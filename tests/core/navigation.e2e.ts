@@ -354,6 +354,39 @@ test("delayed navigation: ordinary navigation survives an intervening modified c
 	await expectNoBack(page)
 })
 
+test("scroll strip: on phones the chevrons reveal hidden pages and keep the active one in view", {
+	tag: ["@mobile-only"],
+}, async ({ page, workspace }) => {
+	void workspace
+	await gotoReady(page, "/budgets")
+	const nav = page.getByRole("navigation", { name: "Main" })
+	await expect(nav.getByRole("link", { name: "Budgets", exact: true })).toBeInViewport({
+		ratio: 0.95,
+	})
+	const earlier = nav.getByRole("button", { name: "Show earlier items", exact: true })
+	const later = nav.getByRole("button", { name: "Show later items", exact: true })
+	await expect(later).toBeHidden()
+	const dashboard = nav.getByRole("link", { name: "Dashboard", exact: true })
+	await expect(dashboard).not.toBeInViewport()
+	// Each press scrolls part of the strip; keep pressing until the start is reached.
+	await expect(async () => {
+		if (await earlier.isVisible()) await earlier.click()
+		await expect(dashboard).toBeInViewport({ ratio: 0.95, timeout: 500 })
+	}).toPass()
+	await expect(earlier).toBeHidden()
+	await expect(later).toBeVisible()
+	await test.step("Settings sections: the active section stays in view", async () => {
+		await gotoReady(page, "/sync")
+		const sections = page.getByRole("navigation", { name: "Settings sections" })
+		await expect(sections.getByRole("link", { name: "Data", exact: true })).toBeInViewport({
+			ratio: 0.95,
+		})
+		await expect(
+			sections.getByRole("button", { name: "Show earlier items", exact: true }),
+		).toBeVisible()
+	})
+})
+
 test("workflow tabs: do not capture history", async ({ page }) => {
 	await gotoReady(page, "/allocator")
 	await expectNoBack(page)
@@ -714,10 +747,9 @@ test("navigation history: Budget drill, fallbacks and static links preserve hist
 	})
 })
 
-test("history clearing: cancelled links, sidebar and chart drills clear or preserve history", async ({
+test("history clearing: cancelled links, top navigation and chart drills clear or preserve history", async ({
 	page,
 	workspace,
-	isMobile,
 }) => {
 	void workspace
 	await test.step("cancelled links: do not add a back destination", async () => {
@@ -735,17 +767,15 @@ test("history clearing: cancelled links, sidebar and chart drills clear or prese
 		await expect(page).toHaveURL(/\/privacy$/)
 		await expect(page.getByRole("button", { name: /^Back to / })).toHaveCount(0)
 	})
-	await test.step("sidebar: clears drill history", async () => {
+	await test.step("top navigation: clears drill history", async () => {
 		await resetHistory(page, "/privacy")
 		await page.getByRole("link", { name: "Terms of Service", exact: true }).click()
 		await expect(page.getByRole("button", { name: /^Back to / })).toBeVisible()
-		if (isMobile) await page.locator('header [data-slot="sidebar-trigger"]').click()
-		// Desktop and mobile sidebars both render a Dashboard link; only one is visible.
 		await page
+			.getByRole("navigation", { name: "Main", exact: true })
 			.getByRole("link", { name: "Dashboard", exact: true })
-			.filter({ visible: true })
 			.click()
-		// The sidebar clears history at once, so Terms can lose its Back before Dashboard commits.
+		// The navigation clears history at once, so Terms can lose its Back before Dashboard commits.
 		await expect(page).toHaveURL(/\/(\?|$)/)
 		await expect(page.getByRole("button", { name: /^Back to / })).toHaveCount(0)
 	})
@@ -880,31 +910,6 @@ test("Back button: a history restore while a drill link loads keeps its restored
 	).toBeVisible()
 	release()
 	await page.unrouteAll({ behavior: "wait" })
-})
-
-test("mobile sidebar: a tap before the mobile layout settles opens the mobile menu", async ({
-	page,
-	isMobile,
-}) => {
-	test.skip(!isMobile, "Only phones switch to the mobile menu.")
-	// Report a desktop width until released, so the app boots believing it is on a desktop,
-	// as it does for the moment before its mobile check runs.
-	await page.addInitScript(() => {
-		const width = Object.getOwnPropertyDescriptor(window, "innerWidth")?.get
-		Object.defineProperty(window, "innerWidth", {
-			configurable: true,
-			get: () => (Reflect.get(window, "__released") ? width?.call(window) : 1440),
-		})
-	})
-	await page.goto("/")
-	const trigger = page.locator('header [data-slot="sidebar-trigger"]')
-	await expect(trigger).toBeVisible()
-	await page.evaluate(() => Reflect.set(window, "__released", true))
-	await trigger.click()
-	// Let the mobile check catch up with the real width.
-	await page.setViewportSize({ width: 800, height: 844 })
-	await page.setViewportSize({ width: 390, height: 844 })
-	await expect(page.locator('[data-sidebar="sidebar"][data-mobile="true"]')).toBeVisible()
 })
 
 test("month navigation: two fast clicks on Next month advance two months", async ({

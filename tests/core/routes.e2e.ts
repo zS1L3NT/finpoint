@@ -100,7 +100,12 @@ async function expectRouteButtons(page: Page, route: string) {
 	const candidates = page.locator(
 		'button:visible, [role="button"]:visible, a[data-slot="button"]:visible',
 	)
-	expect(await candidates.count(), `${route}: inspect actual enabled controls`).toBeGreaterThan(0)
+	// Static pages have only links on desktop, now that the top navigation has no sidebar toggle.
+	if (!["/privacy", "/terms"].includes(route))
+		expect(
+			await candidates.count(),
+			`${route}: inspect actual enabled controls`,
+		).toBeGreaterThan(0)
 	const failures = await page
 		.locator('button:visible, [role="button"]:visible, a[data-slot="button"]:visible')
 		.evaluateAll(elements =>
@@ -195,7 +200,9 @@ test("Statement rules page: empty, populated and paused rules show conditions, a
 	await seedWorkspace(page, "empty")
 	await page.goto("/statement-rules")
 	await expect(page.getByText("No rules yet", { exact: true })).toBeVisible()
-	await page.getByRole("button", { name: "Create a rule", exact: true }).click()
+	// The empty state explains rules; the header's New rule is the one way to add one.
+	await expect(page.getByRole("button", { name: "Create a rule", exact: true })).toHaveCount(0)
+	await page.getByRole("button", { name: "New rule", exact: true }).click()
 	await expect(page.getByRole("dialog", { name: "New rule", exact: true })).toBeVisible()
 	await page.keyboard.press("Escape")
 
@@ -239,16 +246,19 @@ test("Statement rules page: empty, populated and paused rules show conditions, a
 	for (let index = 0; index < 5; index++) await fits(page, cards.nth(index))
 })
 
-test("Statement rules page: the Plan Rules link opens it and pause, resume and delete persist after reload", async ({
+test("Statement rules page: the Settings tab opens it and pause, resume and delete persist after reload", async ({
 	page,
-	isMobile,
 }) => {
 	await seedWorkspace(page, "populated", { statement_rules: statementRules() })
 	await page.goto("/records")
-	// Tap at once: the mobile flag settles in a mount effect, and a tap before it
-	// must still open the mobile sheet rather than collapse the desktop sidebar.
-	if (isMobile) await page.locator('header [data-slot="sidebar-trigger"]').click()
-	await page.getByRole("link", { name: "Rules", exact: true }).filter({ visible: true }).click()
+	await page
+		.getByRole("navigation", { name: "Main", exact: true })
+		.getByRole("link", { name: "Settings", exact: true })
+		.click()
+	await page
+		.getByRole("navigation", { name: "Settings sections", exact: true })
+		.getByRole("link", { name: "Statement rules", exact: true })
+		.click()
 	await expect(page).toHaveURL(/\/statement-rules$/)
 	await expect(page.locator("header h1")).toHaveText("Statement rules")
 
