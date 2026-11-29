@@ -384,7 +384,7 @@ export default function RecordCreatorDialog({
 							}}
 						>
 							<div className="flex flex-col gap-4">
-								<h3 className="text-sm font-semibold">Record information</h3>
+								<p className="text-sm font-semibold">Record Information</p>
 
 								<FieldGroup>
 									<form.Field name="title">
@@ -597,7 +597,7 @@ export default function RecordCreatorDialog({
 							</div>
 
 							<div className="flex flex-col gap-4">
-								<h3 className="text-sm font-semibold">Statement allocations</h3>
+								<p className="text-sm font-semibold">Statement allocations</p>
 
 								<ScrollArea className="h-fit max-h-200">
 									<div className="relative flex flex-col gap-2">
@@ -644,18 +644,15 @@ export default function RecordCreatorDialog({
 																<Card
 																	className={cn(
 																		errors.length
-																			? "ring-destructive/50"
+																			? "border-destructive/50"
 																			: null,
 																	)}
 																>
 																	<CardHeader>
 																		<CardTitle className="text-sm leading-5">
-																			{statement.description ||
-																				"No description"}
+																			{statement.description}
 																		</CardTitle>
 																		<CardDescription>
-																			{statement.account.name}{" "}
-																			·{" "}
 																			{formatDatetime(
 																				statement.datetime,
 																			)}
@@ -684,7 +681,7 @@ export default function RecordCreatorDialog({
 																			className={cn(
 																				"transition-colors duration-150 ease-out",
 																				percent > 100
-																					? "text-destructive"
+																					? "text-red-400"
 																					: null,
 																			)}
 																		/>
@@ -714,14 +711,14 @@ export default function RecordCreatorDialog({
 													transition: TRANSITION.fast,
 												}}
 											>
-												<Empty className="rounded-lg border border-dashed">
+												<Empty className="border border-dashed">
 													<EmptyHeader>
 														<EmptyMedia variant="icon">
 															<IconifyIcon icon="lucide:credit-card" />
 														</EmptyMedia>
 														<EmptyTitle>No Statements</EmptyTitle>
 														<EmptyDescription>
-															No Statements selected for allocation.
+															No statements selected for allocation.
 														</EmptyDescription>
 													</EmptyHeader>
 												</Empty>

@@ -136,12 +136,12 @@ test("browser traversal: rejects malformed snapshot URLs and retains the valid f
 	void workspace
 	const errors: string[] = []
 	page.on("pageerror", error => errors.push(error.message))
-	await gotoReady(page, "/accounts?query=Everyday")
+	await gotoReady(page, "/records?query=FairPrice")
 	const origin = page.url()
-	await page.getByRole("heading", { name: "Everyday Savings", exact: true }).click()
-	await expect(page).toHaveURL(/\/accounts\/t1-acc-dbs$/)
+	await page.getByRole("link", { name: "Open FairPrice Run", exact: true }).click()
+	await expect(page).toHaveURL(/\/records\/t1-r-groceries$/)
 	const detail = page.url()
-	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to Accounts")
+	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to Records")
 	await page.evaluate(origin => {
 		const url = new URL(origin)
 		history.replaceState(
@@ -149,7 +149,7 @@ test("browser traversal: rejects malformed snapshot URLs and retains the valid f
 				...history.state,
 				finpointHistory: [
 					{ name: "Invalid", url: "//[" },
-					{ name: "Accounts", url: url.pathname + url.search },
+					{ name: "Records", url: url.pathname + url.search },
 				],
 			},
 			"",
@@ -159,41 +159,50 @@ test("browser traversal: rejects malformed snapshot URLs and retains the valid f
 	await expect(page).toHaveURL(origin)
 	await page.goForward()
 	await expect(page).toHaveURL(detail)
-	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to Accounts")
-	await page.getByRole("button", { name: "Back to Accounts", exact: true }).click()
+	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to Records")
+	await page.getByRole("button", { name: "Back to Records", exact: true }).click()
 	await expect(page).toHaveURL(origin)
 	expect(errors).toEqual([])
 })
 
-test("drill: browser Back and Forward restore a filtered drill, and a Statement opens over its Account", async ({
+test("nested drill: browser Back and Forward restore filtered drill with usable exact Back controls", async ({
 	page,
 	workspace,
 }) => {
 	void workspace
-	await gotoReady(page, "/accounts?query=Everyday")
+	await gotoReady(page, "/budgets?query=October+Buffer")
 	const origin = page.url()
-	await page.getByRole("heading", { name: "Everyday Savings", exact: true }).click()
-	await expect(page).toHaveURL(/\/accounts\/t1-acc-dbs$/)
-	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to Accounts")
-	const detail = page.url()
-	// A Statement opens in a preview over the Account, so the drill stack still ends here.
+	await page.locator("article", { hasText: "October Buffer" }).first().click()
+	await expect(page).toHaveURL(/\/budgets\/t1-b-manual$/)
+	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to Budgets")
+	const records = page.url()
 	await page
-		.locator('a[href="/statements?statement=t1-s-groceries"]')
+		.getByRole("link", { name: "Open FairPrice Run", exact: true })
 		.filter({ visible: true })
+		.first()
 		.click()
-	const preview = page.getByRole("dialog", { name: "Statement", exact: true })
-	await expect(preview).toBeVisible()
-	await expect(page).toHaveURL(detail)
-	await page.keyboard.press("Escape")
-	await expect(preview).toHaveCount(0)
-	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to Accounts")
+	await expect(page).toHaveURL(/\/records\/t1-r-groceries$/)
+	const detail = page.url()
+	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to October Buffer")
+	await page.goBack()
+	await expect(page).toHaveURL(records)
+	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to Budgets")
+	await expect(
+		page.getByRole("button", { name: "Back to October Buffer", exact: true }),
+	).toHaveCount(0)
 	await page.goBack()
 	await expect(page).toHaveURL(origin)
 	await expectNoBack(page)
 	await page.goForward()
+	await expect(page).toHaveURL(records)
+	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to Budgets")
+	await page.goForward()
 	await expect(page).toHaveURL(detail)
-	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to Accounts")
-	await page.getByRole("button", { name: "Back to Accounts", exact: true }).click()
+	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to October Buffer")
+	await page.getByRole("button", { name: "Back to October Buffer", exact: true }).click()
+	await expect(page).toHaveURL(records)
+	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to Budgets")
+	await page.getByRole("button", { name: "Back to Budgets", exact: true }).click()
 	await expect(page).toHaveURL(origin)
 	await expectNoBack(page)
 })
@@ -204,23 +213,24 @@ test("browser traversal: distinguishes the same detail URL entered from two filt
 }) => {
 	void workspace
 	// Starting a search pushes an entry; refining an existing query replaces
-	// it. Keep the first origin unsearched so both browser entries exist.
-	await gotoReady(page, "/accounts")
+	// it. Keep the first origin category-only so both browser entries exist.
+	await gotoReady(page, "/records?category_ids=t1-cat-groceries")
 	const firstOrigin = page.url()
-	const open = () => page.getByRole("heading", { name: "Everyday Savings", exact: true }).click()
-	await open()
-	await expect(page).toHaveURL(/\/accounts\/t1-acc-dbs$/)
+	await page.getByRole("link", { name: "Open FairPrice Run", exact: true }).click()
+	await expect(page).toHaveURL(/\/records\/t1-r-groceries$/)
 	const detail = page.url()
-	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to Accounts")
-	await page.getByRole("button", { name: "Back to Accounts", exact: true }).click()
+	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to Records")
+	await page.getByRole("button", { name: "Back to Records", exact: true }).click()
 	await expect(page).toHaveURL(firstOrigin)
-	await page.getByPlaceholder("Search accounts...").fill("Everyday")
-	await expect(page).toHaveURL(/query=Everyday/)
+	await page
+		.getByPlaceholder("Search title, people, location, description...")
+		.fill("FairPrice Run")
+	await expect(page).toHaveURL(/query=FairPrice\+Run/)
 	const secondOrigin = page.url()
 	expect(secondOrigin).not.toBe(firstOrigin)
-	await open()
+	await page.getByRole("link", { name: "Open FairPrice Run", exact: true }).click()
 	await expect(page).toHaveURL(detail)
-	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to Accounts")
+	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to Records")
 	await page.goBack()
 	await expect(page).toHaveURL(secondOrigin)
 	await expectNoBack(page)
@@ -228,15 +238,15 @@ test("browser traversal: distinguishes the same detail URL entered from two filt
 	await expect(page).toHaveURL(firstOrigin)
 	await page.goBack()
 	await expect(page).toHaveURL(detail)
-	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to Accounts")
+	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to Records")
 	await page.goForward()
 	await expect(page).toHaveURL(firstOrigin)
 	await page.goForward()
 	await expect(page).toHaveURL(secondOrigin)
 	await page.goForward()
 	await expect(page).toHaveURL(detail)
-	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to Accounts")
-	await page.getByRole("button", { name: "Back to Accounts", exact: true }).click()
+	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to Records")
+	await page.getByRole("button", { name: "Back to Records", exact: true }).click()
 	await expect(page).toHaveURL(secondOrigin)
 	// Return to the first detail entry again and use its Back, rather than
 	// merely accepting the label shared by both origins.
@@ -248,8 +258,8 @@ test("browser traversal: distinguishes the same detail URL entered from two filt
 	await expect(page).toHaveURL(firstOrigin)
 	await page.goBack()
 	await expect(page).toHaveURL(detail)
-	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to Accounts")
-	await page.getByRole("button", { name: "Back to Accounts", exact: true }).click()
+	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to Records")
+	await page.getByRole("button", { name: "Back to Records", exact: true }).click()
 	await expect(page).toHaveURL(firstOrigin)
 })
 
@@ -450,41 +460,32 @@ test("stored history: valid entries survive alongside invalid ones", async ({ pa
 
 test("reloaded detail: keeps its Back origin", async ({ page, workspace }) => {
 	void workspace
-	await gotoReady(page, "/accounts")
-	await page.getByRole("heading", { name: "Everyday Savings", exact: true }).click()
+	await gotoReady(page, "/records")
+	await page.getByRole("link", { name: "Open FairPrice Run", exact: true }).click()
 	// Reload only after the detail URL commits, or the reload lands on the list.
-	await expect(page).toHaveURL(/\/accounts\/t1-acc-dbs$/)
-	await expect(page.getByRole("button", { name: "Back to Accounts", exact: true })).toBeVisible()
+	await expect(page).toHaveURL(/\/records\/t1-r-groceries$/)
+	await expect(page.getByRole("button", { name: "Back to Records", exact: true })).toBeVisible()
 	await page.reload()
-	await expect(page.getByRole("button", { name: "Back to Accounts", exact: true })).toBeVisible()
-	await page.getByRole("button", { name: "Back to Accounts", exact: true }).click()
-	await expect(page).toHaveURL(/\/accounts(\?|$)/)
+	await expect(page.getByRole("button", { name: "Back to Records", exact: true })).toBeVisible()
+	await page.getByRole("button", { name: "Back to Records", exact: true }).click()
+	await expect(page).toHaveURL(/\/records(\?|$)/)
 })
 
-test("multifilter Unicode origin: a Statement preview keeps the exact filtered list across reload", async ({
-	page,
-	workspace,
-}) => {
+test("multifilter Unicode origin: returns exactly after reload", async ({ page, workspace }) => {
 	void workspace
 	await gotoReady(
 		page,
-		"/statements?query=K%C5%8Dpi&account_id=t1-acc-revolut&start_date=2026-10-01&end_date=2026-10-31",
+		"/records?query=K%C5%8Dpi&category_ids=t1-cat-groceries&start_date=2026-10-01&end_date=2026-10-31",
 	)
 	const origin = page.url()
-	await page
-		.locator('a[href="/statements?statement=t1-s-unicode"]')
-		.filter({ visible: true })
-		.click()
-	// The preview opens over the list: the filtered URL is untouched, so nothing can be lost.
-	const preview = page.getByRole("dialog", { name: "Statement", exact: true })
-	await expect(preview).toContainText("Kōpi")
-	await expect(page).toHaveURL(origin)
+	await page.getByRole("link", { name: /^Open Kōpi/ }).click()
+	await expect(page).toHaveURL(/\/records\/t1-r-/)
+	await expect(page.getByRole("button", { name: "Back to Records", exact: true })).toBeVisible()
 	await page.reload()
+	await expect(page.getByRole("button", { name: "Back to Records", exact: true })).toBeVisible()
+	await expectBackAboveHeadingFromHistoryRegressions(page, "Back to Records")
+	await page.getByRole("button", { name: "Back to Records", exact: true }).click()
 	await expect(page).toHaveURL(origin)
-	await expect(
-		page.locator('a[href="/statements?statement=t1-s-unicode"]').filter({ visible: true }),
-	).toBeVisible()
-	await expectNoBack(page)
 })
 
 test("rapid Back clicks: pop exactly once while navigation is pending", async ({
@@ -492,18 +493,35 @@ test("rapid Back clicks: pop exactly once while navigation is pending", async ({
 	workspace,
 }) => {
 	void workspace
-	await gotoReady(page, "/accounts?query=Everyday")
+	await gotoReady(page, "/budgets?query=October+Buffer")
+	await page.locator("article", { hasText: "October Buffer" }).first().click()
+	await expect(page).toHaveURL(/\/budgets\/t1-b-manual$/)
+	await expect(page.getByRole("button", { name: "Back to Budgets", exact: true })).toBeVisible()
 	const origin = page.url()
-	await page.getByRole("heading", { name: "Everyday Savings", exact: true }).click()
-	await expect(page).toHaveURL(/\/accounts\/t1-acc-dbs$/)
+	await page
+		.getByRole("link", { name: "Open FairPrice Run", exact: true })
+		.filter({ visible: true })
+		.first()
+		.click()
+	await expect(page).toHaveURL(/\/records\/t1-r-groceries$/)
+	await expect(
+		page.getByRole("button", { name: "Back to October Buffer", exact: true }),
+	).toBeVisible()
 	// Two synchronous activations: the second lands while the first
 	// navigation is still pending and must be ignored.
-	await page.getByRole("button", { name: "Back to Accounts", exact: true }).evaluate(back => {
-		back.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }))
-		back.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }))
-	})
+	await page
+		.getByRole("button", { name: "Back to October Buffer", exact: true })
+		.evaluate(back => {
+			back.dispatchEvent(
+				new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }),
+			)
+			back.dispatchEvent(
+				new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }),
+			)
+		})
 	await expect(page).toHaveURL(origin)
-	await expectNoBack(page)
+	await expect(page.getByRole("button", { name: "Back to Budgets", exact: true })).toBeVisible()
+	await expect(page.getByRole("button", { name: /^Back to / })).toHaveCount(1)
 })
 
 test("detail fallback: keeps Back above its heading", async ({ page, workspace }) => {
@@ -511,6 +529,8 @@ test("detail fallback: keeps Back above its heading", async ({ page, workspace }
 	for (const [route, backName] of [
 		["/accounts/t1-acc-dbs", "Back to Accounts"],
 		["/budgets/t1-b-manual", "Back to Budgets"],
+		["/records/t1-r-partial", "Back to Records"],
+		["/statements/t1-s-pending", "Back to Statements"],
 	] as const) {
 		await gotoReady(page, route)
 		await expectBackAboveHeadingFromHistoryRegressions(page, backName)
@@ -522,12 +542,10 @@ test("encoded URL: Back pops an equivalent URL without becoming stuck disabled",
 	workspace,
 }) => {
 	void workspace
-	await gotoReady(page, "/statements?query=FairPrice+Run")
+	await gotoReady(page, "/records?query=FairPrice+Run")
 	// Exercise the runtime equal-target guard through a validated traversal
 	// snapshot; fresh loads now discard their trailing self entries earlier.
-	await expect(
-		page.locator('a[href="/statements?statement=t1-s-groceries"]').filter({ visible: true }),
-	).toBeVisible()
+	await expect(page.getByRole("link", { name: "Open FairPrice Run", exact: true })).toBeVisible()
 	await page.evaluate(() => {
 		window.dispatchEvent(
 			new PopStateEvent("popstate", {
@@ -535,13 +553,13 @@ test("encoded URL: Back pops an equivalent URL without becoming stuck disabled",
 					...history.state,
 					finpointHistory: [
 						{ name: "Privacy Policy", url: "/privacy" },
-						{ name: "Statements", url: "/statements?query=FairPrice%20Run" },
+						{ name: "Records", url: "/records?query=FairPrice%20Run" },
 					],
 				},
 			}),
 		)
 	})
-	await page.getByRole("button", { name: "Back to Statements", exact: true }).click()
+	await page.getByRole("button", { name: "Back to Records", exact: true }).click()
 	const back = page.getByRole("button", { name: "Back to Privacy Policy", exact: true })
 	await expect(back).toBeEnabled()
 	await back.click()
@@ -578,7 +596,7 @@ test("keyboard origins: Records, Statements, Accounts, Budgets and Categories dr
 		await page.evaluate(() => localStorage.clear())
 		await page.goto(origin)
 	}
-	await test.step("Records list: keyboard opens the Record editor over the filtered list", async () => {
+	await test.step("Records list: keyboard filtered list to detail to Back keeps exact origin", async () => {
 		const origin =
 			"/records?query=FairPrice+Run&page=1&per_page=5&start_date=2026-10-01&end_date=2026-10-31&min_amount=-100&max_amount=0"
 		await reset(origin)
@@ -589,19 +607,10 @@ test("keyboard origins: Records, Statements, Accounts, Budgets and Categories dr
 		await expect(open).toBeVisible()
 		await open.focus()
 		await page.keyboard.press("Enter")
-		// The Record opens over its list: nothing navigates, so there is no origin to lose.
-		const editor = page.getByRole("dialog", { name: "Record", exact: true })
-		await expect(editor).toBeVisible()
-		await expect(editor).toContainText("FairPrice Run")
-		// The preview opens on Edit, so the keyboard can go straight on to the form.
-		await expect(editor.getByRole("button", { name: "Edit", exact: true })).toBeFocused()
-		await expect(page).toHaveURL(origin)
-		await page.keyboard.press("Escape")
-		await expect(editor).toHaveCount(0)
-		await expect(page).toHaveURL(origin)
-		await expect(open).toBeFocused()
+		await expect(page).toHaveURL(/\/records\/t1-r-groceries/)
+		await keyboardBack(page, "Back to Records", origin)
 	})
-	await test.step("Statements list: keyboard opens the Statement preview over the filtered list", async () => {
+	await test.step("Statements list: keyboard filtered list to detail to Back keeps exact origin", async () => {
 		const origin =
 			"/statements?query=STARBUCKS&page=1&per_page=5&start_date=2026-10-01&end_date=2026-10-31&min_amount=-10&max_amount=0"
 		await reset(origin)
@@ -611,20 +620,14 @@ test("keyboard origins: Records, Statements, Accounts, Budgets and Categories dr
 			page.locator("main").getByText("STARBUCKS 4455").filter({ visible: true }).first(),
 		).toBeVisible()
 		const open = page
-			.locator('a[href^="/statements?statement="]')
+			.getByRole("link", { name: "Open statement", exact: true })
 			.filter({ visible: true })
 			.first()
 		await expect(open).toBeVisible()
 		await open.focus()
 		await page.keyboard.press("Enter")
-		// The Statement opens over its list: nothing navigates, so there is no origin to lose.
-		const preview = page.getByRole("dialog", { name: "Statement", exact: true })
-		await expect(preview).toContainText("STARBUCKS 4455")
-		await expect(page).toHaveURL(origin)
-		await page.keyboard.press("Escape")
-		await expect(preview).toHaveCount(0)
-		await expect(page).toHaveURL(origin)
-		await expect(open).toBeFocused()
+		await expect(page).toHaveURL(/\/statements\/t1-s-free-1/)
+		await keyboardBack(page, "Back to Statements", origin)
 	})
 	await test.step("Account card: keyboard card to detail to Back keeps exact origin", async () => {
 		const origin = "/accounts?query=One+Card"
@@ -648,7 +651,7 @@ test("keyboard origins: Records, Statements, Accounts, Budgets and Categories dr
 		await expect(page).toHaveURL(/\/budgets\/t1-b-manual/)
 		await keyboardBack(page, "Back to Budgets", origin)
 	})
-	await test.step("Budget drill: keyboard opens a Record over the Budget and Back returns to Budgets", async () => {
+	await test.step("Budget drill: nested keyboard drill returns through exact origins", async () => {
 		await reset("/budgets?query=October+Buffer")
 		const card = page.locator("article", { hasText: "October Buffer" }).first()
 		await expect(card).toBeVisible()
@@ -665,12 +668,8 @@ test("keyboard origins: Records, Statements, Accounts, Budgets and Categories dr
 			.first()
 		await open.focus()
 		await page.keyboard.press("Enter")
-		// The Record opens over the Budget, so Budgets stays the only origin.
-		const editor = page.getByRole("dialog", { name: "Record", exact: true })
-		await expect(editor).toBeVisible()
-		await expect(page).toHaveURL(budgetUrl)
-		await page.keyboard.press("Escape")
-		await expect(editor).toHaveCount(0)
+		await expect(page).toHaveURL(/\/records\/t1-r-groceries/)
+		await keyboardBack(page, "Back to October Buffer", budgetUrl)
 		await keyboardBack(page, "Back to Budgets", /\/budgets(\?|$)/)
 	})
 })
@@ -680,7 +679,7 @@ test("navigation history: Budget drill, fallbacks and static links preserve hist
 	workspace,
 }) => {
 	void workspace
-	await test.step("Budget drill: a Record opens over the Budget and Back returns to Budgets", async () => {
+	await test.step("Budget drill: nested detail returns to exact filtered origins", async () => {
 		void workspace
 		await resetHistory(page, "/budgets?query=October+Buffer")
 		await page.locator("article", { hasText: "October Buffer" }).first().click()
@@ -697,17 +696,17 @@ test("navigation history: Budget drill, fallbacks and static links preserve hist
 			.boundingBox()
 		if (!back || !heading) throw new Error("Back button and heading must have layout boxes")
 		expect(back.y + back.height).toBeLessThan(heading.y)
-		// A Record opens over the Budget, so the drill stack still ends at Budgets.
 		await page
 			.getByRole("link", { name: "Open FairPrice Run", exact: true })
 			.filter({ visible: true })
 			.first()
 			.click()
-		const editor = page.getByRole("dialog", { name: "Record", exact: true })
-		await expect(editor).toBeVisible()
-		await expect(page).toHaveURL(origin)
-		await page.keyboard.press("Escape")
-		await expect(editor).toHaveCount(0)
+		// Let the drill commit first: a Back pressed while it is still finishing can be
+		// overridden by it (.scratch/ui-regression/issues/12-back-during-pending-drill.md).
+		await expect(
+			page.getByRole("heading", { name: "FairPrice Run", level: 2, exact: true }),
+		).toBeVisible()
+		await page.getByRole("button", { name: "Back to October Buffer", exact: true }).click()
 		await expect(page).toHaveURL(origin)
 		await page.getByRole("button", { name: "Back to Budgets", exact: true }).click()
 		await expect(page).toHaveURL(/\/budgets\?query=October\+Buffer$/)
@@ -715,6 +714,8 @@ test("navigation history: Budget drill, fallbacks and static links preserve hist
 	for (const [route, name, fallback] of [
 		["/accounts/t1-acc-dbs", "Accounts", "/accounts"],
 		["/budgets/t1-b-manual", "Budgets", "/budgets"],
+		["/records/t1-r-partial", "Records", "/records"],
+		["/statements/t1-s-pending", "Statements", "/statements"],
 	] as const) {
 		await test.step(`direct ${name} detail: has a working fallback`, async () => {
 			await resetHistory(page, route)
@@ -778,7 +779,7 @@ test("history clearing: cancelled links, top navigation and chart drills clear o
 		await expect(page).toHaveURL(/\/(\?|$)/)
 		await expect(page.getByRole("button", { name: /^Back to / })).toHaveCount(0)
 	})
-	await test.step("chart drill: a Record opens over the Records sheet and closes back to it", async () => {
+	await test.step("chart drill: nested Record returns to the open Records sheet", async () => {
 		const origin = "/?month=October&year=2026&scope=all"
 		await resetHistory(page, origin)
 		await page.getByRole("button", { name: /^5 October: \$84.20 spent/ }).click()
@@ -788,39 +789,32 @@ test("history clearing: cancelled links, top navigation and chart drills clear o
 		await expectNoBack(page)
 		const drilled = page.url()
 		await sheet.getByRole("link", { name: "Open FairPrice Run", exact: true }).click()
-		const editor = page.getByRole("dialog", { name: "Record", exact: true })
-		await expect(editor).toBeVisible()
+		await expect(page).toHaveURL(/\/records\/t1-r-groceries$/)
+		await page.getByRole("button", { name: "Back to Dashboard", exact: true }).click()
 		await expect(page).toHaveURL(drilled)
-		// Escape closes the Record first and leaves the sheet it was opened from.
-		await page.keyboard.press("Escape")
-		await expect(editor).toHaveCount(0)
 		await expect(sheet).toBeVisible()
-		await expect(page).toHaveURL(drilled)
-		await expectNoBack(page)
 		await page.keyboard.press("Escape")
 		await expect(page).toHaveURL(origin)
 	})
 })
 
-test("Back button: returns to its origin when pressed as soon as a drilled Account appears", async ({
+test("Back button: returns to its origin when pressed as soon as a drilled Record appears", async ({
 	page,
 	workspace,
 }) => {
 	void workspace
-	await resetHistory(page, "/accounts?query=Everyday")
+	await gotoReady(page, "/records?category_ids=t1-cat-groceries")
 	const origin = page.url()
-	await expect(page.getByRole("heading", { name: "Everyday Savings", exact: true })).toBeVisible()
+	await expect(page.getByRole("link", { name: "Open FairPrice Run", exact: true })).toBeVisible()
 	// Click Back from inside the page on the first frame it exists, before the drill's URL
 	// commits: the drill must not override the back navigation.
 	await page.evaluate(() => {
-		const card = [...document.querySelectorAll("main h3")].find(
-			heading => heading.textContent === "Everyday Savings",
-		)
-		if (!(card instanceof HTMLElement)) throw new Error("Expected the Everyday Savings card")
-		card.click()
+		const link = document.querySelector('a[aria-label="Open FairPrice Run"]')
+		if (!(link instanceof HTMLElement)) throw new Error("Expected the FairPrice Run link")
+		link.click()
 		const pressBack = () => {
 			const back = [...document.querySelectorAll("button")].find(button =>
-				button.textContent?.trim().startsWith("Back to Accounts"),
+				button.textContent?.trim().startsWith("Back to Records"),
 			)
 			if (!back) {
 				requestAnimationFrame(pressBack)
@@ -831,11 +825,91 @@ test("Back button: returns to its origin when pressed as soon as a drilled Accou
 		}
 		requestAnimationFrame(pressBack)
 	})
+	// The origin URL holds before the drill commits too: prove Back was pressed first.
 	await expect.poll(() => page.evaluate(() => Reflect.get(window, "__pressedBack"))).toBe(true)
 	await expect(page).toHaveURL(origin)
 	await page.waitForTimeout(1000)
 	await expect(page).toHaveURL(origin)
-	await expect(page.getByRole("heading", { name: "Everyday Savings", exact: true })).toBeVisible()
+	await expect(page.getByRole("link", { name: "Open FairPrice Run", exact: true })).toBeVisible()
+})
+
+test("Back button: the outgoing page's Back cancels a drill link that is still loading", async ({
+	page,
+	workspace,
+}) => {
+	void workspace
+	await resetHistory(page, "/?month=October&year=2026&scope=all")
+	await page.getByRole("button", { name: /^5 October: \$84.20 spent/ }).click()
+	await expect(page).toHaveURL(/start_date=2026-10-05/)
+	const origin = page.url()
+	await page.getByRole("link", { name: "Open in Records", exact: true }).click()
+	await expect(page).toHaveURL(/\/records\?start_date=2026-10-05/)
+	const back = page.getByRole("button", { name: "Back to October 2026", exact: true })
+	await expect(back).toBeEnabled()
+	// Hold the Record route so the drill is still loading when Back is pressed.
+	const { promise: held, resolve: release } = Promise.withResolvers<void>()
+	let requested = false
+	await page.route(/\/records\/t1-r-groceries/, async route => {
+		requested = true
+		await held
+		await route.continue()
+	})
+	await page
+		.getByRole("link", { name: "Open FairPrice Run", exact: true })
+		.click({ noWaitAfter: true })
+	await expect.poll(() => requested).toBe(true)
+	await back.click()
+	release()
+	await expect(page).toHaveURL(origin)
+	await expect(page.getByRole("dialog", { name: "Records", exact: true })).toBeVisible()
+	await page.unrouteAll({ behavior: "wait" })
+	await expect(page).toHaveURL(origin)
+	await expect(page.getByRole("heading", { name: "FairPrice Run" })).toHaveCount(0)
+})
+
+test("Back button: a history restore while a drill link loads keeps its restored entries", async ({
+	page,
+	workspace,
+}) => {
+	void workspace
+	await resetHistory(page, "/?month=October&year=2026&scope=all")
+	await page.getByRole("button", { name: /^5 October: \$84.20 spent/ }).click()
+	await expect(page).toHaveURL(/start_date=2026-10-05/)
+	await page.getByRole("link", { name: "Open in Records", exact: true }).click()
+	await expect(page).toHaveURL(/\/records\?start_date=2026-10-05/)
+	const records = new URL(page.url())
+	const { promise: held, resolve: release } = Promise.withResolvers<void>()
+	let requested = false
+	await page.route(/\/records\/t1-r-groceries/, async route => {
+		requested = true
+		await held
+		await route.continue()
+	})
+	await page
+		.getByRole("link", { name: "Open FairPrice Run", exact: true })
+		.click({ noWaitAfter: true })
+	await expect.poll(() => requested).toBe(true)
+	// A same-URL restore lands while the drill is pending: its equivalent-URL entry is
+	// visible and must consume exactly one Back click, like any restored entry.
+	await page.evaluate(self => {
+		window.dispatchEvent(
+			new PopStateEvent("popstate", {
+				state: {
+					...history.state,
+					finpointHistory: [
+						{ name: "Privacy Policy", url: "/privacy" },
+						{ name: "Records", url: self },
+					],
+				},
+			}),
+		)
+	}, records.pathname + records.search)
+	await page.getByRole("button", { name: "Back to Records", exact: true }).click()
+	await expect(
+		page.getByRole("button", { name: "Back to Privacy Policy", exact: true }),
+	).toBeVisible()
+	release()
+	await page.unrouteAll({ behavior: "wait" })
 })
 
 test("month navigation: two fast clicks on Next month advance two months", async ({

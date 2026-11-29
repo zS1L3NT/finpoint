@@ -116,9 +116,7 @@ export const HistoryProvider = ({ children }: { children: React.ReactNode }) => 
 			)
 				return
 			const link = event.target instanceof Element ? event.target.closest("a[href]") : null
-			// A link that opens its target over this page (a Record's editor) navigates nowhere.
-			if (!(link instanceof HTMLAnchorElement) || link.hasAttribute("data-opens-in-place"))
-				return
+			if (!(link instanceof HTMLAnchorElement)) return
 			if (link.closest('[data-app-nav], [role="tablist"], [data-tab-nav]')) {
 				pendingLink.current = null
 				if (link.closest("[data-tab-nav]")) {
