@@ -591,7 +591,6 @@ export const componentInventory: InventoryEntry[] = [
 		path: "src/components/layout/app-header.tsx",
 		owner: "team3",
 		routes: [
-			"/statements/[id]",
 			"/statements",
 			"/budgets/[id]",
 			"/budgets",
@@ -600,7 +599,6 @@ export const componentInventory: InventoryEntry[] = [
 			"/allocator",
 			"/allocator/duplicates",
 			"/allocator/pending",
-			"/records/[id]",
 			"/records",
 			"/categories",
 			"/",
@@ -3756,8 +3754,6 @@ export const behaviourCoverage: Record<string, string[]> = {
 		"/terms page: populated content and enabled controls stay inside the viewport",
 		"/accounts/t1-acc-dbs page: populated content and enabled controls stay inside the viewport",
 		"/budgets/t1-b-manual page: populated content and enabled controls stay inside the viewport",
-		"/records/t1-r-partial page: populated content and enabled controls stay inside the viewport",
-		"/statements/t1-s-pending page: populated content and enabled controls stay inside the viewport",
 	],
 	"src/components/layout/month-header-slot.tsx#export.MonthHeaderPortal.behaviour": [
 		"monthly shell: the scope picker sits beside the month navigation and still scopes the month",
