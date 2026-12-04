@@ -1,7 +1,7 @@
 # Graph Report - t3-73ce0b47-fefe568529c99075  (2026-12-05)
 
 ## Corpus Check
-- 290 files · ~261,963 words
+- 290 files · ~262,029 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 9 file(s) not represented in the graph (top: (none) 5, .example 1, .lock 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `15734e49`
+- Built from commit: `6247a932`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -517,6 +517,6 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `Button` be split into smaller, more focused modules?**
   _Cohesion score 0.06225857759600091 - nodes in this community are weakly interconnected._
 - **Why does `react` connect `utils.ts` to `records.ts`, `Button`, `(month)/page.tsx`, `duplicates/page.tsx`, `cn`, `trend-chart.tsx`, `lib/motion.ts`, `providers.tsx`, `category-history-chart.tsx`, `combobox.tsx`, `formatCurrency`, `use-sync-status.ts`, `sync/page.tsx`, `package.json`, `spending-calendar.tsx`, `displays.tsx`, `primitives.tsx`, `app-sidebar.tsx`, `use-appearance.tsx`, `budgets/[id]/page.tsx`, `pagination.tsx`, `next`, `category-filter.tsx`, `main.tsx`, `alert-dialog.tsx`, `useUrlParams`?**
-  _High betweenness centrality (0.056) - this node is a cross-community bridge._
+  _High betweenness centrality (0.057) - this node is a cross-community bridge._
 - **Should `Tests README` be split into smaller, more focused modules?**
   _Cohesion score 0.06531204644412192 - nodes in this community are weakly interconnected._
