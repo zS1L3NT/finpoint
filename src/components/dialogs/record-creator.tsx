@@ -149,10 +149,10 @@ export default function RecordCreatorDialog({
 				: inferredDatetime.source === "description"
 					? "Inferred from the statement description."
 					: "Copied from the statement date.",
-		// A description date without a time fills midnight, which is not worth marking as copied.
+		// The date and the time are marked apart: a date without a time fills midnight, which
+		// leaves the time unmarked as if the user had not been given one.
 		time:
-			value.slice(11) !== inferredDatetime.value.slice(11) ||
-			(inferredDatetime.source === "description" && !inferredDatetime.hasTime)
+			value.slice(11) !== inferredDatetime.value.slice(11) || !inferredDatetime.hasTime
 				? undefined
 				: inferredDatetime.source === "description"
 					? "From the description."

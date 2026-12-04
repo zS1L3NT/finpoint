@@ -259,6 +259,8 @@ test("Record creator: rule autofill fills fields, notes the rule and drops the n
 	await expect(dialog.locator("#datetime-autopopulated")).toHaveText(
 		"Copied from the statement date.",
 	)
+	// The bank gave only a date, so the time stays unmarked.
+	await expect(dialog.locator("#datetime-time-autopopulated")).toHaveCount(0)
 
 	await title.fill("Morning coffee, edited")
 	await title.press("Escape")
