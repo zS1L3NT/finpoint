@@ -347,7 +347,7 @@ test("Records lists: later and future Records keep amounts and drills, long Reco
 		const location = "Location 早餐 ".repeat(10).trim()
 		const description = "Description café 早餐 ".repeat(20).trim()
 		await patchRows(page, "records", [
-			{ id: IDS.records.unicode, title, people, location, description },
+			{ id: IDS.records.unicode, title, people: [people], location, description },
 		])
 		await page.goto("/records?query=Record+%E6%97%A9%E9%A4%90&per_page=100")
 		const open = page

@@ -7,6 +7,8 @@ import { AllocationMismatch } from "@/components/allocate-bar"
 import AmountField from "@/components/form/amount-field"
 import CategoryField from "@/components/form/category-field"
 import DatetimeField from "@/components/form/datetime-field"
+import LocationField from "@/components/form/location-field"
+import PeopleField from "@/components/form/people-field"
 import RecordAnalyticsFields from "@/components/form/record-analytics-fields"
 import RuleSuggestions, { ruleValueLabel } from "@/components/form/rule-suggestions"
 import TextField from "@/components/form/text-field"
@@ -47,7 +49,14 @@ import {
 	similarStatements,
 } from "@/logic/suggestions"
 import { ValidationError } from "@/logic/validate"
-import type { AnalyticsTreatment, CategoryWithChildren, RuleField, Statement } from "@/types"
+import type {
+	AnalyticsTreatment,
+	CategoryWithChildren,
+	LocationValue,
+	RuleField,
+	RuleValue,
+	Statement,
+} from "@/types"
 
 export default function RecordCreatorDialog({
 	statements: statementsProp,
@@ -81,7 +90,7 @@ export default function RecordCreatorDialog({
 	const completions = useLiveQuery(() => recordCompletions(), []) ?? {
 		titles: [],
 		locations: [],
-		peoples: [],
+		people: [],
 	}
 	// Resolve the Monthly Budget lookup before the popup mounts so the
 	// Analytics select keeps its laid-out label from the first frame.
@@ -127,7 +136,8 @@ export default function RecordCreatorDialog({
 
 	const [submitError, setSubmitError] = useState("")
 
-	const { mergeErrors, clearApiError, resetApiErrors, setApiErrors } = useApiFormErrors()
+	const { getApiFieldErrors, mergeErrors, clearApiError, resetApiErrors, setApiErrors } =
+		useApiFormErrors()
 	const { locked, run } = useSubmitLock(isOpen)
 
 	const inferredDatetime = inferRecordDatetime(statements)
@@ -139,10 +149,10 @@ export default function RecordCreatorDialog({
 				: inferredDatetime.source === "description"
 					? "Inferred from the statement description."
 					: "Copied from the statement date.",
-		// A description date without a time fills midnight, which is not worth marking as copied.
+		// The date and the time are marked apart: a date without a time fills midnight, which
+		// leaves the time unmarked as if the user had not been given one.
 		time:
-			value.slice(11) !== inferredDatetime.value.slice(11) ||
-			(inferredDatetime.source === "description" && !inferredDatetime.hasTime)
+			value.slice(11) !== inferredDatetime.value.slice(11) || !inferredDatetime.hasTime
 				? undefined
 				: inferredDatetime.source === "description"
 					? "From the description."
@@ -153,8 +163,10 @@ export default function RecordCreatorDialog({
 	const form = useForm({
 		defaultValues: {
 			title: "",
-			people: "",
+			people: [] as string[],
 			location: "",
+			to_location: "",
+			split_location: false,
 			datetime: inferredDatetime.value,
 			amount: round2(
 				statements.reduce((acc, statement) => acc + statement.allocable_amount, 0),
@@ -177,6 +189,7 @@ export default function RecordCreatorDialog({
 						title: value.title,
 						people: value.people,
 						location: value.location,
+						to_location: value.split_location ? value.to_location : null,
 						description: value.description,
 						category_id: value.category_id,
 						analytics_treatment: value.analytics_treatment || null,
@@ -242,19 +255,35 @@ export default function RecordCreatorDialog({
 						statementIds: statementKey.split(",").filter(Boolean),
 						title: current.title,
 						datetime: current.datetime,
+						people: current.people,
 					})
 				: undefined,
-		[ready, statementKey, current.title, current.datetime],
+		[ready, statementKey, current.title, current.datetime, current.people.join("\n")],
 	)
+	// A rule names everyone and a chip adds one person; either way a place comes whole.
 	const applyRecommendation = (
-		item: Pick<RecordSuggestion, "field"> & { value: string | null },
+		item: RecordSuggestion | { field: RuleField; value: RuleValue | null },
 	) => {
-		form.setFieldValue(
-			item.field,
-			item.field === "monthly_budget_id" && item.value === "unbudgeted"
-				? ""
-				: (item.value ?? ""),
-		)
+		if (item.field === "people")
+			form.setFieldValue(
+				"people",
+				Array.isArray(item.value)
+					? item.value
+					: [...form.getFieldValue("people"), String(item.value)],
+			)
+		else if (item.field === "location") {
+			const place = item.value as LocationValue
+			form.setFieldValue("location", place.from)
+			form.setFieldValue("to_location", place.to ?? "")
+			form.setFieldValue("split_location", place.to !== null)
+			clearApiError("to_location")
+		} else
+			form.setFieldValue(
+				item.field,
+				item.field === "monthly_budget_id" && item.value === "unbudgeted"
+					? ""
+					: String(item.value ?? ""),
+			)
 		clearApiError(item.field)
 		if (
 			item.field === "category_id" &&
@@ -329,7 +358,14 @@ export default function RecordCreatorDialog({
 	const ruleSuggestions = (field: RuleField) => (
 		<RuleSuggestions
 			field={field}
-			value={current[field]}
+			value={
+				field === "location"
+					? {
+							from: current.location.trim(),
+							to: current.split_location ? current.to_location.trim() : null,
+						}
+					: current[field]
+			}
 			suggestions={autofillSettled ? (learned?.chips ?? []) : []}
 			label={value => ruleValueLabel(field, value, categories, monthlyBudgets)}
 			disabled={
@@ -392,6 +428,7 @@ export default function RecordCreatorDialog({
 											<TextField
 												id={field.name}
 												label="Title"
+												placeholder="What was this for?"
 												autopopulated={autofillNote("title")}
 												value={field.state.value}
 												suggestions={[
@@ -413,15 +450,13 @@ export default function RecordCreatorDialog({
 									{ruleSuggestions("title")}
 									<form.Field name="people">
 										{field => (
-											<TextField
+											<PeopleField
 												id={field.name}
 												label="People"
+												placeholder="Add people"
 												autopopulated={autofillNote("people")}
 												value={field.state.value}
-												suggestions={[
-													...(learned?.ranked.people ?? []),
-													...(completions?.peoples ?? []),
-												]}
+												suggestions={completions.people}
 												errors={mergeErrors(
 													field.state.meta.errors,
 													field.name,
@@ -435,29 +470,38 @@ export default function RecordCreatorDialog({
 										)}
 									</form.Field>
 									{ruleSuggestions("people")}
-									<form.Field name="location">
-										{field => (
-											<TextField
-												id={field.name}
-												label="Location"
-												autopopulated={autofillNote("location")}
-												value={field.state.value}
-												suggestions={[
-													...(learned?.ranked.location ?? []),
-													...(completions?.locations ?? []),
-												]}
-												errors={mergeErrors(
-													field.state.meta.errors,
-													field.name,
-												)}
-												onChange={value => {
-													touch("location")
-													field.handleChange(value)
-													clearApiError(field.name)
-												}}
-											/>
-										)}
-									</form.Field>
+									<LocationField
+										id="location"
+										label="Location"
+										placeholder="Add a place"
+										value={{
+											location: current.location,
+											to_location: current.to_location,
+											split_location: current.split_location,
+										}}
+										suggestions={[
+											...new Set([
+												...(learned?.ranked.location ?? []),
+												...completions.locations,
+											]),
+										]}
+										autopopulated={autofillNote("location")}
+										errors={{
+											location: getApiFieldErrors("location"),
+											to_location: getApiFieldErrors("to_location"),
+										}}
+										onChange={next => {
+											touch("location")
+											form.setFieldValue("location", next.location)
+											form.setFieldValue("to_location", next.to_location)
+											form.setFieldValue(
+												"split_location",
+												next.split_location,
+											)
+											clearApiError("location")
+											clearApiError("to_location")
+										}}
+									/>
 									{ruleSuggestions("location")}
 									<form.Field name="datetime">
 										{field => (
@@ -485,6 +529,7 @@ export default function RecordCreatorDialog({
 											<AmountField
 												id={field.name}
 												label="Amount"
+												placeholder="0.00"
 												autopopulated={
 													statements.length && !field.state.meta.isDirty
 														? "Autopopulated from the available statement amounts."
@@ -557,6 +602,7 @@ export default function RecordCreatorDialog({
 											<TextareaField
 												id={field.name}
 												label="Description"
+												placeholder="Optional notes"
 												value={field.state.value}
 												errors={mergeErrors(
 													field.state.meta.errors,

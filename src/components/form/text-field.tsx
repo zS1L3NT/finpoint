@@ -13,6 +13,8 @@ type Props = FormFieldProps & {
 	placeholder?: string
 	suggestions?: string[]
 	type?: "text" | "email" | "tel" | "url" | "search" | "password"
+	/** Names an input that has no visible label of its own. */
+	ariaLabel?: string
 	onChange: (value: string) => void
 }
 
@@ -28,6 +30,7 @@ export default function TextField({
 	placeholder,
 	suggestions,
 	type = "text",
+	ariaLabel,
 	onChange,
 }: Props) {
 	const invalid = !!errors?.length
@@ -58,6 +61,7 @@ export default function TextField({
 						placeholder={placeholder}
 						disabled={disabled}
 						onChange={e => onChange(e.target.value)}
+						aria-label={ariaLabel}
 						aria-invalid={invalid}
 						aria-describedby={hinted ? `${id}-autopopulated` : undefined}
 						className={hinted ? AUTOPOPULATED_BORDER : undefined}
@@ -86,6 +90,7 @@ export default function TextField({
 					value={value}
 					disabled={disabled}
 					onChange={e => onChange(e.target.value)}
+					aria-label={ariaLabel}
 					aria-invalid={invalid}
 					aria-describedby={hinted ? `${id}-autopopulated` : undefined}
 					className={hinted ? AUTOPOPULATED_BORDER : undefined}

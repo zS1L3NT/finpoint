@@ -32,8 +32,9 @@ const statement = (description: string, overrides: Partial<StatementRow> = {}): 
 const record = (overrides: Partial<RecordRow> = {}): RecordRow => ({
 	id: `r${++ids}`,
 	title: "Grab Ride",
-	people: null,
+	people: [],
 	location: null,
+	to_location: null,
 	description: null,
 	datetime: "2026-10-01 12:00",
 	amount: -15,
@@ -52,7 +53,7 @@ async function decided(description: string, details: Partial<RecordRow>, at = "2
 	await db.allocations.add({ statement_id: s.id, record_id: r.id, amount: s.amount })
 	return { statement: s, record: r }
 }
-const chip = (chips: { field: string; value: string }[], field: string) =>
+const chip = (chips: { field: string; value: unknown }[], field: string) =>
 	chips.filter(c => c.field === field).map(c => c.value)
 
 beforeEach(async () => {
@@ -156,16 +157,16 @@ test("a chosen title leads the Category; the bank text still leads the place", a
 	const { chips } = await recordSuggestions({ statementIds: [query.id], title: "Drink" })
 
 	expect(chip(chips, "category_id")[0]).toBe("groceries")
-	expect(chip(chips, "location")).toEqual(["Campus"])
+	expect(chip(chips, "location")).toEqual([{ from: "Campus", to: null }])
 	expect(chips.find(c => c.field === "category_id")?.reason).toBe(
 		"Learned from 6 past Records titled “Drink”",
 	)
 })
 
 test("people named in the bank text are suggested first", async () => {
-	await decided("HOTPOT HOUSE", { title: "Dinner", people: "Team" }, "2026-10-01 19:00")
-	await decided("KOPITIAM", { title: "Coffee", people: "Sam & Alex" }, "2026-10-02 10:00")
-	await decided("KOPITIAM", { title: "Coffee", people: "Alex" }, "2026-10-03 10:00")
+	await decided("HOTPOT HOUSE", { title: "Dinner", people: ["Team"] }, "2026-10-01 19:00")
+	await decided("KOPITIAM", { title: "Coffee", people: ["Sam", "Alex"] }, "2026-10-02 10:00")
+	await decided("KOPITIAM", { title: "Coffee", people: ["Alex"] }, "2026-10-03 10:00")
 	const paid = statement("HOTPOT HOUSE", { amount: -30 })
 	const back = statement("ICT Incoming PayNow Ref 1000001, From: TAN ALEX, OTHR", {
 		amount: 10,
@@ -175,15 +176,14 @@ test("people named in the bank text are suggested first", async () => {
 
 	const { chips } = await recordSuggestions({ statementIds: [paid.id, back.id, also.id] })
 
-	expect(chips.find(c => c.field === "people")).toEqual({
-		field: "people",
-		value: "Sam & Alex",
-		reason: "Named in the Statement",
-	})
+	expect(chips.filter(c => c.field === "people").slice(0, 2)).toEqual([
+		{ field: "people", value: "Sam", reason: "Named in the Statement" },
+		{ field: "people", value: "Alex", reason: "Named in the Statement" },
+	])
 })
 
 test("a person named in the bank text is suggested alone though only recorded in a group", async () => {
-	await decided("KOPITIAM", { title: "Coffee", people: "Sam & Alex" }, "2026-10-02 10:00")
+	await decided("KOPITIAM", { title: "Coffee", people: ["Sam", "Alex"] }, "2026-10-02 10:00")
 	const back = statement("ICT Incoming PayNow Ref 1000001, From: TAN ALEX, OTHR", {
 		amount: 10,
 	})
@@ -200,7 +200,7 @@ test("a person named in the bank text is suggested alone though only recorded in
 
 test("names in bank text stop leading People once they have proved misleading", async () => {
 	for (const day of ["01", "02", "03", "04", "05"])
-		await decided("KOPITIAM", { title: "Coffee", people: "Alex" }, `2026-01-${day} 10:00`)
+		await decided("KOPITIAM", { title: "Coffee", people: ["Alex"] }, `2026-01-${day} 10:00`)
 	// A bakery that happens to carry the same name, never visited with Alex.
 	for (let i = 0; i < 30; i++)
 		await decided(
@@ -239,7 +239,7 @@ test("Location leans on the bank text over the typed Title until history says ot
 
 	const { chips } = await recordSuggestions({ statementIds: [next.id], title: "Lunch" })
 
-	expect(chips.find(c => c.field === "location")?.value).toBe("Canteen A")
+	expect(chips.find(c => c.field === "location")?.value).toEqual({ from: "Canteen A", to: null })
 })
 
 test("weekly purchases of the same amount are not mistaken for a monthly charge", async () => {
@@ -291,7 +291,7 @@ test("a typed title brings its usual Category, people and place without any Stat
 	for (const day of ["01", "02", "03"])
 		await decided(
 			`HAWKER ${day}`,
-			{ title: "Lunch", category_id: "dining", people: "Alex", location: "Maxwell" },
+			{ title: "Lunch", category_id: "dining", people: ["Alex"], location: "Maxwell" },
 			`2026-10-${day} 12:00`,
 		)
 
@@ -308,7 +308,7 @@ test("a typed title brings its usual Category, people and place without any Stat
 test("fields the similar Records mostly left empty get no chip", async () => {
 	for (let day = 1; day <= 5; day++)
 		await decided("MRT TOP-UP", { title: "MRT Top-up" }, `2026-10-0${day} 09:00`)
-	await decided("MRT TOP-UP", { title: "MRT Top-up", people: "Sam" }, "2026-10-06 09:00")
+	await decided("MRT TOP-UP", { title: "MRT Top-up", people: ["Sam"] }, "2026-10-06 09:00")
 	const query = statement("MRT TOP-UP")
 	await db.statements.add(query)
 

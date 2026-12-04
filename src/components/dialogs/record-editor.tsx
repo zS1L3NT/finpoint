@@ -16,6 +16,8 @@ import StatementDialog from "@/components/dialogs/statement"
 import AmountField from "@/components/form/amount-field"
 import CategoryField from "@/components/form/category-field"
 import DatetimeField from "@/components/form/datetime-field"
+import LocationField from "@/components/form/location-field"
+import PeopleField from "@/components/form/people-field"
 import RecordAnalyticsFields from "@/components/form/record-analytics-fields"
 import TextField from "@/components/form/text-field"
 import TextareaField from "@/components/form/textarea-field"
@@ -56,7 +58,7 @@ import { useDefaultFilterEndDateToday, useDefaultFilterStartDate } from "@/hooks
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { canUseMonthlyBudget, treatmentLabel } from "@/lib/analytics"
 import { FIELD_NOTE_COLLAPSE_MOTION, SPRING, TRANSITION } from "@/lib/motion"
-import { cn, formatCurrency, formatDatetime, round2 } from "@/lib/utils"
+import { cn, formatCurrency, formatDatetime, locationLabel, round2 } from "@/lib/utils"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import {
 	ConflictError,
@@ -210,7 +212,7 @@ function RecordEditForm({
 	const completions = useLiveQuery(() => recordCompletions(), []) ?? {
 		titles: [],
 		locations: [],
-		peoples: [],
+		people: [],
 	}
 	// Statements attached in this form that the `statements` prop does not hold (yet).
 	const [attached, setAttached] = useState(statements)
@@ -219,7 +221,7 @@ function RecordEditForm({
 	// The first Delete click arms; the second deletes. Closing the dialog disarms.
 	const [armed, setArmed] = useState(false)
 
-	const { mergeErrors, clearApiError, setApiErrors } = useApiFormErrors()
+	const { getApiFieldErrors, mergeErrors, clearApiError, setApiErrors } = useApiFormErrors()
 	const formElement = useRef<HTMLFormElement>(null)
 	useEffect(() => {
 		// Fine pointers only: on touch screens a focused field would raise the keyboard unasked.
@@ -233,8 +235,10 @@ function RecordEditForm({
 	const form = useForm({
 		defaultValues: {
 			title: record.title,
-			people: record.people ?? "",
+			people: record.people,
 			location: record.location ?? "",
+			to_location: record.to_location ?? "",
+			split_location: record.to_location !== null,
 			datetime: record.datetime.replace(" ", "T"),
 			amount: record.amount,
 			category_id: record.category.id,
@@ -264,6 +268,7 @@ function RecordEditForm({
 						title: value.title,
 						people: value.people,
 						location: value.location,
+						to_location: value.split_location ? value.to_location : null,
 						description: value.description,
 						datetime: value.datetime,
 						amount: value.amount,
@@ -326,6 +331,11 @@ function RecordEditForm({
 		monthlyBudgetSource: state.values.monthly_budget_source,
 	}))
 	const analyticsCategory = categoriesFlat.find(category => category.id === analytics.categoryId)
+	const place = useStore(form.store, state => ({
+		location: state.values.location,
+		to_location: state.values.to_location,
+		split_location: state.values.split_location,
+	}))
 	const formStatements = useStore(form.store, state => state.values.statements)
 
 	const deleteButton = (className: string) => (
@@ -434,6 +444,7 @@ function RecordEditForm({
 										<TextField
 											id={field.name}
 											label="Title"
+											placeholder="What was this for?"
 											value={field.state.value}
 											suggestions={completions?.titles ?? []}
 											errors={mergeErrors(
@@ -449,11 +460,12 @@ function RecordEditForm({
 								</form.Field>
 								<form.Field name="people">
 									{field => (
-										<TextField
+										<PeopleField
 											id={field.name}
 											label="People"
+											placeholder="Add people"
 											value={field.state.value}
-											suggestions={completions?.peoples ?? []}
+											suggestions={completions.people}
 											errors={mergeErrors(
 												field.state.meta.errors,
 												field.name,
@@ -465,24 +477,24 @@ function RecordEditForm({
 										/>
 									)}
 								</form.Field>
-								<form.Field name="location">
-									{field => (
-										<TextField
-											id={field.name}
-											label="Location"
-											value={field.state.value}
-											suggestions={completions?.locations ?? []}
-											errors={mergeErrors(
-												field.state.meta.errors,
-												field.name,
-											)}
-											onChange={value => {
-												field.handleChange(value)
-												clearApiError(field.name)
-											}}
-										/>
-									)}
-								</form.Field>
+								<LocationField
+									id="location"
+									label="Location"
+									placeholder="Add a place"
+									value={place}
+									suggestions={completions.locations}
+									errors={{
+										location: getApiFieldErrors("location"),
+										to_location: getApiFieldErrors("to_location"),
+									}}
+									onChange={next => {
+										form.setFieldValue("location", next.location)
+										form.setFieldValue("to_location", next.to_location)
+										form.setFieldValue("split_location", next.split_location)
+										clearApiError("location")
+										clearApiError("to_location")
+									}}
+								/>
 								<form.Field name="datetime">
 									{field => (
 										<DatetimeField
@@ -504,6 +516,7 @@ function RecordEditForm({
 										<AmountField
 											id={field.name}
 											label="Amount"
+											placeholder="0.00"
 											value={field.state.value}
 											errors={mergeErrors(
 												field.state.meta.errors,
@@ -564,6 +577,7 @@ function RecordEditForm({
 										<TextareaField
 											id={field.name}
 											label="Description"
+											placeholder="Optional notes"
 											value={field.state.value}
 											errors={mergeErrors(
 												field.state.meta.errors,
@@ -866,8 +880,10 @@ function RecordPreview({
 						{/* The header already carries the amount, time and Category. */}
 						<PreviewSection title="Record information">
 							<dl className="grid grid-cols-2 gap-x-6 gap-y-4">
-								<PreviewItem label="People">{record.people}</PreviewItem>
-								<PreviewItem label="Location">{record.location}</PreviewItem>
+								<PreviewItem label="People">{record.people.join(", ")}</PreviewItem>
+								<PreviewItem label="Location">
+									{locationLabel(record.location, record.to_location)}
+								</PreviewItem>
 								<PreviewItem label="Description" className="col-span-2">
 									{record.description ? (
 										<span className="whitespace-pre-wrap">

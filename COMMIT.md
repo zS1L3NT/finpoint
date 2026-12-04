@@ -60,9 +60,10 @@ Common gitmojis (full list at [gitmoji.dev](https://gitmoji.dev)):
 - **Upload evidence to GitHub.** Drop the files into the pull request's comment box in a signed-in browser, copy the `https://github.com/user-attachments/assets/…` URLs, discard the unsent comment, and put the URLs in the body.
 - **Never commit evidence.** Screenshots, videos, and other assets that only the pull request needs stay out of the repository, including `.github/pr-assets/`.
 - **One block per feature.** Under `## Evidence`, add one `<details>` block for each feature or part that changed. Open the first block (`<details open>`) and leave the rest closed.
+  - **Every screen it changes:** when a shared component or field changes, find every screen that renders it and show each one, not only the screen the change was built for.
   - **Summary line:** the feature name in bold, then the tags that apply: `screenshots`, `motion`, `new` (no before state).
   - **First line:** the route, the data state, and the theme the evidence shows.
-  - **Screenshots:** a Before | After table with one row per viewport: Desktop (1280×800) and Mobile (390×844). Both sides of a row use the same route, data, theme, and crop. Add a Dark row only when the change depends on the theme. For new UI, write `—` in the Before cell.
+  - **Screenshots:** a Before | After table with one row per viewport: Desktop (1280×800) and Mobile (390×844). Take them in the dark theme. Both sides of a row use the same route, data, theme, and crop. Add a Light row only when the change depends on the theme. For new UI, write `—` in the Before cell.
   - **Motion:** a Before clip and an After clip, stacked, each with a one-line caption naming the interaction. Use MP4 clips of 10 seconds or less at the same viewport. Put each video URL on its own line, never inside a table, or GitHub shows a link instead of a player.
   - **Blank lines:** leave one after `</summary>` and one before `</details>`, or GitHub shows the Markdown inside as raw text.
 
@@ -72,7 +73,7 @@ Repeat this block for each feature:
 <details open>
 <summary><b>Records sheet opens from Dashboard drill</b> · screenshots · motion</summary>
 
-`/dashboard?records=1&category=food` · seeded workspace · light
+`/dashboard?records=1&category=food` · seeded workspace · dark
 
 #### Screenshots
 
