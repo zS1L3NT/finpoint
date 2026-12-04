@@ -60,7 +60,9 @@ export default function LocationField({
 					{mode}
 				</div>
 			) : (
-				mode
+				// Field stretches its children; this row keeps the toggle compact and as tall as an
+				// input, so a side label lines up with it.
+				<div className="flex min-h-8 items-center">{mode}</div>
 			)}
 			<div className="grid min-w-0 items-start gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
 				<TextField
