@@ -60,6 +60,7 @@ Common gitmojis (full list at [gitmoji.dev](https://gitmoji.dev)):
 - **Upload evidence to GitHub.** Drop the files into the pull request's comment box in a signed-in browser, copy the `https://github.com/user-attachments/assets/…` URLs, discard the unsent comment, and put the URLs in the body.
 - **Never commit evidence.** Screenshots, videos, and other assets that only the pull request needs stay out of the repository, including `.github/pr-assets/`.
 - **One block per feature.** Under `## Evidence`, add one `<details>` block for each feature or part that changed. Open the first block (`<details open>`) and leave the rest closed.
+  - **Every screen it changes:** when a shared component or field changes, find every screen that renders it and show each one, not only the screen the change was built for.
   - **Summary line:** the feature name in bold, then the tags that apply: `screenshots`, `motion`, `new` (no before state).
   - **First line:** the route, the data state, and the theme the evidence shows.
   - **Screenshots:** a Before | After table with one row per viewport: Desktop (1280×800) and Mobile (390×844). Take them in the dark theme. Both sides of a row use the same route, data, theme, and crop. Add a Light row only when the change depends on the theme. For new UI, write `—` in the Before cell.
