@@ -19000,7 +19000,7 @@
       "file_type": "code",
       "norm_label": "behaviourcoverage",
       "source_file": "tests/component-inventory.ts",
-      "source_location": "L2392"
+      "source_location": "L2434"
     },
     {
       "id": "tests_component_inventory_componentinventory",
@@ -19022,7 +19022,7 @@
       "file_type": "code",
       "norm_label": "facetnotapplicable",
       "source_file": "tests/component-inventory.ts",
-      "source_location": "L4454"
+      "source_location": "L4517"
     },
     {
       "id": "tests_component_inventory_modalanimationcoverage",
@@ -19033,7 +19033,7 @@
       "file_type": "code",
       "norm_label": "modalanimationcoverage",
       "source_file": "tests/component-inventory.ts",
-      "source_location": "L4753"
+      "source_location": "L4816"
     },
     {
       "id": "tests_component_inventory_notapplicable",
@@ -19044,7 +19044,7 @@
       "file_type": "code",
       "norm_label": "notapplicable",
       "source_file": "tests/component-inventory.ts",
-      "source_location": "L2318"
+      "source_location": "L2360"
     },
     {
       "id": "tests_component_inventory_openfacets",
@@ -19055,7 +19055,7 @@
       "file_type": "code",
       "norm_label": "openfacets",
       "source_file": "tests/component-inventory.ts",
-      "source_location": "L4450"
+      "source_location": "L4513"
     },
     {
       "id": "tests_component_inventory_routeinventory",
@@ -19066,7 +19066,7 @@
       "file_type": "code",
       "norm_label": "routeinventory",
       "source_file": "tests/component-inventory.ts",
-      "source_location": "L1796"
+      "source_location": "L1830"
     },
     {
       "id": "tests_component_inventory_scenariodescriptions",
@@ -19077,7 +19077,7 @@
       "file_type": "code",
       "norm_label": "scenariodescriptions",
       "source_file": "tests/component-inventory.ts",
-      "source_location": "L1971"
+      "source_location": "L2005"
     },
     {
       "id": "tests_component_inventory_scenariofamilies",
@@ -19099,7 +19099,7 @@
       "file_type": "code",
       "norm_label": "scenarioprojectexemptions",
       "source_file": "tests/component-inventory.ts",
-      "source_location": "L4660"
+      "source_location": "L4723"
     },
     {
       "id": "tests_component_inventory_scenarioprojectlexiconexemptions",
@@ -19110,7 +19110,7 @@
       "file_type": "code",
       "norm_label": "scenarioprojectlexiconexemptions",
       "source_file": "tests/component-inventory.ts",
-      "source_location": "L4727"
+      "source_location": "L4790"
     },
     {
       "id": "tests_component_inventory_scenarioprojects",
@@ -19121,7 +19121,7 @@
       "file_type": "code",
       "norm_label": "scenarioprojects",
       "source_file": "tests/component-inventory.ts",
-      "source_location": "L4500"
+      "source_location": "L4563"
     },
     {
       "id": "tests_core_ledger_e2e",
@@ -118583,18 +118583,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "tests/component-inventory.ts",
-      "source_location": "L1796",
-      "weight": 1.0
-    },
-    {
-      "source": "tests_component_inventory",
-      "target": "tests_component_inventory_scenariodescriptions",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "tests/component-inventory.ts",
-      "source_location": "L1971",
+      "source_location": "L1830",
       "weight": 1.0
     },
     {
@@ -118606,6 +118595,17 @@
       "confidence_score": 1.0,
       "source_file": "tests/component-inventory.ts",
       "source_location": "L2",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_component_inventory",
+      "target": "tests_component_inventory_scenariodescriptions",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "tests/component-inventory.ts",
+      "source_location": "L2005",
       "weight": 1.0
     },
     {
@@ -118627,7 +118627,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "tests/component-inventory.ts",
-      "source_location": "L2318",
+      "source_location": "L2360",
       "weight": 1.0
     },
     {
@@ -118638,7 +118638,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "tests/component-inventory.ts",
-      "source_location": "L2392",
+      "source_location": "L2434",
       "weight": 1.0
     },
     {
@@ -118649,7 +118649,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "tests/component-inventory.ts",
-      "source_location": "L4450",
+      "source_location": "L4513",
       "weight": 1.0
     },
     {
@@ -118660,7 +118660,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "tests/component-inventory.ts",
-      "source_location": "L4454",
+      "source_location": "L4517",
       "weight": 1.0
     },
     {
@@ -118671,7 +118671,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "tests/component-inventory.ts",
-      "source_location": "L4500",
+      "source_location": "L4563",
       "weight": 1.0
     },
     {
@@ -118682,7 +118682,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "tests/component-inventory.ts",
-      "source_location": "L4660",
+      "source_location": "L4723",
       "weight": 1.0
     },
     {
@@ -118693,7 +118693,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "tests/component-inventory.ts",
-      "source_location": "L4727",
+      "source_location": "L4790",
       "weight": 1.0
     },
     {
@@ -118704,7 +118704,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "tests/component-inventory.ts",
-      "source_location": "L4753",
+      "source_location": "L4816",
       "weight": 1.0
     },
     {
@@ -126062,5 +126062,5 @@
       "source_file": "tests/README.md"
     }
   ],
-  "built_at_commit": "6247a9323122d1d2953be53940efe789a0dfe405"
+  "built_at_commit": "bad1be72a8c9ff9cf6b500ff1839848c516fe555"
 }

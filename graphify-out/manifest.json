@@ -1272,9 +1272,9 @@
     "semantic_hash": ""
   },
   "tests/component-inventory.ts": {
-    "mtime": 1796407378.2300305,
-    "seen": 1796409857.200141,
-    "ast_hash": "d67932e21b065d1efcace0501e47415d",
+    "mtime": 1796413073.0998058,
+    "seen": 1796413088.2118452,
+    "ast_hash": "d5ef3c03b08ef5b3cd682b633f32b317",
     "semantic_hash": ""
   },
   "tests/core/charts.e2e.ts": {
