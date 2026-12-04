@@ -2,7 +2,7 @@ import { db, type StatementRow } from "@/data/db"
 import { newId, TREATMENT_VALUES } from "@/logic/shared"
 import { listStatements } from "@/logic/statements"
 import { ValidationError, Validator } from "@/logic/validate"
-import type { RuleCondition, RuleField, StatementRule } from "@/types"
+import type { LocationValue, RuleCondition, RuleField, RuleValue, StatementRule } from "@/types"
 
 export const RULE_FIELDS: { value: RuleField; label: string }[] = [
 	{ value: "title", label: "Title" },
@@ -93,8 +93,17 @@ export async function saveStatementRule(input: RuleInput, id?: string) {
 			"actions",
 			RULE_FIELDS.map(f => f.value),
 		)
-		if (!(field === "monthly_budget_id" && action?.value === null))
-			v.text(action?.value, `actions.${field}.value`, "Enter a value.")
+		const value: unknown = action?.value
+		if (field === "people") {
+			if (!Array.isArray(value) || !value.some(p => typeof p === "string" && p.trim()))
+				v.reject(`actions.${field}.value`, "Add at least one person.")
+		} else if (field === "location") {
+			const place = value as Partial<LocationValue> | null
+			v.text(place?.from, `actions.${field}.value`, "Enter a location.")
+			if (place?.to !== null && place?.to !== undefined)
+				v.text(place.to, `actions.${field}.value`, "Enter where this ended.")
+		} else if (!(field === "monthly_budget_id" && value === null))
+			v.text(value, `actions.${field}.value`, "Enter a value.")
 		if (field === "analytics_treatment")
 			v.oneOf(action?.value, `actions.${field}.value`, TREATMENT_VALUES)
 	}
@@ -131,9 +140,15 @@ export async function saveStatementRule(input: RuleInput, id?: string) {
 					})),
 				},
 				actions: Object.fromEntries(
-					Object.entries(input.actions).map(([field, action]) => [
+					Object.entries(input.actions).map(([field, { value }]) => [
 						field,
-						{ ...action, value: action.value?.trim() ?? null },
+						{
+							value: Array.isArray(value)
+								? [...new Set(value.map(p => p.trim()).filter(Boolean))]
+								: typeof value === "object" && value !== null
+									? { from: value.from.trim(), to: value.to?.trim() || null }
+									: (value?.trim() ?? null),
+						},
 					]),
 				) as StatementRule["actions"],
 				created_at: existing?.created_at ?? new Date().toISOString(),
@@ -161,11 +176,8 @@ export async function previewStatementRule(rule: Pick<StatementRule, "conditions
 }
 
 export type RuleRecommendation = {
-	rule_id: string
-	rule_name: string
-	field: RuleField
-	value: string | null
-}
+	[F in RuleField]: { rule_id: string; rule_name: string; field: F; value: RuleValue<F> }
+}[RuleField]
 /** Earlier rules win autofill conflicts. */
 export async function statementRecommendations(
 	statementIds: string[],
@@ -179,21 +191,30 @@ export async function statementRecommendations(
 		for (const { value: field } of RULE_FIELDS) {
 			const action = rule.actions[field]
 			if (!action) continue
-			if (field === "category_id" && !(await db.categories.get(action.value ?? ""))) continue
-			if (field === "monthly_budget_id" && action.value) {
-				const budget = await db.monthly_budgets.get(action.value)
+			if (
+				field === "category_id" &&
+				!(await db.categories.get(rule.actions.category_id?.value ?? ""))
+			)
+				continue
+			const budgetId = field === "monthly_budget_id" && rule.actions.monthly_budget_id?.value
+			if (budgetId) {
+				const budget = await db.monthly_budgets.get(budgetId)
 				if (!budget || budget.archived) continue
 			}
-			result.push({ rule_id: rule.id, rule_name: rule.name, field, ...action })
+			result.push({
+				rule_id: rule.id,
+				rule_name: rule.name,
+				field,
+				value: action.value,
+			} as RuleRecommendation)
 		}
 	}
 	return result
 }
 
-export function recommendationAutofill(
-	recommendations: RuleRecommendation[],
-): Partial<Record<RuleField, string | null>> {
-	const values: Partial<Record<RuleField, string | null>> = {}
-	for (const item of recommendations) if (!(item.field in values)) values[item.field] = item.value
+export function recommendationAutofill(recommendations: RuleRecommendation[]) {
+	const values: { [F in RuleField]?: RuleValue<F> } = {}
+	for (const item of recommendations)
+		if (!(item.field in values)) Object.assign(values, { [item.field]: item.value })
 	return values
 }

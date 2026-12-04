@@ -8,6 +8,8 @@ import { AllocationMismatch } from "@/components/allocate-bar"
 import AmountField from "@/components/form/amount-field"
 import CategoryField from "@/components/form/category-field"
 import DatetimeField from "@/components/form/datetime-field"
+import LocationField from "@/components/form/location-field"
+import PeopleField from "@/components/form/people-field"
 import RecordAnalyticsFields from "@/components/form/record-analytics-fields"
 import TextField from "@/components/form/text-field"
 import TextareaField from "@/components/form/textarea-field"
@@ -83,7 +85,7 @@ export default function RecordEditorDialog({
 	const completions = useLiveQuery(() => recordCompletions(), []) ?? {
 		titles: [],
 		locations: [],
-		peoples: [],
+		people: [],
 	}
 	// Resolve the Monthly Budget lookup before the popup mounts so the
 	// Analytics select keeps its laid-out label from the first frame.
@@ -96,7 +98,8 @@ export default function RecordEditorDialog({
 	// The first Delete click arms; the second deletes. Closing the dialog disarms.
 	const [armed, setArmed] = useState(false)
 
-	const { mergeErrors, clearApiError, resetApiErrors, setApiErrors } = useApiFormErrors()
+	const { getApiFieldErrors, mergeErrors, clearApiError, resetApiErrors, setApiErrors } =
+		useApiFormErrors()
 	const { locked, run } = useSubmitLock(isOpen)
 
 	const categoriesFlat = categories.flatMap(category => [category, ...category.children])
@@ -104,8 +107,10 @@ export default function RecordEditorDialog({
 	const form = useForm({
 		defaultValues: {
 			title: record.title,
-			people: record.people ?? "",
+			people: record.people,
 			location: record.location ?? "",
+			to_location: record.to_location ?? "",
+			split_location: record.to_location !== null,
 			datetime: record.datetime.replace(" ", "T"),
 			amount: record.amount,
 			category_id: record.category.id,
@@ -135,6 +140,7 @@ export default function RecordEditorDialog({
 						title: value.title,
 						people: value.people,
 						location: value.location,
+						to_location: value.split_location ? value.to_location : null,
 						description: value.description,
 						datetime: value.datetime,
 						amount: value.amount,
@@ -211,6 +217,11 @@ export default function RecordEditorDialog({
 		monthlyBudgetSource: state.values.monthly_budget_source,
 	}))
 	const analyticsCategory = categoriesFlat.find(category => category.id === analytics.categoryId)
+	const place = useStore(form.store, state => ({
+		location: state.values.location,
+		to_location: state.values.to_location,
+		split_location: state.values.split_location,
+	}))
 	const formStatements = useStore(form.store, state => state.values.statements)
 	const attachStatementsSheet = (
 		<StatementSearchSheet
@@ -294,6 +305,7 @@ export default function RecordEditorDialog({
 											<TextField
 												id={field.name}
 												label="Title"
+												placeholder="What was this for?"
 												value={field.state.value}
 												suggestions={completions?.titles ?? []}
 												errors={mergeErrors(
@@ -309,11 +321,12 @@ export default function RecordEditorDialog({
 									</form.Field>
 									<form.Field name="people">
 										{field => (
-											<TextField
+											<PeopleField
 												id={field.name}
 												label="People"
+												placeholder="Add people"
 												value={field.state.value}
-												suggestions={completions?.peoples ?? []}
+												suggestions={completions.people}
 												errors={mergeErrors(
 													field.state.meta.errors,
 													field.name,
@@ -325,24 +338,27 @@ export default function RecordEditorDialog({
 											/>
 										)}
 									</form.Field>
-									<form.Field name="location">
-										{field => (
-											<TextField
-												id={field.name}
-												label="Location"
-												value={field.state.value}
-												suggestions={completions?.locations ?? []}
-												errors={mergeErrors(
-													field.state.meta.errors,
-													field.name,
-												)}
-												onChange={value => {
-													field.handleChange(value)
-													clearApiError(field.name)
-												}}
-											/>
-										)}
-									</form.Field>
+									<LocationField
+										id="location"
+										label="Location"
+										placeholder="Add a place"
+										value={place}
+										suggestions={completions.locations}
+										errors={{
+											location: getApiFieldErrors("location"),
+											to_location: getApiFieldErrors("to_location"),
+										}}
+										onChange={next => {
+											form.setFieldValue("location", next.location)
+											form.setFieldValue("to_location", next.to_location)
+											form.setFieldValue(
+												"split_location",
+												next.split_location,
+											)
+											clearApiError("location")
+											clearApiError("to_location")
+										}}
+									/>
 									<form.Field name="datetime">
 										{field => (
 											<DatetimeField
@@ -364,6 +380,7 @@ export default function RecordEditorDialog({
 											<AmountField
 												id={field.name}
 												label="Amount"
+												placeholder="0.00"
 												value={field.state.value}
 												errors={mergeErrors(
 													field.state.meta.errors,
@@ -428,6 +445,7 @@ export default function RecordEditorDialog({
 											<TextareaField
 												id={field.name}
 												label="Description"
+												placeholder="Optional notes"
 												value={field.state.value}
 												errors={mergeErrors(
 													field.state.meta.errors,

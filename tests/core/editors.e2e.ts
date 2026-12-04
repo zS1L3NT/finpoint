@@ -655,8 +655,64 @@ test("Statement rule editor: Title, People and Location offer existing Record va
 		await dialog.getByLabel(label, { exact: true }).fill(typed)
 		await expect(page.getByRole("option", { name: option, exact: true })).toBeVisible()
 		await pickOption(page.getByRole("option", { name: option, exact: true }))
-		await expect(dialog.getByLabel(label, { exact: true })).toHaveValue(option)
+		// A picked person becomes a chip and leaves the input free for the next one.
+		if (label === "People")
+			await expect(dialog.locator("[data-slot=combobox-chip]")).toHaveText([option])
+		else await expect(dialog.getByLabel(label, { exact: true })).toHaveValue(option)
 	}
+})
+
+test("Record editor: people are added as chips and a Location splits into From and To", async ({
+	page,
+	workspace,
+}) => {
+	void workspace
+	const dialog = await openEditor(page, `/records/${record.id}`, "Edit Record", "Edit Record")
+	const people = dialog.getByLabel("People", { exact: true })
+	const chips = dialog.locator("[data-slot=combobox-chip]")
+	const known = getScenario("populated").tables.records.find(r => r.people.length)?.people[0]
+	if (!known) throw new Error("The populated scenario needs a Record with people.")
+
+	// A known name completes as it is typed; a new one is added as typed.
+	await people.fill(known)
+	await expect(page.getByRole("option", { name: known, exact: true })).toBeVisible()
+	await people.press("Enter")
+	await people.fill("Someone New")
+	await expect(page.getByRole("option", { name: "Add “Someone New”", exact: true })).toBeVisible()
+	await people.press("Enter")
+	await expect(chips).toHaveText([known, "Someone New"])
+	await expect(people).toHaveValue("")
+
+	const location = dialog.getByLabel("Location", { exact: true })
+	await location.fill("Home")
+	// Its suggestions are still open, which hides the rest of the form from assistive tech; a
+	// pointer reaches the format control all the same.
+	await dialog.getByRole("radio", { name: "From and to", includeHidden: true }).click()
+	await expect(dialog.getByLabel("From location", { exact: true })).toHaveValue("Home")
+	// Both ends are needed once it goes from one place to another.
+	await dialog.getByRole("button", { name: "Save changes" }).click()
+	await expect(dialog.getByLabel("To location", { exact: true })).toHaveAttribute(
+		"aria-invalid",
+		"true",
+	)
+	await dialog.getByLabel("To location", { exact: true }).fill("Changi")
+	await dialog.getByRole("button", { name: "Save changes", includeHidden: true }).click()
+	await expect(dialog).not.toBeVisible()
+	await expect(page.locator("main")).toContainText(`w/ ${known}, Someone New @ Home → Changi`)
+
+	await page.reload()
+	await page.getByRole("button", { name: "Edit Record", exact: true }).click()
+	const reopened = page.getByRole("dialog")
+	await expect(reopened.locator("[data-slot=combobox-chip]")).toHaveText([known, "Someone New"])
+	await expect(reopened.getByLabel("To location", { exact: true })).toHaveValue("Changi")
+	// Going back to one place keeps only the first place.
+	await expect(reopened.getByRole("radio", { name: "From and to" })).toBeChecked()
+	await reopened.getByRole("radio", { name: "One place" }).click()
+	await expect(reopened.getByLabel("To location", { exact: true })).toHaveCount(0)
+	await reopened.getByRole("button", { name: "Save changes" }).click()
+	await expect(reopened).not.toBeVisible()
+	const [saved] = (await readRows(page, "records")).filter(r => r.id === record.id)
+	expect(saved).toMatchObject({ location: "Home", to_location: null })
 })
 
 test("Record creator: validates required fields, applies Category defaults and persists values", async ({
@@ -773,7 +829,8 @@ test("Record editor: null optional fields, long title, sign and penny keyboard s
 	void workspace
 	const dialog = await openEditor(page, `/records/${record.id}`, "Edit Record", "Edit Record")
 	await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue(record.title)
-	await expect(dialog.getByLabel("People", { exact: true })).toHaveValue(record.people ?? "")
+	await expect(dialog.getByLabel("People", { exact: true })).toHaveValue("")
+	await expect(dialog.locator("[data-slot=combobox-chip]")).toHaveText(record.people)
 	await expect(dialog.getByLabel("Location", { exact: true })).toHaveValue(record.location ?? "")
 	await dialog.getByLabel("Title", { exact: true }).fill(longText)
 	const amount = dialog.getByLabel("Amount", { exact: true }).first()

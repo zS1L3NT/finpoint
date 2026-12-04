@@ -8,6 +8,7 @@ const { exportData, importData, parseImportFile } = await import("../../src/data
 const { createCategory, updateCategory } = await import("../../src/logic/categories")
 const { createRecord, updateRecord, listRecords, getRecord } = await import("../../src/logic/records")
 const { migrateRecordChoices } = await import("../../src/data/record-choices")
+const { migrateRecordPlaces } = await import("../../src/data/record-places")
 const { resolveRecordChoices } = await import("../../src/logic/record-choices")
 const { contribution } = await import("../../src/logic/analytics")
 const { hashSnapshot } = await import("../../src/data/snapshot-hash")
@@ -55,7 +56,8 @@ test("Taxi regression: category-origin automatic resolves to current saving/inve
 	const migrated = migrateRecordChoices(oldRow, true)
 	expect(migrated.treatment_choice).toEqual({ kind: "category" })
 	expect(migrated.monthly_budget_choice).toEqual({ kind: "category" })
-	await db.records.add(migrated as never)
+	// An import converts the old People and Location too.
+	await db.records.add(migrateRecordPlaces(migrated) as never)
 
 	const stored = await db.records.get("taxi-1")
 	if (!stored) throw new Error("missing")
@@ -266,7 +268,7 @@ test("old backup import converts to choices and validates", async () => {
 		}
 	})
 	const parsed = parseImportFile(JSON.stringify(old))
-	expect(parsed.version).toBe(8)
+	expect(parsed.version).toBe(9)
 	for (const row of parsed.tables.records as Record<string, unknown>[]) {
 		expect(row.treatment_choice).toBeDefined()
 		expect(row.monthly_budget_choice).toBeDefined()
@@ -335,7 +337,7 @@ test("version seven upgrade normalizes categories and converts choices while pre
 		old.close()
 		await db.open()
 		// Both conversions run directly from the released schema.
-		expect(db.verno).toBe(10)
+		expect(db.verno).toBe(11)
 		expect((await db.categories.get("food"))?.analytics_treatment).toBe("automatic")
 		expect(db.records.schema.indexes.some(index => index.name === "monthly_budget_id")).toBe(false)
 		const taxi = await db.records.get("taxi-1")

@@ -371,7 +371,7 @@ test("Record creator: learned suggestions apply on click and paused or archived 
 	await expect(coffee).toHaveCount(0)
 
 	await alex.click()
-	await expect(dialog.getByLabel("People", { exact: true })).toHaveValue("Alex")
+	await expect(dialog.locator("[data-slot=combobox-chip]")).toHaveText(["Alex"])
 	await expect(alex).toHaveCount(0)
 
 	await dialog.getByRole("button", { name: "Close", exact: true }).click()
@@ -383,7 +383,7 @@ test("Record creator: learned suggestions apply on click and paused or archived 
 		name: "Sentinel",
 		enabled: true,
 		conditions: { mode: "all", items: [{ operator: "contains", value: "7712" }] },
-		actions: { location: { value: "Sentinel Vale" } },
+		actions: { location: { value: { from: "Sentinel Vale", to: null } } },
 		created_at: "2026-10-01T00:06:00.000Z",
 		updated_at: "2026-10-01T00:06:00.000Z",
 	})
@@ -401,7 +401,7 @@ test("Record creator: learned suggestions apply on click and paused or archived 
 	await page.getByRole("button", { name: "Create Record" }).click()
 	await expect(dialog).toBeVisible()
 	await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue("Groceries")
-	await expect(dialog.getByLabel("People", { exact: true })).toHaveValue("Sam")
+	await expect(dialog.locator("[data-slot=combobox-chip]")).toHaveText(["Sam"])
 	const budget = dialog.getByLabel("Monthly budget", { exact: true })
 	await expect(budget).toContainText("Recurring")
 	await expect(budget).not.toContainText("Travel")
@@ -415,7 +415,7 @@ test("Record creator: learned suggestions apply on click and paused or archived 
 	await selectAllocatorStatements(page, [IDS.statements.unallocated[3]])
 	await page.getByRole("button", { name: "Create Record" }).click()
 	await expect(dialog).toBeVisible()
-	await expect(dialog.getByLabel("People", { exact: true })).toHaveValue("Sam")
+	await expect(dialog.locator("[data-slot=combobox-chip]")).toHaveText(["Sam"])
 	const isolatedBudget = dialog.getByLabel("Monthly budget", { exact: true })
 	await expect(isolatedBudget).toContainText("Unbudgeted")
 	await expect(isolatedBudget).not.toContainText("Travel")

@@ -58,8 +58,10 @@ export type Record = {
 	datetime: string
 	title: string
 	subtitle: string | null
-	people: string | null
+	people: string[]
 	location: string | null
+	/** Set only when the Record went from `location` to somewhere else. */
+	to_location: string | null
 	description: string | null
 	amount: number
 	allocated_amount: number
@@ -167,16 +169,19 @@ export type RuleCondition = {
 	operator: "contains" | "equals" | "regex"
 	value: string
 }
+/** A Record's place as one unit: a single location, or where it went from and to. */
+export type LocationValue = { from: string; to: string | null }
 /** Every action autofills; learned Record suggestions offer the one-click chips. */
 export type RuleActions = {
 	title?: { value: string }
-	people?: { value: string }
-	location?: { value: string }
+	people?: { value: string[] }
+	location?: { value: LocationValue }
 	category_id?: { value: string }
 	analytics_treatment?: { value: AnalyticsTreatment }
 	monthly_budget_id?: { value: string | null }
 }
 export type RuleField = keyof RuleActions
+export type RuleValue<F extends RuleField = RuleField> = NonNullable<RuleActions[F]>["value"]
 export type StatementRule = {
 	id: string
 	name: string

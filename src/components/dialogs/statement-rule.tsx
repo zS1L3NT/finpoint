@@ -2,6 +2,8 @@ import { useLiveQuery } from "dexie-react-hooks"
 import { useState } from "react"
 import { toast } from "sonner"
 import CategoryField from "@/components/form/category-field"
+import LocationField from "@/components/form/location-field"
+import PeopleField from "@/components/form/people-field"
 import SelectField from "@/components/form/select-field"
 import TextField from "@/components/form/text-field"
 import { UiIcon } from "@/components/icon"
@@ -43,7 +45,13 @@ import {
 	saveStatementRule,
 } from "@/logic/statement-rules"
 import { deleteFailureMessage, ValidationError } from "@/logic/validate"
-import type { CategoryWithChildren, RuleActions, RuleCondition, RuleField } from "@/types"
+import type {
+	CategoryWithChildren,
+	RuleActions,
+	RuleCondition,
+	RuleField,
+	RuleValue,
+} from "@/types"
 
 /** A saved rule to edit, or a suggested draft (no id) to review before creating it. */
 type Rule = RuleInput & { id?: string }
@@ -119,7 +127,7 @@ export default function StatementRuleDialog({
 		setConditions(rows => rows.map(row => (row.key === key ? { ...row, ...patch } : row)))
 		clearApiError("conditions")
 	}
-	const setAction = (field: RuleField, value: string | null | undefined) => {
+	const setAction = (field: RuleField, value: RuleValue | null | undefined) => {
 		setActions(current => {
 			const { [field]: _, ...rest } = current
 			return value === undefined ? rest : { ...rest, [field]: { value } }
@@ -162,10 +170,11 @@ export default function StatementRuleDialog({
 		.flatMap(([, messages]) => messages)
 	const valueInput = (field: RuleField) => {
 		const value = actions[field]?.value
+		const place = actions.location?.value
 		const select = (items: { value: string; label: string; disabled?: boolean }[]) => (
 			<SelectField
 				id={`rule-${field}`}
-				value={value === undefined ? UNSET : (value ?? UNBUDGETED)}
+				value={value === undefined ? UNSET : typeof value === "string" ? value : UNBUDGETED}
 				items={[{ value: UNSET, label: "Not set" }, ...items]}
 				errors={getApiFieldErrors(`actions.${field}.value`)}
 				onChange={next =>
@@ -187,24 +196,53 @@ export default function StatementRuleDialog({
 		) : field === "monthly_budget_id" ? (
 			select([
 				{ value: UNBUDGETED, label: "Unbudgeted" },
-				...selectableMonthlyBudgets(monthlyBudgets, value).map(b => ({
-					value: b.id,
-					label: b.name,
-					disabled: b.archived,
-				})),
+				...selectableMonthlyBudgets(monthlyBudgets, actions.monthly_budget_id?.value).map(
+					b => ({
+						value: b.id,
+						label: b.name,
+						disabled: b.archived,
+					}),
+				),
 			])
+		) : field === "people" ? (
+			<PeopleField
+				id={`rule-${field}`}
+				placeholder="Not set"
+				value={actions.people?.value ?? []}
+				suggestions={completions?.people ?? []}
+				errors={getApiFieldErrors(`actions.${field}.value`)}
+				onChange={people => setAction(field, people.length ? people : undefined)}
+			/>
+		) : field === "location" ? (
+			// An empty "to" keeps the switch on until it is turned off.
+			<LocationField
+				id={`rule-${field}`}
+				placeholder="Not set"
+				value={{
+					location: place?.from ?? "",
+					to_location: place?.to ?? "",
+					split_location: (place?.to ?? null) !== null,
+				}}
+				suggestions={completions?.locations ?? []}
+				errors={{ location: getApiFieldErrors(`actions.${field}.value`), to_location: [] }}
+				onChange={next =>
+					setAction(
+						field,
+						next.location || next.split_location
+							? {
+									from: next.location,
+									to: next.split_location ? next.to_location : null,
+								}
+							: undefined,
+					)
+				}
+			/>
 		) : (
 			<TextField
 				id={`rule-${field}`}
 				placeholder="Not set"
-				value={value ?? ""}
-				suggestions={
-					field === "title"
-						? (completions?.titles ?? [])
-						: field === "location"
-							? (completions?.locations ?? [])
-							: (completions?.peoples ?? [])
-				}
+				value={actions.title?.value ?? ""}
+				suggestions={completions?.titles ?? []}
 				errors={getApiFieldErrors(`actions.${field}.value`)}
 				onChange={next => setAction(field, next || undefined)}
 			/>

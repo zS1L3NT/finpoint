@@ -11,8 +11,9 @@ const { parseMonthlyFilters } = await import("../../src/logic/monthly")
 const record = (id: string, amount: number, treatment: AnalyticsTreatment) => ({
 	id,
 	title: id,
-	people: null,
+	people: [],
 	location: null,
+	to_location: null,
 	description: null,
 	datetime: "2026-10-03 12:00",
 	amount,

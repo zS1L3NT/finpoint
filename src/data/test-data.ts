@@ -257,8 +257,9 @@ export function generateTestData(): FinpointExport {
 		records: [] as {
 			id: string
 			title: string
-			people: string | null
+			people: string[]
 			location: string | null
+			to_location: string | null
 			description: string | null
 			datetime: string
 			amount: number
@@ -351,8 +352,9 @@ export function generateTestData(): FinpointExport {
 		tables.records.push({
 			id,
 			title: input.title,
-			people: input.people || null,
+			people: input.people ? [input.people] : [],
 			location: input.location || null,
+			to_location: null,
 			description: input.description || null,
 			datetime: stamp(input.day, 8 + Math.floor(rand() * 13), Math.floor(rand() * 60)),
 			amount: input.amount,

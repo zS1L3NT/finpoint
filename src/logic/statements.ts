@@ -2,6 +2,7 @@
 // and `Statement::appQuery` (filters, ordering, derived amounts).
 
 import { asPending, db, type StatementRow } from "@/data/db"
+import { compareRecords } from "@/logic/analytics"
 import { duplicateStatementIds, removeStatementDismissals } from "@/logic/duplicates"
 import { flagParam, numberParam, type ParamSource, textParam } from "@/logic/filter-params"
 import { paginateItems } from "@/logic/pagination"
@@ -222,15 +223,7 @@ export async function getStatement(id: string): Promise<StatementDetail> {
 				...record,
 				pivot: { amount: amountByRecord.get(record.id) ?? 0 },
 			}))
-			.sort(
-				(a, b) =>
-					b.datetime.localeCompare(a.datetime) ||
-					a.amount - b.amount ||
-					a.title.localeCompare(b.title) ||
-					(a.people ?? "").localeCompare(b.people ?? "") ||
-					(a.location ?? "").localeCompare(b.location ?? "") ||
-					(a.description ?? "").localeCompare(b.description ?? ""),
-			),
+			.sort(compareRecords),
 	}
 }
 

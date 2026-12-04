@@ -18,8 +18,9 @@ const category = (id: string, parent: string | null) => ({
 const record = (id: string, category_id: string) => ({
 	id,
 	title: id,
-	people: null,
+	people: [],
 	location: null,
+	to_location: null,
 	description: null,
 	datetime: "2026-10-03 12:00",
 	amount: -5,

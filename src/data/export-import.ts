@@ -7,6 +7,7 @@
 import { DateTime } from "luxon"
 import { db, withoutActionModes } from "@/data/db"
 import { migrateRecordChoices } from "@/data/record-choices"
+import { migrateRecordPlaces, migrateRuleActionPlaces } from "@/data/record-places"
 import {
 	DEFAULT_SETTINGS,
 	type FinpointSettings,
@@ -14,7 +15,7 @@ import {
 	replaceSettings,
 } from "@/data/settings"
 
-export const EXPORT_VERSION = 8
+export const EXPORT_VERSION = 9
 
 type TableName =
 	| "statement_rules"
@@ -135,7 +136,7 @@ export function parseImportFile(text: string): FinpointExport {
 		parsed.version = 7
 	}
 	if (parsed?.version === 6) parsed.version = 7
-	if (parsed?.version === 7) parsed.version = EXPORT_VERSION
+	if (parsed?.version === 7 || parsed?.version === 8) parsed.version = EXPORT_VERSION
 	if (parsed?.app !== "finpoint" || typeof parsed !== "object" || !parsed.tables) {
 		throw new Error("This file is not a Finpoint backup.")
 	}
@@ -157,6 +158,24 @@ export function parseImportFile(text: string): FinpointExport {
 		parsed.tables.records = (parsed.tables.records as Record<string, unknown>[]).map(row =>
 			migrateRecordChoices(row, categoryIds.has(String(row.category_id))),
 		)
+	if ((originalVersion ?? 0) < 9) {
+		parsed.tables.records = (parsed.tables.records as Record<string, unknown>[]).map(
+			migrateRecordPlaces,
+		)
+		parsed.tables.statement_rules = (
+			parsed.tables.statement_rules as { actions: Record<string, { value: unknown }> }[]
+		).map(rule => ({ ...rule, actions: migrateRuleActionPlaces(rule.actions) }))
+	}
+	for (const row of parsed.tables.records as Record<string, unknown>[]) {
+		const text = (value: unknown) => typeof value === "string"
+		if (
+			!Array.isArray(row.people) ||
+			!row.people.every(text) ||
+			!(row.location === null || text(row.location)) ||
+			!(row.to_location === null || (text(row.to_location) && row.location !== null))
+		)
+			throw new Error("This backup contains an invalid Record People or Location.")
+	}
 	for (const row of parsed.tables.records as Record<string, unknown>[]) {
 		const treatment = row.treatment_choice as Record<string, unknown> | undefined
 		const budget = row.monthly_budget_choice as Record<string, unknown> | undefined
