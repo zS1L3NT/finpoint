@@ -152,8 +152,9 @@ test("a Category filter on the Records sheet includes its child Categories", asy
 	const record = (id: string, category_id: string) => ({
 		id,
 		title: id,
-		people: null,
+		people: [],
 		location: null,
+		to_location: null,
 		description: null,
 		datetime: "2026-10-03 12:00",
 		amount: -5,

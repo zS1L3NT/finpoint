@@ -12,6 +12,7 @@
 
 import Dexie, { type Table } from "dexie"
 import { migrateRecordChoices } from "@/data/record-choices"
+import { migrateRecordPlaces, migrateRuleActionPlaces } from "@/data/record-places"
 import { hashLegacySnapshot, hashSnapshot } from "@/data/snapshot-hash"
 import type {
 	AnalyticsTreatment,
@@ -54,8 +55,10 @@ export type CategoryRow = {
 export type RecordRow = {
 	id: string
 	title: string
-	people: string | null
+	people: string[]
 	location: string | null
+	/** Set only when the Record went from `location` to somewhere else. */
+	to_location: string | null
 	description: string | null
 	/** "yyyy-MM-dd HH:mm" */
 	datetime: string
@@ -129,7 +132,7 @@ export type SettingsRow = {
 }
 
 export const DB_NAME = "finpoint"
-export const DB_VERSION = 10
+export const DB_VERSION = 11
 
 class FinpointDB extends Dexie {
 	statement_rules!: Table<StatementRule, string>
@@ -526,6 +529,58 @@ class FinpointDB extends Dexie {
 					})
 				if (clean) {
 					tables.monthly_budgets = await transaction.table("monthly_budgets").toArray()
+					await transaction.table("meta").put({
+						key: "drive_last_hash",
+						value: await Dexie.waitFor(hashSnapshot({ settings, tables })),
+					})
+				}
+			})
+		this.version(11)
+			.stores({})
+			.upgrade(async transaction => {
+				const tables: Record<string, unknown[]> = {}
+				for (const name of [
+					"statement_rules",
+					"accounts",
+					"statements",
+					"duplicate_dismissals",
+					"categories",
+					"records",
+					"allocations",
+					"budgets",
+					"budget_records",
+					"monthly_budgets",
+					"monthly_budget_defaults",
+					"monthly_budget_amounts",
+					"analytics_months",
+				])
+					tables[name] = await transaction.table(name).toArray()
+				const settings = {
+					default_filter_start_date:
+						(await transaction.table("settings").get("default_filter_start_date"))
+							?.value ?? null,
+					default_filter_end_date_today:
+						(await transaction.table("settings").get("default_filter_end_date_today"))
+							?.value === "true",
+				}
+				const lastHash = await transaction.table("meta").get("drive_last_hash")
+				const clean =
+					lastHash?.value === (await Dexie.waitFor(hashSnapshot({ settings, tables })))
+				await transaction
+					.table("records")
+					.toCollection()
+					.modify(row => {
+						Object.assign(row, migrateRecordPlaces(row))
+					})
+				await transaction
+					.table("statement_rules")
+					.toCollection()
+					.modify(row => {
+						row.actions = migrateRuleActionPlaces(row.actions)
+					})
+				if (clean) {
+					tables.records = await transaction.table("records").toArray()
+					tables.statement_rules = await transaction.table("statement_rules").toArray()
 					await transaction.table("meta").put({
 						key: "drive_last_hash",
 						value: await Dexie.waitFor(hashSnapshot({ settings, tables })),

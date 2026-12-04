@@ -12,12 +12,12 @@ import {
 	type MonthlyBudgetRow,
 	type StatementRow,
 } from "@/data/db"
-import { parseDatetime, pluralize } from "@/lib/utils"
+import { locationLabel, parseDatetime, pluralize } from "@/lib/utils"
 import { resolveRecordChoices } from "@/logic/record-choices"
 import { descriptionSimilarity, descriptionTokens, SAME_ACTIVITY } from "@/logic/similarity"
 import { matchesStatement } from "@/logic/statement-rules"
 import { listStatements } from "@/logic/statements"
-import type { RuleActions, RuleField, StatementRule } from "@/types"
+import type { LocationValue, RuleActions, RuleField, StatementRule } from "@/types"
 
 /** A value needs this share of all matching evidence to become a chip, so a field the
  * similar Records mostly left empty stays without one. */
@@ -40,7 +40,10 @@ type Example = {
 	tokens: string[]
 }
 
-export type RecordSuggestion = { field: RuleField; value: string; reason: string }
+/** People chips each offer one person to add; a Location chip offers a whole place. */
+export type RecordSuggestion =
+	| { field: Exclude<RuleField, "location">; value: string; reason: string }
+	| { field: "location"; value: LocationValue; reason: string }
 
 export type RuleSuggestion = {
 	key: string
@@ -64,30 +67,43 @@ export type SuggestionAccuracy = {
 	}[]
 }
 
+/**
+ * The values a Record holds for a field, as keys to count: each person on its own, and a place
+ * from and to as one key, so a place is only ever suggested whole.
+ */
 const FIELD_VALUES: Record<
 	RuleField,
-	(record: ReturnType<typeof resolveRecordChoices>) => string | null
+	(record: ReturnType<typeof resolveRecordChoices>) => string[]
 > = {
-	title: r => r.title,
+	title: r => [r.title],
 	people: r => r.people,
-	location: r => r.location,
-	category_id: r => r.category_id,
+	location: r => (r.location ? [placeKey({ from: r.location, to: r.to_location })] : []),
+	category_id: r => [r.category_id],
 	// Category defaults already supply these; only the user's own exceptions teach anything.
 	analytics_treatment: r =>
-		r.treatment_choice.kind === "explicit" ? r.treatment_choice.value : null,
+		r.treatment_choice.kind === "explicit" ? [r.treatment_choice.value] : [],
 	monthly_budget_id: r =>
 		r.monthly_budget_choice.kind === "explicit"
-			? r.monthly_budget_choice.id
+			? [r.monthly_budget_choice.id]
 			: r.monthly_budget_choice.kind === "unbudgeted"
-				? "unbudgeted"
-				: null,
+				? ["unbudgeted"]
+				: [],
 }
-/** Separates the people in a People value: "Sam & Alex", "Sam, Alex", "Sam and Alex". */
-const PEOPLE_SEPARATOR = /\s*(?:[&,+/]|\band\b)\s*/i
+// Typed text never holds this character, so it safely joins the two ends of a place.
+const placeKey = ({ from, to }: LocationValue) => (to === null ? from : `${from}\u0000${to}`)
+const fromPlaceKey = (key: string): LocationValue => {
+	const [from = "", to = null] = key.split("\u0000")
+	return { from, to }
+}
+/** A value key as the user reads it. */
+const keyLabel = (field: RuleField, key: string) => {
+	const { from, to } = fromPlaceKey(key)
+	return field === "location" ? (locationLabel(from, to) ?? key) : key
+}
 
 const CHIP_LIMIT: Record<RuleField, number> = {
 	title: 3,
-	people: 2,
+	people: 3,
 	location: 2,
 	category_id: 2,
 	analytics_treatment: 1,
@@ -175,22 +191,16 @@ function createModel({ statements, records, allocations }: Tables) {
 		if (list) list.push(record)
 		else titled.set(key, [record])
 	}
-	// Every People value split into its names ("Sam & Alex" → sam, alex), to spot them in bank
-	// text. Each person of a group also stands alone, so bank text naming only Alex can still
-	// suggest Alex though Alex was only ever recorded with others.
+	// Every person with the words of their name, to spot them in bank text, and when they were
+	// first recorded.
 	const firstUse = new Map<string, string>()
-	const use = (value: string, at: string) => {
-		if (!(at >= (firstUse.get(value) ?? "~"))) firstUse.set(value, at)
-	}
-	for (const record of records) {
-		if (!record.people) continue
-		use(record.people, record.datetime)
-		const names = record.people.split(PEOPLE_SEPARATOR).map(name => name.trim())
-		if (names.length > 1) for (const name of names) if (name) use(name, record.datetime)
-	}
-	const people = [...firstUse].map(([value, first]) => ({
-		people: value,
-		names: value.split(PEOPLE_SEPARATOR).map(descriptionTokens),
+	for (const record of records)
+		for (const person of record.people)
+			if (!(record.datetime >= (firstUse.get(person) ?? "~")))
+				firstUse.set(person, record.datetime)
+	const people = [...firstUse].map(([person, first]) => ({
+		person,
+		words: descriptionTokens(person),
 		first,
 	}))
 
@@ -217,6 +227,7 @@ function createModel({ statements, records, allocations }: Tables) {
 		shares,
 		titled,
 		people,
+		records,
 		times,
 	}
 }
@@ -399,14 +410,19 @@ function tally(
 	for (const { record, weight } of clues) {
 		if (!weight) continue
 		// Records that left the field empty still count, so a rarely filled field gets no chip.
+		// Each person of a group gets the Record's full weight, so groups still reach a chip.
 		result.total += weight
-		const value = FIELD_VALUES[field](record)
-		if (!value) continue
-		const entry = result.values.get(value) ?? { weight: 0, records: new Set(), latest: record }
-		entry.weight += weight
-		entry.records.add(record.id)
-		if (record.datetime > entry.latest.datetime) entry.latest = record
-		result.values.set(value, entry)
+		for (const value of FIELD_VALUES[field](record)) {
+			const entry = result.values.get(value) ?? {
+				weight: 0,
+				records: new Set(),
+				latest: record,
+			}
+			entry.weight += weight
+			entry.records.add(record.id)
+			if (record.datetime > entry.latest.datetime) entry.latest = record
+			result.values.set(value, entry)
+		}
 	}
 	return result
 }
@@ -468,11 +484,10 @@ function topValue(evidence: Evidence, field: RuleField, w: Weights) {
 	) => {
 		const total = clues.reduce((sum, clue) => sum + clue.weight, 0)
 		if (!total) return 0
-		for (const { record, weight } of clues) {
-			const value = FIELD_VALUES[field](record)
-			if (value && weight)
-				scores.set(value, (scores.get(value) ?? 0) + (weight / total) * share)
-		}
+		for (const { record, weight } of clues)
+			if (weight)
+				for (const value of FIELD_VALUES[field](record))
+					scores.set(value, (scores.get(value) ?? 0) + (weight / total) * share)
 		return share
 	}
 	const statements = evidence.statements.map(clue => ({
@@ -521,24 +536,39 @@ function replayable(tables: Tables, allocated: Map<string, StatementRow[]>) {
 }
 
 /**
- * The People value whose names all appear in the selected Statements' bank text (a transfer
- * "From: TAN ALEX"), naming the most people. Each name must sit within one description.
+ * The people whose names appear in the selected Statements' bank text (a transfer "From: TAN
+ * ALEX"). Each name must sit within one description.
  */
 function namedPeople(model: Model, statements: StatementRow[], before?: string) {
 	const descriptions = statements.map(s => new Set(descriptionTokens(s.description)))
-	return (
-		model.people
-			.filter(
-				({ names, first }) =>
-					(!before || first < before) &&
-					names.every(
-						name =>
-							name.length &&
-							descriptions.some(words => name.every(word => words.has(word))),
-					),
-			)
-			.sort((a, b) => b.names.length - a.names.length)[0]?.people ?? null
+	return model.people
+		.filter(
+			({ words, first }) =>
+				(!before || first < before) &&
+				words.length > 0 &&
+				descriptions.some(found => words.every(word => found.has(word))),
+		)
+		.map(({ person }) => person)
+}
+
+/**
+ * The people most often recorded with anyone already chosen: each on at least a quarter of the
+ * chosen people's Records, and never fewer than two.
+ */
+function companionsOf(model: Model, chosen: string[], before?: string) {
+	if (!chosen.length) return []
+	const shared = model.records.filter(
+		r => (!before || r.datetime < before) && r.people.some(p => chosen.includes(p)),
 	)
+	const counts = new Map<string, number>()
+	for (const record of shared)
+		for (const person of record.people)
+			if (!chosen.includes(person)) counts.set(person, (counts.get(person) ?? 0) + 1)
+	return [...counts]
+		.filter(([, count]) => count >= 2 && count / shared.length >= MIN_SHARE)
+		.sort(([, a], [, b]) => b - a)
+		.slice(0, CHIP_LIMIT.people)
+		.map(([value]) => ({ value, reason: `Often with ${chosen.join(", ")}` }))
 }
 
 /**
@@ -573,10 +603,14 @@ function learnWeights(
 		const relevant = cases.flatMap(({ record, statements, evidence }) => {
 			const actual = FIELD_VALUES[field](record)
 			// A title can only be suggested from bank text.
-			return actual && (field !== "title" || statements.length) ? [{ actual, evidence }] : []
+			return actual.length && (field !== "title" || statements.length)
+				? [{ actual, evidence }]
+				: []
 		})
 		const hits = (list: typeof relevant, w: Weights) =>
-			list.filter(({ actual, evidence }) => topValue(evidence, field, w) === actual).length
+			list.filter(({ actual, evidence }) =>
+				actual.includes(topValue(evidence, field, w) ?? ""),
+			).length
 		const train = relevant.slice(0, Math.floor(relevant.length * 0.75))
 		const check = relevant.slice(train.length)
 		let weights = startingWeights(field)
@@ -603,12 +637,10 @@ function learnWeights(
 	// often than not; in some workspaces they are merchants or the user's own name.
 	let right = 0
 	let wrong = 0
-	for (const { record, statements } of cases) {
-		const named = namedPeople(model, statements, record.datetime)
-		if (named === null) continue
-		if (named === record.people) right++
-		else wrong++
-	}
+	for (const { record, statements } of cases)
+		for (const person of namedPeople(model, statements, record.datetime))
+			if (record.people.includes(person)) right++
+			else wrong++
 	return { fields, namedPeople: right >= wrong }
 }
 
@@ -646,6 +678,7 @@ function suggest(
 		statements: StatementRow[]
 		title?: string
 		datetime?: string
+		people?: string[]
 		before?: string
 		exclude?: string
 	},
@@ -654,7 +687,7 @@ function suggest(
 	const active = new Set(monthlyBudgets.filter(b => !b.archived).map(b => b.id))
 	const known = new Set(categories.map(c => c.id))
 	const chips: RecordSuggestion[] = []
-	const ranked = { title: [] as string[], people: [] as string[], location: [] as string[] }
+	const ranked = { title: [] as string[], location: [] as string[] }
 	for (const field of Object.keys(FIELD_VALUES) as RuleField[]) {
 		const sorted = rank(evidence, field, weights.fields[field]).filter(([value]) =>
 			field === "category_id"
@@ -663,25 +696,45 @@ function suggest(
 					? value === "unbudgeted" || active.has(value)
 					: true,
 		)
-		if (field === "title" || field === "people" || field === "location")
-			ranked[field] = sorted.map(([value]) => value)
+		if (field === "title") ranked.title = sorted.map(([value]) => value)
+		// Either end of a ranked place completes the Location inputs.
+		if (field === "location")
+			ranked.location = [
+				...new Set(
+					sorted.flatMap(([key]) => {
+						const { from, to } = fromPlaceKey(key)
+						return to === null ? [from] : [from, to]
+					}),
+				),
+			]
 		for (const [value, { score, reason }] of sorted.slice(0, CHIP_LIMIT[field]))
-			if (score >= MIN_SHARE) chips.push({ field, value, reason })
+			if (score >= MIN_SHARE)
+				chips.push(
+					field === "location"
+						? { field, value: fromPlaceKey(value), reason }
+						: { field, value, reason },
+				)
 	}
 
 	// People named in the bank text lead, ahead of the learned guesses, where names have proved
-	// reliable for this workspace.
-	const named = weights.namedPeople ? namedPeople(model, input.statements, input.before) : null
-	if (named) {
+	// reliable for this workspace; then the people usually with whoever is already chosen.
+	const named = weights.namedPeople ? namedPeople(model, input.statements, input.before) : []
+	const leading = [
+		...named.map(value => ({ value, reason: "Named in the Statement" })),
+		...companionsOf(model, input.people ?? [], input.before).filter(
+			c => !named.includes(c.value),
+		),
+	]
+	if (leading.length) {
+		const lead = new Set(leading.map(l => l.value))
 		const at = chips.findIndex(c => c.field === "people")
-		const rest = chips.filter(c => !(c.field === "people" && c.value === named))
-		rest.splice(at < 0 ? rest.length : at, 0, {
-			field: "people",
-			value: named,
-			reason: "Named in the Statement",
-		})
+		const rest = chips.filter(c => !(c.field === "people" && lead.has(c.value)))
+		rest.splice(
+			at < 0 ? rest.length : at,
+			0,
+			...leading.map(item => ({ field: "people" as const, ...item })),
+		)
 		chips.splice(0, chips.length, ...rest)
-		ranked.people = [named, ...ranked.people.filter(p => p !== named)]
 	}
 
 	// A monthly charge goes where its earlier charges went, or else to a recurring Monthly
@@ -720,6 +773,7 @@ export async function recordSuggestions(input: {
 	statementIds: string[]
 	title?: string
 	datetime?: string
+	people?: string[]
 }) {
 	const tables = await loadTables()
 	const model = createModel(tables)
@@ -728,6 +782,7 @@ export async function recordSuggestions(input: {
 		statements: tables.statements.filter(s => ids.has(s.id)),
 		title: input.title,
 		datetime: input.datetime,
+		people: input.people,
 	})
 }
 
@@ -834,18 +889,18 @@ export async function suggestedStatementRules(): Promise<RuleSuggestion[]> {
 		const matched = tables.statements.filter((_, i) => descriptions[i]?.includes(phrase))
 		const records = matched.flatMap(s => labelled.get(s.id) ?? [])
 		if (records.length < RULE_SUPPORT) return []
+		// Every value nearly all the Records agree on: one at most, except for People.
 		const consensus = (field: RuleField) => {
 			const counts = new Map<string, number>()
-			for (const record of records) {
-				const value = FIELD_VALUES[field](record)
-				if (value) counts.set(value, (counts.get(value) ?? 0) + 1)
-			}
-			const [value, count] = [...counts.entries()].sort(([, a], [, b]) => b - a)[0] ?? []
-			return value && (count ?? 0) / records.length >= RULE_PURITY
-				? { value, count: count ?? 0 }
-				: null
+			for (const record of records)
+				for (const value of FIELD_VALUES[field](record))
+					counts.set(value, (counts.get(value) ?? 0) + 1)
+			return [...counts.entries()]
+				.filter(([, count]) => count / records.length >= RULE_PURITY)
+				.sort(([, a], [, b]) => b - a)
+				.map(([value, count]) => ({ value, count }))
 		}
-		const category = consensus("category_id")
+		const [category] = consensus("category_id")
 		if (!category) return []
 		return [{ phrase, matched, category, consensus }]
 	})
@@ -876,14 +931,17 @@ export async function suggestedStatementRules(): Promise<RuleSuggestion[]> {
 		for (const id of ids) covered.add(id)
 
 		const actions: RuleActions = { category_id: { value: candidate.category.value } }
-		for (const field of ["title", "people", "location", "monthly_budget_id"] as const) {
-			const agreed = candidate.consensus(field)
-			if (agreed) {
-				if (field === "monthly_budget_id")
-					actions[field] = { value: agreed.value === "unbudgeted" ? null : agreed.value }
-				else actions[field] = { value: agreed.value }
+		const [title] = candidate.consensus("title")
+		const people = candidate.consensus("people").map(p => p.value)
+		const [location] = candidate.consensus("location")
+		const [monthlyBudget] = candidate.consensus("monthly_budget_id")
+		if (title) actions.title = { value: title.value }
+		if (people.length) actions.people = { value: people }
+		if (location) actions.location = { value: fromPlaceKey(location.value) }
+		if (monthlyBudget)
+			actions.monthly_budget_id = {
+				value: monthlyBudget.value === "unbudgeted" ? null : monthlyBudget.value,
 			}
-		}
 		const sample = candidate.matched[0]?.description ?? candidate.phrase
 		const start = sample.toLowerCase().indexOf(candidate.phrase)
 		const text =
@@ -961,19 +1019,26 @@ export async function suggestionAccuracy(): Promise<SuggestionAccuracy> {
 			})
 			for (const entry of fields) {
 				const actual = FIELD_VALUES[entry.field](record)
-				const offered = chips.find(chip => chip.field === entry.field)?.value
-				if (!actual) {
+				const chip = chips.find(c => c.field === entry.field)
+				const offered =
+					chip && (chip.field === "location" ? placeKey(chip.value) : chip.value)
+				if (!actual.length) {
 					if (offered) entry.unwanted++
 					continue
 				}
 				entry.total++
-				if (offered === actual) entry.hits++
+				if (offered && actual.includes(offered)) entry.hits++
 				else if (offered) {
-					const miss = entry.misses.find(
-						m => m.offered === offered && m.actual === actual,
+					// Misses read as the user wrote them; a group of people lists them all.
+					const miss = {
+						offered: keyLabel(entry.field, offered),
+						actual: actual.map(value => keyLabel(entry.field, value)).join(", "),
+					}
+					const known = entry.misses.find(
+						m => m.offered === miss.offered && m.actual === miss.actual,
 					)
-					if (miss) miss.count++
-					else entry.misses.push({ offered, actual, count: 1 })
+					if (known) known.count++
+					else entry.misses.push({ ...miss, count: 1 })
 				}
 			}
 		}

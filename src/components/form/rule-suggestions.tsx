@@ -2,14 +2,15 @@ import { motion } from "framer-motion"
 import { UiIcon } from "@/components/icon"
 import { treatmentLabel } from "@/lib/analytics"
 import { TRANSITION } from "@/lib/motion"
+import { locationLabel } from "@/lib/utils"
 import type { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import type { RecordSuggestion } from "@/logic/suggestions"
-import type { AnalyticsTreatment, CategoryWithChildren, RuleField } from "@/types"
+import type { AnalyticsTreatment, CategoryWithChildren, RuleField, RuleValue } from "@/types"
 
-/** Display text for a rule value: names for ids, labels for treatments. */
+/** Display text for a rule value: names for ids, labels for treatments, people and places as written. */
 export function ruleValueLabel(
 	field: RuleField,
-	value: string | null,
+	value: RuleValue | null,
 	categories: CategoryWithChildren[],
 	monthlyBudgets: Awaited<ReturnType<typeof listMonthlyBudgets>> | undefined,
 ) {
@@ -22,7 +23,11 @@ export function ruleValueLabel(
 				? value === null
 					? "Unbudgeted"
 					: (monthlyBudgets?.find(b => b.id === value)?.name ?? "Unknown monthly budget")
-				: (value ?? "")
+				: Array.isArray(value)
+					? value.join(", ")
+					: typeof value === "object" && value !== null
+						? (locationLabel(value.from, value.to) ?? "")
+						: (value ?? "")
 }
 
 /** One-click chips learned from past Records; the field's current value never repeats as a chip. */
@@ -35,20 +40,29 @@ export default function RuleSuggestions({
 	disabled,
 }: {
 	field: RuleField
-	value: string
+	value: RuleValue
 	suggestions: RecordSuggestion[]
-	label: (value: string | null) => string
+	label: (value: RuleValue | null) => string
 	onApply: (item: RecordSuggestion) => void
 	disabled?: boolean
 }) {
-	const suggestions = all.filter(item => item.field === field && item.value !== value)
+	const suggestions = all.filter(
+		item =>
+			item.field === field &&
+			// People already chosen and the place already entered never repeat as chips.
+			!(Array.isArray(value)
+				? value.includes(item.value as string)
+				: item.field === "location" && typeof value === "object" && value !== null
+					? item.value.from === value.from && item.value.to === value.to
+					: item.value === value),
+	)
 	if (!suggestions.length) return null
 	return (
 		<div className="-mt-1 flex flex-wrap gap-1.5" aria-label="Suggestions from past Records">
 			{/* Suggestions resolve after the creator opens, so the chips rise in one by one. */}
 			{suggestions.map((item, index) => (
 				<motion.button
-					key={item.value}
+					key={label(item.value)}
 					initial={{ opacity: 0, y: 4 }}
 					animate={{ opacity: 1, y: 0 }}
 					transition={{ ...TRANSITION.fast, delay: index * 0.03 }}

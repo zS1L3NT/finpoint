@@ -3,6 +3,7 @@
 
 import { db, type RecordRow } from "@/data/db"
 import { canUseMonthlyBudget } from "@/lib/analytics"
+import { locationLabel } from "@/lib/utils"
 import { compareRecords, contribution } from "@/logic/analytics"
 import { duplicateStatementIds } from "@/logic/duplicates"
 import {
@@ -76,19 +77,39 @@ export class ConflictError extends Error {
 	}
 }
 
-function subtitle(people: string | null, location: string | null): string | null {
-	let out = ""
-	if (people) out += `w/ ${people}`
-	if (location) out += out ? ` @ ${location}` : `@ ${location}`
-	return out || null
+function subtitle(row: Pick<RecordRow, "people" | "location" | "to_location">): string | null {
+	const place = locationLabel(row.location, row.to_location)
+	return (
+		[row.people.length ? `w/ ${row.people.join(", ")}` : "", place ? `@ ${place}` : ""]
+			.filter(Boolean)
+			.join(" ") || null
+	)
+}
+
+/**
+ * People ordered by how many Records name them across the whole workspace, the most common
+ * first; ties read alphabetically.
+ */
+function byFrequency(records: Pick<RecordRow, "people">[]) {
+	const counts = new Map<string, number>()
+	for (const record of records)
+		for (const person of record.people) counts.set(person, (counts.get(person) ?? 0) + 1)
+	return (people: Iterable<string>) =>
+		[...people].sort(
+			(a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0) || a.localeCompare(b),
+		)
 }
 
 export async function enrichRecords(rows: RecordRow[]) {
 	const categories = new Map((await db.categories.toArray()).map(c => [c.id, c]))
 	const monthlyBudgets = new Map((await db.monthly_budgets.toArray()).map(b => [b.id, b]))
 	const byRecord = tallyAllocations(await db.allocations.toArray(), await pendingStatementIds())
+	const ordered = byFrequency(await db.records.toArray())
 	return rows.map(stored => {
-		const row = resolveRecordChoices(stored, categories.get(stored.category_id))
+		const row = resolveRecordChoices(
+			{ ...stored, people: ordered(stored.people) },
+			categories.get(stored.category_id),
+		)
 		const entry = byRecord.get(row.id)
 		const allocated_amount = entry?.sum ?? 0
 		const category = categories.get(row.category_id)
@@ -97,7 +118,7 @@ export async function enrichRecords(rows: RecordRow[]) {
 			allocated_amount,
 			pending_statement_count: entry?.pending ?? 0,
 			is_pending: isPendingRecord(row.amount, entry),
-			subtitle: subtitle(row.people, row.location),
+			subtitle: subtitle(row),
 			category: category
 				? {
 						...category,
@@ -137,8 +158,9 @@ export async function listRecords(filters: RecordFilters = {}) {
 		rows = rows.filter(
 			record =>
 				record.title.toLowerCase().includes(q) ||
-				(record.people ?? "").toLowerCase().includes(q) ||
+				record.people.some(person => person.toLowerCase().includes(q)) ||
 				(record.location ?? "").toLowerCase().includes(q) ||
+				(record.to_location ?? "").toLowerCase().includes(q) ||
 				(record.description ?? "").toLowerCase().includes(q),
 		)
 	}
@@ -227,8 +249,10 @@ export type RecordStatementInput = { id: string; amount: number }
 
 export type RecordInput = {
 	title: string
-	people?: string | null
+	people?: string[]
 	location?: string | null
+	/** A string, even an empty one, means the Record goes from `location` to here. */
+	to_location?: string | null
 	description?: string | null
 	datetime: string
 	amount: number
@@ -262,8 +286,22 @@ function validateRecordInput(input: RecordInput) {
 		)
 	if (input.monthly_budget_id != null && typeof input.monthly_budget_id !== "string")
 		v.reject("monthly_budget_id", "Invalid Monthly Budget.")
+	if (
+		input.people != null &&
+		!(Array.isArray(input.people) && input.people.every(p => typeof p === "string"))
+	)
+		v.reject("people", "Invalid People.")
+	const people = [...new Set((input.people ?? []).map(p => p.trim()).filter(Boolean))]
+	// Going somewhere needs both ends; a single place stays optional.
+	const split = typeof input.to_location === "string"
+	const location = split
+		? v.text(input.location, "location", "Enter where this started.")
+		: v.nullableText(input.location)
+	const to_location = split
+		? v.text(input.to_location, "to_location", "Enter where this ended.")
+		: null
 	v.throwIfInvalid()
-	return { ...input, title, datetime, amount, category_id }
+	return { ...input, title, people, location, to_location, datetime, amount, category_id }
 }
 
 function analyticsValues(
@@ -385,8 +423,9 @@ export async function createRecord(input: RecordInput) {
 			await db.records.add({
 				id,
 				title: dto.title.trim(),
-				people: dto.people?.trim() || null,
-				location: dto.location?.trim() || null,
+				people: dto.people,
+				location: dto.location,
+				to_location: dto.to_location,
 				description: dto.description?.trim() || null,
 				datetime: inputToStored(dto.datetime),
 				amount: dto.amount,
@@ -484,8 +523,9 @@ export async function updateRecord(id: string, input: RecordInput & { revision?:
 			const analytics = analyticsValues(dto, existing)
 			await db.records.update(id, {
 				title: dto.title.trim(),
-				people: dto.people?.trim() || null,
-				location: dto.location?.trim() || null,
+				people: dto.people,
+				location: dto.location,
+				to_location: dto.to_location,
 				description: dto.description?.trim() || null,
 				datetime: inputToStored(dto.datetime),
 				amount: dto.amount,
@@ -527,7 +567,7 @@ export async function recordCompletions() {
 
 	return {
 		titles: unique(records.map(r => r.title)),
-		locations: unique(records.map(r => r.location)),
-		peoples: unique(records.map(r => r.people)),
+		locations: unique(records.flatMap(r => [r.location, r.to_location])),
+		people: byFrequency(records)(new Set(records.flatMap(r => r.people))),
 	}
 }

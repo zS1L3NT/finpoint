@@ -277,12 +277,20 @@ function ComboboxChip({
 
 function ComboboxChipsInput({
   className,
+  onKeyDown,
   ...props
 }: ComboboxPrimitive.Input.Props) {
   return (
     <ComboboxPrimitive.Input
       data-slot="combobox-chip-input"
       className={cn("min-w-16 flex-1 text-sm outline-none md:text-xs/relaxed", className)}
+      onKeyDown={event => {
+        onKeyDown?.(event)
+        // Same as ComboboxInput: with the popup closed, let Escape close a surrounding dialog.
+        if (event.key === "Escape" && event.currentTarget.getAttribute("aria-expanded") !== "true") {
+          event.preventBaseUIHandler()
+        }
+      }}
       {...props}
     />
   )

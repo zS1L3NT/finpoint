@@ -27,16 +27,18 @@ export function compareRecords(
 		datetime: string
 		amount: number
 		title: string
-		people: string | null
+		people: string[]
 		location: string | null
+		to_location: string | null
 		description: string | null
 	},
 	b: {
 		datetime: string
 		amount: number
 		title: string
-		people: string | null
+		people: string[]
 		location: string | null
+		to_location: string | null
 		description: string | null
 	},
 ) {
@@ -44,8 +46,9 @@ export function compareRecords(
 		b.datetime.localeCompare(a.datetime) ||
 		a.amount - b.amount ||
 		a.title.localeCompare(b.title) ||
-		(a.people ?? "").localeCompare(b.people ?? "") ||
+		a.people.join(", ").localeCompare(b.people.join(", ")) ||
 		(a.location ?? "").localeCompare(b.location ?? "") ||
+		(a.to_location ?? "").localeCompare(b.to_location ?? "") ||
 		(a.description ?? "").localeCompare(b.description ?? "")
 	)
 }

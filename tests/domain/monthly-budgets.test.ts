@@ -81,8 +81,9 @@ test("forecast lines reconcile budgets and Unbudgeted spending across scopes", a
 			amount,
 			datetime: today.toFormat("yyyy-MM-01 12:00"),
 			category_id: "c",
-			people: null,
+			people: [],
 			location: null,
+			to_location: null,
 			description: null,
 			treatment_choice: { kind: "explicit", value: "spending" },
 			monthly_budget_choice: budget ? { kind: "explicit", id: budget } : { kind: "unbudgeted" },
@@ -154,8 +155,9 @@ test("forecast projections use the net pace after refunds and add scheduled spen
 				amount,
 				datetime: `2026-10-${day} 12:00`,
 				category_id: "c",
-				people: null,
+				people: [],
 				location: null,
+				to_location: null,
 				description: null,
 				treatment_choice: { kind: "explicit", value: "spending" },
 				monthly_budget_choice: { kind: "explicit", id: budget.id },
@@ -191,7 +193,7 @@ test("upgrades remove retired budget metadata and preserve Drive baselines", asy
 		await old.table("meta").put({ key: "drive_last_hash", value: baseline })
 		old.close()
 		await db.open()
-		expect(db.verno).toBe(10)
+		expect(db.verno).toBe(11)
 		expect(await db.monthly_budgets.toArray()).toEqual(rows.map(({ [legacyPaceKey]: _, group: _group, ...row }) => row))
 		expect((await db.meta.get("drive_last_hash"))?.value).toBe(clean ? await hashSnapshot(await exportData()) : baseline)
 	}
@@ -204,7 +206,7 @@ test("old backup import removes retired budget metadata and exports current fiel
 	for (const version of [6, 7, 8]) {
 		await importData({ ...backup, version, tables: { ...backup.tables, monthly_budgets: [{ ...budget, group: "core", [legacyPaceKey]: "daily" }] } })
 		expect(await db.monthly_budgets.get(budget.id)).toEqual(budget)
-		expect((await exportData()).version).toBe(8)
+		expect((await exportData()).version).toBe(9)
 		expect((await exportData()).tables.monthly_budgets).toEqual([budget])
 	}
 })
@@ -223,7 +225,7 @@ test("Total previous month includes budgets without current spending and Unbudge
 	await db.categories.add({ id: "c", name: "Food", icon: "", color: "", parent_category_id: null, analytics_treatment: "spending", default_monthly_budget_id: null })
 	await db.analytics_months.add({ month: today.minus({ months: 1 }).toFormat("yyyy-MM-01"), coverage: "complete", covered_through: null, excluded_from_comparisons: false })
 	for (const [id, choice] of [["budget", { kind: "explicit", id: budget.id }], ["unbudgeted", { kind: "unbudgeted" }]] as const) {
-		await db.records.add({ id, title: id, amount: -25, datetime: today.minus({ months: 1 }).toFormat("yyyy-MM-01 12:00"), category_id: "c", people: null, location: null, description: null, treatment_choice: { kind: "explicit", value: "spending" }, monthly_budget_choice: choice, revision: 1 })
+		await db.records.add({ id, title: id, amount: -25, datetime: today.minus({ months: 1 }).toFormat("yyyy-MM-01 12:00"), category_id: "c", people: [], location: null, to_location: null, description: null, treatment_choice: { kind: "explicit", value: "spending" }, monthly_budget_choice: choice, revision: 1 })
 	}
 	const { pace } = await getDashboardView({ month: today.toFormat("MMMM"), year: today.year, scope: "all" })
 	expect(pace.forecast[0].previous?.spending.at(-1)).toBe(50)

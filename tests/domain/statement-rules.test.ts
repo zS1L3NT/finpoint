@@ -126,10 +126,10 @@ test("paused rules and changed statements do not recommend; delete removes the r
 test("rules can fill people alongside the other text fields", async () => {
 	await db.statements.add(statement("s"))
 	await saveStatementRule(
-		input({ actions: { people: { value: "Alex" } } }),
+		input({ actions: { people: { value: ["Alex", " Sam "] } } }),
 	)
 	expect(recommendationAutofill(await statementRecommendations(["s"]))).toEqual({
-		people: "Alex",
+		people: ["Alex", "Sam"],
 	})
 })
 test("validation rejects bad operators, blank text, empty actions and missing references", async () => {

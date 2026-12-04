@@ -393,8 +393,9 @@ test("populated charts: tooltips stay numeric, drills work by keyboard and a Rec
 						store.put({
 							id,
 							title,
-							people: null,
+							people: [],
 							location: null,
+							to_location: null,
 							description: null,
 							datetime,
 							amount,

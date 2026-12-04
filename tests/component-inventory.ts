@@ -462,6 +462,40 @@ export const componentInventory: InventoryEntry[] = [
 		scenarios: ["field"],
 	},
 	{
+		path: "src/components/form/location-field.tsx",
+		owner: "team2",
+		routes: [
+			"/statements/[id]",
+			"/budgets/[id]",
+			"/allocator",
+			"/records/[id]",
+			"/records",
+			"/",
+			"/statement-rules",
+		],
+		visibleExports: ["default"],
+		dormantExports: [],
+		helperExports: [],
+		scenarios: ["field"],
+	},
+	{
+		path: "src/components/form/people-field.tsx",
+		owner: "team2",
+		routes: [
+			"/statements/[id]",
+			"/budgets/[id]",
+			"/allocator",
+			"/records/[id]",
+			"/records",
+			"/",
+			"/statement-rules",
+		],
+		visibleExports: ["default"],
+		dormantExports: [],
+		helperExports: [],
+		scenarios: ["field"],
+	},
+	{
 		path: "src/components/form/record-analytics-fields.tsx",
 		owner: "team2",
 		routes: [
@@ -1969,6 +2003,14 @@ export const routeInventory: RouteEntry[] = [
 
 /** Specific refinements of generic family cases. These remain required, not exempt. */
 export const scenarioDescriptions: Record<string, string> = {
+	"src/components/form/people-field.tsx#field.input":
+		"Label activation types a name; Enter completes a known name or adds a new one as a chip, the input clears, and the chips persist after reload",
+	"src/components/form/people-field.tsx#field.options":
+		"Typing lists matching past people, picking one adds its chip and frees the input, and a new name is offered as Add “name”",
+	"src/components/form/location-field.tsx#field.input":
+		"One place and From → to switch the format keeping the typed place; From → to requires both ends, saves and reloads them, and One place drops the To end",
+	"src/components/form/location-field.tsx#field.options":
+		"Typing lists matching past locations and picking one fills the field",
 	"src/components/dialogs/account.tsx#editor.validation":
 		"Validate supported required fields and boundary amounts, correct input and verify persisted values after reload; disabled paths asserted where this editor exposes them",
 	"src/components/dialogs/account.tsx#editor.conditional":
@@ -2390,6 +2432,27 @@ export const notApplicable: Record<string, string> = {
 
 /** Reviewed assertion mappings. Passing browser evidence is separate; unmapped cases fail by default. */
 export const behaviourCoverage: Record<string, string[]> = {
+	"src/components/form/people-field.tsx#export.default.behaviour": [
+		"Record editor: people are added as chips and a Location splits into From and To",
+		"Statement rule editor: Title, People and Location offer existing Record values",
+	],
+	"src/components/form/people-field.tsx#field.input": [
+		"Record editor: people are added as chips and a Location splits into From and To",
+	],
+	"src/components/form/people-field.tsx#field.options": [
+		"Record editor: people are added as chips and a Location splits into From and To",
+		"Statement rule editor: Title, People and Location offer existing Record values",
+	],
+	"src/components/form/location-field.tsx#export.default.behaviour": [
+		"Record editor: people are added as chips and a Location splits into From and To",
+		"Statement rule editor: Title, People and Location offer existing Record values",
+	],
+	"src/components/form/location-field.tsx#field.input": [
+		"Record editor: people are added as chips and a Location splits into From and To",
+	],
+	"src/components/form/location-field.tsx#field.options": [
+		"Statement rule editor: Title, People and Location offer existing Record values",
+	],
 	"src/components/dialogs/drive-overwrite-confirmation.tsx#export.default.behaviour": [
 		"Drive overwrite confirmation: Cancel animates popup and backdrop in and out",
 		"Drive overwrite confirmation: Replace Drive backup animates popup and backdrop in and out",
