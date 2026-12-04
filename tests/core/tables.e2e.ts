@@ -369,9 +369,10 @@ test("Records lists: later and future Records keep amounts and drills, long Reco
 		await page.keyboard.press("Enter")
 		const editor = page.getByRole("dialog", { name: "Edit Record", exact: true })
 		await expect(editor).toContainText(title)
+		// People are chips beside an empty input.
+		await expect(editor.locator("[data-slot=combobox-chip]")).toHaveText([people])
 		for (const [label, value] of [
 			["Title", title],
-			["People", people],
 			["Location", location],
 			["Description", description],
 		] as const)

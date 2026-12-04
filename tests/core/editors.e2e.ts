@@ -664,7 +664,7 @@ test("Record editor: people are added as chips and a Location splits into From a
 	workspace,
 }) => {
 	void workspace
-	const dialog = await openEditor(page, `/records/${record.id}`, "Edit Record", "Edit Record")
+	const dialog = await openEditor(page, `/records?record=${record.id}`, "Edit", "Edit Record")
 	const people = dialog.getByLabel("People", { exact: true })
 	const chips = dialog.locator("[data-slot=combobox-chip]")
 	const known = getScenario("populated").tables.records.find(r => r.people.length)?.people[0]
@@ -698,8 +698,8 @@ test("Record editor: people are added as chips and a Location splits into From a
 	await expect(page.locator("main")).toContainText(`w/ ${known}, Someone New @ Home → Changi`)
 
 	await page.reload()
-	await page.getByRole("button", { name: "Edit Record", exact: true }).click()
-	const reopened = page.getByRole("dialog")
+	await page.getByRole("button", { name: "Edit", exact: true }).click()
+	const reopened = page.getByRole("dialog", { name: "Edit Record", exact: true })
 	await expect(reopened.locator("[data-slot=combobox-chip]")).toHaveText([known, "Someone New"])
 	await expect(reopened.getByLabel("To location", { exact: true })).toHaveValue("Changi")
 	// Going back to one place keeps only the first place.

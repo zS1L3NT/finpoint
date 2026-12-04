@@ -471,15 +471,7 @@ export const componentInventory: InventoryEntry[] = [
 	{
 		path: "src/components/form/location-field.tsx",
 		owner: "team2",
-		routes: [
-			"/statements/[id]",
-			"/budgets/[id]",
-			"/allocator",
-			"/records/[id]",
-			"/records",
-			"/",
-			"/statement-rules",
-		],
+		routes: ["/budgets/[id]", "/allocator", "/records", "/", "/statement-rules"],
 		visibleExports: ["default"],
 		dormantExports: [],
 		helperExports: [],
@@ -488,15 +480,7 @@ export const componentInventory: InventoryEntry[] = [
 	{
 		path: "src/components/form/people-field.tsx",
 		owner: "team2",
-		routes: [
-			"/statements/[id]",
-			"/budgets/[id]",
-			"/allocator",
-			"/records/[id]",
-			"/records",
-			"/",
-			"/statement-rules",
-		],
+		routes: ["/budgets/[id]", "/allocator", "/records", "/", "/statement-rules"],
 		visibleExports: ["default"],
 		dormantExports: [],
 		helperExports: [],
