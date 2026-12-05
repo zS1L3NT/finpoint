@@ -1,7 +1,7 @@
 # Graph Report - ai-record-statement-pre-5f138a96d9227cc6  (2026-12-05)
 
 ## Corpus Check
-- 293 files · ~246,755 words
+- 293 files · ~246,806 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 8 file(s) not represented in the graph (top: (none) 5, .example 1, .lock 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `3bb46417`
+- Built from commit: `f785e485`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -531,16 +531,16 @@ Nodes (6): class-variance-authority, Alert(), AlertAction(), AlertDescription(),
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `cn()` connect `cn` to `Button`, `themeColor`, `(month)/page.tsx`, `records-sheet.tsx`, `category-history-chart.tsx`, `lib/motion.ts`, `Button`, `allocator/page.tsx`, `combobox.tsx`, `formatCurrency`, `duplicate-review.tsx`, `spending-calendar.tsx`, `monthly-budget-usage.tsx`, `primitives.tsx`, `duplicates/page.tsx`, `app-sidebar.tsx`, `sync/page.tsx`, `pagination.tsx`, `category-filter.tsx`, `alert-dialog.tsx`, `radix-ui`, `lucide-react`, `alert.tsx`?**
-  _High betweenness centrality (0.131) - this node is a cross-community bridge._
+  _High betweenness centrality (0.123) - this node is a cross-community bridge._
 - **What connects `Build app step`, `Build harness step (tests/harness/vite.config.ts)`, `Playwright browser cache (keyed on bun.lock)` to the rest of the system?**
   _84 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `dashboard.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.13813813813813813 - nodes in this community are weakly interconnected._
 - **Why does `react` connect `Button` to `(month)/page.tsx`, `records-sheet.tsx`, `cn`, `category-history-chart.tsx`, `lib/motion.ts`, `Button`, `allocator/page.tsx`, `combobox.tsx`, `formatCurrency`, `use-sync-status.ts`, `duplicate-review.tsx`, `package.json`, `spending-calendar.tsx`, `monthly-budget-usage.tsx`, `primitives.tsx`, `duplicates/page.tsx`, `app-sidebar.tsx`, `sync/page.tsx`, `budgets/[id]/page.tsx`, `pagination.tsx`, `category-filter.tsx`, `alert-dialog.tsx`, `(month)/layout.tsx`, `radix-ui`, `lucide-react`, `alert.tsx`?**
-  _High betweenness centrality (0.076) - this node is a cross-community bridge._
+  _High betweenness centrality (0.062) - this node is a cross-community bridge._
 - **Should `Button` be split into smaller, more focused modules?**
   _Cohesion score 0.053703493002616905 - nodes in this community are weakly interconnected._
-- **Why does `src/data/* (persistence, migrations, seeding, backup serialization, Drive storage)` connect `UI layer (app pages + components)` to `app-sidebar.tsx`?**
-  _High betweenness centrality (0.055) - this node is a cross-community bridge._
+- **Why does `@playwright/test` connect `@playwright/test` to `workflows.e2e.ts`, `fixtures.ts`, `core/editors.e2e.ts`, `core/routes.e2e.ts`, `package.json`, `ledger.e2e.ts`, `core/components.e2e.ts`, `support/motion.ts`?**
+  _High betweenness centrality (0.061) - this node is a cross-community bridge._
 - **Should `Tests README` be split into smaller, more focused modules?**
   _Cohesion score 0.05446853516657853 - nodes in this community are weakly interconnected._
