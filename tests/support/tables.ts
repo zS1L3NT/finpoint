@@ -26,7 +26,7 @@ export async function openMobileSidebarFromConsumerMotion(page: Page) {
 export type MotionConsumer = {
 	name: string
 	origin: string
-	action: "sidebar" | "sheet" | "workflow" | "heading" | "link" | "statement" | "view" | "pending"
+	action: "sidebar" | "sheet" | "workflow" | "heading" | "view" | "pending"
 	target: string
 	selector: string
 	dense: boolean
@@ -77,7 +77,7 @@ export async function fits(page: Page, element: Locator) {
 
 export function statementRow(page: Page, id: string) {
 	return page
-		.locator(`main a[href="/statements/${id}"]`)
+		.locator(`main a[href="/statements?statement=${id}"]`)
 		.filter({ visible: true })
 		.locator('xpath=ancestor::*[self::tr or contains(@class,"grid-cols-subgrid")][1]')
 }
