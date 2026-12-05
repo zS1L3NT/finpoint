@@ -102,9 +102,12 @@ async function expectRouteButtons(page: Page, route: string) {
 				.filter({ visible: true })
 				.first(),
 		).toBeVisible()
+	// The Allocator previews on a row click; its checkboxes wait for Select.
 	if (route === "/allocator")
 		await expect(
-			page.getByRole("checkbox", { name: "Select statement t1-s-free-2", exact: true }),
+			page
+				.locator('main a[href="/statements?statement=t1-s-free-2"]')
+				.filter({ visible: true }),
 		).toBeVisible()
 	const candidates = page.locator(
 		'button:visible, [role="button"]:visible, a[data-slot="button"]:visible',
@@ -143,7 +146,7 @@ test("workflow tabs and sparkline: tabs navigate by keyboard, Allocate keeps its
 }) => {
 	await seedWorkspace(page)
 	await test.step("workflow tabs: navigate by keyboard and Allocate keeps the default date filter", async () => {
-		await page.goto("/allocator")
+		await page.goto("/allocator?select=1")
 		const tabs = page.getByRole("navigation", { name: "Workflow views" })
 		await tabs.getByRole("link", { name: "Replace Pending", exact: true }).focus()
 		await page.keyboard.press("Enter")
@@ -163,7 +166,9 @@ test("workflow tabs and sparkline: tabs navigate by keyboard, Allocate keeps its
 			.click()
 		await expect(page).toHaveURL(/\/allocator\?start_date=2026-10-01/)
 		await expect(
-			page.getByRole("checkbox", { name: "Select statement t1-s-free-1", exact: true }),
+			page
+				.locator('main a[href="/statements?statement=t1-s-free-1"]')
+				.filter({ visible: true }),
 		).toBeVisible()
 	})
 	await test.step("total spending sparkline: keeps finite data marks and its endpoint follows changed month values", async () => {
@@ -603,6 +608,13 @@ test.describe("pinned 15 October 2026 date", () => {
 				).toBeVisible()
 				await expect(page.getByRole("dialog")).toHaveCount(0)
 				await expect(page.locator("main h2")).toHaveText(`${name}s`)
+				// The list still renders and still opens its rows.
+				const href =
+					route === "records"
+						? "/records?record=t1-r-groceries"
+						: `/statements?statement=${IDS.statements.splitPair[0]}`
+				await page.locator(`main a[href="${href}"]`).filter({ visible: true }).click()
+				await expect(page.getByRole("dialog", { name, exact: true })).toBeVisible()
 			})
 		}
 		for (const [route, missing] of [
@@ -1012,6 +1024,12 @@ test("Statement detail: long pending description stays readable on list and deta
 	await expect(
 		preview.getByRole("button", { name: "Open Pasar Malam", exact: true }),
 	).toBeVisible()
+	// Its form keeps the long description and leaves Save and Cancel on screen.
+	await preview.getByRole("button", { name: "Edit", exact: true }).click()
+	const editor = page.getByRole("dialog", { name: "Edit Pending Statement", exact: true })
+	await expect(editor.getByLabel("Description", { exact: true })).toHaveValue(description)
+	await fits(page, editor.getByRole("button", { name: "Save changes", exact: true }))
+	await fits(page, editor.getByRole("button", { name: "Cancel", exact: true }))
 	await page.goto(`/statements?statement=${IDS.statements.splitPair[0]}`)
 	const confirmed = page.getByRole("dialog", { name: "Statement", exact: true })
 	await expect(confirmed.getByText("Confirmed", { exact: true })).toBeVisible()

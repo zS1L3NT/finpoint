@@ -545,7 +545,7 @@ test("keyboard origins: Records, Statements, Accounts, Budgets and Categories dr
 		await page.evaluate(() => localStorage.clear())
 		await page.goto(origin)
 	}
-	await test.step("Records list: keyboard opens the Record editor over the filtered list", async () => {
+	await test.step("Records list: keyboard opens the Record preview over the filtered list", async () => {
 		const origin =
 			"/records?query=FairPrice+Run&page=1&per_page=5&start_date=2026-10-01&end_date=2026-10-31&min_amount=-100&max_amount=0"
 		await reset(origin)

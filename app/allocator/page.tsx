@@ -50,6 +50,8 @@ export default function AllocatorPage() {
 	const endDate = searchParams.get("end_date")
 	const minAmount = searchParams.get("min_amount")
 	const maxAmount = searchParams.get("max_amount")
+	// Rows preview their Statement until Select shows the checkboxes; then a row click ticks it.
+	const selecting = searchParams.get("select") === "1"
 
 	const { query, page, pageSize, handleQueryChange, handlePageSizeChange, setParams } =
 		usePaginatedTableState()
@@ -74,6 +76,7 @@ export default function AllocatorPage() {
 	)
 
 	const [selectedIds, setSelectedIds] = useState<string[]>([])
+	if (!selecting && selectedIds.length) setSelectedIds([])
 	const selectedKey = selectedIds.join(",")
 	// The result carries the key it was read for, so a result for an older selection is never
 	// mistaken for the current one while the query resubscribes.
@@ -140,7 +143,7 @@ export default function AllocatorPage() {
 	const statementColumns = useStatementColumns<Statement>({
 		amount: "allocable",
 		onOpen: setOpenStatement,
-		selectable: true,
+		selectable: selecting,
 		grouped: true,
 	})
 	const toggleStatement = (statement: Statement) =>
@@ -152,16 +155,30 @@ export default function AllocatorPage() {
 	const statementMobileRow = useStatementMobileRow<Statement>({
 		amount: "allocable",
 		onOpen: setOpenStatement,
-		selectable: true,
+		selectable: selecting,
 		grouped: true,
-		leading: statement => (
-			<Checkbox
-				checked={selectedIds.includes(statement.id)}
-				onCheckedChange={() => toggleStatement(statement)}
-				aria-label={`Select statement ${statement.id}`}
-			/>
-		),
+		leading: statement =>
+			selecting ? (
+				<Checkbox
+					checked={selectedIds.includes(statement.id)}
+					onCheckedChange={() => toggleStatement(statement)}
+					aria-label={`Select statement ${statement.id}`}
+				/>
+			) : null,
 	})
+	const selectColumn = {
+		id: "select",
+		meta: { width: TABLE_WIDTH_CLASSNAMES.CHECKBOX },
+		cell: ({ row }: { row: { original: Statement } }) => (
+			<div className="flex items-center justify-center">
+				<Checkbox
+					checked={selectedIds.includes(row.original.id)}
+					onCheckedChange={() => toggleStatement(row.original)}
+					aria-label={`Select statement ${row.original.id}`}
+				/>
+			</div>
+		),
+	}
 
 	return (
 		<>
@@ -177,28 +194,28 @@ export default function AllocatorPage() {
 
 				<PaginatedDataTable
 					paginated={paginated}
-					columns={[
-						{
-							id: "select",
-							meta: { width: TABLE_WIDTH_CLASSNAMES.CHECKBOX },
-							cell: ({ row }) => (
-								<div className="flex items-center justify-center">
-									<Checkbox
-										checked={selectedIds.includes(row.original.id)}
-										onCheckedChange={() => toggleStatement(row.original)}
-										aria-label={`Select statement ${row.original.id}`}
-									/>
-								</div>
-							),
-						},
-						...statementColumns,
-					]}
+					columns={selecting ? [selectColumn, ...statementColumns] : statementColumns}
 					header={{
 						query,
 						onQueryChange: handleQueryChange,
 						pageSize,
 						onPageSizeChange: handlePageSizeChange,
 						searchPlaceholder: "Search descriptions...",
+						actions: (
+							<Button
+								variant="outline"
+								aria-pressed={selecting}
+								onClick={() =>
+									setParams({ select: selecting ? null : "1" }, { replace: true })
+								}
+							>
+								<IconifyIcon
+									icon={selecting ? "lucide:check" : "lucide:list-checks"}
+									data-icon="inline-start"
+								/>
+								{selecting ? "Done" : "Select"}
+							</Button>
+						),
 						filters: (
 							<FilterBar>
 								<FilterSelect
@@ -263,7 +280,7 @@ export default function AllocatorPage() {
 						className: "gap-2",
 					}}
 					footer={{
-						summary: `${selectedStatements.length} selected. Showing ${paginated.data.length} of ${pluralize(paginated.total, "statement")}.`,
+						summary: `${selecting ? `${selectedStatements.length} selected. ` : ""}Showing ${paginated.data.length} of ${pluralize(paginated.total, "statement")}.`,
 					}}
 					selectedIds={selectedIds}
 					mobileRow={statementMobileRow}
@@ -272,7 +289,7 @@ export default function AllocatorPage() {
 						statement => statement.allocable_amount,
 						"Left to allocate on this page",
 					)}
-					onRowClick={toggleStatement}
+					onRowClick={selecting ? toggleStatement : setOpenStatement}
 					emptyMessage="No statements found."
 					loading={statementsQuery === undefined}
 				/>

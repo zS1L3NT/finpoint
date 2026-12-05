@@ -368,7 +368,7 @@ test("pending confirmation sheet: stays silent while held after closed time, the
 	workspace,
 }) => {
 	expect(workspace).toBe("populated")
-	await page.goto("/allocator")
+	await page.goto("/allocator?select=1")
 	await expect(
 		page.locator("main").getByRole("heading", { name: "Workflows", exact: true, level: 2 }),
 	).toBeVisible()
@@ -551,7 +551,7 @@ test("pending confirmation sheet: keeps prior rows while a held query change res
 }) => {
 	expect(workspace).toBe("populated")
 	await seedPendingSearch(page)
-	await page.goto("/allocator")
+	await page.goto("/allocator?select=1")
 	await page.getByRole("checkbox", { name: "Select statement t1-s-free-2", exact: true }).check()
 	await page.getByRole("button", { name: "Replace Pending", exact: true }).click()
 	const sheet = page.getByRole("dialog", { name: "Replace a pending Statement", exact: true })
@@ -580,7 +580,7 @@ test("pending confirmation sheet: clears prior rows when reopened for another St
 }) => {
 	expect(workspace).toBe("populated")
 	await seedPendingSearch(page)
-	await page.goto("/allocator")
+	await page.goto("/allocator?select=1")
 	const first = page.getByRole("checkbox", { name: "Select statement t1-s-free-2", exact: true })
 	await first.check()
 	await page.getByRole("button", { name: "Replace Pending", exact: true }).click()

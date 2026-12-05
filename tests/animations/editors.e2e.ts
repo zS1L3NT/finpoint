@@ -368,7 +368,7 @@ test("Record creator: an allocation card grows for its error without squashing",
 	// A tall viewport keeps the allocation card on screen while it grows.
 	const size = page.viewportSize() ?? { width: 1440, height: 900 }
 	await page.setViewportSize({ width: size.width, height: 1400 })
-	await page.goto("/allocator")
+	await page.goto("/allocator?select=1")
 	const box = page.getByRole("checkbox", {
 		name: `Select statement ${IDS.statements.unallocated[2]}`,
 		exact: true,
@@ -416,7 +416,7 @@ test("Record creator: learned chips and late autofill notes rise in after the cr
 	// occupies the viewport while it enters.
 	const size = page.viewportSize() ?? { width: 1440, height: 900 }
 	await page.setViewportSize({ width: size.width, height: 1400 })
-	await page.goto("/allocator")
+	await page.goto("/allocator?select=1")
 	const box = page.getByRole("checkbox", {
 		name: `Select statement ${IDS.statements.unallocated[2]}`,
 		exact: true,
@@ -491,7 +491,7 @@ test("editor popups: every create and update dialog exits before removal and reo
 	for (const editor of editors) {
 		if (editor.name === "Statement rule creator")
 			await seedWorkspace(page, "populated", { statement_rules: statementRules() })
-		await test.step(`${editor.name}: Cancel and Escape animate popup and backdrop exits`, async () => {
+		await test.step(`${editor.name}: closing animates popup and backdrop exits, and it reopens`, async () => {
 			await page.goto(editor.route)
 			const preview = previewOf(editor)
 			if (preview) {
@@ -551,7 +551,7 @@ test("editor popups: saving every existing editor preserves its popup and backdr
 	for (const editor of editors.filter(editor => editor.name.endsWith("editor"))) {
 		if (editor.name === "Statement rule editor")
 			await seedWorkspace(page, "populated", { statement_rules: statementRules() })
-		await test.step(`${editor.name}: successful save animates before removal`, async () => {
+		await test.step(`${editor.name}: a save animates out, or swaps back to its preview in place`, async () => {
 			await page.goto(editor.route)
 			const preview = previewOf(editor)
 			if (preview) await openPreview(page, preview.href)
@@ -562,13 +562,28 @@ test("editor popups: saving every existing editor preserves its popup and backdr
 			await dialog.getByLabel(editor.field, { exact: true }).fill(`${editor.value} motion`)
 			await dialog.getByLabel(editor.field, { exact: true }).press("Tab")
 			if (preview) {
+				// Saving swaps the same popup back to the preview: nothing exits or remounts.
+				const popup = await page.locator('[data-slot="dialog-content"]').elementHandle()
 				await dialog.getByRole("button", { name: "Save changes", exact: true }).click()
 				const shown = page.getByRole("dialog", { name: preview.name, exact: true })
 				await expect(shown).toContainText(`${editor.value} motion`)
 				await expect(page.locator('[data-slot="dialog-content"]')).toHaveCount(1)
-				await expectModalExit(page, '[data-slot="dialog-content"]', () =>
-					page.keyboard.press("Escape"),
-				)
+				expect(await popup?.evaluate(element => element.isConnected)).toBe(true)
+				await expect(page.locator('[data-slot="dialog-content"]')).toHaveCSS("opacity", "1")
+				// Deleting from the form is what removes it, and that exit animates.
+				if (editor.name === "Record editor") {
+					await shown.getByRole("button", { name: "Edit", exact: true }).click()
+					const remove = dialog
+						.getByRole("button", { name: "Delete", exact: true })
+						.filter({ visible: true })
+					await remove.click()
+					await expectModalExit(page, '[data-slot="dialog-content"]', () =>
+						dialog
+							.getByRole("button", { name: "Yes, delete Record", exact: true })
+							.filter({ visible: true })
+							.click(),
+					)
+				}
 				return
 			}
 			await expectModalExit(page, '[data-slot="dialog-content"]', () =>

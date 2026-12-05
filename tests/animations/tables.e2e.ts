@@ -760,7 +760,7 @@ test("allocator: an allocated Statement fades out and the rows below slide up", 
 	tag: ["@reduced-motion"],
 }, async ({ page, workspace }) => {
 	void workspace
-	await page.goto("/allocator")
+	await page.goto("/allocator?select=1")
 	const id = IDS.statements.unallocated[3]
 	const box = page.getByRole("checkbox", { name: `Select statement ${id}`, exact: true })
 	await expect(box).toBeVisible()

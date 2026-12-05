@@ -50,7 +50,7 @@ test("app modal surfaces: show backdrops, restore focus and reopen after Escape"
 		await expect(page.getByRole("dialog")).toHaveCount(0)
 	})
 	await test.step("Statement replacement review: selected content, backdrop and cancel restore sheet", async () => {
-		await page.goto("/allocator")
+		await page.goto("/allocator?select=1")
 		await page
 			.getByRole("checkbox", {
 				name: `Select statement ${IDS.statements.unallocated[3]}`,
@@ -212,7 +212,7 @@ test("Record creator: a tall form scrolls its body between a pinned header and f
 }) => {
 	void workspace
 	await page.setViewportSize({ width: 390, height: 600 })
-	await page.goto("/allocator")
+	await page.goto("/allocator?select=1")
 	await page
 		.getByRole("checkbox", {
 			name: `Select statement ${IDS.statements.unallocated[2]}`,
@@ -285,7 +285,7 @@ test("app modal surfaces: backdrops darken the page at half opacity", {
 		await expect(page.getByRole("dialog")).toHaveCount(0)
 	})
 	await test.step("sheet overlay: settled colour alpha reads half", async () => {
-		await page.goto("/allocator")
+		await page.goto("/allocator?select=1")
 		await page
 			.getByRole("checkbox", {
 				name: `Select statement ${IDS.statements.unallocated[3]}`,
@@ -322,7 +322,7 @@ test("Statement replacement: reconciles transfer summary and blocks invalid pair
 				amount: -1,
 			})
 		await seedWorkspace(page, "populated", tables)
-		await page.goto("/allocator")
+		await page.goto("/allocator?select=1")
 		await page
 			.getByRole("checkbox", { name: `Select statement ${incoming}`, exact: true })
 			.check()

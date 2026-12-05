@@ -4,6 +4,7 @@ import type { StatementRule } from "@/types"
 import { IDS, learnedCoffee, statementRules } from "../support/data"
 import { pickOption } from "../support/editors"
 import { expect, seedWorkspace, test } from "../support/fixtures"
+import { statementRow } from "../support/tables"
 
 const GOOGLE_RE = /google|gstatic|googleapis/i
 
@@ -87,7 +88,7 @@ async function pickCategory(page: Page, name: string) {
 }
 
 async function selectAllocatorStatements(page: Page, ids: string[]) {
-	await page.goto("/allocator")
+	await page.goto("/allocator?select=1")
 	for (const id of ids) {
 		const box = page.getByRole("checkbox", {
 			name: `Select statement ${id}`,
@@ -98,7 +99,11 @@ async function selectAllocatorStatements(page: Page, ids: string[]) {
 	}
 }
 
-async function expectAllocatorSelection(page: Page, summary: string, footer: string) {
+async function expectAllocatorSelection(
+	page: Page,
+	summary: string | RegExp,
+	footer: string | RegExp,
+) {
 	// SelectionBar summary lives in the complementary aside; the table footer
 	// summary lives in main. Asserting both keeps the check finite.
 	await expect(page.getByRole("complementary").getByText(summary)).toBeVisible()
@@ -113,6 +118,54 @@ async function ensureAllocatorDatetime(dialog: ReturnType<Page["getByRole"]>) {
 	if (!(await time.inputValue())) await time.fill("12:00")
 	await expect(time).not.toHaveValue("")
 }
+
+test("allocator: a row click previews its Statement until Select shows the checkboxes, and Done clears them", async ({
+	page,
+	workspace,
+}) => {
+	expect(workspace).toBe("populated")
+	const id = IDS.statements.unallocated[2]
+	const row = statementRow(page, id)
+	const box = page.getByRole("checkbox", { name: `Select statement ${id}`, exact: true })
+	const select = page.getByRole("button", { name: "Select", exact: true })
+	const preview = page.getByRole("dialog", { name: "Statement", exact: true })
+
+	await page.goto("/allocator")
+	await expect(row).toBeVisible()
+	await expect(page.getByRole("checkbox")).toHaveCount(0)
+	await expect(select).toHaveAttribute("aria-pressed", "false")
+	// Off the title, the row itself opens the preview.
+	await row.click({ position: { x: 4, y: 4 } })
+	await expect(preview).toBeVisible()
+	await page.keyboard.press("Escape")
+	await expect(preview).toHaveCount(0)
+
+	await select.click()
+	await expect(page).toHaveURL(/[?&]select=1/)
+	const done = page.getByRole("button", { name: "Done", exact: true })
+	await expect(done).toHaveAttribute("aria-pressed", "true")
+	await row.click({ position: { x: 4, y: 4 } })
+	await expect(box).toBeChecked()
+	await expect(preview).toHaveCount(0)
+	// In Select, the title is still the way into the preview, and it leaves the tick alone.
+	await page
+		.locator(`main a[href="/statements?statement=${id}"]`)
+		.filter({ visible: true })
+		.click()
+	await expect(preview).toBeVisible()
+	await page.keyboard.press("Escape")
+	await expect(preview).toHaveCount(0)
+	await expect(box).toBeChecked()
+	await expectAllocatorSelection(page, /^1 selected · /, /^1 selected\. Showing /)
+
+	await done.click()
+	await expect(page).not.toHaveURL(/select=1/)
+	await expect(page.getByRole("checkbox")).toHaveCount(0)
+	await expect(page.getByRole("complementary").getByText(/selected · /)).toHaveCount(0)
+	// Back in Select, nothing is still ticked.
+	await select.click()
+	await expect(box).not.toBeChecked()
+})
 
 test("allocator: exact Statements allocate to a new Record and persist across reload", async ({
 	page,
@@ -484,7 +537,7 @@ test("Statement preview: not, partial and fully allocated states show finite val
 	await blockGoogle(page)
 
 	await page.goto("/statements?statement=t1-s-free-2")
-	expect((await previewAllocation(page, "Statement")).allocated).toBe(0)
+	expect(await previewAllocation(page, "Statement")).toEqual({ allocated: 0, amount: -52.4 })
 
 	await selectAllocatorStatements(page, [IDS.statements.unallocated[2]])
 	await expectAllocatorSelection(
@@ -799,6 +852,13 @@ test("pending queue: replacing a Pending Statement preserves Allocations on the 
 	await pickOption(page.getByRole("option", { name: "All unallocated imports" }))
 	const candidateSection = page.locator("section[aria-labelledby='candidate-title']")
 	await candidateSection.getByPlaceholder("Search descriptions...").fill("SHENG SIONG")
+	// A candidate opens its preview before it is chosen, and closing it leaves the choice alone.
+	await candidateSection.getByRole("button", { name: "Open Statement", exact: true }).click()
+	const candidatePreview = page.getByRole("dialog", { name: "Statement", exact: true })
+	await expect(candidatePreview).toContainText("SHENG SIONG 9902")
+	expect(await previewAllocation(page, "Statement")).toEqual({ allocated: 0, amount: -52.4 })
+	await page.keyboard.press("Escape")
+	await expect(candidatePreview).toHaveCount(0)
 	await page.getByRole("button", { name: "Replace", exact: true }).click()
 	const review = page.getByRole("dialog", { name: "Review Statement replacement" })
 	await expect(review).toBeVisible()
@@ -818,9 +878,8 @@ test("pending queue: replacing a Pending Statement preserves Allocations on the 
 			.getByText("SHENG SIONG 9902", { exact: true }),
 	).toBeVisible()
 	await page.goto("/statements?statement=t1-s-free-2")
-	const replaced = await previewAllocation(page, "Statement")
-	expect(replaced.allocated).not.toBe(0)
-	expect(replaced.allocated).not.toBe(replaced.amount)
+	// The Pending Statement's -$14.50 Allocation moved onto its -$52.40 replacement.
+	expect(await previewAllocation(page, "Statement")).toEqual({ allocated: -14.5, amount: -52.4 })
 })
 
 const DBS_VALID = [

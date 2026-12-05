@@ -93,7 +93,7 @@ test("search sheets: every sheet animates in and out on dismissal and completion
 		await expect(editor).toBeVisible()
 	})
 	await test.step("Pending Statement confirmation: Escape preserves the exit", async () => {
-		await page.goto("/allocator")
+		await page.goto("/allocator?select=1")
 		await page
 			.getByRole("checkbox", { name: `Select statement ${imported.id}`, exact: true })
 			.check()
@@ -180,7 +180,7 @@ test("mobile modal sheets: sidebar and amount filter animate in and out", {
 }, async ({ page, workspace }) => {
 	void workspace
 	await page.setViewportSize({ width: 390, height: 844 })
-	await page.goto("/allocator")
+	await page.goto("/allocator?select=1")
 	await expect.poll(() => page.evaluate(() => localStorage.getItem("history"))).not.toBeNull()
 	await test.step("sidebar: trigger and Escape retain the sheet exit", async () => {
 		const trigger = page.locator('header [data-slot="sidebar-trigger"]')

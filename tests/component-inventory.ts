@@ -352,7 +352,15 @@ export const componentInventory: InventoryEntry[] = [
 	{
 		path: "src/components/dialogs/record-editor.tsx",
 		owner: "team2",
-		routes: ["/statements", "/budgets/[id]", "/allocator", "/records", "/"],
+		routes: [
+			"/statements",
+			"/budgets/[id]",
+			"/allocator",
+			"/allocator/pending",
+			"/accounts/[id]",
+			"/records",
+			"/",
+		],
 		visibleExports: ["default"],
 		dormantExports: [],
 		helperExports: [],
@@ -1968,7 +1976,7 @@ export const scenarioDescriptions: Record<string, string> = {
 	"src/components/sheets/budget-records-sheet.tsx#display.values":
 		"The sheet names the category or day, the Budget, the Record count and their spent total",
 	"src/components/dialogs/item-preview.tsx#display.interaction":
-		"Allocation rows open the other preview stacked over it, level after level, by pointer and keyboard with a pointer cursor; Escape closes only the top preview, and Edit swaps the form in place",
+		"Allocation rows open the other preview stacked over it, level after level, by pointer and keyboard with a pointer cursor; a backdrop click, the corner X or Escape closes only the top level, and Edit swaps the form into the same popup",
 	"src/components/sheets/records-sheet.tsx#display.interaction":
 		"Dashboard drills open the sheet in place without a Back entry; browser Back and Escape close it, Forward reopens it, and a Record opened from it returns to the open sheet",
 	"src/components/sheets/record-search.tsx#display.interaction":
@@ -2133,7 +2141,7 @@ export const scenarioDescriptions: Record<string, string> = {
 	"src/components/charts/chart-frame.tsx#indirect.consumer":
 		"All five projects: overview and budget graph marks grow through intermediate geometry once and settle with no replay on hover/resize; reduced-motion immediate-final covered in the reduced-motion project",
 	"src/components/table/statement-columns.tsx#table.interaction":
-		"Statement pagination keeps search in the URL and changes row identity; search resets page and survives reload",
+		"Statement pagination keeps search in the URL and changes row identity; search resets page and survives reload; a row clicked off its title opens its preview, and a preview reload keeps the filtered list",
 	"src/components/table/statement-columns.tsx#table.rows":
 		"Populated/empty rows retain pending and duplicate badges, zero/signed amounts and allocable remainder; oversized description stays accessible and same-day signed subtotal reconciles; unsupported archive/null states have source reasons in facetNotApplicable",
 	"src/components/layout/app-header.tsx#display.values":
@@ -2179,7 +2187,7 @@ export const scenarioDescriptions: Record<string, string> = {
 	"src/components/table/data-table.tsx#table.interaction":
 		"Budget detach preserves sibling identity without replay; record/statement pagination and category filtering act through real parent controls",
 	"src/components/table/record-columns.tsx#table.interaction":
-		"Pagination, category filtering and exact filtered Back act through real parent controls; long Record link works by Enter; action cells expose no disabled action (source reason in facetNotApplicable)",
+		"Pagination and category filtering act through real parent controls; long Record link works by Enter; a row clicked off its title opens its preview; action cells expose no disabled action (source reason in facetNotApplicable)",
 	"src/components/monthly-budget-badge.tsx#monthly-budget.archived":
 		"Historical assignment retains name/totals and disabled archived editor option after raw/UI archival; hollow Unbudgeted/no-colour fallback and Income/Spending eligibility are covered through their actual consumers",
 	"src/components/dialogs/monthly-budget.tsx#monthly-budget.archived":
@@ -2450,6 +2458,7 @@ export const behaviourCoverage: Record<string, string[]> = {
 	],
 	"src/components/dialogs/statement.tsx#editor.conditional": [
 		"Statement preview: a row opens it with its Records, and a Pending one edits in place",
+		"Pending Statement editor: prepopulates its description, protects Allocations, rejects zero and persists a negative amount",
 	],
 	"src/components/dialogs/statement.tsx#export.default.behaviour": [
 		"Statement preview: a row opens it with its Records, and a Pending one edits in place",
@@ -2957,8 +2966,8 @@ export const behaviourCoverage: Record<string, string[]> = {
 	"src/components/table/record-columns.tsx#table.interaction": [
 		"Records table: keeps search in the URL and moves between pages",
 		"Records table: Category selection narrows Records and survives reload",
-		"multifilter Unicode origin: a Statement preview keeps the exact filtered list across reload",
 		"Records table: long title and optional Record values survive list drill and reload",
+		"Record preview: a row opens it read-only, Edit swaps in the form and Cancel returns",
 	],
 	"src/components/table/record-columns.tsx#table.motion": [
 		"Records: every visible item animates in the actual viewport",
@@ -3743,7 +3752,7 @@ export const behaviourCoverage: Record<string, string[]> = {
 		"pending queue: keyboard replace and confirm replace the Pending Statement",
 	],
 	"app/records/page.tsx#route.navigation": [
-		"Records list: keyboard opens the Record editor over the filtered list",
+		"Records list: keyboard opens the Record preview over the filtered list",
 	],
 	"app/categories/page.tsx#route.navigation": [
 		"Categories page: search lives in the URL, survives reload and one Back clears it",
@@ -4086,6 +4095,8 @@ export const behaviourCoverage: Record<string, string[]> = {
 	],
 	"src/components/table/statement-columns.tsx#table.interaction": [
 		"Statements table: keeps search in the URL and moves between pages",
+		"multifilter Unicode origin: a Statement preview keeps the exact filtered list across reload",
+		"Statement preview: a row opens it with its Records, and a Pending one edits in place",
 		"Duplicate badge: marks possible duplicate Statements and links to the account's duplicate review",
 		"Duplicate badge: disappears once the pair is resolved",
 	],

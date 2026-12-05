@@ -85,6 +85,8 @@ const editors = [
 	{
 		name: "Pending Statement editor",
 		route: `/statements?statement=${pending.id}`,
+		row: `/statements?statement=${pending.id}`,
+		preview: "Statement",
 		trigger: "Edit",
 		title: "Edit Pending Statement",
 		field: "Description",
@@ -101,6 +103,8 @@ const editors = [
 	{
 		name: "Record editor",
 		route: `/records?record=${record.id}`,
+		row: `/records?record=${record.id}`,
+		preview: "Record",
 		trigger: "Edit",
 		title: "Edit Record",
 		field: "Title",
@@ -175,9 +179,17 @@ test("editor popups: values, cursors, fit and keyboard reopen work", async ({
 			}
 			await page.keyboard.press("Escape")
 			await expect(dialog).not.toBeVisible()
-			// Escape closes a preview's form with the preview, so its Edit comes back with it.
-			if (editor.trigger === "Edit") await page.goto(editor.route)
-			await trigger.focus()
+			if ("row" in editor) {
+				// Escape closes a preview's form with the preview. On the same mounted list, the
+				// row reopens the read-only preview, not the form it was left on, with Edit focused.
+				const row = page.locator(`main a[href="${editor.row}"]`).filter({ visible: true })
+				await row.focus()
+				await page.keyboard.press("Enter")
+				const preview = page.getByRole("dialog", { name: editor.preview, exact: true })
+				await expect(preview).toBeVisible()
+				await expect(preview.getByRole("textbox")).toHaveCount(0)
+				await expect(trigger).toBeFocused()
+			} else await trigger.focus()
 			await page.keyboard.press("Enter")
 			await expect(dialog).toBeVisible()
 			await expect(dialog.getByLabel(editor.field, { exact: true })).toHaveValue(editor.value)
@@ -1052,7 +1064,7 @@ test.describe("long content", () => {
 						.and(page.locator("button:not(:disabled)"))
 						.click()
 				} else {
-					await page.goto("/allocator")
+					await page.goto("/allocator?select=1")
 					await page
 						.getByRole("checkbox", {
 							name: `Select statement ${IDS.statements.unallocated[3]}`,
@@ -1133,28 +1145,46 @@ test("Records sheet: a Record saved from the sheet shows in it and survives relo
 	await expect(updated).toBeVisible()
 })
 
+/** Every preview level mounted, hidden ones included: one popup and one backdrop per level. */
+async function expectLevels(page: Page, count: number) {
+	await expect(page.locator("[data-slot=dialog-content]")).toHaveCount(count)
+	await expect(page.locator("[data-slot=dialog-overlay]")).toHaveCount(count)
+}
+
+/** A click on the backdrop beside the top dialog, clear of every popup. */
+async function clickBackdropBeside(page: Page, dialog: Locator) {
+	const box = await dialog.boundingBox()
+	if (!box || box.x < 4) throw new Error("Expected backdrop to the left of the dialog")
+	await page.mouse.click(box.x / 2, box.y + box.height / 2)
+}
+
+/** A list row, clicked off its title link, so the row's own click handler opens it. */
+function listRow(page: Page, href: string) {
+	return page
+		.locator(`main a[href="${href}"]`)
+		.filter({ visible: true })
+		.locator('xpath=ancestor::*[self::tr or contains(@class,"grid-cols-subgrid")][1]')
+}
+
 test("Record preview: a row opens it read-only, Edit swaps in the form and Cancel returns", async ({
 	page,
 	workspace,
 }) => {
 	void workspace
 	await page.goto("/records")
-	const open = page
-		.getByRole("link", { name: "Open FairPrice Run", exact: true })
-		.filter({ visible: true })
-		.first()
-	await open.click()
+	await listRow(page, "/records?record=t1-r-groceries").click({ position: { x: 4, y: 4 } })
 	const preview = page.getByRole("dialog", { name: "Record", exact: true })
 	await expect(preview).toContainText("FairPrice Run")
-	// Read-only: no field to type into until Edit.
+	// Read-only: no field to type into until Edit, which takes focus.
 	await expect(preview.getByRole("textbox")).toHaveCount(0)
 	await expect(preview.getByRole("button", { name: "Save changes", exact: true })).toHaveCount(0)
+	await expect(preview.getByRole("button", { name: "Edit", exact: true })).toBeFocused()
 
 	await preview.getByRole("button", { name: "Edit", exact: true }).click()
-	// The same modal swaps to the form; nothing stacks over the preview.
+	// The same modal swaps to the form: still one popup and one backdrop, none stacked.
 	const editor = page.getByRole("dialog", { name: "Edit Record", exact: true })
 	await expect(editor.getByLabel("Title", { exact: true })).toHaveValue("FairPrice Run")
-	await expect(page.getByRole("dialog", { name: /Record$/ })).toHaveCount(1)
+	await expectLevels(page, 1)
 	await editor.getByLabel("Title", { exact: true }).fill("Not saved")
 	await editor.getByLabel("Title", { exact: true }).press("Escape")
 	await editor.getByRole("button", { name: "Cancel", exact: true }).click()
@@ -1164,33 +1194,48 @@ test("Record preview: a row opens it read-only, Edit swaps in the form and Cance
 	await expect(preview).not.toContainText("Not saved")
 	await expect(preview.getByRole("button", { name: "Edit", exact: true })).toBeFocused()
 
-	// A Statement row opens its preview over this one, and its rows keep stacking deeper;
-	// a backdrop click or Escape closes one level at a time.
-	await preview
-		.getByRole("button", { name: "Open FairPrice Run · SGD 4412", exact: true })
-		.click()
+	// A Statement row opens its preview over this one, by keyboard as by pointer, and its rows
+	// keep stacking deeper.
+	const statementRow = preview.getByRole("button", {
+		name: "Open FairPrice Run · SGD 4412",
+		exact: true,
+	})
+	await statementRow.focus()
+	await page.keyboard.press("Enter")
 	const statement = page.getByRole("dialog", { name: "Statement", exact: true })
 	await expect(statement).toContainText("FairPrice Run · SGD 4412")
+	await expectLevels(page, 2)
 	await statement.getByRole("button", { name: "Open FairPrice Run", exact: true }).click()
 	// The levels underneath stay mounted but leave the accessibility tree to the top one.
 	const records = page.getByRole("dialog", { name: "Record", exact: true, includeHidden: true })
 	await expect(records).toHaveCount(2)
 	await expect(preview).toContainText("-$84.20 of -$84.20 allocated")
-	// Each level brings its own backdrop, so a click outside closes only the top one.
-	await expect(page.locator("[data-slot=dialog-overlay]")).toHaveCount(3)
-	await page.mouse.click(4, 4)
-	await expect(records).toHaveCount(1)
+	await expectLevels(page, 3)
+
+	// A backdrop click, the corner X and Escape each close only the top level.
+	await clickBackdropBeside(page, preview)
+	await expectLevels(page, 2)
 	await expect(statement).toBeVisible()
+	await statement.getByRole("button", { name: "Close", exact: true }).click()
+	await expectLevels(page, 1)
+	await expect(preview).toContainText("FairPrice Run")
 	await page.keyboard.press("Escape")
-	await expect(statement).toHaveCount(0)
-	await expect(preview).toBeVisible()
+	await expectLevels(page, 0)
+
+	// A preview opened from its address closes back to the plain list, so a reload stays closed.
+	await page.goto("/records?record=t1-r-groceries")
+	await expect(preview).toContainText("FairPrice Run")
+	await page.keyboard.press("Escape")
+	await expect(preview).toHaveCount(0)
+	await expect(page).not.toHaveURL(/record=/)
+	await page.reload()
+	await expect(listRow(page, "/records?record=t1-r-groceries")).toBeVisible()
+	await expect(preview).toHaveCount(0)
 
 	// The Record's old page address opens the same preview over the Records list.
 	await page.goto("/records/t1-r-groceries")
 	await expect(page).toHaveURL(/\/records\?record=t1-r-groceries$/)
-	await expect(page.getByRole("dialog", { name: "Record", exact: true })).toContainText(
-		"FairPrice Run",
-	)
+	await expect(preview).toContainText("FairPrice Run")
 })
 
 test("Statement preview: a row opens it with its Records, and a Pending one edits in place", async ({
@@ -1198,38 +1243,49 @@ test("Statement preview: a row opens it with its Records, and a Pending one edit
 	workspace,
 }) => {
 	void workspace
+	const href = `/statements?statement=${IDS.statements.splitPair[0]}`
 	await page.goto("/statements")
-	await page
-		.locator(`main a[href="/statements?statement=${IDS.statements.splitPair[0]}"]`)
-		.filter({ visible: true })
-		.click()
+	await listRow(page, href).click({ position: { x: 4, y: 4 } })
 	const preview = page.getByRole("dialog", { name: "Statement", exact: true })
 	await expect(preview).toContainText("Uniqlo Basics · Contactless 1001")
-	// Imported Statements are read-only: no fields and no Edit.
+	// Imported Statements are read-only: no fields and no Edit, so the dialog itself takes focus
+	// rather than its first Record row.
 	await expect(preview.getByRole("textbox")).toHaveCount(0)
 	await expect(preview.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0)
+	await expect(preview).toBeFocused()
 
-	// A Record row opens that Record's preview over this one; Escape closes only it.
+	// A Record row opens that Record's preview over this one, and its Statement rows go deeper.
 	const open = preview.getByRole("button", { name: "Open Uniqlo Basics", exact: true })
 	await expectPointerCursor(open)
 	await open.click()
 	const record = page.getByRole("dialog", { name: "Record", exact: true })
 	await expect(record).toContainText("-$100.00 of -$100.00 allocated")
-	// The Record's own Statement rows open a further level.
+	await record
+		.getByRole("button", { name: "Open Uniqlo Basics · Contactless 1002", exact: true })
+		.click()
 	await expect(
-		record.getByRole("button", { name: "Open Uniqlo Basics · Contactless 1001", exact: true }),
-	).toBeVisible()
+		page.getByRole("dialog", { name: "Statement", exact: true, includeHidden: true }),
+	).toHaveCount(2)
+	await expect(preview).toContainText("Uniqlo Basics · Contactless 1002")
+	await expectLevels(page, 3)
+	// Escape closes one level at a time, back down to the list.
 	await page.keyboard.press("Escape")
-	await expect(record).toHaveCount(0)
-	await expect(preview).toBeVisible()
+	await expectLevels(page, 2)
+	await expect(record).toBeVisible()
 	await page.keyboard.press("Escape")
-	await expect(preview).toHaveCount(0)
+	await expectLevels(page, 1)
+	await expect(preview).toContainText("Uniqlo Basics · Contactless 1001")
+	await page.keyboard.press("Escape")
+	await expectLevels(page, 0)
 
-	// A Pending Statement's Edit swaps the same modal to its form; Save returns to the preview.
+	// A Pending Statement opens on Edit, which swaps the same modal to its form.
 	await page.goto(`/statements?statement=${IDS.statements.pending}`)
 	const pending = page.getByRole("dialog", { name: "Statement", exact: true })
-	await pending.getByRole("button", { name: "Edit", exact: true }).click()
+	const edit = pending.getByRole("button", { name: "Edit", exact: true })
+	await expect(edit).toBeFocused()
+	await edit.click()
 	const editor = page.getByRole("dialog", { name: "Edit Pending Statement", exact: true })
+	await expectLevels(page, 1)
 	// Its Records stay beside the form, read-only, and Delete waits until none are left.
 	await expect(editor).toContainText("Pasar Malam")
 	await expect(editor.getByRole("button", { name: "Open Pasar Malam", exact: true })).toHaveCount(
@@ -1243,14 +1299,35 @@ test("Statement preview: a row opens it with its Records, and a Pending one edit
 			.getByText("Remove this Statement from its Records before deleting.", { exact: true })
 			.filter({ visible: true }),
 	).toBeVisible()
+	// Cancel drops the change and returns to the preview.
+	await editor.getByLabel("Description", { exact: true }).fill("Not saved")
+	await editor.getByRole("button", { name: "Cancel", exact: true }).click()
+	await expect(pending).not.toContainText("Not saved")
+	await expect(edit).toBeFocused()
+	// Save keeps it, back in the preview.
+	await edit.click()
+	await expect(editor.getByLabel("Description", { exact: true })).not.toHaveValue("Not saved")
 	await editor.getByLabel("Description", { exact: true }).fill("Pasar malam snacks and drinks")
 	await editor.getByRole("button", { name: "Save changes", exact: true }).click()
 	await expect(pending).toContainText("Pasar malam snacks and drinks")
-	await expect(pending.getByRole("button", { name: "Edit", exact: true })).toBeFocused()
+	await expect(edit).toBeFocused()
 	await page.reload()
-	await expect(page.getByRole("dialog", { name: "Statement", exact: true })).toContainText(
-		"Pasar malam snacks and drinks",
+	await expect(pending).toContainText("Pasar malam snacks and drinks")
+
+	// Closed, the address drops the Statement, so a reload stays on the list.
+	await page.keyboard.press("Escape")
+	await expect(pending).toHaveCount(0)
+	await expect(page).not.toHaveURL(/statement=/)
+	await page.reload()
+	await expect(listRow(page, href)).toBeVisible()
+	await expect(pending).toHaveCount(0)
+
+	// The Statement's old page address opens the same preview over the Statements list.
+	await page.goto(`/statements/${IDS.statements.splitPair[0]}`)
+	await expect(page).toHaveURL(
+		new RegExp(`/statements\\?statement=${IDS.statements.splitPair[0]}$`),
 	)
+	await expect(preview).toContainText("Uniqlo Basics · Contactless 1001")
 })
 
 test("Record editor: inherited budget hides an ineligible Category default", async ({ page }) => {
@@ -1830,7 +1907,7 @@ test.describe("dialog lifecycle", () => {
 				{ ...pending, id: "sel-b", description: "Selection probe B", amount: -20 },
 			],
 		})
-		await page.goto("/allocator")
+		await page.goto("/allocator?select=1")
 		for (const id of ["sel-a", "sel-b"]) {
 			await page
 				.getByRole("checkbox", { name: `Select statement ${id}`, exact: true })
@@ -2100,17 +2177,37 @@ test("Record editor: Delete asks for a second click, and closing the dialog disa
 	workspace,
 }) => {
 	void workspace
-	const dialog = await openEditor(page, `/records?record=${record.id}`, "Edit", "Edit Record")
-	await dialog.getByRole("button", { name: "Delete", exact: true }).click()
-	await expect(
-		dialog.getByRole("button", { name: "Yes, delete Record", exact: true }),
-	).toBeVisible()
+	// Every reopen below happens on the same mounted list, so only the dialog's own reset can
+	// disarm Delete; a reload would reset everything.
+	await page.goto("/records")
+	const row = page
+		.locator(`main a[href="/records?record=${record.id}"]`)
+		.filter({ visible: true })
+	const dialog = page.getByRole("dialog", { name: "Edit Record", exact: true })
+	const preview = page.getByRole("dialog", { name: "Record", exact: true })
+	const arm = async () => {
+		await preview.getByRole("button", { name: "Edit", exact: true }).click()
+		await dialog.getByRole("button", { name: "Delete", exact: true }).click()
+		await expect(
+			dialog.getByRole("button", { name: "Yes, delete Record", exact: true }),
+		).toBeVisible()
+	}
+	await row.click()
+	await arm()
 	expect((await readRows(page, "records")).some(row => row.id === record.id)).toBe(true)
 
+	// Cancel back to the preview disarms.
+	await dialog.getByRole("button", { name: "Cancel", exact: true }).click()
+	await preview.getByRole("button", { name: "Edit", exact: true }).click()
+	await expect(dialog.getByRole("button", { name: "Delete", exact: true })).toBeVisible()
+	await dialog.getByRole("button", { name: "Cancel", exact: true }).click()
+
+	// So does closing the dialog and opening the Record again from its row.
+	await arm()
 	await page.keyboard.press("Escape")
 	await expect(dialog).not.toBeVisible()
-	await page.goto(`/records?record=${record.id}`)
-	await page.getByRole("button", { name: "Edit", exact: true }).click()
+	await row.click()
+	await preview.getByRole("button", { name: "Edit", exact: true }).click()
 	await expect(dialog.getByRole("button", { name: "Delete", exact: true })).toBeVisible()
 
 	await dialog.getByRole("button", { name: "Delete", exact: true }).click()

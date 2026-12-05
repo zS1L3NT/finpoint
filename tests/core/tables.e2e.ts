@@ -74,7 +74,7 @@ test("allocator selection: multiple selections retain their values after cancell
 	workspace,
 }) => {
 	void workspace
-	await page.goto("/allocator")
+	await page.goto("/allocator?select=1")
 	await expect(
 		page.getByRole("checkbox", {
 			name: `Select statement ${IDS.statements.unallocated[2]}`,
@@ -422,10 +422,16 @@ test("Statements table: signed same-day subtotal and Account rows distinguish pe
 		const imported = statementRow(page, "t1-s-salary")
 		await expect(imported).toContainText("Monthly Salary")
 		await expect(imported.getByText("Pending", { exact: true })).toHaveCount(0)
-		// Rows carry no edit button: the pending Statement's page offers the editor.
+		// Rows carry no edit button: only a Pending Statement's preview offers Edit.
 		await expect(pending.getByRole("button")).toHaveCount(0)
+		const preview = page.getByRole("dialog", { name: "Statement", exact: true })
+		await imported.locator('a[href="/statements?statement=t1-s-salary"]').click()
+		await expect(preview).toContainText("Monthly Salary")
+		await expect(preview.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0)
+		await page.keyboard.press("Escape")
+		await expect(preview).toHaveCount(0)
 		await pending.locator(`a[href="/statements?statement=${IDS.statements.pending}"]`).click()
-		await page.getByRole("button", { name: "Edit", exact: true }).click()
+		await preview.getByRole("button", { name: "Edit", exact: true }).click()
 		await expect(
 			page.getByRole("dialog", { name: "Edit Pending Statement", exact: true }),
 		).toBeVisible()
