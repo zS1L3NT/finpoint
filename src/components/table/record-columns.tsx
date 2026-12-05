@@ -170,27 +170,6 @@ export function useRecordColumns<TRecord extends RecordRow>({
 				),
 			},
 			{
-				header: "Description",
-				meta: { width: "hidden w-1/4 xl:table-cell" },
-				cell: ({ row }) => (
-					<p
-						className="truncate text-muted-foreground"
-						title={row.original.description ?? undefined}
-					>
-						{row.original.description}
-					</p>
-				),
-			},
-			{
-				header: grouped ? "Time" : "Date",
-				meta: { width: grouped ? "w-24" : "w-36" },
-				cell: ({ row }) => (
-					<span className="text-muted-foreground tabular-nums">
-						{formatRowTime(row.original.datetime, grouped)}
-					</span>
-				),
-			},
-			{
 				id: "amount",
 				header: () => <span className="block text-right">Amount</span>,
 				meta: { width: "w-36" },
@@ -204,6 +183,28 @@ export function useRecordColumns<TRecord extends RecordRow>({
 						}
 						showAllocated={amount === "amount" && row.original.is_pending}
 					/>
+				),
+			},
+			{
+				header: grouped ? "Time" : "Date",
+				// Padded off the right-aligned Amount before it.
+				meta: { width: grouped ? "w-30 pl-8" : "w-42 pl-8" },
+				cell: ({ row }) => (
+					<span className="text-muted-foreground tabular-nums">
+						{formatRowTime(row.original.datetime, grouped)}
+					</span>
+				),
+			},
+			{
+				header: "Description",
+				meta: { width: "hidden w-1/4 xl:table-cell" },
+				cell: ({ row }) => (
+					<p
+						className="truncate text-muted-foreground"
+						title={row.original.description ?? undefined}
+					>
+						{row.original.description}
+					</p>
 				),
 			},
 			...(extraActions

@@ -153,19 +153,20 @@ export function useStatementColumns<TStatement extends StatementRow>({
 				),
 			},
 			{
+				id: "amount",
+				header: () => <span className="block text-right">Amount</span>,
+				meta: { width: "w-40" },
+				cell: ({ row }) => <StatementAmount statement={row.original} amount={amount} />,
+			},
+			{
 				header: grouped ? "Time" : "Date",
-				meta: { width: grouped ? "w-24" : "w-36" },
+				// Padded off the right-aligned Amount before it.
+				meta: { width: grouped ? "w-30 pl-8" : "w-42 pl-8" },
 				cell: ({ row }) => (
 					<span className="text-muted-foreground tabular-nums">
 						{formatRowTime(row.original.datetime, grouped)}
 					</span>
 				),
-			},
-			{
-				id: "amount",
-				header: () => <span className="block text-right">Amount</span>,
-				meta: { width: "w-40" },
-				cell: ({ row }) => <StatementAmount statement={row.original} amount={amount} />,
 			},
 		],
 		[amount, showAccount, onOpen, selectable, grouped],
