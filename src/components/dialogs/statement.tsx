@@ -9,7 +9,8 @@ import {
 } from "@/components/dialogs/item-preview"
 import { PendingStatementForm } from "@/components/dialogs/pending-statement"
 import RecordEditorDialog from "@/components/dialogs/record-editor"
-import { UiIcon as IconifyIcon } from "@/components/icon"
+import Icon, { UiIcon as IconifyIcon } from "@/components/icon"
+import { formatRowTime, PendingBadge, RecordDetails } from "@/components/table/record-columns"
 import { StatementBadges } from "@/components/table/statement-columns"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog"
@@ -33,15 +34,12 @@ export default function StatementDialog({
 	isOpen,
 	setIsOpen: onOpenChange,
 	container,
-	nested = false,
 }: {
 	statement: Statement
 	isOpen: boolean
 	setIsOpen: (isOpen: boolean) => void
 	/** Where the dialog mounts: the sheet it was opened from, when there is one. */
 	container?: HTMLElement | null
-	/** Opened from a Record preview, so its Records do not open another level. */
-	nested?: boolean
 }) {
 	const { open, setIsOpen, onOpenChangeComplete } = useDialogCloseAnimation(isOpen, onOpenChange)
 	const [mode, setMode] = useState<"view" | "edit">("view")
@@ -89,7 +87,7 @@ export default function StatementDialog({
 								setHasEdited(true)
 								setMode("edit")
 							}}
-							onOpenRecord={nested ? undefined : handleEdit}
+							onOpenRecord={handleEdit}
 						/>
 					) : (
 						<>
@@ -121,7 +119,6 @@ export default function StatementDialog({
 								if (!isOpen) setEditingRecord(null)
 							}}
 							container={container}
-							nested
 						/>
 					) : null}
 				</DialogContent>
@@ -264,8 +261,18 @@ function StatementAllocations({
 					description: "Allocate this Statement from a Record or the Allocator.",
 				}}
 				render={record => ({
+					media: <Icon {...record.category} size={14} />,
 					title: record.title,
-					details: [record.category.name, formatDatetime(record.datetime)],
+					badge: <PendingBadge record={record} />,
+					// The Records list's line: Monthly Budget, who and where, then when.
+					details: (
+						<RecordDetails
+							record={record}
+							details={[record.subtitle, formatRowTime(record.datetime, false)]
+								.filter(Boolean)
+								.join(" · ")}
+						/>
+					),
 					allocated: record.pivot.amount,
 					amount: record.amount,
 				})}

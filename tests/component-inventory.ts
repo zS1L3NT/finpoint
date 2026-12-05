@@ -1968,7 +1968,7 @@ export const scenarioDescriptions: Record<string, string> = {
 	"src/components/sheets/budget-records-sheet.tsx#display.values":
 		"The sheet names the category or day, the Budget, the Record count and their spent total",
 	"src/components/dialogs/item-preview.tsx#display.interaction":
-		"Allocation rows open the other preview one level deep by pointer and keyboard with a pointer cursor; Escape closes only the nested preview, and Edit swaps the form in place",
+		"Allocation rows open the other preview stacked over it, level after level, by pointer and keyboard with a pointer cursor; Escape closes only the top preview, and Edit swaps the form in place",
 	"src/components/sheets/records-sheet.tsx#display.interaction":
 		"Dashboard drills open the sheet in place without a Back entry; browser Back and Escape close it, Forward reopens it, and a Record opened from it returns to the open sheet",
 	"src/components/sheets/record-search.tsx#display.interaction":

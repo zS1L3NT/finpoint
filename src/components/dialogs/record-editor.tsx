@@ -25,7 +25,8 @@ import Icon, { UiIcon as IconifyIcon } from "@/components/icon"
 import MonthlyBudgetBadge from "@/components/monthly-budget-badge"
 import RecordAmount from "@/components/record-amount"
 import StatementSearchSheet from "@/components/sheets/statement-search"
-import { PendingBadge } from "@/components/table/record-columns"
+import { formatRowTime, PendingBadge } from "@/components/table/record-columns"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
 	Card,
@@ -85,7 +86,6 @@ export default function RecordEditorDialog({
 	trigger,
 	container,
 	initialMode = "view",
-	nested = false,
 }: {
 	record: Record
 	statements: RecordStatement[]
@@ -96,8 +96,6 @@ export default function RecordEditorDialog({
 	/** Where the dialog mounts: the sheet it was opened from, when there is one. */
 	container?: HTMLElement | null
 	initialMode?: "view" | "edit"
-	/** Opened from a Statement preview, so its Statements do not open another level. */
-	nested?: boolean
 }) {
 	const { open, setIsOpen, onOpenChangeComplete } = useDialogCloseAnimation(isOpen, onOpenChange)
 	const [mode, setMode] = useState(initialMode)
@@ -145,7 +143,7 @@ export default function RecordEditorDialog({
 							editButton={editButton}
 							focusEdit={hasEdited}
 							onEdit={edit}
-							onOpenStatement={nested ? undefined : setOpenStatement}
+							onOpenStatement={setOpenStatement}
 						/>
 					) : (
 						<RecordEditForm
@@ -171,7 +169,6 @@ export default function RecordEditorDialog({
 								if (!isOpen) setOpenStatement(null)
 							}}
 							container={container}
-							nested
 						/>
 					) : null}
 				</DialogContent>
@@ -940,10 +937,13 @@ function RecordPreview({
 							}}
 							render={statement => ({
 								title: statement.description || "No description",
-								details: [
-									statement.account.name,
-									formatDatetime(statement.datetime),
-								],
+								// Only Pending: the Statements list's Duplicate? badge is a link, and the row is a button.
+								badge: statement.is_pending ? (
+									<Badge variant="warning" className="shrink-0">
+										Pending
+									</Badge>
+								) : null,
+								details: `${statement.account.name} · ${formatRowTime(statement.datetime, false)}`,
 								allocated: statement.pivot?.amount ?? 0,
 								amount: statement.amount,
 							})}

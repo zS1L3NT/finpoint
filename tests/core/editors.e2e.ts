@@ -1164,13 +1164,21 @@ test("Record preview: a row opens it read-only, Edit swaps in the form and Cance
 	await expect(preview).not.toContainText("Not saved")
 	await expect(preview.getByRole("button", { name: "Edit", exact: true })).toBeFocused()
 
-	// A Statement row opens its preview over this one, one level deep; Escape closes only it.
+	// A Statement row opens its preview over this one, and its rows keep stacking deeper;
+	// Escape closes one level at a time.
 	await preview
 		.getByRole("button", { name: "Open FairPrice Run · SGD 4412", exact: true })
 		.click()
 	const statement = page.getByRole("dialog", { name: "Statement", exact: true })
 	await expect(statement).toContainText("FairPrice Run · SGD 4412")
-	await expect(statement.getByRole("button", { name: /^Open / })).toHaveCount(0)
+	await statement.getByRole("button", { name: "Open FairPrice Run", exact: true }).click()
+	// The levels underneath stay mounted but leave the accessibility tree to the top one.
+	const records = page.getByRole("dialog", { name: "Record", exact: true, includeHidden: true })
+	await expect(records).toHaveCount(2)
+	await expect(preview).toContainText("-$84.20 of -$84.20 allocated")
+	await page.keyboard.press("Escape")
+	await expect(records).toHaveCount(1)
+	await expect(statement).toBeVisible()
 	await page.keyboard.press("Escape")
 	await expect(statement).toHaveCount(0)
 	await expect(preview).toBeVisible()
@@ -1205,7 +1213,10 @@ test("Statement preview: a row opens it with its Records, and a Pending one edit
 	await open.click()
 	const record = page.getByRole("dialog", { name: "Record", exact: true })
 	await expect(record).toContainText("-$100.00 of -$100.00 allocated")
-	await expect(record.getByRole("button", { name: /^Open / })).toHaveCount(0)
+	// The Record's own Statement rows open a further level.
+	await expect(
+		record.getByRole("button", { name: "Open Uniqlo Basics · Contactless 1001", exact: true }),
+	).toBeVisible()
 	await page.keyboard.press("Escape")
 	await expect(record).toHaveCount(0)
 	await expect(preview).toBeVisible()

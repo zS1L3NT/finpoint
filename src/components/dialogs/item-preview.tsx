@@ -126,7 +126,10 @@ export function PreviewItem({
 	)
 }
 
-/** The other side of each Allocation: a row per item, opening it when `onOpen` is given. */
+/**
+ * The other side of each Allocation: a row per item, drawn like that item's row in its own list,
+ * opening it when `onOpen` is given.
+ */
 export function AllocationList<TItem extends { id: string }>({
 	items,
 	empty,
@@ -136,9 +139,13 @@ export function AllocationList<TItem extends { id: string }>({
 	items: TItem[]
 	empty: { icon: string; title: string; description: string }
 	render: (item: TItem) => {
+		/** Leads the row, as the item's icon does in its list. */
+		media?: React.ReactNode
 		title: string
-		/** Who and when; phones give the last its own line, as in the header. */
-		details: React.ReactNode[]
+		/** Status beside the title, as in the item's list. */
+		badge?: React.ReactNode
+		/** The muted line under the title. */
+		details: React.ReactNode
 		allocated: number
 		amount: number
 	}
@@ -163,12 +170,16 @@ export function AllocationList<TItem extends { id: string }>({
 				const row = render(item)
 				const content = (
 					<>
+						{row.media}
 						<span className="grid min-w-0 flex-1 gap-0.5">
-							<span className="line-clamp-2 text-sm font-medium break-words">
-								{row.title}
+							<span className="flex min-w-0 items-center gap-1.5">
+								<span className="line-clamp-2 min-w-0 text-sm font-medium break-words">
+									{row.title}
+								</span>
+								{row.badge}
 							</span>
-							<span className="text-xs text-muted-foreground">
-								<Separated parts={row.details} />
+							<span className="min-w-0 text-xs text-muted-foreground">
+								{row.details}
 							</span>
 						</span>
 						<span className="grid shrink-0 justify-items-end gap-0.5 text-right tabular-nums">
