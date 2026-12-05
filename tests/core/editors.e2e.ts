@@ -1165,7 +1165,7 @@ test("Record preview: a row opens it read-only, Edit swaps in the form and Cance
 	await expect(preview.getByRole("button", { name: "Edit", exact: true })).toBeFocused()
 
 	// A Statement row opens its preview over this one, and its rows keep stacking deeper;
-	// Escape closes one level at a time.
+	// a backdrop click or Escape closes one level at a time.
 	await preview
 		.getByRole("button", { name: "Open FairPrice Run · SGD 4412", exact: true })
 		.click()
@@ -1176,7 +1176,9 @@ test("Record preview: a row opens it read-only, Edit swaps in the form and Cance
 	const records = page.getByRole("dialog", { name: "Record", exact: true, includeHidden: true })
 	await expect(records).toHaveCount(2)
 	await expect(preview).toContainText("-$84.20 of -$84.20 allocated")
-	await page.keyboard.press("Escape")
+	// Each level brings its own backdrop, so a click outside closes only the top one.
+	await expect(page.locator("[data-slot=dialog-overlay]")).toHaveCount(3)
+	await page.mouse.click(4, 4)
 	await expect(records).toHaveCount(1)
 	await expect(statement).toBeVisible()
 	await page.keyboard.press("Escape")
