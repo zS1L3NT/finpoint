@@ -828,10 +828,10 @@ function RecordDialogHeader({
 			label={label}
 			title={record.title}
 			badge={<PendingBadge record={record} />}
+			amount={<RecordAmount record={record} showAccumulated={false} />}
 			details={[
-				<RecordAmount key="amount" record={record} showAccumulated={false} />,
-				formatDatetime(record.datetime),
-				record.category.name,
+				{ icon: "lucide:calendar", label: formatDatetime(record.datetime) },
+				{ icon: "lucide:tag", label: record.category.name },
 			]}
 		>
 			{children}

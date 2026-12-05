@@ -143,15 +143,14 @@ function StatementDialogHeader({ statement, label }: { statement: Statement; lab
 			label={label}
 			title={statement.description || "No description"}
 			badge={<StatementBadges statement={statement} showUnallocated={false} />}
-			details={[
-				<span
-					key="amount"
-					className={cn("tabular-nums", classForCurrency(statement.amount))}
-				>
+			amount={
+				<span className={classForCurrency(statement.amount)}>
 					{formatCurrency(statement.amount)}
-				</span>,
-				formatDatetime(statement.datetime),
-				statement.account.name,
+				</span>
+			}
+			details={[
+				{ icon: "lucide:calendar", label: formatDatetime(statement.datetime) },
+				{ icon: "lucide:landmark", label: statement.account.name },
 			]}
 		/>
 	)

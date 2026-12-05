@@ -1,4 +1,3 @@
-import { Fragment } from "react"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
@@ -6,12 +5,16 @@ import { classForCurrency, cn, formatCurrency } from "@/lib/utils"
 
 // The parts a Record and a Statement modal share, so both read as one design in either mode.
 
-/** The item's media, name and status, with its details beneath, above either mode. */
+/**
+ * The item's media, name and status, then its amount as the headline figure, then its details as
+ * icon-led facts that wrap as whole items. Sits above either mode.
+ */
 export function PreviewHeader({
 	media,
 	label,
 	title,
 	badge,
+	amount,
 	details,
 	children,
 }: {
@@ -20,55 +23,42 @@ export function PreviewHeader({
 	label: string
 	title: string
 	badge?: React.ReactNode
-	/** Joined by middle dots; phones give the last its own line, so no dot starts a line. */
-	details: React.ReactNode[]
+	/** The headline figure, under the title. */
+	amount: React.ReactNode
+	/** Each fact keeps its icon and text together, so a narrow screen wraps whole facts. */
+	details: { icon: string; label: React.ReactNode }[]
 	children?: React.ReactNode
 }) {
 	return (
-		<DialogHeader className="-mx-4 gap-3 border-b px-4 pr-12 pb-4">
-			<div className="flex min-w-0 items-start gap-3">
+		<DialogHeader className="-mx-4 gap-4 border-b px-4 pr-12 pb-4">
+			<div className="flex min-w-0 items-center gap-3">
 				{media}
 				<div className="grid min-w-0 gap-0.5">
 					<DialogTitle className="text-xs font-medium text-muted-foreground">
 						{label}
 					</DialogTitle>
-					{/* The description carries the title too, so screen readers hear what opened. */}
-					<DialogDescription render={<div />} className="grid min-w-0 gap-0.5">
-						<span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold text-foreground">
-							<span className="min-w-0 break-words">{title}</span>
-							{badge}
-						</span>
-						<Separated parts={details} />
-					</DialogDescription>
+					<span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-base leading-snug font-semibold text-foreground">
+						<span className="min-w-0 break-words">{title}</span>
+						{badge}
+					</span>
 				</div>
 			</div>
+			{/* The description repeats the figures, so screen readers hear what opened. */}
+			<DialogDescription render={<div />} className="grid min-w-0 gap-1.5">
+				<span className="text-2xl leading-none font-semibold tracking-tight tabular-nums">
+					{amount}
+				</span>
+				<span className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+					{details.map((detail, index) => (
+						<span key={index} className="inline-flex min-w-0 items-center gap-1.5">
+							<IconifyIcon icon={detail.icon} className="size-3.5 shrink-0" />
+							<span className="min-w-0 break-words">{detail.label}</span>
+						</span>
+					))}
+				</span>
+			</DialogDescription>
 			{children}
 		</DialogHeader>
-	)
-}
-
-/** Parts joined by middle dots; phones give the last its own line, so no dot ends a line. */
-function Separated({ parts }: { parts: React.ReactNode[] }) {
-	return (
-		<span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
-			{parts.map((part, index) => (
-				<Fragment key={index}>
-					{index ? (
-						<span
-							aria-hidden="true"
-							className={cn(index === parts.length - 1 && "max-sm:hidden")}
-						>
-							·
-						</span>
-					) : null}
-					<span
-						className={cn("min-w-0", index === parts.length - 1 && "max-sm:basis-full")}
-					>
-						{part}
-					</span>
-				</Fragment>
-			))}
-		</span>
 	)
 }
 
