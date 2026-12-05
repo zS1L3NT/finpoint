@@ -276,9 +276,9 @@
     "semantic_hash": ""
   },
   "src/components/dialogs/record-editor.tsx": {
-    "mtime": 1796420923.5192735,
-    "seen": 1796423445.2423217,
-    "ast_hash": "bc4c4313f006c0c276b99925a0933e74",
+    "mtime": 1796473405.810897,
+    "seen": 1796474207.2303371,
+    "ast_hash": "e642d2789c19b41fa7e46dab1440f52d",
     "semantic_hash": ""
   },
   "src/components/dialogs/statement-replacement-review.tsx": {
@@ -546,9 +546,9 @@
     "semantic_hash": "0a9cfb846342d265d8cbefb983f5547c"
   },
   "src/components/ui/dialog.tsx": {
-    "mtime": 1795979508.3158681,
-    "seen": 1796423445.2423217,
-    "ast_hash": "97067a3f156288632ee8649120bdd665",
+    "mtime": 1796472650.063355,
+    "seen": 1796474207.2303371,
+    "ast_hash": "ebc3bd8d5fd06fdbe132b43ac8d00a80",
     "semantic_hash": ""
   },
   "src/components/ui/dropdown-menu.tsx": {
@@ -1260,9 +1260,9 @@
     "semantic_hash": ""
   },
   "tests/component-inventory.ts": {
-    "mtime": 1796422265.7743318,
-    "seen": 1796423445.2423217,
-    "ast_hash": "3fd681e74e7ad60bf3ac94b7e2dc80b9",
+    "mtime": 1796472713.5938716,
+    "seen": 1796474207.2303371,
+    "ast_hash": "2faf63c4c1bff020488c33590c3113d0",
     "semantic_hash": ""
   },
   "tests/core/charts.e2e.ts": {
@@ -1278,9 +1278,9 @@
     "semantic_hash": ""
   },
   "tests/core/editors.e2e.ts": {
-    "mtime": 1796421953.9255807,
-    "seen": 1796423445.2423217,
-    "ast_hash": "a7393a60d50009bb1c4d4a831e6c7d02",
+    "mtime": 1796473341.348501,
+    "seen": 1796474207.2303371,
+    "ast_hash": "da191ff7c3626f1f10e7757289c9111c",
     "semantic_hash": ""
   },
   "tests/core/helpers.e2e.ts": {
@@ -1824,15 +1824,15 @@
     "semantic_hash": ""
   },
   "src/components/dialogs/item-preview.tsx": {
-    "mtime": 1795979508.3048644,
-    "seen": 1796423445.2423217,
-    "ast_hash": "de8ba6e3a0807b3f8911fdfd2471dcba",
+    "mtime": 1796472679.8812604,
+    "seen": 1796474207.2303371,
+    "ast_hash": "7c813a3b6b86840fb34f7da110e4e46f",
     "semantic_hash": ""
   },
   "src/components/dialogs/statement.tsx": {
-    "mtime": 1795979508.3078637,
-    "seen": 1796423445.2423217,
-    "ast_hash": "d69ae897a594d214ceef9afbbe5c2232",
+    "mtime": 1796473407.8449216,
+    "seen": 1796474207.2303371,
+    "ast_hash": "50919e93498c7238a46223b99476292a",
     "semantic_hash": ""
   }
 }
