@@ -309,6 +309,7 @@ export default function AllocatorPendingPage() {
 								summary={`Showing ${pendingStatements.data.length} of ${pluralize(pendingStatements.total, "pending Statement")}.`}
 								page={pendingStatements.current_page}
 								lastPage={pendingStatements.last_page}
+								perPage={pendingStatements.per_page}
 							/>
 						)}
 					</section>

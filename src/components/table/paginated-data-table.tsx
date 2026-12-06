@@ -250,6 +250,7 @@ function PaginatedDataTable<TData extends { id: string }, TValue>({
 					summary={loading ? null : footer.summary}
 					page={paginated.current_page}
 					lastPage={paginated.last_page}
+					perPage={paginated.per_page}
 				/>
 			) : null}
 		</div>

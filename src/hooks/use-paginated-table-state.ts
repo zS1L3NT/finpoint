@@ -4,8 +4,7 @@
 // shareable. Typing in search edits one history entry rather than adding one per key.
 
 import { useUrlParams } from "@/hooks/use-url-params"
-
-const DEFAULT_PAGE_SIZE = "100"
+import { DEFAULT_PAGE_SIZE } from "@/logic/pagination"
 
 export function usePaginatedTableState() {
 	const { params, setParams } = useUrlParams()
@@ -14,7 +13,7 @@ export function usePaginatedTableState() {
 	// the input needs no copy of them.
 	const query = params.get("query") ?? ""
 	const page = params.get("page") ?? "1"
-	const pageSize = params.get("per_page") ?? DEFAULT_PAGE_SIZE
+	const pageSize = params.get("per_page") ?? String(DEFAULT_PAGE_SIZE)
 
 	// The first keystroke starts a search (one Back undoes it); refining it replaces that
 	// entry. Keystrokes before the first commit keep pushing: the router lets the latest
