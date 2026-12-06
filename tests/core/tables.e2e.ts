@@ -605,6 +605,27 @@ test("Monthly budget filters: All budgets leads, budgets follow and Unbudgeted c
 	await expect(page).toHaveURL(/monthly_budget_id=t1-mb-daily/)
 })
 
+test("page size: defaults to 25 and the 25, 50 and 100 links resize the table", async ({
+	page,
+}) => {
+	await seedWorkspace(page, "dense")
+	await page.goto("/records?page=2")
+	const sizes = page.getByRole("navigation", { name: "Rows per page" })
+	await expect(page.getByText("Showing 25 of 60 records.", { exact: true })).toBeVisible()
+	await expect(sizes.getByRole("link", { name: "25" })).toHaveAttribute("aria-current", "true")
+
+	await sizes.getByRole("link", { name: "50" }).click()
+	await expect(page).toHaveURL(/\/records\?per_page=50$/)
+	await expect(page.getByText("Showing 50 of 60 records.", { exact: true })).toBeVisible()
+
+	await sizes.getByRole("link", { name: "100" }).click()
+	await expect(page.getByText("Showing 60 of 60 records.", { exact: true })).toBeVisible()
+
+	await sizes.getByRole("link", { name: "25" }).click()
+	await expect(page).toHaveURL(/\/records$/)
+	await expect(page.getByText("Showing 25 of 60 records.", { exact: true })).toBeVisible()
+})
+
 test("Records table: fast typing keeps every keystroke and one Back undoes the search", async ({
 	page,
 }) => {
@@ -612,7 +633,7 @@ test("Records table: fast typing keeps every keystroke and one Back undoes the s
 	await seedWorkspace(page, "dense")
 	await page.goto("/records")
 	const search = page.getByPlaceholder("Search title, people, location, description...")
-	await expect(page.getByText("Showing 60 of 60 records.", { exact: true })).toBeVisible()
+	await expect(page.getByText("Showing 25 of 60 records.", { exact: true })).toBeVisible()
 	const entries = await page.evaluate(() => history.length)
 
 	// Every keystroke lands before the router commits any of them.
@@ -634,7 +655,7 @@ test("Records table: fast typing keeps every keystroke and one Back undoes the s
 	await page.goBack()
 	await expect(page).not.toHaveURL(/query=/)
 	await expect(search).toHaveValue("")
-	await expect(page.getByText("Showing 60 of 60 records.", { exact: true })).toBeVisible()
+	await expect(page.getByText("Showing 25 of 60 records.", { exact: true })).toBeVisible()
 })
 
 test("Records table: a keystroke erased before it commits does not hide a later Back from the input", async ({
