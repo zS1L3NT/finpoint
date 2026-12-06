@@ -1,7 +1,5 @@
 {
-  "1": "Button",
   "3": "Tests README",
-  "4": "(month)/page.tsx",
   "6": "cn",
   "8": "@playwright/test",
   "9": "db.ts",
@@ -26,7 +24,6 @@
   "38": "transaction-checks.test.ts",
   "40": "STYLE.md",
   "42": "scripts",
-  "44": "export-import.ts",
   "47": "formatter",
   "48": "devDependencies",
   "49": "pagination.tsx",
