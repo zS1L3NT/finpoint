@@ -2903,7 +2903,6 @@ export const behaviourCoverage: Record<string, string[]> = {
 		"Records table: keeps search in the URL and moves between pages",
 	],
 	"src/components/table/pagination-header.tsx#export.default.behaviour": [
-		"allocator: a row click previews its Statement until Select shows the checkboxes, and Done clears them",
 		"Records table: keeps search in the URL and moves between pages",
 	],
 	"src/components/table/pagination-header.tsx#table.rows": [

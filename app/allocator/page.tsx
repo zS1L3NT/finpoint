@@ -157,27 +157,46 @@ export default function AllocatorPage() {
 		onOpen: setOpenStatement,
 		selectable: selecting,
 		grouped: true,
-		leading: statement =>
-			selecting ? (
-				<Checkbox
-					checked={selectedIds.includes(statement.id)}
-					onCheckedChange={() => toggleStatement(statement)}
-					aria-label={`Select statement ${statement.id}`}
-				/>
-			) : null,
+		// The checkbox slot is kept while not selecting, so turning Select on moves nothing.
+		leading: statement => (
+			<span className="flex w-6 shrink-0 justify-center">
+				{selecting ? (
+					<Checkbox
+						checked={selectedIds.includes(statement.id)}
+						onCheckedChange={() => toggleStatement(statement)}
+						aria-label={`Select statement ${statement.id}`}
+					/>
+				) : null}
+			</span>
+		),
 	})
+	// Select heads the checkbox column, so it sits where the checkboxes appear.
+	const selectToggle = (
+		<Button
+			variant="ghost"
+			size="icon-sm"
+			aria-label={selecting ? "Done" : "Select"}
+			title={selecting ? "Done selecting" : "Select statements"}
+			aria-pressed={selecting}
+			onClick={() => setParams({ select: selecting ? null : "1" }, { replace: true })}
+		>
+			<IconifyIcon icon={selecting ? "lucide:x" : "lucide:list-checks"} />
+		</Button>
+	)
 	const selectColumn = {
 		id: "select",
 		meta: { width: TABLE_WIDTH_CLASSNAMES.CHECKBOX },
-		cell: ({ row }: { row: { original: Statement } }) => (
-			<div className="flex items-center justify-center">
-				<Checkbox
-					checked={selectedIds.includes(row.original.id)}
-					onCheckedChange={() => toggleStatement(row.original)}
-					aria-label={`Select statement ${row.original.id}`}
-				/>
-			</div>
-		),
+		header: () => <div className="flex justify-center">{selectToggle}</div>,
+		cell: ({ row }: { row: { original: Statement } }) =>
+			selecting ? (
+				<div className="flex items-center justify-center">
+					<Checkbox
+						checked={selectedIds.includes(row.original.id)}
+						onCheckedChange={() => toggleStatement(row.original)}
+						aria-label={`Select statement ${row.original.id}`}
+					/>
+				</div>
+			) : null,
 	}
 
 	return (
@@ -194,29 +213,13 @@ export default function AllocatorPage() {
 
 				<PaginatedDataTable
 					paginated={paginated}
-					columns={selecting ? [selectColumn, ...statementColumns] : statementColumns}
+					columns={[selectColumn, ...statementColumns]}
 					header={{
 						query,
 						onQueryChange: handleQueryChange,
 						pageSize,
 						onPageSizeChange: handlePageSizeChange,
 						searchPlaceholder: "Search descriptions...",
-						tools: (
-							<Button
-								variant="outline"
-								className="shrink-0"
-								aria-pressed={selecting}
-								onClick={() =>
-									setParams({ select: selecting ? null : "1" }, { replace: true })
-								}
-							>
-								<IconifyIcon
-									icon={selecting ? "lucide:check" : "lucide:list-checks"}
-									data-icon="inline-start"
-								/>
-								{selecting ? "Done" : "Select"}
-							</Button>
-						),
 						filters: (
 							<FilterBar>
 								<FilterSelect
@@ -285,6 +288,12 @@ export default function AllocatorPage() {
 					}}
 					selectedIds={selectedIds}
 					mobileRow={statementMobileRow}
+					listHeader={
+						<>
+							<span className="flex w-6 shrink-0 justify-center">{selectToggle}</span>
+							Statement
+						</>
+					}
 					groupBy={byDay<Statement>(
 						"Statement",
 						statement => statement.allocable_amount,

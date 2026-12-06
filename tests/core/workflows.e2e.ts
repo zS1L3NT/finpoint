@@ -143,16 +143,21 @@ test("allocator: a row click previews its Statement until Select shows the check
 	await expect(preview).toBeVisible()
 	await page.keyboard.press("Escape")
 	await expect(preview).toHaveCount(0)
+	const title = row.getByText(titleText, { exact: true }).filter({ visible: true })
+	const titleX = async () => (await title.boundingBox())?.x
 
+	// Select heads the checkbox column, whose slot is always kept: turning it on moves nothing.
+	const before = await titleX()
 	await select.click()
 	await expect(page).toHaveURL(/[?&]select=1/)
 	const done = page.getByRole("button", { name: "Done", exact: true })
 	await expect(done).toHaveAttribute("aria-pressed", "true")
+	await expect(box).toBeVisible()
+	expect(await titleX()).toBe(before)
 	await row.click({ position: { x: 4, y: 4 } })
 	await expect(box).toBeChecked()
 	await expect(preview).toHaveCount(0)
 	// In Select, the title is no link: clicking it ticks the row like anywhere else on it.
-	const title = row.getByText(titleText, { exact: true }).filter({ visible: true })
 	// Centred, so the selection bar along the bottom never covers it.
 	const clickTitle = async () => {
 		await title.evaluate(el => el.scrollIntoView({ block: "center" }))
