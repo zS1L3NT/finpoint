@@ -605,25 +605,41 @@ test("Monthly budget filters: All budgets leads, budgets follow and Unbudgeted c
 	await expect(page).toHaveURL(/monthly_budget_id=t1-mb-daily/)
 })
 
-test("page size: defaults to 25 and the 25, 50 and 100 links resize the table", async ({
+test("rows per page: Settings sets the default for every list, and per_page still overrides it", async ({
 	page,
 }) => {
 	await seedWorkspace(page, "dense")
-	await page.goto("/records?page=2")
-	const sizes = page.getByRole("navigation", { name: "Rows per page" })
+	await page.goto("/records")
 	await expect(page.getByText("Showing 25 of 60 records.", { exact: true })).toBeVisible()
-	await expect(sizes.getByRole("link", { name: "25" })).toHaveAttribute("aria-current", "true")
 
-	await sizes.getByRole("link", { name: "50" }).click()
-	await expect(page).toHaveURL(/\/records\?per_page=50$/)
+	await page.goto("/settings")
+	const input = page.getByLabel("Default rows per page")
+	const save = page.getByRole("button", { name: "Save rows per page" })
+	await expect(input).toHaveValue("25")
+	await expect(save).toBeDisabled()
+	await page.getByRole("radio", { name: "50" }).click()
+	await expect(input).toHaveValue("50")
+	await save.click()
+	await expect(save).toBeDisabled()
+	await page.goto("/records")
 	await expect(page.getByText("Showing 50 of 60 records.", { exact: true })).toBeVisible()
 
-	await sizes.getByRole("link", { name: "100" }).click()
+	await page.goto("/settings")
+	await input.fill("7")
+	await expect(page.getByRole("radio", { name: "50" })).toHaveAttribute("aria-checked", "false")
+	await save.click()
+	await expect(save).toBeDisabled()
+	await page.goto("/statements")
+	await expect(page.getByText(/^Showing 7 of \d+ statements\.$/)).toBeVisible()
+	await page.goto("/records?per_page=100")
 	await expect(page.getByText("Showing 60 of 60 records.", { exact: true })).toBeVisible()
 
-	await sizes.getByRole("link", { name: "25" }).click()
-	await expect(page).toHaveURL(/\/records$/)
-	await expect(page.getByText("Showing 25 of 60 records.", { exact: true })).toBeVisible()
+	await page.goto("/settings")
+	await input.fill("0")
+	await save.click()
+	await expect(page.getByText("Enter a whole number from 1 to 250.")).toBeVisible()
+	await page.reload()
+	await expect(input).toHaveValue("7")
 })
 
 test("Records table: fast typing keeps every keystroke and one Back undoes the search", async ({
