@@ -3,24 +3,39 @@ import { db } from "@/data/db"
 export type FinpointSettings = {
 	default_filter_start_date: string | null
 	default_filter_end_date_today: boolean
+	default_page_size: number
 }
 
 export const DEFAULT_SETTINGS: FinpointSettings = {
 	default_filter_start_date: null,
 	default_filter_end_date_today: false,
+	default_page_size: 25,
+}
+
+/** Whether any setting differs from its default, so backups and sync must carry it. */
+export function hasCustomSettings(settings: Partial<FinpointSettings>): boolean {
+	return (
+		!!settings.default_filter_start_date ||
+		!!settings.default_filter_end_date_today ||
+		(settings.default_page_size ?? DEFAULT_SETTINGS.default_page_size) !==
+			DEFAULT_SETTINGS.default_page_size
+	)
 }
 
 const DEFAULT_FILTER_START_DATE_KEY = "default_filter_start_date"
 const DEFAULT_FILTER_END_DATE_TODAY_KEY = "default_filter_end_date_today"
+const DEFAULT_PAGE_SIZE_KEY = "default_page_size"
 
 export async function readSettings(): Promise<FinpointSettings> {
-	const [startDate, endDateToday] = await Promise.all([
+	const [startDate, endDateToday, pageSize] = await Promise.all([
 		db.settings.get(DEFAULT_FILTER_START_DATE_KEY),
 		db.settings.get(DEFAULT_FILTER_END_DATE_TODAY_KEY),
+		db.settings.get(DEFAULT_PAGE_SIZE_KEY),
 	])
 	return {
 		default_filter_start_date: startDate?.value ?? null,
 		default_filter_end_date_today: endDateToday?.value === "true",
+		default_page_size: Number(pageSize?.value) || DEFAULT_SETTINGS.default_page_size,
 	}
 }
 
@@ -37,6 +52,12 @@ export async function replaceSettings(settings: FinpointSettings): Promise<void>
 			await db.settings.put({
 				key: DEFAULT_FILTER_END_DATE_TODAY_KEY,
 				value: "true",
+			})
+		}
+		if (settings.default_page_size !== DEFAULT_SETTINGS.default_page_size) {
+			await db.settings.put({
+				key: DEFAULT_PAGE_SIZE_KEY,
+				value: String(settings.default_page_size),
 			})
 		}
 	})

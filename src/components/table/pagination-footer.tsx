@@ -10,22 +10,11 @@ import {
 	PaginationNext,
 	PaginationPrevious,
 } from "@/components/ui/pagination"
-import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from "@/logic/pagination"
 
 function pageHref(searchParams: URLSearchParams, page: number): string {
 	const next = new URLSearchParams(searchParams)
 	if (page <= 1) next.delete("page")
 	else next.set("page", String(page))
-	const suffix = next.toString()
-	return suffix ? `?${suffix}` : "?"
-}
-
-// A new page size starts back on page 1; the default size keeps the URL clean.
-function sizeHref(searchParams: URLSearchParams, size: number): string {
-	const next = new URLSearchParams(searchParams)
-	next.delete("page")
-	if (size === DEFAULT_PAGE_SIZE) next.delete("per_page")
-	else next.set("per_page", String(size))
 	const suffix = next.toString()
 	return suffix ? `?${suffix}` : "?"
 }
@@ -49,12 +38,10 @@ export default function PaginationFooter({
 	summary,
 	page,
 	lastPage,
-	perPage,
 }: {
 	summary: React.ReactNode
 	page: number
 	lastPage: number
-	perPage?: number
 	links?: unknown
 }) {
 	const searchParams = useSearchParams()
@@ -69,28 +56,7 @@ export default function PaginationFooter({
 
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-3">
-			<div className="flex flex-wrap items-center gap-3">
-				<div className="text-xs text-muted-foreground">{summary}</div>
-
-				{perPage ? (
-					<Pagination aria-label="Rows per page" className="mx-0 w-auto">
-						<PaginationContent>
-							{PAGE_SIZES.map(size => (
-								<PaginationItem key={size}>
-									<PaginationLink
-										href={sizeHref(searchParams, size)}
-										isActive={size === perPage}
-										size="sm"
-										aria-current={size === perPage ? "true" : undefined}
-									>
-										{size}
-									</PaginationLink>
-								</PaginationItem>
-							))}
-						</PaginationContent>
-					</Pagination>
-				) : null}
-			</div>
+			<div className="text-xs text-muted-foreground">{summary}</div>
 
 			<Pagination className="mx-0 w-auto max-w-full shrink-0 justify-start">
 				<PaginationContent className="flex-wrap">
