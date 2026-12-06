@@ -1,6 +1,8 @@
 # Record files (issue #63): plan
 
 Status: plan, not started.
+Blocked by: Finpoint server storage, a separate feature that stores all of a user's data on
+Finpoint servers. Record files can only start once that has shipped, so this stays open for a long time.
 
 ## Goal
 
@@ -30,6 +32,9 @@ Users who stay local-first (browser, backup file, own Drive) don't see Record fi
   - The workspace stays in the browser without the files, and the app is back to local-first.
 
 ## Server pieces
+
+Most of this section belongs to the server storage feature itself. It is listed here because Record
+files rely on each piece. Record files only add file storage, file details, and the file quota on top.
 
 - **Identity.** Reuse the Google OAuth broker. Today it only seals a Drive grant into a cookie and
   stores nothing. Server storage needs a real account keyed by Google's stable `sub`, and a
