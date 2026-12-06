@@ -8,8 +8,6 @@
   "12": "core/editors.e2e.ts",
   "14": "Validator",
   "16": "dependencies",
-  "17": "collectTests",
-  "20": "vite.config.ts",
   "23": "suspicious",
   "24": "package.json",
   "25": "ledger.e2e.ts",
