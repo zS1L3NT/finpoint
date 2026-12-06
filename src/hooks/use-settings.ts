@@ -12,3 +12,8 @@ export function useDefaultFilterStartDate(): string | null {
 export function useDefaultFilterEndDateToday(): boolean {
 	return useSettings()?.default_filter_end_date_today ?? false
 }
+
+/** Rows per page for every paginated list; undefined until the settings load. */
+export function useDefaultPageSize(): number | undefined {
+	return useSettings()?.default_page_size
+}

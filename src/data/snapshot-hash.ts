@@ -1,17 +1,31 @@
+import { DEFAULT_SETTINGS, type FinpointSettings, hasCustomSettings } from "@/data/settings"
+
 type Snapshot = {
-	settings: { default_filter_start_date: string | null; default_filter_end_date_today: boolean }
+	settings: Omit<FinpointSettings, "default_page_size"> & { default_page_size?: number }
 	tables: Record<string, unknown[]>
+}
+
+/** The tables to hash: settings join only once one differs from its default, and the page size
+ * only once it does, so hashes taken before a setting existed stay valid. */
+function syncedTables({ settings, tables }: Snapshot): Record<string, unknown[]> {
+	if (!hasCustomSettings(settings)) return tables
+	const { default_page_size, ...rest } = settings
+	return {
+		...tables,
+		__settings__: [
+			(default_page_size ?? DEFAULT_SETTINGS.default_page_size) ===
+			DEFAULT_SETTINGS.default_page_size
+				? rest
+				: settings,
+		],
+	}
 }
 
 export async function hashSnapshot(snapshot: Snapshot): Promise<string> {
 	// Sort rows so the hash survives an export -> import -> export round trip
 	// (IndexedDB returns rows in key order, not insertion order).
 	const normalized: Record<string, unknown[]> = {}
-	const synced =
-		snapshot.settings.default_filter_start_date ||
-		snapshot.settings.default_filter_end_date_today
-			? { ...snapshot.tables, __settings__: [snapshot.settings] }
-			: snapshot.tables
+	const synced = syncedTables(snapshot)
 	for (const [key, rows] of Object.entries(synced).sort(([a], [b]) => a.localeCompare(b))) {
 		normalized[key] = rows
 			.map(row =>
@@ -29,11 +43,7 @@ export async function hashSnapshot(snapshot: Snapshot): Promise<string> {
 /** Preserve main's table/property ordering when checking the pre-upgrade baseline. */
 export async function hashLegacySnapshot(snapshot: Snapshot): Promise<string> {
 	const normalized: Record<string, unknown[]> = {}
-	const synced =
-		snapshot.settings.default_filter_start_date ||
-		snapshot.settings.default_filter_end_date_today
-			? { ...snapshot.tables, __settings__: [snapshot.settings] }
-			: snapshot.tables
+	const synced = syncedTables(snapshot)
 	for (const [key, rows] of Object.entries(synced)) {
 		normalized[key] = [...rows].sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1))
 	}

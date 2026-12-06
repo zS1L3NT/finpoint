@@ -8,6 +8,7 @@ import { migrateRecordChoices } from "@/data/record-choices"
 import { DateTime } from "luxon"
 import { DEFAULT_CATEGORIES, DEFAULT_MONTHLY_BUDGETS } from "@/data/defaults"
 import { EXPORT_VERSION, type FinpointExport } from "@/data/export-import"
+import { DEFAULT_SETTINGS } from "@/data/settings"
 import { slugify } from "@/logic/shared"
 import type { AnalyticsTreatment } from "@/types"
 
@@ -653,10 +654,7 @@ export function generateTestData(): FinpointExport {
 		app: "finpoint",
 		version: EXPORT_VERSION,
 		exported_at: new Date().toISOString(),
-		settings: {
-			default_filter_start_date: null,
-			default_filter_end_date_today: false,
-		},
+		settings: DEFAULT_SETTINGS,
 		tables: { ...tables, records: tables.records.map(r => migrateRecordChoices(r, true)) },
 	}
 }
