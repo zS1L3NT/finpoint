@@ -15,7 +15,7 @@ Every line earns its place by carrying behavior, clarity, reuse, or a constraint
 - Delete props, branches, imports, wrappers, and helpers that carry nothing.
 - Write one-off logic inline. Abstract only for real reuse or where the repo already has a matching shared pattern.
 - Keep simple logic simple, free of defensive layers and line-heavy rewrites.
-- Treat comments as code with intent. Keep those recording rationale, workflow notes, constraints, temporary options, domain caveats, or non-obvious positioning; remove only the stale, misleading, or boilerplate. Describe present purpose; mention removed stacks (Laravel, Inertia, Vite) only where that history explains a current decision.
+- Treat comments as code with intent. Keep those recording rationale, workflow notes, constraints, temporary options, domain caveats, or non-obvious positioning; remove only the stale, misleading, or boilerplate.
 
 ### Grouping And Order
 
@@ -48,10 +48,10 @@ Every line earns its place by carrying behavior, clarity, reuse, or a constraint
 
 ## React / TypeScript Style
 
-- Group imports in the local order: external libraries, local components, UI primitives, constants/history/hooks, libs, types, routes/helpers.
-- Use `import type` for type-only dependencies and `React.X` for React types.
+- Group imports in the local order: external libraries, local components, UI primitives, constants/history/hooks, libs, types, generated routes/helpers.
+- Use `type` imports where the repo does, and match its React type style (`React.ReactNode` vs imported `ReactNode`).
 - Use small inline prop types for one-off components and named types for reused/shared surfaces, matching nearby files.
-- Order props by how the component reads: core data, external data collections, open/state controls, callbacks/actions, then optional trigger/render/config. Controlled dialog/sheet props use `isOpen`/`setIsOpen`.
+- Order props by how the component reads: core data, external data collections, open/state controls, callbacks/actions, then optional trigger/render/config.
 - Common component flow: history/navigation helpers, fetch/query hooks, local state, form/error helpers, effects, derived values, form/table setup, handlers, selected JSX fragments, return.
 - Reach for `useMemo`, `useCallback`, and extra helper components only when the codebase already does or identity/performance constraints are real.
 - A variable holding a JSX fragment earns its place when it makes a large return readable.
@@ -64,6 +64,9 @@ Every line earns its place by carrying behavior, clarity, reuse, or a constraint
 Project-specific code style rules preserved from the previous guide.
 
 - TS/TSX uses tabs via Biome.
+- Use `import type` for type-only dependencies and `React.X` for React types.
+- Controlled dialog/sheet props use `isOpen`/`setIsOpen`.
+- In comments, mention removed stacks (Laravel, Inertia, Vite) only where that history explains a current decision.
 - Inspect equivalent existing flows before implementing. Mirror local route, page, form, dialog, and table patterns.
 - Keep one implementation per shared domain rule/helper. Reuse existing components/helpers, or extract the smallest shared helper that matches the local style.
 - When a display rule changes globally, centralize it in the shared table/component/utility path when practical.
