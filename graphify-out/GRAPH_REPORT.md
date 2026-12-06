@@ -1,22 +1,22 @@
-# Graph Report - t3-73ce0b47-fefe568529c99075  (2026-12-05)
+# Graph Report - main-wt  (2026-12-07)
 
 ## Corpus Check
-- 290 files · ~262,309 words
+- 290 files · ~262,762 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 9 file(s) not represented in the graph (top: (none) 5, .example 1, .lock 1)
 
 ## Summary
-- 2138 nodes · 8510 edges · 98 communities (87 shown, 11 thin omitted)
+- 2138 nodes · 8510 edges · 101 communities (89 shown, 12 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 143 edges (avg confidence: 0.84)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `bad1be72`
+- Built from commit: `d7bbe017`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- records.ts
+- dashboard.ts
 - Button
 - themeColor
 - Tests README
@@ -26,7 +26,7 @@
 - trend-chart.tsx
 - @playwright/test
 - db.ts
-- lib/motion.ts
+- budgets/page.tsx
 - compilerOptions
 - core/editors.e2e.ts
 - providers.tsx
@@ -34,10 +34,10 @@
 - category-history-chart.tsx
 - dependencies
 - collectTests
-- combobox.tsx
-- formatCurrency
+- duplicates.test.ts
+- statement-rules.ts
 - vite.config.ts
-- use-sync-status.ts
+- round2
 - sync/page.tsx
 - suspicious
 - package.json
@@ -47,7 +47,7 @@
 - core/components.e2e.ts
 - spending-calendar.tsx
 - support/motion.ts
-- displays.tsx
+- formatCurrency
 - primitives.tsx
 - UI layer (app pages + components)
 - auto-sync.ts
@@ -57,10 +57,10 @@
 - transaction-checks.test.ts
 - types.d.ts
 - STYLE.md
-- app-sidebar.tsx
+- export-import.ts
 - scripts
 - use-appearance.tsx
-- export-import.ts
+- test-data.ts
 - budgets/[id]/page.tsx
 - core/routes.e2e.ts
 - formatter
@@ -69,12 +69,12 @@
 - statements.ts
 - Commands
 - Next.js agent rules block ("This is NOT the Next.js you know")
-- next
+- workflows.e2e.ts
 - optionalDependencies
 - biome.json
 - rules
 - manifest.json
-- category-filter.tsx
+- (month)/layout.tsx
 - suggestions.test.ts
 - src/data/* (persistence, migrations, seeding, backup serialization, Drive storage)
 - data.ts
@@ -86,8 +86,8 @@
 - src/components/*
 - tsconfig.e2e.json
 - style
-- main.tsx
-- fixtures.ts
+- icon.tsx
+- navigation.e2e.ts
 - Finpoint icon concept
 - Finpoint icon with charcoal shadow
 - Issue tracker: Local Markdown
@@ -108,8 +108,11 @@
 - Generated demo data
 - Progressive Web Application
 - alert-dialog.tsx
-- record-defaults.ts
+- records.ts
 - useUrlParams
+- auto-sync.test.ts
+- importer.test.ts
+- archived-monthly-budgets.test.ts
 - utils.ts
 
 ## God Nodes (most connected - your core abstractions)
@@ -148,19 +151,19 @@
 - **Test group to gate to merged report flow** — github_workflows_ci_core_group, github_workflows_ci_animations_group, github_workflows_ci_core, github_workflows_ci_animations, github_workflows_ci_blob_report_merge [EXTRACTED 1.00]
 - **Every browser test file joins exactly one CI group, enforced by the ledger** — tests_readme_behaviour_ledger, tests_readme_ci_groups, github_workflows_ci_core_group, github_workflows_ci_animations_group, agents_verification_rules [INFERRED 0.95]
 
-## Communities (98 total, 11 thin omitted)
+## Communities (101 total, 12 thin omitted)
 
-### Community 0 - "records.ts"
-Cohesion: 0.07
-Nodes (67): AllocationRow, CategoryRow, RecordRow, locationLabel(), round2(), AccountActivity, NO_ACTIVITY, AnalyticsRecord (+59 more)
+### Community 0 - "dashboard.ts"
+Cohesion: 0.12
+Nodes (37): db, AnalyticsRecord, AnalyticsSummary, contribution(), summarize(), avg(), buildCashflowHistory(), buildCategories() (+29 more)
 
 ### Community 1 - "Button"
 Cohesion: 0.06
-Nodes (126): CategoryDialogState, CategoryGroup(), CategoryRow(), DefaultMonthlyBudget(), SECTIONS, Rule, RuleSentence(), StatementRulesPage() (+118 more)
+Nodes (127): CategoriesPage(), CategoryDialogState, CategoryGroup(), CategoryRow(), DefaultMonthlyBudget(), SECTIONS, Rule, RuleSentence() (+119 more)
 
 ### Community 2 - "themeColor"
-Cohesion: 0.24
-Nodes (13): ReviewLinks(), CashflowChart(), CashflowPoint, CategorySpendingMix(), DailySpendingChart(), MonthlyBudgetLine, SurplusPoint, TotalSpendingChart() (+5 more)
+Cohesion: 0.25
+Nodes (12): CashflowChart(), CashflowPoint, CategoryMovers(), Mover, CategorySpendingMix(), DailySpendingChart(), MonthlyBudgetLine, MonthlyBudgetBadge() (+4 more)
 
 ### Community 3 - "Tests README"
 Cohesion: 0.07
@@ -168,47 +171,47 @@ Nodes (39): Build harness step (vite build tests/harness), Playwright browser ca
 
 ### Community 4 - "(month)/page.tsx"
 Cohesion: 0.13
-Nodes (23): Comparison, ComparisonValue, DashboardData, DashboardMonthlyBudget, DashboardPage(), DashboardView, DemoOffer(), InvestmentRow() (+15 more)
+Nodes (26): Comparison, comparisonRateText(), comparisonText(), ComparisonValue, DashboardData, DashboardMonthlyBudget, DashboardPage(), DashboardView (+18 more)
 
 ### Community 5 - "duplicates/page.tsx"
 Cohesion: 0.05
-Nodes (147): AccountPage(), AccountCard(), AccountRow, AccountsPage(), CARD_MOTION, DuplicateGroupCard(), FixDuplicatesPage(), GroupHeader() (+139 more)
+Nodes (140): AccountPage(), AccountCard(), AccountRow, AccountsPage(), CARD_MOTION, DuplicateGroupCard(), FixDuplicatesPage(), GroupHeader() (+132 more)
 
 ### Community 6 - "cn"
-Cohesion: 0.12
-Nodes (31): AppHeader(), AppearanceSwitch(), SidebarContent(), SidebarContext, SidebarContextProps, SidebarFooter(), SidebarGroup(), SidebarGroupAction() (+23 more)
+Cohesion: 0.08
+Nodes (50): class-variance-authority, AppHeader(), AppearanceSwitch(), ButtonGroup(), ButtonGroupSeparator(), ButtonGroupText(), buttonGroupVariants, FieldSeparator() (+42 more)
 
 ### Community 7 - "trend-chart.tsx"
-Cohesion: 0.20
-Nodes (15): bar(), BarChart(), BarSeries, PAD, ChartFrame(), ChartSize, ReadoutRows(), PAD (+7 more)
+Cohesion: 0.17
+Nodes (17): bar(), BarChart(), BarSeries, PAD, ChartFrame(), ChartSize, ReadoutRows(), SurplusPoint (+9 more)
 
 ### Community 8 - "@playwright/test"
-Cohesion: 0.23
-Nodes (7): @playwright/test, cardTitles, card(), chartTooltip, overview, overviewCharts, themedRgb()
+Cohesion: 0.15
+Nodes (14): @playwright/test, cardTitles, Child, october, september, card(), chartTooltip, overview (+6 more)
 
 ### Community 9 - "db.ts"
-Cohesion: 0.06
-Nodes (20): dexie, fake-indexeddb, luxon, xlsx, DB_NAME, DB_VERSION, MetaRow, SettingsRow (+12 more)
+Cohesion: 0.08
+Nodes (15): dexie, fake-indexeddb, luxon, DB_NAME, DB_VERSION, FinpointDB, MetaRow, SettingsRow (+7 more)
 
-### Community 10 - "lib/motion.ts"
-Cohesion: 0.16
-Nodes (31): framer-motion, @tanstack/react-table, DataTable(), PaginatedDataTable(), GroupHeaderRow(), groupStarts(), GroupTotal(), isInteractiveTarget() (+23 more)
+### Community 10 - "budgets/page.tsx"
+Cohesion: 0.14
+Nodes (35): BUDGET_STATES, BudgetCard(), BudgetsPage(), BudgetState, formatBudgetDateWindow(), @tanstack/react-table, rangeFromValue(), DataTable() (+27 more)
 
 ### Community 11 - "compilerOptions"
 Cohesion: 0.06
 Nodes (33): compilerOptions, allowJs, allowSyntheticDefaultImports, allowUnusedLabels, esModuleInterop, forceConsistentCasingInFileNames, incremental, isolatedModules (+25 more)
 
 ### Community 12 - "core/editors.e2e.ts"
-Cohesion: 0.10
-Nodes (20): editors, editors, longName, expectHeldRead(), expectRetainedRows(), expectSilentSheet(), expectVisibleBackdrop(), account (+12 more)
+Cohesion: 0.09
+Nodes (18): editors, containedFooter(), editors, longName, expectHeldRead(), expectRetainedRows(), expectSilentSheet(), account (+10 more)
 
 ### Community 13 - "providers.tsx"
-Cohesion: 0.21
-Nodes (13): metadata, RootLayout(), viewport, Boot(), Providers(), ShellHeader(), SidebarInset(), SidebarProvider() (+5 more)
+Cohesion: 0.16
+Nodes (13): metadata, RootLayout(), viewport, Providers(), ShellHeader(), SidebarInset(), SidebarProvider(), Toaster() (+5 more)
 
 ### Community 14 - "Validator"
-Cohesion: 0.21
-Nodes (23): updateAccount(), createBudget(), validateBudget(), cleanInput(), dismissDuplicatePair(), fixDuplicates(), restoreDuplicatePair(), importFiles() (+15 more)
+Cohesion: 0.24
+Nodes (20): updateAccount(), validateBudget(), cleanInput(), dismissDuplicatePair(), fixDuplicates(), restoreDuplicatePair(), importFiles(), upsertIndexed() (+12 more)
 
 ### Community 15 - "category-history-chart.tsx"
 Cohesion: 0.23
@@ -222,25 +225,25 @@ Nodes (30): dependencies, @base-ui/react, class-variance-authority, clsx, cmdk, 
 Cohesion: 0.28
 Nodes (16): collectTests(), conditionBranch(), detailsTags(), disabled(), mentionsMotion(), record(), splitTestCallee(), tagValues() (+8 more)
 
-### Community 18 - "combobox.tsx"
-Cohesion: 0.22
-Nodes (16): @base-ui/react, PeopleField(), Props, ComboboxChip(), ComboboxChips(), ComboboxChipsInput(), ComboboxCollection(), ComboboxContent() (+8 more)
+### Community 18 - "duplicates.test.ts"
+Cohesion: 0.18
+Nodes (19): clearAllData(), downloadExport(), exportData(), importData(), tableCounts(), seedIfEmpty(), digestSnapshot(), hashLegacySnapshot() (+11 more)
 
-### Community 19 - "formatCurrency"
-Cohesion: 0.24
-Nodes (11): comparisonRateText(), comparisonText(), deltaOf(), SummaryBand(), CategoryMovers(), Mover, arc(), centerCurrency() (+3 more)
+### Community 19 - "statement-rules.ts"
+Cohesion: 0.19
+Nodes (15): StatementRow, byCreation(), conditionPattern(), deleteStatementRule(), listStatementRules(), matchesStatement(), NAME_ORDER, previewStatementRule() (+7 more)
 
 ### Community 20 - "vite.config.ts"
 Cohesion: 0.29
 Nodes (4): vite, @vitejs/plugin-react, harnessDir, repoRoot
 
-### Community 21 - "use-sync-status.ts"
-Cohesion: 0.60
-Nodes (4): useSyncStatus(), getSyncSnapshot(), subscribeSync(), SyncSnapshot
+### Community 21 - "round2"
+Cohesion: 0.32
+Nodes (10): AllocationRow, round2(), AccountActivity, NO_ACTIVITY, getRecord(), compareStatements(), enrichStatement(), hasAllocable() (+2 more)
 
 ### Community 22 - "sync/page.tsx"
-Cohesion: 0.17
-Nodes (36): CategoriesPage(), ACCEPT, BANKS_REQUIRING_ADDITIONAL_INFO, ImporterPage(), Step(), metadata, PrivacyPage(), SECTIONS (+28 more)
+Cohesion: 0.07
+Nodes (87): ACCEPT, BANKS_REQUIRING_ADDITIONAL_INFO, ImporterPage(), Step(), NotFound(), metadata, PrivacyPage(), SECTIONS (+79 more)
 
 ### Community 23 - "suspicious"
 Cohesion: 0.07
@@ -259,44 +262,44 @@ Cohesion: 0.08
 Nodes (26): noConstantCondition, noConstAssign, noEmptyCharacterClassInRegex, noEmptyPattern, noGlobalObjectCalls, noInvalidBuiltinInstantiation, noInvalidConstructorSuper, noNonoctalDecimalEscape (+18 more)
 
 ### Community 27 - "suggestions.ts"
-Cohesion: 0.10
-Nodes (36): descriptionSimilarity(), descriptionTokens(), SAME_ACTIVITY, allocatedStatements(), asOf(), byDate(), CHIP_LIMIT, CHOICES (+28 more)
+Cohesion: 0.09
+Nodes (37): descriptionSimilarity(), descriptionTokens(), SAME_ACTIVITY, allocatedStatements(), asOf(), byDate(), CHIP_LIMIT, CHOICES (+29 more)
 
 ### Community 28 - "core/components.e2e.ts"
-Cohesion: 0.18
-Nodes (9): bounds(), contained(), expectWheelScrollsPageWhileOpen(), containedFooter(), expectDropdownPreservesScroll(), expectPointerCursor(), scrollWithInput(), settledOverlayAlpha() (+1 more)
+Cohesion: 0.14
+Nodes (9): desktopOnly, bounds(), contained(), expectWheelScrollsPageWhileOpen(), expectDropdownPreservesScroll(), scrollWithInput(), settledOverlayAlpha(), APP_URL (+1 more)
 
 ### Community 29 - "spending-calendar.tsx"
 Cohesion: 0.29
 Nodes (9): compact(), heat(), INK, LEVELS, quantile(), rampCap(), SpendingCalendar(), STRENGTH (+1 more)
 
 ### Community 30 - "support/motion.ts"
-Cohesion: 0.15
-Nodes (18): desktopOnly, expectConsumerEntrance(), attachSamplingFailure(), expectModalEntrance(), expectModalExit(), expectPopupEntrance(), expectReducedRowMovement(), expectVisibleRowCascade() (+10 more)
+Cohesion: 0.16
+Nodes (21): denseCardConsumers, denseRowConsumers, expectConsumerEntrance(), populatedConsumers, expectVisibleBackdrop(), attachSamplingFailure(), expectModalEntrance(), expectModalExit() (+13 more)
 
-### Community 31 - "displays.tsx"
-Cohesion: 0.25
-Nodes (11): AllocateBar(), Sparkline(), DetailSummary(), DetailSummaryItem(), Delta, Metric(), RecordAmount(), ValueSwap() (+3 more)
+### Community 31 - "formatCurrency"
+Cohesion: 0.20
+Nodes (14): AllocateBar(), arc(), centerCurrency(), MonthlyBudgetUsage(), MonthlyBudgetUsageItem, Sparkline(), Delta, Metric() (+6 more)
 
 ### Community 32 - "primitives.tsx"
-Cohesion: 0.10
-Nodes (48): AlertAction(), ButtonGroupSeparator(), DropdownMenu(), DropdownMenuCheckboxItem(), DropdownMenuContent(), DropdownMenuGroup(), DropdownMenuItem(), DropdownMenuLabel() (+40 more)
+Cohesion: 0.09
+Nodes (51): AlertAction(), ComboboxChip(), ComboboxChips(), ComboboxChipsInput(), ComboboxClear(), ComboboxCollection(), ComboboxEmpty(), ComboboxGroup() (+43 more)
 
 ### Community 33 - "UI layer (app pages + components)"
 Cohesion: 0.22
 Nodes (11): app/**/page.tsx, Interactive routes are "use client" (search params via next/navigation), (month) route-group shell (Overview + Monthly Records), Pages take no props, Project Shape, React Compiler (enabled), Root Suspense (keeps routes static), src/routes.ts (centralized route paths) (+3 more)
 
 ### Community 34 - "auto-sync.ts"
-Cohesion: 0.05
-Nodes (82): SYNC_TABLES, AuthNeededError, AuthRedirectError, cacheToken(), CodeResponse, completeDriveRedirect(), disconnectDrive(), downloadBackupFile() (+74 more)
+Cohesion: 0.06
+Nodes (79): Boot(), SYNC_TABLES, AuthNeededError, AuthRedirectError, cacheToken(), CodeResponse, completeDriveRedirect(), disconnectDrive() (+71 more)
 
 ### Community 35 - "components.json"
 Cohesion: 0.09
 Nodes (21): aliases, components, hooks, lib, ui, utils, iconLibrary, menuAccent (+13 more)
 
 ### Community 36 - "ValidationError"
-Cohesion: 0.18
-Nodes (24): ensureAccount(), CategoryInput, checkReferences(), createCategory(), deleteCategory(), updateCategory(), combine(), dbsDescriptionKey() (+16 more)
+Cohesion: 0.33
+Nodes (8): CategoryInput, checkReferences(), createCategory(), deleteCategory(), updateCategory(), readFile(), TREATMENT_VALUES, ValidationError
 
 ### Community 37 - "auth-vault.ts"
 Cohesion: 0.29
@@ -314,9 +317,9 @@ Nodes (22): Account, Allocation, AnalyticsSummary, AnalyticsTreatment, Appearanc
 Cohesion: 0.09
 Nodes (29): CONTEXT.md (domain vocabulary), Account, Allocation, Budget, Category, Duplicate Statement, Finpoint Domain Glossary, Monthly Budget (+21 more)
 
-### Community 41 - "app-sidebar.tsx"
+### Community 41 - "export-import.ts"
 Cohesion: 0.19
-Nodes (27): NotFound(), AppearanceOption, APPEARANCES, AppSidebar(), SyncDot(), SYSTEM_APPEARANCE, useSyncIndicator(), TITLES (+19 more)
+Nodes (14): withoutActionModes(), brokenReferences(), monthlyBudgetFields(), parseImportFile(), TableName, TABLES, migrateRecordChoices(), migrateRecordPlaces() (+6 more)
 
 ### Community 42 - "scripts"
 Cohesion: 0.22
@@ -326,17 +329,17 @@ Nodes (9): scripts, build, dev, lint, lint:check, start, test:e2e, types:check (
 Cohesion: 0.26
 Nodes (14): Appearance, applyAppearance(), getStoredAppearance(), handleSystemThemeChange(), initializeAppearance(), isDarkMode(), listeners, mediaQuery() (+6 more)
 
-### Community 44 - "export-import.ts"
-Cohesion: 0.08
-Nodes (49): db, FinpointDB, withoutActionModes(), DEFAULT_CATEGORIES, DEFAULT_MONTHLY_BUDGETS, brokenReferences(), clearAllData(), downloadExport() (+41 more)
+### Community 44 - "test-data.ts"
+Cohesion: 0.14
+Nodes (18): DEFAULT_CATEGORIES, DEFAULT_MONTHLY_BUDGETS, EXPORT_VERSION, FinpointExport, BANK_BLURB, between(), CATEGORIES, DAILY (+10 more)
 
 ### Community 45 - "budgets/[id]/page.tsx"
-Cohesion: 0.14
-Nodes (26): BudgetPage(), getCategoryData(), Legend(), outsideKey(), BUDGET_STATES, BudgetCard(), BudgetsPage(), BudgetState (+18 more)
+Cohesion: 0.19
+Nodes (17): BudgetPage(), getCategoryData(), Legend(), outsideKey(), BudgetProgressChart(), OUTSIDE, CardAction(), attachBudgetRecord() (+9 more)
 
 ### Community 46 - "core/routes.e2e.ts"
-Cohesion: 0.13
-Nodes (18): denseCardConsumers, denseRowConsumers, populatedConsumers, Child, october, september, PREMATURE, routeReady (+10 more)
+Cohesion: 0.21
+Nodes (9): PREMATURE, routeReady, titles, expectPointerCursor(), IDS, statementRules(), fits(), patchRows() (+1 more)
 
 ### Community 47 - "formatter"
 Cohesion: 0.15
@@ -351,8 +354,8 @@ Cohesion: 0.38
 Nodes (11): pageHref(), pageWindow(), PaginationFooter(), Pagination(), PaginationContent(), PaginationEllipsis(), PaginationItem(), PaginationLink() (+3 more)
 
 ### Community 50 - "statements.ts"
-Cohesion: 0.08
-Nodes (49): asPending(), descriptionAnchors(), DuplicateGroup, duplicateGroups(), DuplicateStatement, duplicateStatementIds(), eligible(), GENERIC (+41 more)
+Cohesion: 0.10
+Nodes (37): asPending(), descriptionAnchors(), DuplicateGroup, duplicateGroups(), DuplicateStatement, duplicateStatementIds(), eligible(), GENERIC (+29 more)
 
 ### Community 51 - "Commands"
 Cohesion: 0.38
@@ -362,9 +365,9 @@ Nodes (7): Biome (biome check --write), bun install, bun lint (write-mode), bun 
 Cohesion: 0.25
 Nodes (6): app/api/auth/* Route Handlers, node_modules/next/dist/server/lib/generate-agent-files.js, Google OAuth broker (exchange/token/logout), Next.js App Router app (mostly client-side), node_modules/next/dist/docs/, npm run dev (port 5173)
 
-### Community 53 - "next"
-Cohesion: 0.21
-Nodes (9): nextConfig, next, getStoredHistory(), getValidHistory(), HistoryContext, HistoryItem, HistoryProvider(), normaliseUrl() (+1 more)
+### Community 53 - "workflows.e2e.ts"
+Cohesion: 0.17
+Nodes (3): DBS_VALID, pickOption(), select()
 
 ### Community 54 - "optionalDependencies"
 Cohesion: 0.29
@@ -382,13 +385,13 @@ Nodes (11): noAdjacentSpacesInRegex, noBannedTypes, noExtraBooleanCast, noUseles
 Cohesion: 0.20
 Nodes (9): background_color, description, display, icons, name, scope, short_name, start_url (+1 more)
 
-### Community 58 - "category-filter.tsx"
-Cohesion: 0.18
-Nodes (20): CategoryFilter(), CategoryFilterItem(), ComboboxClear(), ComboboxInput(), ComboboxTrigger(), Command(), CommandEmpty(), CommandGroup() (+12 more)
+### Community 58 - "(month)/layout.tsx"
+Cohesion: 0.14
+Nodes (25): MonthLayout(), react-dom, DateField(), Props, MonthHeaderSlot, MonthHeaderSlotProvider, MonthHeaderSlots, CategoryFilter() (+17 more)
 
 ### Community 59 - "suggestions.test.ts"
 Cohesion: 0.24
-Nodes (8): StatementRow, decided(), record(), statement(), decided(), live(), record(), statement()
+Nodes (8): RecordRow, decided(), record(), statement(), decided(), live(), record(), statement()
 
 ### Community 60 - "src/data/* (persistence, migrations, seeding, backup serialization, Drive storage)"
 Cohesion: 0.31
@@ -396,7 +399,7 @@ Nodes (8): Background Drive sync, bun test, src/data/* (persistence, migrations,
 
 ### Community 61 - "data.ts"
 Cohesion: 0.09
-Nodes (22): AccountRow, AnalyticsMonthRow, BudgetRecordRow, BudgetRow, DuplicateDismissalRow, MonthlyBudgetAmountRow, MonthlyBudgetDefaultRow, MonthlyBudgetRow (+14 more)
+Nodes (32): AccountRow, AnalyticsMonthRow, BudgetRecordRow, BudgetRow, CategoryRow, DuplicateDismissalRow, MonthlyBudgetAmountRow, MonthlyBudgetDefaultRow (+24 more)
 
 ### Community 62 - "formatter"
 Cohesion: 0.25
@@ -430,9 +433,9 @@ Nodes (6): ./tsconfig.json, compilerOptions, incremental, exclude, extends, incl
 Cohesion: 0.33
 Nodes (6): style, noNamespace, noNonNullAssertion, useArrayLiterals, useAsConstAssertion, useBlockStatements
 
-### Community 71 - "fixtures.ts"
-Cohesion: 0.13
-Nodes (13): expectBackAboveHeadingFromKeyboardNavigation(), keyboardBack(), ScenarioName, WorkspaceDataset, WorkspaceTables, assertSeeded(), checkSeededMarker(), countStore() (+5 more)
+### Community 70 - "icon.tsx"
+Cohesion: 0.25
+Nodes (9): DynamicUiIcon(), ICON_NAMES, iconNameSet, loadedIcons, loadIcon(), loadingIcons, normalize(), preloadCategoryIcons() (+1 more)
 
 ### Community 72 - "Finpoint icon concept"
 Cohesion: 0.40
@@ -490,33 +493,41 @@ Nodes (3): Circular dot beside F, Rounded F letterform, F monogram icon
 Cohesion: 0.34
 Nodes (12): DriveOverwriteConfirmation(), AlertDialog(), AlertDialogAction(), AlertDialogCancel(), AlertDialogContent(), AlertDialogDescription(), AlertDialogFooter(), AlertDialogHeader() (+4 more)
 
+### Community 95 - "records.ts"
+Cohesion: 0.10
+Nodes (32): compareRecords(), flagParam(), listParam(), looseFlagParam(), numberParam(), ParamSource, textParam(), MonthlyFilters (+24 more)
+
 ### Community 96 - "useUrlParams"
 Cohesion: 0.25
 Nodes (8): useMonthParams(), FILTER_KEYS, RecordsSheetFilters, Replace, UrlParams, UrlParamsContext, UrlParamsProvider(), useUrlParams()
 
+### Community 97 - "auto-sync.test.ts"
+Cohesion: 0.18
+Nodes (7): drive, listeners, nav, realDrive, realSync, timers, win
+
 ### Community 100 - "utils.ts"
-Cohesion: 0.10
-Nodes (33): MonthLayout(), class-variance-authority, lucide-react, radix-ui, react, react-day-picker, DateField(), Props (+25 more)
+Cohesion: 0.15
+Nodes (18): lucide-react, radix-ui, react, react-day-picker, Props, buttonVariants, Calendar(), CalendarDayButton() (+10 more)
 
 ## Knowledge Gaps
 - **84 isolated node(s):** `@fontsource-variable/inter`, `shadcn`, `tailwindcss`, `tw-animate-css`, `@biomejs/biome` (+79 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 665 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **11 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **12 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `cn()` connect `cn` to `Button`, `themeColor`, `(month)/page.tsx`, `duplicates/page.tsx`, `trend-chart.tsx`, `lib/motion.ts`, `providers.tsx`, `category-history-chart.tsx`, `combobox.tsx`, `formatCurrency`, `sync/page.tsx`, `spending-calendar.tsx`, `displays.tsx`, `primitives.tsx`, `app-sidebar.tsx`, `budgets/[id]/page.tsx`, `pagination.tsx`, `category-filter.tsx`, `alert-dialog.tsx`, `utils.ts`?**
+- **Why does `cn()` connect `cn` to `primitives.tsx`, `Button`, `themeColor`, `(month)/page.tsx`, `duplicates/page.tsx`, `utils.ts`, `trend-chart.tsx`, `icon.tsx`, `budgets/page.tsx`, `budgets/[id]/page.tsx`, `providers.tsx`, `category-history-chart.tsx`, `pagination.tsx`, `sync/page.tsx`, `(month)/layout.tsx`, `spending-calendar.tsx`, `alert-dialog.tsx`, `formatCurrency`?**
   _High betweenness centrality (0.118) - this node is a cross-community bridge._
 - **What connects `@fontsource-variable/inter`, `shadcn`, `tailwindcss` to the rest of the system?**
   _84 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `records.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.07341772151898734 - nodes in this community are weakly interconnected._
-- **Why does `@playwright/test` connect `@playwright/test` to `fixtures.ts`, `core/editors.e2e.ts`, `core/routes.e2e.ts`, `package.json`, `ledger.e2e.ts`, `core/components.e2e.ts`, `data.ts`, `support/motion.ts`?**
+- **Should `dashboard.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.12439024390243902 - nodes in this community are weakly interconnected._
+- **Why does `@playwright/test` connect `@playwright/test` to `navigation.e2e.ts`, `core/editors.e2e.ts`, `core/routes.e2e.ts`, `workflows.e2e.ts`, `package.json`, `ledger.e2e.ts`, `core/components.e2e.ts`, `data.ts`, `support/motion.ts`?**
   _High betweenness centrality (0.057) - this node is a cross-community bridge._
 - **Should `Button` be split into smaller, more focused modules?**
-  _Cohesion score 0.06225857759600091 - nodes in this community are weakly interconnected._
-- **Why does `react` connect `utils.ts` to `records.ts`, `Button`, `(month)/page.tsx`, `duplicates/page.tsx`, `cn`, `trend-chart.tsx`, `lib/motion.ts`, `providers.tsx`, `category-history-chart.tsx`, `combobox.tsx`, `formatCurrency`, `use-sync-status.ts`, `sync/page.tsx`, `package.json`, `spending-calendar.tsx`, `displays.tsx`, `primitives.tsx`, `app-sidebar.tsx`, `use-appearance.tsx`, `budgets/[id]/page.tsx`, `pagination.tsx`, `next`, `category-filter.tsx`, `main.tsx`, `alert-dialog.tsx`, `useUrlParams`?**
+  _Cohesion score 0.0640059127864006 - nodes in this community are weakly interconnected._
+- **Why does `react` connect `utils.ts` to `Button`, `(month)/page.tsx`, `duplicates/page.tsx`, `cn`, `trend-chart.tsx`, `budgets/page.tsx`, `providers.tsx`, `category-history-chart.tsx`, `sync/page.tsx`, `package.json`, `spending-calendar.tsx`, `formatCurrency`, `primitives.tsx`, `auto-sync.ts`, `use-appearance.tsx`, `budgets/[id]/page.tsx`, `pagination.tsx`, `(month)/layout.tsx`, `icon.tsx`, `alert-dialog.tsx`, `records.ts`, `useUrlParams`?**
   _High betweenness centrality (0.057) - this node is a cross-community bridge._
 - **Should `Tests README` be split into smaller, more focused modules?**
   _Cohesion score 0.06531204644412192 - nodes in this community are weakly interconnected._
