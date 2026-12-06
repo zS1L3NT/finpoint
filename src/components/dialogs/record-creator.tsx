@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { AllocationMismatch } from "@/components/allocate-bar"
+import { AllocationEditCard, allocatedOf } from "@/components/dialogs/item-preview"
 import AmountField from "@/components/form/amount-field"
 import CategoryField from "@/components/form/category-field"
 import DatetimeField from "@/components/form/datetime-field"
@@ -14,8 +15,8 @@ import RuleSuggestions, { ruleValueLabel } from "@/components/form/rule-suggesti
 import TextField from "@/components/form/text-field"
 import TextareaField from "@/components/form/textarea-field"
 import { UiIcon as IconifyIcon } from "@/components/icon"
+import { formatRowTime } from "@/components/table/record-columns"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
 	Dialog,
@@ -30,14 +31,13 @@ import {
 } from "@/components/ui/dialog"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { FieldGroup } from "@/components/ui/field"
-import { Progress } from "@/components/ui/progress"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { canUseMonthlyBudget } from "@/lib/analytics"
 import { COLLAPSE_MOTION, FIELD_NOTE_COLLAPSE_MOTION, SPRING, TRANSITION } from "@/lib/motion"
-import { cn, formatCurrency, formatDatetime, pluralize, round2 } from "@/lib/utils"
+import { formatCurrency, formatDatetime, pluralize, round2 } from "@/lib/utils"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import { inferRecordDatetime } from "@/logic/record-defaults"
 import { createMatchingRecords, createRecord, recordCompletions } from "@/logic/records"
@@ -413,7 +413,7 @@ export default function RecordCreatorDialog({
 					<DialogBody>
 						<form
 							id="allocate-record-form"
-							className="grid gap-8 lg:grid-cols-2"
+							className="grid gap-8 lg:grid-cols-[2fr_3fr]"
 							onSubmit={event => {
 								event.preventDefault()
 								void form.handleSubmit()
@@ -643,7 +643,17 @@ export default function RecordCreatorDialog({
 							</div>
 
 							<div className="flex flex-col gap-4">
-								<h3 className="text-sm font-semibold">Statement allocations</h3>
+								<div className="grid gap-0.5">
+									<h3 className="text-sm font-semibold">Statement allocations</h3>
+									<div className="text-sm text-muted-foreground tabular-nums">
+										{allocatedOf(
+											mismatch.allocated,
+											mismatch.amount,
+											statements.length,
+											"Statement",
+										)}
+									</div>
+								</div>
 
 								<ScrollArea className="h-fit max-h-200">
 									<div className="relative flex flex-col gap-2">
@@ -679,63 +689,37 @@ export default function RecordCreatorDialog({
 															const allocable =
 																statement.allocable_amount
 
-															const percent =
-																allocable === 0
-																	? 0
-																	: (field.state.value /
-																			allocable) *
-																		100
-
 															return (
-																<Card
-																	className={cn(
-																		errors.length
-																			? "ring-destructive/50"
-																			: null,
-																	)}
+																<AllocationEditCard
+																	title={
+																		statement.description ||
+																		"No description"
+																	}
+																	details={`${statement.account.name} · ${formatRowTime(statement.datetime, false)}`}
+																	share={
+																		allocable === 0
+																			? 0
+																			: field.state.value /
+																				allocable
+																	}
+																	invalid={!!errors.length}
 																>
-																	<CardHeader>
-																		<CardTitle className="text-sm leading-5">
-																			{statement.description ||
-																				"No description"}
-																		</CardTitle>
-																		<CardDescription>
-																			{statement.account.name}{" "}
-																			·{" "}
-																			{formatDatetime(
-																				statement.datetime,
-																			)}
-																		</CardDescription>
-																	</CardHeader>
-																	<CardContent className="flex flex-col gap-4">
-																		<AmountField
-																			id={field.name}
-																			label="Amount"
-																			value={
-																				field.state.value
-																			}
-																			errors={errors}
-																			suffix={`of ${formatCurrency(allocable)}`}
-																			onChange={value => {
-																				field.handleChange(
-																					value,
-																				)
-																				clearApiError(
-																					field.name,
-																				)
-																			}}
-																		/>
-																		<Progress
-																			value={percent}
-																			className={cn(
-																				"transition-colors duration-150 ease-out",
-																				percent > 100
-																					? "text-destructive"
-																					: null,
-																			)}
-																		/>
-																	</CardContent>
-																</Card>
+																	<AmountField
+																		id={field.name}
+																		label="Amount"
+																		value={field.state.value}
+																		errors={errors}
+																		suffix={`of ${formatCurrency(allocable)}`}
+																		onChange={value => {
+																			field.handleChange(
+																				value,
+																			)
+																			clearApiError(
+																				field.name,
+																			)
+																		}}
+																	/>
+																</AllocationEditCard>
 															)
 														}}
 													</form.Field>

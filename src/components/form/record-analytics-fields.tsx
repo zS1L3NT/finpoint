@@ -1,7 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks"
 import { AnimatePresence, motion } from "framer-motion"
+import { PreviewDivider } from "@/components/dialogs/item-preview"
 import SelectField from "@/components/form/select-field"
-import { FieldGroup } from "@/components/ui/field"
 import {
 	canUseDefaultMonthlyBudget,
 	canUseMonthlyBudget,
@@ -67,36 +67,39 @@ export default function RecordAnalyticsFields({
 			: monthlyBudgetId || UNBUDGETED
 
 	return (
-		<section className="grid gap-4 rounded-lg border p-4">
-			<h3 className="text-sm font-semibold">Analytics</h3>
-			<FieldGroup>
-				<SelectField
-					id="analytics_treatment"
-					label="Treatment"
-					autopopulated={treatmentAutopopulated}
-					value={treatmentValue}
-					items={[
-						...(categoryTreatment !== undefined
-							? [
-									{
-										value: CATEGORY_DEFAULT,
-										label: `Category default · ${treatmentLabel(categoryTreatment)}`,
-									},
-								]
-							: []),
-						...TREATMENTS,
-					]}
-					onChange={value => {
-						const treatment = value === CATEGORY_DEFAULT ? "" : value
-						onTreatmentChange(treatment)
-					}}
-				/>
-				{treatmentSuggestions}
+		// A named rule rather than a card, with Treatment and Monthly budget side by side.
+		<section className="grid gap-4">
+			<PreviewDivider title="Analytics" />
+			<div className="grid items-start gap-4 sm:grid-cols-2">
+				<div className="grid min-w-0 gap-4">
+					<SelectField
+						id="analytics_treatment"
+						label="Treatment"
+						autopopulated={treatmentAutopopulated}
+						value={treatmentValue}
+						items={[
+							...(categoryTreatment !== undefined
+								? [
+										{
+											value: CATEGORY_DEFAULT,
+											label: `Category default · ${treatmentLabel(categoryTreatment)}`,
+										},
+									]
+								: []),
+							...TREATMENTS,
+						]}
+						onChange={value => {
+							const treatment = value === CATEGORY_DEFAULT ? "" : value
+							onTreatmentChange(treatment)
+						}}
+					/>
+					{treatmentSuggestions}
+				</div>
 				<AnimatePresence initial={false}>
 					{monthlyBudgetEligible ? (
 						<motion.div
 							key="monthly-budget"
-							className="grid gap-4"
+							className="grid min-w-0 gap-4"
 							{...COLLAPSE_MOTION}
 						>
 							<SelectField
@@ -144,7 +147,7 @@ export default function RecordAnalyticsFields({
 						</motion.div>
 					) : null}
 				</AnimatePresence>
-			</FieldGroup>
+			</div>
 		</section>
 	)
 }

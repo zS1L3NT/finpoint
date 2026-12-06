@@ -1,13 +1,18 @@
 import { UiIcon as IconifyIcon } from "@/components/icon"
+import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { classForCurrency, cn, formatCurrency } from "@/lib/utils"
+import { classForCurrency, cn, formatCurrency, pluralize, round2 } from "@/lib/utils"
 
 // The parts a Record and a Statement modal share, so both read as one design in either mode.
 
+/** What an empty fact shows. */
+const EMPTY = <span className="text-muted-foreground">-</span>
+
 /**
- * The item's media, name and status, with its amount as the headline figure across from them.
- * Everything else about the item sits in the body, as icon-led facts. Sits above either mode.
+ * The item's media, name, status and amount. Phones centre them like a receipt, the amount under
+ * the title; wider screens set them in one row with the amount at its end, so the header spends
+ * little height. Everything else sits in the body. Sits above either mode.
  */
 export function PreviewHeader({
 	media,
@@ -22,27 +27,29 @@ export function PreviewHeader({
 	label: string
 	title: string
 	badge?: React.ReactNode
-	/** The headline figure, across from the title. */
+	/** The headline figure, under the title. */
 	amount: React.ReactNode
 	children?: React.ReactNode
 }) {
 	return (
-		<DialogHeader className="-mx-4 gap-4 border-b px-4 pr-12 pb-4">
-			<div className="flex min-w-0 items-center gap-3">
-				{media}
-				<div className="grid min-w-0 flex-1 gap-0.5">
-					<DialogTitle className="text-xs font-medium text-muted-foreground">
-						{label}
-					</DialogTitle>
-					<span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-base leading-snug font-semibold text-foreground">
-						<span className="min-w-0 break-words">{title}</span>
-						{badge}
-					</span>
+		<DialogHeader className="-mx-4 items-center gap-3 border-b px-10 pb-5 text-center sm:items-stretch sm:px-4 sm:pr-14 sm:pb-4 sm:text-left">
+			<div className="flex min-w-0 flex-col items-center gap-3 sm:flex-row sm:gap-4">
+				<div className="flex min-w-0 flex-col items-center gap-3 sm:flex-1 sm:flex-row sm:gap-3.5">
+					{media}
+					<div className="grid min-w-0 max-w-full justify-items-center gap-0.5 sm:justify-items-start">
+						<DialogTitle className="text-xs font-medium text-muted-foreground">
+							{label}
+						</DialogTitle>
+						<span className="flex min-w-0 flex-wrap items-center justify-center gap-x-2 gap-y-1 text-base leading-snug font-semibold text-foreground sm:justify-start">
+							<span className="min-w-0 break-words">{title}</span>
+							{badge}
+						</span>
+					</div>
 				</div>
 				{/* The description repeats the figure, so screen readers hear what opened. */}
 				<DialogDescription
 					render={<div />}
-					className="shrink-0 text-right text-xl leading-none font-semibold tracking-tight text-foreground tabular-nums sm:text-2xl"
+					className="mt-1 shrink-0 text-3xl leading-none font-semibold tracking-tight whitespace-nowrap text-foreground tabular-nums sm:mt-0 sm:text-right sm:text-2xl"
 				>
 					{amount}
 				</DialogDescription>
@@ -72,7 +79,9 @@ export function PreviewSection({
 				<div className="grid gap-0.5">
 					<h3 className="text-sm font-semibold">{title}</h3>
 					{description ? (
-						<p className="text-xs text-muted-foreground tabular-nums">{description}</p>
+						<div className="text-sm text-muted-foreground tabular-nums">
+							{description}
+						</div>
 					) : null}
 				</div>
 				{action}
@@ -82,9 +91,21 @@ export function PreviewSection({
 	)
 }
 
-/** "X of Y allocated", the line under both modes' allocations heading. */
-export function allocatedOf(allocated: number, amount: number) {
-	return `${formatCurrency(allocated)} of ${formatCurrency(amount)} allocated`
+/**
+ * The line under both modes' allocations heading, in words: how much is allocated and what is
+ * left, with amounts unsigned so the sentence reads plainly.
+ */
+export function allocatedOf(allocated: number, amount: number, count: number, noun: string) {
+	const left = round2(Math.abs(amount) - Math.abs(allocated))
+	if (!count || allocated === 0) return "Nothing allocated yet"
+	if (left === 0)
+		return (
+			<span className="inline-flex items-center gap-1">
+				<IconifyIcon icon="lucide:circle-check" className="size-3.5 text-emerald-500" />
+				Fully allocated across {pluralize(count, noun)}
+			</span>
+		)
+	return `${formatCurrency(Math.abs(allocated))} of ${formatCurrency(Math.abs(amount))} allocated · ${formatCurrency(Math.abs(left))} ${left > 0 ? "left" : "over"}`
 }
 
 /**
@@ -112,11 +133,51 @@ export function PreviewItem({
 			</span>
 			<div className="grid min-w-0 flex-1 gap-0.5">
 				<dt className="text-xs text-muted-foreground">{label}</dt>
-				<dd className="min-w-0 text-sm break-words">
-					{children || <span className="text-muted-foreground">—</span>}
-				</dd>
+				<dd className="min-w-0 text-sm break-words">{children || EMPTY}</dd>
 			</div>
 		</div>
+	)
+}
+
+/** A fact without an icon, its label over its value, for facts that sit under a divider. */
+export function PreviewFact({ label, children }: { label: string; children: React.ReactNode }) {
+	return (
+		<div className="grid min-w-0 gap-0.5">
+			<dt className="text-xs text-muted-foreground">{label}</dt>
+			<dd className="min-w-0 text-sm break-words">{children || EMPTY}</dd>
+		</div>
+	)
+}
+
+/**
+ * How much of a whole an Allocation takes: a full-width track with the share filled from the
+ * left, and the share as a percentage at its end, so rows compare at a glance and a tiny share
+ * still reads as a number.
+ */
+export function ShareMeter({ share, className }: { share: number; className?: string }) {
+	const percent = Math.max(share, 0) * 100
+	const label =
+		percent > 0 && percent < 0.1
+			? "<0.1%"
+			: `${percent >= 99.95 && percent < 100 ? 99.9 : Math.round(percent * 10) / 10}%`
+	return (
+		<span className="grid grid-cols-[minmax(0,1fr)_3rem] items-center gap-3">
+			<span
+				aria-hidden="true"
+				className="h-1.5 overflow-hidden rounded-full bg-muted-foreground/20"
+			>
+				<span
+					className={cn(
+						"block h-full rounded-full transition-[width,background-color] duration-150 ease-out",
+						className,
+					)}
+					style={{ width: `${Math.min(Math.max(share, 0), 1) * 100}%` }}
+				/>
+			</span>
+			<span className="text-right text-xs font-medium text-foreground/80 tabular-nums">
+				{label}
+			</span>
+		</span>
 	)
 }
 
@@ -131,86 +192,69 @@ export function PreviewDivider({ title }: { title: string }) {
 }
 
 /**
- * Where the item happened. One place is a single pin; a move reads as a trip, a start dot and an
- * end pin joined by a dotted line, each with its place beside it.
+ * Where the item happened, drawn without a tile: a pin beside the place, or for a move, a start
+ * ring and an end pin joined by a dotted line. The label lines up with the tiled facts' labels.
  */
 export function PreviewRoute({ from, to }: { from: string | null; to: string | null }) {
-	const marker = "flex w-8 shrink-0 justify-center"
-	const endPin = <IconifyIcon icon="lucide:map-pin" className="size-4 text-red-500" />
-	if (!to)
-		return (
-			<div className="flex min-w-0 items-start gap-3">
-				<span
-					aria-hidden="true"
-					className="grid size-8 shrink-0 place-items-center rounded-md bg-muted"
-				>
-					{endPin}
-				</span>
-				<div className="grid min-w-0 flex-1 gap-0.5">
-					<dt className="text-xs text-muted-foreground">Location</dt>
-					<dd className="min-w-0 text-sm break-words">
-						{from || <span className="text-muted-foreground">—</span>}
-					</dd>
-				</div>
-			</div>
-		)
+	const stops = to ? [from, to] : [from]
 	return (
-		<div className="min-w-0">
-			<dt className="sr-only">Location</dt>
-			<dd className="grid gap-3">
-				<span className="relative flex min-w-0 items-start gap-3">
-					<span aria-hidden="true" className={cn(marker, "pt-1")}>
-						<span className="size-3 rounded-full border-[3px] border-sky-500 bg-background" />
-					</span>
-					{/* The dotted line runs from under the start dot to just above the end pin. */}
-					<span
-						aria-hidden="true"
-						className="absolute top-5 -bottom-2.5 left-4 -ml-px border-l-2 border-dotted border-muted-foreground/50"
-					/>
-					<span className="grid min-w-0 gap-0.5">
-						<span className="text-sm break-words">{from || "—"}</span>
-						<span className="text-xs text-muted-foreground">From</span>
-					</span>
-				</span>
-				<span className="flex min-w-0 items-start gap-3">
-					<span aria-hidden="true" className={cn(marker, "pt-0.5")}>
-						{endPin}
-					</span>
-					<span className="grid min-w-0 gap-0.5">
-						<span className="text-sm break-words">{to}</span>
-						<span className="text-xs text-muted-foreground">To</span>
-					</span>
-				</span>
+		<div className="grid min-w-0 gap-1">
+			<dt className="pl-11 text-xs text-muted-foreground">Location</dt>
+			<dd className="relative grid min-w-0 gap-2.5">
+				{stops.map((stop, index) => {
+					const last = index === stops.length - 1
+					return (
+						<span key={index} className="relative flex min-w-0 items-start gap-3">
+							<span
+								aria-hidden="true"
+								className="flex h-5 w-8 shrink-0 items-center justify-center"
+							>
+								{last ? (
+									<IconifyIcon icon="lucide:map-pin" className="size-4" />
+								) : (
+									<span className="size-2.5 rounded-full border-2 border-muted-foreground" />
+								)}
+							</span>
+							{/* From the start ring down to the next stop's pin. */}
+							{last ? null : (
+								<span
+									aria-hidden="true"
+									className="absolute top-4 -bottom-2 left-4 -ml-px border-l-2 border-dotted border-muted-foreground/50"
+								/>
+							)}
+							<span className="min-w-0 text-sm break-words">{stop || EMPTY}</span>
+						</span>
+					)
+				})}
 			</dd>
 		</div>
 	)
 }
 
-/** How much of an item's amount this Allocation takes, as a short bar under the figure. */
-function AllocatedShare({ allocated, amount }: { allocated: number; amount: number }) {
-	const share = amount === 0 ? 0 : Math.min(Math.max(allocated / amount, 0), 1)
+/**
+ * Free text about the item, set apart from the tiled facts as a quoted note under its label, so
+ * the facts above do not repeat one shape all the way down.
+ */
+export function PreviewNote({ label, children }: { label: string; children: React.ReactNode }) {
 	return (
-		<span className="flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
-			<span
-				aria-hidden="true"
+		<div className="grid min-w-0 gap-1.5">
+			<dt className="text-xs text-muted-foreground">{label}</dt>
+			<dd
 				className={cn(
-					"relative h-1 w-10 overflow-hidden rounded-full bg-muted",
-					classForCurrency(allocated),
+					"min-w-0 text-sm break-words whitespace-pre-wrap",
+					children ? "border-l-2 pl-3" : null,
 				)}
 			>
-				<span
-					className="absolute inset-y-0 left-0 rounded-full bg-current"
-					style={{ width: `${share * 100}%` }}
-				/>
-			</span>
-			of {formatCurrency(amount)}
-		</span>
+				{children || EMPTY}
+			</dd>
+		</div>
 	)
 }
 
 /**
- * The other side of each Allocation: a row per item, drawn like that item's row in its own list,
- * opening it when `onOpen` is given.
+ * The other side of each Allocation: a card per item, drawn like that item's row in its own list,
+ * opening it when `onOpen` is given. Every card ends in the same share meter, so
+ * partial ones stand out against whole ones and shares compare down the list.
  */
 export function AllocationList<TItem extends { id: string }>({
 	items,
@@ -247,50 +291,139 @@ export function AllocationList<TItem extends { id: string }>({
 		)
 
 	return (
-		<ul className="divide-y overflow-hidden rounded-lg border">
+		<ul className="grid gap-2">
 			{items.map(item => {
 				const row = render(item)
+				const whole = round2(row.allocated) === round2(row.amount)
+				const share =
+					row.amount === 0 ? 0 : Math.min(Math.max(row.allocated / row.amount, 0), 1)
 				const content = (
 					<>
-						{row.media}
-						<span className="grid min-w-0 flex-1 gap-0.5">
-							<span className="flex min-w-0 items-center gap-1.5">
-								<span className="line-clamp-2 min-w-0 text-sm font-medium break-words">
-									{row.title}
+						<span className="flex min-w-0 items-center gap-3">
+							{row.media}
+							<span className="grid min-w-0 flex-1 gap-0.5">
+								<span className="flex min-w-0 items-center gap-1.5">
+									<span className="line-clamp-2 min-w-0 text-sm font-medium break-words">
+										{row.title}
+									</span>
+									{row.badge}
 								</span>
-								{row.badge}
+								<span className="min-w-0 text-xs text-muted-foreground">
+									{row.details}
+								</span>
 							</span>
-							<span className="min-w-0 text-xs text-muted-foreground">
-								{row.details}
+							<span className="grid shrink-0 justify-items-end gap-0.5 text-right tabular-nums">
+								<span
+									className={cn("font-medium", classForCurrency(row.allocated))}
+								>
+									{formatCurrency(row.allocated)}
+								</span>
+								<span className="text-xs text-muted-foreground">
+									{whole ? "In full" : `of ${formatCurrency(row.amount)}`}
+								</span>
 							</span>
 						</span>
-						<span className="grid shrink-0 justify-items-end gap-1 text-right tabular-nums">
-							<span className={cn("font-medium", classForCurrency(row.allocated))}>
-								{formatCurrency(row.allocated)}
-							</span>
-							<AllocatedShare allocated={row.allocated} amount={row.amount} />
-						</span>
+						{/* Whole shares stay quiet, so the partial ones carry the colour. */}
+						<ShareMeter
+							share={share}
+							className={
+								whole
+									? "bg-muted-foreground/50"
+									: cn("bg-current", classForCurrency(row.allocated))
+							}
+						/>
 					</>
 				)
+				const card =
+					"grid w-full min-w-0 gap-2.5 rounded-lg border bg-muted/40 px-3 py-2.5 text-left"
 				return (
 					<li key={item.id}>
 						{onOpen ? (
 							<button
 								type="button"
 								aria-label={`Open ${row.title}`}
-								className="flex w-full min-w-0 cursor-pointer items-center gap-3 px-3 py-2.5 text-left outline-none transition-colors duration-150 ease-out hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset active:bg-muted/60"
+								className={cn(
+									card,
+									"cursor-pointer outline-none transition-colors duration-150 ease-out hover:border-foreground/20 hover:bg-muted/80 focus-visible:ring-2 focus-visible:ring-ring/50 active:bg-muted",
+								)}
 								onClick={() => onOpen(item)}
 							>
 								{content}
 							</button>
 						) : (
-							<div className="flex min-w-0 items-center gap-3 px-3 py-2.5">
-								{content}
-							</div>
+							<div className={card}>{content}</div>
 						)}
 					</li>
 				)
 			})}
 		</ul>
+	)
+}
+
+/**
+ * One Allocation being edited: the same tinted card as a preview's allocation row, with the
+ * amount field under its title and the same share meter under it, red past the whole amount.
+ */
+export function AllocationEditCard({
+	title,
+	details,
+	share,
+	invalid,
+	removeLabel,
+	onRemove,
+	children,
+}: {
+	title: string
+	/** The muted line under the title. */
+	details: React.ReactNode
+	/** Allocated over allocable: 1 is the whole amount. */
+	share: number
+	invalid?: boolean
+	removeLabel?: string
+	onRemove?: () => void
+	/** The amount field. */
+	children: React.ReactNode
+}) {
+	const over = share > 1
+	return (
+		<div
+			data-slot="card"
+			className={cn(
+				"grid gap-3 rounded-lg border bg-muted/40 px-3 py-2.5",
+				invalid && "border-destructive/50",
+			)}
+		>
+			<div className="flex min-w-0 items-start gap-3">
+				<div className="grid min-w-0 flex-1 gap-0.5">
+					<span className="line-clamp-2 min-w-0 text-sm font-medium break-words">
+						{title}
+					</span>
+					<span className="min-w-0 text-xs text-muted-foreground">{details}</span>
+				</div>
+				{onRemove ? (
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon-sm"
+						aria-label={removeLabel}
+						className="-mr-1 text-muted-foreground hover:text-destructive"
+						onClick={onRemove}
+					>
+						<IconifyIcon icon="lucide:trash-2" />
+					</Button>
+				) : null}
+			</div>
+			{children}
+			<ShareMeter
+				share={share}
+				className={
+					over
+						? "bg-destructive"
+						: share >= 1
+							? "bg-muted-foreground/50"
+							: "bg-foreground/70"
+				}
+			/>
+		</div>
 	)
 }

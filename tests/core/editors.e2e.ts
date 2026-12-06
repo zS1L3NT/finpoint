@@ -715,7 +715,7 @@ test("Record editor: people are added as chips and a Location splits into From a
 	const place = preview
 		.getByText("Location", { exact: true })
 		.locator("xpath=following-sibling::dd")
-	await expect(place).toHaveText("HomeFromChangiTo")
+	await expect(place).toHaveText("HomeChangi")
 	await expect(
 		preview.getByText("People", { exact: true }).locator("xpath=following-sibling::dd"),
 	).toHaveText(`${known}Someone New`)
@@ -1220,7 +1220,7 @@ test("Record preview: a row opens it read-only, Edit swaps in the form and Cance
 	// The levels underneath stay mounted but leave the accessibility tree to the top one.
 	const records = page.getByRole("dialog", { name: "Record", exact: true, includeHidden: true })
 	await expect(records).toHaveCount(2)
-	await expect(preview).toContainText("-$84.20 of -$84.20 allocated")
+	await expect(preview).toContainText("Fully allocated across")
 	await expectLevels(page, 3)
 
 	// A backdrop click, the corner X and Escape each close only the top level.
@@ -1270,7 +1270,7 @@ test("Statement preview: a row opens it with its Records, and a Pending one edit
 	await expectPointerCursor(open)
 	await open.click()
 	const record = page.getByRole("dialog", { name: "Record", exact: true })
-	await expect(record).toContainText("-$100.00 of -$100.00 allocated")
+	await expect(record).toContainText("Fully allocated across")
 	await record
 		.getByRole("button", { name: "Open Uniqlo Basics · Contactless 1002", exact: true })
 		.click()

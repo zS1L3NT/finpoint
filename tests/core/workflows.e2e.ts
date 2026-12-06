@@ -8,14 +8,31 @@ import { statementRow } from "../support/tables"
 
 const GOOGLE_RE = /google|gstatic|googleapis/i
 
-/** The open preview's "X of Y allocated" line, as numbers. */
+const money = (text: string | null) => Number(text?.match(/-?\$[\d,.]+/)?.[0].replace(/[$,]/g, ""))
+
+/**
+ * The open preview's allocation line, as signed numbers. The line reads in words with unsigned
+ * amounts ("Nothing allocated yet", "Fully allocated across …", "$A of $B allocated · …"), so the
+ * sign comes from the header's amount.
+ */
 async function previewAllocation(page: Page, name: "Record" | "Statement") {
-	const line = page.getByRole("dialog", { name, exact: true }).getByText(/ of .* allocated$/)
+	const dialog = page.getByRole("dialog", { name, exact: true })
+	const line = dialog.getByText(
+		/^(Nothing allocated yet|Fully allocated across .+|.+ of .+ allocated · .+)$/,
+	)
 	await expect(line).toBeVisible()
-	const [allocated = Number.NaN, amount = Number.NaN] = (
-		(await line.textContent())?.match(/-?\$[\d,.]+/g) ?? []
-	).map(value => Number(value.replace(/[$,]/g, "")))
-	return { allocated, amount }
+	const amount = money(
+		await dialog.locator('[data-slot="dialog-description"]').first().textContent(),
+	)
+	const text = (await line.textContent()) ?? ""
+	if (text.startsWith("Nothing")) return { allocated: 0, amount }
+	if (text.startsWith("Fully")) return { allocated: amount, amount }
+	const [allocated = Number.NaN, total = Number.NaN] = (text.match(/\$[\d,.]+/g) ?? []).map(
+		value => Number(value.replace(/[$,]/g, "")),
+	)
+	// The line's total is the header's amount, unsigned.
+	expect(total).toBe(Math.abs(amount))
+	return { allocated: Math.sign(amount) * allocated, amount }
 }
 
 async function blockGoogle(page: Page): Promise<string[]> {

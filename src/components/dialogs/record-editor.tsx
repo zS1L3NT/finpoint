@@ -6,11 +6,14 @@ import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { AllocationMismatch } from "@/components/allocate-bar"
 import {
+	AllocationEditCard,
 	AllocationList,
 	allocatedOf,
 	PreviewDivider,
+	PreviewFact,
 	PreviewHeader,
 	PreviewItem,
+	PreviewNote,
 	PreviewRoute,
 	PreviewSection,
 } from "@/components/dialogs/item-preview"
@@ -31,14 +34,6 @@ import { formatRowTime, PendingBadge } from "@/components/table/record-columns"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
-	Card,
-	CardAction,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card"
-import {
 	Dialog,
 	DialogBody,
 	DialogContent,
@@ -54,14 +49,13 @@ import {
 	EmptyTitle,
 } from "@/components/ui/empty"
 import { FieldGroup } from "@/components/ui/field"
-import { Progress } from "@/components/ui/progress"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useDefaultFilterEndDateToday, useDefaultFilterStartDate } from "@/hooks/use-settings"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { canUseMonthlyBudget, treatmentLabel } from "@/lib/analytics"
 import { FIELD_NOTE_COLLAPSE_MOTION, SPRING, TRANSITION } from "@/lib/motion"
-import { cn, formatCurrency, formatDatetime, parseDatetime, round2 } from "@/lib/utils"
+import { cn, formatCurrency, parseDatetime, round2 } from "@/lib/utils"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import {
 	ConflictError,
@@ -619,7 +613,12 @@ function RecordEditForm({
 					<div ref={allocationsSection} className="min-w-0 scroll-mt-2">
 						<PreviewSection
 							title="Statement allocations"
-							description={allocatedOf(mismatch.allocated, mismatch.amount)}
+							description={allocatedOf(
+								mismatch.allocated,
+								mismatch.amount,
+								formStatements.length,
+								"Statement",
+							)}
 							action={!!formStatements.length && attachStatementsSheet}
 						>
 							<div className="flex flex-col gap-2">
@@ -661,83 +660,46 @@ function RecordEditForm({
 																(statement.pivot?.amount ?? 0),
 														)
 
-														const percent =
-															allocable === 0
-																? 0
-																: (field.state.value / allocable) *
-																	100
-
 														return (
-															<Card
-																className={cn(
-																	errors.length
-																		? "ring-destructive/50"
-																		: null,
-																)}
+															<AllocationEditCard
+																title={
+																	statement.description ||
+																	"No description"
+																}
+																details={`${statement.account.name} · ${formatRowTime(statement.datetime, false)}`}
+																share={
+																	allocable === 0
+																		? 0
+																		: field.state.value /
+																			allocable
+																}
+																invalid={!!errors.length}
+																removeLabel={`Remove ${statement.description || "No description"}`}
+																onRemove={() =>
+																	form.setFieldValue(
+																		"statements",
+																		form
+																			.getFieldValue(
+																				"statements",
+																			)
+																			.filter(
+																				s => s.id !== id,
+																			),
+																	)
+																}
 															>
-																<CardHeader>
-																	<CardTitle className="text-sm leading-5">
-																		{statement.description ||
-																			"No description"}
-																	</CardTitle>
-																	<CardDescription>
-																		{statement.account.name} ·{" "}
-																		{formatDatetime(
-																			statement.datetime,
-																		)}
-																	</CardDescription>
-																	<CardAction>
-																		<Button
-																			type="button"
-																			variant="destructive"
-																			size="icon"
-																			aria-label={`Remove ${statement.description || "No description"}`}
-																			onClick={() => {
-																				form.setFieldValue(
-																					"statements",
-																					form
-																						.getFieldValue(
-																							"statements",
-																						)
-																						.filter(
-																							s =>
-																								s.id !==
-																								id,
-																						),
-																				)
-																			}}
-																		>
-																			<IconifyIcon icon="lucide:trash-2" />
-																		</Button>
-																	</CardAction>
-																</CardHeader>
-																<CardContent className="flex flex-col gap-4">
-																	<AmountField
-																		id={field.name}
-																		label="Amount"
-																		value={field.state.value}
-																		errors={errors}
-																		suffix={`of ${formatCurrency(allocable)}`}
-																		onChange={value => {
-																			field.handleChange(
-																				value,
-																			)
-																			clearApiError(
-																				field.name,
-																			)
-																		}}
-																	/>
-																	<Progress
-																		value={percent}
-																		className={cn(
-																			"transition-colors duration-150 ease-out",
-																			percent > 100
-																				? "text-destructive"
-																				: null,
-																		)}
-																	/>
-																</CardContent>
-															</Card>
+																<AmountField
+																	id={field.name}
+																	label="Amount"
+																	value={field.state.value}
+																	errors={errors}
+																	suffix={`of ${formatCurrency(allocable)}`}
+																	onChange={value => {
+																		field.handleChange(value)
+																		clearApiError(field.name)
+																	}}
+																/>
+															</AllocationEditCard>
 														)
 													}}
 												</form.Field>
@@ -827,7 +789,7 @@ function RecordDialogHeader({
 }) {
 	return (
 		<PreviewHeader
-			media={<Icon {...record.category} size={18} />}
+			media={<Icon {...record.category} size={22} />}
 			label={label}
 			title={record.title}
 			badge={<PendingBadge record={record} />}
@@ -883,7 +845,7 @@ function RecordPreview({
 						{/* The header carries only the amount; every other fact sits here, icon-led. */}
 						<PreviewSection title="Record information">
 							<dl className="grid gap-4">
-								<PreviewItem icon="lucide:calendar-clock" label="Date">
+								<PreviewItem icon="lucide:calendar-clock" label="Date & time">
 									{when.isValid ? (
 										<span className="grid gap-0.5">
 											{when.toFormat("cccc, d MMMM y")}
@@ -932,20 +894,14 @@ function RecordPreview({
 									) : null}
 								</PreviewItem>
 								<PreviewRoute from={record.location} to={record.to_location} />
-								<PreviewItem icon="lucide:text" label="Description">
-									{record.description ? (
-										<span className="whitespace-pre-wrap">
-											{record.description}
-										</span>
-									) : null}
-								</PreviewItem>
+								<PreviewNote label="Description">{record.description}</PreviewNote>
 							</dl>
 						</PreviewSection>
 
 						<section className="flex flex-col gap-4">
 							<PreviewDivider title="Analytics" />
-							<dl className="grid gap-4 sm:grid-cols-2">
-								<PreviewItem icon="lucide:chart-pie" label="Treatment">
+							<dl className="grid grid-cols-2 items-start gap-4">
+								<PreviewFact label="Treatment">
 									<span className="grid gap-0.5">
 										{treatmentLabel(record.analytics_treatment)}
 										{record.analytics_treatment_source === "category" ? (
@@ -954,8 +910,8 @@ function RecordPreview({
 											</span>
 										) : null}
 									</span>
-								</PreviewItem>
-								<PreviewItem icon="lucide:wallet" label="Monthly budget">
+								</PreviewFact>
+								<PreviewFact label="Monthly budget">
 									{usesMonthlyBudget ? (
 										<span className="grid justify-items-start gap-0.5">
 											<MonthlyBudgetBadge
@@ -971,14 +927,19 @@ function RecordPreview({
 									) : (
 										<span className="text-muted-foreground">Not counted</span>
 									)}
-								</PreviewItem>
+								</PreviewFact>
 							</dl>
 						</section>
 					</div>
 
 					<PreviewSection
 						title="Statement allocations"
-						description={allocatedOf(record.allocated_amount, record.amount)}
+						description={allocatedOf(
+							record.allocated_amount,
+							record.amount,
+							record.statements.length,
+							"Statement",
+						)}
 					>
 						<AllocationList
 							items={record.statements}

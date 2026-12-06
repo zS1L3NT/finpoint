@@ -319,12 +319,16 @@ export const componentInventory: InventoryEntry[] = [
 			"/",
 		],
 		visibleExports: [
+			"AllocationEditCard",
 			"AllocationList",
 			"PreviewDivider",
+			"PreviewFact",
 			"PreviewHeader",
 			"PreviewItem",
+			"PreviewNote",
 			"PreviewRoute",
 			"PreviewSection",
+			"ShareMeter",
 		],
 		dormantExports: [],
 		helperExports: ["allocatedOf"],
@@ -2489,6 +2493,18 @@ export const behaviourCoverage: Record<string, string[]> = {
 		"Statement preview: a row opens it with its Records, and a Pending one edits in place",
 		"Statement detail: split Allocation shows its assigned amount and confirmed Account",
 		"Statement detail: unallocated confirmed Statement shows resolved empty Records",
+	],
+	"src/components/dialogs/item-preview.tsx#export.AllocationEditCard.behaviour": [
+		"Record editor: removing an Allocation keeps its sibling identity and persists",
+	],
+	"src/components/dialogs/item-preview.tsx#export.PreviewFact.behaviour": [
+		"Record detail salaryIncome: renders amount, Category, Treatment and Allocations",
+	],
+	"src/components/dialogs/item-preview.tsx#export.PreviewNote.behaviour": [
+		"Record detail nulls: renders amount, Category, Treatment and Allocations",
+	],
+	"src/components/dialogs/item-preview.tsx#export.ShareMeter.behaviour": [
+		"Statement detail: split Allocation shows its assigned amount and confirmed Account",
 	],
 	"src/components/dialogs/item-preview.tsx#export.PreviewDivider.behaviour": [
 		"Record detail salaryIncome: renders amount, Category, Treatment and Allocations",

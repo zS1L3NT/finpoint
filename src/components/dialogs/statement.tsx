@@ -134,7 +134,7 @@ function StatementDialogHeader({ statement, label }: { statement: Statement; lab
 			media={
 				<span
 					aria-hidden="true"
-					className="grid size-9 shrink-0 place-items-center rounded text-[0.6875rem] font-bold text-white"
+					className="grid size-11 shrink-0 place-items-center rounded-md text-xs font-bold text-white"
 					style={{ backgroundColor: themeColor(bank.color) }}
 				>
 					{bank.short}
@@ -191,7 +191,7 @@ function StatementPreview({
 					{/* The header carries the description and amount; every other fact sits here, icon-led. */}
 					<PreviewSection title="Statement information">
 						<dl className="grid gap-4">
-							<PreviewItem icon="lucide:calendar-clock" label="Date">
+							<PreviewItem icon="lucide:calendar-clock" label="Date & time">
 								{when.isValid ? (
 									<span className="grid gap-0.5">
 										{when.toFormat("cccc, d MMMM y")}
@@ -262,6 +262,8 @@ function StatementAllocations({
 			description={allocatedOf(
 				round2(statement.amount - statement.allocable_amount),
 				statement.amount,
+				statement.records.length,
+				"Record",
 			)}
 		>
 			<AllocationList

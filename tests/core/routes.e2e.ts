@@ -687,6 +687,8 @@ test.describe("pinned 15 October 2026 date", () => {
 							.getByText(label, { exact: true })
 							.locator("xpath=following-sibling::dd")
 					await expect(item("Treatment")).toContainText(treatment)
+					// The description is a note of its own, and a missing one reads as a dash.
+					await expect(item("Description")).toHaveText(record.description || "-")
 					const canUseBudget =
 						effectiveTreatment === "spending" ||
 						(effectiveTreatment === "automatic" && record.amount < 0)
@@ -727,9 +729,11 @@ test.describe("pinned 15 October 2026 date", () => {
 							).toBeVisible()
 						}
 					// Missing optional values read as a dash, not as blank space.
-					if (key === "nulls") await expect(item("People")).toHaveText("—")
+					if (key === "nulls") await expect(item("People")).toHaveText("-")
 					if (key === "partialPending")
-						await expect(preview).toContainText("-$25.00 of -$60.00 allocated")
+						await expect(preview).toContainText(
+							"$25.00 of $60.00 allocated · $35.00 left",
+						)
 				})
 			}
 		})
@@ -920,6 +924,8 @@ test.describe("pinned 15 October 2026 date", () => {
 			const record = preview.getByRole("button", { name: "Open Uniqlo Basics", exact: true })
 			await expect(record).toContainText("-$60.00")
 			await expect(record).toContainText("of -$100.00")
+			// The share meter states the share as a percentage.
+			await expect(record).toContainText("60%")
 		})
 		await test.step("Statement detail: unallocated confirmed Statement shows resolved empty Records", async () => {
 			await page.goto(`/statements?statement=${IDS.statements.unallocated[0]}`)
