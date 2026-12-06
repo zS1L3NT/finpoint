@@ -152,6 +152,8 @@ export function useRecordColumns<TRecord extends RecordRow>({
 		(): ColumnDef<TRecord>[] => [
 			{
 				header: "Record",
+				// Sized so Amount, then Time, sit beside the title and Description takes the rest.
+				meta: { width: "w-2/5" },
 				cell: ({ row }) => (
 					<div className="flex items-center gap-3">
 						<Icon {...row.original.category} size={14} />
@@ -188,7 +190,7 @@ export function useRecordColumns<TRecord extends RecordRow>({
 			{
 				header: grouped ? "Time" : "Date",
 				// Padded off the right-aligned Amount before it.
-				meta: { width: grouped ? "w-30 pl-8" : "w-42 pl-8" },
+				meta: { width: grouped ? "w-28 pl-8" : "w-42 pl-8" },
 				cell: ({ row }) => (
 					<span className="text-muted-foreground tabular-nums">
 						{formatRowTime(row.original.datetime, grouped)}
@@ -197,7 +199,6 @@ export function useRecordColumns<TRecord extends RecordRow>({
 			},
 			{
 				header: "Description",
-				meta: { width: "hidden w-1/4 xl:table-cell" },
 				cell: ({ row }) => (
 					<p
 						className="truncate text-muted-foreground"

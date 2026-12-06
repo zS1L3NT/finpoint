@@ -10,6 +10,7 @@ export default function PaginationHeader({
 	onPageSizeChange,
 	searchPlaceholder,
 	filters,
+	tools,
 	actions,
 	className,
 }: {
@@ -19,25 +20,30 @@ export default function PaginationHeader({
 	onPageSizeChange: (value: string) => void
 	searchPlaceholder: string
 	filters?: React.ReactNode
+	/** Controls that act on the list itself, kept beside the search rather than with `actions`. */
+	tools?: React.ReactNode
 	actions?: React.ReactNode
 	className?: string
 }) {
 	return (
 		<div className={cn("flex flex-col gap-4", className)}>
 			<div className="flex min-w-0 flex-col gap-2 md:flex-row md:items-center md:justify-between">
-				<div className="relative w-full md:w-sm">
-					<IconifyIcon
-						icon="lucide:search"
-						className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-					/>
-					<Input
-						type="search"
-						aria-label={searchPlaceholder.replace(/\.+$/, "")}
-						className={cn("pl-8", filterControlClass(!!query))}
-						placeholder={searchPlaceholder}
-						value={query}
-						onChange={e => onQueryChange(e.target.value)}
-					/>
+				<div className="flex w-full min-w-0 items-center gap-2 md:w-auto">
+					<div className="relative w-full md:w-sm">
+						<IconifyIcon
+							icon="lucide:search"
+							className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+						/>
+						<Input
+							type="search"
+							aria-label={searchPlaceholder.replace(/\.+$/, "")}
+							className={cn("pl-8", filterControlClass(!!query))}
+							placeholder={searchPlaceholder}
+							value={query}
+							onChange={e => onQueryChange(e.target.value)}
+						/>
+					</div>
+					{tools}
 				</div>
 
 				{actions ? (

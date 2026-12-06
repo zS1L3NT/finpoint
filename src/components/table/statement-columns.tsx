@@ -15,7 +15,7 @@ type StatementTableOptions = {
 	showAccount?: boolean
 	/** Opens the Statement. Pass the same handler as the table's `onRowClick`, so the whole row opens it. */
 	onOpen?: (statement: Statement) => void
-	/** Row clicks select, so the title is underlined to show it opens the Statement instead. */
+	/** Row clicks select, the title included, so the title is plain text that opens nothing. */
 	selectable?: boolean
 	/** Rows sit under day headers, so only the time is shown. */
 	grouped?: boolean
@@ -85,8 +85,8 @@ function StatementAmount({
 }
 
 /**
- * The Statement's description. With `onOpen` it opens the Statement in place, and in selectable
- * tables, where a row click selects, it is the way in.
+ * The Statement's description. With `onOpen` it opens the Statement in place. In selectable
+ * tables a click anywhere on the row, the title included, selects it, so the title is plain text.
  */
 function StatementTitle({
 	statement,
@@ -97,16 +97,18 @@ function StatementTitle({
 	onOpen?: (statement: Statement) => void
 	selectable?: boolean
 }) {
+	if (selectable)
+		return (
+			<span className="min-w-0 truncate font-medium">
+				{statement.description || "No description"}
+			</span>
+		)
 	// A real link, so a modified click still opens the Statement over its list in a new tab.
 	return (
 		<Link
 			href={pathStatement(statement.id)}
 			data-opens-in-place={onOpen ? true : undefined}
-			className={cn(
-				"min-w-0 truncate rounded-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-				selectable &&
-					"underline decoration-muted-foreground/60 underline-offset-4 transition-colors duration-150 ease-out hover:decoration-foreground",
-			)}
+			className="min-w-0 truncate rounded-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
 			onClick={event => {
 				if (!onOpen || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
 					return
@@ -130,6 +132,8 @@ export function useStatementColumns<TStatement extends StatementRow>({
 		(): ColumnDef<TStatement>[] => [
 			{
 				header: "Statement",
+				// Sized to match Record lists, so Amount, then Time, sit beside the title.
+				meta: { width: "w-2/5" },
 				cell: ({ row }) => (
 					<div className="min-w-0">
 						<p className="flex items-center gap-1.5">
@@ -160,8 +164,8 @@ export function useStatementColumns<TStatement extends StatementRow>({
 			},
 			{
 				header: grouped ? "Time" : "Date",
-				// Padded off the right-aligned Amount before it.
-				meta: { width: grouped ? "w-30 pl-8" : "w-42 pl-8" },
+				// Padded off the right-aligned Amount before it; the last column, so it takes the rest.
+				meta: { width: "pl-8" },
 				cell: ({ row }) => (
 					<span className="text-muted-foreground tabular-nums">
 						{formatRowTime(row.original.datetime, grouped)}

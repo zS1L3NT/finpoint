@@ -124,7 +124,7 @@ test("allocator: a row click previews its Statement until Select shows the check
 	workspace,
 }) => {
 	expect(workspace).toBe("populated")
-	const id = IDS.statements.unallocated[2]
+	const id = IDS.statements.unallocated[0]
 	const row = statementRow(page, id)
 	const box = page.getByRole("checkbox", { name: `Select statement ${id}`, exact: true })
 	const select = page.getByRole("button", { name: "Select", exact: true })
@@ -134,6 +134,10 @@ test("allocator: a row click previews its Statement until Select shows the check
 	await expect(row).toBeVisible()
 	await expect(page.getByRole("checkbox")).toHaveCount(0)
 	await expect(select).toHaveAttribute("aria-pressed", "false")
+	const titleText = (await page
+		.locator(`main a[href="/statements?statement=${id}"]`)
+		.filter({ visible: true })
+		.textContent()) as string
 	// Off the title, the row itself opens the preview.
 	await row.click({ position: { x: 4, y: 4 } })
 	await expect(preview).toBeVisible()
@@ -147,14 +151,18 @@ test("allocator: a row click previews its Statement until Select shows the check
 	await row.click({ position: { x: 4, y: 4 } })
 	await expect(box).toBeChecked()
 	await expect(preview).toHaveCount(0)
-	// In Select, the title is still the way into the preview, and it leaves the tick alone.
-	await page
-		.locator(`main a[href="/statements?statement=${id}"]`)
-		.filter({ visible: true })
-		.click()
-	await expect(preview).toBeVisible()
-	await page.keyboard.press("Escape")
+	// In Select, the title is no link: clicking it ticks the row like anywhere else on it.
+	const title = row.getByText(titleText, { exact: true }).filter({ visible: true })
+	// Centred, so the selection bar along the bottom never covers it.
+	const clickTitle = async () => {
+		await title.evaluate(el => el.scrollIntoView({ block: "center" }))
+		await title.click()
+	}
+	await expect(page.locator(`main a[href="/statements?statement=${id}"]`)).toHaveCount(0)
+	await clickTitle()
+	await expect(box).not.toBeChecked()
 	await expect(preview).toHaveCount(0)
+	await clickTitle()
 	await expect(box).toBeChecked()
 	await expectAllocatorSelection(page, /^1 selected · /, /^1 selected\. Showing /)
 

@@ -201,9 +201,10 @@ export default function AllocatorPage() {
 						pageSize,
 						onPageSizeChange: handlePageSizeChange,
 						searchPlaceholder: "Search descriptions...",
-						actions: (
+						tools: (
 							<Button
 								variant="outline"
+								className="shrink-0"
 								aria-pressed={selecting}
 								onClick={() =>
 									setParams({ select: selecting ? null : "1" }, { replace: true })

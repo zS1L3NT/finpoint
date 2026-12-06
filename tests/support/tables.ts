@@ -75,9 +75,11 @@ export async function fits(page: Page, element: Locator) {
 	).toBeLessThanOrEqual(1)
 }
 
+/** The Statement's row: found by its title link, or in Select mode, where the title is plain text, its checkbox. */
 export function statementRow(page: Page, id: string) {
 	return page
 		.locator(`main a[href="/statements?statement=${id}"]`)
+		.or(page.getByRole("checkbox", { name: `Select statement ${id}`, exact: true }))
 		.filter({ visible: true })
 		.locator('xpath=ancestor::*[self::tr or contains(@class,"grid-cols-subgrid")][1]')
 }

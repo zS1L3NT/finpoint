@@ -2810,6 +2810,7 @@ export const behaviourCoverage: Record<string, string[]> = {
 		"Record search sheet: selected Statements allocate to a Pending Record",
 	],
 	"src/components/selection-bar.tsx#display.interaction": [
+		"allocator: a row click previews its Statement until Select shows the checkboxes, and Done clears them",
 		"Record search sheet: selected Statements allocate to a Pending Record",
 	],
 	"src/components/sheets/budget-records-sheet.tsx#export.default.behaviour": [
@@ -2902,6 +2903,7 @@ export const behaviourCoverage: Record<string, string[]> = {
 		"Records table: keeps search in the URL and moves between pages",
 	],
 	"src/components/table/pagination-header.tsx#export.default.behaviour": [
+		"allocator: a row click previews its Statement until Select shows the checkboxes, and Done clears them",
 		"Records table: keeps search in the URL and moves between pages",
 	],
 	"src/components/table/pagination-header.tsx#table.rows": [
