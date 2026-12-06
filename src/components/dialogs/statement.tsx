@@ -19,7 +19,7 @@ import { useRecordEditor } from "@/hooks/use-record-editor"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { bankMeta } from "@/lib/banks"
 import { themeColor } from "@/lib/palette"
-import { classForCurrency, cn, formatCurrency, formatDatetime, round2 } from "@/lib/utils"
+import { classForCurrency, cn, formatCurrency, parseDatetime, round2 } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
 import { listCategories } from "@/logic/categories"
 import { getStatement, type StatementDetail } from "@/logic/statements"
@@ -148,10 +148,6 @@ function StatementDialogHeader({ statement, label }: { statement: Statement; lab
 					{formatCurrency(statement.amount)}
 				</span>
 			}
-			details={[
-				{ icon: "lucide:calendar", label: formatDatetime(statement.datetime) },
-				{ icon: "lucide:landmark", label: statement.account.name },
-			]}
 		/>
 	)
 }
@@ -175,6 +171,11 @@ function StatementPreview({
 		if (focusEdit) editButton.current?.focus()
 	}, [focusEdit, editButton])
 
+	const when = parseDatetime(statement.datetime)
+	// Midnight means "no time recorded".
+	const time =
+		when.isValid && when.toFormat("h:mm a") !== "12:00 AM" ? when.toFormat("h:mm a") : null
+
 	return (
 		<>
 			<StatementDialogHeader statement={statement} label="Statement" />
@@ -183,13 +184,28 @@ function StatementPreview({
 				{/* Back from the form, the preview fades in where it was; opening, the popup enters whole. */}
 				<div
 					className={cn(
-						"grid gap-8 lg:grid-cols-2",
+						"grid gap-8 lg:grid-cols-[2fr_3fr]",
 						focusEdit && "fade-in animate-in duration-150 ease-out",
 					)}
 				>
+					{/* The header carries the description and amount; every other fact sits here, icon-led. */}
 					<PreviewSection title="Statement information">
-						<dl className="grid grid-cols-2 gap-x-6 gap-y-4">
-							<PreviewItem label="Account">
+						<dl className="grid gap-4">
+							<PreviewItem icon="lucide:calendar-clock" label="Date">
+								{when.isValid ? (
+									<span className="grid gap-0.5">
+										{when.toFormat("cccc, d MMMM y")}
+										{time ? (
+											<span className="text-xs text-muted-foreground tabular-nums">
+												{time}
+											</span>
+										) : null}
+									</span>
+								) : (
+									statement.datetime
+								)}
+							</PreviewItem>
+							<PreviewItem icon="lucide:landmark" label="Account">
 								<span className="grid gap-0.5">
 									{statement.account.name}
 									<span className="text-xs text-muted-foreground">
@@ -197,7 +213,10 @@ function StatementPreview({
 									</span>
 								</span>
 							</PreviewItem>
-							<PreviewItem label="Status">
+							<PreviewItem
+								icon={statement.is_pending ? "lucide:clock" : "lucide:circle-check"}
+								label="Status"
+							>
 								{statement.is_pending ? (
 									<span className="grid gap-0.5">
 										Pending
@@ -208,13 +227,6 @@ function StatementPreview({
 								) : (
 									"Confirmed"
 								)}
-							</PreviewItem>
-							<PreviewItem label="Description" className="col-span-2">
-								{statement.description ? (
-									<span className="whitespace-pre-wrap">
-										{statement.description}
-									</span>
-								) : null}
 							</PreviewItem>
 						</dl>
 					</PreviewSection>

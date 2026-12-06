@@ -318,7 +318,14 @@ export const componentInventory: InventoryEntry[] = [
 			"/budgets/[id]",
 			"/",
 		],
-		visibleExports: ["AllocationList", "PreviewHeader", "PreviewItem", "PreviewSection"],
+		visibleExports: [
+			"AllocationList",
+			"PreviewDivider",
+			"PreviewHeader",
+			"PreviewItem",
+			"PreviewRoute",
+			"PreviewSection",
+		],
 		dormantExports: [],
 		helperExports: ["allocatedOf"],
 		scenarios: ["display"],
@@ -2482,6 +2489,12 @@ export const behaviourCoverage: Record<string, string[]> = {
 		"Statement preview: a row opens it with its Records, and a Pending one edits in place",
 		"Statement detail: split Allocation shows its assigned amount and confirmed Account",
 		"Statement detail: unallocated confirmed Statement shows resolved empty Records",
+	],
+	"src/components/dialogs/item-preview.tsx#export.PreviewDivider.behaviour": [
+		"Record detail salaryIncome: renders amount, Category, Treatment and Allocations",
+	],
+	"src/components/dialogs/item-preview.tsx#export.PreviewRoute.behaviour": [
+		"Record editor: people are added as chips and a Location splits into From and To",
 	],
 	"src/components/dialogs/item-preview.tsx#export.PreviewHeader.behaviour": [
 		"Statement detail: long pending description stays readable on list and detail with confirmation state",

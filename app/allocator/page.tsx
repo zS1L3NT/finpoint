@@ -185,7 +185,8 @@ export default function AllocatorPage() {
 	)
 	const selectColumn = {
 		id: "select",
-		meta: { width: TABLE_WIDTH_CLASSNAMES.CHECKBOX },
+		// No side padding on the header or the cells, so the toggle centres over the checkboxes.
+		meta: { width: `${TABLE_WIDTH_CLASSNAMES.CHECKBOX} px-0` },
 		header: () => <div className="flex justify-center">{selectToggle}</div>,
 		cell: ({ row }: { row: { original: Statement } }) =>
 			selecting ? (

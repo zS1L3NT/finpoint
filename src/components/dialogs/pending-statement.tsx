@@ -247,7 +247,7 @@ export function PendingStatementForm({
 					className={cn(
 						"grid gap-8",
 						// From the preview, the form fades in where the preview did.
-						aside && "fade-in animate-in duration-150 ease-out lg:grid-cols-2",
+						aside && "fade-in animate-in duration-150 ease-out lg:grid-cols-[2fr_3fr]",
 					)}
 				>
 					{aside ? (

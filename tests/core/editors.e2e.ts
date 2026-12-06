@@ -710,6 +710,15 @@ test("Record editor: people are added as chips and a Location splits into From a
 	await expect(page.locator("main")).toContainText(`w/ ${known}, Someone New @ Home → Changi`)
 
 	await page.reload()
+	// The preview draws a move as a trip: the start, then the end, each with its label.
+	const preview = page.getByRole("dialog", { name: "Record", exact: true })
+	const place = preview
+		.getByText("Location", { exact: true })
+		.locator("xpath=following-sibling::dd")
+	await expect(place).toHaveText("HomeFromChangiTo")
+	await expect(
+		preview.getByText("People", { exact: true }).locator("xpath=following-sibling::dd"),
+	).toHaveText(`${known}Someone New`)
 	await page.getByRole("button", { name: "Edit", exact: true }).click()
 	const reopened = page.getByRole("dialog", { name: "Edit Record", exact: true })
 	await expect(reopened.locator("[data-slot=combobox-chip]")).toHaveText([known, "Someone New"])
@@ -722,6 +731,8 @@ test("Record editor: people are added as chips and a Location splits into From a
 	await expect(reopened).not.toBeVisible()
 	const [saved] = (await readRows(page, "records")).filter(r => r.id === record.id)
 	expect(saved).toMatchObject({ location: "Home", to_location: null })
+	// One place is a single pin with no trip labels.
+	await expect(place).toHaveText("Home")
 })
 
 test("Record creator: validates required fields, applies Category defaults and persists values", async ({

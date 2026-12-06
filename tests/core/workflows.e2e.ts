@@ -357,7 +357,9 @@ test("Record creator: rule autofill fills fields, notes the rule and drops the n
 	await page.goto(`/records?record=${id}`)
 	const record = page.getByRole("dialog", { name: "Record", exact: true })
 	await expect(record).toContainText("Morning coffee, edited")
-	await expect(record.locator('[data-slot="dialog-header"]')).toContainText("Dining Out")
+	await expect(
+		record.getByText("Category", { exact: true }).locator("xpath=following-sibling::dd"),
+	).toContainText("Dining Out")
 })
 
 test("Record creator: rule autofill of Treatment and Monthly Budget follows the analytics rules", async ({

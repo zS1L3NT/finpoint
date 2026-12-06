@@ -652,12 +652,25 @@ test.describe("pinned 15 October 2026 date", () => {
 							currency: "SGD",
 						}).format(record.amount),
 					)
-					await expect(header).toContainText(
-						data.categories.find(row => row.id === record.category_id)?.name ??
-							"Missing category fixture",
-					)
 					// Independent expectation, not the product's own label lookup.
 					const category = data.categories.find(row => row.id === record.category_id)
+					const parent = data.categories.find(
+						row => row.id === category?.parent_category_id,
+					)
+					// The header carries only the amount; the Category is a fact in the body, under
+					// its parent when it has one.
+					const categoryFact = preview
+						.getByText("Category", { exact: true })
+						.locator("xpath=following-sibling::dd")
+					await expect(categoryFact).toHaveText(
+						[parent?.name, category?.name ?? "Missing category fixture"]
+							.filter(Boolean)
+							.join(""),
+					)
+					// Analytics is a named divider over its facts.
+					await expect(
+						preview.getByRole("heading", { name: "Analytics", exact: true }),
+					).toBeVisible()
 					const effectiveTreatment =
 						record.treatment_choice.kind === "explicit"
 							? record.treatment_choice.value
@@ -896,7 +909,13 @@ test.describe("pinned 15 October 2026 date", () => {
 			const header = preview.locator('[data-slot="dialog-header"]')
 			await expect(header).toContainText("Uniqlo Basics · Contactless 1001")
 			await expect(header).toContainText("-$60.00")
-			await expect(header).toContainText("One Card")
+			// The Account is a fact in the body, beside its bank, not in the header.
+			await expect(header).not.toContainText("One Card")
+			await expect(
+				preview
+					.getByText("Account", { exact: true })
+					.locator("xpath=following-sibling::dd"),
+			).toHaveText("One CardUOB")
 			await expect(preview.getByText("Confirmed", { exact: true })).toBeVisible()
 			const record = preview.getByRole("button", { name: "Open Uniqlo Basics", exact: true })
 			await expect(record).toContainText("-$60.00")

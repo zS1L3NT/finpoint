@@ -6,8 +6,8 @@ import { classForCurrency, cn, formatCurrency } from "@/lib/utils"
 // The parts a Record and a Statement modal share, so both read as one design in either mode.
 
 /**
- * The item's media, name and status, then its amount as the headline figure, then its details as
- * icon-led facts that wrap as whole items. Sits above either mode.
+ * The item's media, name and status, with its amount as the headline figure across from them.
+ * Everything else about the item sits in the body, as icon-led facts. Sits above either mode.
  */
 export function PreviewHeader({
 	media,
@@ -15,7 +15,6 @@ export function PreviewHeader({
 	title,
 	badge,
 	amount,
-	details,
 	children,
 }: {
 	media: React.ReactNode
@@ -23,17 +22,15 @@ export function PreviewHeader({
 	label: string
 	title: string
 	badge?: React.ReactNode
-	/** The headline figure, under the title. */
+	/** The headline figure, across from the title. */
 	amount: React.ReactNode
-	/** Each fact keeps its icon and text together, so a narrow screen wraps whole facts. */
-	details: { icon: string; label: React.ReactNode }[]
 	children?: React.ReactNode
 }) {
 	return (
 		<DialogHeader className="-mx-4 gap-4 border-b px-4 pr-12 pb-4">
 			<div className="flex min-w-0 items-center gap-3">
 				{media}
-				<div className="grid min-w-0 gap-0.5">
+				<div className="grid min-w-0 flex-1 gap-0.5">
 					<DialogTitle className="text-xs font-medium text-muted-foreground">
 						{label}
 					</DialogTitle>
@@ -42,21 +39,14 @@ export function PreviewHeader({
 						{badge}
 					</span>
 				</div>
-			</div>
-			{/* The description repeats the figures, so screen readers hear what opened. */}
-			<DialogDescription render={<div />} className="grid min-w-0 gap-1.5">
-				<span className="text-2xl leading-none font-semibold tracking-tight tabular-nums">
+				{/* The description repeats the figure, so screen readers hear what opened. */}
+				<DialogDescription
+					render={<div />}
+					className="shrink-0 text-right text-xl leading-none font-semibold tracking-tight text-foreground tabular-nums sm:text-2xl"
+				>
 					{amount}
-				</span>
-				<span className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-					{details.map((detail, index) => (
-						<span key={index} className="inline-flex min-w-0 items-center gap-1.5">
-							<IconifyIcon icon={detail.icon} className="size-3.5 shrink-0" />
-							<span className="min-w-0 break-words">{detail.label}</span>
-						</span>
-					))}
-				</span>
-			</DialogDescription>
+				</DialogDescription>
+			</div>
 			{children}
 		</DialogHeader>
 	)
@@ -97,22 +87,124 @@ export function allocatedOf(allocated: number, amount: number) {
 	return `${formatCurrency(allocated)} of ${formatCurrency(amount)} allocated`
 }
 
+/**
+ * One fact about the item: its icon in a tile, then its label over its value. The label and
+ * value stay a `dt` and `dd` side by side, so a list of facts reads as one description list.
+ */
 export function PreviewItem({
+	icon,
 	label,
 	className,
 	children,
 }: {
+	icon: string
 	label: string
 	className?: string
 	children: React.ReactNode
 }) {
 	return (
-		<div className={cn("grid min-w-0 content-start gap-1", className)}>
-			<dt className="text-xs text-muted-foreground">{label}</dt>
-			<dd className="min-w-0 text-sm break-words">
-				{children || <span className="text-muted-foreground">—</span>}
+		<div className={cn("flex min-w-0 items-start gap-3", className)}>
+			<span
+				aria-hidden="true"
+				className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"
+			>
+				<IconifyIcon icon={icon} className="size-4" />
+			</span>
+			<div className="grid min-w-0 flex-1 gap-0.5">
+				<dt className="text-xs text-muted-foreground">{label}</dt>
+				<dd className="min-w-0 text-sm break-words">
+					{children || <span className="text-muted-foreground">—</span>}
+				</dd>
+			</div>
+		</div>
+	)
+}
+
+/** A light rule that names the facts under it, in place of a boxed section. */
+export function PreviewDivider({ title }: { title: string }) {
+	return (
+		<div className="flex items-center gap-3">
+			<h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
+			<span aria-hidden="true" className="h-px flex-1 bg-border" />
+		</div>
+	)
+}
+
+/**
+ * Where the item happened. One place is a single pin; a move reads as a trip, a start dot and an
+ * end pin joined by a dotted line, each with its place beside it.
+ */
+export function PreviewRoute({ from, to }: { from: string | null; to: string | null }) {
+	const marker = "flex w-8 shrink-0 justify-center"
+	const endPin = <IconifyIcon icon="lucide:map-pin" className="size-4 text-red-500" />
+	if (!to)
+		return (
+			<div className="flex min-w-0 items-start gap-3">
+				<span
+					aria-hidden="true"
+					className="grid size-8 shrink-0 place-items-center rounded-md bg-muted"
+				>
+					{endPin}
+				</span>
+				<div className="grid min-w-0 flex-1 gap-0.5">
+					<dt className="text-xs text-muted-foreground">Location</dt>
+					<dd className="min-w-0 text-sm break-words">
+						{from || <span className="text-muted-foreground">—</span>}
+					</dd>
+				</div>
+			</div>
+		)
+	return (
+		<div className="min-w-0">
+			<dt className="sr-only">Location</dt>
+			<dd className="grid gap-3">
+				<span className="relative flex min-w-0 items-start gap-3">
+					<span aria-hidden="true" className={cn(marker, "pt-1")}>
+						<span className="size-3 rounded-full border-[3px] border-sky-500 bg-background" />
+					</span>
+					{/* The dotted line runs from under the start dot to just above the end pin. */}
+					<span
+						aria-hidden="true"
+						className="absolute top-5 -bottom-2.5 left-4 -ml-px border-l-2 border-dotted border-muted-foreground/50"
+					/>
+					<span className="grid min-w-0 gap-0.5">
+						<span className="text-sm break-words">{from || "—"}</span>
+						<span className="text-xs text-muted-foreground">From</span>
+					</span>
+				</span>
+				<span className="flex min-w-0 items-start gap-3">
+					<span aria-hidden="true" className={cn(marker, "pt-0.5")}>
+						{endPin}
+					</span>
+					<span className="grid min-w-0 gap-0.5">
+						<span className="text-sm break-words">{to}</span>
+						<span className="text-xs text-muted-foreground">To</span>
+					</span>
+				</span>
 			</dd>
 		</div>
+	)
+}
+
+/** How much of an item's amount this Allocation takes, as a short bar under the figure. */
+function AllocatedShare({ allocated, amount }: { allocated: number; amount: number }) {
+	const share = amount === 0 ? 0 : Math.min(Math.max(allocated / amount, 0), 1)
+	return (
+		<span className="flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
+			<span
+				aria-hidden="true"
+				className={cn(
+					"relative h-1 w-10 overflow-hidden rounded-full bg-muted",
+					classForCurrency(allocated),
+				)}
+			>
+				<span
+					className="absolute inset-y-0 left-0 rounded-full bg-current"
+					style={{ width: `${share * 100}%` }}
+				/>
+			</span>
+			of {formatCurrency(amount)}
+		</span>
 	)
 }
 
@@ -172,13 +264,11 @@ export function AllocationList<TItem extends { id: string }>({
 								{row.details}
 							</span>
 						</span>
-						<span className="grid shrink-0 justify-items-end gap-0.5 text-right tabular-nums">
+						<span className="grid shrink-0 justify-items-end gap-1 text-right tabular-nums">
 							<span className={cn("font-medium", classForCurrency(row.allocated))}>
 								{formatCurrency(row.allocated)}
 							</span>
-							<span className="text-[0.6875rem] text-muted-foreground">
-								of {formatCurrency(row.amount)}
-							</span>
+							<AllocatedShare allocated={row.allocated} amount={row.amount} />
 						</span>
 					</>
 				)
@@ -192,10 +282,6 @@ export function AllocationList<TItem extends { id: string }>({
 								onClick={() => onOpen(item)}
 							>
 								{content}
-								<IconifyIcon
-									icon="lucide:chevron-right"
-									className="size-3.5 shrink-0 text-muted-foreground"
-								/>
 							</button>
 						) : (
 							<div className="flex min-w-0 items-center gap-3 px-3 py-2.5">
