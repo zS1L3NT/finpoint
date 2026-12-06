@@ -767,12 +767,20 @@ test("Record creator: validates required fields, applies Category defaults and p
 			// A fresh creator defaults to no date; typing a time stamps today at that time.
 			await dialog.locator("#datetime-time").fill("12:00")
 			await chooseCategory(page, dialog)
-			await expect(dialog.getByLabel("Treatment", { exact: true })).toContainText(
-				"Category default · Spending",
-			)
-			await expect(dialog.getByLabel("Monthly budget", { exact: true })).toContainText(
-				"Category default · Daily",
-			)
+			// The trigger shows the Category's default value, with where it comes from under it.
+			await expect(dialog.getByLabel("Treatment", { exact: true })).toHaveText("Spending")
+			await expect(
+				dialog
+					.getByLabel("Treatment", { exact: true })
+					.locator('xpath=ancestor::*[@data-slot="field"][1]'),
+			).toContainText(/Set by |Category default/)
+			// The trigger shows the Category's default value, with where it comes from under it.
+			await expect(dialog.getByLabel("Monthly budget", { exact: true })).toHaveText("Daily")
+			await expect(
+				dialog
+					.getByLabel("Monthly budget", { exact: true })
+					.locator('xpath=ancestor::*[@data-slot="field"][1]'),
+			).toContainText(/Set by |Category default/)
 			// The pending warning tracks the amount/allocation mismatch, not just mount state.
 			const mismatch = dialog.getByText(
 				"This Record stays Pending until its amount equals its Allocations.",
@@ -1366,22 +1374,34 @@ test("Record editor: inherited budget hides an ineligible Category default", asy
 	await page.goto(`/records?record=${record.id}`)
 	await page.getByRole("button", { name: "Edit", exact: true }).click()
 	const dialog = page.getByRole("dialog", { name: "Edit Record", exact: true })
-	await expect(dialog.getByLabel("Monthly budget", { exact: true })).toContainText(
-		"Category default · Unbudgeted",
-	)
+	// The trigger shows the Category's default value, with where it comes from under it.
+	await expect(dialog.getByLabel("Monthly budget", { exact: true })).toHaveText("Unbudgeted")
+	await expect(
+		dialog
+			.getByLabel("Monthly budget", { exact: true })
+			.locator('xpath=ancestor::*[@data-slot="field"][1]'),
+	).toContainText(/Set by |Category default/)
 	await select(page, dialog, "Treatment", "Transfer / excluded")
 	await expect(dialog.getByLabel("Monthly budget", { exact: true })).toHaveCount(0)
 	await select(page, dialog, "Treatment", "Spending")
-	await expect(dialog.getByLabel("Monthly budget", { exact: true })).toContainText(
-		"Category default · Unbudgeted",
-	)
+	// The trigger shows the Category's default value, with where it comes from under it.
+	await expect(dialog.getByLabel("Monthly budget", { exact: true })).toHaveText("Unbudgeted")
+	await expect(
+		dialog
+			.getByLabel("Monthly budget", { exact: true })
+			.locator('xpath=ancestor::*[@data-slot="field"][1]'),
+	).toContainText(/Set by |Category default/)
 	await dialog.getByRole("button", { name: "Save changes", exact: true }).click()
 	await expect(dialog).not.toBeVisible()
 	await page.reload()
 	await page.getByRole("button", { name: "Edit", exact: true }).click()
-	await expect(dialog.getByLabel("Monthly budget", { exact: true })).toContainText(
-		"Category default · Unbudgeted",
-	)
+	// The trigger shows the Category's default value, with where it comes from under it.
+	await expect(dialog.getByLabel("Monthly budget", { exact: true })).toHaveText("Unbudgeted")
+	await expect(
+		dialog
+			.getByLabel("Monthly budget", { exact: true })
+			.locator('xpath=ancestor::*[@data-slot="field"][1]'),
+	).toContainText(/Set by |Category default/)
 })
 
 test("Monthly Budget editor: persists colour choices and disables unavailable Default", async ({
@@ -1429,9 +1449,13 @@ test("Category popup: bringing an option into view preserves the modal page posi
 	await option.evaluate(element => element.scrollIntoView({ block: "center" }))
 	expect(await page.evaluate(() => window.scrollY)).toBe(before)
 	await option.click()
-	await expect(dialog.getByLabel("Treatment", { exact: true })).toContainText(
-		"Category default · Spending",
-	)
+	// The trigger shows the Category's default value, with where it comes from under it.
+	await expect(dialog.getByLabel("Treatment", { exact: true })).toHaveText("Spending")
+	await expect(
+		dialog
+			.getByLabel("Treatment", { exact: true })
+			.locator('xpath=ancestor::*[@data-slot="field"][1]'),
+	).toContainText(/Set by |Category default/)
 })
 
 // Dialog lifecycle: one submit per save, and no re-seeding while the user types.

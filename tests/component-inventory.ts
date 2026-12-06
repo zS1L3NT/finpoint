@@ -322,7 +322,6 @@ export const componentInventory: InventoryEntry[] = [
 			"AllocationEditCard",
 			"AllocationList",
 			"PreviewDivider",
-			"PreviewFact",
 			"PreviewHeader",
 			"PreviewItem",
 			"PreviewNote",
@@ -2496,9 +2495,6 @@ export const behaviourCoverage: Record<string, string[]> = {
 	],
 	"src/components/dialogs/item-preview.tsx#export.AllocationEditCard.behaviour": [
 		"Record editor: removing an Allocation keeps its sibling identity and persists",
-	],
-	"src/components/dialogs/item-preview.tsx#export.PreviewFact.behaviour": [
-		"Record detail salaryIncome: renders amount, Category, Treatment and Allocations",
 	],
 	"src/components/dialogs/item-preview.tsx#export.PreviewNote.behaviour": [
 		"Record detail nulls: renders amount, Category, Treatment and Allocations",

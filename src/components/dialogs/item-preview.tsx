@@ -76,7 +76,7 @@ export function PreviewSection({
 	return (
 		<section className={cn("flex min-w-0 flex-col gap-4", className)}>
 			<div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-				<div className="grid gap-0.5">
+				<div className="grid min-w-0 flex-1 gap-0.5">
 					<h3 className="text-sm font-semibold">{title}</h3>
 					{description ? (
 						<div className="text-sm text-muted-foreground tabular-nums">
@@ -92,20 +92,57 @@ export function PreviewSection({
 }
 
 /**
- * The line under both modes' allocations heading, in words: how much is allocated and what is
- * left, with amounts unsigned so the sentence reads plainly.
+ * What sits under both modes' allocations heading. A whole allocation needs no words, since the
+ * header has no Pending badge and every card shows its share, so it is only read out to screen
+ * readers. An incomplete one is drawn: the allocated amount against the total, a bar that fills
+ * toward the total and runs red past it, and a pill naming what is left or over.
  */
 export function allocatedOf(allocated: number, amount: number, count: number, noun: string) {
-	const left = round2(Math.abs(amount) - Math.abs(allocated))
-	if (!count || allocated === 0) return "Nothing allocated yet"
+	const total = Math.abs(amount)
+	const done = Math.abs(allocated)
+	const left = round2(total - done)
+	if (!count) return <span className="sr-only">Nothing allocated yet</span>
 	if (left === 0)
-		return (
-			<span className="inline-flex items-center gap-1">
-				<IconifyIcon icon="lucide:circle-check" className="size-3.5 text-emerald-500" />
-				Fully allocated across {pluralize(count, noun)}
+		return <span className="sr-only">Fully allocated across {pluralize(count, noun)}</span>
+	const over = left < 0
+	// The bar spans the larger of the two, so an over-allocation shows where the total ends.
+	const span = Math.max(total, done) || 1
+	return (
+		<span className="mt-1 grid gap-2">
+			<span className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+				<span>
+					<span className="font-medium text-foreground">{formatCurrency(done)}</span> of{" "}
+					{formatCurrency(total)} allocated
+				</span>
+				<span className="sr-only"> · </span>
+				<span
+					className={cn(
+						"rounded-full px-2 py-0.5 text-xs font-medium",
+						over
+							? "bg-destructive/10 text-destructive"
+							: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+					)}
+				>
+					{formatCurrency(Math.abs(left))} {over ? "over" : "left"}
+				</span>
 			</span>
-		)
-	return `${formatCurrency(Math.abs(allocated))} of ${formatCurrency(Math.abs(amount))} allocated · ${formatCurrency(Math.abs(left))} ${left > 0 ? "left" : "over"}`
+			<span
+				aria-hidden="true"
+				className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-muted-foreground/20"
+			>
+				<span
+					className="h-full rounded-full bg-foreground/70"
+					style={{ width: `${(Math.min(done, total) / span) * 100}%` }}
+				/>
+				{over ? (
+					<span
+						className="h-full flex-1 rounded-full bg-destructive"
+						style={{ width: `${((done - total) / span) * 100}%` }}
+					/>
+				) : null}
+			</span>
+		</span>
+	)
 }
 
 /**
@@ -124,27 +161,18 @@ export function PreviewItem({
 	children: React.ReactNode
 }) {
 	return (
-		<div className={cn("flex min-w-0 items-start gap-3", className)}>
+		<div className={cn("flex min-w-0 items-start gap-2", className)}>
 			<span
 				aria-hidden="true"
-				className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"
+				className="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"
 			>
 				<IconifyIcon icon={icon} className="size-4" />
 			</span>
-			<div className="grid min-w-0 flex-1 gap-0.5">
-				<dt className="text-xs text-muted-foreground">{label}</dt>
+			{/* The label and the value's first line are exactly the tile's 36px; more lines hang below. */}
+			<div className="grid min-w-0 flex-1 gap-1">
+				<dt className="text-xs leading-none text-muted-foreground">{label}</dt>
 				<dd className="min-w-0 text-sm break-words">{children || EMPTY}</dd>
 			</div>
-		</div>
-	)
-}
-
-/** A fact without an icon, its label over its value, for facts that sit under a divider. */
-export function PreviewFact({ label, children }: { label: string; children: React.ReactNode }) {
-	return (
-		<div className="grid min-w-0 gap-0.5">
-			<dt className="text-xs text-muted-foreground">{label}</dt>
-			<dd className="min-w-0 text-sm break-words">{children || EMPTY}</dd>
 		</div>
 	)
 }
@@ -192,41 +220,53 @@ export function PreviewDivider({ title }: { title: string }) {
 }
 
 /**
- * Where the item happened, drawn without a tile: a pin beside the place, or for a move, a start
- * ring and an end pin joined by a dotted line. The label lines up with the tiled facts' labels.
+ * Where the item happened, set flush with Description rather than tiled: a plain dash when
+ * empty, a muted pin beside one place, or for a move a start ring and an end pin joined by a
+ * dotted line.
  */
 export function PreviewRoute({ from, to }: { from: string | null; to: string | null }) {
-	const stops = to ? [from, to] : [from]
+	const stops = to ? [from, to] : from ? [from] : []
+	const move = stops.length > 1
 	return (
-		<div className="grid min-w-0 gap-1">
-			<dt className="pl-11 text-xs text-muted-foreground">Location</dt>
-			<dd className="relative grid min-w-0 gap-2.5">
-				{stops.map((stop, index) => {
-					const last = index === stops.length - 1
-					return (
-						<span key={index} className="relative flex min-w-0 items-start gap-3">
-							<span
-								aria-hidden="true"
-								className="flex h-5 w-8 shrink-0 items-center justify-center"
-							>
-								{last ? (
-									<IconifyIcon icon="lucide:map-pin" className="size-4" />
-								) : (
-									<span className="size-2.5 rounded-full border-2 border-muted-foreground" />
-								)}
-							</span>
-							{/* From the start ring down to the next stop's pin. */}
-							{last ? null : (
+		<div className="grid min-w-0 gap-1.5">
+			<dt className="text-xs text-muted-foreground">Location</dt>
+			{stops.length ? (
+				<dd className="relative grid min-w-0 gap-2.5">
+					{stops.map((stop, index) => {
+						const last = index === stops.length - 1
+						return (
+							<span key={index} className="relative flex min-w-0 items-start gap-2">
 								<span
 									aria-hidden="true"
-									className="absolute top-4 -bottom-2 left-4 -ml-px border-l-2 border-dotted border-muted-foreground/50"
-								/>
-							)}
-							<span className="min-w-0 text-sm break-words">{stop || EMPTY}</span>
-						</span>
-					)
-				})}
-			</dd>
+									className="flex h-5 w-4 shrink-0 items-center justify-center"
+								>
+									{last ? (
+										<IconifyIcon
+											icon="lucide:map-pin"
+											className={cn(
+												"size-4",
+												move ? null : "text-muted-foreground",
+											)}
+										/>
+									) : (
+										<span className="size-2.5 rounded-full border-2 border-muted-foreground" />
+									)}
+								</span>
+								{/* From the start ring down to the next stop's pin. */}
+								{last ? null : (
+									<span
+										aria-hidden="true"
+										className="absolute top-4 -bottom-2 left-2 -ml-px border-l-2 border-dotted border-muted-foreground/50"
+									/>
+								)}
+								<span className="min-w-0 text-sm break-words">{stop || EMPTY}</span>
+							</span>
+						)
+					})}
+				</dd>
+			) : (
+				<dd className="min-w-0 text-sm">{EMPTY}</dd>
+			)}
 		</div>
 	)
 }

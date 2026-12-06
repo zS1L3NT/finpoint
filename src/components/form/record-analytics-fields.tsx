@@ -19,6 +19,7 @@ const UNBUDGETED = "unbudgeted"
 export default function RecordAnalyticsFields({
 	treatment,
 	categoryTreatment,
+	categoryName,
 	amount,
 	monthlyBudgetId,
 	monthlyBudgetSource,
@@ -33,6 +34,8 @@ export default function RecordAnalyticsFields({
 }: {
 	treatment: string
 	categoryTreatment: AnalyticsTreatment | null | undefined
+	/** Names the Category under a field that follows its default, as the preview does. */
+	categoryName?: string
 	amount: number
 	monthlyBudgetId: string
 	monthlyBudgetSource: "category" | "manual"
@@ -66,6 +69,8 @@ export default function RecordAnalyticsFields({
 			? CATEGORY_DEFAULT
 			: monthlyBudgetId || UNBUDGETED
 
+	const setBy = categoryName ? `Set by ${categoryName}` : "Category default"
+
 	return (
 		// A named rule rather than a card, with Treatment and Monthly budget side by side.
 		<section className="grid gap-4">
@@ -75,6 +80,7 @@ export default function RecordAnalyticsFields({
 					<SelectField
 						id="analytics_treatment"
 						label="Treatment"
+						hint={treatmentValue === CATEGORY_DEFAULT ? setBy : undefined}
 						autopopulated={treatmentAutopopulated}
 						value={treatmentValue}
 						items={[
@@ -83,6 +89,7 @@ export default function RecordAnalyticsFields({
 										{
 											value: CATEGORY_DEFAULT,
 											label: `Category default · ${treatmentLabel(categoryTreatment)}`,
+											short: treatmentLabel(categoryTreatment),
 										},
 									]
 								: []),
@@ -105,6 +112,7 @@ export default function RecordAnalyticsFields({
 							<SelectField
 								id="monthly_budget_id"
 								label="Monthly budget"
+								hint={monthlyBudgetValue === CATEGORY_DEFAULT ? setBy : undefined}
 								autopopulated={monthlyBudgetAutopopulated}
 								disabled={!monthlyBudgetEligible}
 								value={monthlyBudgets === undefined ? "" : monthlyBudgetValue}
@@ -118,6 +126,11 @@ export default function RecordAnalyticsFields({
 												{
 													value: CATEGORY_DEFAULT,
 													label: `Category default · ${categoryMonthlyBudget?.name ?? (categoryBudgetId ? "Default monthly budget" : "Unbudgeted")}`,
+													short:
+														categoryMonthlyBudget?.name ??
+														(categoryBudgetId
+															? "Default monthly budget"
+															: "Unbudgeted"),
 												},
 											]
 										: []),

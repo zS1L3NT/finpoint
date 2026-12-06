@@ -10,7 +10,6 @@ import {
 	AllocationList,
 	allocatedOf,
 	PreviewDivider,
-	PreviewFact,
 	PreviewHeader,
 	PreviewItem,
 	PreviewNote,
@@ -592,6 +591,7 @@ function RecordEditForm({
 							<RecordAnalyticsFields
 								treatment={analytics.treatment}
 								categoryTreatment={analyticsCategory?.analytics_treatment}
+								categoryName={analyticsCategory?.name}
 								amount={analytics.amount}
 								monthlyBudgetId={analytics.monthlyBudgetId}
 								monthlyBudgetSource={analytics.monthlyBudgetSource}
@@ -893,6 +893,9 @@ function RecordPreview({
 										</span>
 									) : null}
 								</PreviewItem>
+							</dl>
+							{/* Location and Description are a quieter second tier, without tiles. */}
+							<dl className="grid gap-4 pt-2">
 								<PreviewRoute from={record.location} to={record.to_location} />
 								<PreviewNote label="Description">{record.description}</PreviewNote>
 							</dl>
@@ -901,7 +904,7 @@ function RecordPreview({
 						<section className="flex flex-col gap-4">
 							<PreviewDivider title="Analytics" />
 							<dl className="grid grid-cols-2 items-start gap-4">
-								<PreviewFact label="Treatment">
+								<PreviewItem icon="lucide:chart-pie" label="Treatment">
 									<span className="grid gap-0.5">
 										{treatmentLabel(record.analytics_treatment)}
 										{record.analytics_treatment_source === "category" ? (
@@ -910,8 +913,8 @@ function RecordPreview({
 											</span>
 										) : null}
 									</span>
-								</PreviewFact>
-								<PreviewFact label="Monthly budget">
+								</PreviewItem>
+								<PreviewItem icon="lucide:wallet" label="Monthly budget">
 									{usesMonthlyBudget ? (
 										<span className="grid justify-items-start gap-0.5">
 											<MonthlyBudgetBadge
@@ -927,7 +930,7 @@ function RecordPreview({
 									) : (
 										<span className="text-muted-foreground">Not counted</span>
 									)}
-								</PreviewFact>
+								</PreviewItem>
 							</dl>
 						</section>
 					</div>

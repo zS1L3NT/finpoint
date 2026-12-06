@@ -20,7 +20,8 @@ async function previewAllocation(page: Page, name: "Record" | "Statement") {
 	const line = dialog.getByText(
 		/^(Nothing allocated yet|Fully allocated across .+|.+ of .+ allocated · .+)$/,
 	)
-	await expect(line).toBeVisible()
+	// A whole allocation is read out to screen readers only, so the line need not be visible.
+	await expect(line).toBeAttached()
 	const amount = money(
 		await dialog.locator('[data-slot="dialog-description"]').first().textContent(),
 	)
@@ -407,7 +408,11 @@ test("Record creator: rule autofill of Treatment and Monthly Budget follows the 
 	await test.step("autofilled Category: brings its default Monthly Budget without a budget note", async () => {
 		const dialog = await open(starbucks({ category_id: { value: "t1-cat-dining" } }))
 		await expect(dialog.locator("#category_id-autopopulated")).toBeVisible()
-		await expect(budget).toContainText("Category default · Daily")
+		// The trigger shows the Category's default value, with where it comes from under it.
+		await expect(budget).toHaveText("Daily")
+		await expect(budget.locator('xpath=ancestor::*[@data-slot="field"][1]')).toContainText(
+			"Set by Dining Out",
+		)
 		await expect(dialog.locator("#monthly_budget_id-autopopulated")).toHaveCount(0)
 	})
 

@@ -619,6 +619,7 @@ export default function RecordCreatorDialog({
 								<RecordAnalyticsFields
 									treatment={analytics.treatment}
 									categoryTreatment={analyticsCategory?.analytics_treatment}
+									categoryName={analyticsCategory?.name}
 									amount={analytics.amount}
 									monthlyBudgetId={analytics.monthlyBudgetId}
 									monthlyBudgetSource={analytics.monthlyBudgetSource}

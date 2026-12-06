@@ -290,12 +290,20 @@ test("Record creator: pending warning reveals and collapses smoothly", {
 			// A fresh creator defaults to no date; typing a time stamps today at that time.
 			await dialog.locator("#datetime-time").fill("12:00")
 			await chooseCategory(page, dialog)
-			await expect(dialog.getByLabel("Treatment", { exact: true })).toContainText(
-				"Category default · Spending",
-			)
-			await expect(dialog.getByLabel("Monthly budget", { exact: true })).toContainText(
-				"Category default · Daily",
-			)
+			// The trigger shows the Category's default value, with where it comes from under it.
+			await expect(dialog.getByLabel("Treatment", { exact: true })).toHaveText("Spending")
+			await expect(
+				dialog
+					.getByLabel("Treatment", { exact: true })
+					.locator('xpath=ancestor::*[@data-slot="field"][1]'),
+			).toContainText(/Set by |Category default/)
+			// The trigger shows the Category's default value, with where it comes from under it.
+			await expect(dialog.getByLabel("Monthly budget", { exact: true })).toHaveText("Daily")
+			await expect(
+				dialog
+					.getByLabel("Monthly budget", { exact: true })
+					.locator('xpath=ancestor::*[@data-slot="field"][1]'),
+			).toContainText(/Set by |Category default/)
 			// The pending warning tracks the amount/allocation mismatch, not just mount state.
 			const mismatch = dialog.getByText(
 				"This Record stays Pending until its amount equals its Allocations.",
