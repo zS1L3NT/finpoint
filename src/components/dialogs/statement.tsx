@@ -94,6 +94,7 @@ export default function StatementDialog({
 							<StatementDialogHeader
 								statement={current}
 								label="Edit Pending Statement"
+								compact
 							/>
 							<PendingStatementForm
 								statement={current}
@@ -127,7 +128,15 @@ export default function StatementDialog({
 	)
 }
 
-function StatementDialogHeader({ statement, label }: { statement: Statement; label: string }) {
+function StatementDialogHeader({
+	statement,
+	label,
+	compact,
+}: {
+	statement: Statement
+	label: string
+	compact?: boolean
+}) {
 	const bank = bankMeta(statement.account.bank)
 	return (
 		<PreviewHeader
@@ -148,6 +157,7 @@ function StatementDialogHeader({ statement, label }: { statement: Statement; lab
 					{formatCurrency(statement.amount)}
 				</span>
 			}
+			compact={compact}
 		/>
 	)
 }

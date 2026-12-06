@@ -484,7 +484,7 @@ test("Pending Statement editors: validate creation and persist edits", async ({
 			pending.description,
 		)
 		await expect(dialog.getByLabel("Amount", { exact: true })).toHaveValue(
-			String(pending.amount),
+			pending.amount.toFixed(2),
 		)
 		await expect(dialog.getByRole("button", { name: "Delete", exact: true })).toBeDisabled()
 		await dialog.getByLabel("Description", { exact: true }).fill("Updated pending activity")

@@ -4,7 +4,12 @@ import { AnimatePresence, motion } from "framer-motion"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { AllocationMismatch } from "@/components/allocate-bar"
-import { AllocationEditCard, allocatedOf } from "@/components/dialogs/item-preview"
+import {
+	AllocationEditCard,
+	allocatedOf,
+	BankMark,
+	scrollToSection,
+} from "@/components/dialogs/item-preview"
 import AmountField from "@/components/form/amount-field"
 import CategoryField from "@/components/form/category-field"
 import DatetimeField from "@/components/form/datetime-field"
@@ -37,7 +42,7 @@ import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { canUseMonthlyBudget } from "@/lib/analytics"
 import { COLLAPSE_MOTION, FIELD_NOTE_COLLAPSE_MOTION, SPRING, TRANSITION } from "@/lib/motion"
-import { formatCurrency, formatDatetime, pluralize, round2 } from "@/lib/utils"
+import { cn, formatCurrency, formatDatetime, pluralize, round2 } from "@/lib/utils"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import { inferRecordDatetime } from "@/logic/record-defaults"
 import { createMatchingRecords, createRecord, recordCompletions } from "@/logic/records"
@@ -74,6 +79,7 @@ export default function RecordCreatorDialog({
 	trigger?: React.ReactElement
 }) {
 	const created = useRef(false)
+	const analyticsSection = useRef<HTMLDivElement>(null)
 	const { open, setIsOpen, onOpenChangeComplete } = useDialogCloseAnimation(isOpen, open => {
 		onOpenChange(open)
 		if (!open && created.current) {
@@ -402,25 +408,42 @@ export default function RecordCreatorDialog({
 		>
 			{trigger && <DialogTrigger render={trigger} />}
 			{monthlyBudgets === undefined ? null : (
-				<DialogContent className="md:max-w-4xl">
-					<DialogHeader>
+				<DialogContent className={statements.length ? "md:max-w-4xl" : "md:max-w-lg"}>
+					<DialogHeader className="-mx-4 border-b px-4 pr-12 pb-4">
 						<DialogTitle>Create New Record</DialogTitle>
 						<DialogDescription>
-							Allocate {pluralize(statements.length, "statement")} to a new record.
+							{statements.length
+								? `Allocate ${pluralize(statements.length, "statement")} to a new record.`
+								: "Add the details now; Statements can be allocated to it later."}
 						</DialogDescription>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							className="w-fit max-sm:h-8"
+							onClick={() => scrollToSection(analyticsSection.current)}
+						>
+							<IconifyIcon icon="lucide:arrow-down" data-icon="inline-start" />
+							Analytics
+						</Button>
 					</DialogHeader>
 
 					<DialogBody>
 						<form
 							id="allocate-record-form"
-							className="grid gap-8 lg:grid-cols-[2fr_3fr]"
+							className={cn(
+								"grid gap-8",
+								statements.length && "lg:grid-cols-[2fr_3fr]",
+							)}
 							onSubmit={event => {
 								event.preventDefault()
 								void form.handleSubmit()
 							}}
 						>
-							<div className="flex flex-col gap-4">
-								<h3 className="text-sm font-semibold">Record information</h3>
+							<div className="flex flex-col gap-6">
+								{statements.length ? (
+									<h3 className="text-sm font-semibold">Record information</h3>
+								) : null}
 
 								<FieldGroup>
 									<form.Field name="title">
@@ -616,34 +639,48 @@ export default function RecordCreatorDialog({
 										)}
 									</form.Field>
 								</FieldGroup>
-								<RecordAnalyticsFields
-									treatment={analytics.treatment}
-									categoryTreatment={analyticsCategory?.analytics_treatment}
-									categoryName={analyticsCategory?.name}
-									amount={analytics.amount}
-									monthlyBudgetId={analytics.monthlyBudgetId}
-									monthlyBudgetSource={analytics.monthlyBudgetSource}
-									categoryMonthlyBudgetId={
-										analyticsCategory?.default_monthly_budget_id
-									}
-									monthlyBudgets={monthlyBudgets}
-									treatmentSuggestions={ruleSuggestions("analytics_treatment")}
-									monthlyBudgetSuggestions={ruleSuggestions("monthly_budget_id")}
-									treatmentAutopopulated={autofillNote("analytics_treatment")}
-									monthlyBudgetAutopopulated={autofillNote("monthly_budget_id")}
-									onTreatmentChange={value => {
-										touch("analytics_treatment")
-										form.setFieldValue("analytics_treatment", value)
-									}}
-									onMonthlyBudgetChange={(value, source) => {
-										touch("monthly_budget_id")
-										form.setFieldValue("monthly_budget_id", value)
-										form.setFieldValue("monthly_budget_source", source)
-									}}
-								/>
+								<div ref={analyticsSection}>
+									<RecordAnalyticsFields
+										treatment={analytics.treatment}
+										categoryTreatment={analyticsCategory?.analytics_treatment}
+										categoryName={analyticsCategory?.name}
+										amount={analytics.amount}
+										monthlyBudgetId={analytics.monthlyBudgetId}
+										monthlyBudgetSource={analytics.monthlyBudgetSource}
+										categoryMonthlyBudgetId={
+											analyticsCategory?.default_monthly_budget_id
+										}
+										monthlyBudgets={monthlyBudgets}
+										treatmentSuggestions={ruleSuggestions(
+											"analytics_treatment",
+										)}
+										monthlyBudgetSuggestions={ruleSuggestions(
+											"monthly_budget_id",
+										)}
+										treatmentAutopopulated={autofillNote("analytics_treatment")}
+										monthlyBudgetAutopopulated={autofillNote(
+											"monthly_budget_id",
+										)}
+										onTreatmentChange={value => {
+											touch("analytics_treatment")
+											form.setFieldValue("analytics_treatment", value)
+										}}
+										onMonthlyBudgetChange={(value, source) => {
+											touch("monthly_budget_id")
+											form.setFieldValue("monthly_budget_id", value)
+											form.setFieldValue("monthly_budget_source", source)
+										}}
+									/>
+								</div>
 							</div>
 
-							<div className="flex flex-col gap-4">
+							{/* With none to allocate, the form is the whole dialog. */}
+							<div
+								className={cn(
+									"flex flex-col gap-4",
+									!statements.length && "hidden",
+								)}
+							>
 								<div className="grid gap-0.5">
 									<h3 className="text-sm font-semibold">Statement allocations</h3>
 									<div className="text-sm text-muted-foreground tabular-nums">
@@ -662,7 +699,6 @@ export default function RecordCreatorDialog({
 											{statements.map((statement, index) => (
 												<motion.div
 													key={statement.id}
-													className="p-0.5"
 													layout="position"
 													initial={{ opacity: 0, y: 6 }}
 													animate={{
@@ -696,7 +732,26 @@ export default function RecordCreatorDialog({
 																		statement.description ||
 																		"No description"
 																	}
-																	details={`${statement.account.name} · ${formatRowTime(statement.datetime, false)}`}
+																	media={
+																		<BankMark
+																			bank={
+																				statement.account
+																					.bank
+																			}
+																		/>
+																	}
+																	details={
+																		<>
+																			{statement.account.name}{" "}
+																			·{" "}
+																			<span className="whitespace-nowrap">
+																				{formatRowTime(
+																					statement.datetime,
+																					false,
+																				)}
+																			</span>
+																		</>
+																	}
 																	share={
 																		allocable === 0
 																			? 0
@@ -707,7 +762,7 @@ export default function RecordCreatorDialog({
 																>
 																	<AmountField
 																		id={field.name}
-																		label="Amount"
+																		ariaLabel="Amount"
 																		value={field.state.value}
 																		errors={errors}
 																		suffix={`of ${formatCurrency(allocable)}`}
@@ -750,9 +805,11 @@ export default function RecordCreatorDialog({
 														<EmptyMedia variant="icon">
 															<IconifyIcon icon="lucide:credit-card" />
 														</EmptyMedia>
-														<EmptyTitle>No Statements</EmptyTitle>
+														<EmptyTitle>
+															Nothing to allocate yet
+														</EmptyTitle>
 														<EmptyDescription>
-															No Statements selected for allocation.
+															The Record starts without Statements.
 														</EmptyDescription>
 													</EmptyHeader>
 												</Empty>

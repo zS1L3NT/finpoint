@@ -392,7 +392,7 @@ test("Record creator: an allocation card grows for its error without squashing",
 	await dialog.locator('[id="statements[0].amount"]').fill("0")
 	const samples = await sampleVisibleRowAnimations(
 		page,
-		'[data-slot="dialog-content"] div.p-0\\.5:has([id="statements[0].amount"])',
+		'[data-slot="dialog-content"] div:has(> [data-slot="card"] [id="statements[0].amount"])',
 		() => dialog.getByRole("button", { name: "Create Record", exact: true }).click(),
 	)
 	await expect(dialog.getByText(/^The amount must be (positive|negative)\.$/)).toBeVisible()

@@ -50,7 +50,10 @@ export default function SelectField({
 		>
 			<Select value={value} onValueChange={onChange} disabled={disabled}>
 				<SelectTrigger
-					className={cn("w-full", hinted && AUTOPOPULATED_BORDER)}
+					className={cn(
+						"w-full text-sm md:text-xs/relaxed",
+						hinted && AUTOPOPULATED_BORDER,
+					)}
 					id={id}
 					aria-invalid={invalid}
 					aria-describedby={hinted ? `${id}-autopopulated` : undefined}
@@ -71,7 +74,7 @@ export default function SelectField({
 					</SelectGroup>
 				</SelectContent>
 			</Select>
-			{hint ? <FieldDescription>{hint}</FieldDescription> : null}
+			{hint ? <FieldDescription className="-mt-1 last:-mt-1">{hint}</FieldDescription> : null}
 		</FormField>
 	)
 }

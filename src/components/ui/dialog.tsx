@@ -77,7 +77,7 @@ function DialogContent({
       >
         {children}
         {showCloseButton && (
-          <DialogPrimitive.Close data-slot="dialog-close" render={<Button variant="ghost" className="absolute top-2 right-2" size="icon-sm"><XIcon /><span className="sr-only">Close</span></Button>} />
+          <DialogPrimitive.Close data-slot="dialog-close" render={<Button variant="ghost" className="absolute top-2 right-2 max-sm:top-1 max-sm:right-1 max-sm:size-10" size="icon-sm"><XIcon /><span className="sr-only">Close</span></Button>} />
         )}
       </DialogPrimitive.Popup>
     </DialogPortal>
@@ -103,7 +103,7 @@ function DialogBody({ className, children, ...props }: React.ComponentProps<"div
       className="relative -mx-4 -my-1 min-h-0"
     >
       <ScrollAreaPrimitive.Viewport
-        className={cn("size-full overscroll-contain px-4 py-1 [&>div]:block!", className)}
+        className={cn("size-full overscroll-contain px-4 pt-1 pb-2 [&>div]:block!", className)}
         {...props}
       >
         {children}
@@ -128,7 +128,7 @@ function DialogFooter({
         // Sticky so the actions stay reachable when a tall dialog scrolls (offset by the
         // dialog's padding to sit flush); the tint is mixed opaque so fields scrolling
         // underneath do not show through.
-        "sticky -bottom-4 z-10 -mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-[color-mix(in_oklab,var(--muted)_50%,var(--popover))] p-4 sm:flex-row sm:justify-end",
+        "sticky -bottom-4 z-10 -mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-[color-mix(in_oklab,var(--muted)_50%,var(--popover))] p-4 max-sm:[&>button]:h-10 sm:flex-row sm:justify-end",
         className
       )}
       {...props}

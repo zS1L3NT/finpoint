@@ -321,6 +321,7 @@ export const componentInventory: InventoryEntry[] = [
 		visibleExports: [
 			"AllocationEditCard",
 			"AllocationList",
+			"BankMark",
 			"PreviewDivider",
 			"PreviewHeader",
 			"PreviewItem",
@@ -330,7 +331,7 @@ export const componentInventory: InventoryEntry[] = [
 			"ShareMeter",
 		],
 		dormantExports: [],
-		helperExports: ["allocatedOf"],
+		helperExports: ["allocatedOf", "scrollToSection"],
 		scenarios: ["display"],
 	},
 	{
@@ -2492,6 +2493,9 @@ export const behaviourCoverage: Record<string, string[]> = {
 		"Statement preview: a row opens it with its Records, and a Pending one edits in place",
 		"Statement detail: split Allocation shows its assigned amount and confirmed Account",
 		"Statement detail: unallocated confirmed Statement shows resolved empty Records",
+	],
+	"src/components/dialogs/item-preview.tsx#export.BankMark.behaviour": [
+		"Record preview: a row opens it read-only, Edit swaps in the form and Cancel returns",
 	],
 	"src/components/dialogs/item-preview.tsx#export.AllocationEditCard.behaviour": [
 		"Record editor: removing an Allocation keeps its sibling identity and persists",

@@ -2,9 +2,43 @@ import { UiIcon as IconifyIcon } from "@/components/icon"
 import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import { bankMeta } from "@/lib/banks"
+import { themeColor } from "@/lib/palette"
 import { classForCurrency, cn, formatCurrency, pluralize, round2 } from "@/lib/utils"
 
 // The parts a Record and a Statement modal share, so both read as one design in either mode.
+
+/**
+ * Scrolls a dialog's body to a section. Only the body moves: scrollIntoView would also shift the
+ * popup itself, pulling its header off screen.
+ */
+export function scrollToSection(section: HTMLElement | null) {
+	const body = section?.closest("[data-radix-scroll-area-viewport]")
+	if (!section || !body) return
+
+	body.scrollTo({
+		top:
+			body.scrollTop +
+			section.getBoundingClientRect().top -
+			body.getBoundingClientRect().top -
+			4,
+		behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+	})
+}
+
+/** An account's bank mark, so Statement cards from different banks stop reading as one grey block. */
+export function BankMark({ bank }: { bank: string }) {
+	const meta = bankMeta(bank)
+	return (
+		<span
+			aria-hidden="true"
+			className="grid size-7 shrink-0 place-items-center rounded text-[0.5rem] font-bold text-white"
+			style={{ backgroundColor: themeColor(meta.color) }}
+		>
+			{meta.short}
+		</span>
+	)
+}
 
 /** What an empty fact shows. */
 const EMPTY = <span className="text-muted-foreground">-</span>
@@ -12,7 +46,8 @@ const EMPTY = <span className="text-muted-foreground">-</span>
 /**
  * The item's media, name, status and amount. Phones centre them like a receipt, the amount under
  * the title; wider screens set them in one row with the amount at its end, so the header spends
- * little height. Everything else sits in the body. Sits above either mode.
+ * little height. `compact` keeps that one row on phones too, for an editor whose fields below
+ * need the height. Everything else sits in the body. Sits above either mode.
  */
 export function PreviewHeader({
 	media,
@@ -20,6 +55,7 @@ export function PreviewHeader({
 	title,
 	badge,
 	amount,
+	compact,
 	children,
 }: {
 	media: React.ReactNode
@@ -29,18 +65,45 @@ export function PreviewHeader({
 	badge?: React.ReactNode
 	/** The headline figure, under the title. */
 	amount: React.ReactNode
+	compact?: boolean
 	children?: React.ReactNode
 }) {
 	return (
-		<DialogHeader className="-mx-4 items-center gap-3 border-b px-10 pb-5 text-center sm:items-stretch sm:px-4 sm:pr-14 sm:pb-4 sm:text-left">
-			<div className="flex min-w-0 flex-col items-center gap-3 sm:flex-row sm:gap-4">
-				<div className="flex min-w-0 flex-col items-center gap-3 sm:flex-1 sm:flex-row sm:gap-3.5">
+		<DialogHeader
+			className={cn(
+				"-mx-4 items-center gap-3 border-b px-10 pb-3 text-center sm:items-stretch sm:px-4 sm:pr-14 sm:pb-4 sm:text-left",
+				compact &&
+					"max-sm:items-stretch max-sm:px-4 max-sm:pr-14 max-sm:pb-3 max-sm:text-left",
+			)}
+		>
+			<div
+				className={cn(
+					"flex min-w-0 flex-col items-center gap-2 sm:flex-row sm:gap-4",
+					compact && "max-sm:flex-row max-sm:items-start max-sm:gap-3",
+				)}
+			>
+				<div
+					className={cn(
+						"flex min-w-0 flex-col items-center gap-2 sm:flex-1 sm:flex-row sm:gap-3",
+						compact && "max-sm:flex-1 max-sm:flex-row max-sm:gap-3",
+					)}
+				>
 					{media}
-					<div className="grid min-w-0 max-w-full justify-items-center gap-0.5 sm:justify-items-start">
+					<div
+						className={cn(
+							"grid min-w-0 max-w-full justify-items-center gap-0.5 sm:justify-items-start",
+							compact && "max-sm:justify-items-start",
+						)}
+					>
 						<DialogTitle className="text-xs font-medium text-muted-foreground">
 							{label}
 						</DialogTitle>
-						<span className="flex min-w-0 flex-wrap items-center justify-center gap-x-2 gap-y-1 text-base leading-snug font-semibold text-foreground sm:justify-start">
+						<span
+							className={cn(
+								"flex min-w-0 flex-wrap items-center justify-center gap-x-2 gap-y-1 text-base leading-snug font-semibold text-foreground sm:justify-start",
+								compact ? "max-sm:justify-start" : "max-sm:flex-col max-sm:gap-1.5",
+							)}
+						>
 							<span className="min-w-0 break-words">{title}</span>
 							{badge}
 						</span>
@@ -49,7 +112,10 @@ export function PreviewHeader({
 				{/* The description repeats the figure, so screen readers hear what opened. */}
 				<DialogDescription
 					render={<div />}
-					className="mt-1 shrink-0 text-3xl leading-none font-semibold tracking-tight whitespace-nowrap text-foreground tabular-nums sm:mt-0 sm:text-right sm:text-2xl"
+					className={cn(
+						"mt-1 shrink-0 text-3xl leading-none font-semibold tracking-tight whitespace-nowrap text-foreground sm:mt-0 sm:text-right sm:text-2xl",
+						compact && "max-sm:mt-[1.125rem] max-sm:text-xl",
+					)}
 				>
 					{amount}
 				</DialogDescription>
@@ -75,9 +141,9 @@ export function PreviewSection({
 }) {
 	return (
 		<section className={cn("flex min-w-0 flex-col gap-4", className)}>
-			<div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+			<div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
 				<div className="grid min-w-0 flex-1 gap-0.5">
-					<h3 className="text-sm font-semibold">{title}</h3>
+					<h3 className="text-sm font-semibold sm:leading-7">{title}</h3>
 					{description ? (
 						<div className="text-sm text-muted-foreground tabular-nums">
 							{description}
@@ -119,8 +185,8 @@ export function allocatedOf(allocated: number, amount: number, count: number, no
 					className={cn(
 						"rounded-full px-2 py-0.5 text-xs font-medium",
 						over
-							? "bg-destructive/10 text-destructive"
-							: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+							? "bg-destructive/10 text-destructive dark:bg-destructive/20"
+							: "bg-warning/10 text-warning dark:bg-warning/20",
 					)}
 				>
 					{formatCurrency(Math.abs(left))} {over ? "over" : "left"}
@@ -128,7 +194,7 @@ export function allocatedOf(allocated: number, amount: number, count: number, no
 			</span>
 			<span
 				aria-hidden="true"
-				className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-muted-foreground/20"
+				className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-muted-foreground/20"
 			>
 				<span
 					className="h-full rounded-full bg-foreground/70"
@@ -220,32 +286,34 @@ export function PreviewDivider({ title }: { title: string }) {
 }
 
 /**
- * Where the item happened, set flush with Description rather than tiled: a plain dash when
- * empty, a muted pin beside one place, or for a move a start ring and an end pin joined by a
- * dotted line.
+ * Where the item happened, flush with Description rather than tiled: a plain dash when empty, a
+ * muted pin beside one place, or for a move a start ring and an end pin joined by a dotted line.
+ * Labels and text sit on the tiled facts' text axis, and the markers hang on the tiles' icon axis.
  */
 export function PreviewRoute({ from, to }: { from: string | null; to: string | null }) {
 	const stops = to ? [from, to] : from ? [from] : []
 	const move = stops.length > 1
 	return (
-		<div className="grid min-w-0 gap-1.5">
-			<dt className="text-xs text-muted-foreground">Location</dt>
+		<div className="grid min-w-0 gap-1 pl-11">
+			<dt className="text-xs leading-none text-muted-foreground">Location</dt>
 			{stops.length ? (
 				<dd className="relative grid min-w-0 gap-2.5">
 					{stops.map((stop, index) => {
 						const last = index === stops.length - 1
 						return (
-							<span key={index} className="relative flex min-w-0 items-start gap-2">
+							<span key={index} className="relative flex min-w-0 items-start">
 								<span
 									aria-hidden="true"
-									className="flex h-5 w-4 shrink-0 items-center justify-center"
+									className="absolute top-0 -left-11 flex h-5 w-9 items-center justify-center"
 								>
 									{last ? (
 										<IconifyIcon
 											icon="lucide:map-pin"
 											className={cn(
 												"size-4",
-												move ? null : "text-muted-foreground",
+												move
+													? "text-foreground/75"
+													: "text-muted-foreground",
 											)}
 										/>
 									) : (
@@ -256,7 +324,7 @@ export function PreviewRoute({ from, to }: { from: string | null; to: string | n
 								{last ? null : (
 									<span
 										aria-hidden="true"
-										className="absolute top-4 -bottom-2 left-2 -ml-px border-l-2 border-dotted border-muted-foreground/50"
+										className="absolute top-[1.125rem] -bottom-[0.5625rem] -left-[1.6875rem] border-l-2 border-dotted border-muted-foreground/50"
 									/>
 								)}
 								<span className="min-w-0 text-sm break-words">{stop || EMPTY}</span>
@@ -277,12 +345,14 @@ export function PreviewRoute({ from, to }: { from: string | null; to: string | n
  */
 export function PreviewNote({ label, children }: { label: string; children: React.ReactNode }) {
 	return (
-		<div className="grid min-w-0 gap-1.5">
-			<dt className="text-xs text-muted-foreground">{label}</dt>
+		<div className="grid min-w-0 gap-1 pl-11">
+			<dt className="text-xs leading-none text-muted-foreground">{label}</dt>
 			<dd
 				className={cn(
-					"min-w-0 text-sm break-words whitespace-pre-wrap",
-					children ? "border-l-2 pl-3" : null,
+					"relative min-w-0 text-sm break-words whitespace-pre-wrap",
+					children
+						? "before:absolute before:inset-y-0 before:-left-[1.6875rem] before:w-0.5 before:rounded-full before:bg-muted-foreground/35"
+						: null,
 				)}
 			>
 				{children || EMPTY}
@@ -363,14 +433,10 @@ export function AllocationList<TItem extends { id: string }>({
 								</span>
 							</span>
 						</span>
-						{/* Whole shares stay quiet, so the partial ones carry the colour. */}
+						{/* Whole shares stay quiet and partial ones read brighter; red is only ever an overflow. */}
 						<ShareMeter
 							share={share}
-							className={
-								whole
-									? "bg-muted-foreground/50"
-									: cn("bg-current", classForCurrency(row.allocated))
-							}
+							className={whole ? "bg-muted-foreground/50" : "bg-foreground/70"}
 						/>
 					</>
 				)
@@ -405,6 +471,7 @@ export function AllocationList<TItem extends { id: string }>({
  * amount field under its title and the same share meter under it, red past the whole amount.
  */
 export function AllocationEditCard({
+	media,
 	title,
 	details,
 	share,
@@ -413,6 +480,8 @@ export function AllocationEditCard({
 	onRemove,
 	children,
 }: {
+	/** Leads the card as it leads the preview's, so Edit keeps its shape. */
+	media?: React.ReactNode
 	title: string
 	/** The muted line under the title. */
 	details: React.ReactNode
@@ -433,7 +502,8 @@ export function AllocationEditCard({
 				invalid && "border-destructive/50",
 			)}
 		>
-			<div className="flex min-w-0 items-start gap-3">
+			<div className="flex min-w-0 items-center gap-3">
+				{media}
 				<div className="grid min-w-0 flex-1 gap-0.5">
 					<span className="line-clamp-2 min-w-0 text-sm font-medium break-words">
 						{title}
@@ -446,10 +516,10 @@ export function AllocationEditCard({
 						variant="ghost"
 						size="icon-sm"
 						aria-label={removeLabel}
-						className="-mr-1 text-muted-foreground hover:text-destructive"
+						className="-mr-1 text-muted-foreground hover:text-destructive max-sm:size-9 [&_svg]:size-3.5"
 						onClick={onRemove}
 					>
-						<IconifyIcon icon="lucide:trash-2" />
+						<IconifyIcon icon="lucide:unlink" />
 					</Button>
 				) : null}
 			</div>

@@ -9,12 +9,14 @@ import {
 	AllocationEditCard,
 	AllocationList,
 	allocatedOf,
+	BankMark,
 	PreviewDivider,
 	PreviewHeader,
 	PreviewItem,
 	PreviewNote,
 	PreviewRoute,
 	PreviewSection,
+	scrollToSection,
 } from "@/components/dialogs/item-preview"
 import StatementDialog from "@/components/dialogs/statement"
 import AmountField from "@/components/form/amount-field"
@@ -346,11 +348,6 @@ function RecordEditForm({
 
 	const allocationsSection = useRef<HTMLDivElement>(null)
 	const analyticsSection = useRef<HTMLDivElement>(null)
-	const jump = (section: HTMLElement | null) =>
-		section?.scrollIntoView({
-			block: "start",
-			behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-		})
 	const attachStatementsSheet = (
 		<StatementSearchSheet
 			title="Allocate Statements to Record"
@@ -388,14 +385,15 @@ function RecordEditForm({
 
 	return (
 		<>
-			<RecordDialogHeader record={record} label="Edit Record">
+			<RecordDialogHeader record={record} label="Edit Record" compact>
 				{/* Analytics sits under the details, and narrow screens stack the allocations under it. */}
 				<div className="flex gap-2">
 					<Button
 						type="button"
 						variant="outline"
 						size="sm"
-						onClick={() => jump(analyticsSection.current)}
+						className="max-sm:h-8"
+						onClick={() => scrollToSection(analyticsSection.current)}
 					>
 						<IconifyIcon icon="lucide:arrow-down" data-icon="inline-start" />
 						Analytics
@@ -404,8 +402,8 @@ function RecordEditForm({
 						type="button"
 						variant="outline"
 						size="sm"
-						className="lg:hidden"
-						onClick={() => jump(allocationsSection.current)}
+						className="max-sm:h-8 lg:hidden"
+						onClick={() => scrollToSection(allocationsSection.current)}
 					>
 						<IconifyIcon icon="lucide:arrow-down" data-icon="inline-start" />
 						Allocations <span aria-hidden="true">·</span>{" "}
@@ -421,7 +419,7 @@ function RecordEditForm({
 					// From the preview, the form fades in where the preview was; a popup opening straight
 					// to the form enters as a whole.
 					className={cn(
-						"grid gap-8 lg:grid-cols-[2fr_3fr]",
+						"grid gap-6 lg:grid-cols-[2fr_3fr] lg:gap-8",
 						focusFirstField && "fade-in animate-in duration-150 ease-out",
 					)}
 					onSubmit={event => {
@@ -587,7 +585,7 @@ function RecordEditForm({
 						</PreviewSection>
 
 						{/* Analytics follows the details; the allocations take the other column. */}
-						<div ref={analyticsSection} className="scroll-mt-2">
+						<div ref={analyticsSection}>
 							<RecordAnalyticsFields
 								treatment={analytics.treatment}
 								categoryTreatment={analyticsCategory?.analytics_treatment}
@@ -610,7 +608,7 @@ function RecordEditForm({
 						</div>
 					</div>
 
-					<div ref={allocationsSection} className="min-w-0 scroll-mt-2">
+					<div ref={allocationsSection} className="min-w-0">
 						<PreviewSection
 							title="Statement allocations"
 							description={allocatedOf(
@@ -627,7 +625,6 @@ function RecordEditForm({
 										{formStatements.map(({ id }, index) => (
 											<motion.div
 												key={id}
-												className="p-0.5"
 												layout="position"
 												initial={{ opacity: 0, y: 6 }}
 												animate={{
@@ -666,7 +663,24 @@ function RecordEditForm({
 																	statement.description ||
 																	"No description"
 																}
-																details={`${statement.account.name} · ${formatRowTime(statement.datetime, false)}`}
+																media={
+																	<BankMark
+																		bank={
+																			statement.account.bank
+																		}
+																	/>
+																}
+																details={
+																	<>
+																		{statement.account.name} ·{" "}
+																		<span className="whitespace-nowrap">
+																			{formatRowTime(
+																				statement.datetime,
+																				false,
+																			)}
+																		</span>
+																	</>
+																}
 																share={
 																	allocable === 0
 																		? 0
@@ -690,7 +704,7 @@ function RecordEditForm({
 															>
 																<AmountField
 																	id={field.name}
-																	label="Amount"
+																	ariaLabel="Amount"
 																	value={field.state.value}
 																	errors={errors}
 																	suffix={`of ${formatCurrency(allocable)}`}
@@ -744,7 +758,7 @@ function RecordEditForm({
 					</div>
 
 					{/* Phones end the form with Delete, so the footer is just Cancel and Save. */}
-					{deleteButton("w-full sm:hidden")}
+					{deleteButton("w-full max-sm:h-10 sm:hidden")}
 				</form>
 			</DialogBody>
 
@@ -781,19 +795,24 @@ function RecordEditForm({
 function RecordDialogHeader({
 	record,
 	label,
+	compact,
 	children,
 }: {
 	record: Record
 	label: string
+	compact?: boolean
 	children?: React.ReactNode
 }) {
 	return (
 		<PreviewHeader
-			media={<Icon {...record.category} size={22} />}
+			media={<Icon {...record.category} size={22} className="rounded-md" />}
 			label={label}
 			title={record.title}
 			badge={<PendingBadge record={record} />}
-			amount={<RecordAmount record={record} showAccumulated={false} />}
+			amount={
+				<RecordAmount record={record} showAccumulated={false} className="normal-nums" />
+			}
+			compact={compact}
 		>
 			{children}
 		</PreviewHeader>
@@ -837,11 +856,11 @@ function RecordPreview({
 				{/* Back from the form, the preview fades in where it was; opening, the popup enters whole. */}
 				<div
 					className={cn(
-						"grid gap-8 lg:grid-cols-[2fr_3fr]",
+						"grid gap-6 lg:grid-cols-[2fr_3fr] lg:gap-8",
 						focusEdit && "fade-in animate-in duration-150 ease-out",
 					)}
 				>
-					<div className="flex min-w-0 flex-col gap-6">
+					<div className="flex min-w-0 flex-col gap-4 sm:gap-6">
 						{/* The header carries only the amount; every other fact sits here, icon-led. */}
 						<PreviewSection title="Record information">
 							<dl className="grid gap-4">
@@ -895,7 +914,7 @@ function RecordPreview({
 								</PreviewItem>
 							</dl>
 							{/* Location and Description are a quieter second tier, without tiles. */}
-							<dl className="grid gap-4 pt-2">
+							<dl className="grid gap-4 border-t border-border/60 pt-4">
 								<PreviewRoute from={record.location} to={record.to_location} />
 								<PreviewNote label="Description">{record.description}</PreviewNote>
 							</dl>
@@ -907,25 +926,29 @@ function RecordPreview({
 								<PreviewItem icon="lucide:chart-pie" label="Treatment">
 									<span className="grid gap-0.5">
 										{treatmentLabel(record.analytics_treatment)}
-										{record.analytics_treatment_source === "category" ? (
-											<span className="text-xs text-muted-foreground">
-												Set by {record.category.name}
-											</span>
-										) : null}
+										<span className="text-xs text-muted-foreground">
+											{record.analytics_treatment_source === "category"
+												? `Set by ${record.category.name}`
+												: "Set manually"}
+										</span>
 									</span>
 								</PreviewItem>
 								<PreviewItem icon="lucide:wallet" label="Monthly budget">
 									{usesMonthlyBudget ? (
 										<span className="grid justify-items-start gap-0.5">
 											<MonthlyBudgetBadge
+												className={cn(
+													"h-5 py-0",
+													record.monthly_budget && "text-foreground",
+												)}
 												name={record.monthly_budget?.name ?? "Unbudgeted"}
 												color={record.monthly_budget?.color}
 											/>
-											{record.monthly_budget_choice.kind === "category" ? (
-												<span className="text-xs text-muted-foreground">
-													Set by {record.category.name}
-												</span>
-											) : null}
+											<span className="text-xs text-muted-foreground">
+												{record.monthly_budget_choice.kind === "category"
+													? `Set by ${record.category.name}`
+													: "Set manually"}
+											</span>
 										</span>
 									) : (
 										<span className="text-muted-foreground">Not counted</span>
@@ -952,6 +975,7 @@ function RecordPreview({
 								description: "Edit the Record to allocate a Statement.",
 							}}
 							render={statement => ({
+								media: <BankMark bank={statement.account.bank} />,
 								title: statement.description || "No description",
 								// Only Pending: the Statements list's Duplicate? badge is a link, and the row is a button.
 								badge: statement.is_pending ? (
@@ -959,7 +983,14 @@ function RecordPreview({
 										Pending
 									</Badge>
 								) : null,
-								details: `${statement.account.name} · ${formatRowTime(statement.datetime, false)}`,
+								details: (
+									<>
+										{statement.account.name} ·{" "}
+										<span className="whitespace-nowrap">
+											{formatRowTime(statement.datetime, false)}
+										</span>
+									</>
+								),
 								allocated: statement.pivot?.amount ?? 0,
 								amount: statement.amount,
 							})}

@@ -181,6 +181,7 @@ export function PendingStatementForm({
 				<Button
 					type="button"
 					variant="destructive"
+					className="max-sm:h-10 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-70 dark:disabled:bg-muted"
 					disabled={locked || !statement.is_unallocated}
 					onClick={() => void handleDelete()}
 				>
@@ -245,7 +246,7 @@ export function PendingStatementForm({
 			<DialogBody>
 				<div
 					className={cn(
-						"grid gap-8",
+						"grid gap-6 lg:gap-8",
 						// From the preview, the form fades in where the preview did.
 						aside && "fade-in animate-in duration-150 ease-out lg:grid-cols-[2fr_3fr]",
 					)}

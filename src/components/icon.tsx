@@ -100,14 +100,16 @@ export default function Icon({
 	icon,
 	color,
 	size = 20,
+	className,
 }: {
 	icon?: string | null
 	color?: string | null
 	size?: number
+	className?: string
 }) {
 	return (
 		<div
-			className="flex shrink-0 justify-center items-center rounded"
+			className={cn("flex shrink-0 justify-center items-center rounded", className)}
 			style={{ width: size * 2, height: size * 2, backgroundColor: themeColor(color) }}
 		>
 			<UiIcon

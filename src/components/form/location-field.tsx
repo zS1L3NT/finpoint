@@ -37,13 +37,13 @@ export default function LocationField({
 				if (next) onChange({ ...value, split_location: next === "split" })
 			}}
 		>
-			<ToggleGroupItem value="single" className="h-5 px-2 text-[0.6875rem]">
+			<ToggleGroupItem value="single" className="h-5 px-2 text-[0.6875rem] max-sm:h-7">
 				One place
 			</ToggleGroupItem>
 			<ToggleGroupItem
 				value="split"
 				aria-label="From and to"
-				className="h-5 px-2 text-[0.6875rem]"
+				className="h-5 px-2 text-[0.6875rem] max-sm:h-7"
 			>
 				From
 				<UiIcon icon="lucide:arrow-right" aria-hidden className="mx-1 size-3" />
@@ -64,37 +64,50 @@ export default function LocationField({
 				// input, so a side label lines up with it.
 				<div className="flex min-h-8 items-center">{mode}</div>
 			)}
-			<div className="grid min-w-0 items-start gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+			{value.split_location ? (
+				// A move reads like its preview: a start ring joined by a dotted line to an end pin.
+				<div className="grid min-w-0 grid-cols-[1rem_minmax(0,1fr)] items-start gap-x-2 gap-y-2">
+					<span
+						aria-hidden="true"
+						className="relative flex h-7 items-center justify-center self-stretch"
+					>
+						<span className="size-2.5 rounded-full border-2 border-muted-foreground" />
+						<span className="absolute top-[1.375rem] -bottom-3 border-l-2 border-dotted border-muted-foreground/50" />
+					</span>
+					<TextField
+						id={id}
+						placeholder="From"
+						ariaLabel="From location"
+						autopopulated={autopopulated}
+						value={value.location}
+						suggestions={suggestions}
+						errors={errors.location}
+						onChange={location => onChange({ ...value, location })}
+					/>
+					<span aria-hidden="true" className="flex h-7 items-center justify-center">
+						<UiIcon icon="lucide:map-pin" className="size-4 text-foreground/75" />
+					</span>
+					<TextField
+						id={`${id}-to`}
+						placeholder="To"
+						ariaLabel="To location"
+						value={value.to_location}
+						suggestions={suggestions}
+						errors={errors.to_location}
+						onChange={to_location => onChange({ ...value, to_location })}
+					/>
+				</div>
+			) : (
 				<TextField
 					id={id}
-					placeholder={value.split_location ? "From" : placeholder}
-					ariaLabel={value.split_location ? "From location" : undefined}
+					placeholder={placeholder}
 					autopopulated={autopopulated}
 					value={value.location}
 					suggestions={suggestions}
 					errors={errors.location}
-					className={value.split_location ? undefined : "sm:col-span-3"}
 					onChange={location => onChange({ ...value, location })}
 				/>
-				{value.split_location ? (
-					<>
-						<UiIcon
-							icon="lucide:arrow-right"
-							aria-hidden
-							className="mt-2 hidden size-3.5 text-muted-foreground sm:block"
-						/>
-						<TextField
-							id={`${id}-to`}
-							placeholder="To"
-							ariaLabel="To location"
-							value={value.to_location}
-							suggestions={suggestions}
-							errors={errors.to_location}
-							onChange={to_location => onChange({ ...value, to_location })}
-						/>
-					</>
-				) : null}
-			</div>
+			)}
 		</Field>
 	)
 }

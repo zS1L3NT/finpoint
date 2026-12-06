@@ -104,7 +104,7 @@ export default function DatetimeField({
 										: undefined
 								}
 								className={cn(
-									"w-full min-w-0 justify-start border-input text-left text-sm font-normal md:text-xs/relaxed",
+									"w-full min-w-0 justify-start border-input bg-input/20 text-left text-sm font-normal md:text-xs/relaxed",
 									!selected && "text-muted-foreground",
 									invalid
 										? "border-destructive"
@@ -113,7 +113,10 @@ export default function DatetimeField({
 											: null,
 								)}
 							>
-								<IconifyIcon icon="lucide:calendar" />
+								<IconifyIcon
+									icon="lucide:calendar"
+									className="text-muted-foreground"
+								/>
 								{selected ? (
 									selected.toFormat("d MMM yyyy")
 								) : (
@@ -151,7 +154,8 @@ export default function DatetimeField({
 						autopopulated?.time && !invalid ? `${id}-time-autopopulated` : undefined
 					}
 					className={cn(
-						"min-w-0 max-w-full appearance-none [max-inline-size:100%] [min-inline-size:0]",
+						"min-w-0 max-w-full appearance-none tabular-nums [max-inline-size:100%] [min-inline-size:0]",
+						!selectedTime && "text-muted-foreground",
 						invalid
 							? "border-destructive"
 							: autopopulated?.time

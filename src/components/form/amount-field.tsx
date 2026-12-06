@@ -5,6 +5,8 @@ import { Input } from "@/components/ui/input"
 import { cn, round2 } from "@/lib/utils"
 
 type Props = FormFieldProps & {
+	/** Names the input when `label` is left out, as in a card whose title already says what it is. */
+	ariaLabel?: string
 	value: number
 	placeholder?: string
 	min?: number
@@ -12,6 +14,11 @@ type Props = FormFieldProps & {
 	suffix?: React.ReactNode
 	onChange: (value: number) => void
 }
+
+/** Two decimals once the value has cents, so -14.5 reads as -14.50 like the header above it. */
+// An exiting card can still render once with its value gone, so a missing one stays plain text.
+const format = (value: number) =>
+	typeof value === "number" && !Number.isInteger(value) ? value.toFixed(2) : `${value}`
 
 export default function AmountField({
 	id,
@@ -21,6 +28,7 @@ export default function AmountField({
 	errors,
 	disabled,
 	className,
+	ariaLabel,
 	value,
 	placeholder,
 	min,
@@ -28,12 +36,12 @@ export default function AmountField({
 	suffix,
 	onChange,
 }: Props) {
-	const [text, setText] = useState(() => `${value}`)
+	const [text, setText] = useState(() => format(value))
 	const synced = useRef(value)
 
 	const canBeNegative = min === undefined || min < 0
 	const invalid = !!errors?.length
-	const autopopulatedHint = text === `${value}` ? autopopulated : undefined
+	const autopopulatedHint = text === format(value) ? autopopulated : undefined
 	const negative = text.startsWith("-")
 
 	const commitText = (raw: string) => {
@@ -64,7 +72,7 @@ export default function AmountField({
 				round2((Number(text) || 0) + 0.01 * direction),
 			),
 		)
-		setText(`${next}`)
+		setText(format(next))
 		onChange(next)
 	}
 
@@ -80,7 +88,7 @@ export default function AmountField({
 	useEffect(() => {
 		if (synced.current !== value) {
 			synced.current = value
-			setText(`${value}`)
+			setText(format(value))
 		}
 	}, [value])
 
@@ -98,8 +106,7 @@ export default function AmountField({
 				<div className="relative min-w-0 flex-1">
 					<span
 						className={cn(
-							"absolute top-1/2 left-2.5 -translate-y-1/2",
-							disabled ? "text-muted-foreground" : null,
+							"pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-sm text-muted-foreground select-none md:text-xs/relaxed",
 						)}
 					>
 						$
@@ -110,6 +117,7 @@ export default function AmountField({
 						type="text"
 						inputMode="decimal"
 						placeholder={placeholder}
+						aria-label={ariaLabel}
 						min={min}
 						max={max}
 						value={text}
@@ -126,7 +134,7 @@ export default function AmountField({
 						}
 						disabled={disabled}
 						className={cn(
-							"pl-6",
+							"pl-6 tabular-nums",
 							canBeNegative ? "pr-10" : null,
 							invalid
 								? "border-destructive"
@@ -140,7 +148,7 @@ export default function AmountField({
 							type="button"
 							variant="ghost"
 							size="xs"
-							className="absolute top-1/2 right-1 h-5 px-1.5 font-mono text-[0.6875rem] -translate-y-1/2"
+							className="absolute top-1/2 right-1 h-5 -translate-y-1/2 px-1.5 font-mono text-[0.6875rem] text-muted-foreground hover:text-foreground"
 							aria-label={negative ? "Make amount positive" : "Make amount negative"}
 							title={negative ? "Make amount positive" : "Make amount negative"}
 							disabled={disabled}
@@ -150,7 +158,11 @@ export default function AmountField({
 						</Button>
 					) : null}
 				</div>
-				{suffix ? <span className="shrink-0 whitespace-nowrap">{suffix}</span> : null}
+				{suffix ? (
+					<span className="min-w-20 shrink-0 text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+						{suffix}
+					</span>
+				) : null}
 			</div>
 		</FormField>
 	)

@@ -274,7 +274,7 @@ test("Record creator: an insufficient Allocation warns that the Record stays Pen
 	// The one-step fix takes the Allocations' total; put the short amount back to stay Pending.
 	await mismatch.getByRole("button", { name: "Use total -$6.80" }).click()
 	await expect(mismatch).toHaveCount(0)
-	await expect(dialog.locator("#amount")).toHaveValue("-6.8")
+	await expect(dialog.locator("#amount")).toHaveValue("-6.80")
 	await dialog.locator("#amount").fill("-20")
 	await expect(mismatch).toBeVisible()
 	await dialog.getByRole("button", { name: "Create Record" }).click()
