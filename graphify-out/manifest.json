@@ -24,9 +24,9 @@
     "semantic_hash": ""
   },
   "app/allocator/page.tsx": {
-    "mtime": 1796524102.3156395,
-    "seen": 1796528708.8170676,
-    "ast_hash": "18642489bce1dfa8c492fbcaadfa9067",
+    "mtime": 1796529064.9013844,
+    "seen": 1796531510.2879837,
+    "ast_hash": "a5a73a8940659e7eaf94f940889d787c",
     "semantic_hash": ""
   },
   "app/allocator/pending/page.tsx": {
@@ -450,9 +450,9 @@
     "semantic_hash": ""
   },
   "src/components/table/paginated-data-table.tsx": {
-    "mtime": 1795978899.463152,
-    "seen": 1796423445.2423217,
-    "ast_hash": "aa8e6f0e474d5f1b7e168ca25c6b55bc",
+    "mtime": 1796529064.9019294,
+    "seen": 1796531510.2879837,
+    "ast_hash": "c06ba6ef9f541788e7c27f78905f118b",
     "semantic_hash": ""
   },
   "src/components/table/pagination-footer.tsx": {
@@ -462,9 +462,9 @@
     "semantic_hash": "2204d0f97e49453f03e291a911e83e3b"
   },
   "src/components/table/pagination-header.tsx": {
-    "mtime": 1796524139.230842,
-    "seen": 1796528708.8170676,
-    "ast_hash": "a31c14e1742c8bf01d4fe36156a0f6ec",
+    "mtime": 1796529042.6385512,
+    "seen": 1796531510.2879837,
+    "ast_hash": "44655fbce51eaccffdc61e7476245911",
     "semantic_hash": ""
   },
   "src/components/table/record-columns.tsx": {
@@ -1260,9 +1260,9 @@
     "semantic_hash": ""
   },
   "tests/component-inventory.ts": {
-    "mtime": 1796528679.5278988,
-    "seen": 1796528708.8170676,
-    "ast_hash": "f650d55a38ed310c76faf29ef46d4c09",
+    "mtime": 1796529042.8543992,
+    "seen": 1796531510.2885125,
+    "ast_hash": "47c6a95f6278bc3f972f2565c6af12b9",
     "semantic_hash": ""
   },
   "tests/core/charts.e2e.ts": {
@@ -1332,9 +1332,9 @@
     "semantic_hash": ""
   },
   "tests/core/workflows.e2e.ts": {
-    "mtime": 1796525928.1195066,
-    "seen": 1796528708.8170676,
-    "ast_hash": "1ee013e3d163e4369752455880d0f7d1",
+    "mtime": 1796529097.0238464,
+    "seen": 1796531510.2885125,
+    "ast_hash": "6942880430f4fc98757e8e4f60704756",
     "semantic_hash": ""
   },
   "tests/domain/drive-baseline.test.ts": {
