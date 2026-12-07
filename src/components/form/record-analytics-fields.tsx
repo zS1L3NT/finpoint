@@ -26,6 +26,8 @@ export default function RecordAnalyticsFields({
 	monthlyBudgets: monthlyBudgetsProp,
 	treatmentSuggestions,
 	monthlyBudgetSuggestions,
+	treatmentAutopopulated,
+	monthlyBudgetAutopopulated,
 	onTreatmentChange,
 	onMonthlyBudgetChange,
 }: {
@@ -41,6 +43,8 @@ export default function RecordAnalyticsFields({
 	monthlyBudgets?: Awaited<ReturnType<typeof listMonthlyBudgets>>
 	treatmentSuggestions?: React.ReactNode
 	monthlyBudgetSuggestions?: React.ReactNode
+	treatmentAutopopulated?: string
+	monthlyBudgetAutopopulated?: string
 	onTreatmentChange: (value: string) => void
 	onMonthlyBudgetChange: (value: string, source: "category" | "manual") => void
 }) {
@@ -75,6 +79,7 @@ export default function RecordAnalyticsFields({
 					<SelectField
 						id="analytics_treatment"
 						label="Treatment"
+						autopopulated={treatmentAutopopulated}
 						hint={treatmentValue === CATEGORY_DEFAULT ? setBy : undefined}
 						value={treatmentValue}
 						items={[
@@ -106,6 +111,7 @@ export default function RecordAnalyticsFields({
 							<SelectField
 								id="monthly_budget_id"
 								label="Monthly budget"
+								autopopulated={monthlyBudgetAutopopulated}
 								hint={monthlyBudgetValue === CATEGORY_DEFAULT ? setBy : undefined}
 								disabled={!monthlyBudgetEligible}
 								value={monthlyBudgets === undefined ? "" : monthlyBudgetValue}

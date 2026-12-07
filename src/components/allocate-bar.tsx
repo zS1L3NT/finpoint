@@ -51,65 +51,42 @@ export default function AllocateBar({
 	)
 }
 
-/**
- * Whether a Record's amount matches its Allocations, as one line that always sits under the
- * Amount field: Pending in amber with the allocated total and the one-step fix, or Allocated in
- * green once they match (muted while both are zero with nothing allocated). It never mounts or unmounts, so typing never changes the form's height.
- */
-export function AllocationStatus({
-	amount,
+/** Why a Record whose amount differs from its Allocations stays Pending, and the one-step fix. */
+export function AllocationMismatch({
 	allocated,
-	count,
 	onUseAllocated,
 }: {
-	amount: number
 	allocated: number
-	/** How many Statements are allocated. */
-	count: number
 	onUseAllocated: () => void
 }) {
-	const matched = allocated === amount
+	// One quiet line in the Amount field's note slot: the state, the total and the fix.
 	return (
 		<p
 			role="status"
-			className="flex min-h-5 flex-wrap items-baseline gap-x-1.5 text-xs/5 tabular-nums"
+			className="flex flex-wrap items-baseline gap-x-1.5 text-xs/relaxed tabular-nums"
 		>
-			{matched && count === 0 ? (
-				// A zero amount with nothing to allocate is not Pending, and needs no colour.
-				<span className="text-muted-foreground">No Statements allocated</span>
-			) : matched ? (
-				<>
-					<span className="font-medium text-emerald-700 dark:text-emerald-400">
-						Allocated
-					</span>
-					<span className="sr-only">: this Record's amount equals its Allocations.</span>
-				</>
-			) : (
-				<>
-					<span className="font-medium text-amber-700 dark:text-amber-400">Pending</span>
-					<span aria-hidden className="text-muted-foreground">
-						·
-					</span>
-					<span className="text-muted-foreground">
-						{count === 0
-							? "No Statements allocated"
-							: `Allocated ${formatCurrency(allocated)}`}
-					</span>
-					<span className="sr-only">
-						This Record stays Pending until its amount equals its Allocations.
-					</span>
-					{count > 0 && allocated !== 0 ? (
-						<button
-							type="button"
-							aria-label={`Use total ${formatCurrency(allocated)}`}
-							className="cursor-pointer rounded-sm font-medium text-foreground underline decoration-current/40 underline-offset-2 transition-colors duration-150 ease-out hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-							onClick={onUseAllocated}
-						>
-							Use total
-						</button>
-					) : null}
-				</>
-			)}
+			<span className="font-medium text-amber-700 dark:text-amber-400">Pending</span>
+			<span aria-hidden className="text-muted-foreground">
+				·
+			</span>
+			<span className="text-muted-foreground">
+				{allocated === 0
+					? "No Statements allocated"
+					: `Allocated ${formatCurrency(allocated)}`}
+			</span>
+			<span className="sr-only">
+				This Record stays Pending until its amount equals its Allocations.
+			</span>
+			{allocated !== 0 ? (
+				<button
+					type="button"
+					aria-label={`Use total ${formatCurrency(allocated)}`}
+					className="cursor-pointer rounded-sm font-medium text-foreground underline decoration-current/40 underline-offset-2 transition-colors duration-150 ease-out hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+					onClick={onUseAllocated}
+				>
+					Use total
+				</button>
+			) : null}
 		</p>
 	)
 }

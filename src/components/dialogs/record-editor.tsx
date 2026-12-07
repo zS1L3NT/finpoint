@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion"
 import { DateTime } from "luxon"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
-import { AllocationStatus } from "@/components/allocate-bar"
+import { AllocationMismatch } from "@/components/allocate-bar"
 import {
 	AllocationEditCard,
 	AllocationList,
@@ -54,7 +54,7 @@ import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useDefaultFilterEndDateToday, useDefaultFilterStartDate } from "@/hooks/use-settings"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { canUseMonthlyBudget, treatmentLabel } from "@/lib/analytics"
-import { SPRING, TRANSITION } from "@/lib/motion"
+import { FIELD_NOTE_COLLAPSE_MOTION, SPRING, TRANSITION } from "@/lib/motion"
 import { cn, formatCurrency, parseDatetime, round2 } from "@/lib/utils"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import {
@@ -316,6 +316,7 @@ function RecordEditForm({
 		amount: round2(state.values.amount),
 		allocated: round2(state.values.statements.reduce((acc, el) => acc + el.amount, 0)),
 	}))
+	const isPendingAmount = mismatch.allocated !== mismatch.amount
 	const analytics = useStore(form.store, state => ({
 		treatment: state.values.analytics_treatment,
 		categoryId: state.values.category_id,
@@ -489,36 +490,41 @@ function RecordEditForm({
 										/>
 									)}
 								</form.Field>
-								{/* The status line is always there, so typing never changes the form's height. */}
-								<div className="grid gap-1.5">
-									<form.Field name="amount">
-										{field => (
-											<AmountField
-												id={field.name}
-												label="Amount"
-												placeholder="0.00"
-												value={field.state.value}
-												errors={mergeErrors(
-													field.state.meta.errors,
-													field.name,
-												)}
-												onChange={value => {
-													field.handleChange(value)
-													clearApiError(field.name)
+								<form.Field name="amount">
+									{field => (
+										<AmountField
+											id={field.name}
+											pending={isPendingAmount}
+											label="Amount"
+											placeholder="0.00"
+											value={field.state.value}
+											errors={mergeErrors(
+												field.state.meta.errors,
+												field.name,
+											)}
+											onChange={value => {
+												field.handleChange(value)
+												clearApiError(field.name)
+											}}
+										/>
+									)}
+								</form.Field>
+								<AnimatePresence initial={false}>
+									{isPendingAmount && (
+										<motion.div
+											className="overflow-hidden"
+											{...FIELD_NOTE_COLLAPSE_MOTION}
+										>
+											<AllocationMismatch
+												allocated={mismatch.allocated}
+												onUseAllocated={() => {
+													form.setFieldValue("amount", mismatch.allocated)
+													clearApiError("amount")
 												}}
 											/>
-										)}
-									</form.Field>
-									<AllocationStatus
-										amount={mismatch.amount}
-										allocated={mismatch.allocated}
-										count={formStatements.length}
-										onUseAllocated={() => {
-											form.setFieldValue("amount", mismatch.allocated)
-											clearApiError("amount")
-										}}
-									/>
-								</div>
+										</motion.div>
+									)}
+								</AnimatePresence>
 								<form.Field name="category_id">
 									{field => (
 										<CategoryField
