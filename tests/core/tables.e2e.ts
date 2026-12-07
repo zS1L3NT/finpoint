@@ -145,20 +145,63 @@ test("Budget detail: detaching a Record keeps the remaining row node and persist
 	void workspace
 	await page.setViewportSize({ width: 1920, height: 1440 })
 	await page.goto("/budgets/t1-b-manual")
+	await expect(page.getByRole("button", { name: /^Detach / })).toHaveCount(0)
 	const selector = 'tbody tr:has(a[href="/records?record=t1-r-unicode"])'
 	const kept = page.locator(selector).filter({ visible: true })
 	const original = await kept.elementHandle()
 	if (!original) throw new Error("Expected the retained budget Record")
-	await page.getByRole("button", { name: "Detach FairPrice Run", exact: true }).click()
+	await page.getByRole("checkbox", { name: "Select FairPrice Run", exact: true }).click()
+	await page.getByRole("button", { name: "Detach from budget", exact: true }).click()
 	await expect(
-		page.getByRole("button", { name: "Detach FairPrice Run", exact: true }),
+		page.getByRole("checkbox", { name: "Select FairPrice Run", exact: true }),
 	).toHaveCount(0)
 	expect(await original.evaluate(element => element.isConnected)).toBe(true)
 	await page.reload()
 	await expect(page.getByRole("link", { name: /^Open Kōpi/ })).toBeVisible()
 	await expect(
-		page.getByRole("button", { name: "Detach FairPrice Run", exact: true }),
+		page.getByRole("checkbox", { name: "Select FairPrice Run", exact: true }),
 	).toHaveCount(0)
+})
+
+test("Budget detail: selection supports Escape clear, bulk detach, and detaching from Record preview", async ({
+	page,
+	workspace,
+}) => {
+	void workspace
+	await page.goto("/budgets/t1-b-manual")
+	// Rows carry no right-hand detach buttons; detachment lives in selection and Record preview.
+	await expect(page.getByRole("button", { name: /^Detach/ })).toHaveCount(0)
+	const selectAll = page.getByRole("checkbox", {
+		name: "Select all attached records",
+		exact: true,
+	})
+	await selectAll.click()
+	await expect(page.getByText(/^2 selected · /)).toBeVisible()
+	await page.keyboard.press("Escape")
+	await expect(page.getByText(/^2 selected · /)).toHaveCount(0)
+
+	// Clicking a row still opens its read-only preview, which can detach that Record in place.
+	await page.getByRole("link", { name: "Open FairPrice Run", exact: true }).click()
+	const preview = page.getByRole("dialog", { name: "Record", exact: true })
+	await expect(preview).toBeVisible()
+	await preview.getByRole("button", { name: "Detach from budget", exact: true }).click()
+	await expect(preview).toHaveCount(0)
+	await expect(
+		page.getByRole("checkbox", { name: "Select FairPrice Run", exact: true }),
+	).toHaveCount(0)
+	await page.reload()
+	await expect(
+		page.getByRole("checkbox", { name: "Select FairPrice Run", exact: true }),
+	).toHaveCount(0)
+
+	// Select-all detaches every attached Record in one action.
+	await page.goto("/budgets/t1-b-auto")
+	await page.getByRole("checkbox", { name: "Select all attached records", exact: true }).click()
+	await expect(page.getByText(/^3 selected · /)).toBeVisible()
+	await page.getByRole("button", { name: "Detach from budget", exact: true }).click()
+	await expect(page.getByText("No records found.").filter({ visible: true })).toBeVisible()
+	await page.reload()
+	await expect(page.getByText("No records found.").filter({ visible: true })).toBeVisible()
 })
 
 test.describe("pinned 15 October 2026 date", () => {

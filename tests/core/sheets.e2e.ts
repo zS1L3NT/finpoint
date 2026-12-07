@@ -46,14 +46,15 @@ test("search sheets: filter, allocate, attach and reopen", async ({ page, worksp
 	await test.step("Record search sheet: handles query misses and hits, persists attachment, closes with Escape and reopens by click", async () => {
 		void workspace
 		await page.goto(`/budgets/${budget.id}`)
-		const trigger = page.getByRole("button", { name: "Attach Record", exact: true })
+		const trigger = page.getByRole("button", { name: "Attach Records", exact: true })
 		await trigger.click()
-		const sheet = page.getByRole("dialog", { name: "Attach record to budget", exact: true })
+		const sheet = page.getByRole("dialog", { name: "Attach Records to Budget", exact: true })
 		await expectVisibleBackdrop(page)
 		await sheet.getByRole("searchbox", { name: "Search records" }).fill("no-such-record-999")
 		await expect(sheet).toContainText("No matching Records.")
 		await sheet.getByRole("searchbox", { name: "Search records" }).fill(record.title)
-		await sheet.getByRole("button").filter({ hasText: record.title }).click()
+		await sheet.getByRole("checkbox").filter({ hasText: record.title }).click()
+		await sheet.getByRole("button", { name: "Attach 1 Record", exact: true }).click()
 		await expect(sheet).not.toBeVisible()
 		await page.reload()
 		await expect(page.getByRole("main")).toContainText(record.title)
@@ -148,9 +149,9 @@ test("Record search sheet: opens with backdrop and reopens after Escape", async 
 }) => {
 	void workspace
 	await page.goto(`/budgets/${IDS.budgets.manual}`)
-	const trigger = page.getByRole("button", { name: "Attach Record", exact: true })
+	const trigger = page.getByRole("button", { name: "Attach Records", exact: true })
 	await trigger.click()
-	const sheet = page.getByRole("dialog", { name: "Attach record to budget", exact: true })
+	const sheet = page.getByRole("dialog", { name: "Attach Records to Budget", exact: true })
 	await expect(sheet).toBeVisible()
 	await expectVisibleBackdrop(page)
 	await page.keyboard.press("Escape")
@@ -167,8 +168,8 @@ test("Record search sheet: lists a Budget's period until All dates widens it", a
 }) => {
 	void workspace
 	await page.goto(`/budgets/${IDS.budgets.manual}`)
-	await page.getByRole("button", { name: "Attach Record", exact: true }).click()
-	const sheet = page.getByRole("dialog", { name: "Attach record to budget", exact: true })
+	await page.getByRole("button", { name: "Attach Records", exact: true }).click()
+	const sheet = page.getByRole("dialog", { name: "Attach Records to Budget", exact: true })
 	await expect(sheet.getByText("Hawker Dinner")).toBeVisible()
 	// September's rent sits before October Buffer's period.
 	await sheet.getByLabel("Search records").fill("Monthly Rent")
@@ -183,6 +184,31 @@ test("Record search sheet: lists a Budget's period until All dates widens it", a
 	await expect(sheet).toContainText("No matching Records.")
 	await sheet.getByRole("button", { name: "Search Records from all dates", exact: true }).click()
 	await expect(sheet.getByText("Monthly Rent")).toBeVisible()
+})
+
+test("Record search sheet: multi-select keeps picks across searches and attaches in one batch", async ({
+	page,
+	workspace,
+}) => {
+	void workspace
+	await page.goto(`/budgets/${IDS.budgets.manual}`)
+	await page.getByRole("button", { name: "Attach Records", exact: true }).click()
+	const sheet = page.getByRole("dialog", { name: "Attach Records to Budget", exact: true })
+	await expect(sheet.getByRole("button", { name: "Attach Records", exact: true })).toBeDisabled()
+
+	await sheet.getByLabel("Search records").fill("Hawker")
+	await sheet.getByRole("checkbox", { name: /Hawker Dinner/ }).click()
+	await expect(sheet.getByText(/^1 selected · /)).toBeVisible()
+
+	await sheet.getByLabel("Search records").fill("StashAway")
+	await sheet.getByRole("checkbox", { name: /StashAway Deposit/ }).click()
+	await expect(sheet.getByText(/^2 selected · /)).toBeVisible()
+
+	await sheet.getByRole("button", { name: "Attach 2 Records", exact: true }).click()
+	await expect(sheet).not.toBeVisible()
+	await page.reload()
+	await expect(page.getByRole("main")).toContainText("Hawker Dinner")
+	await expect(page.getByRole("main")).toContainText("StashAway Deposit")
 })
 
 async function installReadHold(page: Page) {
@@ -401,9 +427,9 @@ test("Record search sheet: stays silent while held after closed time, then resol
 	await page.waitForTimeout(600)
 	await installReadHold(page)
 	await holdReads(page, "records")
-	await page.getByRole("button", { name: "Attach Record", exact: true }).click()
+	await page.getByRole("button", { name: "Attach Records", exact: true }).click()
 	const sheet = page.getByRole("dialog", {
-		name: "Attach record to budget",
+		name: "Attach Records to Budget",
 		exact: true,
 	})
 	await expectSilentSheet(page, sheet, /No matching Records\./)
@@ -415,7 +441,7 @@ test("Record search sheet: stays silent while held after closed time, then resol
 	await page.keyboard.press("Escape")
 	await expect(sheet).not.toBeVisible()
 	await holdReads(page, "records")
-	await page.getByRole("button", { name: "Attach Record", exact: true }).click()
+	await page.getByRole("button", { name: "Attach Records", exact: true }).click()
 	await expectSilentSheet(page, sheet, /No matching Records\./)
 	await page.waitForTimeout(400)
 	await expect(sheet.getByText(/No matching Records\./)).toHaveCount(0)
@@ -497,9 +523,9 @@ test("Record search sheet: keeps prior rows while a held query change resolves",
 	await page.goto(`/budgets/${IDS.budgets.manual}`)
 	await expect(page.getByText("October Buffer")).toBeVisible()
 	await installReadHold(page)
-	await page.getByRole("button", { name: "Attach Record", exact: true }).click()
+	await page.getByRole("button", { name: "Attach Records", exact: true }).click()
 	const sheet = page.getByRole("dialog", {
-		name: "Attach record to budget",
+		name: "Attach Records to Budget",
 		exact: true,
 	})
 	await expect(sheet).toBeVisible()

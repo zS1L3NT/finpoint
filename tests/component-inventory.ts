@@ -798,7 +798,7 @@ export const componentInventory: InventoryEntry[] = [
 	{
 		path: "src/components/selection-bar.tsx",
 		owner: "team3",
-		routes: ["/allocator"],
+		routes: ["/budgets/[id]", "/allocator"],
 		visibleExports: ["default"],
 		dormantExports: [],
 		helperExports: [],

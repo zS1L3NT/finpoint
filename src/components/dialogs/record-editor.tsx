@@ -82,6 +82,7 @@ export default function RecordEditorDialog({
 	trigger,
 	container,
 	initialMode = "view",
+	previewAction,
 }: {
 	record: Record
 	statements: RecordStatement[]
@@ -92,6 +93,8 @@ export default function RecordEditorDialog({
 	/** Where the dialog mounts: the sheet it was opened from, when there is one. */
 	container?: HTMLElement | null
 	initialMode?: "view" | "edit"
+	/** Extra footer action in preview mode, such as detaching the Record from the open Budget. */
+	previewAction?: React.ReactNode
 }) {
 	const { open, setIsOpen, onOpenChangeComplete } = useDialogCloseAnimation(isOpen, onOpenChange)
 	const [mode, setMode] = useState(initialMode)
@@ -141,6 +144,7 @@ export default function RecordEditorDialog({
 							focusEdit={hasEdited}
 							onEdit={edit}
 							onOpenStatement={setOpenStatement}
+							previewAction={previewAction}
 						/>
 					) : (
 						<RecordEditForm
@@ -804,6 +808,7 @@ function RecordPreview({
 	focusEdit,
 	onEdit,
 	onOpenStatement,
+	previewAction,
 }: {
 	record: Record & { statements: RecordStatement[] }
 	categories: CategoryWithChildren[]
@@ -812,6 +817,7 @@ function RecordPreview({
 	focusEdit: boolean
 	onEdit: () => void
 	onOpenStatement?: (statement: RecordStatement) => void
+	previewAction?: React.ReactNode
 }) {
 	useEffect(() => {
 		if (focusEdit) editButton.current?.focus()
@@ -975,6 +981,7 @@ function RecordPreview({
 
 			{/* The corner X and Escape close. */}
 			<DialogFooter>
+				{previewAction}
 				<Button ref={editButton} type="button" onClick={onEdit}>
 					<IconifyIcon icon="lucide:pencil" data-icon="inline-start" />
 					Edit

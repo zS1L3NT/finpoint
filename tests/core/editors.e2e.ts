@@ -2283,13 +2283,16 @@ test("Budget detail: a repeated Detach click writes once", async ({ page, worksp
 	void workspace
 	await spyOnWrites(page, "budget_records")
 	await page.goto("/budgets/t1-b-manual")
-	const detach = page.getByRole("button", { name: /^Detach / }).first()
+	await page.getByRole("checkbox", { name: "Select FairPrice Run", exact: true }).click()
+	const detach = page.getByRole("button", { name: "Detach from budget", exact: true })
 	await expect(detach).toBeVisible()
 	await startCounting(page)
 	await detach.evaluate(button => {
 		for (let i = 0; i < 3; i++) button.dispatchEvent(new MouseEvent("click", { bubbles: true }))
 	})
-	await expect(page.getByRole("button", { name: /^Detach / })).toHaveCount(1)
+	await expect(
+		page.getByRole("checkbox", { name: "Select FairPrice Run", exact: true }),
+	).toHaveCount(0)
 	expect(await writeAttempts(page)).toBe(1)
 })
 

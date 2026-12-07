@@ -51,16 +51,17 @@ test("search sheets: every sheet animates in and out on dismissal and completion
 	void workspace
 	await test.step("Record search sheet: attach and Escape preserve the exit", async () => {
 		await page.goto(`/budgets/${budget.id}`)
-		const trigger = page.getByRole("button", { name: "Attach Record", exact: true })
+		const trigger = page.getByRole("button", { name: "Attach Records", exact: true })
 		await expectModalEntrance(page, '[data-slot="sheet-content"]', () => trigger.click())
 		await expectModalExit(page, '[data-slot="sheet-content"]', () =>
 			page.keyboard.press("Escape"),
 		)
 		await expectModalEntrance(page, '[data-slot="sheet-content"]', () => trigger.click())
-		const sheet = page.getByRole("dialog", { name: "Attach record to budget", exact: true })
+		const sheet = page.getByRole("dialog", { name: "Attach Records to Budget", exact: true })
 		await sheet.getByRole("searchbox", { name: "Search records" }).fill(record.title)
+		await sheet.getByRole("checkbox").filter({ hasText: record.title }).click()
 		await expectModalExit(page, '[data-slot="sheet-content"]', () =>
-			sheet.getByRole("button").filter({ hasText: record.title }).click(),
+			sheet.getByRole("button", { name: "Attach 1 Record", exact: true }).click(),
 		)
 	})
 	await test.step("Statement search sheet: Done and Escape preserve the exit", async () => {

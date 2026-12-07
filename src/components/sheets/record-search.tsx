@@ -2,7 +2,7 @@ import { useLiveQuery } from "dexie-react-hooks"
 import { useDeferredValue, useEffect, useState } from "react"
 import Icon, { UiIcon as IconifyIcon } from "@/components/icon"
 import { filterControlClass } from "@/components/table/filter-bar"
-import { RecordDetails } from "@/components/table/record-columns"
+import { PendingBadge, RecordDetails } from "@/components/table/record-columns"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -14,6 +14,7 @@ import {
 	SheetTitle,
 	SheetTrigger,
 } from "@/components/ui/sheet"
+import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { classForCurrency, cn, formatCurrency, parseDatetime, pluralize, round2 } from "@/lib/utils"
 import { listRecords, type RecordFilters } from "@/logic/records"
 import type { Record } from "@/types"
@@ -36,6 +37,7 @@ const WIDEN = {
 
 export default function RecordSearchSheet({
 	title,
+	description,
 	placeholder,
 	filters,
 	target,
@@ -43,9 +45,11 @@ export default function RecordSearchSheet({
 	isOpen,
 	setIsOpen,
 	handler,
+	onSelectMany,
 	trigger,
 }: {
 	title: string
+	description?: string
 	placeholder?: string
 	filters?: RecordFilters
 	/** Amount being attached; Records whose remaining amount equals it are surfaced first. */
@@ -54,16 +58,22 @@ export default function RecordSearchSheet({
 	widen?: "older" | "all"
 	isOpen: boolean
 	setIsOpen: (isOpen: boolean) => void
-	handler: (record: Record) => Promise<void>
+	/** Single-pick callback (clicks act immediately). */
+	handler?: (record: Record) => Promise<void>
+	/** Multi-pick callback (rows toggle selection; footer confirms in one batch). */
+	onSelectMany?: (records: Record[]) => Promise<void>
 	trigger?: React.ReactNode
 }) {
+	const multiple = !!onSelectMany
 	const [query, setQuery] = useState("")
 	// Typing stays responsive; the list catches up at lower priority.
 	const deferredQuery = useDeferredValue(query)
 	const [widened, setWidened] = useState(false)
 	const [limit, setLimit] = useState(PAGE)
 	const [attachingId, setAttachingId] = useState<string | null>(null)
+	const [selected, setSelected] = useState<Record[]>([])
 	const [epoch, setEpoch] = useState(0)
+	const submitLock = useSubmitLock(isOpen)
 	useEffect(() => {
 		if (!isOpen) {
 			setEpoch(value => value + 1)
@@ -71,6 +81,7 @@ export default function RecordSearchSheet({
 			setWidened(false)
 			setLimit(PAGE)
 			setAttachingId(null)
+			setSelected([])
 		}
 	}, [isOpen])
 	const excludeBudgetId = filters?.exclude_budget_id ?? null
@@ -109,6 +120,26 @@ export default function RecordSearchSheet({
 				: [...records.filter(isMatch), ...records.filter(record => !isMatch(record))]
 	const visible = sorted?.slice(0, limit) ?? []
 	const matches = sorted?.filter(isMatch).length ?? 0
+	const selectedIds = new Set(selected.map(record => record.id))
+	const selectedAmount = round2(selected.reduce((sum, record) => sum + record.amount, 0))
+
+	const toggleRecord = (record: Record) =>
+		setSelected(prev =>
+			prev.some(item => item.id === record.id)
+				? prev.filter(item => item.id !== record.id)
+				: [...prev, record],
+		)
+
+	const confirmSelection = () =>
+		submitLock.run(async () => {
+			if (!onSelectMany || !selected.length) return false
+			try {
+				await onSelectMany(selected)
+				return true
+			} catch {
+				return false
+			}
+		})
 
 	return (
 		<Sheet open={isOpen} onOpenChange={setIsOpen}>
@@ -117,7 +148,9 @@ export default function RecordSearchSheet({
 				<SheetHeader className="gap-1 border-b p-4 pr-12 md:px-6">
 					<SheetTitle className="text-base">{title}</SheetTitle>
 					<SheetDescription>
-						{target !== undefined ? (
+						{description ? (
+							description
+						) : target !== undefined ? (
 							<>
 								Allocating{" "}
 								<span className="font-medium text-foreground tabular-nums">
@@ -190,10 +223,20 @@ export default function RecordSearchSheet({
 									<RecordOption
 										record={record}
 										remaining={remainingOf(record)}
+										showAllocation={target !== undefined}
 										match={isMatch(record)}
+										selectable={multiple}
+										checked={selectedIds.has(record.id)}
 										busy={attachingId === record.id}
-										disabled={attachingId !== null}
+										disabled={
+											multiple ? submitLock.locked : attachingId !== null
+										}
 										onSelect={async () => {
+											if (multiple) {
+												toggleRecord(record)
+												return
+											}
+											if (!handler) return
 											setAttachingId(record.id)
 											try {
 												await handler(record)
@@ -218,6 +261,44 @@ export default function RecordSearchSheet({
 						</ul>
 					)}
 				</div>
+
+				{multiple ? (
+					<div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 text-sm md:px-6">
+						<span className="min-w-0 tabular-nums" aria-live="polite">
+							{selected.length ? (
+								<span className="font-medium text-foreground">
+									{selected.length} selected · {formatCurrency(selectedAmount)}
+								</span>
+							) : (
+								<span className="text-muted-foreground">
+									Select Records to attach
+								</span>
+							)}
+						</span>
+						<div className="flex items-center gap-2">
+							{selected.length ? (
+								<Button
+									type="button"
+									variant="ghost"
+									size="sm"
+									disabled={submitLock.locked}
+									onClick={() => setSelected([])}
+								>
+									Clear
+								</Button>
+							) : null}
+							<Button
+								type="button"
+								disabled={!selected.length || submitLock.locked}
+								onClick={() => void confirmSelection()}
+							>
+								{selected.length
+									? `Attach ${pluralize(selected.length, "Record")}`
+									: "Attach Records"}
+							</Button>
+						</div>
+					</div>
+				) : null}
 			</SheetContent>
 		</Sheet>
 	)
@@ -226,14 +307,20 @@ export default function RecordSearchSheet({
 function RecordOption({
 	record,
 	remaining,
+	showAllocation,
 	match,
+	selectable,
+	checked,
 	busy,
 	disabled,
 	onSelect,
 }: {
 	record: Record
 	remaining: number
+	showAllocation: boolean
 	match: boolean
+	selectable: boolean
+	checked: boolean
 	busy: boolean
 	disabled: boolean
 	onSelect: () => void
@@ -244,23 +331,46 @@ function RecordOption({
 	return (
 		<button
 			type="button"
+			role={selectable ? "checkbox" : undefined}
+			aria-checked={selectable ? checked : undefined}
 			disabled={disabled}
 			onClick={onSelect}
 			className={cn(
-				"group grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors duration-150 ease-out hover:bg-muted active:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none disabled:cursor-default",
+				"group grid w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors duration-150 ease-out hover:bg-muted active:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none disabled:cursor-default",
+				selectable
+					? "grid-cols-[auto_auto_minmax(0,1fr)_auto]"
+					: "grid-cols-[auto_minmax(0,1fr)_auto]",
+				checked && "bg-muted/70",
 				match && "bg-emerald-500/5 ring-1 ring-emerald-500/30 ring-inset",
 				disabled && !busy && "opacity-60",
 			)}
 		>
+			{selectable ? (
+				<span
+					aria-hidden="true"
+					className={cn(
+						"flex size-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors duration-150 ease-out",
+						checked
+							? "border-primary bg-primary text-primary-foreground"
+							: "border-input dark:bg-input/30",
+					)}
+				>
+					{checked ? <IconifyIcon icon="lucide:check" className="size-3" /> : null}
+				</span>
+			) : null}
 			<Icon icon={record.category.icon} color={record.category.color} size={16} />
 			<span className="min-w-0">
 				<span className="flex items-center gap-1.5">
 					<span className="truncate text-sm font-medium">{record.title}</span>
-					{match ? (
-						<Badge className="shrink-0 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
-							Exact match
-						</Badge>
-					) : null}
+					{showAllocation ? (
+						match ? (
+							<Badge className="shrink-0 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+								Exact match
+							</Badge>
+						) : null
+					) : (
+						<PendingBadge record={record} />
+					)}
 				</span>
 				<RecordDetails
 					record={record}
@@ -272,12 +382,14 @@ function RecordOption({
 						.join(" · ")}
 					className="text-xs"
 				/>
-				<span className="mt-1.5 block h-1 w-full overflow-hidden rounded-full bg-muted group-hover:bg-background">
-					<span
-						className="block h-full rounded-full bg-foreground/50"
-						style={{ width: `${progress * 100}%` }}
-					/>
-				</span>
+				{showAllocation ? (
+					<span className="mt-1.5 block h-1 w-full overflow-hidden rounded-full bg-muted group-hover:bg-background">
+						<span
+							className="block h-full rounded-full bg-foreground/50"
+							style={{ width: `${progress * 100}%` }}
+						/>
+					</span>
+				) : null}
 			</span>
 			<span className="grid justify-items-end gap-0.5">
 				<span
@@ -288,17 +400,22 @@ function RecordOption({
 				>
 					{formatCurrency(record.amount)}
 				</span>
-				<span className="text-[0.6875rem] text-muted-foreground tabular-nums">
-					{busy ? (
-						<IconifyIcon icon="lucide:loader-circle" className="size-3 animate-spin" />
-					) : remaining !== 0 ? (
-						`${formatCurrency(Math.abs(remaining))} left`
-					) : record.pending_statement_count ? (
-						"Awaiting bank statement"
-					) : (
-						"Fully allocated"
-					)}
-				</span>
+				{showAllocation ? (
+					<span className="text-[0.6875rem] text-muted-foreground tabular-nums">
+						{busy ? (
+							<IconifyIcon
+								icon="lucide:loader-circle"
+								className="size-3 animate-spin"
+							/>
+						) : remaining !== 0 ? (
+							`${formatCurrency(Math.abs(remaining))} left`
+						) : record.pending_statement_count ? (
+							"Awaiting bank statement"
+						) : (
+							"Fully allocated"
+						)}
+					</span>
+				) : null}
 			</span>
 		</button>
 	)

@@ -6,9 +6,15 @@ import { beforeEach, expect, test } from "bun:test"
 const { db } = await import("../../src/data/db")
 const { createCategory } = await import("../../src/logic/categories")
 const { createRecord } = await import("../../src/logic/records")
-const { attachBudgetRecord, createBudget, getBudget, listBudgets, updateBudget } = await import(
-	"../../src/logic/budgets"
-)
+const {
+	attachBudgetRecord,
+	attachBudgetRecords,
+	createBudget,
+	detachBudgetRecords,
+	getBudget,
+	listBudgets,
+	updateBudget,
+} = await import("../../src/logic/budgets")
 
 beforeEach(async () => {
 	for (const table of db.tables) await table.clear()
@@ -71,4 +77,32 @@ test("a negative Budget amount is rejected on create and update", async () => {
 		errors: { amount: ["Amount must be zero or more."] },
 	})
 	expect((await db.budgets.get(budget.id))?.amount).toBe(2000)
+})
+
+test("batch attach and detach manage multiple Records atomically", async () => {
+	const { food, add } = await seed()
+	const manual = await createBudget({
+		name: "Trip",
+		amount: 500,
+		start_date: "2026-10-01",
+		end_date: "2026-10-31",
+		automatic: false,
+	})
+	const first = await add("Flight", -120, food.id)
+	const second = await add("Hotel", -200, food.id)
+
+	await expect(attachBudgetRecords(manual.id, [first, "missing"])).rejects.toThrow(
+		"Record not found.",
+	)
+	expect((await getBudget(manual.id)).records).toHaveLength(0)
+
+	await attachBudgetRecords(manual.id, [first, second, first])
+	expect((await getBudget(manual.id)).records.map(r => r.id).sort()).toEqual(
+		[first, second].sort(),
+	)
+	expect((await getBudget(manual.id)).used_amount).toBe(320)
+
+	await detachBudgetRecords(manual.id, [first, second, first])
+	expect((await getBudget(manual.id)).records).toHaveLength(0)
+	expect((await getBudget(manual.id)).used_amount).toBe(0)
 })
