@@ -1306,17 +1306,17 @@ test("Statement preview: a row opens it with its Records, and a Pending one edit
 	await edit.click()
 	const editor = page.getByRole("dialog", { name: "Edit Pending Statement", exact: true })
 	await expectLevels(page, 1)
-	// Its Records stay beside the form, read-only, and Delete waits until none are left.
+	// Its Records stay beside the form, read-only, and Delete says it removes them too.
 	await expect(editor).toContainText("Pasar Malam")
 	await expect(editor.getByRole("button", { name: "Open Pasar Malam", exact: true })).toHaveCount(
 		0,
 	)
 	await expect(
 		editor.getByRole("button", { name: "Delete", exact: true }).filter({ visible: true }),
-	).toBeDisabled()
+	).toBeEnabled()
 	await expect(
 		editor
-			.getByText("Remove this Statement from its Records before deleting.", { exact: true })
+			.getByText("Deleting also removes it from its Records.", { exact: true })
 			.filter({ visible: true }),
 	).toBeVisible()
 	// Cancel drops the change and returns to the preview.

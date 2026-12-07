@@ -283,7 +283,7 @@ function ComboboxChipsInput({
   return (
     <ComboboxPrimitive.Input
       data-slot="combobox-chip-input"
-      className={cn("min-w-16 flex-1 text-sm outline-none md:text-xs/relaxed", className)}
+      className={cn("min-w-16 flex-1 text-sm outline-none placeholder:text-muted-foreground md:text-xs/relaxed", className)}
       onKeyDown={event => {
         onKeyDown?.(event)
         // Same as ComboboxInput: with the popup closed, let Escape close a surrounding dialog.

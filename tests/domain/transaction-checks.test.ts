@@ -132,8 +132,8 @@ test("deleting a pending Statement while a Record allocates it leaves no orphan"
 	const setup = () => statement("p", -100, 1)
 	await raceGap(setup, create, () => deletePendingStatement("p"), check)
 	await raceGap(setup, () => deletePendingStatement("p"), create, check)
-	// Both outcomes happen across the orderings, so the loops are not passing on an empty run.
-	expect(allocated).toBeGreaterThan(0)
+	// Deleting always wins: it takes any Allocation with it, and a later Record cannot allocate it.
+	expect(allocated).toBe(0)
 	expect(deleted).toBeGreaterThan(0)
 })
 

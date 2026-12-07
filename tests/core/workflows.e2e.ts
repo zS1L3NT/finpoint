@@ -137,65 +137,76 @@ async function ensureAllocatorDatetime(dialog: ReturnType<Page["getByRole"]>) {
 	await expect(time).not.toHaveValue("")
 }
 
-test("allocator: a row click previews its Statement until Select shows the checkboxes, and Done clears them", async ({
+test("allocator: checkboxes pick Statements, a row click always previews, and page, day, Shift and Escape shortcuts work", async ({
 	page,
 	workspace,
 }) => {
 	expect(workspace).toBe("populated")
-	const id = IDS.statements.unallocated[0]
-	const row = statementRow(page, id)
-	const box = page.getByRole("checkbox", { name: `Select statement ${id}`, exact: true })
-	const select = page.getByRole("button", { name: "Select", exact: true })
+	const [first, , third, fourth] = IDS.statements.unallocated
+	const box = (id: string) =>
+		page.getByRole("checkbox", { name: `Select statement ${id}`, exact: true })
 	const preview = page.getByRole("dialog", { name: "Statement", exact: true })
+	const pageBox = page
+		.getByRole("checkbox", { name: "Select all statements on this page", exact: true })
+		.filter({ visible: true })
 
 	await page.goto("/allocator")
-	await expect(row).toBeVisible()
-	await expect(page.getByRole("checkbox")).toHaveCount(0)
-	await expect(select).toHaveAttribute("aria-pressed", "false")
-	const titleText = (await page
-		.locator(`main a[href="/statements?statement=${id}"]`)
-		.filter({ visible: true })
-		.textContent()) as string
-	// Off the title, the row itself opens the preview.
-	await row.click({ position: { x: 4, y: 4 } })
+	// Every row has its checkbox from the start: there is no mode to turn on.
+	await expect(box(first)).toBeVisible()
+	await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveCount(0)
+	await expect(pageBox).not.toBeChecked()
+
+	await box(third).click()
+	await expect(box(third)).toBeChecked()
+	await expect(preview).toHaveCount(0)
+	await expectAllocatorSelection(page, /^1 selected · /, /^1 selected. Showing /)
+	await expect(pageBox).toHaveAttribute("data-state", "indeterminate")
+
+	// With a Statement picked, the row and its title still open the preview and keep the pick.
+	await statementRow(page, first).click({ position: { x: 120, y: 8 } })
 	await expect(preview).toBeVisible()
 	await page.keyboard.press("Escape")
 	await expect(preview).toHaveCount(0)
-	const title = row.getByText(titleText, { exact: true }).filter({ visible: true })
-	const titleX = async () => (await title.boundingBox())?.x
+	await expect(box(third)).toBeChecked()
+	await expect(box(first)).not.toBeChecked()
+	await expect(
+		page.locator(`main a[href="/statements?statement=${first}"]`).filter({ visible: true }),
+	).toHaveCount(1)
 
-	// Select heads the checkbox column, whose slot is always kept: turning it on moves nothing.
-	const before = await titleX()
-	await select.click()
-	await expect(page).toHaveURL(/[?&]select=1/)
-	const done = page.getByRole("button", { name: "Done", exact: true })
-	await expect(done).toHaveAttribute("aria-pressed", "true")
-	await expect(box).toBeVisible()
-	expect(await titleX()).toBe(before)
-	await row.click({ position: { x: 4, y: 4 } })
-	await expect(box).toBeChecked()
-	await expect(preview).toHaveCount(0)
-	// In Select, the title is no link: clicking it ticks the row like anywhere else on it.
-	// Centred, so the selection bar along the bottom never covers it.
-	const clickTitle = async () => {
-		await title.evaluate(el => el.scrollIntoView({ block: "center" }))
-		await title.click()
-	}
-	await expect(page.locator(`main a[href="/statements?statement=${id}"]`)).toHaveCount(0)
-	await clickTitle()
-	await expect(box).not.toBeChecked()
-	await expect(preview).toHaveCount(0)
-	await clickTitle()
-	await expect(box).toBeChecked()
-	await expectAllocatorSelection(page, /^1 selected · /, /^1 selected\. Showing /)
+	// Shift+click picks every row between the last checkbox clicked and this one.
+	await box(fourth).click({ modifiers: ["Shift"] })
+	const order = await page
+		.getByRole("checkbox", { name: /^Select statement / })
+		.filter({ visible: true })
+		.evaluateAll(boxes => boxes.map(b => b.getAttribute("aria-label")))
+	const from = order.indexOf(`Select statement ${third}`)
+	const to = order.indexOf(`Select statement ${fourth}`)
+	for (const label of order.slice(Math.min(from, to), Math.max(from, to) + 1))
+		await expect(
+			page.getByRole("checkbox", { name: label as string, exact: true }),
+		).toBeChecked()
 
-	await done.click()
-	await expect(page).not.toHaveURL(/select=1/)
-	await expect(page.getByRole("checkbox")).toHaveCount(0)
+	// Escape clears the selection once nothing else is open.
+	await page.keyboard.press("Escape")
 	await expect(page.getByRole("complementary").getByText(/selected · /)).toHaveCount(0)
-	// Back in Select, nothing is still ticked.
-	await select.click()
-	await expect(box).not.toBeChecked()
+	await expect(box(third)).not.toBeChecked()
+
+	// The page checkbox picks every row on the page, and a day checkbox picks its day.
+	await pageBox.click()
+	await expect(pageBox).toBeChecked()
+	for (const label of order)
+		await expect(
+			page.getByRole("checkbox", { name: label as string, exact: true }),
+		).toBeChecked()
+	await pageBox.click()
+	await expect(page.getByRole("complementary").getByText(/selected · /)).toHaveCount(0)
+	const day = page
+		.getByRole("checkbox", { name: /^Select all statements on (?!this page)/ })
+		.filter({ visible: true })
+		.first()
+	await day.click()
+	await expect(day).toBeChecked()
+	await expect(page.getByRole("complementary").getByText(/^d+ selected · /)).toBeVisible()
 })
 
 test("allocator: exact Statements allocate to a new Record and persist across reload", async ({

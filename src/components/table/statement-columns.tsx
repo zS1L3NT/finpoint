@@ -15,8 +15,6 @@ type StatementTableOptions = {
 	showAccount?: boolean
 	/** Opens the Statement. Pass the same handler as the table's `onRowClick`, so the whole row opens it. */
 	onOpen?: (statement: Statement) => void
-	/** Row clicks select, the title included, so the title is plain text that opens nothing. */
-	selectable?: boolean
 	/** Rows sit under day headers, so only the time is shown. */
 	grouped?: boolean
 }
@@ -85,24 +83,15 @@ function StatementAmount({
 }
 
 /**
- * The Statement's description. With `onOpen` it opens the Statement in place. In selectable
- * tables a click anywhere on the row, the title included, selects it, so the title is plain text.
+ * The Statement's description. With `onOpen` it opens the Statement in place.
  */
 function StatementTitle({
 	statement,
 	onOpen,
-	selectable,
 }: {
 	statement: Statement
 	onOpen?: (statement: Statement) => void
-	selectable?: boolean
 }) {
-	if (selectable)
-		return (
-			<span className="min-w-0 truncate font-medium">
-				{statement.description || "No description"}
-			</span>
-		)
 	// A real link, so a modified click still opens the Statement over its list in a new tab.
 	return (
 		<Link
@@ -125,7 +114,6 @@ export function useStatementColumns<TStatement extends StatementRow>({
 	amount = "amount",
 	showAccount = true,
 	onOpen,
-	selectable,
 	grouped = false,
 }: StatementTableOptions): ColumnDef<TStatement>[] {
 	return useMemo(
@@ -137,11 +125,7 @@ export function useStatementColumns<TStatement extends StatementRow>({
 				cell: ({ row }) => (
 					<div className="min-w-0">
 						<p className="flex items-center gap-1.5">
-							<StatementTitle
-								statement={row.original}
-								onOpen={onOpen}
-								selectable={selectable}
-							/>
+							<StatementTitle statement={row.original} onOpen={onOpen} />
 							<StatementBadges
 								statement={row.original}
 								showUnallocated={amount !== "allocable"}
@@ -173,7 +157,7 @@ export function useStatementColumns<TStatement extends StatementRow>({
 				),
 			},
 		],
-		[amount, showAccount, onOpen, selectable, grouped],
+		[amount, showAccount, onOpen, grouped],
 	)
 }
 
@@ -181,7 +165,6 @@ export function useStatementMobileRow<TStatement extends StatementRow>({
 	amount = "amount",
 	showAccount = true,
 	onOpen,
-	selectable,
 	leading,
 	grouped = false,
 }: StatementTableOptions & {
@@ -198,11 +181,7 @@ export function useStatementMobileRow<TStatement extends StatementRow>({
 						{leading?.(statement)}
 						<div className="min-w-0 flex-1">
 							<p className="flex">
-								<StatementTitle
-									statement={statement}
-									onOpen={onOpen}
-									selectable={selectable}
-								/>
+								<StatementTitle statement={statement} onOpen={onOpen} />
 							</p>
 							{/* Badges share the second line so the title keeps the full width. */}
 							<p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
@@ -223,6 +202,6 @@ export function useStatementMobileRow<TStatement extends StatementRow>({
 				</>
 			)
 		},
-		[amount, showAccount, onOpen, selectable, leading, grouped],
+		[amount, showAccount, onOpen, leading, grouped],
 	)
 }

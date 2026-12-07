@@ -182,7 +182,7 @@ export function PendingStatementForm({
 					type="button"
 					variant="destructive"
 					className="max-sm:h-10 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-70 dark:disabled:bg-muted"
-					disabled={locked || !statement.is_unallocated}
+					disabled={locked}
 					onClick={() => void handleDelete()}
 				>
 					<IconifyIcon icon="lucide:trash-2" data-icon="inline-start" />
@@ -190,7 +190,7 @@ export function PendingStatementForm({
 				</Button>
 				{statement.is_unallocated ? null : (
 					<p className="text-xs text-muted-foreground">
-						Remove this Statement from its Records before deleting.
+						Deleting also removes it from its Records.
 					</p>
 				)}
 			</div>

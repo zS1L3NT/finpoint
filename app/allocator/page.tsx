@@ -3,7 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks"
 import { DateTime } from "luxon"
 import { useSearchParams } from "next/navigation"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import RecordCreatorDialog from "@/components/dialogs/record-creator"
 import RecordEditorDialog from "@/components/dialogs/record-editor"
 import StatementDialog from "@/components/dialogs/statement"
@@ -23,7 +23,7 @@ import {
 	filterControlClass,
 } from "@/components/table/filter-bar"
 import PaginatedDataTable from "@/components/table/paginated-data-table"
-import { byDay } from "@/components/table/row-groups"
+import { byDay, dayLabel } from "@/components/table/row-groups"
 import { useStatementColumns, useStatementMobileRow } from "@/components/table/statement-columns"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -50,8 +50,6 @@ export default function AllocatorPage() {
 	const endDate = searchParams.get("end_date")
 	const minAmount = searchParams.get("min_amount")
 	const maxAmount = searchParams.get("max_amount")
-	// Rows preview their Statement until Select shows the checkboxes; then a row click ticks it.
-	const selecting = searchParams.get("select") === "1"
 
 	const { query, page, pageSize, handleQueryChange, handlePageSizeChange, setParams } =
 		usePaginatedTableState()
@@ -75,8 +73,9 @@ export default function AllocatorPage() {
 		[statements, page, pageSize],
 	)
 
+	// Checkboxes pick Statements and a row click always previews one, so checking a Statement
+	// never costs the ones already picked.
 	const [selectedIds, setSelectedIds] = useState<string[]>([])
-	if (!selecting && selectedIds.length) setSelectedIds([])
 	const selectedKey = selectedIds.join(",")
 	// The result carries the key it was read for, so a result for an older selection is never
 	// mistaken for the current one while the query resubscribes.
@@ -143,61 +142,114 @@ export default function AllocatorPage() {
 	const statementColumns = useStatementColumns<Statement>({
 		amount: "allocable",
 		onOpen: setOpenStatement,
-		selectable: selecting,
 		grouped: true,
 	})
-	const toggleStatement = (statement: Statement) =>
+	// Shift+click ticks or unticks every row between the last checkbox clicked and this one.
+	const anchorId = useRef<string | null>(null)
+	const toggleStatement = (statement: Statement, range: boolean) => {
+		const pick = !selectedIds.includes(statement.id)
+		const order = paginated.data.map(row => row.id)
+		const from = anchorId.current ? order.indexOf(anchorId.current) : -1
+		const to = order.indexOf(statement.id)
+		const ids =
+			range && from >= 0 && to >= 0
+				? order.slice(Math.min(from, to), Math.max(from, to) + 1)
+				: [statement.id]
+		anchorId.current = statement.id
+		setIds(ids, pick)
+	}
+	const setIds = (ids: string[], pick: boolean) =>
 		setSelectedIds(prev =>
-			prev.includes(statement.id)
-				? prev.filter(id => id !== statement.id)
-				: [...prev, statement.id],
+			pick
+				? [...prev, ...ids.filter(id => !prev.includes(id))]
+				: prev.filter(id => !ids.includes(id)),
 		)
+	const groupState = (ids: string[]) => {
+		const picked = ids.filter(id => selectedIds.includes(id)).length
+		return picked === 0 ? false : picked === ids.length ? true : ("indeterminate" as const)
+	}
+	const pageIds = paginated.data.map(row => row.id)
+	const pageState = groupState(pageIds)
+	const clearSelection = () => {
+		setSelectedIds([])
+		// The bar holding Clear goes away, so focus lands on the visible Select page checkbox.
+		const box = [...document.querySelectorAll<HTMLElement>("[data-select-page]")].find(
+			element => element.offsetParent,
+		)
+		box?.focus()
+	}
+	// Escape clears the selection unless it is closing something else first.
+	const hasSelection = selectedIds.length > 0
+	useEffect(() => {
+		if (!hasSelection) return
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== "Escape" || event.defaultPrevented) return
+			if (event.target instanceof Element && event.target.closest("input, textarea, select"))
+				return
+			if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="listbox"]'))
+				return
+			setSelectedIds([])
+		}
+		window.addEventListener("keydown", onKeyDown)
+		return () => window.removeEventListener("keydown", onKeyDown)
+	}, [hasSelection])
+	const rowCheckbox = (statement: Statement) => (
+		<Checkbox
+			checked={selectedIds.includes(statement.id)}
+			// The checkbox handles its own click, so Shift is known and the row never opens.
+			onClick={event => {
+				event.preventDefault()
+				toggleStatement(statement, event.shiftKey)
+			}}
+			aria-label={`Select statement ${statement.id}`}
+			// A 44px target, kept clear of the row that opens the preview.
+			className="after:-inset-3.5"
+		/>
+	)
+	const pageCheckbox = (
+		<Checkbox
+			data-select-page
+			checked={pageState}
+			disabled={!pageIds.length}
+			onCheckedChange={() => setIds(pageIds, pageState !== true)}
+			aria-label="Select all statements on this page"
+			className="after:-inset-3.5"
+		/>
+	)
 	const statementMobileRow = useStatementMobileRow<Statement>({
 		amount: "allocable",
 		onOpen: setOpenStatement,
-		selectable: selecting,
 		grouped: true,
-		// The checkbox slot is kept while not selecting, so turning Select on moves nothing.
 		leading: statement => (
-			<span className="flex w-6 shrink-0 justify-center">
-				{selecting ? (
-					<Checkbox
-						checked={selectedIds.includes(statement.id)}
-						onCheckedChange={() => toggleStatement(statement)}
-						aria-label={`Select statement ${statement.id}`}
-					/>
-				) : null}
-			</span>
+			<span className="flex w-6 shrink-0 justify-center">{rowCheckbox(statement)}</span>
 		),
 	})
-	// Select heads the checkbox column, so it sits where the checkboxes appear.
-	const selectToggle = (
-		<Button
-			variant="ghost"
-			size="icon-sm"
-			aria-label={selecting ? "Done" : "Select"}
-			title={selecting ? "Done selecting" : "Select statements"}
-			aria-pressed={selecting}
-			onClick={() => setParams({ select: selecting ? null : "1" }, { replace: true })}
-		>
-			<IconifyIcon icon={selecting ? "lucide:x" : "lucide:list-checks"} />
-		</Button>
-	)
 	const selectColumn = {
 		id: "select",
-		// No side padding on the header or the cells, so the toggle centres over the checkboxes.
+		// No side padding on the header or the cells, so every checkbox shares one centred rail.
 		meta: { width: `${TABLE_WIDTH_CLASSNAMES.CHECKBOX} px-0` },
-		header: () => <div className="flex justify-center">{selectToggle}</div>,
-		cell: ({ row }: { row: { original: Statement } }) =>
-			selecting ? (
-				<div className="flex items-center justify-center">
-					<Checkbox
-						checked={selectedIds.includes(row.original.id)}
-						onCheckedChange={() => toggleStatement(row.original)}
-						aria-label={`Select statement ${row.original.id}`}
-					/>
-				</div>
-			) : null,
+		header: () => <div className="flex justify-center">{pageCheckbox}</div>,
+		cell: ({ row }: { row: { original: Statement } }) => (
+			<div className="flex items-center justify-center">{rowCheckbox(row.original)}</div>
+		),
+	}
+	const dayGroups = byDay<Statement>(
+		"Statement",
+		statement => statement.allocable_amount,
+		"Left to allocate on this page",
+	)
+	dayGroups.leading = (key, rows) => {
+		const ids = rows.map(row => row.id)
+		const state = groupState(ids)
+		return (
+			<span className="flex w-6 shrink-0 justify-center">
+				<Checkbox
+					checked={state}
+					onCheckedChange={() => setIds(ids, state !== true)}
+					aria-label={`Select all statements on ${dayLabel(key)}`}
+				/>
+			</span>
+		)
 	}
 
 	return (
@@ -285,22 +337,18 @@ export default function AllocatorPage() {
 						className: "gap-2",
 					}}
 					footer={{
-						summary: `${selecting ? `${selectedStatements.length} selected. ` : ""}Showing ${paginated.data.length} of ${pluralize(paginated.total, "statement")}.`,
+						summary: `${selectedStatements.length ? `${selectedStatements.length} selected. ` : ""}Showing ${paginated.data.length} of ${pluralize(paginated.total, "statement")}.`,
 					}}
 					selectedIds={selectedIds}
 					mobileRow={statementMobileRow}
 					listHeader={
 						<>
-							<span className="flex w-6 shrink-0 justify-center">{selectToggle}</span>
+							<span className="flex w-6 shrink-0 justify-center">{pageCheckbox}</span>
 							Statement
 						</>
 					}
-					groupBy={byDay<Statement>(
-						"Statement",
-						statement => statement.allocable_amount,
-						"Left to allocate on this page",
-					)}
-					onRowClick={selecting ? toggleStatement : setOpenStatement}
+					groupBy={dayGroups}
+					onRowClick={setOpenStatement}
 					emptyMessage="No statements found."
 					loading={statementsQuery === undefined}
 				/>
@@ -309,6 +357,7 @@ export default function AllocatorPage() {
 			<SelectionBar
 				open={selectedStatements.length > 0}
 				summary={`${selectedStatements.length} selected · ${formatCurrency(selectedAmount)}`}
+				onClear={clearSelection}
 			>
 				<RecordCreatorDialog
 					statements={selectedStatements}
@@ -341,28 +390,32 @@ export default function AllocatorPage() {
 					}}
 					trigger={
 						<Button className="w-full sm:w-auto">
-							<IconifyIcon icon="lucide:link-2" /> Allocate to record
+							<IconifyIcon icon="lucide:link-2" /> Allocate to Record
 						</Button>
 					}
 				/>
-				<PendingStatementConfirmationSheet
-					statement={replacementStatement}
-					isOpen={isReplacingPendingStatement}
-					setIsOpen={setIsReplacingPendingStatement}
-					onConfirmed={() => setSelectedIds([])}
-					trigger={
-						<Button
-							disabled={!replacementStatement}
-							className="w-full sm:w-auto"
-							title="Select one fully unallocated imported statement"
-						>
-							<IconifyIcon icon="lucide:replace" /> Replace Pending
-						</Button>
-					}
-				/>
-				<Button variant="ghost" onClick={() => setSelectedIds([])}>
-					Clear
-				</Button>
+				{/* One imported Statement replaces one Pending Statement, so the action only shows for one. */}
+				{selectedStatements.length === 1 ? (
+					<PendingStatementConfirmationSheet
+						statement={replacementStatement}
+						isOpen={isReplacingPendingStatement}
+						setIsOpen={setIsReplacingPendingStatement}
+						onConfirmed={() => setSelectedIds([])}
+						trigger={
+							<Button
+								disabled={!replacementStatement}
+								className="col-span-2 w-full sm:w-auto"
+								title={
+									replacementStatement
+										? undefined
+										: "Only a fully unallocated imported statement replaces a Pending one"
+								}
+							>
+								<IconifyIcon icon="lucide:replace" /> Replace Pending
+							</Button>
+						}
+					/>
+				) : null}
 			</SelectionBar>
 
 			{editingRecord ? (

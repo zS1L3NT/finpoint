@@ -2832,7 +2832,7 @@ export const behaviourCoverage: Record<string, string[]> = {
 		"Record search sheet: selected Statements allocate to a Pending Record",
 	],
 	"src/components/selection-bar.tsx#display.interaction": [
-		"allocator: a row click previews its Statement until Select shows the checkboxes, and Done clears them",
+		"allocator: checkboxes pick Statements, a row click always previews, and page, day, Shift and Escape shortcuts work",
 		"Record search sheet: selected Statements allocate to a Pending Record",
 	],
 	"src/components/sheets/budget-records-sheet.tsx#export.default.behaviour": [
@@ -4097,7 +4097,7 @@ export const behaviourCoverage: Record<string, string[]> = {
 	],
 	"src/components/selection-bar.tsx#selection.state": [
 		"allocator: keyboard selection opens Create Record and Clear removes the selection",
-		"selection bar: replace action stays disabled for two selections",
+		"selection bar: replace action is hidden for two selections",
 		"selection bar: Clear stays reachable by keyboard on a small viewport",
 		"allocator selection: multiple selections retain their values after cancelling keyboard creation",
 	],

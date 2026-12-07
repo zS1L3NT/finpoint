@@ -54,7 +54,7 @@ test("app modal surfaces: animate popup entrances and fades", {
 				exact: true,
 			})
 			.check()
-		await page.getByRole("button", { name: "Allocate to record", exact: true }).click()
+		await page.getByRole("button", { name: "Allocate to Record", exact: true }).click()
 		const sheet = page.getByRole("dialog", { name: "Allocate to pending record", exact: true })
 		await sheet.getByLabel("Search records").fill("StashAway")
 		await expectPopupEntrance(page, () =>
@@ -362,7 +362,7 @@ for (const action of ["Cancel", "Save changes"] as const) {
 			})
 			.check()
 		await expectModalEntrance(page, '[data-slot="sheet-content"]', () =>
-			page.getByRole("button", { name: "Allocate to record", exact: true }).click(),
+			page.getByRole("button", { name: "Allocate to Record", exact: true }).click(),
 		)
 		const sheet = page.getByRole("dialog", { name: "Allocate to pending record", exact: true })
 		await sheet.getByLabel("Search records").fill("StashAway")

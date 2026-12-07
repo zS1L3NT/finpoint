@@ -158,10 +158,9 @@ test("allocator keyboard flows: open selected Records in a dialog, review duplic
 		await page.keyboard.press("Escape")
 		await expect(review).toHaveCount(0)
 	})
-	await test.step("selection bar: replace action stays disabled for two selections", async () => {
+	await test.step("selection bar: replace action is hidden for two selections", async () => {
 		await page.goto("/allocator?select=1")
-		// Two selections cannot map to one pending replacement: the action stays
-		// disabled through the real UI rather than a class assertion.
+		// Two selections cannot map to one pending replacement, so the action is not offered.
 		for (const id of [IDS.statements.unallocated[2], IDS.statements.unallocated[3]]) {
 			await page
 				.getByRole("checkbox", { name: `Select statement ${id}`, exact: true })
@@ -169,7 +168,7 @@ test("allocator keyboard flows: open selected Records in a dialog, review duplic
 		}
 		await expect(page.locator("aside strong")).toContainText("2 selected")
 		const replace = page.locator("aside").getByRole("button", { name: "Replace Pending" })
-		await expect(replace).toBeDisabled()
+		await expect(replace).toHaveCount(0)
 		const create = page.getByRole("button", { name: "Create Record", exact: true })
 		await expect(create).toBeEnabled()
 	})

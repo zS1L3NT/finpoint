@@ -181,12 +181,8 @@ export async function deletePendingStatement(id: string) {
 			if (existing.is_pending !== 1) {
 				throw new ValidationError({ statement: ["Imported statements are read-only."] })
 			}
-			if ((await db.allocations.where("statement_id").equals(id).count()) > 0) {
-				throw new ValidationError({
-					statement: ["Remove every allocation before deleting this pending statement."],
-				})
-			}
-
+			// Its Allocations go with it; the Records they belonged to turn Pending.
+			await db.allocations.where("statement_id").equals(id).delete()
 			await removeStatementDismissals([id])
 			await db.statements.delete(id)
 		},
