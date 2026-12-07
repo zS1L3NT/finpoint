@@ -398,10 +398,8 @@ test.describe("harness widgets section", () => {
 			await input.click()
 			await input.type("Des")
 			const list = page.getByRole("listbox")
-			await expect(list.getByText("Existing", { exact: true })).toBeVisible()
-			await expect(list.getByText("New", { exact: true })).toBeVisible()
 			const existing = page.getByRole("option", { name: "Dessert", exact: true })
-			const created = page.getByRole("option", { name: "Use “Des”", exact: true })
+			const created = page.getByRole("option", { name: "Add “Des”", exact: true })
 			await expect(existing).toBeVisible()
 			await expect(created).toBeVisible()
 			await expect(created).toHaveAttribute("aria-selected", "false")
@@ -411,8 +409,9 @@ test.describe("harness widgets section", () => {
 			// Reopening on an existing value shows all existing options with the match checked,
 			// and does not offer it as new.
 			await input.click()
-			await expect(list.getByText("Existing", { exact: true })).toBeVisible()
-			await expect(list.getByText("New", { exact: true })).toHaveCount(0)
+			await expect(
+				page.getByRole("option", { name: "Add “Dessert”", exact: true }),
+			).toHaveCount(0)
 			await expect(
 				page.getByRole("option", { name: "Dessert", exact: true }),
 			).toHaveAttribute("aria-selected", "true")
@@ -420,19 +419,19 @@ test.describe("harness widgets section", () => {
 
 			// Typing an existing option with different casing matches it instead of offering a duplicate.
 			await input.fill("groceries")
-			await expect(list.getByText("Existing", { exact: true })).toBeVisible()
-			await expect(list.getByText("New", { exact: true })).toHaveCount(0)
+			await expect(
+				page.getByRole("option", { name: "Add “groceries”", exact: true }),
+			).toHaveCount(0)
 			await expect(page.getByRole("option", { name: "Groceries", exact: true })).toBeVisible()
 			await input.press("Enter")
 			await expect(page.getByTestId("suggested-value")).toHaveText(
 				"Suggested value: Groceries",
 			)
 
-			// Typing a brand-new value shows only the New section and confirms on Enter.
+			// Typing a brand-new value offers only Add “…” and confirms on Enter.
 			await input.fill("Brunch")
-			await expect(list.getByText("Existing", { exact: true })).toHaveCount(0)
-			await expect(list.getByText("New", { exact: true })).toBeVisible()
-			const brunch = page.getByRole("option", { name: "Use “Brunch”", exact: true })
+			const brunch = page.getByRole("option", { name: "Add “Brunch”", exact: true })
+			await expect(list.getByRole("option")).toHaveCount(1)
 			await expect(brunch).toBeVisible()
 			await expect(brunch).toHaveAttribute("aria-selected", "false")
 			await input.press("Enter")

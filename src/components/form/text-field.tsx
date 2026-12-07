@@ -1,22 +1,15 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react"
-import { Fragment, useState } from "react"
+import { useState } from "react"
 import { AUTOPOPULATED_BORDER, FormField, type FormFieldProps } from "@/components/form/field"
-import { UiIcon } from "@/components/icon"
 import {
 	Combobox,
-	ComboboxCollection,
 	ComboboxContent,
-	ComboboxGroup,
 	ComboboxInput,
 	ComboboxItem,
-	ComboboxLabel,
 	ComboboxList,
-	ComboboxSeparator,
 } from "@/components/ui/combobox"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
-
-type SuggestionGroup = { kind: "existing" | "new"; label: string; items: string[] }
 
 type Props = FormFieldProps & {
 	value: string
@@ -122,19 +115,16 @@ function SuggestedInput({
 	const typed = value.trim()
 	const selected = options.find(s => s === value) ?? null
 	const activeQuery = frozenQuery ?? (browsing && selected ? "" : typed)
-	const matchedExisting = activeQuery ? options.filter(s => contains(s, activeQuery)) : options
 	const isNew = (query: string) =>
 		!!query && !options.some(s => s.toLowerCase() === query.toLowerCase())
-	// Matching existing options stay first so Enter completes a known value; a new value sits in
-	// its own labelled section below so making something new is distinct from picking one.
-	const buildGroups = (existing: string[], query: string): SuggestionGroup[] => [
-		...(existing.length
-			? [{ kind: "existing" as const, label: "Existing", items: existing }]
-			: []),
-		...(isNew(query) ? [{ kind: "new" as const, label: "New", items: [query] }] : []),
+	const activeIsNew = isNew(activeQuery)
+	// Existing options stay first so Enter completes a known value; a new value is offered last
+	// as Add “…” to match PeopleField.
+	const items = [...options, ...(isNew(typed) ? [typed] : [])]
+	const filteredItems = [
+		...(activeQuery ? options.filter(s => contains(s, activeQuery)) : options),
+		...(activeIsNew ? [activeQuery] : []),
 	]
-	const items = buildGroups(options, typed)
-	const filteredItems = buildGroups(matchedExisting, activeQuery)
 
 	return (
 		<Combobox<string>
@@ -178,39 +168,18 @@ function SuggestedInput({
 			/>
 			<ComboboxContent className="w-(--anchor-width) min-w-0 data-empty:hidden">
 				<ComboboxList>
-					{(group: SuggestionGroup, index: number) => (
-						<Fragment key={group.kind}>
-							{index > 0 ? <ComboboxSeparator /> : null}
-							<ComboboxGroup items={group.items}>
-								<ComboboxLabel className="py-1 text-[0.6875rem] font-medium">
-									{group.label}
-								</ComboboxLabel>
-								<ComboboxCollection>
-									{(suggestion: string) => (
-										<ComboboxItem
-											key={suggestion}
-											value={suggestion}
-											className={cn(group.kind === "existing" && "pr-7")}
-										>
-											{group.kind === "new" ? (
-												<>
-													<UiIcon
-														icon="lucide:plus"
-														aria-hidden="true"
-														className="text-muted-foreground"
-													/>
-													<span className="truncate">
-														Use “{suggestion}”
-													</span>
-												</>
-											) : (
-												<span className="truncate">{suggestion}</span>
-											)}
-										</ComboboxItem>
-									)}
-								</ComboboxCollection>
-							</ComboboxGroup>
-						</Fragment>
+					{(suggestion: string) => (
+						<ComboboxItem
+							key={suggestion}
+							value={suggestion}
+							className={cn(!(activeIsNew && suggestion === activeQuery) && "pr-7")}
+						>
+							<span className="truncate">
+								{activeIsNew && suggestion === activeQuery
+									? `Add “${suggestion}”`
+									: suggestion}
+							</span>
+						</ComboboxItem>
 					)}
 				</ComboboxList>
 			</ComboboxContent>
