@@ -119,7 +119,7 @@ function SuggestedInput({
 		!!query && !options.some(s => s.toLowerCase() === query.toLowerCase())
 	const activeIsNew = isNew(activeQuery)
 	// Existing options stay first so Enter completes a known value; a new value is offered last
-	// as Add “…” to match PeopleField.
+	// as Use “…” (mirroring PeopleField's Add “…”).
 	const items = [...options, ...(isNew(typed) ? [typed] : [])]
 	const filteredItems = [
 		...(activeQuery ? options.filter(s => contains(s, activeQuery)) : options),
@@ -176,7 +176,7 @@ function SuggestedInput({
 						>
 							<span className="truncate">
 								{activeIsNew && suggestion === activeQuery
-									? `Add “${suggestion}”`
+									? `Use “${suggestion}”`
 									: suggestion}
 							</span>
 						</ComboboxItem>

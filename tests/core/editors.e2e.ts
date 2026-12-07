@@ -665,7 +665,10 @@ test("Statement rule editor: Title, People and Location offer existing Record va
 		await dialog.getByLabel(label, { exact: true }).fill(typed)
 		await expect(page.getByRole("option", { name: option, exact: true })).toBeVisible()
 		await expect(
-			page.getByRole("option", { name: `Add “${typed}”`, exact: true }),
+			page.getByRole("option", {
+				name: `${label === "People" ? "Add" : "Use"} “${typed}”`,
+				exact: true,
+			}),
 		).toBeVisible()
 		await pickOption(page.getByRole("option", { name: option, exact: true }))
 		// A picked person becomes a chip and leaves the input free for the next one.

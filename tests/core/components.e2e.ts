@@ -399,7 +399,7 @@ test.describe("harness widgets section", () => {
 			await input.type("Des")
 			const list = page.getByRole("listbox")
 			const existing = page.getByRole("option", { name: "Dessert", exact: true })
-			const created = page.getByRole("option", { name: "Add “Des”", exact: true })
+			const created = page.getByRole("option", { name: "Use “Des”", exact: true })
 			await expect(existing).toBeVisible()
 			await expect(created).toBeVisible()
 			await expect(created).toHaveAttribute("aria-selected", "false")
@@ -410,7 +410,7 @@ test.describe("harness widgets section", () => {
 			// and does not offer it as new.
 			await input.click()
 			await expect(
-				page.getByRole("option", { name: "Add “Dessert”", exact: true }),
+				page.getByRole("option", { name: "Use “Dessert”", exact: true }),
 			).toHaveCount(0)
 			await expect(
 				page.getByRole("option", { name: "Dessert", exact: true }),
@@ -420,7 +420,7 @@ test.describe("harness widgets section", () => {
 			// Typing an existing option with different casing matches it instead of offering a duplicate.
 			await input.fill("groceries")
 			await expect(
-				page.getByRole("option", { name: "Add “groceries”", exact: true }),
+				page.getByRole("option", { name: "Use “groceries”", exact: true }),
 			).toHaveCount(0)
 			await expect(page.getByRole("option", { name: "Groceries", exact: true })).toBeVisible()
 			await input.press("Enter")
@@ -428,9 +428,9 @@ test.describe("harness widgets section", () => {
 				"Suggested value: Groceries",
 			)
 
-			// Typing a brand-new value offers only Add “…” and confirms on Enter.
+			// Typing a brand-new value offers only Use “…” and confirms on Enter.
 			await input.fill("Brunch")
-			const brunch = page.getByRole("option", { name: "Add “Brunch”", exact: true })
+			const brunch = page.getByRole("option", { name: "Use “Brunch”", exact: true })
 			await expect(list.getByRole("option")).toHaveCount(1)
 			await expect(brunch).toBeVisible()
 			await expect(brunch).toHaveAttribute("aria-selected", "false")
