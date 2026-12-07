@@ -1,8 +1,19 @@
-import type { FieldErrorItem } from "@/components/form/field"
-import TextField from "@/components/form/text-field"
+import { AUTOPOPULATED_BORDER, type FieldErrorItem, FormField } from "@/components/form/field"
 import { UiIcon } from "@/components/icon"
-import { Field, FieldLabel } from "@/components/ui/field"
+import {
+	Combobox,
+	ComboboxContent,
+	ComboboxInput,
+	ComboboxItem,
+	ComboboxList,
+} from "@/components/ui/combobox"
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import {
+	expandKnownLocations,
+	locationInputSuggestions,
+	splitLocationDisplay,
+} from "@/lib/locations"
 
 export type LocationInput = { location: string; to_location: string; split_location: boolean }
 
@@ -26,6 +37,7 @@ export default function LocationField({
 	errors: { location: FieldErrorItem[]; to_location: FieldErrorItem[] }
 	onChange: (value: LocationInput) => void
 }) {
+	const known = expandKnownLocations(suggestions)
 	// Switching keeps both typed values, so a flip back and forth loses nothing.
 	const mode = (
 		<ToggleGroup
@@ -74,40 +86,130 @@ export default function LocationField({
 						<span className="size-2.5 rounded-full border-2 border-muted-foreground" />
 						<span className="absolute top-[1.375rem] -bottom-3 border-l-2 border-dotted border-muted-foreground/50" />
 					</span>
-					<TextField
+					<PlaceInput
 						id={id}
 						placeholder="From"
 						ariaLabel="From location"
 						autopopulated={autopopulated}
 						value={value.location}
-						suggestions={suggestions}
+						known={known}
 						errors={errors.location}
 						onChange={location => onChange({ ...value, location })}
 					/>
 					<span aria-hidden="true" className="flex h-7 items-center justify-center">
 						<UiIcon icon="lucide:map-pin" className="size-4 text-foreground/75" />
 					</span>
-					<TextField
+					<PlaceInput
 						id={`${id}-to`}
 						placeholder="To"
 						ariaLabel="To location"
 						value={value.to_location}
-						suggestions={suggestions}
+						known={known}
 						errors={errors.to_location}
 						onChange={to_location => onChange({ ...value, to_location })}
 					/>
 				</div>
 			) : (
-				<TextField
+				<PlaceInput
 					id={id}
 					placeholder={placeholder}
 					autopopulated={autopopulated}
 					value={value.location}
-					suggestions={suggestions}
+					known={known}
 					errors={errors.location}
 					onChange={location => onChange({ ...value, location })}
 				/>
 			)}
+			{label ? (
+				<FieldDescription>
+					Inner to outer with commas, e.g. Venue, Mall, City, Country
+				</FieldDescription>
+			) : null}
 		</Field>
+	)
+}
+
+function PlaceInput({
+	id,
+	placeholder,
+	ariaLabel,
+	autopopulated,
+	value,
+	known,
+	errors,
+	onChange,
+}: {
+	id: string
+	placeholder?: string
+	ariaLabel?: string
+	autopopulated?: string
+	value: string
+	known: string[]
+	errors: FieldErrorItem[]
+	onChange: (value: string) => void
+}) {
+	const invalid = !!errors.length
+	const hinted = !!autopopulated && !invalid
+	const matched = locationInputSuggestions(value, known)
+	const typed = value.trim()
+	const hasExact = !!typed && matched.some(item => item.toLowerCase() === typed.toLowerCase())
+	// Known matches and outer-place continuations lead so Enter completes them; a brand-new place
+	// stays available last while keeping the controlled value valid in Base UI.
+	const filteredItems = [
+		...matched,
+		...(typed && !hasExact && !typed.endsWith(",") ? [value] : []),
+	]
+	const items = [...new Set([...filteredItems, ...(value ? [value] : [])])]
+
+	return (
+		<FormField id={id} autopopulated={autopopulated} errors={errors}>
+			<Combobox
+				items={items}
+				filteredItems={filteredItems}
+				value={value}
+				onValueChange={next => onChange(next ?? "")}
+				autoHighlight
+			>
+				<ComboboxInput
+					id={id}
+					name={id}
+					type="text"
+					placeholder={placeholder}
+					onChange={event => onChange(event.target.value)}
+					aria-label={ariaLabel}
+					aria-invalid={invalid}
+					aria-describedby={hinted ? `${id}-autopopulated` : undefined}
+					className={hinted ? AUTOPOPULATED_BORDER : undefined}
+					showTrigger={false}
+				/>
+				<ComboboxContent className="w-fit min-w-0">
+					<ComboboxList>
+						{(suggestion: string) => {
+							const { short, detail } = splitLocationDisplay(suggestion)
+							return (
+								<ComboboxItem
+									key={suggestion}
+									value={suggestion}
+									className="w-(--anchor-width)"
+								>
+									<span className="min-w-0 truncate">
+										{detail ? (
+											<>
+												<span>{short}</span>
+												<span className="text-muted-foreground">
+													, {detail}
+												</span>
+											</>
+										) : (
+											suggestion
+										)}
+									</span>
+								</ComboboxItem>
+							)
+						}}
+					</ComboboxList>
+				</ComboboxContent>
+			</Combobox>
+		</FormField>
 	)
 }

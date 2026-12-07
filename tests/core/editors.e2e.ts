@@ -743,6 +743,105 @@ test("Record editor: people are added as chips and a Location splits into From a
 	await expect(place).toHaveText("Home")
 })
 
+test("Locations: shorten in lists, expand with hierarchy links in preview, and suggest inner-to-outer continuations", async ({
+	page,
+}) => {
+	const base = getScenario("populated")
+	const categoryId = base.tables.categories[0]?.id ?? IDS.categories.dining
+	const climbId = "r-loc-climb"
+	const taxiId = "r-loc-taxi"
+	await seedWorkspace(page, "populated", {
+		records: [
+			...base.tables.records,
+			{
+				id: climbId,
+				title: "Camp5 Climb",
+				people: [],
+				location: "Camp5, Paradigm Mall, Johor Bahru, Malaysia",
+				to_location: null,
+				description: null,
+				datetime: "2026-10-20 15:00",
+				amount: -32,
+				category_id: categoryId,
+				treatment_choice: { kind: "category" },
+				monthly_budget_choice: { kind: "category" },
+				revision: 1,
+			},
+			{
+				id: taxiId,
+				title: "Grab to Mall",
+				people: [],
+				location: "Home, Bukit Timah, Singapore",
+				to_location: "Paradigm Mall, Johor Bahru, Malaysia",
+				description: null,
+				datetime: "2026-10-20 14:30",
+				amount: -18,
+				category_id: categoryId,
+				treatment_choice: { kind: "category" },
+				monthly_budget_choice: { kind: "category" },
+				revision: 1,
+			},
+		],
+	})
+
+	// List rows show only the first two parts, with the full location in the hover title.
+	await page.goto("/records")
+	const main = page.locator("main")
+	await expect(main).toContainText("@ Camp5, Paradigm Mall")
+	await expect(main).not.toContainText("Johor Bahru, Malaysia")
+	await expect(
+		main
+			.locator('[title="Camp5, Paradigm Mall, Johor Bahru, Malaysia"]')
+			.filter({ visible: true })
+			.first(),
+	).toBeVisible()
+
+	// Preview starts shortened and expands to reveal the full inner-to-outer path as filter links.
+	await page
+		.getByRole("link", { name: "Open Camp5 Climb", exact: true })
+		.filter({ visible: true })
+		.click()
+	const preview = page.getByRole("dialog", { name: "Record", exact: true })
+	const place = preview
+		.getByText("Location", { exact: true })
+		.locator("xpath=following-sibling::dd")
+	await expect(place).toContainText("Camp5, Paradigm Mall")
+	await expect(place).not.toContainText("Malaysia")
+	const toggle = preview.getByRole("button", {
+		name: "Show full location for Camp5, Paradigm Mall",
+	})
+	await expect(toggle).toHaveAttribute("aria-expanded", "false")
+	await toggle.click()
+	await expect(place).toContainText("Camp5, Paradigm Mall, Johor Bahru, Malaysia")
+
+	// Clicking Paradigm Mall connects Camp5 with the taxi going to Paradigm Mall, Johor Bahru, Malaysia.
+	await place.getByRole("link", { name: "Paradigm Mall", exact: true }).click()
+	await expect(preview).not.toBeVisible()
+	await expect(page).toHaveURL(/location=Paradigm(?:\+|%20)Mall/)
+	await expect(
+		page.getByRole("link", { name: "Open Camp5 Climb", exact: true }).filter({ visible: true }),
+	).toBeVisible()
+	await expect(
+		page
+			.getByRole("link", { name: "Open Grab to Mall", exact: true })
+			.filter({ visible: true }),
+	).toBeVisible()
+	await expect(page.locator("[data-filter=location][data-active]")).toBeVisible()
+
+	// Creating a new Record shows the inner-to-outer hint and suggests outer-place continuations.
+	const creator = await openEditor(page, "/records", "Create Pending Record", "Create New Record")
+	await expect(creator).toContainText("Inner to outer with commas")
+	const locationInput = creator.getByLabel("Location", { exact: true })
+	await locationInput.fill("Din Tai Fung, Par")
+	const continuation = page.getByRole("option", {
+		name: "Din Tai Fung, Paradigm Mall, Johor Bahru, Malaysia",
+		exact: true,
+	})
+	await expect(continuation).toBeVisible()
+	await pickOption(continuation)
+	await expect(locationInput).toHaveValue("Din Tai Fung, Paradigm Mall, Johor Bahru, Malaysia")
+})
+
 test("Record creator: validates required fields, applies Category defaults and persists values", async ({
 	page,
 	workspace,

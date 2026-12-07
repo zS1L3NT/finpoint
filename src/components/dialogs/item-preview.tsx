@@ -1,9 +1,13 @@
+import Link from "next/link"
+import { useState } from "react"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { bankMeta } from "@/lib/banks"
+import { locationLevels, splitLocationDisplay } from "@/lib/locations"
 import { themeColor } from "@/lib/palette"
 import { classForCurrency, cn, formatCurrency, pluralize, round2 } from "@/lib/utils"
+import { pathRecords } from "@/routes"
 
 // The parts a Record and a Statement modal share, so both read as one design in either mode.
 
@@ -248,14 +252,24 @@ export function PreviewItem({
 
 /**
  * Where the item happened, as the Location fact's value: nothing when empty (the fact shows a
- * dash), one place as plain text, or for a move a start ring and an end pin joined by a
- * dotted line that runs the full height of the first place, however it wraps.
+ * dash), one place, or for a move a start ring and an end pin joined by a dotted line that runs
+ * the full height of the first place, however it wraps. Multi-part inner-to-outer places show
+ * their first two parts and expand on demand to reveal the full hierarchy as Records links.
  */
-export function PreviewRoute({ from, to }: { from: string | null; to: string | null }) {
+export function PreviewRoute({
+	from,
+	to,
+	onNavigate,
+}: {
+	from: string | null
+	to: string | null
+	onNavigate?: () => void
+}) {
 	const stops = to ? [from, to] : from ? [from] : []
 	if (!stops.length) return null
 	// One place is plain text: the label's pin already says it is a place.
-	if (stops.length === 1) return stops[0]
+	if (stops.length === 1)
+		return <PreviewStop key={stops[0] ?? ""} stop={stops[0] ?? null} onNavigate={onNavigate} />
 	return (
 		<span className="grid min-w-0 gap-y-2.5">
 			{stops.map((stop, index) => {
@@ -286,10 +300,85 @@ export function PreviewRoute({ from, to }: { from: string | null; to: string | n
 							/>
 						)}
 						<span className="sr-only">{last ? "To " : "From "}</span>
-						<span className="min-w-0 break-words">{stop || EMPTY}</span>
+						<span className="min-w-0 break-words">
+							{stop ? (
+								<PreviewStop key={stop} stop={stop} onNavigate={onNavigate} />
+							) : (
+								EMPTY
+							)}
+						</span>
 					</span>
 				)
 			})}
+		</span>
+	)
+}
+
+function PreviewStop({ stop, onNavigate }: { stop: string | null; onNavigate?: () => void }) {
+	const [expanded, setExpanded] = useState(false)
+	const { short, detail, full } = splitLocationDisplay(stop)
+	if (!detail) return short || EMPTY
+	const levels = locationLevels(stop)
+	const hiddenCount = levels.length - 2
+	return (
+		<span className="grid min-w-0 gap-1">
+			<span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+				<span className="min-w-0 break-words" title={full}>
+					{short}
+				</span>
+				<button
+					type="button"
+					aria-expanded={expanded}
+					aria-label={
+						expanded
+							? `Hide full location for ${short}`
+							: `Show full location for ${short}`
+					}
+					title={expanded ? "Hide full location" : full}
+					className="inline-flex h-5 cursor-pointer items-center gap-0.5 rounded-full bg-muted px-1.5 text-[0.6875rem] font-medium text-muted-foreground transition-colors duration-150 ease-out hover:bg-muted/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+					onClick={() => setExpanded(value => !value)}
+				>
+					<span>+{hiddenCount}</span>
+					<IconifyIcon
+						icon="lucide:chevron-down"
+						aria-hidden="true"
+						className={cn(
+							"size-3 transition-transform duration-150 ease-out motion-reduce:transition-none",
+							expanded && "rotate-180",
+						)}
+					/>
+				</button>
+			</span>
+			{expanded ? (
+				<span className="flex min-w-0 flex-wrap items-center gap-y-0.5 text-xs text-muted-foreground">
+					{levels.map((level, index) => (
+						<span key={level.place} className="inline-flex items-center">
+							{index > 0 ? (
+								<span aria-hidden="true" className="mr-1">
+									,
+								</span>
+							) : null}
+							<Link
+								href={pathRecords({ location: level.place })}
+								title={`Show Records at ${level.place}`}
+								className="rounded-sm underline-offset-2 transition-colors duration-150 ease-out hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+								onClick={event => {
+									if (
+										event.metaKey ||
+										event.ctrlKey ||
+										event.shiftKey ||
+										event.altKey
+									)
+										return
+									onNavigate?.()
+								}}
+							>
+								{level.label}
+							</Link>
+						</span>
+					))}
+				</span>
+			) : null}
 		</span>
 	)
 }

@@ -23,6 +23,15 @@ import { useRecordColumns, useRecordMobileRow } from "@/components/table/record-
 import { byDay } from "@/components/table/row-groups"
 import { Button } from "@/components/ui/button"
 import {
+	Command,
+	CommandEmpty,
+	CommandGroup,
+	CommandInput,
+	CommandItem,
+	CommandList,
+} from "@/components/ui/command"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import {
 	Select,
 	SelectContent,
 	SelectGroup,
@@ -33,12 +42,13 @@ import {
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { useRecordEditor } from "@/hooks/use-record-editor"
 import { TREATMENTS } from "@/lib/analytics"
+import { type LocationTreeItem, shortLocation } from "@/lib/locations"
 import { themeColor } from "@/lib/palette"
 import { cn, pluralize, selectableMonthlyBudgets } from "@/lib/utils"
 import { listCategories } from "@/logic/categories"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import { paginateItems, parsePage, parsePageSize } from "@/logic/pagination"
-import { listRecords, parseRecordFilters } from "@/logic/records"
+import { listLocationTree, listRecords, parseRecordFilters } from "@/logic/records"
 import type { CategoryWithChildren, MonthlyBudget, Record } from "@/types"
 
 export default function RecordsPage() {
@@ -50,6 +60,7 @@ export default function RecordsPage() {
 	const isAllocated = searchParams.get("is_allocated")
 	const monthlyBudgetId = searchParams.get("monthly_budget_id")
 	const treatment = searchParams.get("treatment")
+	const location = searchParams.get("location")
 	const categoryIdsParam = searchParams.get("category_ids") ?? ""
 	const filters = parseRecordFilters(searchParams)
 	const showUnbudgeted = !!filters.show_unbudgeted
@@ -57,6 +68,7 @@ export default function RecordsPage() {
 
 	const categories = useLiveQuery(() => listCategories(), []) ?? []
 	const monthlyBudgets = useLiveQuery(() => listMonthlyBudgets(), []) ?? []
+	const locations = useLiveQuery(() => listLocationTree(), []) ?? []
 	const { editingRecord, handleEdit, setEditingRecord } = useRecordEditor()
 	const { query, page, pageSize, handleQueryChange, handlePageSizeChange, setParams } =
 		usePaginatedTableState()
@@ -81,6 +93,7 @@ export default function RecordsPage() {
 		() =>
 			setParams({
 				query: null,
+				location: null,
 				start_date: null,
 				end_date: null,
 				min_amount: null,
@@ -100,6 +113,7 @@ export default function RecordsPage() {
 	)
 	const activeFilterCount = [
 		searchParams.get("query"),
+		location,
 		startDate ?? endDate,
 		minAmount ?? maxAmount,
 		isAllocated,
@@ -116,6 +130,7 @@ export default function RecordsPage() {
 		() => listRecords({ ...filters, query: query || null }),
 		[
 			query,
+			location,
 			startDate,
 			endDate,
 			minAmount,
@@ -149,6 +164,8 @@ export default function RecordsPage() {
 				<RecordFilters
 					categories={categories}
 					categoryIds={categoryIds}
+					locations={locations}
+					location={location}
 					monthlyBudgets={monthlyBudgets}
 					startDate={startDate}
 					endDate={endDate}
@@ -172,6 +189,8 @@ export default function RecordsPage() {
 			handlePageSizeChange,
 			categories,
 			categoryIds,
+			locations,
+			location,
 			monthlyBudgets,
 			startDate,
 			endDate,
@@ -226,6 +245,7 @@ export default function RecordsPage() {
 					setIsOpen={isOpen => {
 						if (!isOpen) closeRecord()
 					}}
+					onNavigate={() => setEditingRecord(null)}
 				/>
 			) : null}
 		</>
@@ -253,6 +273,8 @@ function RecordCreatorHost({ categories }: { categories: CategoryWithChildren[] 
 function RecordFilters({
 	categories,
 	categoryIds,
+	locations,
+	location,
 	monthlyBudgets,
 	startDate,
 	endDate,
@@ -268,6 +290,8 @@ function RecordFilters({
 }: {
 	categories: CategoryWithChildren[]
 	categoryIds: string[]
+	locations: LocationTreeItem[]
+	location: string | null
 	monthlyBudgets: MonthlyBudget[]
 	startDate: string | null
 	endDate: string | null
@@ -307,6 +331,12 @@ function RecordFilters({
 				categories={categories}
 				selectedIds={categoryIds}
 				onChange={ids => onChange({ category_ids: ids.join(",") || null })}
+			/>
+
+			<LocationFilter
+				locations={locations}
+				selected={location}
+				onChange={next => onChange({ location: next })}
 			/>
 
 			<FilterField
@@ -393,5 +423,120 @@ function RecordFilters({
 
 			<ClearFiltersButton count={activeFilterCount} onClear={onClear} />
 		</FilterBar>
+	)
+}
+
+function LocationFilter({
+	locations,
+	selected,
+	onChange,
+}: {
+	locations: LocationTreeItem[]
+	selected: string | null
+	onChange: (location: string | null) => void
+}) {
+	const [open, setOpen] = useState(false)
+	const selectedKey = selected?.toLowerCase() ?? null
+	const items =
+		selectedKey && !locations.some(item => item.place.toLowerCase() === selectedKey)
+			? [
+					{ place: selected as string, label: selected as string, depth: 0, count: 0 },
+					...locations,
+				]
+			: locations
+
+	return (
+		<FilterField name="location" active={!!selected} onClear={() => onChange(null)}>
+			<Popover open={open} onOpenChange={setOpen}>
+				<PopoverTrigger
+					render={
+						<Button
+							type="button"
+							variant="outline"
+							className={cn(
+								"grid w-full grid-cols-[1rem_minmax(0,1fr)_1rem] items-center",
+								filterControlClass(!!selected),
+							)}
+						/>
+					}
+				>
+					<IconifyIcon icon="lucide:map-pin" className="justify-self-start" />
+					<span className="truncate text-left" title={selected ?? undefined}>
+						{selected ? (shortLocation(selected) ?? selected) : "Any location"}
+					</span>
+					<IconifyIcon
+						icon="lucide:chevron-down"
+						data-filter-chevron
+						className="justify-self-end"
+					/>
+				</PopoverTrigger>
+				<PopoverContent
+					align="start"
+					variant="filter"
+					className="w-[calc(100vw-2rem)] overflow-hidden sm:w-80"
+				>
+					<Command
+						filter={(value, search) =>
+							value.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0
+						}
+					>
+						<div className="relative">
+							<CommandInput
+								placeholder="Search locations..."
+								className={selected ? "pr-6" : undefined}
+							/>
+							{selected ? (
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon-xs"
+									className="absolute top-2.5 right-2.5 z-10"
+									aria-label="Clear location"
+									onClick={() => {
+										onChange(null)
+										setOpen(false)
+									}}
+								>
+									<IconifyIcon icon="lucide:x" />
+								</Button>
+							) : null}
+						</div>
+						<CommandList>
+							<CommandEmpty>No locations found.</CommandEmpty>
+							<CommandGroup>
+								{items.map(item => {
+									const checked = item.place.toLowerCase() === selectedKey
+									return (
+										<CommandItem
+											key={item.place}
+											value={item.place}
+											data-checked={checked}
+											variant="filter"
+											onSelect={() => {
+												onChange(checked ? null : item.place)
+												setOpen(false)
+											}}
+										>
+											<span
+												className="flex min-w-0 flex-1 items-center justify-between gap-2"
+												style={{
+													paddingLeft: `${Math.min(item.depth, 4) * 0.75}rem`,
+												}}
+												title={item.place}
+											>
+												<span className="truncate">{item.label}</span>
+												<span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+													{item.count}
+												</span>
+											</span>
+										</CommandItem>
+									)
+								})}
+							</CommandGroup>
+						</CommandList>
+					</Command>
+				</PopoverContent>
+			</Popover>
+		</FilterField>
 	)
 }

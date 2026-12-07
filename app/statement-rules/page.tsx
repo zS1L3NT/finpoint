@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
+import { hasLocationDetail, locationLabel } from "@/lib/locations"
 import { cardEnter } from "@/lib/motion"
 import { cn, pluralize } from "@/lib/utils"
 import { listCategories } from "@/logic/categories"
@@ -46,6 +47,12 @@ export default function StatementRulesPage() {
 			[
 				rule.name,
 				...rule.conditions.items.map(c => c.value),
+				rule.actions.location
+					? (locationLabel(
+							rule.actions.location.value.from,
+							rule.actions.location.value.to,
+						) ?? "")
+					: "",
 				...RULE_FIELDS.map(f =>
 					rule.actions[f.value]
 						? ruleValueLabel(
@@ -305,20 +312,30 @@ function RuleSentence({
 				aria-label="fills in"
 				className="mx-0.5 size-3 shrink-0"
 			/>
-			{RULE_FIELDS.filter(f => actions[f.value]).map(({ value: field, label }, i) => (
-				<span key={field} className="contents">
-					{i > 0 ? <span aria-hidden>·</span> : null}
-					<span>{label}</span>
-					<span className="max-w-full truncate font-medium text-foreground">
-						{ruleValueLabel(
-							field,
-							actions[field]?.value ?? null,
-							categories,
-							monthlyBudgets,
-						)}
+			{RULE_FIELDS.filter(f => actions[f.value]).map(({ value: field, label }, i) => {
+				const place = field === "location" ? actions.location?.value : undefined
+				const fullPlace =
+					place && (hasLocationDetail(place.from) || hasLocationDetail(place.to))
+						? (locationLabel(place.from, place.to) ?? undefined)
+						: undefined
+				return (
+					<span key={field} className="contents">
+						{i > 0 ? <span aria-hidden>·</span> : null}
+						<span>{label}</span>
+						<span
+							className="max-w-full truncate font-medium text-foreground"
+							title={fullPlace}
+						>
+							{ruleValueLabel(
+								field,
+								actions[field]?.value ?? null,
+								categories,
+								monthlyBudgets,
+							)}
+						</span>
 					</span>
-				</span>
-			))}
+				)
+			})}
 		</p>
 	)
 }

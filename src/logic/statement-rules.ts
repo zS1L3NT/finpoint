@@ -1,4 +1,5 @@
 import { db, type StatementRow } from "@/data/db"
+import { normalizeLocation } from "@/lib/locations"
 import { newId, TREATMENT_VALUES } from "@/logic/shared"
 import { listStatements } from "@/logic/statements"
 import { ValidationError, Validator } from "@/logic/validate"
@@ -99,9 +100,14 @@ export async function saveStatementRule(input: RuleInput, id?: string) {
 				v.reject(`actions.${field}.value`, "Add at least one person.")
 		} else if (field === "location") {
 			const place = value as Partial<LocationValue> | null
-			v.text(place?.from, `actions.${field}.value`, "Enter a location.")
-			if (place?.to !== null && place?.to !== undefined)
-				v.text(place.to, `actions.${field}.value`, "Enter where this ended.")
+			const from = v.text(place?.from, `actions.${field}.value`, "Enter a location.")
+			if (from && !normalizeLocation(from))
+				v.reject(`actions.${field}.value`, "Enter a location.")
+			if (place?.to !== null && place?.to !== undefined) {
+				const to = v.text(place.to, `actions.${field}.value`, "Enter where this ended.")
+				if (to && !normalizeLocation(to))
+					v.reject(`actions.${field}.value`, "Enter where this ended.")
+			}
 		} else if (!(field === "monthly_budget_id" && value === null))
 			v.text(value, `actions.${field}.value`, "Enter a value.")
 		if (field === "analytics_treatment")
@@ -146,7 +152,11 @@ export async function saveStatementRule(input: RuleInput, id?: string) {
 							value: Array.isArray(value)
 								? [...new Set(value.map(p => p.trim()).filter(Boolean))]
 								: typeof value === "object" && value !== null
-									? { from: value.from.trim(), to: value.to?.trim() || null }
+									? {
+											from:
+												normalizeLocation(value.from) ?? value.from.trim(),
+											to: normalizeLocation(value.to),
+										}
 									: (value?.trim() ?? null),
 						},
 					]),

@@ -3,7 +3,13 @@
 
 import { db, type RecordRow } from "@/data/db"
 import { canUseMonthlyBudget } from "@/lib/analytics"
-import { locationLabel } from "@/lib/utils"
+import {
+	buildLocationTree,
+	expandKnownLocations,
+	normalizeLocation,
+	recordMatchesLocation,
+	shortLocationLabel,
+} from "@/lib/locations"
 import { compareRecords, contribution } from "@/logic/analytics"
 import { duplicateStatementIds } from "@/logic/duplicates"
 import {
@@ -32,6 +38,7 @@ export type RecordDetail = AppRecord & {
 
 export type RecordFilters = {
 	query?: string | null
+	location?: string | null
 	exclude_budget_id?: string | null
 	start_date?: string | null
 	end_date?: string | null
@@ -54,6 +61,7 @@ export type RecordFilters = {
  */
 export function parseRecordFilters(params: ParamSource): RecordFilters {
 	return {
+		location: textParam(params.get("location")),
 		start_date: textParam(params.get("start_date")),
 		end_date: textParam(params.get("end_date")),
 		min_amount: numberParam(params.get("min_amount")),
@@ -78,7 +86,7 @@ export class ConflictError extends Error {
 }
 
 function subtitle(row: Pick<RecordRow, "people" | "location" | "to_location">): string | null {
-	const place = locationLabel(row.location, row.to_location)
+	const place = shortLocationLabel(row.location, row.to_location)
 	return (
 		[row.people.length ? `w/ ${row.people.join(", ")}` : "", place ? `@ ${place}` : ""]
 			.filter(Boolean)
@@ -164,6 +172,10 @@ export async function listRecords(filters: RecordFilters = {}) {
 				(record.to_location ?? "").toLowerCase().includes(q) ||
 				(record.description ?? "").toLowerCase().includes(q),
 		)
+	}
+	if (filters.location) {
+		const scope = filters.location
+		rows = rows.filter(record => recordMatchesLocation(record, scope))
 	}
 	const { start_date, end_date } = filters
 	if (start_date) rows = rows.filter(r => r.datetime.slice(0, 10) >= start_date)
@@ -295,12 +307,16 @@ function validateRecordInput(input: RecordInput) {
 	const people = [...new Set((input.people ?? []).map(p => p.trim()).filter(Boolean))]
 	// Going somewhere needs both ends; a single place stays optional.
 	const split = typeof input.to_location === "string"
-	const location = split
+	const rawLocation = split
 		? v.text(input.location, "location", "Enter where this started.")
 		: v.nullableText(input.location)
-	const to_location = split
+	const rawToLocation = split
 		? v.text(input.to_location, "to_location", "Enter where this ended.")
 		: null
+	const location = rawLocation ? normalizeLocation(rawLocation) : null
+	const to_location = rawToLocation ? normalizeLocation(rawToLocation) : null
+	if (split && rawLocation && !location) v.reject("location", "Enter where this started.")
+	if (split && rawToLocation && !to_location) v.reject("to_location", "Enter where this ended.")
 	v.throwIfInvalid()
 	return { ...input, title, people, location, to_location, datetime, amount, category_id }
 }
@@ -568,7 +584,13 @@ export async function recordCompletions() {
 
 	return {
 		titles: unique(records.map(r => r.title)),
-		locations: unique(records.flatMap(r => [r.location, r.to_location])),
+		locations: expandKnownLocations(records.flatMap(r => [r.location, r.to_location])).sort(
+			(a, b) => a.localeCompare(b),
+		),
 		people: byFrequency(records)(new Set(records.flatMap(r => r.people))),
 	}
+}
+
+export async function listLocationTree() {
+	return buildLocationTree(await db.records.toArray())
 }

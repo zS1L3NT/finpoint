@@ -12,6 +12,7 @@ import {
 	type MonthlyBudgetRow,
 	type StatementRow,
 } from "@/data/db"
+import { expandKnownLocations } from "@/lib/locations"
 import { locationLabel, parseDatetime, pluralize } from "@/lib/utils"
 import { resolveRecordChoices } from "@/logic/record-choices"
 import { descriptionSimilarity, descriptionTokens, SAME_ACTIVITY } from "@/logic/similarity"
@@ -697,16 +698,28 @@ function suggest(
 					: true,
 		)
 		if (field === "title") ranked.title = sorted.map(([value]) => value)
-		// Either end of a ranked place completes the Location inputs.
-		if (field === "location")
-			ranked.location = [
-				...new Set(
-					sorted.flatMap(([key]) => {
-						const { from, to } = fromPlaceKey(key)
-						return to === null ? [from] : [from, to]
-					}),
-				),
-			]
+		// Either end of a ranked place — plus same-day places and their outer parents — completes
+		// the Location inputs.
+		if (field === "location") {
+			const day = input.datetime?.slice(0, 10)
+			const sameDay =
+				day && !input.before
+					? model.records
+							.filter(
+								record =>
+									record.id !== input.exclude &&
+									record.datetime.slice(0, 10) === day,
+							)
+							.flatMap(record => [record.location, record.to_location])
+					: []
+			ranked.location = expandKnownLocations([
+				...sorted.flatMap(([key]) => {
+					const { from, to } = fromPlaceKey(key)
+					return to === null ? [from] : [from, to]
+				}),
+				...sameDay,
+			])
+		}
 		for (const [value, { score, reason }] of sorted.slice(0, CHIP_LIMIT[field]))
 			if (score >= MIN_SHARE)
 				chips.push(
