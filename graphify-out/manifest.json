@@ -1254,9 +1254,9 @@
     "semantic_hash": ""
   },
   "tests/component-inventory.ts": {
-    "mtime": 1796643237.8558416,
-    "seen": 1796643265.96098,
-    "ast_hash": "f7120922fa76ac7361a3b336f5282a9d",
+    "mtime": 1796644062.275829,
+    "seen": 1796644084.0355248,
+    "ast_hash": "882309327758b7d1deaf0d5a51cd71a2",
     "semantic_hash": ""
   },
   "tests/core/charts.e2e.ts": {
@@ -1272,9 +1272,9 @@
     "semantic_hash": ""
   },
   "tests/core/editors.e2e.ts": {
-    "mtime": 1796642477.9058857,
-    "seen": 1796642823.3296342,
-    "ast_hash": "26990e1716ed2ec4cba323bc7fb1e488",
+    "mtime": 1796644062.27283,
+    "seen": 1796644084.0355248,
+    "ast_hash": "9b0099edd3966f1495d7a0c9a4a28e17",
     "semantic_hash": ""
   },
   "tests/core/helpers.e2e.ts": {
@@ -1296,9 +1296,9 @@
     "semantic_hash": ""
   },
   "tests/core/modals.e2e.ts": {
-    "mtime": 1796642477.9048882,
-    "seen": 1796642823.3296342,
-    "ast_hash": "646bc6992bdfdc9ef88802fbb7e7fd51",
+    "mtime": 1796644055.6927085,
+    "seen": 1796644084.0355248,
+    "ast_hash": "a61dfb9e14a80eddbff6b7e6e1059b8b",
     "semantic_hash": ""
   },
   "tests/core/navigation.e2e.ts": {
