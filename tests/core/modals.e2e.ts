@@ -309,6 +309,16 @@ test("Statement replacement: reconciles transfer summary and blocks invalid pair
 			})
 		await seedWorkspace(page, "populated", tables)
 		const { replace, review } = await openReplacementCandidate(page, incoming)
+		if (amount === -10) {
+			await expect(replace).toBeDisabled()
+			await expect(
+				page.getByText(
+					"The imported statement does not have enough capacity for the pending allocations.",
+					{ exact: true },
+				),
+			).toBeVisible()
+			continue
+		}
 		await replace.click()
 		for (const [label, value] of [
 			["Moving", moving],
@@ -326,12 +336,9 @@ test("Statement replacement: reconciles transfer summary and blocks invalid pair
 			name: "Replace pending Statement",
 			exact: true,
 		})
-		if (amount === -10) {
-			await expect(review.getByRole("alert")).toContainText("This pair cannot be replaced")
-			await expect(confirm).toBeDisabled()
-		} else {
-			await expect(review.getByRole("alert")).toHaveCount(0)
-			await expect(confirm).toBeEnabled()
-		}
+		await expect(review.getByRole("alert")).toHaveCount(0)
+		await expect(confirm).toBeEnabled()
+		await page.keyboard.press("Escape")
+		await expect(review).not.toBeVisible()
 	}
 })

@@ -2407,11 +2407,11 @@ export const behaviourCoverage: Record<string, string[]> = {
 		"Pending Statement editor: backdrop, values, cursors, fit and keyboard reopen work",
 		"Pending Statement editor: popup enters as a whole",
 		"Pending Statement creator: required Account, description and negative amount persist",
-		"Pending Statement editor: prepopulates its description, protects Allocations, rejects zero and persists a negative amount",
+		"Pending Statement editor: prepopulates its description, allows deleting with Allocations, rejects zero and persists a negative amount",
 	],
 	"src/components/dialogs/pending-statement.tsx#editor.validation": [
 		"Pending Statement creator: required Account, description and negative amount persist",
-		"Pending Statement editor: prepopulates its description, protects Allocations, rejects zero and persists a negative amount",
+		"Pending Statement editor: prepopulates its description, allows deleting with Allocations, rejects zero and persists a negative amount",
 	],
 	"src/components/dialogs/record-creator.tsx#editor.open": [
 		"Record creator: backdrop, values, cursors, fit and keyboard reopen work",
@@ -2449,14 +2449,14 @@ export const behaviourCoverage: Record<string, string[]> = {
 		"Pending Statement editor: popup enters as a whole",
 	],
 	"src/components/dialogs/statement.tsx#editor.validation": [
-		"Pending Statement editor: prepopulates its description, protects Allocations, rejects zero and persists a negative amount",
+		"Pending Statement editor: prepopulates its description, allows deleting with Allocations, rejects zero and persists a negative amount",
 	],
 	"src/components/dialogs/statement.tsx#editor.long": [
 		"Statement detail: long pending description stays readable on list and detail with confirmation state",
 	],
 	"src/components/dialogs/statement.tsx#editor.conditional": [
 		"Statement preview: a row opens it with its Records, and a Pending one edits in place",
-		"Pending Statement editor: prepopulates its description, protects Allocations, rejects zero and persists a negative amount",
+		"Pending Statement editor: prepopulates its description, allows deleting with Allocations, rejects zero and persists a negative amount",
 	],
 	"src/components/dialogs/statement.tsx#export.default.behaviour": [
 		"Statement preview: a row opens it with its Records, and a Pending one edits in place",
@@ -2464,7 +2464,7 @@ export const behaviourCoverage: Record<string, string[]> = {
 		"Statement detail: unallocated confirmed Statement shows resolved empty Records",
 	],
 	"src/components/dialogs/pending-statement.tsx#export.PendingStatementForm.behaviour": [
-		"Pending Statement editor: prepopulates its description, protects Allocations, rejects zero and persists a negative amount",
+		"Pending Statement editor: prepopulates its description, allows deleting with Allocations, rejects zero and persists a negative amount",
 		"Pending Statement creator: required Account, description and negative amount persist",
 	],
 	"src/components/dialogs/item-preview.tsx#display.values": [

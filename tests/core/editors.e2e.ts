@@ -477,7 +477,7 @@ test("Pending Statement editors: validate creation and persist edits", async ({
 			.fill(longText.trim())
 		await expect(page.getByRole("main")).toContainText(longText.trim())
 	})
-	await test.step("Pending Statement editor: prepopulates its description, protects Allocations, rejects zero and persists a negative amount", async () => {
+	await test.step("Pending Statement editor: prepopulates its description, allows deleting with Allocations, rejects zero and persists a negative amount", async () => {
 		void workspace
 		const route = `/statements?statement=${pending.id}`
 		const dialog = await openEditor(page, route, "Edit", "Edit Pending Statement")
@@ -487,7 +487,7 @@ test("Pending Statement editors: validate creation and persist edits", async ({
 		await expect(dialog.getByLabel("Amount", { exact: true })).toHaveValue(
 			pending.amount.toFixed(2),
 		)
-		await expect(dialog.getByRole("button", { name: "Delete", exact: true })).toBeDisabled()
+		await expect(dialog.getByRole("button", { name: "Delete", exact: true })).toBeEnabled()
 		await dialog.getByLabel("Description", { exact: true }).fill("Updated pending activity")
 		await dialog.getByLabel("Amount", { exact: true }).fill("0")
 		await dialog.getByRole("button", { name: "Save changes" }).click()
