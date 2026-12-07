@@ -15,7 +15,7 @@ export default function PaginationHeader({
 }: {
 	query: string
 	onQueryChange: (value: string) => void
-	pageSize: string
+	pageSize?: string
 	onPageSizeChange: (value: string) => void
 	searchPlaceholder: string
 	filters?: React.ReactNode

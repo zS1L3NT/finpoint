@@ -97,7 +97,7 @@ export default function StatementsPage() {
 	)
 	const statements = statementsQuery ?? []
 	const paginated = useMemo(
-		() => paginateItems(statements, parsePage(page), parsePageSize(pageSize)),
+		() => paginateItems(statements, parsePage(page), parsePageSize(pageSize ?? null)),
 		[statements, page, pageSize],
 	)
 	const columns = useStatementColumns<Statement>({
@@ -109,7 +109,8 @@ export default function StatementsPage() {
 		grouped: true,
 	})
 
-	if (accounts === undefined || statementsQuery === undefined) return null
+	if (accounts === undefined || statementsQuery === undefined || pageSize === undefined)
+		return null
 
 	return (
 		<>
@@ -224,7 +225,7 @@ export default function StatementsPage() {
 					groupBy={byDay<Statement>("Statement")}
 					onRowClick={setOpenStatement}
 					emptyMessage="No statements found."
-					loading={statementsQuery === undefined}
+					loading={statementsQuery === undefined || pageSize === undefined}
 				/>
 			</PageContent>
 

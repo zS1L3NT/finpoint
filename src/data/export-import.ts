@@ -216,6 +216,10 @@ export function parseImportFile(text: string): FinpointExport {
 	if (endDateToday != null && typeof endDateToday !== "boolean") {
 		throw new Error("This backup contains an invalid default end-date setting.")
 	}
+	const pageSize = parsed.settings?.default_page_size
+	if (pageSize != null && !(Number.isInteger(pageSize) && pageSize >= 1 && pageSize <= 250)) {
+		throw new Error("This backup contains an invalid default rows per page.")
+	}
 	const statementIds = new Set((parsed.tables.statements as { id?: unknown }[]).map(s => s.id))
 	const dismissals = new Map<string, { statement_id: string; other_statement_id: string }>()
 	for (const row of parsed.tables.duplicate_dismissals as Record<string, unknown>[]) {
@@ -248,6 +252,7 @@ export function parseImportFile(text: string): FinpointExport {
 			default_filter_start_date: startDate ?? DEFAULT_SETTINGS.default_filter_start_date,
 			default_filter_end_date_today:
 				endDateToday ?? DEFAULT_SETTINGS.default_filter_end_date_today,
+			default_page_size: pageSize ?? DEFAULT_SETTINGS.default_page_size,
 		},
 	}
 }

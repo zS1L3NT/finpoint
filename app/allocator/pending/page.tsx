@@ -32,6 +32,7 @@ import {
 	SelectValue,
 } from "@/components/ui/select"
 import WorkflowTabs from "@/components/workflow-tabs"
+import { useDefaultPageSize } from "@/hooks/use-settings"
 import { useUrlParams } from "@/hooks/use-url-params"
 import { cardEnter, SPRING, TRANSITION } from "@/lib/motion"
 import {
@@ -112,7 +113,8 @@ export default function AllocatorPendingPage() {
 		[pending],
 	)
 	const queuePage = parsePage(params.get("page"))
-	const queuePageSize = parsePageSize(params.get("per_page"), 25)
+	const defaultPageSize = useDefaultPageSize()
+	const queuePageSize = parsePageSize(params.get("per_page"), defaultPageSize)
 	const pendingPage = useMemo(
 		() => paginateItems(sortedPending, queuePage, queuePageSize),
 		[sortedPending, queuePage, queuePageSize],
@@ -256,7 +258,7 @@ export default function AllocatorPendingPage() {
 							</FilterBar>
 						</div>
 
-						{pendingStatements.data.length ? (
+						{defaultPageSize !== undefined && pendingStatements.data.length ? (
 							<div className="flex flex-col gap-2">
 								<AnimatePresence mode="popLayout">
 									{pendingStatements.data.map((statement, index) => (
@@ -286,7 +288,7 @@ export default function AllocatorPendingPage() {
 									))}
 								</AnimatePresence>
 							</div>
-						) : pendingQuery === undefined ? null : (
+						) : pendingQuery === undefined || defaultPageSize === undefined ? null : (
 							<Empty className="border">
 								<EmptyHeader>
 									<EmptyMedia variant="icon">
@@ -302,7 +304,7 @@ export default function AllocatorPendingPage() {
 							</Empty>
 						)}
 
-						{pendingQuery !== undefined && (
+						{pendingQuery !== undefined && defaultPageSize !== undefined && (
 							<PaginationFooter
 								summary={`Showing ${pendingStatements.data.length} of ${pluralize(pendingStatements.total, "pending Statement")}.`}
 								page={pendingStatements.current_page}

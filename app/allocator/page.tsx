@@ -68,7 +68,7 @@ export default function AllocatorPage() {
 	)
 	const statements = statementsQuery ?? []
 	const paginated = useMemo(
-		() => paginateItems(statements, parsePage(page), parsePageSize(pageSize)),
+		() => paginateItems(statements, parsePage(page), parsePageSize(pageSize ?? null)),
 		[statements, page, pageSize],
 	)
 
@@ -340,7 +340,7 @@ export default function AllocatorPage() {
 					groupBy={dayGroups}
 					onRowClick={setOpenStatement}
 					emptyMessage="No statements found."
-					loading={statementsQuery === undefined}
+					loading={statementsQuery === undefined || pageSize === undefined}
 				/>
 			</PageContent>
 

@@ -16,6 +16,7 @@ import {
 	uploadBackupFile,
 } from "@/data/google-drive"
 import { SEED_HASH_KEY } from "@/data/seed"
+import { hasCustomSettings } from "@/data/settings"
 import { hashSnapshot } from "@/data/snapshot-hash"
 import { isRemoteNewer } from "@/logic/shared"
 
@@ -87,8 +88,7 @@ export async function driveLocalDirty(): Promise<boolean> {
 	const baseline = await baselineHash()
 	if (!baseline) {
 		return (
-			snapshot.settings.default_filter_start_date != null ||
-			snapshot.settings.default_filter_end_date_today ||
+			hasCustomSettings(snapshot.settings) ||
 			Object.values(snapshot.tables).some(rows => Array.isArray(rows) && rows.length > 0)
 		)
 	}
@@ -119,11 +119,7 @@ export async function syncDrive(): Promise<DriveSyncResult> {
 			(sum, rows) => sum + (Array.isArray(rows) ? rows.length : 0),
 			0,
 		)
-		if (
-			!total &&
-			snapshot.settings.default_filter_start_date == null &&
-			!snapshot.settings.default_filter_end_date_today
-		) {
+		if (!total && !hasCustomSettings(snapshot.settings)) {
 			return { outcome: "empty" }
 		}
 		const uploaded = await uploadBackupFile(token, JSON.stringify(snapshot), null)

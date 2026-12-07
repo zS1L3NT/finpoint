@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import WorkflowTabs from "@/components/workflow-tabs"
+import { useDefaultPageSize } from "@/hooks/use-settings"
 import { useUrlParams } from "@/hooks/use-url-params"
 import { cardEnter, SPRING, TRANSITION } from "@/lib/motion"
 import { classForCurrency, cn, formatCurrency, pluralize } from "@/lib/utils"
@@ -117,7 +118,8 @@ export default function FixDuplicatesPage() {
 		(!accountId || statements[0]?.account_id === accountId) &&
 		(!query || statements.some(s => s.description.toLowerCase().includes(query.toLowerCase())))
 	const pageNumber = parsePage(params.get("page"))
-	const pageSize = parsePageSize(params.get("per_page"), 10)
+	const defaultPageSize = useDefaultPageSize()
+	const pageSize = parsePageSize(params.get("per_page"), defaultPageSize)
 	const page =
 		view === "dismissed"
 			? {
@@ -211,7 +213,10 @@ export default function FixDuplicatesPage() {
 					</p>
 				</div>
 			</div>
-			{groups === undefined || dismissals === undefined || accounts === undefined ? null : (
+			{groups === undefined ||
+			dismissals === undefined ||
+			accounts === undefined ||
+			defaultPageSize === undefined ? null : (
 				<motion.div
 					initial={{ opacity: 0, y: 6 }}
 					animate={{ opacity: 1, y: 0 }}

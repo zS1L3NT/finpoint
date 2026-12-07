@@ -133,7 +133,7 @@ export default function RecordsPage() {
 	)
 	const records = recordsQuery ?? []
 	const paginated = useMemo(
-		() => paginateItems(records, parsePage(page), parsePageSize(pageSize)),
+		() => paginateItems(records, parsePage(page), parsePageSize(pageSize ?? null)),
 		[records, page, pageSize],
 	)
 	const columns = useRecordColumns<Record>({ onOpen: handleEdit, grouped: true })
@@ -193,7 +193,7 @@ export default function RecordsPage() {
 		[paginated],
 	)
 
-	if (recordsQuery === undefined) return null
+	if (recordsQuery === undefined || pageSize === undefined) return null
 
 	return (
 		<>
@@ -213,7 +213,7 @@ export default function RecordsPage() {
 					groupBy={byDay<Record>("Record")}
 					onRowClick={handleEdit}
 					emptyMessage="No records found."
-					loading={recordsQuery === undefined}
+					loading={recordsQuery === undefined || pageSize === undefined}
 				/>
 			</PageContent>
 

@@ -20,6 +20,7 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
 import {
 	Select,
 	SelectContent,
@@ -28,9 +29,11 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useSettings } from "@/hooks/use-settings"
 import { cn, pluralize } from "@/lib/utils"
 import { listCategories } from "@/logic/categories"
+import { MAX_PAGE_SIZE, PAGE_SIZES } from "@/logic/pagination"
 import { updateSettings } from "@/logic/settings"
 import { RULE_FIELDS } from "@/logic/statement-rules"
 import {
@@ -63,6 +66,8 @@ export default function SettingsPage() {
 	// Only the unsaved edits live here; untouched fields follow the live settings.
 	const [edits, setEdits] = useState<{ startDate?: string; endDateToday?: boolean }>({})
 	const [saving, setSaving] = useState(false)
+	const [pageSizeEdit, setPageSizeEdit] = useState<string>()
+	const [savingPageSize, setSavingPageSize] = useState(false)
 	const [accuracy, setAccuracy] = useState<SuggestionAccuracy | null>(null)
 	const [measuring, setMeasuring] = useState(false)
 
@@ -79,6 +84,7 @@ export default function SettingsPage() {
 		setSaving(true)
 		try {
 			await updateSettings({
+				...settings,
 				default_filter_start_date: startDate || null,
 				default_filter_end_date_today: endDateToday,
 			})
@@ -92,6 +98,24 @@ export default function SettingsPage() {
 			toast.error(cause instanceof Error ? cause.message : "Could not save settings.")
 		} finally {
 			setSaving(false)
+		}
+	}
+
+	const savedPageSize = String(settings?.default_page_size ?? "")
+	const pageSize = pageSizeEdit ?? savedPageSize
+	const changePageSize = (value: string) =>
+		setPageSizeEdit(value === savedPageSize ? undefined : value)
+	const handleSavePageSize = async () => {
+		if (!settings) return
+		setSavingPageSize(true)
+		try {
+			await updateSettings({ ...settings, default_page_size: Number(pageSize) })
+			setPageSizeEdit(prev => (prev === pageSize ? undefined : prev))
+			toast.success("Rows per page saved.")
+		} catch (cause) {
+			toast.error(cause instanceof Error ? cause.message : "Could not save settings.")
+		} finally {
+			setSavingPageSize(false)
 		}
 	}
 
@@ -183,6 +207,60 @@ export default function SettingsPage() {
 						onClick={() => void handleSaveFilters()}
 					>
 						{saving ? "Saving…" : "Save default filters"}
+					</Button>
+				</CardFooter>
+			</Card>
+
+			<Card className="max-w-3xl overflow-hidden">
+				<CardHeader className="border-b">
+					<CardTitle>Rows per page</CardTitle>
+					<CardDescription>
+						Choose how many rows every list shows per page.
+					</CardDescription>
+				</CardHeader>
+				<CardContent>
+					{settings === undefined ? null : (
+						<FormField
+							id="default_page_size"
+							label="Default rows per page"
+							description={`Pick a preset or enter any whole number up to ${MAX_PAGE_SIZE}.`}
+							className="max-w-md"
+						>
+							<div className="flex flex-wrap items-center gap-2">
+								<ToggleGroup
+									type="single"
+									aria-label="Preset rows per page"
+									value={PAGE_SIZES.includes(Number(pageSize)) ? pageSize : ""}
+									onValueChange={value => value && changePageSize(value)}
+								>
+									{PAGE_SIZES.map(size => (
+										<ToggleGroupItem key={size} value={String(size)}>
+											{size}
+										</ToggleGroupItem>
+									))}
+								</ToggleGroup>
+								<Input
+									id="default_page_size"
+									type="number"
+									inputMode="numeric"
+									min={1}
+									max={MAX_PAGE_SIZE}
+									step={1}
+									className="w-24"
+									value={pageSize}
+									onChange={e => changePageSize(e.target.value)}
+								/>
+							</div>
+						</FormField>
+					)}
+				</CardContent>
+				<CardFooter className="justify-end border-t bg-muted/20">
+					<Button
+						type="button"
+						disabled={pageSize === savedPageSize || savingPageSize}
+						onClick={() => void handleSavePageSize()}
+					>
+						{savingPageSize ? "Saving…" : "Save rows per page"}
 					</Button>
 				</CardFooter>
 			</Card>
