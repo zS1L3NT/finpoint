@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 import { expectPointerCursor } from "../support/assertions"
 import { IDS, learnedCoffee, statementRules } from "../support/data"
 import {
@@ -145,42 +145,6 @@ async function openPreview(page: Page, href: string) {
 	await page.locator(`main a[href="${href}"]`).filter({ visible: true }).first().click()
 }
 
-async function sampleWarningCollapse(page: Page, dialog: Locator) {
-	await expect(
-		dialog.locator("div.overflow-hidden").filter({ hasText: "stays Pending until" }).first(),
-	).toHaveCSS("opacity", "1")
-	const recorder = await page.evaluateHandle(() => ({
-		done: new Promise<{ opacity: number; height: number }[]>(resolve => {
-			const frames: { opacity: number; height: number }[] = []
-			let count = 0
-			const tick = () => {
-				const target = [
-					...document.querySelectorAll(
-						'[data-slot="dialog-content"] div.overflow-hidden',
-					),
-				].find(element => element.textContent?.includes("stays Pending until"))
-				frames.push(
-					target
-						? {
-								opacity: Number(getComputedStyle(target).opacity),
-								height: target.getBoundingClientRect().height,
-							}
-						: { opacity: 0, height: 0 },
-				)
-				if (++count < 24) requestAnimationFrame(tick)
-				else resolve(frames)
-			}
-			tick()
-		}),
-	}))
-	await dialog.getByLabel("Amount", { exact: true }).fill("0")
-	try {
-		return await recorder.evaluate(state => state.done)
-	} finally {
-		await recorder.dispose()
-	}
-}
-
 test("editor popups: every create and update dialog enters as a whole", {
 	tag: ["@reduced-motion"],
 }, async ({ page, workspace }) => {
@@ -269,13 +233,13 @@ test("Monthly Budget editor: inherited amount reveals smoothly after override ac
 	}
 })
 
-test("Record creator: pending warning reveals and collapses smoothly", {
+test("Record creator: the pending status changes in place without resizing", {
 	tag: ["@reduced-motion"],
 }, async ({ page, workspace }) => {
 	test.setTimeout(90_000)
 	void workspace
 	for (const amount of ["-12.34", "0"]) {
-		await test.step(`Record creator: pending warning reveals and collapses smoothly for amount ${amount}`, async () => {
+		await test.step(`Record creator: the pending status changes in place without resizing for amount ${amount}`, async () => {
 			void workspace
 			const text = `${longText}(${amount})`
 			const dialog = await openEditor(
@@ -304,66 +268,44 @@ test("Record creator: pending warning reveals and collapses smoothly", {
 					.getByLabel("Monthly budget", { exact: true })
 					.locator('xpath=ancestor::*[@data-slot="field"][1]'),
 			).toContainText(/Set by |Category default/)
-			// The pending warning tracks the amount/allocation mismatch, not just mount state.
+			// The status line under Amount is always there: the amount changes its words in place,
+			// so the creator never grows, shrinks or animates a line in or out as the user types.
 			const mismatch = dialog.getByText(
 				"This Record stays Pending until its amount equals its Allocations.",
 			)
-			const expectWarningReveal = async (value: string) => {
+			const status = dialog.getByRole("status").filter({ hasText: "No Statements allocated" })
+			await expect(status).toHaveCount(1)
+			await status.evaluate(element => {
+				element.setAttribute("data-original", "")
+			})
+			const height = () =>
+				dialog.evaluate(element => Math.round(element.getBoundingClientRect().height))
+			const before = await height()
+			const expectInPlace = async (value: string, pending: boolean) => {
 				const samples = await sampleVisibleRowAnimations(
 					page,
-					'[data-slot="dialog-content"] div.overflow-hidden',
+					'[data-slot="dialog-content"] [role="status"]',
 					() => dialog.getByLabel("Amount", { exact: true }).fill(value),
 				)
-				const warning = samples.find(sample => sample.text.includes("stays Pending until"))
-				expect(warning, "Conditional warning wrapper is sampled").toBeDefined()
-				const frames = warning?.frames ?? []
-				expect(
-					frames.length,
-					"Conditional warning is sampled over multiple frames",
-				).toBeGreaterThan(2)
-				if (
-					!(await page.evaluate(
-						() => matchMedia("(prefers-reduced-motion: reduce)").matches,
-					))
-				) {
+				if (pending) await expect(mismatch).toHaveCount(1)
+				else await expect(mismatch).toHaveCount(0)
+				// The same element, never remounted, and it never fades.
+				await expect(dialog.locator("[role=status][data-original]")).toHaveCount(1)
+				for (const sample of samples)
 					expect(
-						Math.min(...frames.map(frame => frame.opacity)),
-						"Newly revealed warning fades in after action",
-					).toBeLessThan(0.95)
-					expect(frames.at(-1)?.opacity).toBeGreaterThan(0.99)
-				}
-			}
-			const expectWarningHide = async () => {
-				const frames = await sampleWarningCollapse(page, dialog)
-				await expect(mismatch).toHaveCount(0)
-				if (
-					!(await page.evaluate(
-						() => matchMedia("(prefers-reduced-motion: reduce)").matches,
-					))
-				) {
-					expect(
-						frames.length,
-						"Collapse is sampled over multiple frames",
-					).toBeGreaterThan(2)
-					const first = frames[0]
-					const last = frames.at(-1)
-					expect(first?.opacity ?? Number.NaN).toBeGreaterThan(0.5)
-					expect(
-						(last?.opacity ?? 1) < (first?.opacity ?? 0) ||
-							(last?.height ?? 0) < (first?.height ?? 0),
-						"Collapsing warning shrinks instead of replaying an entrance",
-					).toBe(true)
-				}
+						Math.min(...sample.frames.map(frame => frame.opacity)),
+						"the status line does not fade",
+					).toBeGreaterThan(0.99)
+				expect(await height(), "the creator keeps its height").toBe(before)
 			}
 			if (amount === "0") {
 				await expect(mismatch).toHaveCount(0)
-				await expectWarningReveal("-12.34")
-				await expect(mismatch).toBeVisible()
-				await expectWarningHide()
+				await expectInPlace("-12.34", true)
+				await expectInPlace("0", false)
 			} else {
-				await expect(mismatch).toBeVisible()
-				await expectWarningHide()
-				await expectWarningReveal(amount)
+				await expect(mismatch).toHaveCount(1)
+				await expectInPlace("0", false)
+				await expectInPlace(amount, true)
 			}
 		})
 	}
@@ -413,15 +355,15 @@ test("Record creator: an allocation card grows for its error without squashing",
 	).toBe(true)
 })
 
-test("Record creator: learned chips and late autofill notes rise in after the creator opens", {
+test("Record creator: learned chips rise in after the creator opens", {
 	tag: ["@reduced-motion"],
 }, async ({ page }) => {
 	await seedWorkspace(page, "populated", {
 		...learnedCoffee(),
 		statement_rules: statementRules(),
 	})
-	// A tall viewport fits the whole creator, so every late chip and note
-	// occupies the viewport while it enters.
+	// A tall viewport fits the whole creator, so every late chip occupies the
+	// viewport while it enters.
 	const size = page.viewportSize() ?? { width: 1440, height: 900 }
 	await page.setViewportSize({ width: size.width, height: 1400 })
 	await page.goto("/allocator?select=1")
@@ -441,19 +383,13 @@ test("Record creator: learned chips and late autofill notes rise in after the cr
 	await expect(warm).toHaveCount(0)
 	const samples = await sampleVisibleRowAnimations(
 		page,
-		'[aria-label="Suggestions from past Records"] button, #title-autopopulated, #category_id-autopopulated, #datetime-autopopulated',
+		'[aria-label="Suggestions from past Records"] button',
 		() => page.getByRole("button", { name: "Create Record" }).click(),
 	)
-	const present = samples.filter(sample => sample.text.includes("Copied from the statement"))
-	const late = samples.filter(sample => !sample.text.includes("Copied from the statement"))
-	expect(
-		samples.length,
-		"chips, late autofill notes and the open-time datetime note are all sampled",
-	).toBeGreaterThanOrEqual(6)
-	expect(late.length, "chips and late autofill notes animate").toBeGreaterThanOrEqual(5)
-	expect(present.length, "the datetime note is present at open").toBe(1)
+	const late = samples
+	expect(late.length, "the learned chips are all sampled").toBeGreaterThanOrEqual(3)
 	if (await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)) {
-		expectReducedRowMovement(samples, 6)
+		expectReducedRowMovement(samples, 3)
 	} else {
 		for (const sample of late) {
 			const frames = sample.frames
@@ -470,20 +406,6 @@ test("Record creator: learned chips and late autofill notes rise in after the cr
 				`${sample.text}: late content rises with a translate on some frame`,
 			).toBe(true)
 		}
-	}
-	for (const sample of present) {
-		expect(
-			Math.min(...sample.frames.map(frame => frame.opacity)),
-			`${sample.text}: the open-time note does not fade independently`,
-		).toBe(1)
-		expect(
-			new Set(
-				sample.frames.map(
-					frame => `${frame.transform}|${frame.translate}|${frame.scale}|${frame.rotate}`,
-				),
-			).size,
-			`${sample.text}: the open-time note does not move independently`,
-		).toBe(1)
 	}
 	await test.info().attach("rule-suggestion-frames", {
 		body: JSON.stringify(samples),

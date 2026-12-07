@@ -3,13 +3,8 @@ import { useLiveQuery } from "dexie-react-hooks"
 import { AnimatePresence, motion } from "framer-motion"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
-import { AllocationMismatch } from "@/components/allocate-bar"
-import {
-	AllocationEditCard,
-	allocatedOf,
-	BankMark,
-	scrollToSection,
-} from "@/components/dialogs/item-preview"
+import { AllocationStatus } from "@/components/allocate-bar"
+import { AllocationEditCard, BankMark, scrollToSection } from "@/components/dialogs/item-preview"
 import AmountField from "@/components/form/amount-field"
 import CategoryField from "@/components/form/category-field"
 import DatetimeField from "@/components/form/datetime-field"
@@ -41,7 +36,7 @@ import { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { canUseMonthlyBudget } from "@/lib/analytics"
-import { COLLAPSE_MOTION, FIELD_NOTE_COLLAPSE_MOTION, SPRING, TRANSITION } from "@/lib/motion"
+import { COLLAPSE_MOTION, SPRING, TRANSITION } from "@/lib/motion"
 import { cn, formatCurrency, formatDatetime, pluralize, round2 } from "@/lib/utils"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import { inferRecordDatetime } from "@/logic/record-defaults"
@@ -134,8 +129,6 @@ export default function RecordCreatorDialog({
 	const ruleSession = useRef("")
 	const appliedAutofill = useRef(false)
 	const touchedFields = useRef(new Set<RuleField>())
-	// Rule name per autofilled field; editing the field drops its note.
-	const [autofilledBy, setAutofilledBy] = useState<Partial<Record<RuleField, string>>>({})
 	// Learned chips wait for rule autofill, so a chip for the value a rule is about to fill never
 	// flashes in and out.
 	const [autofillSettled, setAutofillSettled] = useState(false)
@@ -147,23 +140,6 @@ export default function RecordCreatorDialog({
 	const { locked, run } = useSubmitLock(isOpen)
 
 	const inferredDatetime = inferRecordDatetime(statements)
-	// The date and the time are filled in, and edited away, independently.
-	const datetimeNote = (value: string) => ({
-		date:
-			value.slice(0, 10) !== inferredDatetime.value.slice(0, 10)
-				? undefined
-				: inferredDatetime.source === "description"
-					? "Inferred from the statement description."
-					: "Copied from the statement date.",
-		// The date and the time are marked apart: a date without a time fills midnight, which
-		// leaves the time unmarked as if the user had not been given one.
-		time:
-			value.slice(11) !== inferredDatetime.value.slice(11) || !inferredDatetime.hasTime
-				? undefined
-				: inferredDatetime.source === "description"
-					? "From the description."
-					: "From the statement.",
-	})
 	const categoriesFlat = categories.flatMap(category => [category, ...category.children])
 
 	const form = useForm({
@@ -241,7 +217,6 @@ export default function RecordCreatorDialog({
 		amount: round2(state.values.amount),
 		allocated: round2(state.values.statements.reduce((acc, el) => acc + el.amount, 0)),
 	}))
-	const isPendingAmount = mismatch.allocated !== mismatch.amount
 	const analytics = useStore(form.store, state => ({
 		treatment: state.values.analytics_treatment,
 		categoryId: state.values.category_id,
@@ -313,7 +288,6 @@ export default function RecordCreatorDialog({
 			ruleSession.current = session
 			appliedAutofill.current = false
 			touchedFields.current.clear()
-			setAutofilledBy({})
 			setAutofillSettled(false)
 			setIncludeSimilar(false)
 			form.reset()
@@ -321,7 +295,6 @@ export default function RecordCreatorDialog({
 		if (recommendations === undefined || appliedAutofill.current) return
 		appliedAutofill.current = true
 		const values = recommendationAutofill(recommendations)
-		const applied: Partial<Record<RuleField, string>> = {}
 		for (const field of [
 			"category_id",
 			"analytics_treatment",
@@ -346,21 +319,12 @@ export default function RecordCreatorDialog({
 					continue
 			}
 			applyRecommendation({ field, value: values[field] ?? null })
-			applied[field] = recommendations.find(r => r.field === field)?.rule_name
 		}
-		setAutofilledBy(applied)
 		setAutofillSettled(true)
 	}, [isOpen, statements, recommendations, form, categoriesFlat, applyRecommendation])
 	const touch = (field: RuleField) => {
 		touchedFields.current.add(field)
-		setAutofilledBy(current => {
-			const next = { ...current }
-			delete next[field]
-			return next
-		})
 	}
-	const autofillNote = (field: RuleField) =>
-		autofilledBy[field] ? `Autofilled by the “${autofilledBy[field]}” rule.` : undefined
 	const ruleSuggestions = (field: RuleField) => (
 		<RuleSuggestions
 			field={field}
@@ -452,7 +416,6 @@ export default function RecordCreatorDialog({
 												id={field.name}
 												label="Title"
 												placeholder="What was this for?"
-												autopopulated={autofillNote("title")}
 												value={field.state.value}
 												suggestions={[
 													...(learned?.ranked.title ?? []),
@@ -477,7 +440,6 @@ export default function RecordCreatorDialog({
 												id={field.name}
 												label="People"
 												placeholder="Add people"
-												autopopulated={autofillNote("people")}
 												value={field.state.value}
 												suggestions={completions.people}
 												errors={mergeErrors(
@@ -508,7 +470,6 @@ export default function RecordCreatorDialog({
 												...completions.locations,
 											]),
 										]}
-										autopopulated={autofillNote("location")}
 										errors={{
 											location: getApiFieldErrors("location"),
 											to_location: getApiFieldErrors("to_location"),
@@ -530,11 +491,6 @@ export default function RecordCreatorDialog({
 										{field => (
 											<DatetimeField
 												id={field.name}
-												autopopulated={
-													statements.length && field.state.value
-														? datetimeNote(field.state.value)
-														: undefined
-												}
 												value={field.state.value}
 												errors={mergeErrors(
 													field.state.meta.errors,
@@ -547,54 +503,41 @@ export default function RecordCreatorDialog({
 											/>
 										)}
 									</form.Field>
-									<form.Field name="amount">
-										{field => (
-											<AmountField
-												id={field.name}
-												label="Amount"
-												placeholder="0.00"
-												autopopulated={
-													statements.length && !field.state.meta.isDirty
-														? "Autopopulated from the available statement amounts."
-														: undefined
-												}
-												value={field.state.value}
-												errors={mergeErrors(
-													field.state.meta.errors,
-													field.name,
-												)}
-												onChange={value => {
-													field.handleChange(value)
-													clearApiError(field.name)
-												}}
-											/>
-										)}
-									</form.Field>
-									<AnimatePresence initial={false}>
-										{isPendingAmount && (
-											<motion.div
-												className="overflow-hidden"
-												{...FIELD_NOTE_COLLAPSE_MOTION}
-											>
-												<AllocationMismatch
-													allocated={mismatch.allocated}
-													onUseAllocated={() => {
-														form.setFieldValue(
-															"amount",
-															mismatch.allocated,
-														)
-														clearApiError("amount")
+									<div className="grid gap-1.5">
+										<form.Field name="amount">
+											{field => (
+												<AmountField
+													id={field.name}
+													label="Amount"
+													placeholder="0.00"
+													value={field.state.value}
+													errors={mergeErrors(
+														field.state.meta.errors,
+														field.name,
+													)}
+													onChange={value => {
+														field.handleChange(value)
+														clearApiError(field.name)
 													}}
 												/>
-											</motion.div>
-										)}
-									</AnimatePresence>
+											)}
+										</form.Field>
+										{/* Always there, so typing never shifts the form. */}
+										<AllocationStatus
+											amount={mismatch.amount}
+											allocated={mismatch.allocated}
+											count={statements.length}
+											onUseAllocated={() => {
+												form.setFieldValue("amount", mismatch.allocated)
+												clearApiError("amount")
+											}}
+										/>
+									</div>
 									<form.Field name="category_id">
 										{field => (
 											<CategoryField
 												id={field.name}
 												label="Category"
-												autopopulated={autofillNote("category_id")}
 												value={field.state.value}
 												categories={categories}
 												errors={mergeErrors(
@@ -657,10 +600,6 @@ export default function RecordCreatorDialog({
 										monthlyBudgetSuggestions={ruleSuggestions(
 											"monthly_budget_id",
 										)}
-										treatmentAutopopulated={autofillNote("analytics_treatment")}
-										monthlyBudgetAutopopulated={autofillNote(
-											"monthly_budget_id",
-										)}
 										onTreatmentChange={value => {
 											touch("analytics_treatment")
 											form.setFieldValue("analytics_treatment", value)
@@ -681,17 +620,9 @@ export default function RecordCreatorDialog({
 									!statements.length && "hidden",
 								)}
 							>
-								<div className="grid gap-0.5">
-									<h3 className="text-sm font-semibold">Statement allocations</h3>
-									<div className="text-sm text-muted-foreground tabular-nums">
-										{allocatedOf(
-											mismatch.allocated,
-											mismatch.amount,
-											statements.length,
-											"Statement",
-										)}
-									</div>
-								</div>
+								<h3 className="text-sm leading-7 font-semibold">
+									Statement allocations
+								</h3>
 
 								<ScrollArea className="h-fit max-h-200">
 									<div className="relative flex flex-col gap-2">
@@ -751,12 +682,6 @@ export default function RecordCreatorDialog({
 																				)}
 																			</span>
 																		</>
-																	}
-																	share={
-																		allocable === 0
-																			? 0
-																			: field.state.value /
-																				allocable
 																	}
 																	invalid={!!errors.length}
 																>

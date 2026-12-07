@@ -6,6 +6,7 @@ import {
 	PreviewHeader,
 	PreviewItem,
 	PreviewSection,
+	PreviewSections,
 } from "@/components/dialogs/item-preview"
 import { PendingStatementForm } from "@/components/dialogs/pending-statement"
 import RecordEditorDialog from "@/components/dialogs/record-editor"
@@ -76,7 +77,7 @@ export default function StatementDialog({
 					initialFocus={
 						mode === "view" ? (current.is_pending ? editButton : popup) : undefined
 					}
-					className="md:max-w-4xl"
+					className={mode === "view" ? "md:max-w-2xl" : "md:max-w-4xl"}
 				>
 					{mode === "view" ? (
 						<StatementPreview
@@ -192,15 +193,12 @@ function StatementPreview({
 
 			<DialogBody>
 				{/* Back from the form, the preview fades in where it was; opening, the popup enters whole. */}
-				<div
-					className={cn(
-						"grid gap-8 lg:grid-cols-[2fr_3fr]",
-						focusEdit && "fade-in animate-in duration-150 ease-out",
-					)}
+				{/* One column: the facts, then the Allocations. The header carries the description and amount. */}
+				<PreviewSections
+					className={cn(focusEdit && "fade-in animate-in duration-150 ease-out")}
 				>
-					{/* The header carries the description and amount; every other fact sits here, icon-led. */}
 					<PreviewSection title="Statement information">
-						<dl className="grid gap-4">
+						<dl className="grid gap-3">
 							<PreviewItem icon="lucide:calendar-clock" label="Date & time">
 								{when.isValid ? (
 									<span className="grid gap-0.5">
@@ -228,7 +226,7 @@ function StatementPreview({
 								label="Status"
 							>
 								{statement.is_pending ? (
-									<span className="grid gap-0.5">
+									<span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
 										Pending
 										<span className="text-xs text-muted-foreground">
 											Awaiting confirmation
@@ -242,7 +240,7 @@ function StatementPreview({
 					</PreviewSection>
 
 					<StatementAllocations statement={statement} onOpenRecord={onOpenRecord} />
-				</div>
+				</PreviewSections>
 			</DialogBody>
 
 			{/* Imported Statements are read-only; the corner X and Escape close. */}
@@ -278,11 +276,8 @@ function StatementAllocations({
 		>
 			<AllocationList
 				items={statement.records}
-				empty={{
-					icon: "lucide:receipt-text",
-					title: "No Records",
-					description: "Allocate this Statement from a Record or the Allocator.",
-				}}
+				noun="record"
+				empty="No Records allocated. Allocate this Statement from a Record or the Allocator."
 				render={record => ({
 					media: <Icon {...record.category} size={14} />,
 					title: record.title,

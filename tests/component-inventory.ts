@@ -101,7 +101,7 @@ export const componentInventory: InventoryEntry[] = [
 		path: "src/components/allocate-bar.tsx",
 		owner: "team3",
 		routes: ["/statements", "/allocator", "/records"],
-		visibleExports: ["AllocationMismatch"],
+		visibleExports: ["AllocationStatus"],
 		// Its Statement page went; the harness still renders it.
 		dormantExports: ["default"],
 		helperExports: [],
@@ -322,13 +322,11 @@ export const componentInventory: InventoryEntry[] = [
 			"AllocationEditCard",
 			"AllocationList",
 			"BankMark",
-			"PreviewDivider",
 			"PreviewHeader",
 			"PreviewItem",
-			"PreviewNote",
 			"PreviewRoute",
 			"PreviewSection",
-			"ShareMeter",
+			"PreviewSections",
 		],
 		dormantExports: [],
 		helperExports: ["allocatedOf", "scrollToSection"],
@@ -2435,16 +2433,16 @@ export const behaviourCoverage: Record<string, string[]> = {
 		"Record creator: backdrop, values, cursors, fit and keyboard reopen work",
 		"Record creator: popup enters as a whole",
 		"Record creator: validates required fields, applies Category defaults, and persists amount -12.34 and long text",
-		"Record creator: pending warning reveals and collapses smoothly for amount -12.34",
+		"Record creator: the pending status changes in place without resizing for amount -12.34",
 		"Record creator: validates required fields, applies Category defaults, and persists amount 0 and long text",
-		"Record creator: pending warning reveals and collapses smoothly for amount 0",
+		"Record creator: the pending status changes in place without resizing for amount 0",
 		"Record creator: clearing the selected date shows date validation and archived Monthly Budgets stay unavailable",
 	],
 	"src/components/dialogs/record-creator.tsx#editor.validation": [
 		"Record creator: validates required fields, applies Category defaults, and persists amount -12.34 and long text",
-		"Record creator: pending warning reveals and collapses smoothly for amount -12.34",
+		"Record creator: the pending status changes in place without resizing for amount -12.34",
 		"Record creator: validates required fields, applies Category defaults, and persists amount 0 and long text",
-		"Record creator: pending warning reveals and collapses smoothly for amount 0",
+		"Record creator: the pending status changes in place without resizing for amount 0",
 		"Record creator: clearing the selected date shows date validation and archived Monthly Budgets stay unavailable",
 	],
 	"src/components/dialogs/record-editor.tsx#editor.open": [
@@ -2500,14 +2498,9 @@ export const behaviourCoverage: Record<string, string[]> = {
 	"src/components/dialogs/item-preview.tsx#export.AllocationEditCard.behaviour": [
 		"Record editor: removing an Allocation keeps its sibling identity and persists",
 	],
-	"src/components/dialogs/item-preview.tsx#export.PreviewNote.behaviour": [
-		"Record detail nulls: renders amount, Category, Treatment and Allocations",
-	],
-	"src/components/dialogs/item-preview.tsx#export.ShareMeter.behaviour": [
-		"Statement detail: split Allocation shows its assigned amount and confirmed Account",
-	],
-	"src/components/dialogs/item-preview.tsx#export.PreviewDivider.behaviour": [
+	"src/components/dialogs/item-preview.tsx#export.PreviewSections.behaviour": [
 		"Record detail salaryIncome: renders amount, Category, Treatment and Allocations",
+		"Statement detail: split Allocation shows its assigned amount and confirmed Account",
 	],
 	"src/components/dialogs/item-preview.tsx#export.PreviewRoute.behaviour": [
 		"Record editor: people are added as chips and a Location splits into From and To",
@@ -2662,14 +2655,14 @@ export const behaviourCoverage: Record<string, string[]> = {
 	"src/components/form/field.tsx#export.FormField.behaviour": [
 		"field validation: errors render as alerts",
 		"Account editor: required name and unicode rename persist after reload",
-		"Record creator: rule autofill fills fields, notes the rule and drops the note when edited",
-		"Record creator: learned chips and late autofill notes rise in after the creator opens",
+		"Record creator: rule autofill fills fields without notes and an edit sticks",
+		"Record creator: learned chips rise in after the creator opens",
 	],
 	"src/components/form/field.tsx#field.input": [
 		"field validation: errors render as alerts",
 		"Account editor: required name and unicode rename persist after reload",
-		"Record creator: rule autofill fills fields, notes the rule and drops the note when edited",
-		"Record creator: learned chips and late autofill notes rise in after the creator opens",
+		"Record creator: rule autofill fills fields without notes and an edit sticks",
+		"Record creator: learned chips rise in after the creator opens",
 	],
 	"src/components/form/record-analytics-fields.tsx#export.default.behaviour": [
 		"Record creator: rule autofill of Treatment and Monthly Budget follows the analytics rules",
@@ -2699,9 +2692,9 @@ export const behaviourCoverage: Record<string, string[]> = {
 		"Record creator: learned suggestions apply on click and paused or archived rules stay out",
 	],
 	"src/components/form/rule-suggestions.tsx#export.default.behaviour": [
-		"Record creator: rule autofill fills fields, notes the rule and drops the note when edited",
+		"Record creator: rule autofill fills fields without notes and an edit sticks",
 		"Record creator: learned suggestions apply on click and paused or archived rules stay out",
-		"Record creator: learned chips and late autofill notes rise in after the creator opens",
+		"Record creator: learned chips rise in after the creator opens",
 	],
 	"src/components/charts/cashflow-chart.tsx#export.default.behaviour": [
 		"Spending forecast: retains gradient backdrops and comparison lines",
@@ -2826,7 +2819,7 @@ export const behaviourCoverage: Record<string, string[]> = {
 		"amount and badge: optional states keep signs, pending values and colour fallback",
 		"Record editor: long Monthly Budget option can be picked, cleared and disabled by Treatment",
 	],
-	"src/components/allocate-bar.tsx#export.AllocationMismatch.behaviour": [
+	"src/components/allocate-bar.tsx#export.AllocationStatus.behaviour": [
 		"Record creator: an insufficient Allocation warns that the Record stays Pending",
 	],
 	"src/components/allocate-bar.tsx#export.default.behaviour": [
@@ -4180,9 +4173,9 @@ export const behaviourCoverage: Record<string, string[]> = {
 	],
 	"src/components/dialogs/record-creator.tsx#editor.long": [
 		"Record creator: validates required fields, applies Category defaults, and persists amount -12.34 and long text",
-		"Record creator: pending warning reveals and collapses smoothly for amount -12.34",
+		"Record creator: the pending status changes in place without resizing for amount -12.34",
 		"Record creator: validates required fields, applies Category defaults, and persists amount 0 and long text",
-		"Record creator: pending warning reveals and collapses smoothly for amount 0",
+		"Record creator: the pending status changes in place without resizing for amount 0",
 	],
 	"src/components/dialogs/record-editor.tsx#editor.long": [
 		"Record editor: null optional fields, long title, sign and penny keyboard steps persist",
@@ -4193,7 +4186,7 @@ export const behaviourCoverage: Record<string, string[]> = {
 	],
 	"src/components/dialogs/record-creator.tsx#editor.conditional": [
 		"Record creator: validates required fields, applies Category defaults, and persists amount -12.34 and long text",
-		"Record creator: pending warning reveals and collapses smoothly for amount -12.34",
+		"Record creator: the pending status changes in place without resizing for amount -12.34",
 		"Record creator: clearing the selected date shows date validation and archived Monthly Budgets stay unavailable",
 	],
 	"src/components/dialogs/record-editor.tsx#editor.conditional": [

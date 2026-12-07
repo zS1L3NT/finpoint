@@ -1,6 +1,5 @@
 import { useLiveQuery } from "dexie-react-hooks"
 import { AnimatePresence, motion } from "framer-motion"
-import { PreviewDivider } from "@/components/dialogs/item-preview"
 import SelectField from "@/components/form/select-field"
 import {
 	canUseDefaultMonthlyBudget,
@@ -27,8 +26,6 @@ export default function RecordAnalyticsFields({
 	monthlyBudgets: monthlyBudgetsProp,
 	treatmentSuggestions,
 	monthlyBudgetSuggestions,
-	treatmentAutopopulated,
-	monthlyBudgetAutopopulated,
 	onTreatmentChange,
 	onMonthlyBudgetChange,
 }: {
@@ -44,8 +41,6 @@ export default function RecordAnalyticsFields({
 	monthlyBudgets?: Awaited<ReturnType<typeof listMonthlyBudgets>>
 	treatmentSuggestions?: React.ReactNode
 	monthlyBudgetSuggestions?: React.ReactNode
-	treatmentAutopopulated?: string
-	monthlyBudgetAutopopulated?: string
 	onTreatmentChange: (value: string) => void
 	onMonthlyBudgetChange: (value: string, source: "category" | "manual") => void
 }) {
@@ -72,16 +67,15 @@ export default function RecordAnalyticsFields({
 	const setBy = categoryName ? `Set by ${categoryName}` : "Category default"
 
 	return (
-		// A named rule rather than a card, with Treatment and Monthly budget side by side.
-		<section className="grid gap-4">
-			<PreviewDivider title="Analytics" />
+		// A section like the preview's, under a hairline, with Treatment and Monthly budget side by side.
+		<section className="grid gap-4 border-t pt-6">
+			<h3 className="text-sm leading-7 font-semibold">Analytics</h3>
 			<div className="grid items-start gap-4 sm:grid-cols-2">
 				<div className="grid min-w-0 gap-4">
 					<SelectField
 						id="analytics_treatment"
 						label="Treatment"
 						hint={treatmentValue === CATEGORY_DEFAULT ? setBy : undefined}
-						autopopulated={treatmentAutopopulated}
 						value={treatmentValue}
 						items={[
 							...(categoryTreatment !== undefined
@@ -113,7 +107,6 @@ export default function RecordAnalyticsFields({
 								id="monthly_budget_id"
 								label="Monthly budget"
 								hint={monthlyBudgetValue === CATEGORY_DEFAULT ? setBy : undefined}
-								autopopulated={monthlyBudgetAutopopulated}
 								disabled={!monthlyBudgetEligible}
 								value={monthlyBudgets === undefined ? "" : monthlyBudgetValue}
 								placeholder={

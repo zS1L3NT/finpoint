@@ -715,7 +715,8 @@ test("Record editor: people are added as chips and a Location splits into From a
 	const place = preview
 		.getByText("Location", { exact: true })
 		.locator("xpath=following-sibling::dd")
-	await expect(place).toHaveText("HomeChangi")
+	// The route reads its direction out to screen readers; the drawing shows it.
+	await expect(place).toHaveText("From HomeTo Changi")
 	await expect(
 		preview.getByText("People", { exact: true }).locator("xpath=following-sibling::dd"),
 	).toHaveText(`${known}Someone New`)

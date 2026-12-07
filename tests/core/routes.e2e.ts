@@ -714,7 +714,10 @@ test.describe("pinned 15 October 2026 date", () => {
 					const allocations = data.allocations.filter(row => row.record_id === record.id)
 					if (!allocations.length)
 						await expect(
-							preview.getByText("No Statements", { exact: true }),
+							preview.getByText(
+								"No Statements allocated. Edit the Record to allocate a Statement.",
+								{ exact: true },
+							),
 						).toBeVisible()
 					else
 						for (const allocation of allocations) {
@@ -931,7 +934,12 @@ test.describe("pinned 15 October 2026 date", () => {
 			await page.goto(`/statements?statement=${IDS.statements.unallocated[0]}`)
 			const preview = page.getByRole("dialog", { name: "Statement", exact: true })
 			await expect(preview).toContainText("DON DON DONKI PURCHASE 8821")
-			await expect(preview.getByText("No Records", { exact: true })).toBeVisible()
+			await expect(
+				preview.getByText(
+					"No Records allocated. Allocate this Statement from a Record or the Allocator.",
+					{ exact: true },
+				),
+			).toBeVisible()
 			await expect(preview.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0)
 		})
 	})

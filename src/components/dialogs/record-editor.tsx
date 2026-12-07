@@ -4,18 +4,17 @@ import { AnimatePresence, motion } from "framer-motion"
 import { DateTime } from "luxon"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
-import { AllocationMismatch } from "@/components/allocate-bar"
+import { AllocationStatus } from "@/components/allocate-bar"
 import {
 	AllocationEditCard,
 	AllocationList,
 	allocatedOf,
 	BankMark,
-	PreviewDivider,
 	PreviewHeader,
 	PreviewItem,
-	PreviewNote,
 	PreviewRoute,
 	PreviewSection,
+	PreviewSections,
 	scrollToSection,
 } from "@/components/dialogs/item-preview"
 import StatementDialog from "@/components/dialogs/statement"
@@ -55,7 +54,7 @@ import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useDefaultFilterEndDateToday, useDefaultFilterStartDate } from "@/hooks/use-settings"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { canUseMonthlyBudget, treatmentLabel } from "@/lib/analytics"
-import { FIELD_NOTE_COLLAPSE_MOTION, SPRING, TRANSITION } from "@/lib/motion"
+import { SPRING, TRANSITION } from "@/lib/motion"
 import { cn, formatCurrency, parseDatetime, round2 } from "@/lib/utils"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import {
@@ -132,7 +131,7 @@ export default function RecordEditorDialog({
 					container={container}
 					// The preview opens on Edit, so Enter goes straight to the form.
 					initialFocus={mode === "view" ? editButton : undefined}
-					className="md:max-w-4xl"
+					className={mode === "view" ? "md:max-w-2xl" : "md:max-w-4xl"}
 				>
 					{mode === "view" ? (
 						<RecordPreview
@@ -317,7 +316,6 @@ function RecordEditForm({
 		amount: round2(state.values.amount),
 		allocated: round2(state.values.statements.reduce((acc, el) => acc + el.amount, 0)),
 	}))
-	const isPendingAmount = mismatch.allocated !== mismatch.amount
 	const analytics = useStore(form.store, state => ({
 		treatment: state.values.analytics_treatment,
 		categoryId: state.values.category_id,
@@ -502,40 +500,36 @@ function RecordEditForm({
 										/>
 									)}
 								</form.Field>
-								<form.Field name="amount">
-									{field => (
-										<AmountField
-											id={field.name}
-											label="Amount"
-											placeholder="0.00"
-											value={field.state.value}
-											errors={mergeErrors(
-												field.state.meta.errors,
-												field.name,
-											)}
-											onChange={value => {
-												field.handleChange(value)
-												clearApiError(field.name)
-											}}
-										/>
-									)}
-								</form.Field>
-								<AnimatePresence initial={false}>
-									{isPendingAmount && (
-										<motion.div
-											className="overflow-hidden"
-											{...FIELD_NOTE_COLLAPSE_MOTION}
-										>
-											<AllocationMismatch
-												allocated={mismatch.allocated}
-												onUseAllocated={() => {
-													form.setFieldValue("amount", mismatch.allocated)
-													clearApiError("amount")
+								{/* The status line is always there, so typing never changes the form's height. */}
+								<div className="grid gap-1.5">
+									<form.Field name="amount">
+										{field => (
+											<AmountField
+												id={field.name}
+												label="Amount"
+												placeholder="0.00"
+												value={field.state.value}
+												errors={mergeErrors(
+													field.state.meta.errors,
+													field.name,
+												)}
+												onChange={value => {
+													field.handleChange(value)
+													clearApiError(field.name)
 												}}
 											/>
-										</motion.div>
-									)}
-								</AnimatePresence>
+										)}
+									</form.Field>
+									<AllocationStatus
+										amount={mismatch.amount}
+										allocated={mismatch.allocated}
+										count={formStatements.length}
+										onUseAllocated={() => {
+											form.setFieldValue("amount", mismatch.allocated)
+											clearApiError("amount")
+										}}
+									/>
+								</div>
 								<form.Field name="category_id">
 									{field => (
 										<CategoryField
@@ -611,12 +605,6 @@ function RecordEditForm({
 					<div ref={allocationsSection} className="min-w-0">
 						<PreviewSection
 							title="Statement allocations"
-							description={allocatedOf(
-								mismatch.allocated,
-								mismatch.amount,
-								formStatements.length,
-								"Statement",
-							)}
 							action={!!formStatements.length && attachStatementsSheet}
 						>
 							<div className="flex flex-col gap-2">
@@ -680,12 +668,6 @@ function RecordEditForm({
 																			)}
 																		</span>
 																	</>
-																}
-																share={
-																	allocable === 0
-																		? 0
-																		: field.state.value /
-																			allocable
 																}
 																invalid={!!errors.length}
 																removeLabel={`Remove ${statement.description || "No description"}`}
@@ -852,111 +834,109 @@ function RecordPreview({
 			<RecordDialogHeader record={record} label="Record" />
 
 			<DialogBody>
-				{/* Sections sit where the form puts them, so Edit swaps values for fields in place. */}
+				{/* One column, top to bottom: the facts, then Analytics, then the Allocations. */}
 				{/* Back from the form, the preview fades in where it was; opening, the popup enters whole. */}
-				<div
-					className={cn(
-						"grid gap-6 lg:grid-cols-[2fr_3fr] lg:gap-8",
-						focusEdit && "fade-in animate-in duration-150 ease-out",
-					)}
+				<PreviewSections
+					className={cn(focusEdit && "fade-in animate-in duration-150 ease-out")}
 				>
-					<div className="flex min-w-0 flex-col gap-4 sm:gap-6">
-						{/* The header carries only the amount; every other fact sits here, icon-led. */}
-						<PreviewSection title="Record information">
-							<dl className="grid gap-4">
-								<PreviewItem icon="lucide:calendar-clock" label="Date & time">
-									{when.isValid ? (
-										<span className="grid gap-0.5">
-											{when.toFormat("cccc, d MMMM y")}
-											{time ? (
-												<span className="text-xs text-muted-foreground tabular-nums">
-													{time}
-												</span>
-											) : null}
-										</span>
-									) : (
-										record.datetime
-									)}
-								</PreviewItem>
-								<PreviewItem icon="lucide:tag" label="Category">
-									<span className="flex min-w-0 flex-wrap items-center gap-1.5">
-										{parentCategory ? (
-											<>
-												<span className="text-muted-foreground">
-													{parentCategory.name}
-												</span>
-												<IconifyIcon
-													icon="lucide:chevron-right"
-													aria-label="then"
-													className="size-3 shrink-0 text-muted-foreground"
-												/>
-											</>
-										) : null}
-										<span className="inline-flex items-center gap-1.5">
-											<Icon {...record.category} size={10} />
-											{record.category.name}
-										</span>
-									</span>
-								</PreviewItem>
-								<PreviewItem icon="lucide:users" label="People">
-									{record.people.length ? (
-										<span className="flex flex-wrap gap-1">
-											{record.people.map(person => (
-												<span
-													key={person}
-													className="rounded-full bg-muted px-2 py-0.5 text-xs"
-												>
-													{person}
-												</span>
-											))}
-										</span>
-									) : null}
-								</PreviewItem>
-							</dl>
-							{/* Location and Description are a quieter second tier, without tiles. */}
-							<dl className="grid gap-4 border-t border-border/60 pt-4">
-								<PreviewRoute from={record.location} to={record.to_location} />
-								<PreviewNote label="Description">{record.description}</PreviewNote>
-							</dl>
-						</PreviewSection>
-
-						<section className="flex flex-col gap-4">
-							<PreviewDivider title="Analytics" />
-							<dl className="grid grid-cols-2 items-start gap-4">
-								<PreviewItem icon="lucide:chart-pie" label="Treatment">
+					<PreviewSection title="Record information">
+						<dl className="grid gap-3">
+							<PreviewItem icon="lucide:calendar-clock" label="Date & time">
+								{when.isValid ? (
 									<span className="grid gap-0.5">
-										{treatmentLabel(record.analytics_treatment)}
+										{when.toFormat("cccc, d MMMM y")}
+										{time ? (
+											<span className="text-xs text-muted-foreground tabular-nums">
+												{time}
+											</span>
+										) : null}
+									</span>
+								) : (
+									record.datetime
+								)}
+							</PreviewItem>
+							<PreviewItem icon="lucide:tag" label="Category">
+								<span className="flex min-w-0 flex-wrap items-center gap-1.5">
+									{parentCategory ? (
+										<>
+											<span className="text-muted-foreground">
+												{parentCategory.name}
+											</span>
+											<IconifyIcon
+												icon="lucide:chevron-right"
+												aria-label="then"
+												className="size-3 shrink-0 text-muted-foreground"
+											/>
+										</>
+									) : null}
+									<span className="inline-flex items-center gap-1.5">
+										<Icon {...record.category} size={10} />
+										{record.category.name}
+									</span>
+								</span>
+							</PreviewItem>
+							<PreviewItem icon="lucide:users" label="People">
+								{record.people.length ? (
+									<span className="flex flex-wrap gap-1">
+										{record.people.map(person => (
+											<span
+												key={person}
+												className="inline-flex h-5 items-center rounded-full bg-muted px-2 text-xs"
+											>
+												{person}
+											</span>
+										))}
+									</span>
+								) : null}
+							</PreviewItem>
+							<PreviewItem icon="lucide:map-pin" label="Location">
+								<PreviewRoute from={record.location} to={record.to_location} />
+							</PreviewItem>
+							<PreviewItem icon="lucide:text" label="Description">
+								{record.description ? (
+									<span className="whitespace-pre-wrap">
+										{record.description}
+									</span>
+								) : null}
+							</PreviewItem>
+						</dl>
+					</PreviewSection>
+
+					<PreviewSection title="Analytics">
+						<dl className="grid gap-3">
+							<PreviewItem icon="lucide:chart-pie" label="Treatment">
+								<span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+									{treatmentLabel(record.analytics_treatment)}
+									<span className="text-xs text-muted-foreground">
+										{record.analytics_treatment_source === "category"
+											? `Set by ${record.category.name}`
+											: "Set manually"}
+									</span>
+								</span>
+							</PreviewItem>
+							<PreviewItem icon="lucide:wallet" label="Monthly budget">
+								{usesMonthlyBudget ? (
+									<span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+										<MonthlyBudgetBadge
+											className={cn(
+												"h-5 bg-muted py-0",
+												record.monthly_budget && "text-foreground",
+											)}
+											name={record.monthly_budget?.name ?? "Unbudgeted"}
+											color={record.monthly_budget?.color}
+										/>
 										<span className="text-xs text-muted-foreground">
-											{record.analytics_treatment_source === "category"
+											{record.monthly_budget_choice.kind === "category"
 												? `Set by ${record.category.name}`
 												: "Set manually"}
 										</span>
 									</span>
-								</PreviewItem>
-								<PreviewItem icon="lucide:wallet" label="Monthly budget">
-									{usesMonthlyBudget ? (
-										<span className="grid justify-items-start gap-0.5">
-											<MonthlyBudgetBadge
-												className={cn(
-													"h-5 py-0",
-													record.monthly_budget && "text-foreground",
-												)}
-												name={record.monthly_budget?.name ?? "Unbudgeted"}
-												color={record.monthly_budget?.color}
-											/>
-											<span className="text-xs text-muted-foreground">
-												{record.monthly_budget_choice.kind === "category"
-													? `Set by ${record.category.name}`
-													: "Set manually"}
-											</span>
-										</span>
-									) : (
-										<span className="text-muted-foreground">Not counted</span>
-									)}
-								</PreviewItem>
-							</dl>
-						</section>
-					</div>
+								) : (
+									<span className="text-muted-foreground">Not counted</span>
+								)}
+							</PreviewItem>
+						</dl>
+					</PreviewSection>
 
 					<PreviewSection
 						title="Statement allocations"
@@ -969,13 +949,9 @@ function RecordPreview({
 					>
 						<AllocationList
 							items={record.statements}
-							empty={{
-								icon: "lucide:credit-card",
-								title: "No Statements",
-								description: "Edit the Record to allocate a Statement.",
-							}}
+							noun="statement"
+							empty="No Statements allocated. Edit the Record to allocate a Statement."
 							render={statement => ({
-								media: <BankMark bank={statement.account.bank} />,
 								title: statement.description || "No description",
 								// Only Pending: the Statements list's Duplicate? badge is a link, and the row is a button.
 								badge: statement.is_pending ? (
@@ -997,7 +973,7 @@ function RecordPreview({
 							onOpen={onOpenStatement}
 						/>
 					</PreviewSection>
-				</div>
+				</PreviewSections>
 			</DialogBody>
 
 			{/* The corner X and Escape close. */}

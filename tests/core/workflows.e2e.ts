@@ -332,7 +332,7 @@ test("Record creator: an excessive Allocation is blocked with a useful message a
 	expect(await countStore(page, "records")).toBe(before)
 })
 
-test("Record creator: rule autofill fills fields, notes the rule and drops the note when edited", async ({
+test("Record creator: rule autofill fills fields without notes and an edit sticks", async ({
 	page,
 }) => {
 	await seedWorkspace(page, "populated", { statement_rules: statementRules() })
@@ -342,31 +342,17 @@ test("Record creator: rule autofill fills fields, notes the rule and drops the n
 	await expect(dialog).toBeVisible()
 	const title = dialog.getByLabel("Title", { exact: true })
 	await expect(title).toHaveValue("Morning coffee")
-	await expect(title).toHaveAttribute("aria-describedby", "title-autopopulated")
-	await expect(dialog.locator("#title-autopopulated")).toHaveText(
-		"Autofilled by the “Starbucks coffee” rule.",
-	)
 	const category = dialog.getByLabel("Category", { exact: true })
 	await expect(category).toHaveValue("Dining Out")
-	await expect(category).toHaveAttribute("aria-describedby", "category_id-autopopulated")
-	await expect(dialog.locator("#category_id-autopopulated")).toHaveText(
-		"Autofilled by the “Starbucks coffee” rule.",
-	)
-	await expect(dialog.locator("#datetime-autopopulated")).toHaveText(
-		"Copied from the statement date.",
-	)
-	// The bank gave only a date, so the time stays unmarked.
-	await expect(dialog.locator("#datetime-time-autopopulated")).toHaveCount(0)
+	// Filled values land like typed ones: no note says where they came from.
+	await expect(dialog.locator("[id$=-autopopulated]")).toHaveCount(0)
+	await expect(title).not.toHaveAttribute("aria-describedby", /.+/)
 
 	await title.fill("Morning coffee, edited")
 	await title.press("Escape")
 	await expect(page.getByRole("listbox")).toHaveCount(0)
-	await expect(dialog.locator("#title-autopopulated")).toHaveCount(0)
-	await expect(title).not.toHaveAttribute("aria-describedby", /.+/)
-	await expect(dialog.locator("#category_id-autopopulated")).toBeVisible()
-	await expect(dialog.locator("#datetime-autopopulated")).toHaveText(
-		"Copied from the statement date.",
-	)
+	await expect(title).toHaveValue("Morning coffee, edited")
+	await expect(category).toHaveValue("Dining Out")
 
 	await dialog.getByRole("button", { name: "Create Record", exact: true }).click()
 	await expect(dialog).toHaveCount(0)
@@ -407,7 +393,7 @@ test("Record creator: rule autofill of Treatment and Monthly Budget follows the 
 
 	await test.step("autofilled Category: brings its default Monthly Budget without a budget note", async () => {
 		const dialog = await open(starbucks({ category_id: { value: "t1-cat-dining" } }))
-		await expect(dialog.locator("#category_id-autopopulated")).toBeVisible()
+		await expect(dialog.getByLabel("Category", { exact: true })).toHaveValue("Dining Out")
 		// The trigger shows the Category's default value, with where it comes from under it.
 		await expect(budget).toHaveText("Daily")
 		await expect(budget.locator('xpath=ancestor::*[@data-slot="field"][1]')).toContainText(
@@ -424,9 +410,7 @@ test("Record creator: rule autofill of Treatment and Monthly Budget follows the 
 			}),
 		)
 		await expect(treatment).toContainText("Income")
-		await expect(dialog.locator("#analytics_treatment-autopopulated")).toHaveText(
-			"Autofilled by the “Coffee analytics” rule.",
-		)
+		await expect(dialog.locator("#analytics_treatment-autopopulated")).toHaveCount(0)
 		await expect(budget).toHaveCount(0)
 		await expect(dialog.locator("#monthly_budget_id-autopopulated")).toHaveCount(0)
 	})
@@ -434,9 +418,7 @@ test("Record creator: rule autofill of Treatment and Monthly Budget follows the 
 	await test.step("autofilled Monthly Budget: stays when the Category changes", async () => {
 		const dialog = await open(starbucks({ monthly_budget_id: { value: "t1-mb-recurring" } }))
 		await expect(budget).toContainText("Recurring")
-		await expect(dialog.locator("#monthly_budget_id-autopopulated")).toHaveText(
-			"Autofilled by the “Coffee analytics” rule.",
-		)
+		await expect(dialog.locator("#monthly_budget_id-autopopulated")).toHaveCount(0)
 		await pickCategory(page, "Groceries")
 		await expect(budget).toContainText("Recurring")
 	})
