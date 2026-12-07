@@ -350,14 +350,10 @@ function PreviewStop({ stop, onNavigate }: { stop: string | null; onNavigate?: (
 				</button>
 			</span>
 			{expanded ? (
-				<span className="flex min-w-0 flex-wrap items-center gap-y-0.5 text-xs text-muted-foreground">
+				<span className="min-w-0 text-xs break-words text-muted-foreground">
 					{levels.map((level, index) => (
-						<span key={level.place} className="inline-flex items-center">
-							{index > 0 ? (
-								<span aria-hidden="true" className="mr-1">
-									,
-								</span>
-							) : null}
+						<span key={level.place}>
+							{index > 0 ? ", " : null}
 							<Link
 								href={pathRecords({ location: level.place })}
 								title={`Show Records at ${level.place}`}
