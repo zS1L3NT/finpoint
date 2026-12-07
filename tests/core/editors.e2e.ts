@@ -13,6 +13,7 @@ import {
 	select,
 } from "../support/editors"
 import { expect, seedWorkspace, test } from "../support/fixtures"
+import { openReplacementCandidate } from "../support/sheets"
 
 // Each opening is its own step in the shared entrance test below: a motion
 // failure aborts later openings fail-fast, so entrance regressions surface
@@ -1084,19 +1085,12 @@ test.describe("long content", () => {
 						.and(page.locator("button:not(:disabled)"))
 						.click()
 				} else {
-					await page.goto("/allocator?select=1")
-					await page
-						.getByRole("checkbox", {
-							name: `Select statement ${IDS.statements.unallocated[3]}`,
-							exact: true,
-						})
-						.check()
-					await page.getByRole("button", { name: "Replace Pending", exact: true }).click()
-					await page
-						.getByRole("dialog", { name: "Replace a pending Statement", exact: true })
-						.getByRole("button")
-						.filter({ hasText: `${longName} t1-s-pending` })
-						.click()
+					const { replace } = await openReplacementCandidate(
+						page,
+						"t1-s-free-2",
+						"t1-s-free-2",
+					)
+					await replace.click()
 				}
 				const dialog = page.getByRole("dialog", {
 					name:

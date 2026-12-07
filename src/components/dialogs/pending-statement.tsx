@@ -181,7 +181,7 @@ export function PendingStatementForm({
 				<Button
 					type="button"
 					variant="destructive"
-					className="max-sm:h-10 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-70 dark:disabled:bg-muted"
+					className="disabled:bg-muted disabled:text-muted-foreground disabled:opacity-70 dark:disabled:bg-muted"
 					disabled={locked}
 					onClick={() => void handleDelete()}
 				>

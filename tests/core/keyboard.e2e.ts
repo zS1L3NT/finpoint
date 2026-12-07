@@ -160,7 +160,7 @@ test("allocator keyboard flows: open selected Records in a dialog, review duplic
 	})
 	await test.step("selection bar: replace action is hidden for two selections", async () => {
 		await page.goto("/allocator?select=1")
-		// Two selections cannot map to one pending replacement, so the action is not offered.
+		// The bar never offers Replace Pending: the Replace Pending tab replaces from the Pending side.
 		for (const id of [IDS.statements.unallocated[2], IDS.statements.unallocated[3]]) {
 			await page
 				.getByRole("checkbox", { name: `Select statement ${id}`, exact: true })

@@ -735,7 +735,7 @@ function RecordEditForm({
 					</div>
 
 					{/* Phones end the form with Delete, so the footer is just Cancel and Save. */}
-					{deleteButton("w-full max-sm:h-10 sm:hidden")}
+					{deleteButton("w-full sm:hidden")}
 				</form>
 			</DialogBody>
 

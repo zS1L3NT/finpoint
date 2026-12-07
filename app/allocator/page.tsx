@@ -12,7 +12,6 @@ import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
 import SelectionBar from "@/components/selection-bar"
-import PendingStatementConfirmationSheet from "@/components/sheets/pending-statement-confirmation"
 import RecordSearchSheet from "@/components/sheets/record-search"
 import AmountFilter from "@/components/table/amount-filter"
 import {
@@ -102,7 +101,6 @@ export default function AllocatorPage() {
 	const selectedStatements = selectedIds.flatMap(id => known.get(id) ?? [])
 	const [isCreatingRecord, setIsCreatingRecord] = useState(false)
 	const [isAttachingRecord, setIsAttachingRecord] = useState(false)
-	const [isReplacingPendingStatement, setIsReplacingPendingStatement] = useState(false)
 	const [openStatement, setOpenStatement] = useState<Statement | null>(null)
 	const { editingRecord, handleEdit, setEditingRecord } = useRecordEditor()
 	const updateFilters = (changes: { [key: string]: string | null }) => {
@@ -131,14 +129,6 @@ export default function AllocatorPage() {
 		(sum, statement) => sum + statement.allocable_amount,
 		0,
 	)
-	const firstSelected = selectedStatements[0] ?? null
-	const replacementStatement =
-		selectedStatements.length === 1 &&
-		firstSelected &&
-		!firstSelected.is_pending &&
-		firstSelected.is_unallocated
-			? firstSelected
-			: null
 	const statementColumns = useStatementColumns<Statement>({
 		amount: "allocable",
 		onOpen: setOpenStatement,
@@ -394,28 +384,6 @@ export default function AllocatorPage() {
 						</Button>
 					}
 				/>
-				{/* One imported Statement replaces one Pending Statement, so the action only shows for one. */}
-				{selectedStatements.length === 1 ? (
-					<PendingStatementConfirmationSheet
-						statement={replacementStatement}
-						isOpen={isReplacingPendingStatement}
-						setIsOpen={setIsReplacingPendingStatement}
-						onConfirmed={() => setSelectedIds([])}
-						trigger={
-							<Button
-								disabled={!replacementStatement}
-								className="col-span-2 w-full sm:w-auto"
-								title={
-									replacementStatement
-										? undefined
-										: "Only a fully unallocated imported statement replaces a Pending one"
-								}
-							>
-								<IconifyIcon icon="lucide:replace" /> Replace Pending
-							</Button>
-						}
-					/>
-				) : null}
 			</SelectionBar>
 
 			{editingRecord ? (

@@ -805,15 +805,6 @@ export const componentInventory: InventoryEntry[] = [
 		scenarios: ["display", "selection"],
 	},
 	{
-		path: "src/components/sheets/pending-statement-confirmation.tsx",
-		owner: "team3",
-		routes: ["/allocator"],
-		visibleExports: ["default"],
-		dormantExports: [],
-		helperExports: [],
-		scenarios: ["display"],
-	},
-	{
 		path: "src/components/sheets/budget-records-sheet.tsx",
 		owner: "team3",
 		routes: ["/budgets/[id]"],
@@ -1992,8 +1983,6 @@ export const scenarioDescriptions: Record<string, string> = {
 		"Query/selection opens the real result workflow; chosen descriptions are verified, and cancellation/Escape restores correct state",
 	"src/components/sheets/statement-search.tsx#display.interaction":
 		"Query/selection opens the real result workflow; chosen descriptions are verified, and cancellation/Escape restores correct state",
-	"src/components/sheets/pending-statement-confirmation.tsx#display.interaction":
-		"Query/selection opens the real result workflow; chosen descriptions are verified, and cancellation/Escape restores correct state",
 	"src/components/table/amount-filter.tsx#table.interaction":
 		"Paid zero entered through control produces both URL bounds and the actual zero Record result",
 	"src/components/table/category-filter.tsx#table.interaction":
@@ -2534,11 +2523,11 @@ export const behaviourCoverage: Record<string, string[]> = {
 	],
 	"src/components/dialogs/statement-replacement-review.tsx#export.default.behaviour": [
 		"Statement replacement: reconciles transfer summary and blocks invalid pairs",
-		"replacement review: shows selected descriptions and restores the sheet on cancel",
+		"replacement review: shows selected descriptions and returns to the queue on cancel",
 		"replacement review: review enters through intermediate opacity",
 	],
 	"src/components/dialogs/statement-replacement-review.tsx#editor.open": [
-		"replacement review: shows selected descriptions and restores the sheet on cancel",
+		"replacement review: shows selected descriptions and returns to the queue on cancel",
 		"replacement review: review enters through intermediate opacity",
 	],
 	"src/components/dialogs/monthly-budget.tsx#monthly-budget.amount": [
@@ -2866,14 +2855,6 @@ export const behaviourCoverage: Record<string, string[]> = {
 	],
 	"src/components/sheets/statement-search.tsx#display.interaction": [
 		"Statement search sheet: filters and allocates Statements, returns to the editor with Done and cancels an unsaved Allocation",
-	],
-	"src/components/sheets/pending-statement-confirmation.tsx#export.default.behaviour": [
-		"replacement review: shows selected descriptions and restores the sheet on cancel",
-		"replacement review: review enters through intermediate opacity",
-	],
-	"src/components/sheets/pending-statement-confirmation.tsx#display.interaction": [
-		"replacement review: shows selected descriptions and restores the sheet on cancel",
-		"replacement review: review enters through intermediate opacity",
 	],
 	"src/components/table/amount-filter.tsx#export.default.behaviour": [
 		"amount control: paid zero is applied through the UI",
@@ -4112,10 +4093,6 @@ export const behaviourCoverage: Record<string, string[]> = {
 		"/?month=October&year=2026&records=1 page: resolves to its useful empty state",
 		"archived Monthly Budget assignment: badge, total and disabled editor option are retained",
 	],
-	"src/components/sheets/pending-statement-confirmation.tsx#display.values": [
-		"replacement review: shows selected descriptions and restores the sheet on cancel",
-		"replacement review: review enters through intermediate opacity",
-	],
 	"src/components/table/statement-columns.tsx#table.interaction": [
 		"Statements table: keeps search in the URL and moves between pages",
 		"multifilter Unicode origin: a Statement preview keeps the exact filtered list across reload",
@@ -4220,7 +4197,7 @@ export const behaviourCoverage: Record<string, string[]> = {
 		"Duplicate Statement review: popup enters as a whole",
 	],
 	"src/components/dialogs/statement-replacement-review.tsx#editor.validation": [
-		"replacement review: shows selected descriptions and restores the sheet on cancel",
+		"replacement review: shows selected descriptions and returns to the queue on cancel",
 		"replacement review: review enters through intermediate opacity",
 	],
 	"src/components/form/text-field.tsx#field.options": [
@@ -4791,9 +4768,6 @@ export const modalAnimationCoverage: Record<string, string[]> = {
 		"search sheets: every sheet animates in and out on dismissal and completion",
 	],
 	"src/components/sheets/statement-search.tsx": [
-		"search sheets: every sheet animates in and out on dismissal and completion",
-	],
-	"src/components/sheets/pending-statement-confirmation.tsx": [
 		"search sheets: every sheet animates in and out on dismissal and completion",
 	],
 	"src/components/table/amount-filter.tsx": [

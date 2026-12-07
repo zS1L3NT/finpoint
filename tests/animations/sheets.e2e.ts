@@ -1,5 +1,4 @@
-import { expectVisibleBackdrop } from "../support/assertions"
-import { budget, deleted, imported, kept, pending, record } from "../support/editors"
+import { budget, deleted, imported, kept, record } from "../support/editors"
 import { expect, test } from "../support/fixtures"
 import {
 	expectModalEntrance,
@@ -7,7 +6,7 @@ import {
 	expectPopupEntrance,
 	sampleVisibleRowAnimations,
 } from "../support/motion"
-import { openReplacementSheet } from "../support/sheets"
+import { openReplacementCandidate } from "../support/sheets"
 
 test("review sheets: replacement and duplicate reviews enter as a whole", {
 	tag: ["@reduced-motion"],
@@ -15,18 +14,11 @@ test("review sheets: replacement and duplicate reviews enter as a whole", {
 	void workspace
 	await test.step("replacement review: review enters through intermediate opacity", async () => {
 		void workspace
-		const sheet = await openReplacementSheet(page)
-		await expectVisibleBackdrop(page)
-		await expect(sheet).toContainText(imported.description)
-		await sheet
-			.getByRole("searchbox", { name: "Search pending Statements" })
-			.fill(pending.description)
-		const choice = sheet.getByRole("button").filter({ hasText: pending.description })
-		// Sample only the newly opened review; the confirmation sheet is already visible.
+		const { replace } = await openReplacementCandidate(page)
 		const entrance = await sampleVisibleRowAnimations(
 			page,
 			'[data-slot="dialog-content"]',
-			() => choice.click(),
+			() => replace.click(),
 		)
 		expect(entrance.length).toBe(1)
 		if (!(await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches))) {
@@ -92,18 +84,6 @@ test("search sheets: every sheet animates in and out on dismissal and completion
 		)
 		await expect(editor).toBeVisible()
 	})
-	await test.step("Pending Statement confirmation: Escape preserves the exit", async () => {
-		await page.goto("/allocator?select=1")
-		await page
-			.getByRole("checkbox", { name: `Select statement ${imported.id}`, exact: true })
-			.check()
-		await expectModalEntrance(page, '[data-slot="sheet-content"]', () =>
-			page.getByRole("button", { name: "Replace Pending", exact: true }).click(),
-		)
-		await expectModalExit(page, '[data-slot="sheet-content"]', () =>
-			page.keyboard.press("Escape"),
-		)
-	})
 })
 
 for (const action of ["Cancel", "Replace pending Statement"] as const) {
@@ -111,13 +91,8 @@ for (const action of ["Cancel", "Replace pending Statement"] as const) {
 		tag: ["@reduced-motion"],
 	}, async ({ page, workspace }) => {
 		void workspace
-		const sheet = await openReplacementSheet(page)
-		await sheet
-			.getByRole("searchbox", { name: "Search pending Statements" })
-			.fill(pending.description)
-		await expectPopupEntrance(page, () =>
-			sheet.getByRole("button").filter({ hasText: pending.description }).click(),
-		)
+		const { replace } = await openReplacementCandidate(page)
+		await expectPopupEntrance(page, () => replace.click())
 		const review = page.getByRole("dialog", {
 			name: "Review Statement replacement",
 			exact: true,
@@ -125,7 +100,7 @@ for (const action of ["Cancel", "Replace pending Statement"] as const) {
 		await expectModalExit(page, '[data-slot="dialog-content"]', () =>
 			review.getByRole("button", { name: action, exact: true }).click(),
 		)
-		if (action === "Cancel") await expect(sheet).toBeVisible()
+		if (action === "Cancel") await expect(replace).toBeVisible()
 		else await expect(page.getByRole("dialog")).toHaveCount(0)
 	})
 }

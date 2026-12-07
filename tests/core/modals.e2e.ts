@@ -5,6 +5,7 @@ import {
 } from "../support/assertions"
 import { getScenario, IDS } from "../support/data"
 import { expect, seedWorkspace, test } from "../support/fixtures"
+import { openReplacementCandidate } from "../support/sheets"
 
 // App modal surfaces share one populated seed. None of them persists: dialogs
 // are escaped, reviews are cancelled, and sheets only reopen. Every step
@@ -49,33 +50,18 @@ test("app modal surfaces: show backdrops, restore focus and reopen after Escape"
 		await page.keyboard.press("Escape")
 		await expect(page.getByRole("dialog")).toHaveCount(0)
 	})
-	await test.step("Statement replacement review: selected content, backdrop and cancel restore sheet", async () => {
-		await page.goto("/allocator?select=1")
-		await page
-			.getByRole("checkbox", {
-				name: `Select statement ${IDS.statements.unallocated[3]}`,
-				exact: true,
-			})
-			.check()
-		await page.getByRole("button", { name: "Replace Pending", exact: true }).click()
-		const sheet = page.getByRole("dialog", { name: "Replace a pending Statement", exact: true })
-		await expect(sheet).toBeVisible()
-		await sheet
-			.getByRole("searchbox", { name: "Search pending Statements" })
-			.fill("Pasar malam")
-		const choice = sheet.getByRole("button").filter({ hasText: "Pasar malam" })
-		await choice.click()
-		const review = page.getByRole("dialog", {
-			name: "Review Statement replacement",
-			exact: true,
-		})
+	await test.step("Statement replacement review: selected content, backdrop and cancel return to the queue", async () => {
+		const { replace, review } = await openReplacementCandidate(
+			page,
+			IDS.statements.unallocated[3],
+		)
+		await replace.click()
 		await expect(review).toBeVisible()
 		await expect(review).toContainText("Pasar malam")
 		await expectVisibleBackdrop(page)
 		await review.getByRole("button", { name: "Cancel", exact: true }).click()
-		await expect(sheet).toBeVisible()
-		await page.keyboard.press("Escape")
-		await expect(sheet).not.toBeVisible()
+		await expect(review).toHaveCount(0)
+		await expect(replace).toBeVisible()
 	})
 })
 
@@ -292,8 +278,8 @@ test("app modal surfaces: backdrops darken the page at half opacity", {
 				exact: true,
 			})
 			.check()
-		await page.getByRole("button", { name: "Replace Pending", exact: true }).click()
-		const sheet = page.getByRole("dialog", { name: "Replace a pending Statement", exact: true })
+		await page.getByRole("button", { name: "Allocate to Record", exact: true }).click()
+		const sheet = page.getByRole("dialog", { name: "Allocate to pending record", exact: true })
 		await expect(sheet).toBeVisible()
 		const alpha = await settledOverlayAlpha(page, "sheet-overlay")
 		expect(alpha).toBeGreaterThan(0.48)
@@ -322,20 +308,8 @@ test("Statement replacement: reconciles transfer summary and blocks invalid pair
 				amount: -1,
 			})
 		await seedWorkspace(page, "populated", tables)
-		await page.goto("/allocator?select=1")
-		await page
-			.getByRole("checkbox", { name: `Select statement ${incoming}`, exact: true })
-			.check()
-		await page.getByRole("button", { name: "Replace Pending", exact: true }).click()
-		const sheet = page.getByRole("dialog", { name: "Replace a pending Statement", exact: true })
-		await sheet
-			.getByRole("searchbox", { name: "Search pending Statements" })
-			.fill("Pasar malam")
-		await sheet.getByRole("button").filter({ hasText: "Pasar malam" }).click()
-		const review = page.getByRole("dialog", {
-			name: "Review Statement replacement",
-			exact: true,
-		})
+		const { replace, review } = await openReplacementCandidate(page, incoming)
+		await replace.click()
 		for (const [label, value] of [
 			["Moving", moving],
 			["Difference", difference],

@@ -12,7 +12,7 @@ import {
 	record,
 } from "../support/editors"
 import { expect, test } from "../support/fixtures"
-import { openReplacementSheet } from "../support/sheets"
+import { openReplacementCandidate } from "../support/sheets"
 
 test("search sheets: filter, allocate, attach and reopen", async ({ page, workspace }) => {
 	void workspace
@@ -70,20 +70,10 @@ test("review sheets: show selected descriptions, restore cancelled sheets and re
 	workspace,
 }) => {
 	void workspace
-	await test.step("replacement review: shows selected descriptions and restores the sheet on cancel", async () => {
+	await test.step("replacement review: shows selected descriptions and returns to the queue on cancel", async () => {
 		void workspace
-		const sheet = await openReplacementSheet(page)
-		await expectVisibleBackdrop(page)
-		await expect(sheet).toContainText(imported.description)
-		await sheet
-			.getByRole("searchbox", { name: "Search pending Statements" })
-			.fill(pending.description)
-		const choice = sheet.getByRole("button").filter({ hasText: pending.description })
-		await choice.click()
-		const review = page.getByRole("dialog", {
-			name: "Review Statement replacement",
-			exact: true,
-		})
+		const { replace, review } = await openReplacementCandidate(page)
+		await replace.click()
 		await expect(review).toBeVisible()
 		await expectVisibleBackdrop(page)
 		await expect(review).toContainText(pending.description)
@@ -92,9 +82,8 @@ test("review sheets: show selected descriptions, restore cancelled sheets and re
 			review.getByRole("button", { name: "Replace pending Statement", exact: true }),
 		).toBeEnabled()
 		await review.getByRole("button", { name: "Cancel", exact: true }).click()
-		await expect(sheet).toBeVisible()
-		await page.keyboard.press("Escape")
-		await expect(sheet).not.toBeVisible()
+		await expect(review).toHaveCount(0)
+		await expect(replace).toBeVisible()
 	})
 	await test.step("duplicate review: shows explicit keep and delete choices and retains them after cancel and reopen", async () => {
 		void workspace
@@ -363,50 +352,6 @@ async function expectSilentSheet(
 	await expect(sheet.locator('[data-slot="skeleton"]')).toHaveCount(0)
 }
 
-test("pending confirmation sheet: stays silent while held after closed time, then resolves", async ({
-	page,
-	workspace,
-}) => {
-	expect(workspace).toBe("populated")
-	await page.goto("/allocator?select=1")
-	await expect(
-		page.locator("main").getByRole("heading", { name: "Workflows", exact: true, level: 2 }),
-	).toBeVisible()
-	await expect(
-		page.getByRole("checkbox", { name: "Select statement t1-s-free-2", exact: true }),
-	).toBeVisible()
-	await page.waitForTimeout(600)
-	await installReadHold(page)
-	await holdReads(page, "statements")
-	await page
-		.getByRole("checkbox", {
-			name: `Select statement ${IDS.statements.unallocated[3]}`,
-			exact: true,
-		})
-		.check()
-	await page.getByRole("button", { name: "Replace Pending", exact: true }).click()
-	const sheet = page.getByRole("dialog", {
-		name: "Replace a pending Statement",
-		exact: true,
-	})
-	await expectSilentSheet(page, sheet, /No pending Statements for this Account\./)
-	await page.waitForTimeout(400)
-	await expect(sheet.getByText(/No pending Statements for this Account\./)).toHaveCount(0)
-	await releaseReads(page)
-	await expect(sheet.getByText("Pasar malam snacks")).toBeVisible()
-	await expect(sheet.getByText(/No pending Statements for this Account\./)).toHaveCount(0)
-	await expect(page.getByRole("dialog", { name: "Review Statement replacement" })).toHaveCount(0)
-	await page.keyboard.press("Escape")
-	await expect(sheet).not.toBeVisible()
-	await holdReads(page, "statements")
-	await page.getByRole("button", { name: "Replace Pending", exact: true }).click()
-	await expectSilentSheet(page, sheet, /No pending Statements for this Account\./)
-	await page.waitForTimeout(400)
-	await expect(sheet.getByText(/No pending Statements for this Account\./)).toHaveCount(0)
-	await releaseReads(page)
-	await expect(sheet.getByText("Pasar malam snacks")).toBeVisible()
-})
-
 test("Statement search sheet: stays silent while held after closed time, then resolves", async ({
 	page,
 	workspace,
@@ -505,107 +450,6 @@ async function expectRetainedRows(
 		await expect(row.evaluate(node => getComputedStyle(node).opacity)).resolves.toBe("1")
 	}
 }
-
-async function seedPendingSearch(page: Page) {
-	await page.evaluate(async () => {
-		const conn = await new Promise<IDBDatabase>((resolve, reject) => {
-			const request = indexedDB.open("finpoint")
-			request.onsuccess = () => resolve(request.result)
-			request.onerror = () => reject(request.error)
-		})
-		try {
-			await new Promise<void>((resolve, reject) => {
-				const tx = conn.transaction("statements", "readwrite")
-				tx.oncomplete = () => resolve()
-				tx.onerror = tx.onabort = () => reject(tx.error)
-				for (const row of [
-					{
-						id: "sheet-pending-breakfast",
-						account_id: "t1-acc-dbs",
-						description: "Breakfast reservation",
-					},
-					{
-						id: "sheet-pending-card",
-						account_id: "t1-acc-uob",
-						description: "Card lunch placeholder",
-					},
-				]) {
-					tx.objectStore("statements").add({
-						...row,
-						datetime: "2026-10-12 09:36",
-						amount: -9,
-						index: 1,
-						is_pending: 1,
-					})
-				}
-			})
-		} finally {
-			conn.close()
-		}
-	})
-}
-
-test("pending confirmation sheet: keeps prior rows while a held query change resolves", async ({
-	page,
-	workspace,
-}) => {
-	expect(workspace).toBe("populated")
-	await seedPendingSearch(page)
-	await page.goto("/allocator?select=1")
-	await page.getByRole("checkbox", { name: "Select statement t1-s-free-2", exact: true }).check()
-	await page.getByRole("button", { name: "Replace Pending", exact: true }).click()
-	const sheet = page.getByRole("dialog", { name: "Replace a pending Statement", exact: true })
-	await sheet.getByLabel("Search pending Statements").fill("Pasar")
-	await expect(sheet.locator("li")).toHaveCount(1)
-	await expect(sheet.getByText("Breakfast reservation")).toHaveCount(0)
-	const prior = sheet.locator("li", { hasText: "Pasar malam snacks" })
-	await expect(prior).toBeVisible()
-	await markSheetRows(prior)
-	await installReadHold(page)
-	await holdReads(page, "statements")
-	await sheet.getByLabel("Search pending Statements").fill("Breakfast")
-	await expectRetainedRows(page, sheet, prior, /No pending Statements for this Account\./)
-	await expect(sheet.getByText("Breakfast reservation")).toHaveCount(0)
-	await releaseReads(page)
-	await expect(sheet.getByText("Breakfast reservation")).toBeVisible()
-	await expect(prior).toHaveCount(0)
-	await expect(sheet.locator("li")).toHaveCount(1)
-	await expect(sheet.locator("div.flex-1.overflow-y-auto")).toHaveCSS("opacity", "1")
-	await expect(sheet.getByText("Card lunch placeholder")).toHaveCount(0)
-})
-
-test("pending confirmation sheet: clears prior rows when reopened for another Statement", async ({
-	page,
-	workspace,
-}) => {
-	expect(workspace).toBe("populated")
-	await seedPendingSearch(page)
-	await page.goto("/allocator?select=1")
-	const first = page.getByRole("checkbox", { name: "Select statement t1-s-free-2", exact: true })
-	await first.check()
-	await page.getByRole("button", { name: "Replace Pending", exact: true }).click()
-	const sheet = page.getByRole("dialog", { name: "Replace a pending Statement", exact: true })
-	await sheet.getByLabel("Search pending Statements").fill("Pasar")
-	await expect(sheet.locator("li")).toHaveCount(1)
-	await expect(sheet.getByText("Pasar malam snacks")).toBeVisible()
-	await page.keyboard.press("Escape")
-	await expect(sheet).not.toBeVisible()
-	await first.uncheck()
-	await page.getByRole("checkbox", { name: "Select statement t1-s-free-1", exact: true }).check()
-	await installReadHold(page)
-	await holdReads(page, "statements")
-	await page.getByRole("button", { name: "Replace Pending", exact: true }).click()
-	await expect(sheet.getByText("STARBUCKS 4455", { exact: true })).toBeVisible()
-	await expectSilentSheet(page, sheet, /No pending Statements for this Account\./)
-	await expect(sheet.getByLabel("Search pending Statements")).toHaveValue("")
-	await expect(sheet.getByText("Pasar malam snacks")).toHaveCount(0)
-	await releaseReads(page)
-	await expect(sheet.getByText("Card lunch placeholder")).toBeVisible()
-	await expect(sheet.locator("li")).toHaveCount(1)
-	await expect(sheet.getByText("Pasar malam snacks")).toHaveCount(0)
-	await expect(sheet.getByText("Breakfast reservation")).toHaveCount(0)
-	await expect(sheet.locator("div.flex-1.overflow-y-auto")).toHaveCSS("opacity", "1")
-})
 
 test("Statement search sheet: keeps prior rows while a held query change resolves", async ({
 	page,

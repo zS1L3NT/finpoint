@@ -7,6 +7,7 @@ import {
 	expectPopupEntrance,
 	sampleVisibleRowAnimations,
 } from "../support/motion"
+import { openReplacementCandidate } from "../support/sheets"
 
 // App modal surfaces share one populated seed. None of them persists: dialogs
 // are escaped, reviews are cancelled, and sheets only reopen. Every step
@@ -66,21 +67,8 @@ test("app modal surfaces: animate popup entrances and fades", {
 		await page.keyboard.press("Escape")
 	})
 	await test.step("Statement replacement review: popup fades with stable initial content", async () => {
-		await page.goto("/allocator?select=1")
-		await page
-			.getByRole("checkbox", {
-				name: `Select statement ${IDS.statements.unallocated[3]}`,
-				exact: true,
-			})
-			.check()
-		await page.getByRole("button", { name: "Replace Pending", exact: true }).click()
-		const sheet = page.getByRole("dialog", { name: "Replace a pending Statement", exact: true })
-		await expect(sheet).toBeVisible()
-		await sheet
-			.getByRole("searchbox", { name: "Search pending Statements" })
-			.fill("Pasar malam")
-		const choice = sheet.getByRole("button").filter({ hasText: "Pasar malam" })
-		await expectPopupEntrance(page, () => choice.click())
+		const { replace } = await openReplacementCandidate(page, IDS.statements.unallocated[3])
+		await expectPopupEntrance(page, () => replace.click())
 	})
 })
 
