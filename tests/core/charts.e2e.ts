@@ -40,6 +40,27 @@ test("Budget detail: category and chart day drills open the Budget's Records in 
 		await expect(sheet.getByText("Groceries", { exact: true }).first()).toBeVisible()
 		await expect(sheet).toContainText("October Buffer · 2 Records · $117.53")
 		await expect(sheet).toContainText("FairPrice Run")
+		// A row, clicked off its title, opens the Record inside the sheet, and its Statement
+		// stacks over it there; each Escape closes one level and leaves the sheet.
+		await sheet
+			.getByRole("link", { name: "Open FairPrice Run", exact: true })
+			.filter({ visible: true })
+			.locator('xpath=ancestor::*[self::tr or contains(@class,"grid-cols-subgrid")][1]')
+			.click({ position: { x: 4, y: 4 } })
+		const record = sheet.getByRole("dialog", { name: "Record", exact: true })
+		await expect(record).toContainText("FairPrice Run")
+		await record
+			.getByRole("button", { name: "Open FairPrice Run · SGD 4412", exact: true })
+			.click()
+		const statement = sheet.getByRole("dialog", { name: "Statement", exact: true })
+		await expect(statement).toContainText("FairPrice Run · SGD 4412")
+		await page.keyboard.press("Escape")
+		await expect(statement).toHaveCount(0)
+		await expect(record).toBeVisible()
+		await page.keyboard.press("Escape")
+		await expect(record).toHaveCount(0)
+		await expect(sheet).toContainText("October Buffer · 2 Records · $117.53")
+		await expect(page).toHaveURL(/records=1/)
 		await page.goBack()
 		await expect(sheet).toHaveCount(0)
 		await expect(page).not.toHaveURL(/records=1/)
@@ -425,8 +446,8 @@ test("populated charts: tooltips stay numeric, drills work by keyboard and a Rec
 		const editor = await page.context().newPage()
 		try {
 			await setDateOnly(editor, new Date("2026-10-15T12:00:00+08:00"))
-			await editor.goto("/records/t1-r-groceries")
-			await editor.getByRole("button", { name: "Edit Record", exact: true }).click()
+			await editor.goto("/records?record=t1-r-groceries")
+			await editor.getByRole("button", { name: "Edit", exact: true }).click()
 			const dialog = editor.getByRole("dialog", { name: "Edit Record", exact: true })
 			await expect(dialog).toBeVisible()
 			await dialog.locator("#amount").fill("-142.75")

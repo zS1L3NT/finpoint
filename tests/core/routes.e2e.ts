@@ -25,22 +25,16 @@ const titles: Record<string, string> = {
 	"/terms": "Terms of Service",
 	"/accounts/t1-acc-dbs": "Account",
 	"/budgets/t1-b-manual": "Budget",
-	"/records/t1-r-partial": "Record",
-	"/statements/t1-s-pending": "Statement",
 }
 
 const routeReady: Record<string, string> = {
-	"/records": "Edit FairPrice Run",
 	"/accounts": "Rename Everyday Savings",
 	"/budgets": "Edit October Buffer",
 	"/categories": "Edit Groceries",
-	"/statements": "Edit pending statement",
 	"/allocator/pending": "Pasar malam snacks",
 	"/allocator/duplicates": "Review deletion",
 	"/accounts/t1-acc-dbs": "Edit Account",
 	"/budgets/t1-b-manual": "Edit Budget",
-	"/records/t1-r-partial": "Edit Record",
-	"/statements/t1-s-pending": "Edit Pending Statement",
 }
 
 async function expectRouteLayout(page: Page, route: string, title: string) {
@@ -53,7 +47,9 @@ async function expectRouteLayout(page: Page, route: string, title: string) {
 			page.getByRole("link", { name: "Open FairPrice Run", exact: true }),
 		).toBeVisible()
 	if (route === "/statements" || route === "/allocator")
-		await expect(page.getByRole("link", { name: "Open statement" }).first()).toBeVisible()
+		await expect(
+			page.locator('a[href^="/statements?statement="]').filter({ visible: true }).first(),
+		).toBeVisible()
 	if (["/accounts", "/budgets", "/categories"].includes(route))
 		await expect(page.locator("main article").first()).toBeVisible()
 	if (route === "/")
@@ -83,6 +79,19 @@ async function expectRouteLayout(page: Page, route: string, title: string) {
 
 async function expectRouteButtons(page: Page, route: string) {
 	await expect(page.locator("main h2").first()).toBeVisible()
+	// Record and Statement rows carry no button of their own: the title link opens the item.
+	if (route === "/records")
+		await expect(
+			page
+				.getByRole("link", { name: "Open FairPrice Run", exact: true })
+				.filter({ visible: true }),
+		).toBeVisible()
+	if (route === "/statements")
+		await expect(
+			page
+				.locator('main a[href="/statements?statement=t1-s-pending"]')
+				.filter({ visible: true }),
+		).toBeVisible()
 	if (routeReady[route])
 		await expect(
 			page
@@ -93,9 +102,12 @@ async function expectRouteButtons(page: Page, route: string) {
 				.filter({ visible: true })
 				.first(),
 		).toBeVisible()
+	// The Allocator previews on a row click; its checkboxes wait for Select.
 	if (route === "/allocator")
 		await expect(
-			page.getByRole("checkbox", { name: "Select statement t1-s-free-2", exact: true }),
+			page
+				.locator('main a[href="/statements?statement=t1-s-free-2"]')
+				.filter({ visible: true }),
 		).toBeVisible()
 	const candidates = page.locator(
 		'button:visible, [role="button"]:visible, a[data-slot="button"]:visible',
@@ -134,7 +146,7 @@ test("workflow tabs and sparkline: tabs navigate by keyboard, Allocate keeps its
 }) => {
 	await seedWorkspace(page)
 	await test.step("workflow tabs: navigate by keyboard and Allocate keeps the default date filter", async () => {
-		await page.goto("/allocator")
+		await page.goto("/allocator?select=1")
 		const tabs = page.getByRole("navigation", { name: "Workflow views" })
 		await tabs.getByRole("link", { name: "Replace Pending", exact: true }).focus()
 		await page.keyboard.press("Enter")
@@ -154,7 +166,9 @@ test("workflow tabs and sparkline: tabs navigate by keyboard, Allocate keeps its
 			.click()
 		await expect(page).toHaveURL(/\/allocator\?start_date=2026-10-01/)
 		await expect(
-			page.getByRole("checkbox", { name: "Select statement t1-s-free-1", exact: true }),
+			page
+				.locator('main a[href="/statements?statement=t1-s-free-1"]')
+				.filter({ visible: true }),
 		).toBeVisible()
 	})
 	await test.step("total spending sparkline: keeps finite data marks and its endpoint follows changed month values", async () => {
@@ -322,14 +336,7 @@ for (const [group, routes, tags] of [
 	],
 	[
 		"details",
-		[
-			"/accounts/t1-acc-dbs",
-			"/budgets/t1-b-manual",
-			"/records/t1-r-partial",
-			"/statements/t1-s-pending",
-			"/privacy",
-			"/terms",
-		],
+		["/accounts/t1-acc-dbs", "/budgets/t1-b-manual", "/privacy", "/terms"],
 		["@tall", "@reduced-motion"],
 	],
 ] as [string, string[], string[]][]) {
@@ -449,8 +456,6 @@ const PREMATURE = [
 	"No statements allocated yet",
 	"Account not found.",
 	"Budget not found.",
-	"Record not found.",
-	"Statement not found.",
 	"Page not found",
 ]
 
@@ -461,11 +466,9 @@ for (const [route, ready] of [
 	["/allocator/pending", "Pasar malam snacks"],
 	["/accounts/t1-acc-dbs", "Everyday Savings"],
 	["/budgets/t1-b-manual", "October Buffer"],
-	["/statements/t1-s-pending", "Pasar malam snacks"],
 	["/accounts", "Everyday Savings"],
 	["/categories", "Groceries"],
 	["/budgets", "October Buffer"],
-	["/records/t1-r-partial", "Hawker Dinner"],
 ] as const) {
 	test(`${route} page: stays silent while the database opens, then reveals its data`, async ({
 		page,
@@ -590,13 +593,31 @@ test.describe("pinned 15 October 2026 date", () => {
 			})
 		}
 	})
-	test("missing detail IDs: Record, Statement, Account and Budget pages resolve to not-found copy", async ({
+	test("missing detail IDs: Account and Budget pages resolve to not-found copy, and missing previews say so", async ({
 		page,
 	}) => {
 		await seedWorkspace(page)
-		for (const [route, missing] of [
+		for (const [route, name] of [
 			["records", "Record"],
 			["statements", "Statement"],
+		] as const) {
+			await test.step(`${route} preview: a missing ID says so and leaves the list usable`, async () => {
+				await page.goto(`/${route}?${name.toLowerCase()}=ui-regression-missing-id`)
+				await expect(
+					page.getByText(`Unable to open this ${name}.`, { exact: true }),
+				).toBeVisible()
+				await expect(page.getByRole("dialog")).toHaveCount(0)
+				await expect(page.locator("main h2")).toHaveText(`${name}s`)
+				// The list still renders and still opens its rows.
+				const href =
+					route === "records"
+						? "/records?record=t1-r-groceries"
+						: `/statements?statement=${IDS.statements.splitPair[0]}`
+				await page.locator(`main a[href="${href}"]`).filter({ visible: true }).click()
+				await expect(page.getByRole("dialog", { name, exact: true })).toBeVisible()
+			})
+		}
+		for (const [route, missing] of [
 			["accounts", "Account"],
 			["budgets", "Budget"],
 		] as const) {
@@ -621,30 +642,35 @@ test.describe("pinned 15 October 2026 date", () => {
 					const data = getScenario("populated").tables
 					const record = data.records.find(row => row.id === IDS.records[key])
 					if (!record) throw new Error(`Missing fixture Record ${key}`)
-					await page.goto(`/records/${record.id}`)
-					await expect(
-						page.getByRole("heading", { name: record.title, exact: false }),
-					).toBeVisible()
-					await expect(
-						page
-							.getByText("Amount", { exact: true })
-							.first()
-							.locator("..")
-							.locator(".."),
-					).toContainText(
+					await page.goto(`/records?record=${record.id}`)
+					const preview = page.getByRole("dialog", { name: "Record", exact: true })
+					const header = preview.locator('[data-slot="dialog-header"]')
+					await expect(header).toContainText(record.title)
+					await expect(header).toContainText(
 						new Intl.NumberFormat("en-SG", {
 							style: "currency",
 							currency: "SGD",
 						}).format(record.amount),
 					)
-					await expect(
-						page.getByText("Category", { exact: true }).locator("..").locator(".."),
-					).toContainText(
-						data.categories.find(row => row.id === record.category_id)?.name ??
-							"Missing category fixture",
-					)
 					// Independent expectation, not the product's own label lookup.
 					const category = data.categories.find(row => row.id === record.category_id)
+					const parent = data.categories.find(
+						row => row.id === category?.parent_category_id,
+					)
+					// The header carries only the amount; the Category is a fact in the body, under
+					// its parent when it has one.
+					const categoryFact = preview
+						.getByText("Category", { exact: true })
+						.locator("xpath=following-sibling::dd")
+					await expect(categoryFact).toHaveText(
+						[parent?.name, category?.name ?? "Missing category fixture"]
+							.filter(Boolean)
+							.join(""),
+					)
+					// Analytics is a named divider over its facts.
+					await expect(
+						preview.getByRole("heading", { name: "Analytics", exact: true }),
+					).toBeVisible()
 					const effectiveTreatment =
 						record.treatment_choice.kind === "explicit"
 							? record.treatment_choice.value
@@ -656,9 +682,13 @@ test.describe("pinned 15 October 2026 date", () => {
 						neutral: "Transfer / excluded",
 						automatic: "Automatic",
 					}[effectiveTreatment]
-					await expect(page.getByText(/Treatment ·/)).toHaveText(
-						`Treatment · ${treatment}`,
-					)
+					const item = (label: string) =>
+						preview
+							.getByText(label, { exact: true })
+							.locator("xpath=following-sibling::dd")
+					await expect(item("Treatment")).toContainText(treatment)
+					// The description is a note of its own, and a missing one reads as a dash.
+					await expect(item("Description")).toHaveText(record.description || "-")
 					const canUseBudget =
 						effectiveTreatment === "spending" ||
 						(effectiveTreatment === "automatic" && record.amount < 0)
@@ -673,53 +703,50 @@ test.describe("pinned 15 October 2026 date", () => {
 								? (category?.default_monthly_budget_id ?? null)
 								: null
 						: null
-					if (!canUseBudget) {
-						await expect(page.getByText(/Monthly budget ·/)).toHaveCount(0)
-					} else {
-						await expect(page.getByText(/Monthly budget ·/)).toContainText(
-							effectiveBudgetId
+					await expect(item("Monthly budget")).toContainText(
+						!canUseBudget
+							? "Not counted"
+							: effectiveBudgetId
 								? (data.monthly_budgets.find(row => row.id === effectiveBudgetId)
 										?.name ?? "Missing monthly budget fixture")
 								: "Unbudgeted",
-						)
-					}
+					)
 					const allocations = data.allocations.filter(row => row.record_id === record.id)
 					if (!allocations.length)
 						await expect(
-							page
-								.getByText("No statements found.", { exact: true })
-								.filter({ visible: true }),
+							preview.getByText(
+								"No Statements allocated. Edit the Record to allocate a Statement.",
+								{ exact: true },
+							),
 						).toBeVisible()
 					else
-						for (const allocation of allocations)
+						for (const allocation of allocations) {
+							const statement = data.statements.find(
+								row => row.id === allocation.statement_id,
+							)
 							await expect(
-								page
-									.getByRole("link", { name: "Open statement" })
-									.and(
-										page.locator(
-											`[href="/statements/${allocation.statement_id}"]`,
-										),
-									),
+								preview.getByRole("button", {
+									name: `Open ${statement?.description || "No description"}`,
+									exact: true,
+								}),
 							).toBeVisible()
+						}
+					// Missing optional values read as a dash, not as blank space.
+					if (key === "nulls") await expect(item("People")).toHaveText("-")
 					if (key === "partialPending")
-						await expect(
-							page
-								.getByText("Amount", { exact: true })
-								.first()
-								.locator("..")
-								.locator(".."),
-						).toContainText("[-$25.00]")
+						await expect(preview).toContainText(
+							"$25.00 of $60.00 allocated · $35.00 left",
+						)
 				})
 			}
 		})
 	}
-	test("detail pages: related rows render real content for Account, Statement and Budget details", async ({
+	test("detail pages: related rows render real content for Account and Budget details", async ({
 		page,
 	}) => {
 		await seedWorkspace(page)
 		for (const [route, heading, content] of [
 			[`/accounts/${IDS.accounts.dbs}`, "Everyday Savings", "Showing"],
-			[`/statements/${IDS.statements.pending}`, "Pasar malam snacks", "Pasar Malam"],
 			[`/budgets/${IDS.budgets.manual}`, "October Buffer", "FairPrice Run"],
 		] as const) {
 			await test.step(`${route} detail: renders real related rows`, async () => {
@@ -884,29 +911,36 @@ test.describe("pinned 15 October 2026 date", () => {
 	}) => {
 		await seedWorkspace(page)
 		await test.step("Statement detail: split Allocation shows its assigned amount and confirmed Account", async () => {
-			await page.goto(`/statements/${IDS.statements.splitPair[0]}`)
+			await page.goto(`/statements?statement=${IDS.statements.splitPair[0]}`)
+			const preview = page.getByRole("dialog", { name: "Statement", exact: true })
+			const header = preview.locator('[data-slot="dialog-header"]')
+			await expect(header).toContainText("Uniqlo Basics · Contactless 1001")
+			await expect(header).toContainText("-$60.00")
+			// The Account is a fact in the body, beside its bank, not in the header.
+			await expect(header).not.toContainText("One Card")
 			await expect(
-				page.getByRole("heading", { name: /Uniqlo Basics · Contactless 1001/ }),
-			).toBeVisible()
-			await expect(page.getByText("One Card", { exact: true }).first()).toBeVisible()
-			await expect(
-				page.getByRole("link", { name: "Open Uniqlo Basics", exact: true }),
-			).toBeVisible()
-			await expect(
-				page.getByText("Amount", { exact: true }).first().locator("..").locator(".."),
-			).toContainText("-$60.00")
+				preview
+					.getByText("Account", { exact: true })
+					.locator("xpath=following-sibling::dd"),
+			).toHaveText("One CardUOB")
+			await expect(preview.getByText("Confirmed", { exact: true })).toBeVisible()
+			const record = preview.getByRole("button", { name: "Open Uniqlo Basics", exact: true })
+			await expect(record).toContainText("-$60.00")
+			await expect(record).toContainText("of -$100.00")
+			// The share meter states the share as a percentage.
+			await expect(record).toContainText("60%")
 		})
 		await test.step("Statement detail: unallocated confirmed Statement shows resolved empty Records", async () => {
-			await page.goto(`/statements/${IDS.statements.unallocated[0]}`)
+			await page.goto(`/statements?statement=${IDS.statements.unallocated[0]}`)
+			const preview = page.getByRole("dialog", { name: "Statement", exact: true })
+			await expect(preview).toContainText("DON DON DONKI PURCHASE 8821")
 			await expect(
-				page.getByRole("heading", { name: /DON DON DONKI PURCHASE 8821/ }),
+				preview.getByText(
+					"No Records allocated. Allocate this Statement from a Record or the Allocator.",
+					{ exact: true },
+				),
 			).toBeVisible()
-			await expect(
-				page.getByText("No records found.", { exact: true }).filter({ visible: true }),
-			).toBeVisible()
-			await expect(
-				page.getByRole("button", { name: "Edit Pending Statement", exact: true }),
-			).toHaveCount(0)
+			await expect(preview.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0)
 		})
 	})
 	test("Budget detail: manual and automatic membership sums reconcile", async ({ page }) => {
@@ -959,8 +993,8 @@ test("Record facets: long Monthly Budget option picks and clears, Category histo
 	await test.step("Record editor: long Monthly Budget option can be picked, cleared and disabled by Treatment", async () => {
 		const name = `Daily 早餐 café ${"long plan ".repeat(7)}`.trim()
 		await patchRows(page, "monthly_budgets", [{ id: "t1-mb-daily", name }])
-		await page.goto("/records/t1-r-groceries")
-		await page.getByRole("button", { name: "Edit Record", exact: true }).click()
+		await page.goto("/records?record=t1-r-groceries")
+		await page.getByRole("button", { name: "Edit", exact: true }).click()
 		const dialog = page.getByRole("dialog", { name: "Edit Record", exact: true })
 		const budget = dialog.locator("#monthly_budget_id")
 		await budget.click()
@@ -1014,18 +1048,26 @@ test("Statement detail: long pending description stays readable on list and deta
 	await expect(row).toContainText(description)
 	await expect(row.getByText("Pending", { exact: true })).toBeVisible()
 	await fits(page, row)
-	await row.getByRole("link", { name: "Open statement", exact: true }).click()
-	await expect(page.locator("main h2")).toContainText(description)
-	await expect(page.getByText("Status · Pending Statement", { exact: true })).toBeVisible()
-	await fits(page, page.locator("main h2"))
-	await fits(page, page.getByRole("button", { name: "Edit Pending Statement", exact: true }))
-	await expect(page.getByRole("link", { name: "Open Pasar Malam", exact: true })).toBeVisible()
-	await page.goto(`/statements/${IDS.statements.splitPair[0]}`)
-	await expect(page.getByText("Imported day index · 1", { exact: true })).toBeVisible()
-	await expect(page.getByText("Status · Pending Statement", { exact: true })).toHaveCount(0)
+	await row.locator('a[href^="/statements?statement="]').click()
+	const preview = page.getByRole("dialog", { name: "Statement", exact: true })
+	await expect(preview.locator('[data-slot="dialog-header"]')).toContainText(description)
+	await expect(preview.getByText("Awaiting confirmation", { exact: true })).toBeVisible()
+	await fits(page, preview.locator('[data-slot="dialog-header"]'))
+	await fits(page, preview.getByRole("button", { name: "Edit", exact: true }))
 	await expect(
-		page.getByRole("button", { name: "Edit Pending Statement", exact: true }),
-	).toHaveCount(0)
+		preview.getByRole("button", { name: "Open Pasar Malam", exact: true }),
+	).toBeVisible()
+	// Its form keeps the long description and leaves Save and Cancel on screen.
+	await preview.getByRole("button", { name: "Edit", exact: true }).click()
+	const editor = page.getByRole("dialog", { name: "Edit Pending Statement", exact: true })
+	await expect(editor.getByLabel("Description", { exact: true })).toHaveValue(description)
+	await fits(page, editor.getByRole("button", { name: "Save changes", exact: true }))
+	await fits(page, editor.getByRole("button", { name: "Cancel", exact: true }))
+	await page.goto(`/statements?statement=${IDS.statements.splitPair[0]}`)
+	const confirmed = page.getByRole("dialog", { name: "Statement", exact: true })
+	await expect(confirmed.getByText("Confirmed", { exact: true })).toBeVisible()
+	await expect(confirmed.getByText("Awaiting confirmation", { exact: true })).toHaveCount(0)
+	await expect(confirmed.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0)
 })
 
 test("narrow desktop: pages stack by available width and popups keep side margins", {

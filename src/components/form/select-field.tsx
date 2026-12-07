@@ -1,4 +1,5 @@
 import { AUTOPOPULATED_BORDER, FormField, type FormFieldProps } from "@/components/form/field"
+import { FieldDescription } from "@/components/ui/field"
 import {
 	Select,
 	SelectContent,
@@ -12,7 +13,10 @@ import { cn } from "@/lib/utils"
 type Props = FormFieldProps & {
 	value: string
 	placeholder?: string
-	items: { value: string; label: string; disabled?: boolean }[]
+	/** `short` is what the trigger shows when that item is chosen, for long menu labels. */
+	items: { value: string; label: string; short?: string; disabled?: boolean }[]
+	/** A muted line under the control, such as where the chosen value comes from. */
+	hint?: React.ReactNode
 	onChange: (value: string) => void
 }
 
@@ -27,9 +31,11 @@ export default function SelectField({
 	value,
 	placeholder,
 	items,
+	hint,
 	onChange,
 }: Props) {
 	const invalid = !!errors?.length
+	const short = items.find(item => item.value === value)?.short
 	const hinted = !!autopopulated && !invalid
 
 	return (
@@ -44,12 +50,15 @@ export default function SelectField({
 		>
 			<Select value={value} onValueChange={onChange} disabled={disabled}>
 				<SelectTrigger
-					className={cn("w-full", hinted && AUTOPOPULATED_BORDER)}
+					className={cn(
+						"w-full text-sm md:text-xs/relaxed",
+						hinted && AUTOPOPULATED_BORDER,
+					)}
 					id={id}
 					aria-invalid={invalid}
 					aria-describedby={hinted ? `${id}-autopopulated` : undefined}
 				>
-					<SelectValue placeholder={placeholder} />
+					<SelectValue placeholder={placeholder}>{short}</SelectValue>
 				</SelectTrigger>
 				<SelectContent>
 					<SelectGroup>
@@ -65,6 +74,7 @@ export default function SelectField({
 					</SelectGroup>
 				</SelectContent>
 			</Select>
+			{hint ? <FieldDescription className="-mt-1 last:-mt-1">{hint}</FieldDescription> : null}
 		</FormField>
 	)
 }

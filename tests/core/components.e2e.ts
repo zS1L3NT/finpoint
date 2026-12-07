@@ -526,9 +526,13 @@ test.describe("harness widgets section", () => {
 
 		await test.step("Record analytics: Treatment gates the Monthly Budget control", async () => {
 			await gotoForms(page)
-			await expect(page.locator("#analytics_treatment")).toContainText(
-				"Category default · Spending",
-			)
+			// The trigger shows the Category's default value, with where it comes from under it.
+			await expect(page.locator("#analytics_treatment")).toHaveText("Spending")
+			await expect(
+				page
+					.locator("#analytics_treatment")
+					.locator('xpath=ancestor::*[@data-slot="field"][1]'),
+			).toContainText(/Set by |Category default/)
 			await expect(page.getByTestId("analytics-value")).toContainText(
 				"Treatment: category-default",
 			)

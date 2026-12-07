@@ -89,8 +89,9 @@ const editors = [
 	},
 	{
 		name: "Pending Statement editor",
-		route: `/statements/${pending.id}`,
-		trigger: "Edit Pending Statement",
+		route: "/statements",
+		preview: { name: "Statement", href: `/statements?statement=${pending.id}` },
+		trigger: "Edit",
 		title: "Edit Pending Statement",
 		field: "Description",
 		value: pending.description,
@@ -105,8 +106,9 @@ const editors = [
 	},
 	{
 		name: "Record editor",
-		route: `/records/${record.id}`,
-		trigger: "Edit Record",
+		route: "/records",
+		preview: { name: "Record", href: `/records?record=${record.id}` },
+		trigger: "Edit",
 		title: "Edit Record",
 		field: "Title",
 		value: record.title,
@@ -128,6 +130,20 @@ const editors = [
 		value: "Starbucks coffee",
 	},
 ]
+
+type Editor = (typeof editors)[number]
+
+/**
+ * A Record or Statement editor is its preview's Edit: the form swaps in place, so the popup
+ * that enters and exits is the preview's, opened from its row.
+ */
+function previewOf(editor: Editor) {
+	return "preview" in editor ? editor.preview : undefined
+}
+
+async function openPreview(page: Page, href: string) {
+	await page.locator(`main a[href="${href}"]`).filter({ visible: true }).first().click()
+}
 
 async function sampleWarningCollapse(page: Page, dialog: Locator) {
 	await expect(
@@ -178,6 +194,19 @@ test("editor popups: every create and update dialog enters as a whole", {
 		await test.step(`${editor.name}: popup enters as a whole`, async () => {
 			void workspace
 			await page.goto(editor.route)
+			const preview = previewOf(editor)
+			if (preview) {
+				await expectPopupEntrance(page, () => openPreview(page, preview.href))
+				const edit = page.getByRole("button", { name: editor.trigger, exact: true })
+				await expectPointerCursor(edit)
+				await edit.click()
+				await expect(
+					page
+						.getByRole("dialog", { name: editor.title, exact: true })
+						.getByLabel(editor.field, { exact: true }),
+				).toHaveValue(editor.value)
+				return
+			}
 			const trigger = page.getByRole("button", { name: editor.trigger, exact: true })
 			await expectPointerCursor(trigger)
 			const children = await sampleVisibleRowAnimations(
@@ -261,12 +290,20 @@ test("Record creator: pending warning reveals and collapses smoothly", {
 			// A fresh creator defaults to no date; typing a time stamps today at that time.
 			await dialog.locator("#datetime-time").fill("12:00")
 			await chooseCategory(page, dialog)
-			await expect(dialog.getByLabel("Treatment", { exact: true })).toContainText(
-				"Category default · Spending",
-			)
-			await expect(dialog.getByLabel("Monthly budget", { exact: true })).toContainText(
-				"Category default · Daily",
-			)
+			// The trigger shows the Category's default value, with where it comes from under it.
+			await expect(dialog.getByLabel("Treatment", { exact: true })).toHaveText("Spending")
+			await expect(
+				dialog
+					.getByLabel("Treatment", { exact: true })
+					.locator('xpath=ancestor::*[@data-slot="field"][1]'),
+			).toContainText(/Set by |Category default/)
+			// The trigger shows the Category's default value, with where it comes from under it.
+			await expect(dialog.getByLabel("Monthly budget", { exact: true })).toHaveText("Daily")
+			await expect(
+				dialog
+					.getByLabel("Monthly budget", { exact: true })
+					.locator('xpath=ancestor::*[@data-slot="field"][1]'),
+			).toContainText(/Set by |Category default/)
 			// The pending warning tracks the amount/allocation mismatch, not just mount state.
 			const mismatch = dialog.getByText(
 				"This Record stays Pending until its amount equals its Allocations.",
@@ -339,7 +376,7 @@ test("Record creator: an allocation card grows for its error without squashing",
 	// A tall viewport keeps the allocation card on screen while it grows.
 	const size = page.viewportSize() ?? { width: 1440, height: 900 }
 	await page.setViewportSize({ width: size.width, height: 1400 })
-	await page.goto("/allocator")
+	await page.goto("/allocator?select=1")
 	const box = page.getByRole("checkbox", {
 		name: `Select statement ${IDS.statements.unallocated[2]}`,
 		exact: true,
@@ -355,7 +392,7 @@ test("Record creator: an allocation card grows for its error without squashing",
 	await dialog.locator('[id="statements[0].amount"]').fill("0")
 	const samples = await sampleVisibleRowAnimations(
 		page,
-		'[data-slot="dialog-content"] div.p-0\\.5:has([id="statements[0].amount"])',
+		'[data-slot="dialog-content"] div:has(> [data-slot="card"] [id="statements[0].amount"])',
 		() => dialog.getByRole("button", { name: "Create Record", exact: true }).click(),
 	)
 	await expect(dialog.getByText(/^The amount must be (positive|negative)\.$/)).toBeVisible()
@@ -376,18 +413,18 @@ test("Record creator: an allocation card grows for its error without squashing",
 	).toBe(true)
 })
 
-test("Record creator: learned chips and late autofill notes rise in after the creator opens", {
+test("Record creator: learned chips rise in after the creator opens", {
 	tag: ["@reduced-motion"],
 }, async ({ page }) => {
 	await seedWorkspace(page, "populated", {
 		...learnedCoffee(),
 		statement_rules: statementRules(),
 	})
-	// A tall viewport fits the whole creator, so every late chip and note
-	// occupies the viewport while it enters.
+	// A tall viewport fits the whole creator, so every late chip occupies the
+	// viewport while it enters.
 	const size = page.viewportSize() ?? { width: 1440, height: 900 }
 	await page.setViewportSize({ width: size.width, height: 1400 })
-	await page.goto("/allocator")
+	await page.goto("/allocator?select=1")
 	const box = page.getByRole("checkbox", {
 		name: `Select statement ${IDS.statements.unallocated[2]}`,
 		exact: true,
@@ -404,19 +441,13 @@ test("Record creator: learned chips and late autofill notes rise in after the cr
 	await expect(warm).toHaveCount(0)
 	const samples = await sampleVisibleRowAnimations(
 		page,
-		'[aria-label="Suggestions from past Records"] button, #title-autopopulated, #category_id-autopopulated, #datetime-autopopulated',
+		'[aria-label="Suggestions from past Records"] button',
 		() => page.getByRole("button", { name: "Create Record" }).click(),
 	)
-	const present = samples.filter(sample => sample.text.includes("Copied from the statement"))
-	const late = samples.filter(sample => !sample.text.includes("Copied from the statement"))
-	expect(
-		samples.length,
-		"chips, late autofill notes and the open-time datetime note are all sampled",
-	).toBeGreaterThanOrEqual(6)
-	expect(late.length, "chips and late autofill notes animate").toBeGreaterThanOrEqual(5)
-	expect(present.length, "the datetime note is present at open").toBe(1)
+	const late = samples
+	expect(late.length, "the learned chips are all sampled").toBeGreaterThanOrEqual(3)
 	if (await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)) {
-		expectReducedRowMovement(samples, 6)
+		expectReducedRowMovement(samples, 3)
 	} else {
 		for (const sample of late) {
 			const frames = sample.frames
@@ -434,20 +465,6 @@ test("Record creator: learned chips and late autofill notes rise in after the cr
 			).toBe(true)
 		}
 	}
-	for (const sample of present) {
-		expect(
-			Math.min(...sample.frames.map(frame => frame.opacity)),
-			`${sample.text}: the open-time note does not fade independently`,
-		).toBe(1)
-		expect(
-			new Set(
-				sample.frames.map(
-					frame => `${frame.transform}|${frame.translate}|${frame.scale}|${frame.rotate}`,
-				),
-			).size,
-			`${sample.text}: the open-time note does not move independently`,
-		).toBe(1)
-	}
 	await test.info().attach("rule-suggestion-frames", {
 		body: JSON.stringify(samples),
 		contentType: "application/json",
@@ -462,8 +479,36 @@ test("editor popups: every create and update dialog exits before removal and reo
 	for (const editor of editors) {
 		if (editor.name === "Statement rule creator")
 			await seedWorkspace(page, "populated", { statement_rules: statementRules() })
-		await test.step(`${editor.name}: Cancel and Escape animate popup and backdrop exits`, async () => {
+		await test.step(`${editor.name}: closing animates popup and backdrop exits, and it reopens`, async () => {
 			await page.goto(editor.route)
+			const preview = previewOf(editor)
+			if (preview) {
+				const edit = page.getByRole("button", { name: editor.trigger, exact: true })
+				await openPreview(page, preview.href)
+				await edit.click()
+				await page
+					.getByRole("dialog", { name: editor.title, exact: true })
+					.getByRole("button", { name: "Cancel", exact: true })
+					.click()
+				await expect(
+					page.getByRole("dialog", { name: preview.name, exact: true }),
+				).toBeVisible()
+				await expect(page.locator('[data-slot="dialog-content"]')).toHaveCount(1)
+				await expectModalExit(page, '[data-slot="dialog-content"]', () =>
+					page.keyboard.press("Escape"),
+				)
+				await expectPopupEntrance(page, () => openPreview(page, preview.href))
+				await edit.click()
+				await expect(
+					page
+						.getByRole("dialog", { name: editor.title, exact: true })
+						.getByLabel(editor.field, { exact: true }),
+				).toHaveValue(editor.value)
+				await expectModalExit(page, '[data-slot="dialog-content"]', () =>
+					page.keyboard.press("Escape"),
+				)
+				return
+			}
 			const trigger = page.getByRole("button", { name: editor.trigger, exact: true })
 			await trigger.click()
 			const dialog = page.getByRole("dialog", { name: editor.title, exact: true })
@@ -494,14 +539,41 @@ test("editor popups: saving every existing editor preserves its popup and backdr
 	for (const editor of editors.filter(editor => editor.name.endsWith("editor"))) {
 		if (editor.name === "Statement rule editor")
 			await seedWorkspace(page, "populated", { statement_rules: statementRules() })
-		await test.step(`${editor.name}: successful save animates before removal`, async () => {
+		await test.step(`${editor.name}: a save animates out, or swaps back to its preview in place`, async () => {
 			await page.goto(editor.route)
+			const preview = previewOf(editor)
+			if (preview) await openPreview(page, preview.href)
 			await page.getByRole("button", { name: editor.trigger, exact: true }).click()
 			const dialog = page.getByRole("dialog", { name: editor.title, exact: true })
 			await expect(dialog).toBeVisible()
 			await expect(dialog.getByLabel(editor.field, { exact: true })).toHaveValue(editor.value)
 			await dialog.getByLabel(editor.field, { exact: true }).fill(`${editor.value} motion`)
 			await dialog.getByLabel(editor.field, { exact: true }).press("Tab")
+			if (preview) {
+				// Saving swaps the same popup back to the preview: nothing exits or remounts.
+				const popup = await page.locator('[data-slot="dialog-content"]').elementHandle()
+				await dialog.getByRole("button", { name: "Save changes", exact: true }).click()
+				const shown = page.getByRole("dialog", { name: preview.name, exact: true })
+				await expect(shown).toContainText(`${editor.value} motion`)
+				await expect(page.locator('[data-slot="dialog-content"]')).toHaveCount(1)
+				expect(await popup?.evaluate(element => element.isConnected)).toBe(true)
+				await expect(page.locator('[data-slot="dialog-content"]')).toHaveCSS("opacity", "1")
+				// Deleting from the form is what removes it, and that exit animates.
+				if (editor.name === "Record editor") {
+					await shown.getByRole("button", { name: "Edit", exact: true }).click()
+					const remove = dialog
+						.getByRole("button", { name: "Delete", exact: true })
+						.filter({ visible: true })
+					await remove.click()
+					await expectModalExit(page, '[data-slot="dialog-content"]', () =>
+						dialog
+							.getByRole("button", { name: "Yes, delete Record", exact: true })
+							.filter({ visible: true })
+							.click(),
+					)
+				}
+				return
+			}
 			await expectModalExit(page, '[data-slot="dialog-content"]', () =>
 				dialog.getByRole("button", { name: "Save changes", exact: true }).click(),
 			)

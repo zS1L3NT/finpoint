@@ -7,6 +7,7 @@ import {
 	expectPopupEntrance,
 	sampleVisibleRowAnimations,
 } from "../support/motion"
+import { openReplacementCandidate } from "../support/sheets"
 
 // App modal surfaces share one populated seed. None of them persists: dialogs
 // are escaped, reviews are cancelled, and sheets only reopen. Every step
@@ -46,27 +47,28 @@ test("app modal surfaces: animate popup entrances and fades", {
 		)
 	})
 	await test.step("Record editor: opens with initial content already laid out", async () => {
-		await page.goto(`/records/${IDS.records.partialPending}`, { waitUntil: "domcontentloaded" })
-		const trigger = page.getByRole("button", { name: "Edit Record", exact: true })
-		await expect(trigger).toBeVisible()
-		await expectPopupEntrance(page, () => trigger.click())
-	})
-	await test.step("Statement replacement review: popup fades with stable initial content", async () => {
-		await page.goto("/allocator")
+		// The Allocator opens the form directly, with the Statement it adds already in place.
+		await page.goto("/allocator?select=1", { waitUntil: "domcontentloaded" })
 		await page
 			.getByRole("checkbox", {
 				name: `Select statement ${IDS.statements.unallocated[3]}`,
 				exact: true,
 			})
 			.check()
-		await page.getByRole("button", { name: "Replace Pending", exact: true }).click()
-		const sheet = page.getByRole("dialog", { name: "Replace a pending Statement", exact: true })
-		await expect(sheet).toBeVisible()
-		await sheet
-			.getByRole("searchbox", { name: "Search pending Statements" })
-			.fill("Pasar malam")
-		const choice = sheet.getByRole("button").filter({ hasText: "Pasar malam" })
-		await expectPopupEntrance(page, () => choice.click())
+		await page.getByRole("button", { name: "Allocate to Record", exact: true }).click()
+		const sheet = page.getByRole("dialog", { name: "Allocate to pending record", exact: true })
+		await sheet.getByLabel("Search records").fill("StashAway")
+		await expectPopupEntrance(page, () =>
+			sheet.getByRole("button", { name: /StashAway Deposit/ }).click(),
+		)
+		await expect(page.getByRole("dialog", { name: "Edit Record", exact: true })).toContainText(
+			"SHENG SIONG 9902",
+		)
+		await page.keyboard.press("Escape")
+	})
+	await test.step("Statement replacement review: popup fades with stable initial content", async () => {
+		const { replace } = await openReplacementCandidate(page, IDS.statements.unallocated[3])
+		await expectPopupEntrance(page, () => replace.click())
 	})
 })
 
@@ -300,7 +302,7 @@ for (const action of ["Cancel", "Create Record"] as const) {
 		tag: ["@reduced-motion"],
 	}, async ({ page, workspace }) => {
 		void workspace
-		await page.goto("/allocator")
+		await page.goto("/allocator?select=1")
 		const row = page.getByRole("checkbox", {
 			name: `Select statement ${IDS.statements.unallocated[2]}`,
 			exact: true,
@@ -320,8 +322,11 @@ for (const action of ["Cancel", "Create Record"] as const) {
 		if (action === "Create Record") {
 			await expect(page.locator('aside[aria-live="polite"]')).toHaveCount(0)
 			await page.goto("/records")
+			// Rows open their Record from a link now, not a trailing Edit button.
 			await expect(
-				page.getByRole("button", { name: "Edit Allocator exit regression", exact: true }),
+				page
+					.getByRole("link", { name: "Open Allocator exit regression", exact: true })
+					.filter({ visible: true }),
 			).toBeVisible()
 		} else {
 			await expect(row).toBeChecked()
@@ -337,7 +342,7 @@ for (const action of ["Cancel", "Save changes"] as const) {
 		tag: ["@reduced-motion"],
 	}, async ({ page, workspace }) => {
 		void workspace
-		await page.goto("/allocator")
+		await page.goto("/allocator?select=1")
 		await page
 			.getByRole("checkbox", {
 				name: `Select statement ${IDS.statements.unallocated[3]}`,
@@ -345,7 +350,7 @@ for (const action of ["Cancel", "Save changes"] as const) {
 			})
 			.check()
 		await expectModalEntrance(page, '[data-slot="sheet-content"]', () =>
-			page.getByRole("button", { name: "Allocate to record", exact: true }).click(),
+			page.getByRole("button", { name: "Allocate to Record", exact: true }).click(),
 		)
 		const sheet = page.getByRole("dialog", { name: "Allocate to pending record", exact: true })
 		await sheet.getByLabel("Search records").fill("StashAway")
@@ -361,3 +366,63 @@ for (const action of ["Cancel", "Save changes"] as const) {
 		await expect(page.locator('aside[aria-live="polite"]')).toHaveCount(0)
 	})
 }
+
+test("stacked previews: the level behind sinks, lifts and dims as one opens over it, and returns as it closes", {
+	tag: ["@reduced-motion"],
+}, async ({ page, workspace }) => {
+	void workspace
+	const reduced = test.info().project.name === "reduced-motion"
+	await page.goto("/records?record=t1-r-groceries")
+	const popups = page.locator('[data-slot="dialog-content"]')
+	const backdrops = page.locator('[data-slot="dialog-overlay"]')
+	await expect(popups).toHaveCount(1)
+	const behind = popups.first()
+	const pose = () =>
+		behind.evaluate(element => {
+			const box = element.getBoundingClientRect()
+			return { width: Math.round(box.width), center: Math.round(box.top + box.height / 2) }
+		})
+	// Resting once the entrance has settled: two reads a frame apart agree.
+	let resting = await pose()
+	await expect
+		.poll(async () => {
+			const previous = resting
+			resting = await pose()
+			return resting.center === previous.center && resting.width === previous.width
+		})
+		.toBe(true)
+
+	await page.getByRole("button", { name: "Open FairPrice Run · SGD 4412", exact: true }).click()
+	await expect(popups).toHaveCount(2)
+	// Its own backdrop dims the level behind, with or without motion.
+	await expect(backdrops).toHaveCount(2)
+	await expect.poll(() => backdrops.nth(1).evaluate(e => getComputedStyle(e).opacity)).toBe("1")
+	if (reduced) {
+		// Reduced motion keeps the level behind where and how big it was.
+		await page.waitForTimeout(300)
+		const still = await pose()
+		expect(still.width).toBe(resting.width)
+		expect(Math.abs(still.center - resting.center)).toBeLessThanOrEqual(1)
+	} else {
+		// One level back it shrinks by 4% and its centre lifts by 0.75rem.
+		await expect
+			.poll(async () => (await pose()).width / resting.width, { timeout: 2000 })
+			.toBeCloseTo(0.96, 2)
+		// Whole pixels either side, so within one of 12px.
+		expect(Math.abs(resting.center - (await pose()).center - 12)).toBeLessThanOrEqual(1)
+	}
+
+	await page.keyboard.press("Escape")
+	await expect(popups).toHaveCount(1)
+	await expect(backdrops).toHaveCount(1)
+	// Back at rest; a half-pixel centre may round either way.
+	await expect
+		.poll(
+			async () => {
+				const { width, center } = await pose()
+				return width === resting.width && Math.abs(center - resting.center) <= 1
+			},
+			{ timeout: 2000 },
+		)
+		.toBe(true)
+})

@@ -8,6 +8,8 @@ export type RowGroup<TData> = {
 	key: (row: TData) => string
 	/** Left side of the group header, e.g. the day and how many rows it holds. */
 	label: (key: string, rows: TData[]) => React.ReactNode
+	/** A control in the first column, beside the label, such as a checkbox for the whole group. */
+	leading?: (key: string, rows: TData[]) => React.ReactNode
 	/** Subtotal shown in the Amount column so it lines up with the row amounts. */
 	total?: (rows: TData[]) => number
 	/** Tooltip on the subtotal, for a total that covers less than its whole day. */
@@ -20,7 +22,9 @@ export type RowGroup<TData> = {
  * Mobile rows render as `[main, amount, actions]`.
  */
 export const MOBILE_LIST_CLASS = "grid grid-cols-[minmax(0,1fr)_auto_auto]"
-export const MOBILE_ROW_CLASS = "col-span-full grid grid-cols-subgrid items-center gap-x-3"
+// Cells space themselves, so a row with no actions leaves no trailing gap after its amount.
+export const MOBILE_ROW_CLASS =
+	"col-span-full grid grid-cols-subgrid items-center [&>*:first-child]:pr-3 [&>*:nth-child(3):not(:empty)]:pl-3"
 
 /** Index of each group's first row → that group's key and members, in display order. */
 export function groupStarts<TData>(rows: TData[], group: RowGroup<TData> | undefined) {
@@ -68,10 +72,17 @@ export function GroupHeaderRow<TData>({
 	enter?: Partial<React.ComponentProps<typeof TableRow>>
 }) {
 	const hasTotal = !!group.total && columns.some(column => column.id === "amount")
+	// A leading control takes the first column, so the label lines up with the rows' titles.
+	const labelIndex = group.leading ? 1 : 0
 	if (!hasTotal) {
 		return (
 			<TableRow className="bg-muted/40 hover:bg-muted/40" {...enter}>
-				<TableCell colSpan={columns.length} className="py-1.5">
+				{group.leading ? (
+					<TableCell className={cn("py-1.5", columns[0]?.className)}>
+						<div className="flex justify-center">{group.leading(groupKey, rows)}</div>
+					</TableCell>
+				) : null}
+				<TableCell colSpan={columns.length - labelIndex} className="py-1.5">
 					{group.label(groupKey, rows)}
 				</TableCell>
 			</TableRow>
@@ -82,9 +93,16 @@ export function GroupHeaderRow<TData>({
 			{columns.map((column, index) => (
 				<TableCell
 					key={column.id}
-					className={cn("py-1.5", index === 0 && "overflow-visible", column.className)}
+					className={cn(
+						"py-1.5",
+						index === labelIndex && "overflow-visible",
+						column.className,
+					)}
 				>
-					{index === 0 ? group.label(groupKey, rows) : null}
+					{index === 0 && group.leading ? (
+						<div className="flex justify-center">{group.leading(groupKey, rows)}</div>
+					) : null}
+					{index === labelIndex ? group.label(groupKey, rows) : null}
 					{column.id === "amount" && group.total ? (
 						<GroupTotal value={group.total(rows)} label={group.totalLabel} />
 					) : null}
@@ -146,7 +164,10 @@ export function MobileGroupHeader<TData>({
 			{...leave}
 			className={cn(MOBILE_ROW_CLASS, "bg-muted/50 px-3 py-1.5 text-sm")}
 		>
-			<div className="min-w-0">{group.label(groupKey, rows)}</div>
+			<div className="flex min-w-0 items-center gap-3">
+				{group.leading?.(groupKey, rows)}
+				<div className="min-w-0">{group.label(groupKey, rows)}</div>
+			</div>
 			{group.total ? (
 				<GroupTotal value={group.total(rows)} label={group.totalLabel} />
 			) : (

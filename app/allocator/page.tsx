@@ -3,15 +3,15 @@
 import { useLiveQuery } from "dexie-react-hooks"
 import { DateTime } from "luxon"
 import { useSearchParams } from "next/navigation"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import RecordCreatorDialog from "@/components/dialogs/record-creator"
 import RecordEditorDialog from "@/components/dialogs/record-editor"
+import StatementDialog from "@/components/dialogs/statement"
 import DateRange from "@/components/form/date-range"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
 import SelectionBar from "@/components/selection-bar"
-import PendingStatementConfirmationSheet from "@/components/sheets/pending-statement-confirmation"
 import RecordSearchSheet from "@/components/sheets/record-search"
 import AmountFilter from "@/components/table/amount-filter"
 import {
@@ -22,7 +22,7 @@ import {
 	filterControlClass,
 } from "@/components/table/filter-bar"
 import PaginatedDataTable from "@/components/table/paginated-data-table"
-import { byDay } from "@/components/table/row-groups"
+import { byDay, dayLabel } from "@/components/table/row-groups"
 import { useStatementColumns, useStatementMobileRow } from "@/components/table/statement-columns"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -72,6 +72,8 @@ export default function AllocatorPage() {
 		[statements, page, pageSize],
 	)
 
+	// Checkboxes pick Statements and a row click always previews one, so checking a Statement
+	// never costs the ones already picked.
 	const [selectedIds, setSelectedIds] = useState<string[]>([])
 	const selectedKey = selectedIds.join(",")
 	// The result carries the key it was read for, so a result for an older selection is never
@@ -99,7 +101,7 @@ export default function AllocatorPage() {
 	const selectedStatements = selectedIds.flatMap(id => known.get(id) ?? [])
 	const [isCreatingRecord, setIsCreatingRecord] = useState(false)
 	const [isAttachingRecord, setIsAttachingRecord] = useState(false)
-	const [isReplacingPendingStatement, setIsReplacingPendingStatement] = useState(false)
+	const [openStatement, setOpenStatement] = useState<Statement | null>(null)
 	const { editingRecord, handleEdit, setEditingRecord } = useRecordEditor()
 	const updateFilters = (changes: { [key: string]: string | null }) => {
 		setParams({ ...changes, page: null })
@@ -127,37 +129,118 @@ export default function AllocatorPage() {
 		(sum, statement) => sum + statement.allocable_amount,
 		0,
 	)
-	const firstSelected = selectedStatements[0] ?? null
-	const replacementStatement =
-		selectedStatements.length === 1 &&
-		firstSelected &&
-		!firstSelected.is_pending &&
-		firstSelected.is_unallocated
-			? firstSelected
-			: null
 	const statementColumns = useStatementColumns<Statement>({
 		amount: "allocable",
-		pageName: "Allocator",
+		onOpen: setOpenStatement,
 		grouped: true,
 	})
-	const toggleStatement = (statement: Statement) =>
+	// Shift+click ticks or unticks every row between the last checkbox clicked and this one.
+	const anchorId = useRef<string | null>(null)
+	const toggleStatement = (statement: Statement, range: boolean) => {
+		const pick = !selectedIds.includes(statement.id)
+		const order = paginated.data.map(row => row.id)
+		const from = anchorId.current ? order.indexOf(anchorId.current) : -1
+		const to = order.indexOf(statement.id)
+		const ids =
+			range && from >= 0 && to >= 0
+				? order.slice(Math.min(from, to), Math.max(from, to) + 1)
+				: [statement.id]
+		anchorId.current = statement.id
+		setIds(ids, pick)
+	}
+	const setIds = (ids: string[], pick: boolean) =>
 		setSelectedIds(prev =>
-			prev.includes(statement.id)
-				? prev.filter(id => id !== statement.id)
-				: [...prev, statement.id],
+			pick
+				? [...prev, ...ids.filter(id => !prev.includes(id))]
+				: prev.filter(id => !ids.includes(id)),
 		)
+	const groupState = (ids: string[]) => {
+		const picked = ids.filter(id => selectedIds.includes(id)).length
+		return picked === 0 ? false : picked === ids.length ? true : ("indeterminate" as const)
+	}
+	const pageIds = paginated.data.map(row => row.id)
+	const pageState = groupState(pageIds)
+	const clearSelection = () => {
+		setSelectedIds([])
+		// The bar holding Clear goes away, so focus lands on the visible Select page checkbox.
+		const box = [...document.querySelectorAll<HTMLElement>("[data-select-page]")].find(
+			element => element.offsetParent,
+		)
+		box?.focus()
+	}
+	// Escape clears the selection unless it is closing something else first.
+	const hasSelection = selectedIds.length > 0
+	useEffect(() => {
+		if (!hasSelection) return
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== "Escape" || event.defaultPrevented) return
+			if (event.target instanceof Element && event.target.closest("input, textarea, select"))
+				return
+			if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="listbox"]'))
+				return
+			setSelectedIds([])
+		}
+		window.addEventListener("keydown", onKeyDown)
+		return () => window.removeEventListener("keydown", onKeyDown)
+	}, [hasSelection])
+	const rowCheckbox = (statement: Statement) => (
+		<Checkbox
+			checked={selectedIds.includes(statement.id)}
+			// The checkbox handles its own click, so Shift is known and the row never opens.
+			onClick={event => {
+				event.preventDefault()
+				toggleStatement(statement, event.shiftKey)
+			}}
+			aria-label={`Select statement ${statement.id}`}
+			// A 44px target, kept clear of the row that opens the preview.
+			className="after:-inset-3.5"
+		/>
+	)
+	const pageCheckbox = (
+		<Checkbox
+			data-select-page
+			checked={pageState}
+			disabled={!pageIds.length}
+			onCheckedChange={() => setIds(pageIds, pageState !== true)}
+			aria-label="Select all statements on this page"
+			className="after:-inset-3.5"
+		/>
+	)
 	const statementMobileRow = useStatementMobileRow<Statement>({
 		amount: "allocable",
-		pageName: "Allocator",
+		onOpen: setOpenStatement,
 		grouped: true,
 		leading: statement => (
-			<Checkbox
-				checked={selectedIds.includes(statement.id)}
-				onCheckedChange={() => toggleStatement(statement)}
-				aria-label={`Select statement ${statement.id}`}
-			/>
+			<span className="flex w-6 shrink-0 justify-center">{rowCheckbox(statement)}</span>
 		),
 	})
+	const selectColumn = {
+		id: "select",
+		// No side padding on the header or the cells, so every checkbox shares one centred rail.
+		meta: { width: `${TABLE_WIDTH_CLASSNAMES.CHECKBOX} px-0` },
+		header: () => <div className="flex justify-center">{pageCheckbox}</div>,
+		cell: ({ row }: { row: { original: Statement } }) => (
+			<div className="flex items-center justify-center">{rowCheckbox(row.original)}</div>
+		),
+	}
+	const dayGroups = byDay<Statement>(
+		"Statement",
+		statement => statement.allocable_amount,
+		"Left to allocate on this page",
+	)
+	dayGroups.leading = (key, rows) => {
+		const ids = rows.map(row => row.id)
+		const state = groupState(ids)
+		return (
+			<span className="flex w-6 shrink-0 justify-center">
+				<Checkbox
+					checked={state}
+					onCheckedChange={() => setIds(ids, state !== true)}
+					aria-label={`Select all statements on ${dayLabel(key)}`}
+				/>
+			</span>
+		)
+	}
 
 	return (
 		<>
@@ -173,22 +256,7 @@ export default function AllocatorPage() {
 
 				<PaginatedDataTable
 					paginated={paginated}
-					columns={[
-						{
-							id: "select",
-							meta: { width: TABLE_WIDTH_CLASSNAMES.CHECKBOX },
-							cell: ({ row }) => (
-								<div className="flex items-center justify-center">
-									<Checkbox
-										checked={selectedIds.includes(row.original.id)}
-										onCheckedChange={() => toggleStatement(row.original)}
-										aria-label={`Select statement ${row.original.id}`}
-									/>
-								</div>
-							),
-						},
-						...statementColumns,
-					]}
+					columns={[selectColumn, ...statementColumns]}
 					header={{
 						query,
 						onQueryChange: handleQueryChange,
@@ -259,16 +327,18 @@ export default function AllocatorPage() {
 						className: "gap-2",
 					}}
 					footer={{
-						summary: `${selectedStatements.length} selected. Showing ${paginated.data.length} of ${pluralize(paginated.total, "statement")}.`,
+						summary: `${selectedStatements.length ? `${selectedStatements.length} selected. ` : ""}Showing ${paginated.data.length} of ${pluralize(paginated.total, "statement")}.`,
 					}}
 					selectedIds={selectedIds}
 					mobileRow={statementMobileRow}
-					groupBy={byDay<Statement>(
-						"Statement",
-						statement => statement.allocable_amount,
-						"Left to allocate on this page",
-					)}
-					onRowClick={toggleStatement}
+					listHeader={
+						<>
+							<span className="flex w-6 shrink-0 justify-center">{pageCheckbox}</span>
+							Statement
+						</>
+					}
+					groupBy={dayGroups}
+					onRowClick={setOpenStatement}
 					emptyMessage="No statements found."
 					loading={statementsQuery === undefined || pageSize === undefined}
 				/>
@@ -277,6 +347,7 @@ export default function AllocatorPage() {
 			<SelectionBar
 				open={selectedStatements.length > 0}
 				summary={`${selectedStatements.length} selected · ${formatCurrency(selectedAmount)}`}
+				onClear={clearSelection}
 			>
 				<RecordCreatorDialog
 					statements={selectedStatements}
@@ -309,28 +380,10 @@ export default function AllocatorPage() {
 					}}
 					trigger={
 						<Button className="w-full sm:w-auto">
-							<IconifyIcon icon="lucide:link-2" /> Allocate to record
+							<IconifyIcon icon="lucide:link-2" /> Allocate to Record
 						</Button>
 					}
 				/>
-				<PendingStatementConfirmationSheet
-					statement={replacementStatement}
-					isOpen={isReplacingPendingStatement}
-					setIsOpen={setIsReplacingPendingStatement}
-					onConfirmed={() => setSelectedIds([])}
-					trigger={
-						<Button
-							disabled={!replacementStatement}
-							className="w-full sm:w-auto"
-							title="Select one fully unallocated imported statement"
-						>
-							<IconifyIcon icon="lucide:replace" /> Replace Pending
-						</Button>
-					}
-				/>
-				<Button variant="ghost" onClick={() => setSelectedIds([])}>
-					Clear
-				</Button>
 			</SelectionBar>
 
 			{editingRecord ? (
@@ -343,12 +396,23 @@ export default function AllocatorPage() {
 						),
 					]}
 					categories={categories}
+					initialMode="edit"
 					isOpen={!!editingRecord}
 					setIsOpen={isOpen => {
 						if (!isOpen) {
 							setEditingRecord(null)
 							setSelectedIds([])
 						}
+					}}
+				/>
+			) : null}
+
+			{openStatement ? (
+				<StatementDialog
+					statement={openStatement}
+					isOpen
+					setIsOpen={isOpen => {
+						if (!isOpen) setOpenStatement(null)
 					}}
 				/>
 			) : null}

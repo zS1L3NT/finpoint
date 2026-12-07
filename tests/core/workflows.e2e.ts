@@ -4,8 +4,37 @@ import type { StatementRule } from "@/types"
 import { IDS, learnedCoffee, statementRules } from "../support/data"
 import { pickOption } from "../support/editors"
 import { expect, seedWorkspace, test } from "../support/fixtures"
+import { statementRow } from "../support/tables"
 
 const GOOGLE_RE = /google|gstatic|googleapis/i
+
+const money = (text: string | null) => Number(text?.match(/-?\$[\d,.]+/)?.[0].replace(/[$,]/g, ""))
+
+/**
+ * The open preview's allocation line, as signed numbers. The line reads in words with unsigned
+ * amounts ("Nothing allocated yet", "Fully allocated across …", "$A of $B allocated · …"), so the
+ * sign comes from the header's amount.
+ */
+async function previewAllocation(page: Page, name: "Record" | "Statement") {
+	const dialog = page.getByRole("dialog", { name, exact: true })
+	const line = dialog.getByText(
+		/^(Nothing allocated yet|Fully allocated across .+|.+ of .+ allocated · .+)$/,
+	)
+	// A whole allocation is read out to screen readers only, so the line need not be visible.
+	await expect(line).toBeAttached()
+	const amount = money(
+		await dialog.locator('[data-slot="dialog-description"]').first().textContent(),
+	)
+	const text = (await line.textContent()) ?? ""
+	if (text.startsWith("Nothing")) return { allocated: 0, amount }
+	if (text.startsWith("Fully")) return { allocated: amount, amount }
+	const [allocated = Number.NaN, total = Number.NaN] = (text.match(/\$[\d,.]+/g) ?? []).map(
+		value => Number(value.replace(/[$,]/g, "")),
+	)
+	// The line's total is the header's amount, unsigned.
+	expect(total).toBe(Math.abs(amount))
+	return { allocated: Math.sign(amount) * allocated, amount }
+}
 
 async function blockGoogle(page: Page): Promise<string[]> {
 	const attempted: string[] = []
@@ -77,7 +106,7 @@ async function pickCategory(page: Page, name: string) {
 }
 
 async function selectAllocatorStatements(page: Page, ids: string[]) {
-	await page.goto("/allocator")
+	await page.goto("/allocator?select=1")
 	for (const id of ids) {
 		const box = page.getByRole("checkbox", {
 			name: `Select statement ${id}`,
@@ -88,7 +117,11 @@ async function selectAllocatorStatements(page: Page, ids: string[]) {
 	}
 }
 
-async function expectAllocatorSelection(page: Page, summary: string, footer: string) {
+async function expectAllocatorSelection(
+	page: Page,
+	summary: string | RegExp,
+	footer: string | RegExp,
+) {
 	// SelectionBar summary lives in the complementary aside; the table footer
 	// summary lives in main. Asserting both keeps the check finite.
 	await expect(page.getByRole("complementary").getByText(summary)).toBeVisible()
@@ -103,6 +136,78 @@ async function ensureAllocatorDatetime(dialog: ReturnType<Page["getByRole"]>) {
 	if (!(await time.inputValue())) await time.fill("12:00")
 	await expect(time).not.toHaveValue("")
 }
+
+test("allocator: checkboxes pick Statements, a row click always previews, and page, day, Shift and Escape shortcuts work", async ({
+	page,
+	workspace,
+}) => {
+	expect(workspace).toBe("populated")
+	const [first, , third, fourth] = IDS.statements.unallocated
+	const box = (id: string) =>
+		page.getByRole("checkbox", { name: `Select statement ${id}`, exact: true })
+	const preview = page.getByRole("dialog", { name: "Statement", exact: true })
+	const pageBox = page
+		.getByRole("checkbox", { name: "Select all statements on this page", exact: true })
+		.filter({ visible: true })
+
+	await page.goto("/allocator")
+	// Every row has its checkbox from the start: there is no mode to turn on.
+	await expect(box(first)).toBeVisible()
+	await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveCount(0)
+	await expect(pageBox).not.toBeChecked()
+
+	await box(third).click()
+	await expect(box(third)).toBeChecked()
+	await expect(preview).toHaveCount(0)
+	await expectAllocatorSelection(page, /^1 selected · /, /^1 selected\. Showing /)
+	await expect(pageBox).toHaveAttribute("data-state", "indeterminate")
+
+	// With a Statement picked, the row and its title still open the preview and keep the pick.
+	await statementRow(page, first).click({ position: { x: 120, y: 8 } })
+	await expect(preview).toBeVisible()
+	await page.keyboard.press("Escape")
+	await expect(preview).toHaveCount(0)
+	await expect(box(third)).toBeChecked()
+	await expect(box(first)).not.toBeChecked()
+	await expect(
+		page.locator(`main a[href="/statements?statement=${first}"]`).filter({ visible: true }),
+	).toHaveCount(1)
+
+	// Shift+click picks every row between the last checkbox clicked and this one.
+	await box(fourth).click({ modifiers: ["Shift"] })
+	const order = await page
+		.getByRole("checkbox", { name: /^Select statement / })
+		.filter({ visible: true })
+		.evaluateAll(boxes => boxes.map(b => b.getAttribute("aria-label")))
+	const from = order.indexOf(`Select statement ${third}`)
+	const to = order.indexOf(`Select statement ${fourth}`)
+	for (const label of order.slice(Math.min(from, to), Math.max(from, to) + 1))
+		await expect(
+			page.getByRole("checkbox", { name: label as string, exact: true }),
+		).toBeChecked()
+
+	// Escape clears the selection once nothing else is open.
+	await page.keyboard.press("Escape")
+	await expect(page.getByRole("complementary").getByText(/selected · /)).toHaveCount(0)
+	await expect(box(third)).not.toBeChecked()
+
+	// The page checkbox picks every row on the page, and a day checkbox picks its day.
+	await pageBox.click()
+	await expect(pageBox).toBeChecked()
+	for (const label of order)
+		await expect(
+			page.getByRole("checkbox", { name: label as string, exact: true }),
+		).toBeChecked()
+	await pageBox.click()
+	await expect(page.getByRole("complementary").getByText(/selected · /)).toHaveCount(0)
+	const day = page
+		.getByRole("checkbox", { name: /^Select all statements on (?!this page)/ })
+		.filter({ visible: true })
+		.first()
+	await day.click()
+	await expect(day).toBeChecked()
+	await expect(page.getByRole("complementary").getByText(/^\d+ selected · /)).toBeVisible()
+})
 
 test("allocator: exact Statements allocate to a new Record and persist across reload", async ({
 	page,
@@ -137,23 +242,17 @@ test("allocator: exact Statements allocate to a new Record and persist across re
 
 	const id = await findRecordId(page, "Workflow exact supper")
 	expect(id).not.toBeNull()
-	await page.goto(`/records/${id}`)
-	await expect(page.getByText("Workflow exact supper")).toBeVisible()
-	await expect(
-		page.locator("main").getByText("STARBUCKS 4455", { exact: true }).filter({ visible: true }),
-	).toBeVisible()
-	await expect(
-		page
-			.locator("main")
-			.getByText("SHENG SIONG 9902", { exact: true })
-			.filter({ visible: true }),
-	).toBeVisible()
-	await expect(page.locator("main").getByText("Pending", { exact: true })).toHaveCount(0)
+	await page.goto(`/records?record=${id}`)
+	const record = page.getByRole("dialog", { name: "Record", exact: true })
+	await expect(record).toContainText("Workflow exact supper")
+	await expect(record.getByText("STARBUCKS 4455", { exact: true })).toBeVisible()
+	await expect(record.getByText("SHENG SIONG 9902", { exact: true })).toBeVisible()
+	await expect(record.getByText("Pending", { exact: true })).toHaveCount(0)
 
-	await page.goto("/statements/t1-s-free-1")
-	await expect(page.getByText("Fully allocated")).toBeVisible()
+	await page.goto("/statements?statement=t1-s-free-1")
+	expect(await previewAllocation(page, "Statement")).toEqual({ allocated: -6.8, amount: -6.8 })
 	await page.reload()
-	await expect(page.getByText("Fully allocated")).toBeVisible()
+	expect(await previewAllocation(page, "Statement")).toEqual({ allocated: -6.8, amount: -6.8 })
 	expect(await countStore(page, "records")).toBe(16)
 	expect(google.length).toBe(0)
 })
@@ -186,7 +285,7 @@ test("Record creator: an insufficient Allocation warns that the Record stays Pen
 	// The one-step fix takes the Allocations' total; put the short amount back to stay Pending.
 	await mismatch.getByRole("button", { name: "Use total -$6.80" }).click()
 	await expect(mismatch).toHaveCount(0)
-	await expect(dialog.locator("#amount")).toHaveValue("-6.8")
+	await expect(dialog.locator("#amount")).toHaveValue("-6.80")
 	await dialog.locator("#amount").fill("-20")
 	await expect(mismatch).toBeVisible()
 	await dialog.getByRole("button", { name: "Create Record" }).click()
@@ -194,11 +293,19 @@ test("Record creator: an insufficient Allocation warns that the Record stays Pen
 
 	const id = await findRecordId(page, "Workflow short supper")
 	expect(id).not.toBeNull()
-	await page.goto(`/records/${id}`)
-	await expect(page.locator("main").getByText("Pending", { exact: true }).first()).toBeVisible()
-	await expect(page.locator("main").getByText(/\[.*6\.80.*\]/)).toBeVisible()
+	await page.goto(`/records?record=${id}`)
+	await expect(
+		page
+			.getByRole("dialog", { name: "Record", exact: true })
+			.getByText("Pending", { exact: true }),
+	).toBeVisible()
+	expect((await previewAllocation(page, "Record")).allocated).toBe(-6.8)
 	await page.reload()
-	await expect(page.locator("main").getByText("Pending", { exact: true }).first()).toBeVisible()
+	await expect(
+		page
+			.getByRole("dialog", { name: "Record", exact: true })
+			.getByText("Pending", { exact: true }),
+	).toBeVisible()
 })
 
 test("Record creator: an excessive Allocation is blocked with a useful message and no mutation", async ({
@@ -276,11 +383,12 @@ test("Record creator: rule autofill fills fields, notes the rule and drops the n
 	await expect(dialog).toHaveCount(0)
 	const id = await findRecordId(page, "Morning coffee, edited")
 	expect(id).not.toBeNull()
-	await page.goto(`/records/${id}`)
-	await expect(page.getByText("Morning coffee, edited", { exact: true }).first()).toBeVisible()
+	await page.goto(`/records?record=${id}`)
+	const record = page.getByRole("dialog", { name: "Record", exact: true })
+	await expect(record).toContainText("Morning coffee, edited")
 	await expect(
-		page.locator("main").getByText("Dining Out", { exact: true }).first(),
-	).toBeVisible()
+		record.getByText("Category", { exact: true }).locator("xpath=following-sibling::dd"),
+	).toContainText("Dining Out")
 })
 
 test("Record creator: rule autofill of Treatment and Monthly Budget follows the analytics rules", async ({
@@ -311,7 +419,11 @@ test("Record creator: rule autofill of Treatment and Monthly Budget follows the 
 	await test.step("autofilled Category: brings its default Monthly Budget without a budget note", async () => {
 		const dialog = await open(starbucks({ category_id: { value: "t1-cat-dining" } }))
 		await expect(dialog.locator("#category_id-autopopulated")).toBeVisible()
-		await expect(budget).toContainText("Category default · Daily")
+		// The trigger shows the Category's default value, with where it comes from under it.
+		await expect(budget).toHaveText("Daily")
+		await expect(budget.locator('xpath=ancestor::*[@data-slot="field"][1]')).toContainText(
+			"Set by Dining Out",
+		)
 		await expect(dialog.locator("#monthly_budget_id-autopopulated")).toHaveCount(0)
 	})
 
@@ -465,17 +577,15 @@ test("Record creator: similar Statements each get a Record with the same details
 	expect(records[0]?.id).not.toBe(records[1]?.id)
 })
 
-test("Allocation bar: not, partial and fully allocated states show finite values", async ({
+test("Statement preview: not, partial and fully allocated states show finite values", async ({
 	page,
 	workspace,
 }) => {
 	expect(workspace).toBe("populated")
 	await blockGoogle(page)
 
-	await page.goto("/statements/t1-s-free-2")
-	await expect(page.getByText("Not allocated")).toBeVisible()
-	const fresh = page.getByRole("progressbar")
-	await expect(fresh).toHaveAttribute("aria-valuenow", "0")
+	await page.goto("/statements?statement=t1-s-free-2")
+	expect(await previewAllocation(page, "Statement")).toEqual({ allocated: 0, amount: -52.4 })
 
 	await selectAllocatorStatements(page, [IDS.statements.unallocated[2]])
 	await expectAllocatorSelection(
@@ -493,18 +603,11 @@ test("Allocation bar: not, partial and fully allocated states show finite values
 	await dialog.getByRole("button", { name: "Create Record" }).click()
 	await expect(dialog).toHaveCount(0)
 
-	await page.goto("/statements/t1-s-free-1")
-	await expect(page.getByText("Partially allocated")).toBeVisible()
-	const partial = page.getByRole("progressbar")
-	const partialNow = Number(await partial.getAttribute("aria-valuenow"))
-	expect(Number.isFinite(partialNow)).toBe(true)
-	expect(partialNow).toBeGreaterThan(0)
-	expect(partialNow).toBeLessThan(100)
+	await page.goto("/statements?statement=t1-s-free-1")
+	expect(await previewAllocation(page, "Statement")).toEqual({ allocated: -3, amount: -6.8 })
 
-	await page.goto("/statements/t1-s-groceries")
-	await expect(page.getByText("Fully allocated")).toBeVisible()
-	const full = page.getByRole("progressbar")
-	expect(await full.getAttribute("aria-valuenow")).toBe("100")
+	await page.goto("/statements?statement=t1-s-groceries")
+	expect(await previewAllocation(page, "Statement")).toEqual({ allocated: -84.2, amount: -84.2 })
 })
 
 test("amount display: zero and negative amounts render with correct accounting", async ({
@@ -535,16 +638,20 @@ test("amount display: zero and negative amounts render with correct accounting",
 	await expect(savings.getByText("$4,787.80")).toBeVisible()
 	await expect(savings.getByText("10 Statements")).toBeVisible()
 
-	await page.goto("/records/t1-r-zero")
-	await expect(page.locator("main").getByText("$0.00").first()).toBeVisible()
-	await expect(page.locator("main").getByText("Pending", { exact: true }).first()).toBeVisible()
+	await page.goto("/records?record=t1-r-zero")
+	await expect(
+		page
+			.getByRole("dialog", { name: "Record", exact: true })
+			.locator('[data-slot="dialog-header"]'),
+	).toContainText("$0.00")
+	await expect(
+		page
+			.getByRole("dialog", { name: "Record", exact: true })
+			.getByText("Pending", { exact: true }),
+	).toBeVisible()
 
-	await page.goto("/statements/t1-s-groceries")
-	await expect(page.locator("main").getByText("Fully allocated")).toBeVisible()
-	await expect(page.locator("main").getByText("-$84.20").first()).toBeVisible()
-	const now = Number(await page.getByRole("progressbar").getAttribute("aria-valuenow"))
-	expect(Number.isFinite(now)).toBe(true)
-	expect(now).toBe(100)
+	await page.goto("/statements?statement=t1-s-groceries")
+	expect(await previewAllocation(page, "Statement")).toEqual({ allocated: -84.2, amount: -84.2 })
 })
 
 test("Record search sheet: selected Statements allocate to a Pending Record", async ({
@@ -573,14 +680,17 @@ test("Record search sheet: selected Statements allocate to a Pending Record", as
 	await editor.getByRole("button", { name: "Save changes" }).click()
 	await expect(editor).toHaveCount(0)
 
-	await page.goto("/records/t1-r-saving")
+	await page.goto("/records?record=t1-r-saving")
 	await expect(
 		page
-			.locator("main")
-			.getByText("SHENG SIONG 9902", { exact: true })
-			.filter({ visible: true }),
+			.getByRole("dialog", { name: "Record", exact: true })
+			.getByText("SHENG SIONG 9902", { exact: true }),
 	).toBeVisible()
-	await expect(page.locator("main").getByText("Pending", { exact: true }).first()).toBeVisible()
+	await expect(
+		page
+			.getByRole("dialog", { name: "Record", exact: true })
+			.getByText("Pending", { exact: true }),
+	).toBeVisible()
 	await page.goto("/allocator?query=SHENG+SIONG")
 	// Desktop and mobile render separate empty-state nodes; assert the visible one.
 	await expect(
@@ -598,12 +708,12 @@ test("Statement search sheet: an allocable Statement is appended in the Record e
 	expect(workspace).toBe("populated")
 	await blockGoogle(page)
 
-	await page.goto(`/records/${IDS.records.partialPending}`)
-	await page.getByRole("button", { name: "Edit Record" }).click()
+	await page.goto(`/records?record=${IDS.records.partialPending}`)
+	await page.getByRole("button", { name: "Edit", exact: true }).click()
 	const editor = page.getByRole("dialog", { name: "Edit Record" })
 	await expect(editor).toBeVisible()
 	await editor.getByRole("button", { name: "Allocate statement" }).click()
-	const sheet = page.getByRole("dialog", { name: "Allocate statements to record" })
+	const sheet = page.getByRole("dialog", { name: "Allocate Statements to Record" })
 	await expect(sheet).toBeVisible()
 	await sheet.getByLabel("Search statements").fill("STARBUCKS")
 	await sheet.getByRole("button", { name: /STARBUCKS/ }).click()
@@ -615,19 +725,16 @@ test("Statement search sheet: an allocable Statement is appended in the Record e
 	await editor.getByRole("button", { name: "Save changes" }).click()
 	await expect(editor).toHaveCount(0)
 
-	await expect(
-		page.locator("main").getByText("STARBUCKS 4455", { exact: true }).filter({ visible: true }),
-	).toBeVisible()
-	await expect(
-		page
-			.locator("main")
-			.getByText("Hawker Dinner · UOB ONE 3344", { exact: true })
-			.filter({ visible: true }),
-	).toBeVisible()
-	await expect(page.locator("main").getByText("Pending", { exact: true }).first()).toBeVisible()
+	// Save returns to the Record's preview, which shows both Allocations.
+	const preview = page.getByRole("dialog", { name: "Record", exact: true })
+	await expect(preview.getByText("STARBUCKS 4455", { exact: true })).toBeVisible()
+	await expect(preview.getByText("Hawker Dinner · UOB ONE 3344", { exact: true })).toBeVisible()
+	await expect(preview.getByText("Pending", { exact: true })).toBeVisible()
 	await page.reload()
 	await expect(
-		page.locator("main").getByText("STARBUCKS 4455", { exact: true }).filter({ visible: true }),
+		page
+			.getByRole("dialog", { name: "Record", exact: true })
+			.getByText("STARBUCKS 4455", { exact: true }),
 	).toBeVisible()
 })
 
@@ -638,8 +745,8 @@ test("Record editor: removing an Allocation keeps its sibling identity and persi
 	expect(workspace).toBe("populated")
 	await blockGoogle(page)
 
-	await page.goto(`/records/${IDS.records.split}`)
-	await page.getByRole("button", { name: "Edit Record" }).click()
+	await page.goto(`/records?record=${IDS.records.split}`)
+	await page.getByRole("button", { name: "Edit", exact: true }).click()
 	const editor = page.getByRole("dialog", { name: "Edit Record" })
 	await expect(editor).toBeVisible()
 	const firstInput = editor.locator('input[name="statements[0].amount"]')
@@ -679,8 +786,17 @@ test("Record editor: removing an Allocation keeps its sibling identity and persi
 	await editor.getByRole("button", { name: "Save changes" }).click()
 	await expect(editor).toHaveCount(0)
 
-	await expect(page.locator("main").getByRole("heading", { name: /Uniqlo Basics/ })).toBeVisible()
-	await expect(page.locator("main").getByText("Pending", { exact: true }).first()).toBeVisible()
+	// Save returns to the Record's preview, now Pending with one Allocation.
+	await expect(
+		page
+			.getByRole("dialog", { name: "Record", exact: true })
+			.locator('[data-slot="dialog-header"]'),
+	).toContainText("Uniqlo Basics")
+	await expect(
+		page
+			.getByRole("dialog", { name: "Record", exact: true })
+			.getByText("Pending", { exact: true }),
+	).toBeVisible()
 	await page.goto("/allocator?query=1001")
 	await expect(
 		page
@@ -728,18 +844,18 @@ test("duplicates: keep moves Allocations and the deleted Statement is gone", asy
 	await review.getByRole("button", { name: "Delete 1 Statement" }).click()
 	await expect(review).toHaveCount(0)
 
-	await page.goto(`/statements/${IDS.statements.duplicatePair[0]}`)
-	await expect(page.getByText("Statement not found.")).toBeVisible()
-	await page.goto(`/statements/${IDS.statements.duplicatePair[1]}`)
-	await expect(page.getByText("Fully allocated")).toBeVisible()
+	await page.goto(`/statements?statement=${IDS.statements.duplicatePair[0]}`)
+	await expect(page.getByText("Unable to open this Statement.", { exact: true })).toBeVisible()
+	await page.goto(`/statements?statement=${IDS.statements.duplicatePair[1]}`)
+	const kept = await previewAllocation(page, "Statement")
+	expect(kept.allocated).toBe(kept.amount)
 	const id = await findRecordId(page, "Dup allocation dinner")
 	expect(id).not.toBeNull()
-	await page.goto(`/records/${id}`)
+	await page.goto(`/records?record=${id}`)
 	await expect(
 		page
-			.locator("main")
-			.getByText("DON DON DONKI 8821 PURCHASE", { exact: true })
-			.filter({ visible: true }),
+			.getByRole("dialog", { name: "Record", exact: true })
+			.getByText("DON DON DONKI 8821 PURCHASE", { exact: true }),
 	).toBeVisible()
 })
 
@@ -784,6 +900,13 @@ test("pending queue: replacing a Pending Statement preserves Allocations on the 
 	await pickOption(page.getByRole("option", { name: "All unallocated imports" }))
 	const candidateSection = page.locator("section[aria-labelledby='candidate-title']")
 	await candidateSection.getByPlaceholder("Search descriptions...").fill("SHENG SIONG")
+	// A candidate opens its preview before it is chosen, and closing it leaves the choice alone.
+	await candidateSection.getByRole("button", { name: "Open Statement", exact: true }).click()
+	const candidatePreview = page.getByRole("dialog", { name: "Statement", exact: true })
+	await expect(candidatePreview).toContainText("SHENG SIONG 9902")
+	expect(await previewAllocation(page, "Statement")).toEqual({ allocated: 0, amount: -52.4 })
+	await page.keyboard.press("Escape")
+	await expect(candidatePreview).toHaveCount(0)
 	await page.getByRole("button", { name: "Replace", exact: true }).click()
 	const review = page.getByRole("dialog", { name: "Review Statement replacement" })
 	await expect(review).toBeVisible()
@@ -794,17 +917,17 @@ test("pending queue: replacing a Pending Statement preserves Allocations on the 
 
 	await queue.getByPlaceholder("Search descriptions...").fill("Pasar malam")
 	await expect(page.getByText("No pending Statements", { exact: true })).toBeVisible()
-	await page.goto(`/statements/${IDS.statements.pending}`)
-	await expect(page.getByText("Statement not found.")).toBeVisible()
-	await page.goto(`/records/${IDS.records.pendingStatement}`)
+	await page.goto(`/statements?statement=${IDS.statements.pending}`)
+	await expect(page.getByText("Unable to open this Statement.", { exact: true })).toBeVisible()
+	await page.goto(`/records?record=${IDS.records.pendingStatement}`)
 	await expect(
 		page
-			.locator("main")
-			.getByText("SHENG SIONG 9902", { exact: true })
-			.filter({ visible: true }),
+			.getByRole("dialog", { name: "Record", exact: true })
+			.getByText("SHENG SIONG 9902", { exact: true }),
 	).toBeVisible()
-	await page.goto("/statements/t1-s-free-2")
-	await expect(page.locator("main").getByText("Partially allocated")).toBeVisible()
+	await page.goto("/statements?statement=t1-s-free-2")
+	// The Pending Statement's -$14.50 Allocation moved onto its -$52.40 replacement.
+	expect(await previewAllocation(page, "Statement")).toEqual({ allocated: -14.5, amount: -52.4 })
 })
 
 const DBS_VALID = [

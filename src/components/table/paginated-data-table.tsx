@@ -39,6 +39,7 @@ function PaginatedDataTable<TData extends { id: string }, TValue>({
 	selectedIds,
 	emptyMessage = "No results.",
 	mobileRow,
+	listHeader,
 	loading,
 	groupBy,
 	onRowClick,
@@ -50,6 +51,8 @@ function PaginatedDataTable<TData extends { id: string }, TValue>({
 	selectedIds?: string[]
 	emptyMessage?: string
 	mobileRow?: (row: Row<TData>) => React.ReactNode
+	/** Heads the narrow-screen list, which otherwise has no header row. */
+	listHeader?: React.ReactNode
 	loading?: boolean
 	groupBy?: RowGroup<TData>
 	onRowClick?: (row: TData) => void
@@ -96,6 +99,11 @@ function PaginatedDataTable<TData extends { id: string }, TValue>({
 						"min-w-0 divide-y overflow-hidden rounded-lg border bg-card @5xl/table:hidden",
 					)}
 				>
+					{listHeader ? (
+						<div className="col-span-full flex h-10 items-center gap-3 px-3 text-sm font-medium">
+							{listHeader}
+						</div>
+					) : null}
 					<Fragment key={rowsKey}>
 						<Leaving>
 							{loading ? null : rows.length ? (

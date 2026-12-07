@@ -1,7 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks"
 import { AnimatePresence, motion } from "framer-motion"
 import SelectField from "@/components/form/select-field"
-import { FieldGroup } from "@/components/ui/field"
 import {
 	canUseDefaultMonthlyBudget,
 	canUseMonthlyBudget,
@@ -19,6 +18,7 @@ const UNBUDGETED = "unbudgeted"
 export default function RecordAnalyticsFields({
 	treatment,
 	categoryTreatment,
+	categoryName,
 	amount,
 	monthlyBudgetId,
 	monthlyBudgetSource,
@@ -33,6 +33,8 @@ export default function RecordAnalyticsFields({
 }: {
 	treatment: string
 	categoryTreatment: AnalyticsTreatment | null | undefined
+	/** Names the Category under a field that follows its default, as the preview does. */
+	categoryName?: string
 	amount: number
 	monthlyBudgetId: string
 	monthlyBudgetSource: "category" | "manual"
@@ -66,43 +68,51 @@ export default function RecordAnalyticsFields({
 			? CATEGORY_DEFAULT
 			: monthlyBudgetId || UNBUDGETED
 
+	const setBy = categoryName ? `Set by ${categoryName}` : "Category default"
+
 	return (
-		<div className="grid gap-4 rounded-lg border p-4">
-			<p className="text-sm font-semibold">Analytics</p>
-			<FieldGroup>
-				<SelectField
-					id="analytics_treatment"
-					label="Treatment"
-					autopopulated={treatmentAutopopulated}
-					value={treatmentValue}
-					items={[
-						...(categoryTreatment !== undefined
-							? [
-									{
-										value: CATEGORY_DEFAULT,
-										label: `Category default · ${treatmentLabel(categoryTreatment)}`,
-									},
-								]
-							: []),
-						...TREATMENTS,
-					]}
-					onChange={value => {
-						const treatment = value === CATEGORY_DEFAULT ? "" : value
-						onTreatmentChange(treatment)
-					}}
-				/>
-				{treatmentSuggestions}
+		// A section like the preview's, under a hairline, with Treatment and Monthly budget side by side.
+		<section className="grid gap-4 border-t pt-4">
+			<h3 className="text-sm leading-7 font-semibold">Analytics</h3>
+			<div className="grid items-start gap-4 sm:grid-cols-2">
+				<div className="grid min-w-0 gap-2">
+					<SelectField
+						id="analytics_treatment"
+						label="Treatment"
+						autopopulated={treatmentAutopopulated}
+						hint={treatmentValue === CATEGORY_DEFAULT ? setBy : undefined}
+						value={treatmentValue}
+						items={[
+							...(categoryTreatment !== undefined
+								? [
+										{
+											value: CATEGORY_DEFAULT,
+											label: `Category default · ${treatmentLabel(categoryTreatment)}`,
+											short: treatmentLabel(categoryTreatment),
+										},
+									]
+								: []),
+							...TREATMENTS,
+						]}
+						onChange={value => {
+							const treatment = value === CATEGORY_DEFAULT ? "" : value
+							onTreatmentChange(treatment)
+						}}
+					/>
+					{treatmentSuggestions}
+				</div>
 				<AnimatePresence initial={false}>
 					{monthlyBudgetEligible ? (
 						<motion.div
 							key="monthly-budget"
-							className="grid gap-4"
+							className="grid min-w-0 gap-2"
 							{...COLLAPSE_MOTION}
 						>
 							<SelectField
 								id="monthly_budget_id"
 								label="Monthly budget"
 								autopopulated={monthlyBudgetAutopopulated}
+								hint={monthlyBudgetValue === CATEGORY_DEFAULT ? setBy : undefined}
 								disabled={!monthlyBudgetEligible}
 								value={monthlyBudgets === undefined ? "" : monthlyBudgetValue}
 								placeholder={
@@ -115,6 +125,11 @@ export default function RecordAnalyticsFields({
 												{
 													value: CATEGORY_DEFAULT,
 													label: `Category default · ${categoryMonthlyBudget?.name ?? (categoryBudgetId ? "Default monthly budget" : "Unbudgeted")}`,
+													short:
+														categoryMonthlyBudget?.name ??
+														(categoryBudgetId
+															? "Default monthly budget"
+															: "Unbudgeted"),
 												},
 											]
 										: []),
@@ -144,7 +159,7 @@ export default function RecordAnalyticsFields({
 						</motion.div>
 					) : null}
 				</AnimatePresence>
-			</FieldGroup>
-		</div>
+			</div>
+		</section>
 	)
 }

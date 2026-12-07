@@ -110,7 +110,7 @@ test("allocator keyboard flows: open selected Records in a dialog, review duplic
 }) => {
 	expect(workspace).toBe("populated")
 	await test.step("allocator: keyboard selection opens Create Record and Clear removes the selection", async () => {
-		await page.goto("/allocator")
+		await page.goto("/allocator?select=1")
 		const box = page.getByRole("checkbox", {
 			name: `Select statement ${IDS.statements.unallocated[2]}`,
 			exact: true,
@@ -158,10 +158,9 @@ test("allocator keyboard flows: open selected Records in a dialog, review duplic
 		await page.keyboard.press("Escape")
 		await expect(review).toHaveCount(0)
 	})
-	await test.step("selection bar: replace action stays disabled for two selections", async () => {
-		await page.goto("/allocator")
-		// Two selections cannot map to one pending replacement: the action stays
-		// disabled through the real UI rather than a class assertion.
+	await test.step("selection bar: replace action is hidden for two selections", async () => {
+		await page.goto("/allocator?select=1")
+		// The bar never offers Replace Pending: the Replace Pending tab replaces from the Pending side.
 		for (const id of [IDS.statements.unallocated[2], IDS.statements.unallocated[3]]) {
 			await page
 				.getByRole("checkbox", { name: `Select statement ${id}`, exact: true })
@@ -169,13 +168,13 @@ test("allocator keyboard flows: open selected Records in a dialog, review duplic
 		}
 		await expect(page.locator("aside strong")).toContainText("2 selected")
 		const replace = page.locator("aside").getByRole("button", { name: "Replace Pending" })
-		await expect(replace).toBeDisabled()
+		await expect(replace).toHaveCount(0)
 		const create = page.getByRole("button", { name: "Create Record", exact: true })
 		await expect(create).toBeEnabled()
 	})
 	await test.step("selection bar: Clear stays reachable by keyboard on a small viewport", async () => {
 		await page.setViewportSize({ width: 390, height: 844 })
-		await page.goto("/allocator")
+		await page.goto("/allocator?select=1")
 		const box = page.getByRole("checkbox", {
 			name: `Select statement ${IDS.statements.unallocated[3]}`,
 			exact: true,
@@ -224,9 +223,9 @@ test("pending queue: keyboard replace and confirm replace the Pending Statement"
 	await page.keyboard.press("Enter")
 	await expect(review).toHaveCount(0)
 	await expect(page.getByText("Pending Statement replaced.")).toBeVisible()
-	await page.goto(`/records/${IDS.records.pendingStatement}`)
+	await page.goto(`/records?record=${IDS.records.pendingStatement}`)
 	await expect(
-		page.locator("main").getByText("SHENG SIONG 9902").filter({ visible: true }).first(),
+		page.getByRole("dialog", { name: "Record", exact: true }).getByText("SHENG SIONG 9902"),
 	).toBeVisible()
 })
 
