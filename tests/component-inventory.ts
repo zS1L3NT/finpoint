@@ -482,7 +482,7 @@ export const componentInventory: InventoryEntry[] = [
 		],
 		visibleExports: ["FormField"],
 		dormantExports: [],
-		helperExports: ["AUTOPOPULATED_BORDER"],
+		helperExports: ["AUTOPOPULATED_BORDER", "PENDING_BORDER"],
 		scenarios: ["field"],
 	},
 	{

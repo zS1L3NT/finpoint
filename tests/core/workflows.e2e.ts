@@ -159,7 +159,7 @@ test("allocator: checkboxes pick Statements, a row click always previews, and pa
 	await box(third).click()
 	await expect(box(third)).toBeChecked()
 	await expect(preview).toHaveCount(0)
-	await expectAllocatorSelection(page, /^1 selected · /, /^1 selected. Showing /)
+	await expectAllocatorSelection(page, /^1 selected · /, /^1 selected\. Showing /)
 	await expect(pageBox).toHaveAttribute("data-state", "indeterminate")
 
 	// With a Statement picked, the row and its title still open the preview and keep the pick.
@@ -206,7 +206,7 @@ test("allocator: checkboxes pick Statements, a row click always previews, and pa
 		.first()
 	await day.click()
 	await expect(day).toBeChecked()
-	await expect(page.getByRole("complementary").getByText(/^d+ selected · /)).toBeVisible()
+	await expect(page.getByRole("complementary").getByText(/^\d+ selected · /)).toBeVisible()
 })
 
 test("allocator: exact Statements allocate to a new Record and persist across reload", async ({
