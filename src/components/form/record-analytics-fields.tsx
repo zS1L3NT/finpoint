@@ -68,10 +68,10 @@ export default function RecordAnalyticsFields({
 
 	return (
 		// A section like the preview's, under a hairline, with Treatment and Monthly budget side by side.
-		<section className="grid gap-4 border-t pt-6">
+		<section className="grid gap-4 border-t pt-4">
 			<h3 className="text-sm leading-7 font-semibold">Analytics</h3>
 			<div className="grid items-start gap-4 sm:grid-cols-2">
-				<div className="grid min-w-0 gap-4">
+				<div className="grid min-w-0 gap-2">
 					<SelectField
 						id="analytics_treatment"
 						label="Treatment"
@@ -100,7 +100,7 @@ export default function RecordAnalyticsFields({
 					{monthlyBudgetEligible ? (
 						<motion.div
 							key="monthly-budget"
-							className="grid min-w-0 gap-4"
+							className="grid min-w-0 gap-2"
 							{...COLLAPSE_MOTION}
 						>
 							<SelectField

@@ -420,7 +420,8 @@ export function AllocationEditCard({
 				invalid && "border-destructive/50",
 			)}
 		>
-			<div className="flex min-w-0 items-center gap-3">
+			{/* The remove action sits in the top-right corner, however the title wraps. */}
+			<div className="flex min-w-0 items-start gap-3">
 				{media}
 				<div className="grid min-w-0 flex-1 gap-0.5">
 					<span className="line-clamp-2 min-w-0 text-sm font-medium break-words">
@@ -434,7 +435,7 @@ export function AllocationEditCard({
 						variant="ghost"
 						size="icon-sm"
 						aria-label={removeLabel}
-						className="-mr-1 text-muted-foreground hover:text-destructive max-sm:size-9 [&_svg]:size-4"
+						className="-mt-1 -mr-1.5 text-muted-foreground hover:text-destructive max-sm:size-9 [&_svg]:size-4"
 						onClick={onRemove}
 					>
 						<IconifyIcon icon="lucide:x" />

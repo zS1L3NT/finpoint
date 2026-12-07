@@ -226,7 +226,7 @@ function StatementPreview({
 								label="Status"
 							>
 								{statement.is_pending ? (
-									<span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+									<span className="grid gap-0.5">
 										Pending
 										<span className="text-xs text-muted-foreground">
 											Awaiting confirmation

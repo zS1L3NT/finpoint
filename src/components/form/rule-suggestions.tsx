@@ -58,7 +58,7 @@ export default function RuleSuggestions({
 	)
 	if (!suggestions.length) return null
 	return (
-		<div className="-mt-1 flex flex-wrap gap-1.5" aria-label="Suggestions from past Records">
+		<div className="flex flex-wrap gap-1.5" aria-label="Suggestions from past Records">
 			{/* Suggestions resolve after the creator opens, so the chips rise in one by one. */}
 			{suggestions.map((item, index) => (
 				<motion.button

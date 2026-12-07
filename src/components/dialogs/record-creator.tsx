@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { AllocationStatus } from "@/components/allocate-bar"
-import { AllocationEditCard, BankMark, scrollToSection } from "@/components/dialogs/item-preview"
+import { AllocationEditCard, BankMark } from "@/components/dialogs/item-preview"
 import AmountField from "@/components/form/amount-field"
 import CategoryField from "@/components/form/category-field"
 import DatetimeField from "@/components/form/datetime-field"
@@ -74,7 +74,6 @@ export default function RecordCreatorDialog({
 	trigger?: React.ReactElement
 }) {
 	const created = useRef(false)
-	const analyticsSection = useRef<HTMLDivElement>(null)
 	const { open, setIsOpen, onOpenChangeComplete } = useDialogCloseAnimation(isOpen, open => {
 		onOpenChange(open)
 		if (!open && created.current) {
@@ -380,16 +379,6 @@ export default function RecordCreatorDialog({
 								? `Allocate ${pluralize(statements.length, "statement")} to a new record.`
 								: "Add the details now; Statements can be allocated to it later."}
 						</DialogDescription>
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							className="w-fit max-sm:h-8"
-							onClick={() => scrollToSection(analyticsSection.current)}
-						>
-							<IconifyIcon icon="lucide:arrow-down" data-icon="inline-start" />
-							Analytics
-						</Button>
 					</DialogHeader>
 
 					<DialogBody>
@@ -404,89 +393,96 @@ export default function RecordCreatorDialog({
 								void form.handleSubmit()
 							}}
 						>
-							<div className="flex flex-col gap-6">
+							<div className="flex flex-col gap-5">
 								{statements.length ? (
 									<h3 className="text-sm font-semibold">Record information</h3>
 								) : null}
 
 								<FieldGroup>
-									<form.Field name="title">
-										{field => (
-											<TextField
-												id={field.name}
-												label="Title"
-												placeholder="What was this for?"
-												value={field.state.value}
-												suggestions={[
-													...(learned?.ranked.title ?? []),
-													...(completions?.titles ?? []),
-												]}
-												errors={mergeErrors(
-													field.state.meta.errors,
-													field.name,
-												)}
-												onChange={value => {
-													touch("title")
-													field.handleChange(value)
-													clearApiError(field.name)
-												}}
-											/>
-										)}
-									</form.Field>
-									{ruleSuggestions("title")}
-									<form.Field name="people">
-										{field => (
-											<PeopleField
-												id={field.name}
-												label="People"
-												placeholder="Add people"
-												value={field.state.value}
-												suggestions={completions.people}
-												errors={mergeErrors(
-													field.state.meta.errors,
-													field.name,
-												)}
-												onChange={value => {
-													field.handleChange(value)
-													touch("people")
-													clearApiError(field.name)
-												}}
-											/>
-										)}
-									</form.Field>
-									{ruleSuggestions("people")}
-									<LocationField
-										id="location"
-										label="Location"
-										placeholder="Add a place"
-										value={{
-											location: current.location,
-											to_location: current.to_location,
-											split_location: current.split_location,
-										}}
-										suggestions={[
-											...new Set([
-												...(learned?.ranked.location ?? []),
-												...completions.locations,
-											]),
-										]}
-										errors={{
-											location: getApiFieldErrors("location"),
-											to_location: getApiFieldErrors("to_location"),
-										}}
-										onChange={next => {
-											touch("location")
-											form.setFieldValue("location", next.location)
-											form.setFieldValue("to_location", next.to_location)
-											form.setFieldValue(
-												"split_location",
-												next.split_location,
-											)
-											clearApiError("location")
-											clearApiError("to_location")
-										}}
-									/>
-									{ruleSuggestions("location")}
+									<div className="grid gap-2">
+										{/* A field and its suggestions are one group, close together. */}
+										<form.Field name="title">
+											{field => (
+												<TextField
+													id={field.name}
+													label="Title"
+													placeholder="What was this for?"
+													value={field.state.value}
+													suggestions={[
+														...(learned?.ranked.title ?? []),
+														...(completions?.titles ?? []),
+													]}
+													errors={mergeErrors(
+														field.state.meta.errors,
+														field.name,
+													)}
+													onChange={value => {
+														touch("title")
+														field.handleChange(value)
+														clearApiError(field.name)
+													}}
+												/>
+											)}
+										</form.Field>
+										{ruleSuggestions("title")}
+									</div>
+									<div className="grid gap-2">
+										<form.Field name="people">
+											{field => (
+												<PeopleField
+													id={field.name}
+													label="People"
+													placeholder="Add people"
+													value={field.state.value}
+													suggestions={completions.people}
+													errors={mergeErrors(
+														field.state.meta.errors,
+														field.name,
+													)}
+													onChange={value => {
+														field.handleChange(value)
+														touch("people")
+														clearApiError(field.name)
+													}}
+												/>
+											)}
+										</form.Field>
+										{ruleSuggestions("people")}
+									</div>
+									<div className="grid gap-2">
+										<LocationField
+											id="location"
+											label="Location"
+											placeholder="Add a place"
+											value={{
+												location: current.location,
+												to_location: current.to_location,
+												split_location: current.split_location,
+											}}
+											suggestions={[
+												...new Set([
+													...(learned?.ranked.location ?? []),
+													...completions.locations,
+												]),
+											]}
+											errors={{
+												location: getApiFieldErrors("location"),
+												to_location: getApiFieldErrors("to_location"),
+											}}
+											onChange={next => {
+												touch("location")
+												form.setFieldValue("location", next.location)
+												form.setFieldValue("to_location", next.to_location)
+												form.setFieldValue(
+													"split_location",
+													next.split_location,
+												)
+												clearApiError("location")
+												clearApiError("to_location")
+											}}
+										/>
+										{ruleSuggestions("location")}
+									</div>
 									<form.Field name="datetime">
 										{field => (
 											<DatetimeField
@@ -533,36 +529,39 @@ export default function RecordCreatorDialog({
 											}}
 										/>
 									</div>
-									<form.Field name="category_id">
-										{field => (
-											<CategoryField
-												id={field.name}
-												label="Category"
-												value={field.state.value}
-												categories={categories}
-												errors={mergeErrors(
-													field.state.meta.errors,
-													field.name,
-												)}
-												onChange={value => {
-													touch("category_id")
-													field.handleChange(value?.id ?? "")
-													if (
-														form.getFieldValue(
-															"monthly_budget_source",
-														) === "category"
-													) {
-														form.setFieldValue(
-															"monthly_budget_id",
-															value?.default_monthly_budget_id ?? "",
-														)
-													}
-													clearApiError(field.name)
-												}}
-											/>
-										)}
-									</form.Field>
-									{ruleSuggestions("category_id")}
+									<div className="grid gap-2">
+										<form.Field name="category_id">
+											{field => (
+												<CategoryField
+													id={field.name}
+													label="Category"
+													value={field.state.value}
+													categories={categories}
+													errors={mergeErrors(
+														field.state.meta.errors,
+														field.name,
+													)}
+													onChange={value => {
+														touch("category_id")
+														field.handleChange(value?.id ?? "")
+														if (
+															form.getFieldValue(
+																"monthly_budget_source",
+															) === "category"
+														) {
+															form.setFieldValue(
+																"monthly_budget_id",
+																value?.default_monthly_budget_id ??
+																	"",
+															)
+														}
+														clearApiError(field.name)
+													}}
+												/>
+											)}
+										</form.Field>
+										{ruleSuggestions("category_id")}
+									</div>
 									<form.Field name="description">
 										{field => (
 											<TextareaField
@@ -582,7 +581,7 @@ export default function RecordCreatorDialog({
 										)}
 									</form.Field>
 								</FieldGroup>
-								<div ref={analyticsSection}>
+								<div>
 									<RecordAnalyticsFields
 										treatment={analytics.treatment}
 										categoryTreatment={analyticsCategory?.analytics_treatment}

@@ -345,7 +345,6 @@ function RecordEditForm({
 	)
 
 	const allocationsSection = useRef<HTMLDivElement>(null)
-	const analyticsSection = useRef<HTMLDivElement>(null)
 	const attachStatementsSheet = (
 		<StatementSearchSheet
 			title="Allocate Statements to Record"
@@ -384,23 +383,13 @@ function RecordEditForm({
 	return (
 		<>
 			<RecordDialogHeader record={record} label="Edit Record" compact>
-				{/* Analytics sits under the details, and narrow screens stack the allocations under it. */}
-				<div className="flex gap-2">
+				{/* Narrow screens stack the allocations under the form, so a jump leads to them. */}
+				<div className="flex gap-2 lg:hidden">
 					<Button
 						type="button"
 						variant="outline"
 						size="sm"
 						className="max-sm:h-8"
-						onClick={() => scrollToSection(analyticsSection.current)}
-					>
-						<IconifyIcon icon="lucide:arrow-down" data-icon="inline-start" />
-						Analytics
-					</Button>
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						className="max-sm:h-8 lg:hidden"
 						onClick={() => scrollToSection(allocationsSection.current)}
 					>
 						<IconifyIcon icon="lucide:arrow-down" data-icon="inline-start" />
@@ -425,7 +414,7 @@ function RecordEditForm({
 						void form.handleSubmit()
 					}}
 				>
-					<div className="flex min-w-0 flex-col gap-8">
+					<div className="flex min-w-0 flex-col gap-5">
 						<PreviewSection title="Record information">
 							<FieldGroup>
 								<form.Field name="title">
@@ -579,7 +568,7 @@ function RecordEditForm({
 						</PreviewSection>
 
 						{/* Analytics follows the details; the allocations take the other column. */}
-						<div ref={analyticsSection}>
+						<div>
 							<RecordAnalyticsFields
 								treatment={analytics.treatment}
 								categoryTreatment={analyticsCategory?.analytics_treatment}
@@ -890,7 +879,9 @@ function RecordPreview({
 								) : null}
 							</PreviewItem>
 							<PreviewItem icon="lucide:map-pin" label="Location">
-								<PreviewRoute from={record.location} to={record.to_location} />
+								{record.location || record.to_location ? (
+									<PreviewRoute from={record.location} to={record.to_location} />
+								) : null}
 							</PreviewItem>
 							<PreviewItem icon="lucide:text" label="Description">
 								{record.description ? (
@@ -905,7 +896,7 @@ function RecordPreview({
 					<PreviewSection title="Analytics">
 						<dl className="grid gap-3">
 							<PreviewItem icon="lucide:chart-pie" label="Treatment">
-								<span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+								<span className="grid gap-0.5">
 									{treatmentLabel(record.analytics_treatment)}
 									<span className="text-xs text-muted-foreground">
 										{record.analytics_treatment_source === "category"
@@ -916,7 +907,7 @@ function RecordPreview({
 							</PreviewItem>
 							<PreviewItem icon="lucide:wallet" label="Monthly budget">
 								{usesMonthlyBudget ? (
-									<span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+									<span className="grid justify-items-start gap-0.5">
 										<MonthlyBudgetBadge
 											className={cn(
 												"h-5 bg-muted py-0",
