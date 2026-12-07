@@ -400,7 +400,9 @@ test("stacked previews: the level behind sinks, lifts and dims as one opens over
 	if (reduced) {
 		// Reduced motion keeps the level behind where and how big it was.
 		await page.waitForTimeout(300)
-		expect(await pose()).toEqual(resting)
+		const still = await pose()
+		expect(still.width).toBe(resting.width)
+		expect(Math.abs(still.center - resting.center)).toBeLessThanOrEqual(1)
 	} else {
 		// One level back it shrinks by 4% and its centre lifts by 0.75rem.
 		await expect
@@ -413,5 +415,14 @@ test("stacked previews: the level behind sinks, lifts and dims as one opens over
 	await page.keyboard.press("Escape")
 	await expect(popups).toHaveCount(1)
 	await expect(backdrops).toHaveCount(1)
-	await expect.poll(pose, { timeout: 2000 }).toEqual(resting)
+	// Back at rest; a half-pixel centre may round either way.
+	await expect
+		.poll(
+			async () => {
+				const { width, center } = await pose()
+				return width === resting.width && Math.abs(center - resting.center) <= 1
+			},
+			{ timeout: 2000 },
+		)
+		.toBe(true)
 })
