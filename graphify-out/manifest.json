@@ -270,15 +270,15 @@
     "semantic_hash": ""
   },
   "src/components/dialogs/record-creator.tsx": {
-    "mtime": 1796636337.576325,
-    "seen": 1796637212.270474,
-    "ast_hash": "a33412ad0c04b876a190944dfd17dd19",
+    "mtime": 1796639742.3430243,
+    "seen": 1796639892.6690204,
+    "ast_hash": "1fc213ecb0af17944f9680a42f2e76f5",
     "semantic_hash": ""
   },
   "src/components/dialogs/record-editor.tsx": {
-    "mtime": 1796636337.609836,
-    "seen": 1796637212.270474,
-    "ast_hash": "12777356a4a975c9fa246c14a6ba30d5",
+    "mtime": 1796639626.5245056,
+    "seen": 1796639892.6690204,
+    "ast_hash": "dc30f3e9e53a1feb51d9144e65d136be",
     "semantic_hash": ""
   },
   "src/components/dialogs/statement-replacement-review.tsx": {
@@ -324,9 +324,9 @@
     "semantic_hash": "3c537714fbf053495fccf424734f4265"
   },
   "src/components/form/record-analytics-fields.tsx": {
-    "mtime": 1796636337.6793737,
-    "seen": 1796637212.270474,
-    "ast_hash": "d0f855cdfdfc7d6256b7c55195d0f884",
+    "mtime": 1796639740.2814562,
+    "seen": 1796639892.6690204,
+    "ast_hash": "acfc647a4ac36a7b178ccecbd0ee6698",
     "semantic_hash": ""
   },
   "src/components/form/select-field.tsx": {
@@ -1188,9 +1188,9 @@
     "semantic_hash": "b21909cbfa5c5c2a2396b1f1a278b0a2"
   },
   "src/components/form/rule-suggestions.tsx": {
-    "mtime": 1796420867.7964616,
-    "seen": 1796423445.2423217,
-    "ast_hash": "059433fcd4e5db2e9fb38e16449d83fc",
+    "mtime": 1796639740.2824585,
+    "seen": 1796639892.6690204,
+    "ast_hash": "dfb08e022e78b7af3aee323f8a8fa1c4",
     "semantic_hash": ""
   },
   "src/logic/statement-rules.ts": {
@@ -1824,15 +1824,15 @@
     "semantic_hash": ""
   },
   "src/components/dialogs/item-preview.tsx": {
-    "mtime": 1796636337.5403185,
-    "seen": 1796637212.270474,
-    "ast_hash": "98b5fd2cdc3d5a04aa8e1f8f294f3cf0",
+    "mtime": 1796639179.1930757,
+    "seen": 1796639892.6690204,
+    "ast_hash": "5ff028886207982de3c7973bacd74c15",
     "semantic_hash": ""
   },
   "src/components/dialogs/statement.tsx": {
-    "mtime": 1796636337.6458375,
-    "seen": 1796637212.270474,
-    "ast_hash": "7247c75a2ccf05c062cdafa5fcbb5a74",
+    "mtime": 1796639185.72654,
+    "seen": 1796639892.6690204,
+    "ast_hash": "7c8a9105d01089282ce89f60c6699b87",
     "semantic_hash": ""
   }
 }

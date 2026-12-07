@@ -1,17 +1,17 @@
 # Graph Report - ai-record-statement-pre-5f138a96d9227cc6  (2026-12-07)
 
 ## Corpus Check
-- 293 files · ~250,520 words
+- 293 files · ~250,521 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 8 file(s) not represented in the graph (top: (none) 5, .example 1, .lock 1)
 
 ## Summary
-- 2214 nodes · 8641 edges · 102 communities (90 shown, 12 thin omitted)
+- 2214 nodes · 8643 edges · 102 communities (90 shown, 12 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 140 edges (avg confidence: 0.84)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `14c1c0e2`
+- Built from commit: `5b93e3c1`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -122,7 +122,7 @@
 4. `react` - 100 edges
 5. `formatCurrency()` - 84 edges
 6. `UiIcon()` - 63 edges
-7. `RecordCreatorDialog()` - 58 edges
+7. `RecordCreatorDialog()` - 57 edges
 8. `round2()` - 51 edges
 9. `AllocatorPendingPage()` - 48 edges
 10. `ValidationError` - 46 edges
@@ -162,8 +162,8 @@ Cohesion: 0.06
 Nodes (123): react, sonner, @tanstack/react-form, AccountDialog(), BudgetCreatorDialog(), BudgetEditorDialog(), CategoryDialog(), CategoryFormValues (+115 more)
 
 ### Community 2 - "Button"
-Cohesion: 0.13
-Nodes (31): BUDGET_STATES, BudgetCard(), BudgetsPage(), BudgetState, formatBudgetDateWindow(), CategoriesPage(), CategoryDialogState, CategoryGroup() (+23 more)
+Cohesion: 0.22
+Nodes (17): BUDGET_STATES, BudgetCard(), BudgetsPage(), BudgetState, formatBudgetDateWindow(), CategoriesPage(), CategoryDialogState, CategoryGroup() (+9 more)
 
 ### Community 3 - "Tests README"
 Cohesion: 0.07
@@ -174,8 +174,8 @@ Cohesion: 0.13
 Nodes (19): Comparison, comparisonRateText(), comparisonText(), ComparisonValue, DashboardData, DashboardMonthlyBudget, DashboardView, deltaOf() (+11 more)
 
 ### Community 5 - "statement.tsx"
-Cohesion: 0.15
-Nodes (27): RecordEditorDialog(), StatementAllocations(), StatementDialog(), StatementDialogHeader(), StatementPreview(), Icon(), BudgetRecordsSheet(), byRecordDay (+19 more)
+Cohesion: 0.11
+Nodes (38): BudgetPage(), detach(), getCategoryData(), Legend(), outsideKey(), PaceSummary(), BudgetProgressChart(), RecordEditorDialog() (+30 more)
 
 ### Community 6 - "cn"
 Cohesion: 0.11
@@ -230,8 +230,8 @@ Cohesion: 0.20
 Nodes (18): DateField(), Props, CategoryFilter(), CategoryFilterItem(), Command(), CommandEmpty(), CommandGroup(), CommandInput() (+10 more)
 
 ### Community 19 - "allocator/page.tsx"
-Cohesion: 0.11
-Nodes (33): AccountPage(), AccountCard(), AccountRow, AccountsPage(), AllocatorPage(), RecordCreatorHost(), RecordsPage(), StatementsPage() (+25 more)
+Cohesion: 0.10
+Nodes (35): AccountPage(), AccountCard(), AccountRow, AccountsPage(), AllocatorPage(), RecordCreatorHost(), RecordsPage(), StatementsPage() (+27 more)
 
 ### Community 20 - "export-import.ts"
 Cohesion: 0.10
@@ -310,8 +310,8 @@ Cohesion: 0.22
 Nodes (3): HELD, raceGap(), reset()
 
 ### Community 39 - "budgets/[id]/page.tsx"
-Cohesion: 0.07
-Nodes (32): BudgetPage(), detach(), getCategoryData(), Legend(), outsideKey(), PaceSummary(), nextConfig, next (+24 more)
+Cohesion: 0.08
+Nodes (33): Rule, RuleSentence(), StatementRulesPage(), CategorySpendingMix(), deleteButton(), RuleSuggestions(), ruleValueLabel(), DynamicUiIcon() (+25 more)
 
 ### Community 40 - "STYLE.md"
 Cohesion: 0.09
@@ -522,16 +522,16 @@ Nodes (4): vite, @vitejs/plugin-react, harnessDir, repoRoot
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `cn()` connect `cn` to `record-editor.tsx`, `Button`, `(month)/page.tsx`, `statement.tsx`, `combobox.tsx`, `lib/motion.ts`, `radix-ui`, `category-filter.tsx`, `allocator/page.tsx`, `category-history-chart.tsx`, `spending-calendar.tsx`, `trend-chart.tsx`, `primitives.tsx`, `ValidationError`, `duplicates/page.tsx`, `budgets/[id]/page.tsx`, `app-sidebar.tsx`, `utils.ts`, `pagination.tsx`, `auto-sync.ts`, `monthly-budget-usage.tsx`, `luxon`, `alert-dialog.tsx`, `calendar.tsx`?**
-  _High betweenness centrality (0.105) - this node is a cross-community bridge._
+  _High betweenness centrality (0.098) - this node is a cross-community bridge._
 - **What connects `Build app step`, `Build harness step (tests/harness/vite.config.ts)`, `Playwright browser cache (keyed on bun.lock)` to the rest of the system?**
   _84 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `dashboard.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.14264264264264265 - nodes in this community are weakly interconnected._
 - **Why does `react` connect `record-editor.tsx` to `Button`, `(month)/page.tsx`, `statement.tsx`, `cn`, `combobox.tsx`, `lib/motion.ts`, `radix-ui`, `category-filter.tsx`, `allocator/page.tsx`, `category-history-chart.tsx`, `package.json`, `spending-calendar.tsx`, `trend-chart.tsx`, `primitives.tsx`, `ValidationError`, `duplicates/page.tsx`, `budgets/[id]/page.tsx`, `app-sidebar.tsx`, `utils.ts`, `pagination.tsx`, `auto-sync.ts`, `monthly-budget-usage.tsx`, `alert-dialog.tsx`, `calendar.tsx`, `(month)/layout.tsx`?**
-  _High betweenness centrality (0.074) - this node is a cross-community bridge._
+  _High betweenness centrality (0.080) - this node is a cross-community bridge._
 - **Should `record-editor.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.05859406098240586 - nodes in this community are weakly interconnected._
-- **Why does `src/data/* (persistence, migrations, seeding, backup serialization, Drive storage)` connect `src/data/* (persistence, migrations, seeding, backup serialization, Drive storage)` to `UI layer (app pages + components)`, `app-sidebar.tsx`?**
-  _High betweenness centrality (0.052) - this node is a cross-community bridge._
-- **Should `Button` be split into smaller, more focused modules?**
-  _Cohesion score 0.12685560053981107 - nodes in this community are weakly interconnected._
+- **Why does `@playwright/test` connect `@playwright/test` to `animations/tables.e2e.ts`, `support/motion.ts`, `navigation.e2e.ts`, `core/editors.e2e.ts`, `package.json`, `ledger.e2e.ts`, `core/components.e2e.ts`, `data.ts`, `workflows.e2e.ts`?**
+  _High betweenness centrality (0.059) - this node is a cross-community bridge._
+- **Should `Tests README` be split into smaller, more focused modules?**
+  _Cohesion score 0.06531204644412192 - nodes in this community are weakly interconnected._
