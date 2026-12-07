@@ -4,6 +4,7 @@
 import { db, type RecordRow } from "@/data/db"
 import { canUseMonthlyBudget } from "@/lib/analytics"
 import {
+	buildLocationList,
 	buildLocationTree,
 	expandKnownLocations,
 	normalizeLocation,
@@ -593,4 +594,9 @@ export async function recordCompletions() {
 
 export async function listLocationTree() {
 	return buildLocationTree(await db.records.toArray())
+}
+
+export async function listLocationFilterOptions() {
+	const rows = await db.records.toArray()
+	return { tree: buildLocationTree(rows), all: buildLocationList(rows) }
 }

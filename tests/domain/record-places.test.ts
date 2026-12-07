@@ -7,8 +7,15 @@ import type { RecordRow, StatementRow } from "../../src/data/db"
 const { db } = await import("../../src/data/db")
 const { exportData, importData, parseImportFile } = await import("../../src/data/export-import")
 const { hashSnapshot } = await import("../../src/data/snapshot-hash")
-const { createRecord, getRecord, listLocationTree, listRecords, recordCompletions, updateRecord } =
-	await import("../../src/logic/records")
+const {
+	createRecord,
+	getRecord,
+	listLocationFilterOptions,
+	listLocationTree,
+	listRecords,
+	recordCompletions,
+	updateRecord,
+} = await import("../../src/logic/records")
 const { locationInputSuggestions, locationLevels, locationMatches, shortLocationLabel } =
 	await import("../../src/lib/locations")
 const { saveStatementRule, statementRecommendations } = await import(
@@ -328,10 +335,11 @@ test("inner places and outer trips connect through completions, continuations, f
 		"Paradigm Mall, Johor Bahru, Malaysia",
 		"Paradigm Mall, Petaling Jaya, Malaysia",
 	])
-	// Typing an inner venue + comma suggests outer continuations from known places.
-	expect(locationInputSuggestions("Din Tai Fung, Par", locations)[0]).toBe(
-		"Din Tai Fung, Paradigm Mall, Johor Bahru, Malaysia",
-	)
+	// Typing an inner venue + comma suggests outer continuations matching the next segment start
+	// only (never inventing containment inside another venue like Camp5).
+	const parSuggestions = locationInputSuggestions("Din Tai Fung, Par", locations)
+	expect(parSuggestions[0]).toBe("Din Tai Fung, Paradigm Mall, Johor Bahru, Malaysia")
+	expect(parSuggestions).not.toContain("Din Tai Fung, Camp5, Paradigm Mall, Johor Bahru, Malaysia")
 	expect(locationInputSuggestions("Din Tai Fung, Paradigm Mall, ", locations)[0]).toBe(
 		"Din Tai Fung, Paradigm Mall, Johor Bahru, Malaysia",
 	)
@@ -340,20 +348,33 @@ test("inner places and outer trips connect through completions, continuations, f
 	expect(
 		(await listRecords({ location: "Paradigm Mall, Johor Bahru, Malaysia" })).map(r => r.id),
 	).toEqual(["climb", "taxi"])
-	expect(locationMatches("Paradigm Mall, Petaling Jaya, Malaysia", "Paradigm Mall, Johor Bahru, Malaysia")).toBe(
-		false,
-	)
+	expect(
+		locationMatches("Paradigm Mall, Petaling Jaya, Malaysia", "Paradigm Mall, Johor Bahru, Malaysia"),
+	).toBe(false)
 
-	// Location tree rolls up counts without double-counting either end of a trip.
+	// Browse tree collapses single-child chains (Johor Bahru -> Paradigm Mall) and tracks direct hits,
+	// while flat search options retain every collapsed ancestor.
 	const tree = await listLocationTree()
-	expect(tree.find(node => node.place === "Malaysia")).toMatchObject({ depth: 0, count: 3 })
+	expect(tree.find(node => node.place === "Malaysia")).toMatchObject({
+		depth: 0,
+		count: 3,
+		directCount: 0,
+	})
 	expect(tree.find(node => node.place === "Paradigm Mall, Johor Bahru, Malaysia")).toMatchObject({
-		depth: 2,
+		depth: 1,
+		context: "Johor Bahru",
 		count: 2,
+		directCount: 1,
 	})
 	expect(
 		tree.find(node => node.place === "Camp5, Paradigm Mall, Johor Bahru, Malaysia"),
-	).toMatchObject({ depth: 3, count: 1 })
+	).toMatchObject({ depth: 2, count: 1, directCount: 1 })
+	const { all } = await listLocationFilterOptions()
+	expect(all.find(node => node.place === "Johor Bahru, Malaysia")).toMatchObject({
+		label: "Johor Bahru",
+		context: "Malaysia",
+		count: 2,
+	})
 
 	// Same-day activity surfaces both the venue and its outer parent for another Record that day.
 	const { ranked } = await recordSuggestions({

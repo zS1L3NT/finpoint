@@ -42,13 +42,18 @@ import {
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { useRecordEditor } from "@/hooks/use-record-editor"
 import { TREATMENTS } from "@/lib/analytics"
-import { type LocationTreeItem, shortLocation } from "@/lib/locations"
+import {
+	type LocationListItem,
+	type LocationTreeItem,
+	locationName,
+	locationParts,
+} from "@/lib/locations"
 import { themeColor } from "@/lib/palette"
 import { cn, pluralize, selectableMonthlyBudgets } from "@/lib/utils"
 import { listCategories } from "@/logic/categories"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import { paginateItems, parsePage, parsePageSize } from "@/logic/pagination"
-import { listLocationTree, listRecords, parseRecordFilters } from "@/logic/records"
+import { listLocationFilterOptions, listRecords, parseRecordFilters } from "@/logic/records"
 import type { CategoryWithChildren, MonthlyBudget, Record } from "@/types"
 
 export default function RecordsPage() {
@@ -68,7 +73,10 @@ export default function RecordsPage() {
 
 	const categories = useLiveQuery(() => listCategories(), []) ?? []
 	const monthlyBudgets = useLiveQuery(() => listMonthlyBudgets(), []) ?? []
-	const locations = useLiveQuery(() => listLocationTree(), []) ?? []
+	const locationOptions = useLiveQuery(() => listLocationFilterOptions(), []) ?? {
+		tree: [],
+		all: [],
+	}
 	const { editingRecord, handleEdit, setEditingRecord } = useRecordEditor()
 	const { query, page, pageSize, handleQueryChange, handlePageSizeChange, setParams } =
 		usePaginatedTableState()
@@ -164,7 +172,7 @@ export default function RecordsPage() {
 				<RecordFilters
 					categories={categories}
 					categoryIds={categoryIds}
-					locations={locations}
+					locationOptions={locationOptions}
 					location={location}
 					monthlyBudgets={monthlyBudgets}
 					startDate={startDate}
@@ -189,7 +197,7 @@ export default function RecordsPage() {
 			handlePageSizeChange,
 			categories,
 			categoryIds,
-			locations,
+			locationOptions,
 			location,
 			monthlyBudgets,
 			startDate,
@@ -273,7 +281,7 @@ function RecordCreatorHost({ categories }: { categories: CategoryWithChildren[] 
 function RecordFilters({
 	categories,
 	categoryIds,
-	locations,
+	locationOptions,
 	location,
 	monthlyBudgets,
 	startDate,
@@ -290,7 +298,7 @@ function RecordFilters({
 }: {
 	categories: CategoryWithChildren[]
 	categoryIds: string[]
-	locations: LocationTreeItem[]
+	locationOptions: { tree: LocationTreeItem[]; all: LocationListItem[] }
 	location: string | null
 	monthlyBudgets: MonthlyBudget[]
 	startDate: string | null
@@ -334,7 +342,8 @@ function RecordFilters({
 			/>
 
 			<LocationFilter
-				locations={locations}
+				tree={locationOptions.tree}
+				all={locationOptions.all}
 				selected={location}
 				onChange={next => onChange({ location: next })}
 			/>
@@ -427,27 +436,90 @@ function RecordFilters({
 }
 
 function LocationFilter({
-	locations,
+	tree,
+	all,
 	selected,
 	onChange,
 }: {
-	locations: LocationTreeItem[]
+	tree: LocationTreeItem[]
+	all: LocationListItem[]
 	selected: string | null
 	onChange: (location: string | null) => void
 }) {
 	const [open, setOpen] = useState(false)
+	const [search, setSearch] = useState("")
+	const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
 	const selectedKey = selected?.toLowerCase() ?? null
-	const items =
-		selectedKey && !locations.some(item => item.place.toLowerCase() === selectedKey)
-			? [
-					{ place: selected as string, label: selected as string, depth: 0, count: 0 },
-					...locations,
-				]
-			: locations
+	const needle = search.trim().toLowerCase()
+	const searching = !!needle
+
+	const toggleBranch = (place: string) =>
+		setCollapsed(current => {
+			const next = new Set(current)
+			if (next.has(place)) next.delete(place)
+			else next.add(place)
+			return next
+		})
+
+	const pick = (place: string) => {
+		onChange(place.toLowerCase() === selectedKey ? null : place)
+		setOpen(false)
+		setSearch("")
+	}
+
+	// Hide descendants of any collapsed branch while browsing.
+	const visibleTree = (() => {
+		const hidden = new Set<string>()
+		const result: LocationTreeItem[] = []
+		for (const item of tree) {
+			if (
+				item.parentPlace &&
+				(collapsed.has(item.parentPlace) || hidden.has(item.parentPlace))
+			) {
+				hidden.add(item.place)
+				continue
+			}
+			result.push(item)
+		}
+		return result
+	})()
+
+	// If the active selection was collapsed into a child (e.g. "Malaysia") or has 0 Records, keep
+	// it visible at the top of browse mode so the user can see and clear it.
+	const extraSelected: LocationListItem | null =
+		selectedKey && !tree.some(item => item.place.toLowerCase() === selectedKey)
+			? (all.find(item => item.place.toLowerCase() === selectedKey) ?? {
+					place: selected as string,
+					label: locationName(selected) ?? (selected as string),
+					context:
+						locationParts(selected).length > 1
+							? locationParts(selected).slice(1).join(", ")
+							: null,
+					count: 0,
+				})
+			: null
+
+	const hasAnyBranches = tree.some(item => item.hasChildren)
+
+	const searchResults = searching
+		? all
+				.filter(item => item.place.toLowerCase().includes(needle))
+				.sort((a, b) => {
+					const aHead = a.label.toLowerCase().startsWith(needle) ? 0 : 1
+					const bHead = b.label.toLowerCase().startsWith(needle) ? 0 : 1
+					return aHead - bHead || b.count - a.count || a.label.localeCompare(b.label)
+				})
+		: []
 
 	return (
 		<FilterField name="location" active={!!selected} onClear={() => onChange(null)}>
-			<Popover open={open} onOpenChange={setOpen}>
+			<Popover
+				open={open}
+				onOpenChange={next => {
+					setOpen(next)
+					if (!next) setSearch("")
+				}}
+			>
 				<PopoverTrigger
 					render={
 						<Button
@@ -462,7 +534,7 @@ function LocationFilter({
 				>
 					<IconifyIcon icon="lucide:map-pin" className="justify-self-start" />
 					<span className="truncate text-left" title={selected ?? undefined}>
-						{selected ? (shortLocation(selected) ?? selected) : "Any location"}
+						{selected ? (locationName(selected) ?? selected) : "Any location"}
 					</span>
 					<IconifyIcon
 						icon="lucide:chevron-down"
@@ -475,14 +547,12 @@ function LocationFilter({
 					variant="filter"
 					className="w-[calc(100vw-2rem)] overflow-hidden sm:w-80"
 				>
-					<Command
-						filter={(value, search) =>
-							value.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0
-						}
-					>
+					<Command shouldFilter={false}>
 						<div className="relative">
 							<CommandInput
 								placeholder="Search locations..."
+								value={search}
+								onValueChange={setSearch}
 								className={selected ? "pr-6" : undefined}
 							/>
 							{selected ? (
@@ -495,6 +565,7 @@ function LocationFilter({
 									onClick={() => {
 										onChange(null)
 										setOpen(false)
+										setSearch("")
 									}}
 								>
 									<IconifyIcon icon="lucide:x" />
@@ -502,41 +573,219 @@ function LocationFilter({
 							) : null}
 						</div>
 						<CommandList>
-							<CommandEmpty>No locations found.</CommandEmpty>
-							<CommandGroup>
-								{items.map(item => {
-									const checked = item.place.toLowerCase() === selectedKey
-									return (
+							{searching ? (
+								searchResults.length === 0 ? (
+									<CommandEmpty>No locations found.</CommandEmpty>
+								) : (
+									<CommandGroup>
+										<div className="flex items-center justify-between px-2.5 pt-1 pb-1 text-[0.6875rem] text-muted-foreground">
+											<span>Matching places</span>
+											<span>Records</span>
+										</div>
+										{searchResults.map(item => {
+											const checked = item.place.toLowerCase() === selectedKey
+											return (
+												<CommandItem
+													key={item.place}
+													value={item.place}
+													data-checked={checked}
+													variant="filter"
+													onSelect={() => pick(item.place)}
+												>
+													<span
+														className="flex min-w-0 flex-1 items-center justify-between gap-2"
+														title={item.place}
+													>
+														<span className="grid min-w-0">
+															<span className="truncate">
+																{item.label}
+															</span>
+															{item.context ? (
+																<span className="truncate text-[0.6875rem] text-muted-foreground">
+																	{item.context}
+																</span>
+															) : null}
+														</span>
+														<span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+															{item.count}
+														</span>
+													</span>
+												</CommandItem>
+											)
+										})}
+									</CommandGroup>
+								)
+							) : visibleTree.length === 0 && !extraSelected ? (
+								<CommandEmpty>No locations found.</CommandEmpty>
+							) : (
+								<CommandGroup>
+									<div className="flex items-center justify-between px-2.5 pt-1 pb-1 text-[0.6875rem] text-muted-foreground">
+										<span>Places</span>
+										<span>Records</span>
+									</div>
+									{extraSelected ? (
 										<CommandItem
-											key={item.place}
-											value={item.place}
-											data-checked={checked}
+											key={extraSelected.place}
+											value={extraSelected.place}
+											data-checked
 											variant="filter"
-											onSelect={() => {
-												onChange(checked ? null : item.place)
-												setOpen(false)
-											}}
+											onSelect={() => pick(extraSelected.place)}
 										>
 											<span
 												className="flex min-w-0 flex-1 items-center justify-between gap-2"
-												style={{
-													paddingLeft: `${Math.min(item.depth, 4) * 0.75}rem`,
-												}}
-												title={item.place}
+												title={extraSelected.place}
 											>
-												<span className="truncate">{item.label}</span>
+												<span className="grid min-w-0">
+													<span className="truncate">
+														{extraSelected.label}
+													</span>
+													{extraSelected.context ? (
+														<span className="truncate text-[0.6875rem] text-muted-foreground">
+															{extraSelected.context}
+														</span>
+													) : null}
+												</span>
 												<span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-													{item.count}
+													{extraSelected.count}
 												</span>
 											</span>
 										</CommandItem>
-									)
-								})}
-							</CommandGroup>
+									) : null}
+									{visibleTree.map(item => {
+										const checked = item.place.toLowerCase() === selectedKey
+										const isCollapsed = collapsed.has(item.place)
+										const showDirect =
+											item.hasChildren && !isCollapsed && item.directCount > 0
+										return (
+											<div key={item.place}>
+												<CommandItem
+													value={item.place}
+													data-checked={checked}
+													variant="filter"
+													onSelect={() => pick(item.place)}
+												>
+													<span
+														className="flex min-w-0 flex-1 items-center justify-between gap-2"
+														title={item.place}
+													>
+														<span className="flex min-w-0 flex-1 items-center gap-1.5">
+															{item.depth > 0 ? (
+																<TreeGuides
+																	depth={item.depth}
+																	isLast={item.isLast}
+																	ancestorLast={item.ancestorLast}
+																/>
+															) : null}
+															{item.hasChildren ? (
+																<button
+																	type="button"
+																	aria-label={`${isCollapsed ? "Expand" : "Collapse"} ${item.label}`}
+																	aria-expanded={!isCollapsed}
+																	className="-ml-0.5 grid size-4 shrink-0 cursor-pointer place-items-center rounded text-muted-foreground transition-colors duration-150 ease-out hover:bg-muted hover:text-foreground"
+																	onPointerDown={event =>
+																		event.stopPropagation()
+																	}
+																	onClick={event => {
+																		event.stopPropagation()
+																		toggleBranch(item.place)
+																	}}
+																>
+																	<IconifyIcon
+																		icon="lucide:chevron-down"
+																		className={cn(
+																			"size-3 transition-transform duration-150 ease-out motion-reduce:transition-none",
+																			isCollapsed &&
+																				"-rotate-90",
+																		)}
+																	/>
+																</button>
+															) : item.depth === 0 &&
+																hasAnyBranches ? (
+																<span
+																	aria-hidden="true"
+																	className="size-4 shrink-0"
+																/>
+															) : null}
+															<span className="grid min-w-0">
+																<span className="truncate">
+																	{item.label}
+																</span>
+																{item.context ? (
+																	<span className="truncate text-[0.6875rem] text-muted-foreground">
+																		{item.context}
+																	</span>
+																) : null}
+															</span>
+														</span>
+														<span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+															{item.count}
+														</span>
+													</span>
+												</CommandItem>
+												{showDirect ? (
+													<div className="flex min-h-7 items-center justify-between gap-2 px-2.5 py-1 pr-7 text-[0.6875rem] text-muted-foreground select-none">
+														<span className="flex min-w-0 items-center gap-1.5">
+															<TreeGuides
+																depth={item.depth + 1}
+																isLast={false}
+																ancestorLast={[
+																	...item.ancestorLast,
+																	item.isLast,
+																]}
+															/>
+															<span className="truncate">
+																Directly at {item.label}
+															</span>
+														</span>
+														<span className="shrink-0 tabular-nums">
+															{item.directCount}
+														</span>
+													</div>
+												) : null}
+											</div>
+										)
+									})}
+								</CommandGroup>
+							)}
 						</CommandList>
 					</Command>
 				</PopoverContent>
 			</Popover>
 		</FilterField>
+	)
+}
+
+function TreeGuides({
+	depth,
+	isLast,
+	ancestorLast,
+}: {
+	depth: number
+	isLast: boolean
+	ancestorLast: boolean[]
+}) {
+	const rails = Array.from({ length: Math.min(depth, 4) }, (_, index) => index)
+	return (
+		<span aria-hidden="true" className="flex shrink-0 items-stretch self-stretch">
+			{rails.map(level => {
+				const leafRail = level === rails.length - 1
+				const stop = leafRail ? isLast : (ancestorLast[level] ?? false)
+				return (
+					<span key={level} className="relative w-3.5 shrink-0">
+						{leafRail || !stop ? (
+							<span
+								className={cn(
+									"absolute -top-2 left-1.5 border-l border-border",
+									leafRail && stop ? "bottom-1/2" : "-bottom-2",
+								)}
+							/>
+						) : null}
+						{leafRail ? (
+							<span className="absolute top-1/2 left-1.5 w-2 border-t border-border" />
+						) : null}
+					</span>
+				)
+			})}
+		</span>
 	)
 }

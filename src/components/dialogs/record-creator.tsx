@@ -487,7 +487,7 @@ export default function RecordCreatorDialog({
 										<LocationField
 											id="location"
 											label="Location"
-											placeholder="e.g. Venue, Mall, City, Country"
+											placeholder="e.g. Place, Mall, City"
 											value={{
 												location: current.location,
 												to_location: current.to_location,

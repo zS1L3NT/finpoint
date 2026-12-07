@@ -316,15 +316,37 @@ export function PreviewRoute({
 
 function PreviewStop({ stop, onNavigate }: { stop: string | null; onNavigate?: () => void }) {
 	const [expanded, setExpanded] = useState(false)
-	const { short, detail, full } = splitLocationDisplay(stop)
-	if (!detail) return short || EMPTY
+	const { short, full } = splitLocationDisplay(stop)
 	const levels = locationLevels(stop)
-	const hiddenCount = levels.length - 2
+	if (!levels.length) return EMPTY
+
+	const renderLevels = (items: typeof levels) =>
+		items.map((level, index) => (
+			<span key={level.place}>
+				{index > 0 ? ", " : null}
+				<Link
+					href={pathRecords({ location: level.place })}
+					title={`Show Records at ${level.place}`}
+					className="rounded-sm underline decoration-dotted decoration-muted-foreground/45 underline-offset-3 transition-colors duration-150 ease-out hover:text-foreground hover:decoration-solid hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+					onClick={event => {
+						if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+						onNavigate?.()
+					}}
+				>
+					{level.label}
+				</Link>
+			</span>
+		))
+
+	const primary = levels.slice(0, 2)
+	const outer = levels.slice(2)
+	if (!outer.length) return <span className="min-w-0 break-words">{renderLevels(primary)}</span>
+
 	return (
-		<span className="grid min-w-0 gap-1">
+		<span className="grid min-w-0 gap-0.5">
 			<span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
 				<span className="min-w-0 break-words" title={full}>
-					{short}
+					{renderLevels(primary)}
 				</span>
 				<button
 					type="button"
@@ -335,10 +357,9 @@ function PreviewStop({ stop, onNavigate }: { stop: string | null; onNavigate?: (
 							: `Show full location for ${short}`
 					}
 					title={expanded ? "Hide full location" : full}
-					className="inline-flex h-5 cursor-pointer items-center gap-0.5 rounded-full bg-muted px-1.5 text-[0.6875rem] font-medium text-muted-foreground transition-colors duration-150 ease-out hover:bg-muted/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+					className="inline-grid h-5 w-5.5 cursor-pointer place-items-center rounded-full bg-muted text-muted-foreground transition-colors duration-150 ease-out hover:bg-muted/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 max-sm:h-7 max-sm:w-7"
 					onClick={() => setExpanded(value => !value)}
 				>
-					<span>+{hiddenCount}</span>
 					<IconifyIcon
 						icon="lucide:chevron-down"
 						aria-hidden="true"
@@ -351,28 +372,7 @@ function PreviewStop({ stop, onNavigate }: { stop: string | null; onNavigate?: (
 			</span>
 			{expanded ? (
 				<span className="min-w-0 text-xs break-words text-muted-foreground">
-					{levels.map((level, index) => (
-						<span key={level.place}>
-							{index > 0 ? ", " : null}
-							<Link
-								href={pathRecords({ location: level.place })}
-								title={`Show Records at ${level.place}`}
-								className="rounded-sm underline-offset-2 transition-colors duration-150 ease-out hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-								onClick={event => {
-									if (
-										event.metaKey ||
-										event.ctrlKey ||
-										event.shiftKey ||
-										event.altKey
-									)
-										return
-									onNavigate?.()
-								}}
-							>
-								{level.label}
-							</Link>
-						</span>
-					))}
+					{renderLevels(outer)}
 				</span>
 			) : null}
 		</span>

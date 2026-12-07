@@ -7,7 +7,7 @@ import {
 	ComboboxItem,
 	ComboboxList,
 } from "@/components/ui/combobox"
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
+import { Field, FieldLabel } from "@/components/ui/field"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
 	expandKnownLocations,
@@ -120,11 +120,6 @@ export default function LocationField({
 					onChange={location => onChange({ ...value, location })}
 				/>
 			)}
-			{label ? (
-				<FieldDescription>
-					Inner to outer with commas, e.g. Venue, Mall, City, Country
-				</FieldDescription>
-			) : null}
 		</Field>
 	)
 }

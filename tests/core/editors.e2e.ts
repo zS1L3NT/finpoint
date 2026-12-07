@@ -812,7 +812,8 @@ test("Locations: shorten in lists, expand with hierarchy links in preview, and s
 	})
 	await expect(toggle).toHaveAttribute("aria-expanded", "false")
 	await toggle.click()
-	await expect(place).toContainText("Camp5, Paradigm Mall, Johor Bahru, Malaysia")
+	await expect(place).toContainText("Johor Bahru, Malaysia")
+	await expect(place.getByRole("link", { name: "Camp5", exact: true })).toHaveCount(1)
 
 	// Clicking Paradigm Mall connects Camp5 with the taxi going to Paradigm Mall, Johor Bahru, Malaysia.
 	await place.getByRole("link", { name: "Paradigm Mall", exact: true }).click()
@@ -826,18 +827,24 @@ test("Locations: shorten in lists, expand with hierarchy links in preview, and s
 			.getByRole("link", { name: "Open Grab to Mall", exact: true })
 			.filter({ visible: true }),
 	).toBeVisible()
-	await expect(page.locator("[data-filter=location][data-active]")).toBeVisible()
+	await expect(page.locator("[data-filter=location][data-active]")).toContainText("Paradigm Mall")
 
-	// Creating a new Record shows the inner-to-outer hint and suggests outer-place continuations.
+	// Creating a new Record guides inner-to-outer format via placeholder and suggests clean outer continuations.
 	const creator = await openEditor(page, "/records", "Create Pending Record", "Create New Record")
-	await expect(creator).toContainText("Inner to outer with commas")
 	const locationInput = creator.getByLabel("Location", { exact: true })
+	await expect(locationInput).toHaveAttribute("placeholder", "e.g. Place, Mall, City")
 	await locationInput.fill("Din Tai Fung, Par")
 	const continuation = page.getByRole("option", {
 		name: "Din Tai Fung, Paradigm Mall, Johor Bahru, Malaysia",
 		exact: true,
 	})
 	await expect(continuation).toBeVisible()
+	await expect(
+		page.getByRole("option", {
+			name: "Din Tai Fung, Camp5, Paradigm Mall, Johor Bahru, Malaysia",
+			exact: true,
+		}),
+	).toHaveCount(0)
 	await pickOption(continuation)
 	await expect(locationInput).toHaveValue("Din Tai Fung, Paradigm Mall, Johor Bahru, Malaysia")
 })

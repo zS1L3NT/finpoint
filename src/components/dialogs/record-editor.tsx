@@ -467,7 +467,7 @@ function RecordEditForm({
 								<LocationField
 									id="location"
 									label="Location"
-									placeholder="e.g. Venue, Mall, City, Country"
+									placeholder="e.g. Place, Mall, City"
 									value={place}
 									suggestions={completions.locations}
 									errors={{
