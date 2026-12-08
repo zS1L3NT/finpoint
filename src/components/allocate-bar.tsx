@@ -51,7 +51,7 @@ export default function AllocateBar({
 	)
 }
 
-/** Why a Record whose amount differs from its Allocations stays Pending, and the one-step fix. */
+/** Why a Record whose amount differs from its Allocations has a Mismatch, and the one-step fix. */
 export function AllocationMismatch({
 	allocated,
 	onUseAllocated,
@@ -65,7 +65,7 @@ export function AllocationMismatch({
 			role="status"
 			className="flex flex-wrap items-baseline gap-x-1.5 text-xs/relaxed tabular-nums"
 		>
-			<span className="font-medium text-amber-700 dark:text-amber-400">Pending</span>
+			<span className="font-medium text-amber-700 dark:text-amber-400">Mismatch</span>
 			<span aria-hidden className="text-muted-foreground">
 				·
 			</span>
@@ -75,7 +75,7 @@ export function AllocationMismatch({
 					: `Allocated ${formatCurrency(allocated)}`}
 			</span>
 			<span className="sr-only">
-				This Record stays Pending until its amount equals its Allocations.
+				This Record has a Mismatch until its amount equals its Allocations.
 			</span>
 			{allocated !== 0 ? (
 				<button

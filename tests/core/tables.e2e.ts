@@ -22,7 +22,7 @@ test("Records table: rendered Records keep zero, negative amounts and pending re
 		.getByRole("link", { name: "Open Hawker Dinner", exact: true })
 		.locator("xpath=ancestor::*[self::tr or contains(@class, 'grid-cols-subgrid')][1]")
 	await expect(partial).toContainText("-$60.00")
-	await expect(partial.getByText("Pending", { exact: true })).toHaveAttribute(
+	await expect(partial.getByText("Mismatch", { exact: true })).toHaveAttribute(
 		"title",
 		"-$25.00 of -$60.00 allocated",
 	)
@@ -30,7 +30,7 @@ test("Records table: rendered Records keep zero, negative amounts and pending re
 		.getByRole("link", { name: "Open FairPrice Run", exact: true })
 		.locator("xpath=ancestor::*[self::tr or contains(@class, 'grid-cols-subgrid')][1]")
 	await expect(groceries).toContainText("-$84.20")
-	await expect(groceries.getByText("Pending", { exact: true })).toHaveCount(0)
+	await expect(groceries.getByText("Mismatch", { exact: true })).toHaveCount(0)
 })
 
 test("table refilter: settled search results keep their query in the URL", {

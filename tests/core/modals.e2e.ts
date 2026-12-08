@@ -45,7 +45,7 @@ test("app modal surfaces: show backdrops, restore focus and reopen after Escape"
 		await trigger.click()
 		await expect(page.getByRole("dialog")).toBeVisible()
 		await expect(page.getByRole("dialog").getByRole("status")).toContainText(
-			"This Record stays Pending until its amount equals its Allocations.",
+			"This Record has a Mismatch until its amount equals its Allocations.",
 		)
 		await page.keyboard.press("Escape")
 		await expect(page.getByRole("dialog")).toHaveCount(0)
