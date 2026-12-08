@@ -289,6 +289,15 @@ export const componentInventory: InventoryEntry[] = [
 		scenarios: ["editor"],
 	},
 	{
+		path: "src/components/dialogs/location.tsx",
+		owner: "team2",
+		routes: ["/settings"],
+		visibleExports: ["default"],
+		dormantExports: [],
+		helperExports: [],
+		scenarios: ["editor"],
+	},
+	{
 		path: "src/components/dialogs/monthly-budget.tsx",
 		owner: "team2",
 		routes: ["/"],
@@ -1899,6 +1908,10 @@ export const scenarioDescriptions: Record<string, string> = {
 		"Validate supported required fields and boundary amounts, correct input and verify persisted values after reload; disabled paths asserted where this editor exposes them",
 	"src/components/dialogs/category.tsx#editor.validation":
 		"Validate supported required fields and boundary amounts, correct input and verify persisted values after reload; disabled paths asserted where this editor exposes them",
+	"src/components/dialogs/location.tsx#editor.validation":
+		"A blank name is refused on the Name field with its message; a corrected rename saves and the Locations list shows the new name",
+	"src/components/dialogs/location.tsx#editor.conditional":
+		"Choosing Merge reveals the Merge into choice; merging two spellings joins their Records and removes the old Location",
 	"src/components/dialogs/monthly-budget.tsx#editor.validation":
 		"Validate supported required fields and boundary amounts, correct input and verify persisted values after reload; disabled paths asserted where this editor exposes them",
 	"src/components/dialogs/pending-statement.tsx#editor.validation":
@@ -2228,6 +2241,8 @@ export const scenarioDescriptions: Record<string, string> = {
  * mapped nor pending: removing them from scenarios would hide the decision, and
  * mapping them would fabricate coverage. The ledger reports them separately. */
 export const notApplicable: Record<string, string> = {
+	"src/components/dialogs/location.tsx#editor.long":
+		"A Location name has no commas and sits on one line in the title and the Name field; long-name fit of the shared Dialog and TextField is covered by the Account and Category editors",
 	"src/components/dialogs/account.tsx#editor.conditional":
 		"No conditional sections in the account editor; reopen/keyboard semantics are covered via editor.open, not conditional motion",
 	"src/components/dialogs/budget-creator.tsx#editor.conditional":
@@ -2322,6 +2337,22 @@ export const behaviourCoverage: Record<string, string[]> = {
 	],
 	"src/components/form/location-field.tsx#field.options": [
 		"Statement rule editor: Title, People and Location offer existing Record values",
+		"Locations: list rows keep Place and Area, the preview reads plainly, and the filter keeps its tree",
+	],
+	"src/components/dialogs/location.tsx#editor.open": [
+		"Location editor: backdrop, values, cursors, fit and keyboard reopen work",
+		"Location editor: popup enters as a whole",
+	],
+	"src/components/dialogs/location.tsx#export.default.behaviour": [
+		"Location editor: backdrop, values, cursors, fit and keyboard reopen work",
+		"Location editor: popup enters as a whole",
+		"Locations: Settings merges and renames them, and the default country and city stay hidden",
+	],
+	"src/components/dialogs/location.tsx#editor.validation": [
+		"Locations: Settings merges and renames them, and the default country and city stay hidden",
+	],
+	"src/components/dialogs/location.tsx#editor.conditional": [
+		"Locations: Settings merges and renames them, and the default country and city stay hidden",
 	],
 	"src/components/dialogs/drive-overwrite-confirmation.tsx#export.default.behaviour": [
 		"Drive overwrite confirmation: Cancel animates popup and backdrop in and out",
@@ -4687,6 +4718,8 @@ export const scenarioProjectLexiconExemptions: Record<string, string> = {
 		"Tall content scrolling inside a mobile popup is about in-popup overflow, not the tall-desktop project; the mapped popup test runs on desktop and mobile",
 	"src/components/dialogs/category.tsx#editor.open":
 		"Tall content scrolling inside a mobile popup is about in-popup overflow, not the tall-desktop project; the mapped popup test runs on desktop and mobile",
+	"src/components/dialogs/location.tsx#editor.open":
+		"Tall content scrolling inside a mobile popup is about in-popup overflow, not the tall-desktop project; the mapped popup test runs on desktop and mobile",
 	"src/components/dialogs/monthly-budget.tsx#editor.open":
 		"Tall content scrolling inside a mobile popup is about in-popup overflow, not the tall-desktop project; the mapped popup test runs on desktop and mobile",
 	"src/components/dialogs/pending-statement.tsx#editor.open":
@@ -4720,6 +4753,10 @@ export const modalAnimationCoverage: Record<string, string[]> = {
 	"src/components/dialogs/category.tsx": [
 		"editor popups: saving every existing editor preserves its popup and backdrop exit",
 		"editor popups: successful creation preserves every creator exit",
+		"editor popups: every create and update dialog exits before removal and reopens",
+	],
+	"src/components/dialogs/location.tsx": [
+		"editor popups: saving every existing editor preserves its popup and backdrop exit",
 		"editor popups: every create and update dialog exits before removal and reopens",
 	],
 	"src/components/dialogs/monthly-budget.tsx": [

@@ -1,4 +1,11 @@
-import { type FinpointSettings, readSettings, replaceSettings } from "@/data/settings"
+import {
+	type FinpointSettings,
+	locationDefaults,
+	readSettings,
+	replaceSettings,
+} from "@/data/settings"
+import { countryName } from "@/lib/locations"
+import { rewriteRulesForDefaults } from "@/logic/locations"
 import { MAX_PAGE_SIZE } from "@/logic/pagination"
 import { Validator } from "@/logic/validate"
 
@@ -26,11 +33,35 @@ export async function updateSettings(settings: FinpointSettings): Promise<void> 
 	if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
 		v.reject("default_page_size", `Enter a whole number from 1 to ${MAX_PAGE_SIZE}.`)
 	}
+	// Callers that leave the default location out keep the saved one.
+	const saved = await readSettings()
+	const country =
+		(settings.default_location_country === undefined
+			? saved.default_location_country
+			: settings.default_location_country
+		)?.trim() || null
+	const city =
+		(country &&
+			(settings.default_location_city === undefined
+				? saved.default_location_city
+				: settings.default_location_city
+			)?.trim()) ||
+		null
+	if (country && !countryName(country))
+		v.reject("default_location_country", "Choose a country from the list.")
+	if (city?.includes(",")) v.reject("default_location_city", "Leave commas out of a city.")
 	v.throwIfInvalid()
 
-	await replaceSettings({
+	const before = locationDefaults(saved)
+	const next = {
 		default_filter_start_date: date,
 		default_filter_end_date_today: settings.default_filter_end_date_today,
 		default_page_size: pageSize,
-	})
+		default_location_country: country ? countryName(country) : null,
+		default_location_city: city,
+	}
+	await replaceSettings(next)
+	// Statement Rules keep Location text, which leaves out the defaults; keep it naming the same
+	// Locations under the new ones.
+	await rewriteRulesForDefaults(before, locationDefaults(next))
 }

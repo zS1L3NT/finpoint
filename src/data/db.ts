@@ -12,8 +12,14 @@
 
 import Dexie, { type Table } from "dexie"
 import { migrateRecordChoices } from "@/data/record-choices"
-import { migrateRecordPlaces, migrateRuleActionPlaces } from "@/data/record-places"
+import {
+	migrateRecordLocations,
+	migrateRecordPlaces,
+	migrateRuleActionPlaces,
+} from "@/data/record-places"
+import { DEFAULT_LOCATION, DEFAULT_SETTINGS } from "@/data/settings"
 import { hashLegacySnapshot, hashSnapshot } from "@/data/snapshot-hash"
+import type { LocationNode } from "@/lib/locations"
 import type {
 	AnalyticsTreatment,
 	MonthlyBudgetChoice,
@@ -52,13 +58,17 @@ export type CategoryRow = {
 	default_monthly_budget_id: string | null
 }
 
+/** One level of the Location tree; a parent is always a more outer type. */
+export type LocationRow = LocationNode
+
 export type RecordRow = {
 	id: string
 	title: string
 	people: string[]
-	location: string | null
-	/** Set only when the Record went from `location` to somewhere else. */
-	to_location: string | null
+	/** The innermost Location. */
+	location_id: string | null
+	/** Set only when the Record went from `location_id` to somewhere else. */
+	to_location_id: string | null
 	description: string | null
 	/** "yyyy-MM-dd HH:mm" */
 	datetime: string
@@ -132,7 +142,7 @@ export type SettingsRow = {
 }
 
 export const DB_NAME = "finpoint"
-export const DB_VERSION = 11
+export const DB_VERSION = 12
 
 class FinpointDB extends Dexie {
 	statement_rules!: Table<StatementRule, string>
@@ -140,6 +150,7 @@ class FinpointDB extends Dexie {
 	statements!: Table<StatementRow, string>
 	duplicate_dismissals!: Table<DuplicateDismissalRow, [string, string]>
 	categories!: Table<CategoryRow, string>
+	locations!: Table<LocationRow, string>
 	records!: Table<RecordRow, string>
 	allocations!: Table<AllocationRow, [string, string]>
 	budgets!: Table<BudgetRow, string>
@@ -581,6 +592,57 @@ class FinpointDB extends Dexie {
 				if (clean) {
 					tables.records = await transaction.table("records").toArray()
 					tables.statement_rules = await transaction.table("statement_rules").toArray()
+					await transaction.table("meta").put({
+						key: "drive_last_hash",
+						value: await Dexie.waitFor(hashSnapshot({ settings, tables })),
+					})
+				}
+			})
+		this.version(12)
+			.stores({ locations: "id, parent_id" })
+			.upgrade(async transaction => {
+				const tables: Record<string, unknown[]> = {}
+				for (const name of [
+					"statement_rules",
+					"accounts",
+					"statements",
+					"duplicate_dismissals",
+					"categories",
+					"locations",
+					"records",
+					"allocations",
+					"budgets",
+					"budget_records",
+					"monthly_budgets",
+					"monthly_budget_defaults",
+					"monthly_budget_amounts",
+					"analytics_months",
+				])
+					tables[name] = await transaction.table(name).toArray()
+				const settings = {
+					default_filter_start_date:
+						(await transaction.table("settings").get("default_filter_start_date"))
+							?.value ?? null,
+					default_filter_end_date_today:
+						(await transaction.table("settings").get("default_filter_end_date_today"))
+							?.value === "true",
+					default_page_size: Number(
+						(await transaction.table("settings").get("default_page_size"))?.value ??
+							DEFAULT_SETTINGS.default_page_size,
+					),
+				}
+				const lastHash = await transaction.table("meta").get("drive_last_hash")
+				const clean =
+					lastHash?.value === (await Dexie.waitFor(hashSnapshot({ settings, tables })))
+				const { locations, records } = migrateRecordLocations(
+					tables.records as Record<string, unknown>[],
+					DEFAULT_LOCATION,
+				)
+				await transaction.table("locations").bulkAdd(locations)
+				await transaction.table("records").bulkPut(records)
+				if (clean) {
+					tables.records = records
+					tables.locations = await transaction.table("locations").toArray()
 					await transaction.table("meta").put({
 						key: "drive_last_hash",
 						value: await Dexie.waitFor(hashSnapshot({ settings, tables })),

@@ -14,6 +14,7 @@ import type {
 	BudgetRow,
 	CategoryRow,
 	DuplicateDismissalRow,
+	LocationRow,
 	MonthlyBudgetAmountRow,
 	MonthlyBudgetDefaultRow,
 	MonthlyBudgetRow,
@@ -35,6 +36,7 @@ export type WorkspaceTables = {
 	statements: StatementRow[]
 	duplicate_dismissals: DuplicateDismissalRow[]
 	categories: CategoryRow[]
+	locations: LocationRow[]
 	records: RecordRow[]
 	allocations: AllocationRow[]
 	budgets: BudgetRow[]
@@ -61,6 +63,7 @@ function emptyTables(): WorkspaceTables {
 		statements: [],
 		duplicate_dismissals: [],
 		categories: [],
+		locations: [],
 		records: [],
 		allocations: [],
 		budgets: [],
@@ -71,6 +74,21 @@ function emptyTables(): WorkspaceTables {
 		analytics_months: [],
 		statement_rules: [],
 	}
+}
+
+/**
+ * A one-name place inside the default Singapore country and city, as saving a Record would store
+ * it: the place's id, adding the place (and the defaults) to `tables` the first time.
+ */
+function placeAt(tables: Pick<WorkspaceTables, "locations">, name: string): string {
+	const add = (row: LocationRow) => {
+		if (!tables.locations.some(other => other.id === row.id)) tables.locations.push(row)
+		return row.id
+	}
+	const country = add({ id: "t1-l-sg", name: "Singapore", type: "country", parent_id: null })
+	const city = add({ id: "t1-l-sg-city", name: "Singapore", type: "city", parent_id: country })
+	const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-")
+	return add({ id: `t1-l-${slug}`, name, type: "place", parent_id: city })
 }
 
 const DEFAULT_SETTINGS: WorkspaceSettings = {
@@ -222,8 +240,8 @@ function buildPopulated(): WorkspaceDataset {
 			id: "t1-r-salary",
 			title: "Monthly Salary",
 			people: [],
-			location: null,
-			to_location: null,
+			location_id: null,
+			to_location_id: null,
 			description: "Payroll credit",
 			datetime: "2026-10-01 09:00",
 			amount: 5200,
@@ -236,8 +254,8 @@ function buildPopulated(): WorkspaceDataset {
 			id: "t1-r-rent-prior",
 			title: "Monthly Rent",
 			people: [],
-			location: null,
-			to_location: null,
+			location_id: null,
+			to_location_id: null,
 			description: "Housing payment",
 			datetime: "2026-09-01 09:05",
 			amount: -1400,
@@ -250,8 +268,8 @@ function buildPopulated(): WorkspaceDataset {
 			id: "t1-r-groceries",
 			title: "FairPrice Run",
 			people: [],
-			location: "Bedok",
-			to_location: null,
+			location_id: placeAt(tables, "Bedok"),
+			to_location_id: null,
 			description: null,
 			datetime: "2026-10-05 18:24",
 			amount: -84.2,
@@ -264,8 +282,8 @@ function buildPopulated(): WorkspaceDataset {
 			id: "t1-r-transfer",
 			title: "Transfer to Vault",
 			people: [],
-			location: null,
-			to_location: null,
+			location_id: null,
+			to_location_id: null,
 			description: "Between own accounts",
 			datetime: "2026-10-07 12:00",
 			amount: -250,
@@ -278,8 +296,8 @@ function buildPopulated(): WorkspaceDataset {
 			id: "t1-r-saving",
 			title: "StashAway Deposit",
 			people: [],
-			location: null,
-			to_location: null,
+			location_id: null,
+			to_location_id: null,
 			description: "Auto-invest",
 			datetime: "2026-10-05 08:00",
 			amount: -500,
@@ -292,8 +310,8 @@ function buildPopulated(): WorkspaceDataset {
 			id: "t1-r-partial",
 			title: "Hawker Dinner",
 			people: ["Jia Le"],
-			location: "Maxwell Food Centre",
-			to_location: null,
+			location_id: placeAt(tables, "Maxwell Food Centre"),
+			to_location_id: null,
 			description: null,
 			datetime: "2026-10-09 19:40",
 			amount: -60,
@@ -306,8 +324,8 @@ function buildPopulated(): WorkspaceDataset {
 			id: "t1-r-pending",
 			title: "Pasar Malam",
 			people: ["Jia Le"],
-			location: "Bedok",
-			to_location: null,
+			location_id: placeAt(tables, "Bedok"),
+			to_location_id: null,
 			description: null,
 			datetime: "2026-10-11 20:15",
 			amount: -14.5,
@@ -320,8 +338,8 @@ function buildPopulated(): WorkspaceDataset {
 			id: "t1-r-zero",
 			title: "Rounding Adjustment",
 			people: [],
-			location: null,
-			to_location: null,
+			location_id: null,
+			to_location_id: null,
 			description: null,
 			datetime: "2026-10-06 10:00",
 			amount: 0,
@@ -334,8 +352,8 @@ function buildPopulated(): WorkspaceDataset {
 			id: "t1-r-nulls",
 			title: "Kopi Run",
 			people: [],
-			location: null,
-			to_location: null,
+			location_id: null,
+			to_location_id: null,
 			description: null,
 			datetime: "2026-10-08 08:30",
 			amount: -12.5,
@@ -348,8 +366,8 @@ function buildPopulated(): WorkspaceDataset {
 			id: "t1-r-unicode",
 			title: "Kōpi ☕ 早餐 Gathering 🇸🇬 — مرحبا — naïve façade über alles · 寿司 · crème brûlée · pad thai phở bánh mì tacos 0123456789 ab",
 			people: ["Rong Xin"],
-			location: "Tampines Mall",
-			to_location: null,
+			location_id: placeAt(tables, "Tampines Mall"),
+			to_location_id: null,
 			description: "Long label stress case",
 			datetime: "2026-10-10 13:20",
 			amount: -33.33,
@@ -362,8 +380,8 @@ function buildPopulated(): WorkspaceDataset {
 			id: "t1-r-split",
 			title: "Uniqlo Basics",
 			people: [],
-			location: "Orchard",
-			to_location: null,
+			location_id: placeAt(tables, "Orchard"),
+			to_location_id: null,
 			description: null,
 			datetime: "2026-10-12 15:05",
 			amount: -100,
@@ -376,8 +394,8 @@ function buildPopulated(): WorkspaceDataset {
 			id: "t1-r-refund",
 			title: "Returned Kettle",
 			people: [],
-			location: null,
-			to_location: null,
+			location_id: null,
+			to_location_id: null,
 			description: "Refund to card",
 			datetime: "2026-10-04 11:10",
 			amount: 20,
@@ -390,8 +408,8 @@ function buildPopulated(): WorkspaceDataset {
 			id: "t1-r-excluded",
 			title: "August Top-up",
 			people: [],
-			location: null,
-			to_location: null,
+			location_id: null,
+			to_location_id: null,
 			description: null,
 			datetime: "2026-08-15 09:33",
 			amount: -45,
@@ -404,8 +422,8 @@ function buildPopulated(): WorkspaceDataset {
 			id: "t1-r-auto-neg",
 			title: "MRT Fare",
 			people: [],
-			location: null,
-			to_location: null,
+			location_id: null,
+			to_location_id: null,
 			description: null,
 			datetime: "2026-10-03 08:12",
 			amount: -2.1,
@@ -418,8 +436,8 @@ function buildPopulated(): WorkspaceDataset {
 			id: "t1-r-auto-pos",
 			title: "Cashback",
 			people: [],
-			location: null,
-			to_location: null,
+			location_id: null,
+			to_location_id: null,
 			description: null,
 			datetime: "2026-10-03 08:13",
 			amount: 3.5,
@@ -829,8 +847,8 @@ function buildDense(): WorkspaceDataset {
 					? `Dense stress record ${"üñíçødé-☕-早餐-".repeat(14)} end`
 					: `Dense Record ${i}`,
 			people: i % 4 === 0 ? [] : [`Person ${i}`],
-			location: i % 5 === 0 ? null : `Place ${i}`,
-			to_location: null,
+			location_id: i % 5 === 0 ? null : placeAt(tables, `Place ${i}`),
+			to_location_id: null,
 			description: i % 6 === 0 ? null : `Detail ${i}`,
 			datetime: `${day} 12:00`,
 			amount,
@@ -1088,7 +1106,10 @@ export function statementRules(): StatementRule[] {
  * to learn from when "STARBUCKS 4455" is allocated: both went to "Coffee with team" with Alex
  * at Raffles Place.
  */
-export function learnedCoffee(): Pick<WorkspaceTables, "statements" | "records" | "allocations"> {
+export function learnedCoffee(): Pick<
+	WorkspaceTables,
+	"statements" | "locations" | "records" | "allocations"
+> {
 	const { tables } = buildPopulated()
 	for (const day of ["01", "02"]) {
 		tables.statements.push({
@@ -1104,8 +1125,8 @@ export function learnedCoffee(): Pick<WorkspaceTables, "statements" | "records" 
 			id: `t1-r-coffee-${day}`,
 			title: "Coffee with team",
 			people: ["Alex"],
-			location: "Raffles Place",
-			to_location: null,
+			location_id: placeAt(tables, "Raffles Place"),
+			to_location_id: null,
 			description: null,
 			datetime: `2026-09-${day} 12:00`,
 			amount: -7.2,
@@ -1122,6 +1143,7 @@ export function learnedCoffee(): Pick<WorkspaceTables, "statements" | "records" 
 	}
 	return {
 		statements: tables.statements,
+		locations: tables.locations,
 		records: tables.records,
 		allocations: tables.allocations,
 	}

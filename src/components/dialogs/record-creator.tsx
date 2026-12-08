@@ -487,16 +487,19 @@ export default function RecordCreatorDialog({
 										<LocationField
 											id="location"
 											label="Location"
-											placeholder="e.g. Place, Mall, City"
+											placeholder="e.g. Shop, Area, City"
 											value={{
 												location: current.location,
 												to_location: current.to_location,
 												split_location: current.split_location,
 											}}
+											places={completions.locations}
 											suggestions={[
 												...new Set([
 													...(learned?.ranked.location ?? []),
-													...completions.locations,
+													...completions.locations.map(
+														option => option.text,
+													),
 												]),
 											]}
 											autopopulated={autofillNote("location")}

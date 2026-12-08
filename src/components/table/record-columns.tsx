@@ -6,7 +6,7 @@ import MonthlyBudgetBadge from "@/components/monthly-budget-badge"
 import { Badge } from "@/components/ui/badge"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { canUseMonthlyBudget, treatmentLabel } from "@/lib/analytics"
-import { hasLocationDetail, locationLabel } from "@/lib/locations"
+import { locationLabel, partsText, shortParts } from "@/lib/locations"
 import { classForCurrency, cn, formatCurrency, parseDatetime } from "@/lib/utils"
 import { pendingBadges } from "@/logic/pending"
 import { pathRecord } from "@/routes"
@@ -80,9 +80,15 @@ export function RecordDetails({
 	status?: React.ReactNode
 	className?: string
 }) {
+	// The row shows each end's Place and Area; hovering reads the whole Location.
+	const full = locationLabel(record.location, record.to_location)
 	const fullPlace =
-		hasLocationDetail(record.location) || hasLocationDetail(record.to_location)
-			? (locationLabel(record.location, record.to_location) ?? undefined)
+		full !==
+		locationLabel(
+			partsText(shortParts(record.location_parts)),
+			partsText(shortParts(record.to_location_parts)),
+		)
+			? (full ?? undefined)
 			: undefined
 	return (
 		<p className={cn("flex min-w-0 items-center gap-1 text-muted-foreground", className)}>

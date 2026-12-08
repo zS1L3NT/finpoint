@@ -13,6 +13,10 @@ _Avoid_: Transaction, bank row, feed row
 A user-managed financial entry that represents the meaningful expense, income, transfer, or adjustment behind account activity. A record may be linked to one or more statements.
 _Avoid_: Transaction, entry, ledger item
 
+**Location**:
+Where a Record happened: a Place (a shop), inside an Area (a branch or mall), inside a City, inside a Country. A Record names its innermost Location, or a from and a to Location for a trip. Each Location belongs to one parent, so the same shop at two branches is two Locations. A Location is typed as one comma field, inner to outer ("McDonald's, East Coast Park"), and the default country and city from Settings are left out everywhere they would appear.
+_Avoid_: Place (for the whole value), address, venue
+
 **Allocation**:
 The assignment of part or all of a Statement amount to a Record. Use allocate/allocation for this connection; attach/detach describes Budget membership. “Match” describes an amount comparison, not an allocation.
 _Avoid_: Link, match, reconciliation

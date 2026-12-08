@@ -129,6 +129,14 @@ const editors = [
 		field: "Name",
 		value: "Starbucks coffee",
 	},
+	{
+		name: "Location editor",
+		route: "/settings",
+		trigger: "Edit Bedok",
+		title: "Edit Bedok",
+		field: "Name",
+		value: "Bedok",
+	},
 ]
 
 type Editor = (typeof editors)[number]

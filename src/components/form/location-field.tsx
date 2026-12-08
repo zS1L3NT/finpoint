@@ -12,12 +12,17 @@ import { Field, FieldLabel } from "@/components/ui/field"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
 	expandKnownLocations,
+	LOCATION_TYPE_ICONS,
+	type LocationPart,
 	locationInputSuggestions,
-	splitLocationDisplay,
+	locationParts,
 } from "@/lib/locations"
 import { cn } from "@/lib/utils"
 
 export type LocationInput = { location: string; to_location: string; split_location: boolean }
+
+/** A known Location as typed, with its parts so a suggestion can show its type. */
+export type LocationOption = { text: string; parts: LocationPart[] }
 
 /** One place, or where the Record went from and to; both modes stay named on screen. */
 export default function LocationField({
@@ -25,6 +30,7 @@ export default function LocationField({
 	label,
 	value,
 	placeholder,
+	places,
 	suggestions,
 	autopopulated,
 	errors,
@@ -34,12 +40,17 @@ export default function LocationField({
 	label?: string
 	value: LocationInput
 	placeholder?: string
+	places: LocationOption[]
+	/** Location text in the order to offer it. */
 	suggestions: string[]
 	autopopulated?: string
 	errors: { location: FieldErrorItem[]; to_location: FieldErrorItem[] }
 	onChange: (value: LocationInput) => void
 }) {
 	const known = expandKnownLocations(suggestions)
+	const types = new Map(
+		places.map(place => [place.text.toLowerCase(), place.parts[0]?.type ?? "place"]),
+	)
 	// Switching keeps both typed values, so a flip back and forth loses nothing.
 	const mode = (
 		<ToggleGroup
@@ -95,6 +106,7 @@ export default function LocationField({
 						autopopulated={autopopulated}
 						value={value.location}
 						known={known}
+						types={types}
 						errors={errors.location}
 						onChange={location => onChange({ ...value, location })}
 					/>
@@ -107,6 +119,7 @@ export default function LocationField({
 						ariaLabel="To location"
 						value={value.to_location}
 						known={known}
+						types={types}
 						errors={errors.to_location}
 						onChange={to_location => onChange({ ...value, to_location })}
 					/>
@@ -118,6 +131,7 @@ export default function LocationField({
 					autopopulated={autopopulated}
 					value={value.location}
 					known={known}
+					types={types}
 					errors={errors.location}
 					onChange={location => onChange({ ...value, location })}
 				/>
@@ -133,6 +147,7 @@ function PlaceInput({
 	autopopulated,
 	value,
 	known,
+	types,
 	errors,
 	onChange,
 }: {
@@ -142,6 +157,7 @@ function PlaceInput({
 	autopopulated?: string
 	value: string
 	known: string[]
+	types: Map<string, keyof typeof LOCATION_TYPE_ICONS>
 	errors: FieldErrorItem[]
 	onChange: (value: string) => void
 }) {
@@ -208,25 +224,37 @@ function PlaceInput({
 					<ComboboxList>
 						{(suggestion: string) => {
 							const isCreate = activeIsNew && suggestion === activeQuery
-							const { short, detail } = splitLocationDisplay(suggestion)
+							const [name, ...outer] = locationParts(suggestion)
 							return (
 								<ComboboxItem
 									key={suggestion}
 									value={suggestion}
 									className={cn(!isCreate && "pr-7")}
 								>
+									<UiIcon
+										icon={
+											isCreate
+												? "lucide:plus"
+												: LOCATION_TYPE_ICONS[
+														types.get(suggestion.toLowerCase()) ??
+															"place"
+													]
+										}
+										aria-hidden
+										className="text-muted-foreground"
+									/>
 									<span className="min-w-0 truncate">
 										{isCreate ? (
 											`Use “${suggestion}”`
-										) : detail ? (
-											<>
-												<span>{short}</span>
-												<span className="text-muted-foreground">
-													, {detail}
-												</span>
-											</>
 										) : (
-											suggestion
+											<>
+												{name}
+												{outer.length ? (
+													<span className="text-muted-foreground">
+														, {outer.join(", ")}
+													</span>
+												) : null}
+											</>
 										)}
 									</span>
 								</ComboboxItem>

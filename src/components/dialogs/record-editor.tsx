@@ -79,7 +79,6 @@ export default function RecordEditorDialog({
 	categories,
 	isOpen,
 	setIsOpen: onOpenChange,
-	onNavigate,
 	trigger,
 	container,
 	initialMode = "view",
@@ -90,8 +89,6 @@ export default function RecordEditorDialog({
 	categories: CategoryWithChildren[]
 	isOpen: boolean
 	setIsOpen: (isOpen: boolean) => void
-	/** Called when a link inside the preview navigates away; defaults to closing the dialog. */
-	onNavigate?: () => void
 	trigger?: React.ReactElement
 	/** Where the dialog mounts: the sheet it was opened from, when there is one. */
 	container?: HTMLElement | null
@@ -146,7 +143,6 @@ export default function RecordEditorDialog({
 							editButton={editButton}
 							focusEdit={hasEdited}
 							onEdit={edit}
-							onNavigate={onNavigate ?? (() => setIsOpen(false))}
 							onOpenStatement={setOpenStatement}
 							previewAction={previewAction}
 						/>
@@ -467,9 +463,10 @@ function RecordEditForm({
 								<LocationField
 									id="location"
 									label="Location"
-									placeholder="e.g. Place, Mall, City"
+									placeholder="e.g. Shop, Area, City"
 									value={place}
-									suggestions={completions.locations}
+									places={completions.locations}
+									suggestions={completions.locations.map(option => option.text)}
 									errors={{
 										location: getApiFieldErrors("location"),
 										to_location: getApiFieldErrors("to_location"),
@@ -821,7 +818,6 @@ function RecordPreview({
 	editButton,
 	focusEdit,
 	onEdit,
-	onNavigate,
 	onOpenStatement,
 	previewAction,
 }: {
@@ -831,7 +827,6 @@ function RecordPreview({
 	/** Back from the form: Edit takes focus again, where the Save or Cancel press left off. */
 	focusEdit: boolean
 	onEdit: () => void
-	onNavigate?: () => void
 	onOpenStatement?: (statement: RecordStatement) => void
 	previewAction?: React.ReactNode
 }) {
@@ -909,9 +904,8 @@ function RecordPreview({
 							<PreviewItem icon="lucide:map-pin" label="Location">
 								{record.location || record.to_location ? (
 									<PreviewRoute
-										from={record.location}
-										to={record.to_location}
-										onNavigate={onNavigate}
+										from={record.location_parts}
+										to={record.to_location_parts}
 									/>
 								) : null}
 							</PreviewItem>

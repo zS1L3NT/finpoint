@@ -1,3 +1,5 @@
+import type { LocationPart } from "@/lib/locations"
+
 export type Appearance = "light" | "dark" | "system"
 
 export type Paginated<T> = {
@@ -59,9 +61,15 @@ export type Record = {
 	title: string
 	subtitle: string | null
 	people: string[]
+	location_id: string | null
+	/** Set only when the Record went from `location_id` to somewhere else. */
+	to_location_id: string | null
+	/** The Location as typed, inner to outer without the hidden defaults. */
 	location: string | null
-	/** Set only when the Record went from `location` to somewhere else. */
 	to_location: string | null
+	/** The same parts with their types, for showing each one. */
+	location_parts: LocationPart[]
+	to_location_parts: LocationPart[]
 	description: string | null
 	amount: number
 	allocated_amount: number

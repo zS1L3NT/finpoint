@@ -17,6 +17,8 @@ const defaults = {
 	default_filter_start_date: null,
 	default_filter_end_date_today: false,
 	default_page_size: 25,
+	default_location_country: "Singapore",
+	default_location_city: "Singapore",
 }
 
 test("the default rows per page is 25 and a saved custom number persists", async () => {

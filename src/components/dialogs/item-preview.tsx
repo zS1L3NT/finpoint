@@ -1,13 +1,10 @@
-import Link from "next/link"
-import { useState } from "react"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { bankMeta } from "@/lib/banks"
-import { locationLevels, splitLocationDisplay } from "@/lib/locations"
+import { type LocationPart, partsText, shortParts } from "@/lib/locations"
 import { themeColor } from "@/lib/palette"
 import { classForCurrency, cn, formatCurrency, pluralize, round2 } from "@/lib/utils"
-import { pathRecords } from "@/routes"
 
 // The parts a Record and a Statement modal share, so both read as one design in either mode.
 
@@ -253,23 +250,14 @@ export function PreviewItem({
 /**
  * Where the item happened, as the Location fact's value: nothing when empty (the fact shows a
  * dash), one place, or for a move a start ring and an end pin joined by a dotted line that runs
- * the full height of the first place, however it wraps. Multi-part inner-to-outer places show
- * their first two parts and expand on demand to reveal the full hierarchy as Records links.
+ * the full height of the first place, however it wraps. Each place reads as its Place and Area,
+ * with its City and Country muted on a line below.
  */
-export function PreviewRoute({
-	from,
-	to,
-	onNavigate,
-}: {
-	from: string | null
-	to: string | null
-	onNavigate?: () => void
-}) {
-	const stops = to ? [from, to] : from ? [from] : []
+export function PreviewRoute({ from, to }: { from: LocationPart[]; to: LocationPart[] }) {
+	const stops = to.length ? [from, to] : from.length ? [from] : []
 	if (!stops.length) return null
 	// One place is plain text: the label's pin already says it is a place.
-	if (stops.length === 1)
-		return <PreviewStop key={stops[0] ?? ""} stop={stops[0] ?? null} onNavigate={onNavigate} />
+	if (stops.length === 1) return <PreviewStop parts={stops[0] ?? []} />
 	return (
 		<span className="grid min-w-0 gap-y-2.5">
 			{stops.map((stop, index) => {
@@ -301,11 +289,7 @@ export function PreviewRoute({
 						)}
 						<span className="sr-only">{last ? "To " : "From "}</span>
 						<span className="min-w-0 break-words">
-							{stop ? (
-								<PreviewStop key={stop} stop={stop} onNavigate={onNavigate} />
-							) : (
-								EMPTY
-							)}
+							{stop.length ? <PreviewStop parts={stop} /> : EMPTY}
 						</span>
 					</span>
 				)
@@ -314,65 +298,15 @@ export function PreviewRoute({
 	)
 }
 
-function PreviewStop({ stop, onNavigate }: { stop: string | null; onNavigate?: () => void }) {
-	const [expanded, setExpanded] = useState(false)
-	const { short, full } = splitLocationDisplay(stop)
-	const levels = locationLevels(stop)
-	if (!levels.length) return EMPTY
-
-	const renderLevels = (items: typeof levels) =>
-		items.map((level, index) => (
-			<span key={level.place}>
-				{index > 0 ? ", " : null}
-				<Link
-					href={pathRecords({ location: level.place })}
-					title={`Show Records at ${level.place}`}
-					className="rounded-sm underline decoration-dotted decoration-muted-foreground/45 underline-offset-3 transition-colors duration-150 ease-out hover:text-foreground hover:decoration-solid hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-					onClick={event => {
-						if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-						onNavigate?.()
-					}}
-				>
-					{level.label}
-				</Link>
-			</span>
-		))
-
-	const primary = levels.slice(0, 2)
-	const outer = levels.slice(2)
-	if (!outer.length) return <span className="min-w-0 break-words">{renderLevels(primary)}</span>
-
+function PreviewStop({ parts }: { parts: LocationPart[] }) {
+	const near = shortParts(parts)
+	const outer = parts.slice(near.length)
 	return (
-		<span className="grid min-w-0 gap-0.5">
-			<span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-				<span className="min-w-0 break-words" title={full}>
-					{renderLevels(primary)}
-				</span>
-				<button
-					type="button"
-					aria-expanded={expanded}
-					aria-label={
-						expanded
-							? `Hide full location for ${short}`
-							: `Show full location for ${short}`
-					}
-					title={expanded ? "Hide full location" : full}
-					className="inline-grid h-5 w-5.5 cursor-pointer place-items-center rounded-full bg-muted text-muted-foreground transition-colors duration-150 ease-out hover:bg-muted/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 max-sm:h-7 max-sm:w-7"
-					onClick={() => setExpanded(value => !value)}
-				>
-					<IconifyIcon
-						icon="lucide:chevron-down"
-						aria-hidden="true"
-						className={cn(
-							"size-3 transition-transform duration-150 ease-out motion-reduce:transition-none",
-							expanded && "rotate-180",
-						)}
-					/>
-				</button>
-			</span>
-			{expanded ? (
+		<span className="grid min-w-0">
+			<span className="min-w-0 break-words">{partsText(near)}</span>
+			{outer.length ? (
 				<span className="min-w-0 text-xs break-words text-muted-foreground">
-					{renderLevels(outer)}
+					{partsText(outer)}
 				</span>
 			) : null}
 		</span>
