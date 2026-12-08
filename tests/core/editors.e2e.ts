@@ -869,7 +869,7 @@ test("Locations: list rows keep Place and Area, the preview reads plainly, and t
 	).toHaveCount(0)
 
 	// The creator asks for the shop first and continues it into known outer Locations.
-	const creator = await openEditor(page, "/records", "Create Pending Record", "Create New Record")
+	const creator = await openEditor(page, "/records", "Create Record", "Create New Record")
 	const locationInput = creator.getByLabel("Location", { exact: true })
 	await expect(locationInput).toHaveAttribute("placeholder", "e.g. Shop, Area, City")
 	await locationInput.fill("Din Tai Fung, Paradigm M")
