@@ -462,9 +462,9 @@
     "semantic_hash": ""
   },
   "src/components/table/record-columns.tsx": {
-    "mtime": 1796701942.7738962,
-    "seen": 1796701946.6953442,
-    "ast_hash": "094f47a5c235f1316ac81bc5211a09c4",
+    "mtime": 1796704423.6937234,
+    "seen": 1796704437.1471722,
+    "ast_hash": "3967cc4615b4e2f829b5bf3ab80b2ad4",
     "semantic_hash": ""
   },
   "src/components/table/row-groups.tsx": {
@@ -1818,8 +1818,8 @@
     "semantic_hash": ""
   },
   "src/components/dialogs/item-preview.tsx": {
-    "mtime": 1796703865.2921734,
-    "seen": 1796703873.627521,
+    "mtime": 1796704414.6458192,
+    "seen": 1796704437.1471412,
     "ast_hash": "7251ed3ace65b19945bd26528cc75b27",
     "semantic_hash": ""
   },
