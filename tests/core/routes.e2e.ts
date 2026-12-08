@@ -1103,12 +1103,7 @@ test("narrow desktop: pages stack by available width and popups keep side margin
 	})
 	await test.step("Record creator: keeps at least 8px of side margin at 800px wide", async () => {
 		await page.setViewportSize({ width: 800, height: 800 })
-		const dialog = await openEditor(
-			page,
-			"/records",
-			"Create Pending Record",
-			"Create New Record",
-		)
+		const dialog = await openEditor(page, "/records", "Create Record", "Create New Record")
 		const box = await dialog.boundingBox()
 		if (!box) throw new Error("Expected the Record creator to have layout")
 		expect(box.x).toBeGreaterThanOrEqual(8)

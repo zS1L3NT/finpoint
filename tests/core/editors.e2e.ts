@@ -96,7 +96,7 @@ const editors = [
 	{
 		name: "Record creator",
 		route: "/records",
-		trigger: "Create Pending Record",
+		trigger: "Create Record",
 		title: "Create New Record",
 		field: "Title",
 		value: "",
@@ -753,12 +753,7 @@ test("Record creator: validates required fields, applies Category defaults and p
 		await test.step(`Record creator: validates required fields, applies Category defaults, and persists amount ${amount} and long text`, async () => {
 			void workspace
 			const text = `${longText}(${amount})`
-			const dialog = await openEditor(
-				page,
-				"/records",
-				"Create Pending Record",
-				"Create New Record",
-			)
+			const dialog = await openEditor(page, "/records", "Create Record", "Create New Record")
 			await expect(dialog.getByLabel("Treatment", { exact: true })).toContainText("Automatic")
 			await dialog.getByRole("button", { name: "Create Record", exact: true }).click()
 			await expect(dialog.getByLabel("Title", { exact: true })).toHaveAttribute(
@@ -826,12 +821,7 @@ test("Record creator: validates required fields, applies Category defaults and p
 	}
 	await test.step("Record creator: clearing the selected date shows date validation and archived Monthly Budgets stay unavailable", async () => {
 		void workspace
-		const dialog = await openEditor(
-			page,
-			"/records",
-			"Create Pending Record",
-			"Create New Record",
-		)
+		const dialog = await openEditor(page, "/records", "Create Record", "Create New Record")
 		await dialog.getByLabel("Title", { exact: true }).fill("Date validation")
 		await chooseCategory(page, dialog)
 		await dialog.getByLabel("Monthly budget", { exact: true }).click()
@@ -1118,12 +1108,7 @@ test.describe("empty workspace", () => {
 		page,
 	}) => {
 		await seedWorkspace(page, "empty")
-		const dialog = await openEditor(
-			page,
-			"/records",
-			"Create Pending Record",
-			"Create New Record",
-		)
+		const dialog = await openEditor(page, "/records", "Create Record", "Create New Record")
 		await dialog.getByLabel("Category", { exact: true }).click()
 		await expect(page.getByText("No categories found.", { exact: true })).toBeVisible()
 		await page.keyboard.press("Escape")
@@ -1442,7 +1427,7 @@ test("Category popup: bringing an option into view preserves the modal page posi
 	workspace,
 }) => {
 	void workspace
-	const dialog = await openEditor(page, "/records", "Create Pending Record", "Create New Record")
+	const dialog = await openEditor(page, "/records", "Create Record", "Create New Record")
 	await dialog.getByLabel("Category", { exact: true }).fill("Groceries")
 	const option = page.getByRole("option", { name: "Groceries", exact: true })
 	await expect(option).toBeVisible()
@@ -1842,12 +1827,7 @@ test.describe("dialog lifecycle", () => {
 
 	test("Record creator: a double submit creates one Record", async ({ page, workspace }) => {
 		void workspace
-		const dialog = await openEditor(
-			page,
-			"/records",
-			"Create Pending Record",
-			"Create New Record",
-		)
+		const dialog = await openEditor(page, "/records", "Create Record", "Create New Record")
 		await dialog.getByLabel("Title", { exact: true }).fill("Double submit record")
 		await dialog.getByLabel("Amount", { exact: true }).fill("-5")
 		await dialog.locator("#datetime-time").fill("12:00")
@@ -1997,12 +1977,7 @@ test.describe("dialog lifecycle", () => {
 		workspace,
 	}) => {
 		void workspace
-		const dialog = await openEditor(
-			page,
-			"/records",
-			"Create Pending Record",
-			"Create New Record",
-		)
+		const dialog = await openEditor(page, "/records", "Create Record", "Create New Record")
 		await dialog.getByLabel("Title", { exact: true }).fill("Closing submit record")
 		await dialog.getByLabel("Amount", { exact: true }).fill("-5")
 		await dialog.locator("#datetime-time").fill("12:00")
@@ -2301,7 +2276,7 @@ test("Record creator: a failed save shows the correction line in the footer", as
 	workspace,
 }) => {
 	void workspace
-	const dialog = await openEditor(page, "/records", "Create Pending Record", "Create New Record")
+	const dialog = await openEditor(page, "/records", "Create Record", "Create New Record")
 	await dialog.getByRole("button", { name: "Create Record", exact: true }).click()
 	await expect(dialog.getByText("Correct the highlighted fields, then save again.")).toBeVisible()
 })

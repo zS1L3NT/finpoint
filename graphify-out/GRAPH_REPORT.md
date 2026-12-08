@@ -1,7 +1,7 @@
-# Graph Report - t3-04b2d34d-85fe022446101d79  (2026-12-08)
+# Graph Report - t3-0915d27d-6c0db2f95bada530  (2026-12-08)
 
 ## Corpus Check
-- 291 files · ~273,504 words
+- 291 files · ~273,484 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 9 file(s) not represented in the graph (top: (none) 5, .example 1, .lock 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `5df480de`
+- Built from commit: `d6e68d87`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
