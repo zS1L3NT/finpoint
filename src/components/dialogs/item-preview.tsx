@@ -337,7 +337,7 @@ export function AllocationList<TItem extends { id: string }>({
 					<>
 						{row.media ? <span className="shrink-0">{row.media}</span> : null}
 						<span className="grid min-w-0 flex-1 gap-0.5">
-							<span className="flex min-w-0 items-start gap-1.5">
+							<span className="flex min-w-0 flex-wrap items-start gap-x-1.5 gap-y-1">
 								<span className="min-w-0 text-sm leading-5 font-medium break-words">
 									{row.title}
 								</span>
