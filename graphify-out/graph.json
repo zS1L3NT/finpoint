@@ -3066,7 +3066,7 @@
       "file_type": "code",
       "norm_label": "recordcreatordialog()",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L61"
+      "source_location": "L62"
     },
     {
       "id": "src_components_dialogs_record_editor_recordeditordialog",
@@ -11094,7 +11094,7 @@
       "file_type": "code",
       "norm_label": "recorddialogheader()",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L776"
+      "source_location": "L786"
     },
     {
       "id": "src_components_dialogs_record_editor_recordpreview",
@@ -11106,7 +11106,7 @@
       "file_type": "code",
       "norm_label": "recordpreview()",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L804"
+      "source_location": "L814"
     },
     {
       "id": "src_components_dialogs_statement_statementallocations",
@@ -35719,7 +35719,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/item-preview.tsx",
-      "source_location": "L418",
+      "source_location": "L421",
       "weight": 1.0
     },
     {
@@ -35731,7 +35731,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/item-preview.tsx",
-      "source_location": "L433",
+      "source_location": "L439",
       "weight": 1.0
     },
     {
@@ -36451,7 +36451,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L107",
+      "source_location": "L108",
       "weight": 1.0
     },
     {
@@ -36463,7 +36463,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L118",
+      "source_location": "L119",
       "weight": 1.0
     },
     {
@@ -36475,7 +36475,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L124",
+      "source_location": "L125",
       "weight": 1.0
     },
     {
@@ -36487,7 +36487,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L140",
+      "source_location": "L141",
       "weight": 1.0
     },
     {
@@ -36499,7 +36499,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L141",
+      "source_location": "L142",
       "weight": 1.0
     },
     {
@@ -36511,7 +36511,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L143",
+      "source_location": "L144",
       "weight": 1.0
     },
     {
@@ -36523,7 +36523,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L171",
+      "source_location": "L172",
       "weight": 1.0
     },
     {
@@ -36535,7 +36535,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L199",
+      "source_location": "L200",
       "weight": 1.0
     },
     {
@@ -36547,7 +36547,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L207",
+      "source_location": "L208",
       "weight": 1.0
     },
     {
@@ -36559,7 +36559,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L212",
+      "source_location": "L213",
       "weight": 1.0
     },
     {
@@ -36571,7 +36571,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L254",
+      "source_location": "L255",
       "weight": 1.0
     },
     {
@@ -36583,7 +36583,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L317",
+      "source_location": "L318",
       "weight": 1.0
     },
     {
@@ -36595,7 +36595,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L333",
+      "source_location": "L334",
       "weight": 1.0
     },
     {
@@ -36607,7 +36607,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L359",
+      "source_location": "L360",
       "weight": 1.0
     },
     {
@@ -36619,7 +36619,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L370",
+      "source_location": "L371",
       "weight": 1.0
     },
     {
@@ -36631,7 +36631,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L388",
+      "source_location": "L389",
       "weight": 1.0
     },
     {
@@ -36643,7 +36643,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L403",
+      "source_location": "L404",
       "weight": 1.0
     },
     {
@@ -36655,7 +36655,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L405",
+      "source_location": "L406",
       "weight": 1.0
     },
     {
@@ -36667,7 +36667,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L406",
+      "source_location": "L407",
       "weight": 1.0
     },
     {
@@ -36679,7 +36679,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L407",
+      "source_location": "L408",
       "weight": 1.0
     },
     {
@@ -36691,7 +36691,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L408",
+      "source_location": "L409",
       "weight": 1.0
     },
     {
@@ -36703,7 +36703,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L415",
+      "source_location": "L416",
       "weight": 1.0
     },
     {
@@ -36715,7 +36715,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L418",
+      "source_location": "L419",
       "weight": 1.0
     },
     {
@@ -36727,7 +36727,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L432",
+      "source_location": "L433",
       "weight": 1.0
     },
     {
@@ -36739,7 +36739,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L437",
+      "source_location": "L438",
       "weight": 1.0
     },
     {
@@ -36751,7 +36751,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L464",
+      "source_location": "L465",
       "weight": 1.0
     },
     {
@@ -36763,7 +36763,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L486",
+      "source_location": "L487",
       "weight": 1.0
     },
     {
@@ -36775,7 +36775,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L522",
+      "source_location": "L523",
       "weight": 1.0
     },
     {
@@ -36787,7 +36787,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L543",
+      "source_location": "L544",
       "weight": 1.0
     },
     {
@@ -36799,7 +36799,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L571",
+      "source_location": "L572",
       "weight": 1.0
     },
     {
@@ -36811,7 +36811,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L587",
+      "source_location": "L588",
       "weight": 1.0
     },
     {
@@ -36823,7 +36823,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L620",
+      "source_location": "L621",
       "weight": 1.0
     },
     {
@@ -36835,7 +36835,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L638",
+      "source_location": "L639",
       "weight": 1.0
     },
     {
@@ -36847,7 +36847,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L683",
+      "source_location": "L684",
       "weight": 1.0
     },
     {
@@ -36859,7 +36859,19 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L717",
+      "source_location": "L718",
+      "weight": 1.0
+    },
+    {
+      "source": "src_components_dialogs_record_creator_recordcreatordialog",
+      "target": "src_components_ui_badge_badge",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/components/dialogs/record-creator.tsx",
+      "source_location": "L725",
       "weight": 1.0
     },
     {
@@ -36871,7 +36883,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L723",
+      "source_location": "L734",
       "weight": 1.0
     },
     {
@@ -36883,7 +36895,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L735",
+      "source_location": "L746",
       "weight": 1.0
     },
     {
@@ -36895,7 +36907,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L749",
+      "source_location": "L760",
       "weight": 1.0
     },
     {
@@ -36907,7 +36919,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L77",
+      "source_location": "L78",
       "weight": 1.0
     },
     {
@@ -36919,7 +36931,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L784",
+      "source_location": "L795",
       "weight": 1.0
     },
     {
@@ -36931,7 +36943,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L785",
+      "source_location": "L796",
       "weight": 1.0
     },
     {
@@ -36943,7 +36955,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L786",
+      "source_location": "L797",
       "weight": 1.0
     },
     {
@@ -36955,7 +36967,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L789",
+      "source_location": "L800",
       "weight": 1.0
     },
     {
@@ -36967,7 +36979,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L792",
+      "source_location": "L803",
       "weight": 1.0
     },
     {
@@ -36979,7 +36991,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L813",
+      "source_location": "L824",
       "weight": 1.0
     },
     {
@@ -36991,7 +37003,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L844",
+      "source_location": "L855",
       "weight": 1.0
     },
     {
@@ -37003,7 +37015,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L861",
+      "source_location": "L872",
       "weight": 1.0
     },
     {
@@ -37015,7 +37027,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L870",
+      "source_location": "L881",
       "weight": 1.0
     },
     {
@@ -37027,7 +37039,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L872",
+      "source_location": "L883",
       "weight": 1.0
     },
     {
@@ -37039,7 +37051,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L90",
+      "source_location": "L91",
       "weight": 1.0
     },
     {
@@ -37051,7 +37063,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L97",
+      "source_location": "L98",
       "weight": 1.0
     },
     {
@@ -37063,7 +37075,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L788",
+      "source_location": "L798",
       "weight": 1.0
     },
     {
@@ -37075,7 +37087,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L789",
+      "source_location": "L799",
       "weight": 1.0
     },
     {
@@ -37087,7 +37099,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L792",
+      "source_location": "L802",
       "weight": 1.0
     },
     {
@@ -37099,7 +37111,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L794",
+      "source_location": "L804",
       "weight": 1.0
     },
     {
@@ -37404,19 +37416,19 @@
     },
     {
       "source": "src_components_dialogs_record_editor_recordeditform",
-      "target": "src_components_dialogs_item_preview_bankmark",
+      "target": "src_components_ui_badge_badge",
       "relation": "calls",
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L654",
+      "source_location": "L655",
       "weight": 1.0
     },
     {
       "source": "src_components_dialogs_record_editor_recordeditform",
-      "target": "src_components_table_record_columns_formatrowtime",
+      "target": "src_components_dialogs_item_preview_bankmark",
       "relation": "calls",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -37428,6 +37440,18 @@
     },
     {
       "source": "src_components_dialogs_record_editor_recordeditform",
+      "target": "src_components_table_record_columns_formatrowtime",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/components/dialogs/record-editor.tsx",
+      "source_location": "L674",
+      "weight": 1.0
+    },
+    {
+      "source": "src_components_dialogs_record_editor_recordeditform",
       "target": "src_lib_utils_formatcurrency",
       "relation": "calls",
       "_origin": "ast",
@@ -37435,7 +37459,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L691",
+      "source_location": "L701",
       "weight": 1.0
     },
     {
@@ -37447,7 +37471,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L722",
+      "source_location": "L732",
       "weight": 1.0
     },
     {
@@ -37459,7 +37483,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L723",
+      "source_location": "L733",
       "weight": 1.0
     },
     {
@@ -37471,7 +37495,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L724",
+      "source_location": "L734",
       "weight": 1.0
     },
     {
@@ -37483,7 +37507,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L727",
+      "source_location": "L737",
       "weight": 1.0
     },
     {
@@ -37495,7 +37519,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L728",
+      "source_location": "L738",
       "weight": 1.0
     },
     {
@@ -37507,7 +37531,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L732",
+      "source_location": "L742",
       "weight": 1.0
     },
     {
@@ -37519,7 +37543,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L746",
+      "source_location": "L756",
       "weight": 1.0
     },
     {
@@ -37651,7 +37675,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L826",
+      "source_location": "L836",
       "weight": 1.0
     },
     {
@@ -37663,7 +37687,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L828",
+      "source_location": "L838",
       "weight": 1.0
     },
     {
@@ -37675,7 +37699,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L835",
+      "source_location": "L845",
       "weight": 1.0
     },
     {
@@ -37687,7 +37711,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L837",
+      "source_location": "L847",
       "weight": 1.0
     },
     {
@@ -37699,7 +37723,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L840",
+      "source_location": "L850",
       "weight": 1.0
     },
     {
@@ -37711,7 +37735,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L841",
+      "source_location": "L851",
       "weight": 1.0
     },
     {
@@ -37723,7 +37747,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L843",
+      "source_location": "L853",
       "weight": 1.0
     },
     {
@@ -37735,7 +37759,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L845",
+      "source_location": "L855",
       "weight": 1.0
     },
     {
@@ -37747,7 +37771,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L874",
+      "source_location": "L884",
       "weight": 1.0
     },
     {
@@ -37759,7 +37783,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L895",
+      "source_location": "L905",
       "weight": 1.0
     },
     {
@@ -37771,7 +37795,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L912",
+      "source_location": "L922",
       "weight": 1.0
     },
     {
@@ -37783,7 +37807,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L923",
+      "source_location": "L933",
       "weight": 1.0
     },
     {
@@ -37795,7 +37819,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L946",
+      "source_location": "L956",
       "weight": 1.0
     },
     {
@@ -37807,7 +37831,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L953",
+      "source_location": "L963",
       "weight": 1.0
     },
     {
@@ -37819,7 +37843,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L961",
+      "source_location": "L971",
       "weight": 1.0
     },
     {
@@ -37831,7 +37855,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L969",
+      "source_location": "L979",
       "weight": 1.0
     },
     {
@@ -37843,7 +37867,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L983",
+      "source_location": "L993",
       "weight": 1.0
     },
     {
@@ -37855,7 +37879,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L985",
+      "source_location": "L995",
       "weight": 1.0
     },
     {
@@ -69007,7 +69031,7 @@
     },
     {
       "source": "src_components_dialogs_record_creator",
-      "target": "src_components_ui_button_button",
+      "target": "src_components_ui_badge_badge",
       "relation": "imports",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -69019,7 +69043,7 @@
     },
     {
       "source": "src_components_dialogs_record_creator",
-      "target": "src_components_ui_checkbox_checkbox",
+      "target": "src_components_ui_button_button",
       "relation": "imports",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -69031,7 +69055,7 @@
     },
     {
       "source": "src_components_dialogs_record_creator",
-      "target": "src_components_ui_dialog_dialog",
+      "target": "src_components_ui_checkbox_checkbox",
       "relation": "imports",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -69039,6 +69063,18 @@
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
       "source_location": "L21",
+      "weight": 1.0
+    },
+    {
+      "source": "src_components_dialogs_record_creator",
+      "target": "src_components_ui_dialog_dialog",
+      "relation": "imports",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "import",
+      "source_file": "src/components/dialogs/record-creator.tsx",
+      "source_location": "L22",
       "weight": 1.0
     },
     {
@@ -69050,7 +69086,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L21",
+      "source_location": "L22",
       "weight": 1.0
     },
     {
@@ -69062,7 +69098,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L21",
+      "source_location": "L22",
       "weight": 1.0
     },
     {
@@ -69074,7 +69110,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L21",
+      "source_location": "L22",
       "weight": 1.0
     },
     {
@@ -69086,7 +69122,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L21",
+      "source_location": "L22",
       "weight": 1.0
     },
     {
@@ -69098,7 +69134,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L21",
+      "source_location": "L22",
       "weight": 1.0
     },
     {
@@ -69110,7 +69146,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L21",
+      "source_location": "L22",
       "weight": 1.0
     },
     {
@@ -69122,7 +69158,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L21",
+      "source_location": "L22",
       "weight": 1.0
     },
     {
@@ -69134,7 +69170,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L21",
+      "source_location": "L22",
       "weight": 1.0
     },
     {
@@ -69146,7 +69182,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L32",
+      "source_location": "L33",
       "weight": 1.0
     },
     {
@@ -69158,7 +69194,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L32",
+      "source_location": "L33",
       "weight": 1.0
     },
     {
@@ -69170,7 +69206,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L32",
+      "source_location": "L33",
       "weight": 1.0
     },
     {
@@ -69182,7 +69218,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L32",
+      "source_location": "L33",
       "weight": 1.0
     },
     {
@@ -69194,7 +69230,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L32",
+      "source_location": "L33",
       "weight": 1.0
     },
     {
@@ -69206,7 +69242,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L33",
+      "source_location": "L34",
       "weight": 1.0
     },
     {
@@ -69218,7 +69254,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L34",
+      "source_location": "L35",
       "weight": 1.0
     },
     {
@@ -69230,7 +69266,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L35",
+      "source_location": "L36",
       "weight": 1.0
     },
     {
@@ -69242,7 +69278,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L36",
+      "source_location": "L37",
       "weight": 1.0
     },
     {
@@ -69254,7 +69290,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L37",
+      "source_location": "L38",
       "weight": 1.0
     },
     {
@@ -69266,7 +69302,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L38",
+      "source_location": "L39",
       "weight": 1.0
     },
     {
@@ -69278,7 +69314,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L39",
+      "source_location": "L40",
       "weight": 1.0
     },
     {
@@ -69290,7 +69326,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L39",
+      "source_location": "L40",
       "weight": 1.0
     },
     {
@@ -69302,7 +69338,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L39",
+      "source_location": "L40",
       "weight": 1.0
     },
     {
@@ -69314,7 +69350,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L39",
+      "source_location": "L40",
       "weight": 1.0
     },
     {
@@ -69326,7 +69362,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L40",
+      "source_location": "L41",
       "weight": 1.0
     },
     {
@@ -69338,7 +69374,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L40",
+      "source_location": "L41",
       "weight": 1.0
     },
     {
@@ -69350,7 +69386,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L40",
+      "source_location": "L41",
       "weight": 1.0
     },
     {
@@ -69362,7 +69398,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L40",
+      "source_location": "L41",
       "weight": 1.0
     },
     {
@@ -69374,7 +69410,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L40",
+      "source_location": "L41",
       "weight": 1.0
     },
     {
@@ -69386,7 +69422,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L41",
+      "source_location": "L42",
       "weight": 1.0
     },
     {
@@ -69398,7 +69434,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L42",
+      "source_location": "L43",
       "weight": 1.0
     },
     {
@@ -69410,7 +69446,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L43",
+      "source_location": "L44",
       "weight": 1.0
     },
     {
@@ -69422,7 +69458,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L43",
+      "source_location": "L44",
       "weight": 1.0
     },
     {
@@ -69434,7 +69470,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L43",
+      "source_location": "L44",
       "weight": 1.0
     },
     {
@@ -69446,7 +69482,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L44",
+      "source_location": "L45",
       "weight": 1.0
     },
     {
@@ -69458,7 +69494,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L44",
+      "source_location": "L45",
       "weight": 1.0
     },
     {
@@ -69470,7 +69506,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L45",
+      "source_location": "L46",
       "weight": 1.0
     },
     {
@@ -69482,7 +69518,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L45",
+      "source_location": "L46",
       "weight": 1.0
     },
     {
@@ -69494,7 +69530,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L45",
+      "source_location": "L46",
       "weight": 1.0
     },
     {
@@ -69506,7 +69542,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L45",
+      "source_location": "L46",
       "weight": 1.0
     },
     {
@@ -69518,7 +69554,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L51",
+      "source_location": "L52",
       "weight": 1.0
     },
     {
@@ -93292,7 +93328,7 @@
     },
     {
       "source": "src_components_dialogs_record_creator",
-      "target": "src_components_ui_button",
+      "target": "src_components_ui_badge",
       "relation": "imports_from",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -93316,7 +93352,7 @@
     },
     {
       "source": "src_components_dialogs_record_creator",
-      "target": "src_components_ui_checkbox",
+      "target": "src_components_ui_button",
       "relation": "imports_from",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -93328,7 +93364,7 @@
     },
     {
       "source": "src_components_dialogs_record_creator",
-      "target": "src_components_ui_dialog",
+      "target": "src_components_ui_checkbox",
       "relation": "imports_from",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -93336,6 +93372,18 @@
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
       "source_location": "L21",
+      "weight": 1.0
+    },
+    {
+      "source": "src_components_dialogs_record_creator",
+      "target": "src_components_ui_dialog",
+      "relation": "imports_from",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "import",
+      "source_file": "src/components/dialogs/record-creator.tsx",
+      "source_location": "L22",
       "weight": 1.0
     },
     {
@@ -93359,7 +93407,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L32",
+      "source_location": "L33",
       "weight": 1.0
     },
     {
@@ -93371,7 +93419,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L33",
+      "source_location": "L34",
       "weight": 1.0
     },
     {
@@ -93383,7 +93431,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L34",
+      "source_location": "L35",
       "weight": 1.0
     },
     {
@@ -93395,7 +93443,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L35",
+      "source_location": "L36",
       "weight": 1.0
     },
     {
@@ -93407,7 +93455,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L36",
+      "source_location": "L37",
       "weight": 1.0
     },
     {
@@ -93419,24 +93467,12 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L37",
-      "weight": 1.0
-    },
-    {
-      "source": "src_components_dialogs_record_creator",
-      "target": "src_lib_analytics",
-      "relation": "imports_from",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "context": "import",
-      "source_file": "src/components/dialogs/record-creator.tsx",
       "source_location": "L38",
       "weight": 1.0
     },
     {
       "source": "src_components_dialogs_record_creator",
-      "target": "src_lib_motion",
+      "target": "src_lib_analytics",
       "relation": "imports_from",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -93460,7 +93496,7 @@
     },
     {
       "source": "src_components_dialogs_record_creator",
-      "target": "src_lib_utils",
+      "target": "src_lib_motion",
       "relation": "imports_from",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -93472,7 +93508,7 @@
     },
     {
       "source": "src_components_dialogs_record_creator",
-      "target": "src_logic_monthly_budgets",
+      "target": "src_lib_utils",
       "relation": "imports_from",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -93484,7 +93520,7 @@
     },
     {
       "source": "src_components_dialogs_record_creator",
-      "target": "src_logic_record_defaults",
+      "target": "src_logic_monthly_budgets",
       "relation": "imports_from",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -93496,7 +93532,7 @@
     },
     {
       "source": "src_components_dialogs_record_creator",
-      "target": "src_logic_records",
+      "target": "src_logic_record_defaults",
       "relation": "imports_from",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -93508,7 +93544,7 @@
     },
     {
       "source": "src_components_dialogs_record_creator",
-      "target": "src_logic_statement_rules",
+      "target": "src_logic_records",
       "relation": "imports_from",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -93520,7 +93556,7 @@
     },
     {
       "source": "src_components_dialogs_record_creator",
-      "target": "src_logic_suggestions",
+      "target": "src_logic_statement_rules",
       "relation": "imports_from",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -93528,6 +93564,18 @@
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
       "source_location": "L45",
+      "weight": 1.0
+    },
+    {
+      "source": "src_components_dialogs_record_creator",
+      "target": "src_logic_suggestions",
+      "relation": "imports_from",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "import",
+      "source_file": "src/components/dialogs/record-creator.tsx",
+      "source_location": "L46",
       "weight": 1.0
     },
     {
@@ -93551,7 +93599,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L51",
+      "source_location": "L52",
       "weight": 1.0
     },
     {
@@ -93563,7 +93611,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L52",
+      "source_location": "L53",
       "type_only": true,
       "weight": 1.0
     },
@@ -109899,7 +109947,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/components/dialogs/record-creator.tsx",
-      "source_location": "L61",
+      "source_location": "L62",
       "weight": 1.0
     },
     {
@@ -109943,7 +109991,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L776",
+      "source_location": "L786",
       "weight": 1.0
     },
     {
@@ -109954,7 +110002,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/components/dialogs/record-editor.tsx",
-      "source_location": "L804",
+      "source_location": "L814",
       "weight": 1.0
     },
     {
@@ -127567,5 +127615,5 @@
       "source_file": "tests/README.md"
     }
   ],
-  "built_at_commit": "bafbea1c1c1b1badaa0e61626ad216f7b5581fd6"
+  "built_at_commit": "5df480defc422bb96d1c05a542d57d7ec1f15620"
 }

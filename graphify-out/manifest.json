@@ -270,15 +270,15 @@
     "semantic_hash": ""
   },
   "src/components/dialogs/record-creator.tsx": {
-    "mtime": 1796700149.0837848,
-    "seen": 1796701946.695317,
-    "ast_hash": "e9b07cd21b54bf2e5f89fc7323be7862",
+    "mtime": 1796704673.7899623,
+    "seen": 1796704685.460841,
+    "ast_hash": "b389c5433504ad45cff9b99dfe53bca2",
     "semantic_hash": ""
   },
   "src/components/dialogs/record-editor.tsx": {
-    "mtime": 1796700149.085742,
-    "seen": 1796701946.695318,
-    "ast_hash": "6090359fc419a88b97211e6877c45d1a",
+    "mtime": 1796704673.7901554,
+    "seen": 1796704685.460841,
+    "ast_hash": "b399f22fef5acf63c56cd569a256b38b",
     "semantic_hash": ""
   },
   "src/components/dialogs/statement-replacement-review.tsx": {
@@ -1818,9 +1818,9 @@
     "semantic_hash": ""
   },
   "src/components/dialogs/item-preview.tsx": {
-    "mtime": 1796704414.6458192,
-    "seen": 1796704437.1471412,
-    "ast_hash": "7251ed3ace65b19945bd26528cc75b27",
+    "mtime": 1796704666.8390405,
+    "seen": 1796704685.4608378,
+    "ast_hash": "c5557b48d0f77a29f56866ebd32a9912",
     "semantic_hash": ""
   },
   "src/components/dialogs/statement.tsx": {

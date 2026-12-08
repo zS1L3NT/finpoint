@@ -1,17 +1,17 @@
 # Graph Report - t3-04b2d34d-85fe022446101d79  (2026-12-08)
 
 ## Corpus Check
-- 291 files · ~273,446 words
+- 291 files · ~273,504 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 9 file(s) not represented in the graph (top: (none) 5, .example 1, .lock 1)
 
 ## Summary
-- 2172 nodes · 8606 edges · 103 communities (93 shown, 10 thin omitted)
+- 2172 nodes · 8610 edges · 103 communities (93 shown, 10 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 140 edges (avg confidence: 0.84)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `bafbea1c`
+- Built from commit: `5df480de`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -124,7 +124,7 @@
 4. `react` - 100 edges
 5. `formatCurrency()` - 83 edges
 6. `UiIcon()` - 61 edges
-7. `RecordCreatorDialog()` - 56 edges
+7. `RecordCreatorDialog()` - 57 edges
 8. `round2()` - 50 edges
 9. `pluralize()` - 48 edges
 10. `ValidationError` - 46 edges
