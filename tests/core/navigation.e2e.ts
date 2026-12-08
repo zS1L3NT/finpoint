@@ -1079,9 +1079,10 @@ test("Budget cards: prefetched details open without another route request", asyn
 	await page.goto("/budgets?query=October+Buffer")
 	const response = await prefetched
 	expect(response.ok()).toBe(true)
-	await response.finished()
-	// Once the destination is cached, losing the network must not delay the local Budget.
-	await page.context().setOffline(true)
+	// RSC prefetch streams can remain open. Let that request continue, but reject any
+	// new detail request so navigation must use the route already being prefetched.
+	const detailRoute = "**/budgets/t1-b-manual?**"
+	await page.route(detailRoute, route => route.abort())
 	try {
 		await page.getByRole("link", { name: "October Buffer", exact: true }).click()
 		await expect(
@@ -1089,7 +1090,7 @@ test("Budget cards: prefetched details open without another route request", asyn
 		).toBeVisible()
 		await expect(page.getByRole("main")).toContainText("FairPrice Run")
 	} finally {
-		await page.context().setOffline(false)
+		await page.unroute(detailRoute)
 	}
 	await page.getByRole("button", { name: "Back to Budgets", exact: true }).click()
 	await expect(page).toHaveURL(/\/budgets\?query=October\+Buffer$/)

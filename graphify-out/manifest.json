@@ -1302,9 +1302,9 @@
     "semantic_hash": ""
   },
   "tests/core/navigation.e2e.ts": {
-    "mtime": 1796700206.2464266,
-    "seen": 1796700214.171614,
-    "ast_hash": "88004e7378e05769daa69dcfc21cd52f",
+    "mtime": 1796700786.459815,
+    "seen": 1796700817.183025,
+    "ast_hash": "5e339047925f6e0fe630f17c7059ed8f",
     "semantic_hash": ""
   },
   "tests/core/routes.e2e.ts": {
