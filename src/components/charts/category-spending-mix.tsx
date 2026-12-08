@@ -11,6 +11,7 @@ import { formatCurrency } from "@/lib/utils"
 export default function CategorySpendingMix({
 	categories,
 	recordHref,
+	onSelect,
 	limit,
 	footnote = "Shares exclude refunds.",
 }: {
@@ -25,6 +26,7 @@ export default function CategorySpendingMix({
 		records: number
 	}[]
 	recordHref: (id: string) => string
+	onSelect?: (id: string) => void
 	limit?: number
 	footnote?: string | null
 }) {
@@ -61,6 +63,19 @@ export default function CategorySpendingMix({
 						key={category.id}
 						href={recordHref(category.id)}
 						scroll={false}
+						data-opens-in-place={onSelect ? true : undefined}
+						onClick={event => {
+							if (
+								!onSelect ||
+								event.metaKey ||
+								event.ctrlKey ||
+								event.shiftKey ||
+								event.altKey
+							)
+								return
+							event.preventDefault()
+							onSelect(category.id)
+						}}
 						className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-lg px-2 py-1.5 transition-colors duration-150 ease-out hover:bg-muted/50 active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 					>
 						<span
