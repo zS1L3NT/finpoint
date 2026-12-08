@@ -87,7 +87,7 @@ export class ConflictError extends Error {
 	}
 }
 
-/** A list row shows only each end's Place and Area. */
+/** A list row shows each end's Place and Area, or its City and Country when it has neither. */
 function subtitle(
 	row: Pick<RecordRow, "people" | "location_id" | "to_location_id">,
 	index: LocationIndex,

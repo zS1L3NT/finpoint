@@ -2,7 +2,7 @@ import { UiIcon as IconifyIcon } from "@/components/icon"
 import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { bankMeta } from "@/lib/banks"
-import { type LocationPart, partsText, shortParts } from "@/lib/locations"
+import { headlineParts, type LocationPart, partsText } from "@/lib/locations"
 import { themeColor } from "@/lib/palette"
 import { classForCurrency, cn, formatCurrency, pluralize, round2 } from "@/lib/utils"
 
@@ -299,7 +299,7 @@ export function PreviewRoute({ from, to }: { from: LocationPart[]; to: LocationP
 }
 
 function PreviewStop({ parts }: { parts: LocationPart[] }) {
-	const near = shortParts(parts)
+	const near = headlineParts(parts)
 	const outer = parts.slice(near.length)
 	return (
 		<span className="grid min-w-0">

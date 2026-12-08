@@ -20,7 +20,9 @@ const {
 	renameLocation,
 } = await import("../../src/logic/locations")
 const { getSettings, updateSettings } = await import("../../src/logic/settings")
-const { locationInputSuggestions } = await import("../../src/lib/locations")
+const { headlineParts, locationInputSuggestions, partsText, shortParts } = await import(
+	"../../src/lib/locations"
+)
 const { saveStatementRule, statementRecommendations } = await import(
 	"../../src/logic/statement-rules"
 )
@@ -574,4 +576,23 @@ test("the default country and city stay hidden, and changing them keeps Records 
 	expect((await tree()).filter(row => row.startsWith("Paradigm"))).toEqual([
 		"Paradigm Mall (area) < Johor Bahru",
 	])
+})
+
+test("a list row shows the first two levels or the last two, never the middle pair", () => {
+	const part = (name: string, type: "place" | "area" | "city" | "country") => ({ id: name, name, type })
+	const full = [
+		part("Camp5", "place"),
+		part("Paradigm Mall", "area"),
+		part("Johor Bahru", "city"),
+		part("Malaysia", "country"),
+	]
+	const mall = full.slice(1)
+	const city = [part("Phuket", "city"), part("Thailand", "country")]
+	expect(partsText(shortParts(full))).toBe("Camp5, Paradigm Mall")
+	expect(partsText(shortParts(mall))).toBe("Paradigm Mall")
+	expect(partsText(shortParts(city))).toBe("Phuket, Thailand")
+	expect(partsText(shortParts([part("Thailand", "country")]))).toBe("Thailand")
+	// The preview still leads with the innermost part and lists the rest beneath it.
+	expect(partsText(headlineParts(city))).toBe("Phuket")
+	expect(partsText(headlineParts(mall))).toBe("Paradigm Mall")
 })

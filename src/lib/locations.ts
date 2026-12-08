@@ -59,9 +59,20 @@ export function normalizeLocation(value: string | null | undefined): string | nu
 export const locationLabel = (from: string | null, to: string | null) =>
 	from && to ? `${from} → ${to}` : from
 
-/** The Place and Area a list shows; a Location with neither shows its innermost part. */
+const isNear = (part: LocationPart) => part.type === "place" || part.type === "area"
+
+/**
+ * What a list row shows: the first two levels (Place and Area), or the last two (City and
+ * Country) when it has neither, so a row never reads as the middle pair.
+ */
 export function shortParts(parts: LocationPart[]): LocationPart[] {
-	const near = parts.filter(part => part.type === "place" || part.type === "area")
+	const near = parts.filter(isNear)
+	return near.length ? near : parts
+}
+
+/** A preview's first line: the Place and Area, or the innermost part when it has neither. */
+export function headlineParts(parts: LocationPart[]): LocationPart[] {
+	const near = parts.filter(isNear)
 	return near.length ? near : parts.slice(0, 1)
 }
 
