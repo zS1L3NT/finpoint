@@ -2,7 +2,7 @@
 
 import { useLiveQuery } from "dexie-react-hooks"
 import { DateTime } from "luxon"
-import { use, useMemo, useState } from "react"
+import { use, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import BudgetProgressChart from "@/components/charts/budget-progress-chart"
 import CategorySpendingMix from "@/components/charts/category-spending-mix"
@@ -12,11 +12,12 @@ import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
 import { Metric, MetricGrid } from "@/components/metric"
+import SelectionBar from "@/components/selection-bar"
 import BudgetRecordsSheet from "@/components/sheets/budget-records-sheet"
 import RecordSearchSheet from "@/components/sheets/record-search"
 import DataTable from "@/components/table/data-table"
 import { useRecordColumns, useRecordMobileRow } from "@/components/table/record-columns"
-import { byDay } from "@/components/table/row-groups"
+import { byDay, dayLabel } from "@/components/table/row-groups"
 import { Button } from "@/components/ui/button"
 import {
 	Card,
@@ -26,15 +27,17 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
 import { useRecordEditor } from "@/hooks/use-record-editor"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { useUrlParams } from "@/hooks/use-url-params"
+import { TABLE_WIDTH_CLASSNAMES } from "@/lib/table-width-classnames"
 import { formatCurrency, parseDate, pluralize, round2 } from "@/lib/utils"
 import {
-	attachBudgetRecord,
+	attachBudgetRecords,
 	budgetProgress,
 	budgetSpent,
-	detachBudgetRecord,
+	detachBudgetRecords,
 	getBudget,
 } from "@/logic/budgets"
 import { listCategories } from "@/logic/categories"
@@ -50,11 +53,73 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 	const categories = useLiveQuery(() => listCategories(), []) ?? []
 	const [isEditingBudget, setIsEditingBudget] = useState(false)
 	const [isAttachingRecord, setIsAttachingRecord] = useState(false)
+	const [selectedIds, setSelectedIds] = useState<string[]>([])
 	const { editingRecord, handleEdit, setEditingRecord } = useRecordEditor()
-	// Inline actions have no dialog to close, so each run ends unlocked.
+	// Bar and preview actions stay mounted across runs, so each run ends unlocked.
 	const detachLock = useSubmitLock(true)
 	const budget = (data ?? null) as Budget | null
 	const records = useMemo(() => data?.records ?? [], [data])
+
+	// Prune ids removed from the Budget after commit so LeavingRows plays their exit fade first.
+	useEffect(() => {
+		const present = new Set(records.map(record => record.id))
+		setSelectedIds(prev => {
+			const next = prev.filter(recordId => present.has(recordId))
+			return next.length === prev.length ? prev : next
+		})
+	}, [records])
+
+	const selectedRecords = records.filter(record => selectedIds.includes(record.id))
+	const selectedAmount = round2(selectedRecords.reduce((sum, record) => sum + record.amount, 0))
+	// Shift+click ticks or unticks every row between the last checkbox clicked and this one.
+	const anchorId = useRef<string | null>(null)
+	const setIds = (ids: string[], pick: boolean) =>
+		setSelectedIds(prev =>
+			pick
+				? [...prev, ...ids.filter(recordId => !prev.includes(recordId))]
+				: prev.filter(recordId => !ids.includes(recordId)),
+		)
+	const toggleRecord = (record: Record, range: boolean) => {
+		const pick = !selectedIds.includes(record.id)
+		const order = records.map(row => row.id)
+		const from = anchorId.current ? order.indexOf(anchorId.current) : -1
+		const to = order.indexOf(record.id)
+		const ids =
+			range && from >= 0 && to >= 0
+				? order.slice(Math.min(from, to), Math.max(from, to) + 1)
+				: [record.id]
+		anchorId.current = record.id
+		setIds(ids, pick)
+	}
+	const groupState = (ids: string[]) => {
+		const picked = ids.filter(recordId => selectedIds.includes(recordId)).length
+		return picked === 0 ? false : picked === ids.length ? true : ("indeterminate" as const)
+	}
+	const allIds = records.map(row => row.id)
+	const allState = groupState(allIds)
+	const clearSelection = () => {
+		setSelectedIds([])
+		// The bar holding Clear goes away, so focus lands on the visible Select all checkbox.
+		const box = [...document.querySelectorAll<HTMLElement>("[data-select-all]")].find(
+			element => element.offsetParent,
+		)
+		box?.focus()
+	}
+	// Escape clears the selection unless it is closing something else first.
+	const hasSelection = selectedIds.length > 0
+	useEffect(() => {
+		if (!hasSelection) return
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== "Escape" || event.defaultPrevented) return
+			if (event.target instanceof Element && event.target.closest("input, textarea, select"))
+				return
+			if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="listbox"]'))
+				return
+			setSelectedIds([])
+		}
+		window.addEventListener("keydown", onKeyDown)
+		return () => window.removeEventListener("keydown", onKeyDown)
+	}, [hasSelection])
 	const today = DateTime.now().toFormat("yyyy-MM-dd")
 	const progress = useMemo(
 		() =>
@@ -115,61 +180,97 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 					? DateTime.fromISO(drill.day).toFormat("cccc, d MMMM yyyy")
 					: "Records"
 
-	const attach = async (record: Record) => {
+	const attachMany = async (picked: Record[]) => {
 		if (!budget) return
 		try {
-			await attachBudgetRecord(budget.id, record.id)
+			await attachBudgetRecords(
+				budget.id,
+				picked.map(record => record.id),
+			)
 			setIsAttachingRecord(false)
-		} catch {
-			toast.error("Unable to attach this Record.")
+		} catch (cause) {
+			toast.error(
+				picked.length === 1
+					? "Unable to attach this Record."
+					: "Unable to attach these Records.",
+			)
+			throw cause
 		}
 	}
 
-	const detach = (record: Record) =>
+	const detachIds = (ids: string[], onSuccess?: () => void) =>
 		detachLock.run(async () => {
-			if (!budget) return false
+			if (!budget || !ids.length) return false
 			try {
-				await detachBudgetRecord(budget.id, record.id)
+				await detachBudgetRecords(budget.id, ids)
+				onSuccess?.()
 			} catch {
-				toast.error("Unable to detach this Record.")
+				toast.error(
+					ids.length === 1
+						? "Unable to detach this Record."
+						: "Unable to detach these Records.",
+				)
 			}
 			return false
 		})
 
+	const rowCheckbox = (record: Record) => (
+		<Checkbox
+			checked={selectedIds.includes(record.id)}
+			// The checkbox handles its own click, so Shift is known and the row never opens.
+			onClick={event => {
+				event.preventDefault()
+				toggleRecord(record, event.shiftKey)
+			}}
+			aria-label={`Select ${record.title}`}
+			// A 44px target, kept clear of the row that opens the preview.
+			className="after:-inset-3.5"
+		/>
+	)
+	const allCheckbox = (
+		<Checkbox
+			data-select-all
+			checked={allState}
+			disabled={!allIds.length}
+			onCheckedChange={() => setIds(allIds, allState !== true)}
+			aria-label="Select all attached records"
+			className="after:-inset-3.5"
+		/>
+	)
+	const selectColumn = {
+		id: "select",
+		// No side padding on the header or the cells, so every checkbox shares one centred rail.
+		meta: { width: `${TABLE_WIDTH_CLASSNAMES.CHECKBOX} px-0` },
+		header: () => <div className="flex justify-center">{allCheckbox}</div>,
+		cell: ({ row }: { row: { original: Record } }) => (
+			<div className="flex items-center justify-center">{rowCheckbox(row.original)}</div>
+		),
+	}
 	const recordColumns = useRecordColumns<Record>({
 		grouped: true,
 		onOpen: handleEdit,
-		extraActions: record => (
-			<Button
-				variant="ghost"
-				size="icon-sm"
-				title="Detach from budget"
-				aria-label={`Detach ${record.title}`}
-				className="text-destructive hover:text-destructive"
-				disabled={detachLock.locked}
-				onClick={() => detach(record)}
-			>
-				<IconifyIcon icon="lucide:link-2-off" />
-			</Button>
-		),
 	})
 	const recordMobileRow = useRecordMobileRow<Record>({
 		grouped: true,
 		onOpen: handleEdit,
-		extraActions: record => (
-			<Button
-				variant="ghost"
-				size="icon-sm"
-				title="Detach from budget"
-				aria-label={`Detach ${record.title}`}
-				className="text-destructive hover:text-destructive"
-				disabled={detachLock.locked}
-				onClick={() => detach(record)}
-			>
-				<IconifyIcon icon="lucide:link-2-off" />
-			</Button>
+		leading: record => (
+			<span className="flex w-6 shrink-0 justify-center">{rowCheckbox(record)}</span>
 		),
 	})
+	const dayGroups = byDay<Record>("Record")
+	dayGroups.leading = (key, rows) => {
+		const ids = rows.map(row => row.id)
+		const state = groupState(ids)
+		return (
+			<span className="flex w-6 shrink-0 justify-center">
+				<Checkbox
+					checked={state}
+					onCheckedChange={() => setIds(ids, state !== true)}
+					aria-label={`Select all records on ${dayLabel(key)}`}
+				/>
+			</span>
+		)
+	}
 
 	// undefined means the live query is still resolving; only null is genuinely missing.
 	if (data === undefined) return null
@@ -334,7 +435,8 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 						</CardDescription>
 						<CardAction>
 							<RecordSearchSheet
-								title="Attach record to budget"
+								title="Attach Records to Budget"
+								description="Select one or more Records to attach to this Budget."
 								placeholder="Search unattached records..."
 								filters={{
 									exclude_budget_id: budget.id,
@@ -344,10 +446,10 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 								widen="all"
 								isOpen={isAttachingRecord}
 								setIsOpen={setIsAttachingRecord}
-								handler={attach}
+								onSelectMany={attachMany}
 								trigger={
 									<Button className="w-full sm:w-auto">
-										<IconifyIcon icon="lucide:link-2" /> Attach Record
+										<IconifyIcon icon="lucide:link-2" /> Attach Records
 									</Button>
 								}
 							/>
@@ -356,15 +458,41 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 					<CardContent>
 						<DataTable
 							data={records}
-							columns={recordColumns}
+							columns={[selectColumn, ...recordColumns]}
+							selectedIds={selectedIds}
 							mobileRow={recordMobileRow}
-							groupBy={byDay<Record>("Record")}
+							listHeader={
+								<>
+									<span className="flex w-6 shrink-0 justify-center">
+										{allCheckbox}
+									</span>
+									Record
+								</>
+							}
+							groupBy={dayGroups}
 							onRowClick={handleEdit}
 							emptyMessage="No records found."
 						/>
 					</CardContent>
 				</Card>
 			</PageContent>
+
+			<SelectionBar
+				open={selectedRecords.length > 0}
+				summary={`${selectedRecords.length} selected · ${formatCurrency(selectedAmount)}`}
+				onClear={clearSelection}
+			>
+				<Button
+					type="button"
+					variant="destructive"
+					disabled={detachLock.locked}
+					className="w-full sm:w-auto"
+					onClick={() => void detachIds(selectedIds)}
+				>
+					<IconifyIcon icon="lucide:link-2-off" />
+					Detach from budget
+				</Button>
+			</SelectionBar>
 
 			{budget ? (
 				<BudgetRecordsSheet
@@ -373,6 +501,8 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 					description={`${budget.name} · ${pluralize(drillRecords.length, "Record")} · ${formatCurrency(budgetSpent(drillRecords))}`}
 					records={drillRecords}
 					onClose={closeDrill}
+					onDetach={(record, onSuccess) => detachIds([record.id], onSuccess)}
+					detachDisabled={detachLock.locked}
 				/>
 			) : null}
 
@@ -385,6 +515,20 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 					setIsOpen={isOpen => {
 						if (!isOpen) setEditingRecord(null)
 					}}
+					previewAction={
+						<Button
+							type="button"
+							variant="ghost"
+							disabled={detachLock.locked}
+							className="text-destructive hover:text-destructive sm:mr-auto"
+							onClick={() =>
+								void detachIds([editingRecord.id], () => setEditingRecord(null))
+							}
+						>
+							<IconifyIcon icon="lucide:link-2-off" data-icon="inline-start" />
+							Detach from budget
+						</Button>
+					}
 				/>
 			) : null}
 		</>

@@ -4,9 +4,11 @@ import { useLiveQuery } from "dexie-react-hooks"
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import RecordEditorDialog from "@/components/dialogs/record-editor"
+import { UiIcon as IconifyIcon } from "@/components/icon"
 import DataTable from "@/components/table/data-table"
 import { useRecordColumns, useRecordMobileRow } from "@/components/table/record-columns"
 import { byDay } from "@/components/table/row-groups"
+import { Button } from "@/components/ui/button"
 import {
 	Sheet,
 	SheetContent,
@@ -33,9 +35,13 @@ export default function BudgetRecordsSheet({
 	description,
 	records,
 	onClose,
+	onDetach,
+	detachDisabled,
 }: Shown & {
 	open: boolean
 	onClose: () => void
+	onDetach?: (record: Record, onSuccess: () => void) => Promise<void> | void
+	detachDisabled?: boolean
 }) {
 	const router = useRouter()
 	// Phones get a bottom sheet; wider screens keep the side sheet.
@@ -108,6 +114,25 @@ export default function BudgetRecordsSheet({
 						setIsOpen={isOpen => {
 							if (!isOpen) setEditingRecord(null)
 						}}
+						previewAction={
+							onDetach ? (
+								<Button
+									type="button"
+									variant="ghost"
+									disabled={detachDisabled}
+									className="text-destructive hover:text-destructive sm:mr-auto"
+									onClick={() =>
+										void onDetach(editingRecord, () => setEditingRecord(null))
+									}
+								>
+									<IconifyIcon
+										icon="lucide:link-2-off"
+										data-icon="inline-start"
+									/>
+									Detach from budget
+								</Button>
+							) : undefined
+						}
 					/>
 				) : null}
 			</SheetContent>

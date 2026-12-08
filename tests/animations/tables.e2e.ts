@@ -742,10 +742,11 @@ test("Budget detail: remaining row does not replay its entrance after detaching"
 	const kept = page.locator(selector).filter({ visible: true })
 	await expect(kept).toHaveCSS("opacity", "1")
 	await expect(kept).toHaveCSS("transform", "none")
+	await page.getByRole("checkbox", { name: "Select FairPrice Run", exact: true }).click()
 	const samples = await sampleVisibleRowAnimations(page, selector, async () => {
-		await page.getByRole("button", { name: "Detach FairPrice Run", exact: true }).click()
+		await page.getByRole("button", { name: "Detach from budget", exact: true }).click()
 		await expect(
-			page.getByRole("button", { name: "Detach FairPrice Run", exact: true }),
+			page.getByRole("checkbox", { name: "Select FairPrice Run", exact: true }),
 		).toHaveCount(0)
 	})
 	expect(samples.length).toBe(1)

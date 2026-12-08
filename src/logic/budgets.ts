@@ -138,16 +138,33 @@ export async function deleteBudget(id: string) {
 	})
 }
 
-export async function attachBudgetRecord(budgetId: string, recordId: string) {
+export async function attachBudgetRecords(budgetId: string, recordIds: string[]) {
+	const ids = [...new Set(recordIds)]
+	if (!ids.length) return
+
 	await db.transaction("rw", [db.budgets, db.records, db.budget_records], async () => {
 		if (!(await db.budgets.get(budgetId))) throw new Error("Budget not found.")
-		if (!(await db.records.get(recordId))) throw new Error("Record not found.")
-		await db.budget_records.put({ budget_id: budgetId, record_id: recordId })
+		const found = await db.records.bulkGet(ids)
+		if (found.some(record => !record)) throw new Error("Record not found.")
+		await db.budget_records.bulkPut(ids.map(record_id => ({ budget_id: budgetId, record_id })))
 	})
 }
 
+export async function attachBudgetRecord(budgetId: string, recordId: string) {
+	await attachBudgetRecords(budgetId, [recordId])
+}
+
+export async function detachBudgetRecords(budgetId: string, recordIds: string[]) {
+	const ids = [...new Set(recordIds)]
+	if (!ids.length) return
+
+	await db.budget_records.bulkDelete(
+		ids.map(recordId => [budgetId, recordId] as [string, string]),
+	)
+}
+
 export async function detachBudgetRecord(budgetId: string, recordId: string) {
-	await db.budget_records.delete([budgetId, recordId])
+	await detachBudgetRecords(budgetId, [recordId])
 }
 
 export type BudgetProgressPoint = {
