@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { AUTOPOPULATED_BORDER, type FieldErrorItem, FormField } from "@/components/form/field"
 import { UiIcon } from "@/components/icon"
 import {
@@ -14,6 +15,7 @@ import {
 	locationInputSuggestions,
 	splitLocationDisplay,
 } from "@/lib/locations"
+import { cn } from "@/lib/utils"
 
 export type LocationInput = { location: string; to_location: string; split_location: boolean }
 
@@ -145,24 +147,50 @@ function PlaceInput({
 }) {
 	const invalid = !!errors.length
 	const hinted = !!autopopulated && !invalid
-	const matched = locationInputSuggestions(value, known)
+	// Mirrors SuggestedInput in text-field.tsx: opening on an existing place browses all known
+	// places until typed into, and picking freezes the list while the popup exits.
+	const [browsing, setBrowsing] = useState(false)
+	const [frozenQuery, setFrozenQuery] = useState<string | null>(null)
+
 	const typed = value.trim()
-	const hasExact = !!typed && matched.some(item => item.toLowerCase() === typed.toLowerCase())
+	const selected = known.find(s => s === value) ?? null
+	const activeInput = frozenQuery ?? (browsing && selected ? "" : value)
+	const activeQuery = activeInput.trim()
+	const matched = locationInputSuggestions(activeInput, known)
+	const isNew = (query: string, list: string[]) =>
+		!!query && !query.endsWith(",") && !list.some(s => s.toLowerCase() === query.toLowerCase())
+	const activeIsNew = isNew(activeQuery, matched)
 	// Known matches and outer-place continuations lead so Enter completes them; a brand-new place
-	// stays available last while keeping the controlled value valid in Base UI.
-	const filteredItems = [
-		...matched,
-		...(typed && !hasExact && !typed.endsWith(",") ? [value] : []),
-	]
-	const items = [...new Set([...filteredItems, ...(value ? [value] : [])])]
+	// is offered last as Use “…” (matching TextField).
+	const filteredItems = [...matched, ...(activeIsNew ? [activeQuery] : [])]
+	const items = [...new Set([...known, ...filteredItems, ...(typed ? [typed] : [])])]
 
 	return (
 		<FormField id={id} autopopulated={autopopulated} errors={errors}>
-			<Combobox
+			<Combobox<string>
 				items={items}
 				filteredItems={filteredItems}
-				value={value}
-				onValueChange={next => onChange(next ?? "")}
+				value={selected}
+				inputValue={value}
+				onValueChange={(next, details) => {
+					if (details.reason === "item-press" && next !== null) {
+						setFrozenQuery(activeInput)
+						onChange(next)
+					}
+				}}
+				onInputValueChange={(next, details) => {
+					if (details.reason === "input-change") {
+						setFrozenQuery(null)
+						setBrowsing(false)
+						onChange(next)
+					}
+				}}
+				onOpenChange={(open, details) => {
+					if (open) {
+						setFrozenQuery(null)
+						setBrowsing(details.reason !== "input-change")
+					}
+				}}
 				autoHighlight
 			>
 				<ComboboxInput
@@ -170,25 +198,27 @@ function PlaceInput({
 					name={id}
 					type="text"
 					placeholder={placeholder}
-					onChange={event => onChange(event.target.value)}
 					aria-label={ariaLabel}
 					aria-invalid={invalid}
 					aria-describedby={hinted ? `${id}-autopopulated` : undefined}
 					className={hinted ? AUTOPOPULATED_BORDER : undefined}
 					showTrigger={false}
 				/>
-				<ComboboxContent className="w-fit min-w-0">
+				<ComboboxContent className="w-(--anchor-width) min-w-0 data-empty:hidden">
 					<ComboboxList>
 						{(suggestion: string) => {
+							const isCreate = activeIsNew && suggestion === activeQuery
 							const { short, detail } = splitLocationDisplay(suggestion)
 							return (
 								<ComboboxItem
 									key={suggestion}
 									value={suggestion}
-									className="w-(--anchor-width)"
+									className={cn(!isCreate && "pr-7")}
 								>
 									<span className="min-w-0 truncate">
-										{detail ? (
+										{isCreate ? (
+											`Use “${suggestion}”`
+										) : detail ? (
 											<>
 												<span>{short}</span>
 												<span className="text-muted-foreground">
