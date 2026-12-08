@@ -888,6 +888,49 @@ test("Locations: list rows keep Place and Area, the preview reads plainly, and t
 	await expect(locationInput).toHaveValue("Din Tai Fung, Paradigm Mall, Johor Bahru, Malaysia")
 })
 
+test("Locations: focusing a Location field shows where the text is stored, level by level", async ({
+	page,
+}) => {
+	await seedWorkspace(page, "populated", locationWorkspace())
+	const creator = await openEditor(page, "/records", "Create Record", "Create New Record")
+	const input = creator.getByLabel("Location", { exact: true })
+	const levels = page.locator('dl[aria-label="Stored as"]').locator("dd")
+
+	// Focus alone opens the suggestions; the levels follow once there is text.
+	await input.focus()
+	await expect(page.getByRole("option").first()).toBeVisible()
+	await expect(levels).toHaveCount(0)
+
+	// The country list and the city list place each part; an empty level names itself.
+	await input.fill("Phuket, Thailand")
+	await expect(levels).toHaveText(["Place", "Area", "PhuketNew", "ThailandNew"])
+	await input.fill("Bangkok Airport, Thailand")
+	await expect(levels).toHaveText(["Bangkok AirportNew", "Area", "City", "ThailandNew"])
+	// A known Area is matched, and the hidden defaults say so.
+	await input.fill("Kopitiam, Bukit Timah")
+	await expect(levels).toHaveText([
+		"KopitiamNew",
+		"Bukit Timah",
+		"SingaporeDefault",
+		"SingaporeDefault",
+	])
+
+	// Arrowing to a suggestion shows its levels instead of the typed text.
+	await input.fill("Par")
+	await expect(levels.first()).toHaveText("ParNew")
+	await input.press("ArrowDown")
+	await expect(levels.first()).not.toHaveText("ParNew")
+	await expect(levels.nth(2)).toHaveText("Johor Bahru")
+	await expect(levels.nth(3)).toHaveText("Malaysia")
+
+	// Text deeper than four levels says so in place of the rows.
+	await input.fill("A, B, C, D, E")
+	await expect(
+		page.getByRole("alert").filter({ hasText: "Use at most four parts" }),
+	).toBeVisible()
+	await expect(levels).toHaveCount(0)
+})
+
 test("Locations: Settings merges and renames them, and the default country and city stay hidden", async ({
 	page,
 }) => {

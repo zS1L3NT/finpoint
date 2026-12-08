@@ -224,6 +224,7 @@ export default function StatementRuleDialog({
 					split_location: (place?.to ?? null) !== null,
 				}}
 				places={completions?.locations ?? []}
+				tree={completions?.locationTree}
 				suggestions={completions?.locations.map(option => option.text) ?? []}
 				errors={{ location: getApiFieldErrors(`actions.${field}.value`), to_location: [] }}
 				onChange={next =>

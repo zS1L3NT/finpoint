@@ -13,6 +13,11 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
 	expandKnownLocations,
 	LOCATION_TYPE_ICONS,
+	LOCATION_TYPE_LABELS,
+	LOCATION_TYPES,
+	type LocationDefaults,
+	LocationIndex,
+	type LocationNode,
 	type LocationPart,
 	locationInputSuggestions,
 	locationParts,
@@ -24,6 +29,9 @@ export type LocationInput = { location: string; to_location: string; split_locat
 /** A known Location as typed, with its parts so a suggestion can show its type. */
 export type LocationOption = { text: string; parts: LocationPart[] }
 
+/** Every Location and the hidden defaults, so the field can show where text would be stored. */
+export type LocationTree = { rows: LocationNode[]; defaults: LocationDefaults }
+
 /** One place, or where the Record went from and to; both modes stay named on screen. */
 export default function LocationField({
 	id,
@@ -31,6 +39,7 @@ export default function LocationField({
 	value,
 	placeholder,
 	places,
+	tree,
 	suggestions,
 	autopopulated,
 	errors,
@@ -41,6 +50,7 @@ export default function LocationField({
 	value: LocationInput
 	placeholder?: string
 	places: LocationOption[]
+	tree?: LocationTree
 	/** Location text in the order to offer it. */
 	suggestions: string[]
 	autopopulated?: string
@@ -48,6 +58,7 @@ export default function LocationField({
 	onChange: (value: LocationInput) => void
 }) {
 	const known = expandKnownLocations(suggestions)
+	const index = tree ? new LocationIndex(tree.rows, tree.defaults) : null
 	const types = new Map(
 		places.map(place => [place.text.toLowerCase(), place.parts[0]?.type ?? "place"]),
 	)
@@ -107,6 +118,7 @@ export default function LocationField({
 						value={value.location}
 						known={known}
 						types={types}
+						index={index}
 						errors={errors.location}
 						onChange={location => onChange({ ...value, location })}
 					/>
@@ -120,6 +132,7 @@ export default function LocationField({
 						value={value.to_location}
 						known={known}
 						types={types}
+						index={index}
 						errors={errors.to_location}
 						onChange={to_location => onChange({ ...value, to_location })}
 					/>
@@ -132,6 +145,7 @@ export default function LocationField({
 					value={value.location}
 					known={known}
 					types={types}
+					index={index}
 					errors={errors.location}
 					onChange={location => onChange({ ...value, location })}
 				/>
@@ -148,6 +162,7 @@ function PlaceInput({
 	value,
 	known,
 	types,
+	index,
 	errors,
 	onChange,
 }: {
@@ -158,6 +173,7 @@ function PlaceInput({
 	value: string
 	known: string[]
 	types: Map<string, keyof typeof LOCATION_TYPE_ICONS>
+	index: LocationIndex | null
 	errors: FieldErrorItem[]
 	onChange: (value: string) => void
 }) {
@@ -167,6 +183,10 @@ function PlaceInput({
 	// places until typed into, and picking freezes the list while the popup exits.
 	const [browsing, setBrowsing] = useState(false)
 	const [frozenQuery, setFrozenQuery] = useState<string | null>(null)
+	// Opens on focus as well as on typing, so the levels show before anything is typed.
+	const [open, setOpen] = useState(false)
+	// A suggestion the user arrows or points to shows its levels in place of the typed text.
+	const [pointed, setPointed] = useState<string | null>(null)
 
 	const typed = value.trim()
 	const selected = known.find(s => s === value) ?? null
@@ -180,6 +200,8 @@ function PlaceInput({
 	// is offered last as Use “…” (matching TextField).
 	const filteredItems = [...matched, ...(activeIsNew ? [activeQuery] : [])]
 	const items = [...new Set([...known, ...filteredItems, ...(typed ? [typed] : [])])]
+	const previewed = (pointed ?? frozenQuery ?? value).trim()
+	const levels = index && previewed ? index.preview(previewed) : null
 
 	return (
 		<FormField id={id} autopopulated={autopopulated} errors={errors}>
@@ -188,6 +210,7 @@ function PlaceInput({
 				filteredItems={filteredItems}
 				value={selected}
 				inputValue={value}
+				open={open}
 				onValueChange={(next, details) => {
 					if (details.reason === "item-press" && next !== null) {
 						setFrozenQuery(activeInput)
@@ -198,14 +221,21 @@ function PlaceInput({
 					if (details.reason === "input-change") {
 						setFrozenQuery(null)
 						setBrowsing(false)
+						setPointed(null)
 						onChange(next)
 					}
 				}}
-				onOpenChange={(open, details) => {
-					if (open) {
+				onOpenChange={(next, details) => {
+					setOpen(next)
+					setPointed(null)
+					if (next) {
 						setFrozenQuery(null)
 						setBrowsing(details.reason !== "input-change")
 					}
+				}}
+				onItemHighlighted={(item, details) => {
+					// Typing auto-highlights the first match; only a deliberate move previews it.
+					if (details.reason !== "none") setPointed(item ?? null)
 				}}
 				autoHighlight
 			>
@@ -219,9 +249,18 @@ function PlaceInput({
 					aria-describedby={hinted ? `${id}-autopopulated` : undefined}
 					className={hinted ? AUTOPOPULATED_BORDER : undefined}
 					showTrigger={false}
+					onFocus={() => {
+						if (open) return
+						setOpen(true)
+						setFrozenQuery(null)
+						setBrowsing(true)
+					}}
 				/>
-				<ComboboxContent className="w-(--anchor-width) min-w-0 data-empty:hidden">
-					<ComboboxList>
+				<ComboboxContent
+					className={cn("w-(--anchor-width) min-w-0", !levels && "data-empty:hidden")}
+				>
+					{/* About four suggestions, so the levels below stay in view above a phone keyboard. */}
+					<ComboboxList className="max-h-[min(--spacing(30),calc(var(--available-height)---spacing(28)))]">
 						{(suggestion: string) => {
 							const isCreate = activeIsNew && suggestion === activeQuery
 							const [name, ...outer] = locationParts(suggestion)
@@ -261,8 +300,66 @@ function PlaceInput({
 							)
 						}}
 					</ComboboxList>
+					{levels ? <LocationLevels levels={levels} /> : null}
 				</ComboboxContent>
 			</Combobox>
 		</FormField>
+	)
+}
+
+/**
+ * Where the typed or pointed-to text would be stored: one thin row per level, inner to outer,
+ * each with its icon and the part it holds. An empty level names itself faintly; a new part and
+ * the hidden default say so at the end of their row.
+ */
+function LocationLevels({ levels }: { levels: ReturnType<LocationIndex["preview"]> }) {
+	if (typeof levels === "string")
+		return (
+			<p
+				role="alert"
+				className="border-t border-border/50 px-3 py-2 text-xs text-destructive"
+			>
+				{levels}
+			</p>
+		)
+	return (
+		<dl
+			aria-label="Stored as"
+			className="grid gap-px border-t border-border/50 px-3 py-1.5 text-xs/relaxed"
+		>
+			{LOCATION_TYPES.map(type => {
+				const level = levels.levels[type]
+				const label = LOCATION_TYPE_LABELS[type]
+				return (
+					<div key={type} className="flex min-w-0 items-center gap-2">
+						<UiIcon
+							icon={LOCATION_TYPE_ICONS[type]}
+							aria-hidden
+							className={cn(
+								"size-3.5 shrink-0",
+								level && !level.hidden
+									? "text-foreground/75"
+									: "text-muted-foreground/60",
+							)}
+						/>
+						<dt className="sr-only">{label}</dt>
+						<dd
+							className={cn(
+								"flex min-w-0 flex-1 items-center gap-2",
+								!level && "text-muted-foreground/60",
+								level?.hidden && "text-muted-foreground",
+							)}
+						>
+							<span className="min-w-0 truncate">{level?.name ?? label}</span>
+							{level?.hidden || level?.isNew ? (
+								<span className="ml-auto shrink-0 text-[0.6875rem] text-muted-foreground">
+									{level.hidden ? "Default" : "New"}
+								</span>
+							) : null}
+						</dd>
+					</div>
+				)
+			})}
+		</dl>
 	)
 }

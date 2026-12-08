@@ -2331,6 +2331,7 @@ export const behaviourCoverage: Record<string, string[]> = {
 	"src/components/form/location-field.tsx#export.default.behaviour": [
 		"Record editor: people are added as chips and a Location splits into From and To",
 		"Statement rule editor: Title, People and Location offer existing Record values",
+		"Locations: focusing a Location field shows where the text is stored, level by level",
 	],
 	"src/components/form/location-field.tsx#field.input": [
 		"Record editor: people are added as chips and a Location splits into From and To",
@@ -2338,6 +2339,7 @@ export const behaviourCoverage: Record<string, string[]> = {
 	"src/components/form/location-field.tsx#field.options": [
 		"Statement rule editor: Title, People and Location offer existing Record values",
 		"Locations: list rows keep Place and Area, the preview reads plainly, and the filter keeps its tree",
+		"Locations: focusing a Location field shows where the text is stored, level by level",
 	],
 	"src/components/dialogs/location.tsx#editor.open": [
 		"Location editor: backdrop, values, cursors, fit and keyboard reopen work",

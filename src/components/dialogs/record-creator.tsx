@@ -92,6 +92,7 @@ export default function RecordCreatorDialog({
 		titles: [],
 		locations: [],
 		people: [],
+		locationTree: undefined,
 	}
 	// Resolve the Monthly Budget lookup before the popup mounts so the
 	// Analytics select keeps its laid-out label from the first frame.
@@ -494,6 +495,7 @@ export default function RecordCreatorDialog({
 												split_location: current.split_location,
 											}}
 											places={completions.locations}
+											tree={completions.locationTree}
 											suggestions={[
 												...new Set([
 													...(learned?.ranked.location ?? []),

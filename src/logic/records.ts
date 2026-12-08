@@ -630,5 +630,7 @@ export async function recordCompletions() {
 			.filter(option => option.text)
 			.sort((a, b) => a.text.localeCompare(b.text)),
 		people: byFrequency(records)(new Set(records.flatMap(r => r.people))),
+		/** Every Location and the defaults, so a Location field can show where text would land. */
+		locationTree: { rows: [...index.byId.values()], defaults: index.defaults },
 	}
 }

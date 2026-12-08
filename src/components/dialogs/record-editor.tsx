@@ -211,6 +211,7 @@ function RecordEditForm({
 		titles: [],
 		locations: [],
 		people: [],
+		locationTree: undefined,
 	}
 	// Statements attached in this form that the `statements` prop does not hold (yet).
 	const [attached, setAttached] = useState(statements)
@@ -466,6 +467,7 @@ function RecordEditForm({
 									placeholder="e.g. Shop, Area, City"
 									value={place}
 									places={completions.locations}
+									tree={completions.locationTree}
 									suggestions={completions.locations.map(option => option.text)}
 									errors={{
 										location: getApiFieldErrors("location"),
