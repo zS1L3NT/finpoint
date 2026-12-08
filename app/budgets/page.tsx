@@ -3,6 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks"
 import { motion } from "framer-motion"
 import { DateTime } from "luxon"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 import BudgetCreatorDialog from "@/components/dialogs/budget-creator"
@@ -169,7 +170,11 @@ function BudgetCard({ budget, onEdit }: { budget: Budget; onEdit: () => void }) 
 		>
 			<header className="flex items-start justify-between gap-3">
 				<div className="min-w-0">
-					<h4 className="truncate text-sm font-semibold">{budget.name}</h4>
+					<h4 className="truncate text-sm font-semibold">
+						<Link href={pathBudget(budget.id)} prefetch>
+							{budget.name}
+						</Link>
+					</h4>
 					<p className="mt-0.5 text-xs text-muted-foreground">
 						{formatBudgetDateWindow(budget)}
 					</p>

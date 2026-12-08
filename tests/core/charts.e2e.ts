@@ -89,7 +89,7 @@ test("Budget Records sheet: opens before navigation finishes and rows respond to
 	isMobile,
 }) => {
 	void workspace
-	let release = () => {}
+	let release: () => void = () => undefined
 	const navigation = new Promise<void>(resolve => {
 		release = resolve
 	})
