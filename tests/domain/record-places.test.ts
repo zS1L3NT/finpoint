@@ -6,6 +6,7 @@ import { beforeEach, expect, test } from "bun:test"
 import type { RecordRow, StatementRow } from "../../src/data/db"
 const { db } = await import("../../src/data/db")
 const { exportData, importData, parseImportFile } = await import("../../src/data/export-import")
+const { legacyLocation } = await import("../../src/data/record-places")
 const { hashSnapshot } = await import("../../src/data/snapshot-hash")
 const { createRecord, getRecord, listRecords, recordCompletions, updateRecord } = await import(
 	"../../src/logic/records"
@@ -118,7 +119,6 @@ test("upgrading turns Location text into a tree under the Singapore defaults and
 				{ ...record({ id: "group" }), people: "Sam & Alex", location: "Bugis" },
 				{ ...record({ id: "nobody" }), people: null },
 				{ ...record({ id: "climb" }), people: null, location: "Camp5, Paradigm Mall, Johor Bahru, Malaysia" },
-				// Too deep at first, and read before "group": a failed try must not keep its new rows.
 				{ ...record({ id: "deep" }), people: null, location: "Gate 3, Hall 2, Expo, Tampines, Singapore" },
 			].map(({ location_id: _id, to_location_id: _to, ...row }) => row),
 			statement_rules: [
@@ -149,16 +149,14 @@ test("upgrading turns Location text into a tree under the Singapore defaults and
 		await db.open()
 
 		expect(db.verno).toBe(12)
+		// Only a plain Country or City is taken out; the rest stays one Place, as typed.
 		expect(await tree()).toEqual([
 			"Bugis (place) < Singapore",
-			"Camp5 (place) < Paradigm Mall",
-			"Gate 3 / Hall 2 / Expo (place) < Tampines",
-			"Johor Bahru (city) < Malaysia",
+			"Camp5, Paradigm Mall, Johor Bahru (place) < Malaysia",
+			"Gate 3, Hall 2, Expo, Tampines (place) < Singapore",
 			"Malaysia (country)",
-			"Paradigm Mall (area) < Johor Bahru",
 			"Singapore (city) < Singapore",
 			"Singapore (country)",
-			"Tampines (area) < Singapore",
 		])
 		const group = await db.records.get("group")
 		expect(group).toMatchObject({ people: ["Sam & Alex"], to_location_id: null })
@@ -166,6 +164,16 @@ test("upgrading turns Location text into a tree under the Singapore defaults and
 		expect(await getRecord("group")).toMatchObject({ location: "Bugis", to_location: null })
 		expect(await db.records.get("nobody")).toMatchObject({ people: [], location_id: null })
 		expect((await getRecord("climb")).location).toBe("Camp5, Paradigm Mall, Johor Bahru, Malaysia")
+		expect((await getRecord("deep")).location).toBe("Gate 3, Hall 2, Expo, Tampines")
+		// Saving the same text again finds the upgraded Place instead of splitting it.
+		const before = await tree()
+		expect(await at("Camp5, Paradigm Mall, Johor Bahru, Malaysia")).toBe(
+			(await db.records.get("climb"))?.location_id,
+		)
+		expect(await at("Gate 3, Hall 2, Expo, Tampines")).toBe(
+			(await db.records.get("deep"))?.location_id,
+		)
+		expect(await tree()).toEqual(before)
 		// Statement Rules keep the text they were saved with.
 		expect((await db.statement_rules.get("rule"))?.actions).toEqual({
 			people: { value: ["Alex"] },
@@ -595,4 +603,32 @@ test("a list row shows the first two levels or the last two, never the middle pa
 	// The preview still leads with the innermost part and lists the rest beneath it.
 	expect(partsText(headlineParts(city))).toBe("Phuket")
 	expect(partsText(headlineParts(mall))).toBe("Paradigm Mall")
+})
+
+test("old Location text loses only a plain Country or City, whatever order or separator it used", () => {
+	const sg = { country: "Singapore", city: "Singapore" }
+	const read = (text: string, defaults = sg) => legacyLocation(text, defaults)
+	expect(read("McDonald's, Bedok")).toEqual({ place: "McDonald's, Bedok", city: null, country: null })
+	expect(read("Bedok, Singapore")).toEqual({ place: "Bedok", city: null, country: "Singapore" })
+	expect(read("Singapore, Singapore")).toEqual({ place: null, city: "Singapore", country: "Singapore" })
+	expect(read("Phuket, Thailand")).toEqual({ place: "Phuket", city: null, country: "Thailand" })
+	// Written outer to inner, or with other separators, the rest is still kept exactly as typed.
+	expect(read("Malaysia, Johor Bahru, Camp5")).toEqual({
+		place: "Johor Bahru, Camp5",
+		city: null,
+		country: "Malaysia",
+	})
+	expect(read("japan | Tokyo  |  Shibuya Sky")).toEqual({
+		place: "Tokyo  |  Shibuya Sky",
+		city: null,
+		country: "Japan",
+	})
+	expect(read("Home - Bukit Timah")).toEqual({ place: "Home - Bukit Timah", city: null, country: null })
+	expect(read("Thailand")).toEqual({ place: null, city: null, country: "Thailand" })
+	// A default city that is not a country name is plain too.
+	expect(read("Bangsar, Kuala Lumpur", { country: "Malaysia", city: "Kuala Lumpur" })).toEqual({
+		place: "Bangsar",
+		city: "Kuala Lumpur",
+		country: null,
+	})
 })

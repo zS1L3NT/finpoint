@@ -1,9 +1,11 @@
 import {
+	countryName,
 	type LocationDefaults,
-	LocationIndex,
 	type LocationNode,
-	locationParts,
+	type LocationType,
 } from "@/lib/locations"
+
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
 /**
  * Shared by IndexedDB upgrades and legacy backup conversion: People became a list, kept whole
@@ -32,30 +34,93 @@ export function migrateRuleActionPlaces(actions: Record<string, { value: unknown
 	)
 }
 
+/** Separators people use between parts of a place, most likely first. */
+const SEPARATORS = [",", ";", "|", " - ", " / "]
+
 /**
- * Shared by the IndexedDB upgrade and older backups: each Record's typed place text becomes the
- * Location tree, read from the outside in with the default country and city filled in where the
- * text leaves them out. Text deeper than four parts keeps its extra inner parts in the Place name.
+ * Splits old Location text into what is plainly a Country or City and the rest. Only the ends
+ * are checked, so text written inner to outer ("Bedok, Singapore") or outer to inner
+ * ("Singapore, Bedok") both work; whatever is left stays exactly as typed, separators and all.
+ */
+export function legacyLocation(
+	text: string,
+	defaults: LocationDefaults,
+): { place: string | null; city: string | null; country: string | null } {
+	const value = text.trim()
+	const separator = SEPARATORS.find(sep => value.includes(sep))
+	// Each part with where it sits in the text, so the rest can be cut out unchanged.
+	const parts: { name: string; start: number; end: number }[] = []
+	if (separator) {
+		let start = 0
+		for (const piece of value.split(separator)) {
+			const name = piece.trim()
+			if (name) {
+				const at = value.indexOf(name, start)
+				parts.push({ name, start: at, end: at + name.length })
+			}
+			start += piece.length + separator.length
+		}
+	} else if (value) parts.push({ name: value, start: 0, end: value.length })
+
+	let country: string | null = null
+	let city: string | null = null
+	const plain = (name: string) => {
+		const known = countryName(name)
+		if (!country && known) {
+			country = known
+			return true
+		}
+		if (!city && defaults.city && same(name, defaults.city)) {
+			city = defaults.city
+			return true
+		}
+		return false
+	}
+	while (parts.length) {
+		const last = parts.at(-1)
+		const first = parts[0]
+		if (last && plain(last.name)) parts.pop()
+		else if (parts.length > 1 && first && plain(first.name)) parts.shift()
+		else break
+	}
+	const head = parts[0]
+	const tail = parts.at(-1)
+	return { place: head && tail ? value.slice(head.start, tail.end) : null, city, country }
+}
+
+/**
+ * Shared by the IndexedDB upgrade and older backups: each Record's old place text becomes the
+ * Location tree. There is no telling how someone wrote it, so only a plain Country or City is
+ * taken out (see `legacyLocation`) and the rest becomes one Place, inside the default country
+ * and city when the text names neither.
  */
 export function migrateRecordLocations(
 	rows: Record<string, unknown>[],
 	defaults: LocationDefaults,
 	newId: () => string = () => crypto.randomUUID(),
 ): { locations: LocationNode[]; records: Record<string, unknown>[] } {
-	const index = new LocationIndex([], defaults)
 	const locations: LocationNode[] = []
-	const place = (value: unknown) => {
-		const parts = locationParts(typeof value === "string" ? value : null)
-		if (!parts.length) return null
-		// Text deeper than four levels keeps its outer parts and folds the rest into one Place.
-		for (let inner = 1; inner <= parts.length; inner++) {
-			const text = [parts.slice(0, inner).join(" / "), ...parts.slice(inner)].join(", ")
-			const result = index.place(text, newId)
-			if (typeof result === "string") continue
-			locations.push(...result.created)
-			return result.id
+	const known = new Map<string, LocationNode>()
+	const node = (name: string, type: LocationType, parent: LocationNode | null) => {
+		const key = [parent?.id ?? "", type, name.toLowerCase()].join("\u0000")
+		let row = known.get(key)
+		if (!row) {
+			row = { id: newId(), name, type, parent_id: parent?.id ?? null }
+			known.set(key, row)
+			locations.push(row)
 		}
-		return null
+		return row
+	}
+	const place = (value: unknown) => {
+		if (typeof value !== "string" || !value.trim()) return null
+		const legacy = legacyLocation(value, defaults)
+		const home = !legacy.country || same(legacy.country, defaults.country ?? "")
+		const countryText = legacy.country ?? (home ? defaults.country : null)
+		const country = countryText ? node(countryText, "country", null) : null
+		const cityText = legacy.city ?? (home ? defaults.city : null)
+		const city = cityText ? node(cityText, "city", country) : null
+		const parent = city ?? country
+		return (legacy.place ? node(legacy.place, "place", parent) : parent)?.id ?? null
 	}
 	const records = rows.map(({ location, to_location, ...row }) => {
 		// Rows already holding Location ids pass through unchanged.

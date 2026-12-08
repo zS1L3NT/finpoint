@@ -218,6 +218,25 @@ export class LocationIndex {
 			return row
 		}
 
+		// A name may hold commas itself (an upgraded Place keeps its old text whole), so each step
+		// tries the longest run of the parts left before a single one.
+		const match = (parentId: string | null, from: number) => {
+			for (let end = outer.length; end > from; end--) {
+				const row = this.child(parentId, outer.slice(from, end).reverse().join(", "))
+				if (row) return { row, next: end }
+			}
+			return null
+		}
+		const anywhere = () => {
+			for (let end = outer.length; end > 0; end--) {
+				const name = outer.slice(0, end).reverse().join(", ")
+				const rows = [...this.byId.values()].filter(row => same(row.name, name))
+				if (rows.length === 1 && rows[0]) return { row: rows[0], next: end }
+				if (rows.length) return null
+			}
+			return null
+		}
+
 		// Where the text starts: a top-level Location, a country, a place inside the defaults,
 		// or a single Location elsewhere with that name.
 		const [first = ""] = outer
@@ -230,11 +249,11 @@ export class LocationIndex {
 			if (country && !city && cityName) city = add(cityName, "city", country) ?? undefined
 			return city ?? country ?? null
 		}
-		const top = this.child(null, first)
+		const top = match(null, 0)
 		const country = countryName(first)
 		if (top) {
-			parent = top
-			index = 1
+			parent = top.row
+			index = top.next
 		} else if (country) {
 			const row = add(country, "country", null)
 			if (!row) return { id: null, created, changed }
@@ -243,21 +262,17 @@ export class LocationIndex {
 		} else {
 			const { country: homeCountry, city: homeCity } = this.home
 			const nearby =
-				(homeCity && this.child(homeCity.id, first)) ??
-				(homeCountry && this.child(homeCountry.id, first))
-			const elsewhere = [...this.byId.values()].filter(row => same(row.name, first))
-			if (nearby) {
-				parent = nearby
-				index = 1
-			} else if (elsewhere.length === 1 && elsewhere[0]) {
-				parent = elsewhere[0]
-				index = 1
+				(homeCity && match(homeCity.id, 0)) ?? (homeCountry && match(homeCountry.id, 0))
+			const elsewhere = nearby ? null : anywhere()
+			const found = nearby || elsewhere
+			if (found) {
+				parent = found.row
+				index = found.next
 			} else parent = home()
 		}
 
-		for (; index < outer.length; index++) {
-			const name = outer[index] ?? ""
-			let found = this.child(parent?.id ?? null, name)
+		while (index < outer.length) {
+			let found = match(parent?.id ?? null, index)
 			// A country's places sit in its city when the text skips the city: the default city,
 			// or a city named like its country (Singapore, Singapore).
 			if (!found && parent?.type === "country") {
@@ -270,7 +285,7 @@ export class LocationIndex {
 								row => row.type === "city" && same(row.name, country.name),
 							)
 				if (city) {
-					found = this.child(city.id, name)
+					found = match(city.id, index)
 					if (!found) {
 						parent = city
 						break
@@ -278,7 +293,8 @@ export class LocationIndex {
 				}
 			}
 			if (!found) break
-			parent = found
+			parent = found.row
+			index = found.next
 		}
 
 		const rest = outer.slice(index)
