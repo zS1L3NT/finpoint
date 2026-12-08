@@ -1060,3 +1060,38 @@ test.describe("pending queue URL state", () => {
 		await expect(search).toHaveValue("")
 	})
 })
+
+test("Budget cards: prefetched details open without another route request", async ({
+	page,
+	workspace,
+}) => {
+	test.skip(
+		process.env.PLAYWRIGHT_SERVER !== "production",
+		"Next.js prefetches only in production",
+	)
+	void workspace
+	const prefetched = page.waitForResponse(
+		response =>
+			new URL(response.url()).pathname === "/budgets/t1-b-manual" &&
+			response.request().headers().rsc === "1" &&
+			!response.request().headers()["next-router-prefetch"],
+	)
+	await page.goto("/budgets?query=October+Buffer")
+	const response = await prefetched
+	expect(response.ok()).toBe(true)
+	// RSC prefetch streams can remain open. Let that request continue, but reject any
+	// new detail request so navigation must use the route already being prefetched.
+	const detailRoute = "**/budgets/t1-b-manual?**"
+	await page.route(detailRoute, route => route.abort())
+	try {
+		await page.getByRole("link", { name: "October Buffer", exact: true }).click()
+		await expect(
+			page.getByRole("heading", { name: "October Buffer", exact: true }),
+		).toBeVisible()
+		await expect(page.getByRole("main")).toContainText("FairPrice Run")
+	} finally {
+		await page.unroute(detailRoute)
+	}
+	await page.getByRole("button", { name: "Back to Budgets", exact: true }).click()
+	await expect(page).toHaveURL(/\/budgets\?query=October\+Buffer$/)
+})

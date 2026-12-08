@@ -408,10 +408,11 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 							{categoryData.length ? (
 								<CategorySpendingMix
 									categories={categoryData}
-									footnote={null}
 									recordHref={id =>
 										`${pathBudget(budget?.id ?? "")}?${new URLSearchParams({ records: "1", category: id })}`
 									}
+									onSelect={category => openDrill({ category })}
+									footnote={null}
 								/>
 							) : (
 								<p className="py-10 text-center text-xs text-muted-foreground">

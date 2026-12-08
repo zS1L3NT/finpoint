@@ -83,6 +83,54 @@ test("Budget detail: category and chart day drills open the Budget's Records in 
 	})
 })
 
+test("Budget Records sheet: opens before navigation finishes and rows respond to hover", async ({
+	page,
+	workspace,
+	isMobile,
+}) => {
+	void workspace
+	let release: () => void = () => undefined
+	const navigation = new Promise<void>(resolve => {
+		release = resolve
+	})
+	await page.route("**/budgets/t1-b-manual?**", async route => {
+		if (new URL(route.request().url()).searchParams.has("records")) await navigation
+		await route.continue()
+	})
+	await page.goto("/budgets/t1-b-manual")
+	const category = card(page, "Spending by category").getByRole("link", {
+		name: /^Groceries/,
+	})
+	const sheet = page.getByRole("dialog", { name: "Groceries", exact: true })
+	try {
+		await category.click()
+		// The URL request is held: opening must use the already-loaded Budget Records.
+		await expect(sheet).toBeVisible({ timeout: 2000 })
+		await expect(sheet).toContainText("FairPrice Run")
+	} finally {
+		release()
+	}
+	await expect(page).toHaveURL(/category=t1-cat-groceries/)
+	if (!isMobile) {
+		const row = sheet
+			.getByRole("link", { name: "Open FairPrice Run", exact: true })
+			.filter({ visible: true })
+			.locator('xpath=ancestor::*[contains(@class,"grid-cols-subgrid")][1]')
+		await page.mouse.move(0, 0)
+		const background = await row.evaluate(element => getComputedStyle(element).backgroundColor)
+		await row.hover()
+		await expect
+			.poll(() => row.evaluate(element => getComputedStyle(element).backgroundColor))
+			.not.toBe(background)
+	}
+	await page.goBack()
+	await expect(sheet).toHaveCount(0)
+	await page.goForward()
+	await expect(sheet).toBeVisible()
+	await page.reload()
+	await expect(sheet).toContainText("FairPrice Run")
+})
+
 test("Budget detail: usage tooltip reconciles actual and projected spending even with a zero plan", async ({
 	page,
 }) => {

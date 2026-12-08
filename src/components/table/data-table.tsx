@@ -123,7 +123,8 @@ function DataTable<TData extends { id: string }, TValue>({
 											}
 											className={cn(
 												"px-3 py-2.5 text-sm transition-colors duration-150 ease-out data-[state=selected]:bg-muted",
-												onRowClick && "cursor-pointer active:bg-muted/60",
+												onRowClick &&
+													"cursor-pointer hover:bg-muted/50 active:bg-muted/60",
 											)}
 										>
 											{mobileRow(row)}
@@ -206,7 +207,7 @@ function DataTable<TData extends { id: string }, TValue>({
 												}
 												className={cn(
 													onRowClick &&
-														"cursor-pointer active:bg-muted/60",
+														"cursor-pointer hover:bg-muted/50 active:bg-muted/60",
 													getRowClassName?.(row),
 												)}
 											>
