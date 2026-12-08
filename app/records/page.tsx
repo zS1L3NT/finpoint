@@ -243,7 +243,7 @@ function RecordCreatorHost({ categories }: { categories: CategoryWithChildren[] 
 			setIsOpen={setIsOpen}
 			trigger={
 				<Button className="w-full sm:w-auto">
-					<IconifyIcon icon="lucide:plus" /> Create Pending Record
+					<IconifyIcon icon="lucide:plus" /> Create Record
 				</Button>
 			}
 		/>
@@ -370,7 +370,7 @@ function RecordFilters({
 			>
 				<SelectItem value="all">Any status</SelectItem>
 				<SelectItem value="true">Complete</SelectItem>
-				<SelectItem value="false">Pending</SelectItem>
+				<SelectItem value="false">Incomplete</SelectItem>
 			</FilterSelect>
 
 			<FilterField

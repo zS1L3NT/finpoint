@@ -834,6 +834,8 @@ test("filter bar: active filters are highlighted one for one with the Clear coun
 		const active = page.locator("[data-filter][data-active]")
 		await expect(active).toHaveCount(1)
 		await expect(active).toHaveAttribute("data-filter", name)
+		if (url === "/records?is_allocated=false")
+			await expect(active.getByRole("combobox")).toHaveText("Incomplete")
 		await expect(page.getByRole("button", { name: /^Clear \d/ })).toHaveAccessibleName(
 			"Clear 1",
 		)

@@ -6390,7 +6390,7 @@
       "file_type": "code",
       "norm_label": "clickbackdropbeside()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1175"
+      "source_location": "L1160"
     },
     {
       "id": "tests_core_editors_e2e_confirmrepeatedly",
@@ -6402,7 +6402,7 @@
       "file_type": "code",
       "norm_label": "confirmrepeatedly()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1552"
+      "source_location": "L1537"
     },
     {
       "id": "tests_core_editors_e2e_containedfooter",
@@ -6426,7 +6426,7 @@
       "file_type": "code",
       "norm_label": "expectlevels()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1169"
+      "source_location": "L1154"
     },
     {
       "id": "tests_core_editors_e2e_holdwrites",
@@ -6438,7 +6438,7 @@
       "file_type": "code",
       "norm_label": "holdwrites()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1494"
+      "source_location": "L1479"
     },
     {
       "id": "tests_core_editors_e2e_listrow",
@@ -6450,7 +6450,7 @@
       "file_type": "code",
       "norm_label": "listrow()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1182"
+      "source_location": "L1167"
     },
     {
       "id": "tests_core_editors_e2e_readrows",
@@ -6462,7 +6462,7 @@
       "file_type": "code",
       "norm_label": "readrows()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1463"
+      "source_location": "L1448"
     },
     {
       "id": "tests_core_editors_e2e_releasewrites",
@@ -6474,7 +6474,7 @@
       "file_type": "code",
       "norm_label": "releasewrites()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1546"
+      "source_location": "L1531"
     },
     {
       "id": "tests_core_editors_e2e_resubmitwhileclosing",
@@ -6486,7 +6486,7 @@
       "file_type": "code",
       "norm_label": "resubmitwhileclosing()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1483"
+      "source_location": "L1468"
     },
     {
       "id": "tests_core_editors_e2e_spyonwrites",
@@ -6498,7 +6498,7 @@
       "file_type": "code",
       "norm_label": "spyonwrites()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1524"
+      "source_location": "L1509"
     },
     {
       "id": "tests_core_editors_e2e_startcounting",
@@ -6510,7 +6510,7 @@
       "file_type": "code",
       "norm_label": "startcounting()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1538"
+      "source_location": "L1523"
     },
     {
       "id": "tests_core_editors_e2e_writeattempts",
@@ -6522,7 +6522,7 @@
       "file_type": "code",
       "norm_label": "writeattempts()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1543"
+      "source_location": "L1528"
     },
     {
       "id": "tests_support_assertions_expectpointercursor",
@@ -12006,7 +12006,7 @@
       "file_type": "code",
       "norm_label": ".transaction()",
       "source_file": "tests/core/routes.e2e.ts",
-      "source_location": "L1126"
+      "source_location": "L1121"
     },
     {
       "id": "tests_core_tables_e2e_rowhref",
@@ -57252,6 +57252,18 @@
     },
     {
       "source": "tests_core_editors_e2e",
+      "target": "tests_core_editors_e2e_expectlevels",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "tests/core/editors.e2e.ts",
+      "source_location": "L1154",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_core_editors_e2e",
       "target": "tests_core_editors_e2e_chooserange",
       "relation": "contains",
       "_origin": "ast",
@@ -57264,18 +57276,6 @@
     },
     {
       "source": "tests_core_editors_e2e",
-      "target": "tests_core_editors_e2e_expectlevels",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "context": "call",
-      "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1169",
-      "weight": 1.0
-    },
-    {
-      "source": "tests_core_editors_e2e",
       "target": "tests_core_editors_e2e_clickbackdropbeside",
       "relation": "contains",
       "_origin": "ast",
@@ -57283,7 +57283,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1175",
+      "source_location": "L1160",
       "weight": 1.0
     },
     {
@@ -57295,7 +57295,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1182",
+      "source_location": "L1167",
       "weight": 1.0
     },
     {
@@ -57319,7 +57319,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1463",
+      "source_location": "L1448",
       "weight": 1.0
     },
     {
@@ -57331,7 +57331,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1483",
+      "source_location": "L1468",
       "weight": 1.0
     },
     {
@@ -57343,7 +57343,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1494",
+      "source_location": "L1479",
       "weight": 1.0
     },
     {
@@ -57355,7 +57355,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1524",
+      "source_location": "L1509",
       "weight": 1.0
     },
     {
@@ -57367,7 +57367,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1538",
+      "source_location": "L1523",
       "weight": 1.0
     },
     {
@@ -57379,7 +57379,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1543",
+      "source_location": "L1528",
       "weight": 1.0
     },
     {
@@ -57391,7 +57391,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1546",
+      "source_location": "L1531",
       "weight": 1.0
     },
     {
@@ -57403,7 +57403,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1552",
+      "source_location": "L1537",
       "weight": 1.0
     },
     {
@@ -127615,5 +127615,5 @@
       "source_file": "tests/README.md"
     }
   ],
-  "built_at_commit": "5df480defc422bb96d1c05a542d57d7ec1f15620"
+  "built_at_commit": "d6e68d872b657639cccb93db05abec88a6305bbf"
 }

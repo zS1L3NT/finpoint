@@ -12,7 +12,7 @@ test("chrome buttons: navigate months and create Records by keyboard, toggle the
 		await page.keyboard.press("Enter")
 		await expect(page.getByRole("heading", { name: "September 2026", level: 2 })).toBeVisible()
 		await page.goto("/records")
-		const create = page.getByRole("button", { name: /create pending record/i }).first()
+		const create = page.getByRole("button", { name: "Create Record", exact: true })
 		await expectPointerCursor(create)
 		await create.focus()
 		await page.keyboard.press("Space")

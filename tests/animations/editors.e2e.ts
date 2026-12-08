@@ -99,7 +99,7 @@ const editors = [
 	{
 		name: "Record creator",
 		route: "/records",
-		trigger: "Create Pending Record",
+		trigger: "Create Record",
 		title: "Create New Record",
 		field: "Title",
 		value: "",
@@ -278,12 +278,7 @@ test("Record creator: pending warning reveals and collapses smoothly", {
 		await test.step(`Record creator: pending warning reveals and collapses smoothly for amount ${amount}`, async () => {
 			void workspace
 			const text = `${longText}(${amount})`
-			const dialog = await openEditor(
-				page,
-				"/records",
-				"Create Pending Record",
-				"Create New Record",
-			)
+			const dialog = await openEditor(page, "/records", "Create Record", "Create New Record")
 			await dialog.getByLabel("Title", { exact: true }).fill(text)
 			await dialog.getByLabel("Description", { exact: true }).fill(longText)
 			await dialog.getByLabel("Amount", { exact: true }).fill(amount)
