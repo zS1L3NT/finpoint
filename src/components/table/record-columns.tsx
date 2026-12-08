@@ -4,6 +4,7 @@ import { useMemo } from "react"
 import Icon from "@/components/icon"
 import MonthlyBudgetBadge from "@/components/monthly-budget-badge"
 import { Badge } from "@/components/ui/badge"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { canUseMonthlyBudget, treatmentLabel } from "@/lib/analytics"
 import { classForCurrency, cn, formatCurrency, parseDatetime } from "@/lib/utils"
 import { pendingBadges } from "@/logic/pending"
@@ -244,9 +245,11 @@ export function useRecordMobileRow<TRecord extends RecordRow>({
 }: RecordTableOptions<TRecord> & {
 	leading?: (record: TRecord) => React.ReactNode
 }): (row: Row<TRecord>) => React.ReactNode {
+	const isMobile = useIsMobile()
 	return useMemo(
 		() => (row: Row<TRecord>) => {
 			const record = row.original
+			const status = <PendingBadge record={record} />
 			const value = amount === "allocated" ? (record.pivot?.amount ?? 0) : record.amount
 
 			// Three cells (main, amount, actions) for the list's shared subgrid.
@@ -256,13 +259,15 @@ export function useRecordMobileRow<TRecord extends RecordRow>({
 						{leading?.(record)}
 						<Icon {...record.category} size={14} />
 						<div className="min-w-0 flex-1">
-							<p className="flex">
+							{/* Wide rows set the status beside the title, as every other Record list does;
+							    phone rows move it to the second line so the title keeps the full width. */}
+							<p className="flex min-w-0 items-center gap-1.5">
 								<RecordTitle record={record} onOpen={onOpen} />
+								{isMobile ? null : status}
 							</p>
-							{/* The status shares the second line so the title keeps the full width. */}
 							<RecordDetails
 								record={record}
-								status={<PendingBadge record={record} />}
+								status={isMobile ? status : null}
 								details={[record.subtitle, formatRowTime(record.datetime, grouped)]
 									.filter(Boolean)
 									.join(" · ")}
@@ -283,6 +288,6 @@ export function useRecordMobileRow<TRecord extends RecordRow>({
 				</>
 			)
 		},
-		[amount, onOpen, extraActions, leading, grouped],
+		[amount, onOpen, extraActions, leading, grouped, isMobile],
 	)
 }
