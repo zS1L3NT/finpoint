@@ -25,6 +25,7 @@
 
 ## Generated / Ignored Files
 - Biome ignores `src/components/ui/**/*`.
+- `src/lib/city-list.ts` is generated from GeoNames (CC BY 4.0) by `bun scripts/city-list.ts <cities15000.txt>`; regenerate it rather than editing it.
 
 ## Project Graph
 - Use `graphify-out/graph.json` to locate relevant symbols and dependencies before architecture or change-impact investigations; verify findings against current source.

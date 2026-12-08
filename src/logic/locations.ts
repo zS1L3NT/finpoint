@@ -146,10 +146,12 @@ async function editLocations(
 export const rewriteRulesForDefaults = (before: LocationDefaults, after: LocationDefaults) =>
 	editLocations(async () => new Map(), { before, after })
 
-function locationName(value: string) {
+/** Only a Place may keep commas: upgraded text the app could not split stays whole in one. */
+function locationName(value: string, type: LocationType) {
 	const name = value.trim()
 	if (!name) throw new ValidationError({ name: ["Enter a name."] })
-	if (name.includes(",")) throw new ValidationError({ name: ["Leave commas out of a name."] })
+	if (type !== "place" && name.includes(","))
+		throw new ValidationError({ name: ["Leave commas out of a name."] })
 	return name
 }
 
@@ -171,7 +173,7 @@ function checkFree(index: LocationIndex, row: LocationRow, parent: string | null
 export const renameLocation = (id: string, value: string) =>
 	editLocations(async index => {
 		const row = found(index, id)
-		const name = locationName(value)
+		const name = locationName(value, row.type)
 		checkFree(index, row, row.parent_id, name)
 		await db.locations.update(id, { name })
 	})

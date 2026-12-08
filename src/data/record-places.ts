@@ -1,4 +1,5 @@
 import {
+	cityCountriesOf,
 	countryName,
 	type LocationDefaults,
 	type LocationNode,
@@ -38,7 +39,8 @@ export function migrateRuleActionPlaces(actions: Record<string, { value: unknown
 const SEPARATORS = [",", ";", "|", " - ", " / "]
 
 /**
- * Splits old Location text into what is plainly a Country or City and the rest. Only the ends
+ * Splits old Location text into what is plainly a Country (the country list) or City (the default
+ * city, or the city list) and the rest. Only the ends
  * are checked, so text written inner to outer ("Bedok, Singapore") or outer to inner
  * ("Singapore, Bedok") both work; whatever is left stays exactly as typed, separators and all.
  */
@@ -64,17 +66,29 @@ export function legacyLocation(
 
 	let country: string | null = null
 	let city: string | null = null
+	// The country a city on the list is in, when the text does not name one.
+	let cityCountry: string | null = null
 	const plain = (name: string) => {
 		const known = countryName(name)
-		if (!country && known) {
+		if (!country && known && (!cityCountry || same(known, cityCountry))) {
 			country = known
 			return true
 		}
-		if (!city && defaults.city && same(name, defaults.city)) {
+		if (city) return false
+		if (defaults.city && same(name, defaults.city)) {
 			city = defaults.city
 			return true
 		}
-		return false
+		const countries = cityCountriesOf(name)
+		const home = country
+			? countries.find(other => same(other, country ?? ""))
+			: countries.length === 1
+				? countries[0]
+				: undefined
+		if (!home) return false
+		city = name
+		cityCountry = home
+		return true
 	}
 	while (parts.length) {
 		const last = parts.at(-1)
@@ -85,7 +99,11 @@ export function legacyLocation(
 	}
 	const head = parts[0]
 	const tail = parts.at(-1)
-	return { place: head && tail ? value.slice(head.start, tail.end) : null, city, country }
+	return {
+		place: head && tail ? value.slice(head.start, tail.end) : null,
+		city,
+		country: country ?? cityCountry,
+	}
 }
 
 /**

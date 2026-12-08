@@ -1,3 +1,5 @@
+import { CITY_LIST } from "@/lib/city-list"
+
 /**
  * Locations form one tree of typed places: a Place (shop or venue) inside an Area (branch, mall or
  * park), inside a City, inside a Country. Any level can be skipped. Text reads inner to outer
@@ -102,6 +104,34 @@ export const COUNTRY_NAMES = () => [...countries().values()].sort((a, b) => a.lo
 export const countryName = (name: string) => countries().get(name.trim().toLowerCase()) ?? null
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+
+let cityCountries: Map<string, string[]> | undefined
+
+/** The countries a city of this name is in, by the bundled GeoNames list (see city-list.ts). */
+export function cityCountriesOf(name: string): string[] {
+	if (!cityCountries) {
+		cityCountries = new Map()
+		const regions = new Intl.DisplayNames(["en"], { type: "region" })
+		for (const line of CITY_LIST.split("\n")) {
+			const colon = line.indexOf(":")
+			const code = line.slice(0, colon)
+			const country = regions.of(code)
+			if (!country || country === code) continue
+			for (const city of line.slice(colon + 1).split("|")) {
+				const key = city.toLowerCase()
+				cityCountries.set(key, [...(cityCountries.get(key) ?? []), country])
+			}
+		}
+	}
+	return cityCountries.get(name.trim().toLowerCase()) ?? []
+}
+
+/** Whether the city list puts a city of this name in `country`. */
+export const isCityOf = (name: string, country: string) =>
+	cityCountriesOf(name).some(other => same(other, country))
+
+/** Where a level of some text would land: its name, and whether it is new or a hidden default. */
+export type LevelPreview = { name: string; isNew: boolean; hidden: boolean }
 
 /**
  * Every Location with its parents, plus the defaults the user hides. Placing text may add rows
@@ -265,9 +295,19 @@ export class LocationIndex {
 				(homeCity && match(homeCity.id, 0)) ?? (homeCountry && match(homeCountry.id, 0))
 			const elsewhere = nearby ? null : anywhere()
 			const found = nearby || elsewhere
+			// A city the list places in one country starts there; the city itself follows below.
+			const cities = cityCountriesOf(first)
+			const cityCountry = cities.length === 1 ? cities[0] : undefined
 			if (found) {
 				parent = found.row
 				index = found.next
+			} else if (cityCountry) {
+				const row =
+					this.childrenOf(null).find(
+						row => row.type === "country" && same(row.name, cityCountry),
+					) ?? add(cityCountry, "country", null)
+				if (!row) return { id: null, created, changed }
+				parent = row
 			} else parent = home()
 		}
 
@@ -275,7 +315,11 @@ export class LocationIndex {
 			let found = match(parent?.id ?? null, index)
 			// A country's places sit in its city when the text skips the city: the default city,
 			// or a city named like its country (Singapore, Singapore).
-			if (!found && parent?.type === "country") {
+			if (
+				!found &&
+				parent?.type === "country" &&
+				!isCityOf(outer[index] ?? "", parent.name)
+			) {
 				const country: LocationNode = parent
 				const city =
 					country.id === this.home.country?.id
@@ -306,7 +350,7 @@ export class LocationIndex {
 			parent?.type === "place" && fitsInside("area", grand?.type ?? null)
 				? "area"
 				: (parent?.type ?? null)
-		const types = typesFor(parentType, rest.length)
+		const types = typesFor(parentType, rest, parent?.type === "country" ? parent.name : null)
 		if (!types) {
 			this.forget(created)
 			return TOO_DEEP
@@ -320,20 +364,52 @@ export class LocationIndex {
 		})
 		return { id: parent?.id ?? null, created, changed }
 	}
+
+	/** Where some text would land, outer level first, without storing anything. */
+	preview(text: string): { levels: Partial<Record<LocationType, LevelPreview>> } | string {
+		const copy = new LocationIndex(
+			[...this.byId.values()].map(row => ({ ...row })),
+			this.defaults,
+		)
+		let next = 0
+		const result = copy.place(text, () => `preview-${next++}`)
+		if (typeof result === "string") return result
+		const created = new Set(result.created.map(row => row.id))
+		const levels: Partial<Record<LocationType, LevelPreview>> = {}
+		for (const row of copy.chain(result.id))
+			levels[row.type] = {
+				name: row.name,
+				isNew: created.has(row.id),
+				hidden: copy.isHidden(row),
+			}
+		return { levels }
+	}
 }
 
 const TOO_DEEP = "Use at most four parts: Place, Area, City and Country."
 
 /**
- * The types for new parts, outer to inner, inside a parent of `parent` type. Under a country the
- * first new part is its City; the innermost is a Place and the one outside it an Area.
+ * The types for new parts, outer to inner, inside a parent of `parent` type. Above a city, a part
+ * the city list knows is the City and the parts inside it its Area and Place. Otherwise the
+ * innermost part is a Place and the one outside it an Area; a third part under a country is
+ * its City.
  */
-function typesFor(parent: LocationType | null, count: number): LocationType[] | null {
+function typesFor(
+	parent: LocationType | null,
+	parts: string[],
+	country: string | null,
+): LocationType[] | null {
 	const allowed = LOCATION_TYPES.filter(type => fitsInside(type, parent))
-	if (count > allowed.length) return null
-	const inner = LOCATION_TYPES.slice(0, count).reverse()
-	if (parent === "country") return ["city", ...LOCATION_TYPES.slice(0, count - 1).reverse()]
-	return inner.every(type => allowed.includes(type)) ? inner : null
+	if (parts.length > allowed.length) return null
+	const inner = (count: number) => LOCATION_TYPES.slice(0, count).reverse()
+	const [outer = "", ...inside] = parts
+	if (parent === "country" || parent === null) {
+		const city = country ? isCityOf(outer, country) : cityCountriesOf(outer).length > 0
+		if (city && inside.length <= 2) return ["city", ...inner(inside.length)]
+	}
+	if (parent === "country" && parts.length === 3) return ["city", "area", "place"]
+	const types = inner(parts.length)
+	return types.every(type => allowed.includes(type)) ? types : null
 }
 
 /**

@@ -149,11 +149,13 @@ test("upgrading turns Location text into a tree under the Singapore defaults and
 		await db.open()
 
 		expect(db.verno).toBe(12)
-		// Only a plain Country or City is taken out; the rest stays one Place, as typed.
+		// Only a plain Country or City (the city list knows Johor Bahru, not Tampines) is taken
+		// out; the rest stays one Place, as typed.
 		expect(await tree()).toEqual([
 			"Bugis (place) < Singapore",
-			"Camp5, Paradigm Mall, Johor Bahru (place) < Malaysia",
+			"Camp5, Paradigm Mall (place) < Johor Bahru",
 			"Gate 3, Hall 2, Expo, Tampines (place) < Singapore",
+			"Johor Bahru (city) < Malaysia",
 			"Malaysia (country)",
 			"Singapore (city) < Singapore",
 			"Singapore (country)",
@@ -207,6 +209,12 @@ test("an older backup converts Location text, and a current one must name Locati
 	expect(parsed.tables.records).toMatchObject([
 		{ id: "trip", people: ["Sam & Alex"], location_id: home?.id, to_location_id: null },
 	])
+	// Text the upgrade cannot split stays one Place, commas and all, and still restores.
+	old.tables.records[0].location = "Din Tai Fung, Paradigm Mall"
+	const kept = parseImportFile(JSON.stringify(old))
+	expect(kept.tables.locations).toContainEqual(
+		expect.objectContaining({ name: "Din Tai Fung, Paradigm Mall", type: "place" }),
+	)
 
 	await importData(backup)
 	expect(await getRecord("trip")).toMatchObject({ location: "Home", to_location: "Changi" })
@@ -502,9 +510,13 @@ test("the Locations editor renames, retypes, moves and merges, carrying Records 
 	expect(await errorsOf(renameLocation(await id("Bugis"), "bukit timah"))).toEqual({
 		name: ["Bukit Timah is already there. Merge them instead."],
 	})
-	expect(await errorsOf(renameLocation(await id("Bugis"), "Bugis, Singapore"))).toEqual({
+	// Only a Place keeps commas, as upgraded text the app could not split does.
+	expect(await errorsOf(renameLocation(await id("Paradigm JB"), "Paradigm, JB"))).toEqual({
 		name: ["Leave commas out of a name."],
 	})
+	await renameLocation(await id("Bugis"), "Bugis, Exit B")
+	expect(await idOf("Bugis, Exit B", "place")).toBeTruthy()
+	await renameLocation(await id("Bugis, Exit B"), "Bugis")
 
 	await changeLocationType(await id("Bukit Timah"), "area")
 	expect((await getRecord("walk")).location_parts).toMatchObject([{ type: "area" }])
@@ -611,16 +623,28 @@ test("old Location text loses only a plain Country or City, whatever order or se
 	expect(read("McDonald's, Bedok")).toEqual({ place: "McDonald's, Bedok", city: null, country: null })
 	expect(read("Bedok, Singapore")).toEqual({ place: "Bedok", city: null, country: "Singapore" })
 	expect(read("Singapore, Singapore")).toEqual({ place: null, city: "Singapore", country: "Singapore" })
-	expect(read("Phuket, Thailand")).toEqual({ place: "Phuket", city: null, country: "Thailand" })
+	expect(read("Phuket, Thailand")).toEqual({ place: null, city: "Phuket", country: "Thailand" })
+	// A city the list puts in one country brings that country along.
+	expect(read("Patong Beach, Phuket")).toEqual({
+		place: "Patong Beach",
+		city: "Phuket",
+		country: "Thailand",
+	})
+	// Singapore keeps only its capital on the list, so its estates stay in the Place.
+	expect(read("Kopitiam, Bukit Timah")).toEqual({
+		place: "Kopitiam, Bukit Timah",
+		city: null,
+		country: null,
+	})
 	// Written outer to inner, or with other separators, the rest is still kept exactly as typed.
 	expect(read("Malaysia, Johor Bahru, Camp5")).toEqual({
-		place: "Johor Bahru, Camp5",
-		city: null,
+		place: "Camp5",
+		city: "Johor Bahru",
 		country: "Malaysia",
 	})
 	expect(read("japan | Tokyo  |  Shibuya Sky")).toEqual({
-		place: "Tokyo  |  Shibuya Sky",
-		city: null,
+		place: "Shibuya Sky",
+		city: "Tokyo",
 		country: "Japan",
 	})
 	expect(read("Home - Bukit Timah")).toEqual({ place: "Home - Bukit Timah", city: null, country: null })
@@ -631,4 +655,55 @@ test("old Location text loses only a plain Country or City, whatever order or se
 		city: "Kuala Lumpur",
 		country: null,
 	})
+})
+
+test("typed text finds its City on the city list, and a preview shows each level without storing it", async () => {
+	await at("McDonald's, Bedok")
+	const index = await loadLocations()
+	const before = await tree()
+	const levels = (text: string) => {
+		const result = index.preview(text)
+		if (typeof result === "string") return result
+		return Object.fromEntries(
+			Object.entries(result.levels).map(([type, level]) => [
+				type,
+				`${level?.name}${level?.isNew ? " (new)" : ""}${level?.hidden ? " (hidden)" : ""}`,
+			]),
+		)
+	}
+	expect(levels("Phuket, Thailand")).toEqual({ city: "Phuket (new)", country: "Thailand (new)" })
+	expect(levels("Bangkok Airport, Thailand")).toEqual({
+		place: "Bangkok Airport (new)",
+		country: "Thailand (new)",
+	})
+	expect(levels("Patong Beach, Phuket")).toEqual({
+		place: "Patong Beach (new)",
+		city: "Phuket (new)",
+		country: "Thailand (new)",
+	})
+	expect(levels("McDonald's, Bedok")).toEqual({
+		place: "McDonald's",
+		area: "Bedok",
+		city: "Singapore (hidden)",
+		country: "Singapore (hidden)",
+	})
+	expect(levels("Kopitiam, Bedok")).toEqual({
+		place: "Kopitiam (new)",
+		area: "Bedok",
+		city: "Singapore (hidden)",
+		country: "Singapore (hidden)",
+	})
+	expect(levels("A, B, C, D, E")).toBe("Use at most four parts: Place, Area, City and Country.")
+	// Previewing stores nothing and leaves every type as it was.
+	expect(await tree()).toEqual(before)
+
+	await at("Patong Beach, Phuket")
+	await at("Jungceylon, Patong, Phuket, Thailand")
+	expect((await tree()).filter(row => !row.includes("Singapore") && !row.includes("Bedok"))).toEqual([
+		"Jungceylon (place) < Patong",
+		"Patong (area) < Phuket",
+		"Patong Beach (place) < Phuket",
+		"Phuket (city) < Thailand",
+		"Thailand (country)",
+	])
 })

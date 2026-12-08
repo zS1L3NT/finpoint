@@ -214,10 +214,11 @@ export function parseImportFile(text: string): FinpointExport {
 		const parentType = row.parent_id == null ? null : locationTypes.get(row.parent_id)
 		if (
 			!isText(row.id) ||
+			// Only a Place may hold commas: old text the upgrade could not split stays in one.
 			!(
 				isText(row.name) &&
 				(row.name as string).trim() &&
-				!(row.name as string).includes(",")
+				(row.type === "place" || !(row.name as string).includes(","))
 			) ||
 			!LOCATION_TYPES.includes(row.type as LocationType) ||
 			!(row.parent_id === null || isText(row.parent_id)) ||
