@@ -650,6 +650,16 @@ function RecordEditForm({
 																	statement.description ||
 																	"No description"
 																}
+																badge={
+																	statement.is_pending ? (
+																		<Badge
+																			variant="warning"
+																			className="shrink-0"
+																		>
+																			Pending
+																		</Badge>
+																	) : null
+																}
 																media={
 																	<BankMark
 																		bank={

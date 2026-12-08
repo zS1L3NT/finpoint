@@ -247,7 +247,7 @@ test("allocator: exact Statements allocate to a new Record and persist across re
 	await expect(record).toContainText("Workflow exact supper")
 	await expect(record.getByText("STARBUCKS 4455", { exact: true })).toBeVisible()
 	await expect(record.getByText("SHENG SIONG 9902", { exact: true })).toBeVisible()
-	await expect(record.getByText("Pending", { exact: true })).toHaveCount(0)
+	await expect(record.getByText("Mismatch", { exact: true })).toHaveCount(0)
 
 	await page.goto("/statements?statement=t1-s-free-1")
 	expect(await previewAllocation(page, "Statement")).toEqual({ allocated: -6.8, amount: -6.8 })
@@ -277,10 +277,10 @@ test("Record creator: an insufficient Allocation warns that the Record stays Pen
 	await dialog.locator("#title").fill("Workflow short supper")
 	await pickCategory(page, "Groceries")
 	await dialog.locator("#amount").fill("-20")
-	const mismatch = dialog.getByRole("status").filter({ hasText: "stays Pending" })
+	const mismatch = dialog.getByRole("status").filter({ hasText: "has a Mismatch" })
 	await expect(mismatch).toContainText("Allocated -$6.80")
 	await expect(mismatch).toContainText(
-		"This Record stays Pending until its amount equals its Allocations.",
+		"This Record has a Mismatch until its amount equals its Allocations.",
 	)
 	// The one-step fix takes the Allocations' total; put the short amount back to stay Pending.
 	await mismatch.getByRole("button", { name: "Use total -$6.80" }).click()
@@ -297,14 +297,14 @@ test("Record creator: an insufficient Allocation warns that the Record stays Pen
 	await expect(
 		page
 			.getByRole("dialog", { name: "Record", exact: true })
-			.getByText("Pending", { exact: true }),
+			.getByText("Mismatch", { exact: true }),
 	).toBeVisible()
 	expect((await previewAllocation(page, "Record")).allocated).toBe(-6.8)
 	await page.reload()
 	await expect(
 		page
 			.getByRole("dialog", { name: "Record", exact: true })
-			.getByText("Pending", { exact: true }),
+			.getByText("Mismatch", { exact: true }),
 	).toBeVisible()
 })
 
@@ -647,7 +647,7 @@ test("amount display: zero and negative amounts render with correct accounting",
 	await expect(
 		page
 			.getByRole("dialog", { name: "Record", exact: true })
-			.getByText("Pending", { exact: true }),
+			.getByText("Mismatch", { exact: true }),
 	).toBeVisible()
 
 	await page.goto("/statements?statement=t1-s-groceries")
@@ -689,7 +689,7 @@ test("Record search sheet: selected Statements allocate to a Pending Record", as
 	await expect(
 		page
 			.getByRole("dialog", { name: "Record", exact: true })
-			.getByText("Pending", { exact: true }),
+			.getByText("Mismatch", { exact: true }),
 	).toBeVisible()
 	await page.goto("/allocator?query=SHENG+SIONG")
 	// Desktop and mobile render separate empty-state nodes; assert the visible one.
@@ -729,7 +729,7 @@ test("Statement search sheet: an allocable Statement is appended in the Record e
 	const preview = page.getByRole("dialog", { name: "Record", exact: true })
 	await expect(preview.getByText("STARBUCKS 4455", { exact: true })).toBeVisible()
 	await expect(preview.getByText("Hawker Dinner · UOB ONE 3344", { exact: true })).toBeVisible()
-	await expect(preview.getByText("Pending", { exact: true })).toBeVisible()
+	await expect(preview.getByText("Mismatch", { exact: true })).toBeVisible()
 	await page.reload()
 	await expect(
 		page
@@ -795,7 +795,7 @@ test("Record editor: removing an Allocation keeps its sibling identity and persi
 	await expect(
 		page
 			.getByRole("dialog", { name: "Record", exact: true })
-			.getByText("Pending", { exact: true }),
+			.getByText("Mismatch", { exact: true }),
 	).toBeVisible()
 	await page.goto("/allocator?query=1001")
 	await expect(

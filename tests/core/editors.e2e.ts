@@ -791,7 +791,7 @@ test("Record creator: validates required fields, applies Category defaults and p
 			).toContainText(/Set by |Category default/)
 			// The pending warning tracks the amount/allocation mismatch, not just mount state.
 			const mismatch = dialog.getByText(
-				"This Record stays Pending until its amount equals its Allocations.",
+				"This Record has a Mismatch until its amount equals its Allocations.",
 			)
 			if (amount === "0") {
 				await expect(mismatch).toHaveCount(0)

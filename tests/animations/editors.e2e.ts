@@ -147,7 +147,7 @@ async function openPreview(page: Page, href: string) {
 
 async function sampleWarningCollapse(page: Page, dialog: Locator) {
 	await expect(
-		dialog.locator("div.overflow-hidden").filter({ hasText: "stays Pending until" }).first(),
+		dialog.locator("div.overflow-hidden").filter({ hasText: "has a Mismatch until" }).first(),
 	).toHaveCSS("opacity", "1")
 	const recorder = await page.evaluateHandle(() => ({
 		done: new Promise<{ opacity: number; height: number }[]>(resolve => {
@@ -158,7 +158,7 @@ async function sampleWarningCollapse(page: Page, dialog: Locator) {
 					...document.querySelectorAll(
 						'[data-slot="dialog-content"] div.overflow-hidden',
 					),
-				].find(element => element.textContent?.includes("stays Pending until"))
+				].find(element => element.textContent?.includes("has a Mismatch until"))
 				frames.push(
 					target
 						? {
@@ -306,7 +306,7 @@ test("Record creator: pending warning reveals and collapses smoothly", {
 			).toContainText(/Set by |Category default/)
 			// The pending warning tracks the amount/allocation mismatch, not just mount state.
 			const mismatch = dialog.getByText(
-				"This Record stays Pending until its amount equals its Allocations.",
+				"This Record has a Mismatch until its amount equals its Allocations.",
 			)
 			const expectWarningReveal = async (value: string) => {
 				const samples = await sampleVisibleRowAnimations(
@@ -314,7 +314,7 @@ test("Record creator: pending warning reveals and collapses smoothly", {
 					'[data-slot="dialog-content"] div.overflow-hidden',
 					() => dialog.getByLabel("Amount", { exact: true }).fill(value),
 				)
-				const warning = samples.find(sample => sample.text.includes("stays Pending until"))
+				const warning = samples.find(sample => sample.text.includes("has a Mismatch until"))
 				expect(warning, "Conditional warning wrapper is sampled").toBeDefined()
 				const frames = warning?.frames ?? []
 				expect(

@@ -4,8 +4,10 @@ import { useMemo } from "react"
 import Icon from "@/components/icon"
 import MonthlyBudgetBadge from "@/components/monthly-budget-badge"
 import { Badge } from "@/components/ui/badge"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { canUseMonthlyBudget, treatmentLabel } from "@/lib/analytics"
 import { classForCurrency, cn, formatCurrency, parseDatetime } from "@/lib/utils"
+import { pendingBadges } from "@/logic/pending"
 import { pathRecord } from "@/routes"
 import type { Allocation, Record } from "@/types"
 
@@ -34,20 +36,30 @@ export function formatRowTime(datetime: string, grouped: boolean) {
 	return time === "12:00 AM" ? date.toFormat("d MMM yyyy") : date.toFormat("d MMM, h:mm a")
 }
 
-function pendingReason(record: Record) {
-	if (record.allocated_amount === 0) return "No statements allocated yet"
-	if (record.allocated_amount !== record.amount)
-		return `${formatCurrency(record.allocated_amount)} of ${formatCurrency(record.amount)} allocated`
-	if (record.pending_statement_count) return "Awaiting confirmation of a Pending Statement"
-	return "Pending"
-}
-
 export function PendingBadge({ record }: { record: Record }) {
-	if (!record.is_pending) return null
+	const badges = pendingBadges(record)
+	const [first] = badges
+	if (!first) return null
+	if (badges.length === 1) {
+		return (
+			<Badge variant="warning" className="shrink-0" title={first.reason}>
+				{first.label}
+			</Badge>
+		)
+	}
 	return (
-		<Badge variant="warning" className="shrink-0" title={pendingReason(record)}>
-			Pending
-		</Badge>
+		<span className="inline-flex shrink-0 items-center gap-1">
+			{badges.map(badge => (
+				<Badge
+					key={badge.label}
+					variant="warning"
+					className="shrink-0"
+					title={badge.reason}
+				>
+					{badge.label}
+				</Badge>
+			))}
+		</span>
 	)
 }
 
@@ -233,9 +245,11 @@ export function useRecordMobileRow<TRecord extends RecordRow>({
 }: RecordTableOptions<TRecord> & {
 	leading?: (record: TRecord) => React.ReactNode
 }): (row: Row<TRecord>) => React.ReactNode {
+	const isMobile = useIsMobile()
 	return useMemo(
 		() => (row: Row<TRecord>) => {
 			const record = row.original
+			const status = <PendingBadge record={record} />
 			const value = amount === "allocated" ? (record.pivot?.amount ?? 0) : record.amount
 
 			// Three cells (main, amount, actions) for the list's shared subgrid.
@@ -245,13 +259,15 @@ export function useRecordMobileRow<TRecord extends RecordRow>({
 						{leading?.(record)}
 						<Icon {...record.category} size={14} />
 						<div className="min-w-0 flex-1">
-							<p className="flex">
+							{/* Wide rows set the status beside the title, as every other Record list does;
+							    phone rows move it to the second line so the title keeps the full width. */}
+							<p className="flex min-w-0 items-center gap-1.5">
 								<RecordTitle record={record} onOpen={onOpen} />
+								{isMobile ? null : status}
 							</p>
-							{/* The status shares the second line so the title keeps the full width. */}
 							<RecordDetails
 								record={record}
-								status={<PendingBadge record={record} />}
+								status={isMobile ? status : null}
 								details={[record.subtitle, formatRowTime(record.datetime, grouped)]
 									.filter(Boolean)
 									.join(" · ")}
@@ -272,6 +288,6 @@ export function useRecordMobileRow<TRecord extends RecordRow>({
 				</>
 			)
 		},
-		[amount, onOpen, extraActions, leading, grouped],
+		[amount, onOpen, extraActions, leading, grouped, isMobile],
 	)
 }

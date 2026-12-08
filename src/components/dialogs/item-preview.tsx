@@ -337,7 +337,7 @@ export function AllocationList<TItem extends { id: string }>({
 					<>
 						{row.media ? <span className="shrink-0">{row.media}</span> : null}
 						<span className="grid min-w-0 flex-1 gap-0.5">
-							<span className="flex min-w-0 items-start gap-1.5">
+							<span className="flex min-w-0 flex-wrap items-start gap-x-1.5 gap-y-1">
 								<span className="min-w-0 text-sm leading-5 font-medium break-words">
 									{row.title}
 								</span>
@@ -396,6 +396,7 @@ export function AllocationList<TItem extends { id: string }>({
 export function AllocationEditCard({
 	media,
 	title,
+	badge,
 	details,
 	invalid,
 	removeLabel,
@@ -404,6 +405,8 @@ export function AllocationEditCard({
 }: {
 	media?: React.ReactNode
 	title: string
+	/** Status beside the title, as in the preview's Allocation list. */
+	badge?: React.ReactNode
 	/** The muted line under the title. */
 	details: React.ReactNode
 	invalid?: boolean
@@ -424,8 +427,11 @@ export function AllocationEditCard({
 			<div className="flex min-w-0 items-start gap-3">
 				{media}
 				<div className="grid min-w-0 flex-1 gap-0.5">
-					<span className="line-clamp-2 min-w-0 text-sm font-medium break-words">
-						{title}
+					<span className="flex min-w-0 flex-wrap items-start gap-x-1.5 gap-y-1">
+						<span className="line-clamp-2 min-w-0 text-sm font-medium break-words">
+							{title}
+						</span>
+						{badge}
 					</span>
 					<span className="min-w-0 text-xs text-muted-foreground">{details}</span>
 				</div>

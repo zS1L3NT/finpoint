@@ -65,6 +65,8 @@ export type Record = {
 	description: string | null
 	amount: number
 	allocated_amount: number
+	/** Number of allocated statements, so zero-sum allocations stay distinct from empty ones. */
+	allocation_count?: number
 	is_pending: boolean
 	/** Allocated statements that are still Pending Statements. */
 	pending_statement_count?: number

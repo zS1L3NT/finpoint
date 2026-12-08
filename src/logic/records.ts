@@ -116,6 +116,7 @@ export async function enrichRecords(rows: RecordRow[]) {
 		return {
 			...row,
 			allocated_amount,
+			allocation_count: entry?.count ?? 0,
 			pending_statement_count: entry?.pending ?? 0,
 			is_pending: isPendingRecord(row.amount, entry),
 			subtitle: subtitle(row),

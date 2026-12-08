@@ -16,6 +16,7 @@ import TextField from "@/components/form/text-field"
 import TextareaField from "@/components/form/textarea-field"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import { formatRowTime } from "@/components/table/record-columns"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -718,6 +719,16 @@ export default function RecordCreatorDialog({
 																	title={
 																		statement.description ||
 																		"No description"
+																	}
+																	badge={
+																		statement.is_pending ? (
+																			<Badge
+																				variant="warning"
+																				className="shrink-0"
+																			>
+																				Pending
+																			</Badge>
+																		) : null
 																	}
 																	media={
 																		<BankMark
