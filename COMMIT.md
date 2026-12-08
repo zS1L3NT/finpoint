@@ -71,7 +71,7 @@ Common gitmojis (full list at [gitmoji.dev](https://gitmoji.dev)):
 - **One block per feature.** Under `## Evidence`, add one `<details>` block for each feature or part that changed. Open the first block (`<details open>`) and leave the rest closed.
   - **Summary line:** the feature name in bold, then the tags that apply: `screenshots`, `motion`, `new` (no before state).
   - **First line:** the route, the data state, and the theme the evidence shows.
-  - **Screenshots:** a Before | After table with one row per viewport: Desktop (1280×800) and Mobile (390×844). Both sides of a row use the same route, data, theme, and crop. Add a Dark row only when the change depends on the theme. For new UI, write `—` in the Before cell.
+  - **Screenshots:** a Before | After table with one row per viewport: Desktop (1280×800) and Mobile (390×844). Both sides of a row use the same route, data, theme, and crop. Add a Dark row only when the change depends on the theme. For new UI, write `—` in the Before cell. In the Mobile row, right-align the Before cell and left-align the After cell (`<td align="right">`, `<td align="left">`) so the two phones sit side by side for comparison; Desktop images already fill their cells.
   - **Motion:** a Before clip and an After clip, stacked, each with a one-line caption naming the interaction. Use MP4 clips of 10 seconds or less at the same viewport. Put each video URL on its own line, never inside a table, or GitHub shows a link instead of a player.
   - **Blank lines:** leave one after `</summary>` and one before `</details>`, or GitHub shows the Markdown inside as raw text.
 
@@ -94,8 +94,8 @@ Repeat this block for each feature:
   </tr>
   <tr>
     <td><b>Mobile</b></td>
-    <td><img src="https://github.com/user-attachments/assets/…" width="240"></td>
-    <td><img src="https://github.com/user-attachments/assets/…" width="240"></td>
+    <td align="right"><img src="https://github.com/user-attachments/assets/…" width="240"></td>
+    <td align="left"><img src="https://github.com/user-attachments/assets/…" width="240"></td>
   </tr>
 </table>
 
