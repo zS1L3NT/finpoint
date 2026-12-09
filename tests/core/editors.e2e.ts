@@ -112,14 +112,6 @@ const editors = [
 		field: "Title",
 		value: record.title,
 	},
-	{
-		name: "Location editor",
-		route: "/settings",
-		trigger: "Edit Bedok",
-		title: "Edit Bedok",
-		field: "Name",
-		value: "Bedok",
-	},
 ]
 
 async function chooseRange(page: Page, dialog: Locator) {
@@ -900,9 +892,9 @@ test("Locations: focusing a Location field shows where the text is stored, level
 	const input = creator.getByLabel("Location", { exact: true })
 	const levels = page.locator('dl[aria-label="Stored as"]').locator("dd")
 
-	// Focus alone opens the suggestions; the levels follow once there is text.
+	// An empty field lists nothing on focus: no unrelated Locations, and no levels until there is text.
 	await input.focus()
-	await expect(page.getByRole("option").first()).toBeVisible()
+	await expect(page.getByRole("option")).toHaveCount(0)
 	await expect(levels).toHaveCount(0)
 
 	// The country list and the city list place each part; an empty level names itself.
@@ -934,47 +926,26 @@ test("Locations: focusing a Location field shows where the text is stored, level
 	).toBeVisible()
 	await expect(levels).toHaveCount(0)
 
-	// Coming back to a chosen Location lists it first, not scrolled to among its neighbours.
+	// Clicking back into a filled field puts the caret at its end and lists only what the text
+	// leads to, never every other Location.
 	await input.fill("Home, Bukit Timah")
 	await input.press("Tab")
 	await expect(page.getByRole("option")).toHaveCount(0)
-	await input.click()
+	await input.click({ position: { x: 4, y: 4 } })
+	await expect
+		.poll(() => input.evaluate(el => (el as HTMLInputElement).selectionStart))
+		.toBe("Home, Bukit Timah".length)
 	await expect(page.getByRole("option").first()).toContainText("Home, Bukit Timah")
+	await expect(page.getByRole("option").filter({ hasNotText: "Bukit Timah" })).toHaveCount(0)
 })
 
-test("Locations: Settings merges and renames them, and the default country and city stay hidden", async ({
+test("Locations: Settings changes the default country and city, which stay hidden", async ({
 	page,
 }) => {
 	await seedWorkspace(page, "populated", locationWorkspace())
 	await page.goto("/settings")
-	const card = page.locator("[data-slot=card]").filter({
-		has: page.getByText("Locations", { exact: true }),
-	})
-	await expect(card.getByRole("listitem").filter({ hasText: "Default" }).first()).toContainText(
-		"Singapore",
-	)
-
-	// Two spellings of the mall become one, and its Records come along.
-	await card.getByRole("button", { name: "Edit Paradigm", exact: true }).click()
-	let dialog = page.getByRole("dialog", { name: "Edit Paradigm", exact: true })
-	await dialog.getByRole("radio", { name: "Merge", exact: true }).click()
-	await select(page, dialog, "Merge into", "Paradigm Mall, Johor Bahru, Malaysia (Area)")
-	await dialog.getByRole("button", { name: "Merge", exact: true }).click()
-	await expect(dialog).not.toBeVisible()
-	await expect(card.getByRole("button", { name: "Edit Paradigm", exact: true })).toHaveCount(0)
-
-	// A blank name is refused on its field; a real one renames it everywhere.
-	await card.getByRole("button", { name: "Edit Camp5", exact: true }).click()
-	dialog = page.getByRole("dialog", { name: "Edit Camp5", exact: true })
-	const name = dialog.getByLabel("Name", { exact: true })
-	await name.fill("")
-	await dialog.getByRole("button", { name: "Save changes", exact: true }).click()
-	await expect(name).toHaveAttribute("aria-invalid", "true")
-	await expect(dialog).toContainText("Enter a name.")
-	await name.fill("Camp Five")
-	await dialog.getByRole("button", { name: "Save changes", exact: true }).click()
-	await expect(dialog).not.toBeVisible()
-	await expect(card.getByRole("button", { name: "Edit Camp Five", exact: true })).toBeVisible()
+	// Settings holds only the default location; Locations themselves are not listed there.
+	await expect(page.getByText("Locations", { exact: true })).toHaveCount(0)
 
 	// Moving home to Johor Bahru hides it and shows Singapore beside places there.
 	const country = page.getByLabel("Default country", { exact: true })
@@ -989,8 +960,8 @@ test("Locations: Settings merges and renames them, and the default country and c
 
 	await page.goto("/records")
 	const main = page.locator("main")
-	await expect(main).toContainText("@ Din Tai Fung, Paradigm Mall")
-	await expect(main).toContainText("@ Camp Five, Paradigm Mall")
+	await expect(main).toContainText("@ Din Tai Fung, Paradigm")
+	await expect(main).toContainText("@ Camp5, Paradigm Mall")
 	await page
 		.getByRole("link", { name: "Open FairPrice Run", exact: true })
 		.filter({ visible: true })

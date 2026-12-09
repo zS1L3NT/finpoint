@@ -179,36 +179,27 @@ function PlaceInput({
 }) {
 	const invalid = !!errors.length
 	const hinted = !!autopopulated && !invalid
-	// Mirrors SuggestedInput in text-field.tsx: opening on an existing place browses all known
-	// places until typed into, and picking freezes the list while the popup exits.
-	const [browsing, setBrowsing] = useState(false)
-	// The value the field held when browsing began leads the list, so it opens at the top rather
-	// than scrolled down to that value among its alphabetical neighbours.
-	const [lead, setLead] = useState<string | null>(null)
+	// Picking freezes the list while the popup exits.
 	const [frozenQuery, setFrozenQuery] = useState<string | null>(null)
-	// Opens on focus as well as on typing, so the levels show before anything is typed.
+	// Opens on focus as well as on typing, so a filled field shows its levels straight away.
 	const [open, setOpen] = useState(false)
 	// A suggestion the user arrows or points to shows its levels in place of the typed text.
 	const [pointed, setPointed] = useState<string | null>(null)
 
-	const typed = value.trim()
 	const selected = known.find(s => s === value) ?? null
-	const activeInput = frozenQuery ?? (browsing && selected ? "" : value)
+	const activeInput = frozenQuery ?? value
 	const activeQuery = activeInput.trim()
-	const matched = locationInputSuggestions(activeInput, known)
+	// Only what the text leads to: an empty field lists nothing rather than every Location.
+	const matched = activeQuery ? locationInputSuggestions(activeInput, known) : []
 	const isNew = (query: string, list: string[]) =>
 		!!query && !query.endsWith(",") && !list.some(s => s.toLowerCase() === query.toLowerCase())
 	const activeIsNew = isNew(activeQuery, matched)
 	// Known matches and outer-place continuations lead so Enter completes them; a brand-new place
 	// is offered last as Use “…” (matching TextField).
-	const ordered =
-		browsing && lead && matched.includes(lead)
-			? [lead, ...matched.filter(s => s !== lead)]
-			: matched
-	const filteredItems = [...ordered, ...(activeIsNew ? [activeQuery] : [])]
-	// While the text still equals the chosen value, Base UI lists every item in this order and
-	// ignores filteredItems, so the same order leads here.
-	const items = [...new Set([...filteredItems, ...known, ...(typed ? [typed] : [])])]
+	const filteredItems = [...matched, ...(activeIsNew ? [activeQuery] : [])]
+	// Base UI lists every item, ignoring filteredItems, while the text still equals the chosen
+	// value; holding only the matches keeps that list to them too.
+	const items = [...new Set([...filteredItems, ...(selected ? [selected] : [])])]
 	const previewed = (pointed ?? frozenQuery ?? value).trim()
 	const levels = index && previewed ? index.preview(previewed) : null
 
@@ -229,19 +220,14 @@ function PlaceInput({
 				onInputValueChange={(next, details) => {
 					if (details.reason === "input-change") {
 						setFrozenQuery(null)
-						setBrowsing(false)
 						setPointed(null)
 						onChange(next)
 					}
 				}}
-				onOpenChange={(next, details) => {
+				onOpenChange={next => {
 					setOpen(next)
 					setPointed(null)
-					if (next) {
-						setFrozenQuery(null)
-						setBrowsing(details.reason !== "input-change")
-						setLead(selected)
-					}
+					if (next) setFrozenQuery(null)
 				}}
 				onItemHighlighted={(item, details) => {
 					// Typing auto-highlights the first match; only a deliberate move previews it.
@@ -259,12 +245,16 @@ function PlaceInput({
 					aria-describedby={hinted ? `${id}-autopopulated` : undefined}
 					className={hinted ? AUTOPOPULATED_BORDER : undefined}
 					showTrigger={false}
-					onFocus={() => {
+					onFocus={event => {
+						// A click leaves the caret where it landed; editing a Location starts at its end.
+						const input = event.currentTarget
+						requestAnimationFrame(() => {
+							const end = input.value.length
+							input.setSelectionRange(end, end)
+						})
 						if (open) return
 						setOpen(true)
 						setFrozenQuery(null)
-						setBrowsing(true)
-						setLead(selected)
 					}}
 				/>
 				<ComboboxContent
