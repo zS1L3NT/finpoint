@@ -126,4 +126,4 @@ https://github.com/user-attachments/assets/…
 ### PR Evidence
 
 - **Dark theme.** Take screenshots in the dark theme. Add a Light row only when the change depends on the theme.
-- **Every screen it changes:** when a shared component or field changes, find every screen that renders it and show each one in its own block, not only the screen the change was built for.
+- **Check every screen it changes:** when a shared component or field changes, look at every screen that renders it, then give a block only to the screens where it looks or behaves differently (see *One block per distinct change*).
