@@ -8,7 +8,7 @@
 #
 # The workflow runs on every change so required checks always report; `changes` skips
 # the jobs a change cannot affect, and GitHub counts a job skipped by `if` as passing.
-# Docs and the project graph affect nothing; domain tests do not affect the browser
+# Docs affect nothing; domain tests do not affect the browser
 # suite. If change detection fails, everything runs.
 name: ci
 
@@ -48,7 +48,7 @@ jobs:
           else
             files="(unknown base: run everything)"
           fi
-          code=$(grep -Ev '\.md$|^graphify-out/|^docs/|^\.scratch/|^LICENSE' <<< "$files" || true)
+          code=$(grep -Ev '\.md$|^docs/|^\.scratch/|^LICENSE' <<< "$files" || true)
           e2e=$(grep -Ev '^tests/domain/' <<< "$code" || true)
           echo "code=$([ -n "$code" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "e2e=$([ -n "$e2e" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
