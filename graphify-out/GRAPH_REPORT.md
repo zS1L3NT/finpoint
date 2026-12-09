@@ -1,7 +1,7 @@
 # Graph Report - t3-b2f4df73-c9b6c44d38b04069  (2026-12-10)
 
 ## Corpus Check
-- 295 files · ~287,802 words
+- 295 files · ~287,828 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 9 file(s) not represented in the graph (top: (none) 5, .example 1, .lock 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `c165e6cd`
+- Built from commit: `bcff04c8`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -530,16 +530,16 @@ Nodes (20): denseRowConsumers, expectConsumerEntrance(), populatedConsumers, exp
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `cn()` connect `cn` to `(month)/page.tsx`, `budgets/[id]/page.tsx`, `primitives.tsx`, `trend-chart.tsx`, `row-groups.tsx`, `category-history-chart.tsx`, `sidebar.tsx`, `radix-ui`, `alert-dialog.tsx`, `Button`, `record-editor.tsx`, `record-creator.tsx`, `records/page.tsx`, `importer/page.tsx`, `lib/locations.ts`, `settings/page.tsx`, `budget-editor.tsx`, `Input`, `pagination.tsx`, `combobox.tsx`, `app-sidebar.tsx`, `spending-calendar.tsx`, `utils.ts`, `statement-rule.tsx`, `monthly-budget-usage.tsx`?**
-  _High betweenness centrality (0.104) - this node is a cross-community bridge._
+  _High betweenness centrality (0.103) - this node is a cross-community bridge._
 - **What connects `@fontsource-variable/inter`, `shadcn`, `tailwindcss` to the rest of the system?**
   _84 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `dashboard.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.12179487179487179 - nodes in this community are weakly interconnected._
 - **Why does `react` connect `Button` to `(month)/page.tsx`, `budgets/[id]/page.tsx`, `primitives.tsx`, `trend-chart.tsx`, `row-groups.tsx`, `category-history-chart.tsx`, `sidebar.tsx`, `radix-ui`, `alert-dialog.tsx`, `package.json`, `record-editor.tsx`, `record-creator.tsx`, `records/page.tsx`, `importer/page.tsx`, `lib/locations.ts`, `(month)/layout.tsx`, `settings/page.tsx`, `budget-editor.tsx`, `Input`, `pagination.tsx`, `combobox.tsx`, `app-sidebar.tsx`, `cn`, `use-sync-status.ts`, `spending-calendar.tsx`, `utils.ts`, `statement-rule.tsx`, `monthly-budget-usage.tsx`?**
-  _High betweenness centrality (0.069) - this node is a cross-community bridge._
+  _High betweenness centrality (0.072) - this node is a cross-community bridge._
 - **Should `auto-sync.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.12834224598930483 - nodes in this community are weakly interconnected._
 - **Why does `src/data/* (persistence, migrations, seeding, backup serialization, Drive storage)` connect `src/data/* (persistence, migrations, seeding, backup serialization, Drive storage)` to `app-sidebar.tsx`?**
-  _High betweenness centrality (0.059) - this node is a cross-community bridge._
+  _High betweenness centrality (0.054) - this node is a cross-community bridge._
 - **Should `google-drive.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.1010752688172043 - nodes in this community are weakly interconnected._

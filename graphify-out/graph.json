@@ -4030,7 +4030,7 @@
       "file_type": "code",
       "norm_label": "clickbackdropbeside()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1393"
+      "source_location": "L1395"
     },
     {
       "id": "tests_core_editors_e2e_confirmrepeatedly",
@@ -4042,7 +4042,7 @@
       "file_type": "code",
       "norm_label": "confirmrepeatedly()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1770"
+      "source_location": "L1772"
     },
     {
       "id": "tests_core_editors_e2e_expectlevels",
@@ -4054,7 +4054,7 @@
       "file_type": "code",
       "norm_label": "expectlevels()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1387"
+      "source_location": "L1389"
     },
     {
       "id": "tests_core_editors_e2e_holdwrites",
@@ -4066,7 +4066,7 @@
       "file_type": "code",
       "norm_label": "holdwrites()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1712"
+      "source_location": "L1714"
     },
     {
       "id": "tests_core_editors_e2e_listrow",
@@ -4078,7 +4078,7 @@
       "file_type": "code",
       "norm_label": "listrow()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1400"
+      "source_location": "L1402"
     },
     {
       "id": "tests_core_editors_e2e_locationworkspace",
@@ -4090,7 +4090,7 @@
       "file_type": "code",
       "norm_label": "locationworkspace()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L752"
+      "source_location": "L754"
     },
     {
       "id": "tests_core_editors_e2e_readrows",
@@ -4102,7 +4102,7 @@
       "file_type": "code",
       "norm_label": "readrows()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1681"
+      "source_location": "L1683"
     },
     {
       "id": "tests_core_editors_e2e_releasewrites",
@@ -4114,7 +4114,7 @@
       "file_type": "code",
       "norm_label": "releasewrites()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1764"
+      "source_location": "L1766"
     },
     {
       "id": "tests_core_editors_e2e_resubmitwhileclosing",
@@ -4126,7 +4126,7 @@
       "file_type": "code",
       "norm_label": "resubmitwhileclosing()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1701"
+      "source_location": "L1703"
     },
     {
       "id": "tests_core_editors_e2e_spyonwrites",
@@ -4138,7 +4138,7 @@
       "file_type": "code",
       "norm_label": "spyonwrites()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1742"
+      "source_location": "L1744"
     },
     {
       "id": "tests_core_editors_e2e_startcounting",
@@ -4150,7 +4150,7 @@
       "file_type": "code",
       "norm_label": "startcounting()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1756"
+      "source_location": "L1758"
     },
     {
       "id": "tests_core_editors_e2e_writeattempts",
@@ -4162,7 +4162,7 @@
       "file_type": "code",
       "norm_label": "writeattempts()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1761"
+      "source_location": "L1763"
     },
     {
       "id": "tests_core_sheets_e2e_expectheldread",
@@ -41357,7 +41357,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/people-field.tsx",
-      "source_location": "L101",
+      "source_location": "L102",
       "weight": 1.0
     },
     {
@@ -41369,7 +41369,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/people-field.tsx",
-      "source_location": "L102",
+      "source_location": "L103",
       "weight": 1.0
     },
     {
@@ -41381,7 +41381,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/people-field.tsx",
-      "source_location": "L104",
+      "source_location": "L105",
       "weight": 1.0
     },
     {
@@ -41405,7 +41405,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/people-field.tsx",
-      "source_location": "L54",
+      "source_location": "L55",
       "weight": 1.0
     },
     {
@@ -41417,7 +41417,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/people-field.tsx",
-      "source_location": "L74",
+      "source_location": "L75",
       "weight": 1.0
     },
     {
@@ -41429,7 +41429,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/people-field.tsx",
-      "source_location": "L75",
+      "source_location": "L76",
       "weight": 1.0
     },
     {
@@ -41441,7 +41441,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/people-field.tsx",
-      "source_location": "L77",
+      "source_location": "L78",
       "weight": 1.0
     },
     {
@@ -41453,7 +41453,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/people-field.tsx",
-      "source_location": "L80",
+      "source_location": "L81",
       "weight": 1.0
     },
     {
@@ -41681,7 +41681,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/text-field.tsx",
-      "source_location": "L157",
+      "source_location": "L154",
       "weight": 1.0
     },
     {
@@ -41693,7 +41693,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/text-field.tsx",
-      "source_location": "L169",
+      "source_location": "L166",
       "weight": 1.0
     },
     {
@@ -41705,7 +41705,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/text-field.tsx",
-      "source_location": "L170",
+      "source_location": "L167",
       "weight": 1.0
     },
     {
@@ -41717,7 +41717,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/text-field.tsx",
-      "source_location": "L172",
+      "source_location": "L169",
       "weight": 1.0
     },
     {
@@ -41729,7 +41729,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/text-field.tsx",
-      "source_location": "L175",
+      "source_location": "L172",
       "weight": 1.0
     },
     {
@@ -55937,7 +55937,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L753",
+      "source_location": "L755",
       "weight": 1.0
     },
     {
@@ -59993,7 +59993,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1387",
+      "source_location": "L1389",
       "weight": 1.0
     },
     {
@@ -60005,7 +60005,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1393",
+      "source_location": "L1395",
       "weight": 1.0
     },
     {
@@ -60017,7 +60017,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1400",
+      "source_location": "L1402",
       "weight": 1.0
     },
     {
@@ -60029,7 +60029,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1681",
+      "source_location": "L1683",
       "weight": 1.0
     },
     {
@@ -60041,7 +60041,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1701",
+      "source_location": "L1703",
       "weight": 1.0
     },
     {
@@ -60053,7 +60053,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1712",
+      "source_location": "L1714",
       "weight": 1.0
     },
     {
@@ -60065,7 +60065,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1742",
+      "source_location": "L1744",
       "weight": 1.0
     },
     {
@@ -60077,7 +60077,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1756",
+      "source_location": "L1758",
       "weight": 1.0
     },
     {
@@ -60089,7 +60089,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1761",
+      "source_location": "L1763",
       "weight": 1.0
     },
     {
@@ -60101,7 +60101,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1764",
+      "source_location": "L1766",
       "weight": 1.0
     },
     {
@@ -60113,7 +60113,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1770",
+      "source_location": "L1772",
       "weight": 1.0
     },
     {
@@ -60125,7 +60125,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L752",
+      "source_location": "L754",
       "weight": 1.0
     },
     {
@@ -132865,5 +132865,5 @@
       "source_file": "tests/README.md"
     }
   ],
-  "built_at_commit": "c165e6cdafe37a2f887718dac348a094fc8f1f79"
+  "built_at_commit": "bcff04c8e1ac0db7d4a49cee951aa04ffb35a2d9"
 }

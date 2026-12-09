@@ -105,26 +105,27 @@ function SuggestedInput({
 	onChange: (value: string) => void
 }) {
 	const { contains } = ComboboxPrimitive.useFilter()
-	// Opening a field that already holds an existing option browses all suggestions until typed
-	// into; picking freezes the list while the popup exits (same Base UI 1.4 workaround as
+	// Picking freezes the list while the popup exits (same Base UI 1.4 workaround as
 	// ComboboxField).
-	const [browsing, setBrowsing] = useState(false)
 	const [frozenQuery, setFrozenQuery] = useState<string | null>(null)
 
 	const options = [...new Set(suggestions.filter(s => s.trim()))]
 	const typed = value.trim()
 	const selected = options.find(s => s === value) ?? null
-	const activeQuery = frozenQuery ?? (browsing && selected ? "" : typed)
+	const activeQuery = frozenQuery ?? typed
 	const isNew = (query: string) =>
 		!!query && !options.some(s => s.toLowerCase() === query.toLowerCase())
 	const activeIsNew = isNew(activeQuery)
-	// Existing options stay first so Enter completes a known value; a new value is offered last
-	// as Use “…” (mirroring PeopleField's Add “…”).
-	const items = [...options, ...(isNew(typed) ? [typed] : [])]
+	// Only what the text matches: an empty field lists nothing. Existing options stay first so
+	// Enter completes a known value; a new value is offered last as Use “…” (mirroring
+	// PeopleField's Add “…”).
 	const filteredItems = [
-		...(activeQuery ? options.filter(s => contains(s, activeQuery)) : options),
+		...(activeQuery ? options.filter(s => contains(s, activeQuery)) : []),
 		...(activeIsNew ? [activeQuery] : []),
 	]
+	// Base UI lists every item, ignoring filteredItems, while the text still equals the chosen
+	// value; holding only the matches keeps that list to them too.
+	const items = [...new Set([...filteredItems, ...(selected ? [selected] : [])])]
 
 	return (
 		<Combobox<string>
@@ -141,15 +142,11 @@ function SuggestedInput({
 			onInputValueChange={(next, details) => {
 				if (details.reason === "input-change") {
 					setFrozenQuery(null)
-					setBrowsing(false)
 					onChange(next)
 				}
 			}}
-			onOpenChange={(open, details) => {
-				if (open) {
-					setFrozenQuery(null)
-					setBrowsing(details.reason !== "input-change")
-				}
+			onOpenChange={open => {
+				if (open) setFrozenQuery(null)
 			}}
 			disabled={disabled}
 			autoHighlight

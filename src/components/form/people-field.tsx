@@ -48,7 +48,8 @@ export default function PeopleField({
 	// Filter here as ComboboxField does: Base UI 1.4 keeps filtering by the query from before a
 	// pick, so the next name typed would still list the last one's matches.
 	const { contains } = ComboboxPrimitive.useFilter()
-	const filteredItems = typed ? items.filter(item => contains(item, typed)) : items
+	// Only names the text matches: an empty field lists no one.
+	const filteredItems = typed ? items.filter(item => contains(item, typed)) : []
 
 	return (
 		<FormField
@@ -98,7 +99,7 @@ export default function PeopleField({
 						}}
 					/>
 				</ComboboxChips>
-				<ComboboxContent anchor={anchor}>
+				<ComboboxContent anchor={anchor} className="data-empty:hidden">
 					<ComboboxList>
 						{(person: string) => (
 							<ComboboxItem key={person} value={person}>

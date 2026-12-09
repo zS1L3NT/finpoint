@@ -699,6 +699,8 @@ test("Record editor: people are added as chips and a Location splits into From a
 	await people.press("Enter")
 	await expect(chips).toHaveText([known, "Someone New"])
 	await expect(people).toHaveValue("")
+	// With nothing typed, no one is listed.
+	await expect(page.getByRole("option")).toHaveCount(0)
 
 	const location = dialog.getByLabel("Location", { exact: true })
 	await location.fill("Home")
