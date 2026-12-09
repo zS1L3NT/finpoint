@@ -4,7 +4,6 @@ import { useLiveQuery } from "dexie-react-hooks"
 import Link from "next/link"
 import { useState } from "react"
 import { toast } from "sonner"
-import LocationDialog from "@/components/dialogs/location"
 import DateField from "@/components/form/date-field"
 import { FormField } from "@/components/form/field"
 import { ruleValueLabel } from "@/components/form/rule-suggestions"
@@ -34,10 +33,10 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { useSettings } from "@/hooks/use-settings"
-import { COUNTRY_NAMES, LOCATION_TYPE_ICONS } from "@/lib/locations"
+import { COUNTRY_NAMES } from "@/lib/locations"
 import { cn, pluralize } from "@/lib/utils"
 import { listCategories } from "@/logic/categories"
-import { type LocationTreeNode, listLocationTree } from "@/logic/locations"
+import { listLocationTree } from "@/logic/locations"
 import { MAX_PAGE_SIZE, PAGE_SIZES } from "@/logic/pagination"
 import { updateSettings } from "@/logic/settings"
 import { RULE_FIELDS } from "@/logic/statement-rules"
@@ -272,8 +271,6 @@ export default function SettingsPage() {
 			</Card>
 
 			<DefaultLocationCard />
-
-			<LocationsCard />
 
 			<Card className="max-w-3xl overflow-hidden">
 				<CardHeader className="border-b">
@@ -534,82 +531,6 @@ function DefaultLocationCard() {
 					{saving ? "Saving…" : "Save default location"}
 				</Button>
 			</CardFooter>
-		</Card>
-	)
-}
-
-/** Every Location in its tree, to rename, retype, move or merge. */
-function LocationsCard() {
-	const tree = useLiveQuery(() => listLocationTree(), [])
-	const [editing, setEditing] = useState<LocationTreeNode | null>(null)
-	const depth = new Map<string, number>()
-	for (const node of tree?.nodes ?? [])
-		depth.set(node.id, node.parent_id ? (depth.get(node.parent_id) ?? 0) + 1 : 0)
-
-	return (
-		<Card className="max-w-3xl overflow-hidden">
-			<CardHeader className="border-b">
-				<CardTitle>Locations</CardTitle>
-				<CardDescription>
-					Rename, change the type of, move or merge the places your Records use. Places no
-					Record uses any more are removed on their own.
-				</CardDescription>
-			</CardHeader>
-			<CardContent className="p-0">
-				{tree === undefined ? null : tree.nodes.length ? (
-					<ul className="divide-y">
-						{tree.nodes.map(node => (
-							<li
-								key={node.id}
-								className="flex min-h-10 items-center gap-2 px-4 py-1.5 text-sm"
-							>
-								<span
-									className="flex min-w-0 flex-1 items-center gap-2"
-									style={{
-										paddingLeft: `${(depth.get(node.id) ?? 0) * 1.25}rem`,
-									}}
-								>
-									<IconifyIcon
-										icon={LOCATION_TYPE_ICONS[node.type]}
-										aria-hidden="true"
-										className="size-3.5 shrink-0 text-muted-foreground"
-									/>
-									<span className="min-w-0 truncate">{node.name}</span>
-									{node.hidden ? (
-										<Badge variant="secondary">Default</Badge>
-									) : null}
-								</span>
-								<span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-									{pluralize(node.count, "Record")}
-								</span>
-								<Button
-									type="button"
-									variant="ghost"
-									size="icon-sm"
-									aria-label={`Edit ${node.name}`}
-									onClick={() => setEditing(node)}
-								>
-									<IconifyIcon icon="lucide:ellipsis" />
-								</Button>
-							</li>
-						))}
-					</ul>
-				) : (
-					<p className="px-4 py-3 text-sm text-muted-foreground">
-						Locations appear here once a Record has one.
-					</p>
-				)}
-			</CardContent>
-			{editing && tree ? (
-				<LocationDialog
-					location={editing}
-					locations={tree.nodes}
-					isOpen
-					setIsOpen={isOpen => {
-						if (!isOpen) setEditing(null)
-					}}
-				/>
-			) : null}
 		</Card>
 	)
 }

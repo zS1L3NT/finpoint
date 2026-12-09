@@ -11,15 +11,7 @@ const { hashSnapshot } = await import("../../src/data/snapshot-hash")
 const { createRecord, getRecord, listRecords, recordCompletions, updateRecord } = await import(
 	"../../src/logic/records"
 )
-const {
-	changeLocationType,
-	listLocationTree,
-	loadLocations,
-	mergeLocation,
-	moveLocation,
-	placeLocation,
-	renameLocation,
-} = await import("../../src/logic/locations")
+const { listLocationTree, loadLocations, placeLocation } = await import("../../src/logic/locations")
 const { getSettings, updateSettings } = await import("../../src/logic/settings")
 const { headlineParts, locationInputSuggestions, partsText, shortParts } = await import(
 	"../../src/lib/locations"
@@ -300,10 +292,22 @@ test("typed parts match the Locations that exist, by name and from the outside i
 		"McDonald's (place) < East Coast Park",
 	])
 
-	// A place that something is put inside becomes an Area.
-	await createRecord({ ...base, title: "Shopping", location: "Jewel" })
-	await createRecord({ ...base, title: "Burger", location: "Shake Shack, Jewel" })
-	expect(await tree()).toContain("Jewel (area) < Singapore")
+	// Typed alone, Serangoon is taken for a Place. Once something is put inside it, the preview
+	// already shows it as the Area, and saving makes it one; its own Records stay with it.
+	const errand = await createRecord({ ...base, title: "Errand", location: "Serangoon" })
+	expect(await tree()).toContain("Serangoon (place) < Singapore")
+	const nex = (await loadLocations()).preview("NEX, Serangoon")
+	expect(typeof nex === "string" ? nex : nex.levels.area).toEqual({
+		name: "Serangoon",
+		isNew: false,
+		hidden: false,
+	})
+	await createRecord({ ...base, title: "Shopping", location: "NEX, Serangoon" })
+	expect(await tree()).toContain("Serangoon (area) < Singapore")
+	expect(await tree()).toContain("NEX (place) < Serangoon")
+	expect((await getRecord(errand.id)).location_parts).toMatchObject([
+		{ name: "Serangoon", type: "area" },
+	])
 
 	expect(
 		await errorsOf(createRecord({ ...base, title: "Deep", location: "A, B, C, Johor Bahru, Malaysia" })),
@@ -483,71 +487,6 @@ test("every Location is offered as typed, and a typed shop continues into known 
 	const { ranked } = await recordSuggestions({ statementIds: [], datetime: "2026-10-01T17:00" })
 	expect(ranked.location).toContain("Camp5, Paradigm Mall, Johor Bahru, Malaysia")
 	expect(ranked.location).toContain("Paradigm Mall, Johor Bahru, Malaysia")
-})
-
-test("the Locations editor renames, retypes, moves and merges, carrying Records and Statement Rules", async () => {
-	await db.records.bulkAdd([
-		await placed({ id: "climb", location: "Camp5, Paradigm Mall, Johor Bahru, Malaysia" }),
-		await placed({ id: "flight", location: "Bugis", to_location: "Changi" }),
-		await placed({ id: "coffee", location: "Starbucks, Changi Airport" }),
-		await placed({ id: "latte", location: "Starbucks, Changi" }),
-		await placed({ id: "walk", location: "Bukit Timah" }),
-	])
-	const rule = (from: string, to: string | null) => ({
-		name: from,
-		enabled: true,
-		conditions: { mode: "all" as const, items: [{ operator: "contains" as const, value: from }] },
-		actions: { location: { value: { from, to } } },
-	})
-	await saveStatementRule(rule("Paradigm Mall, Johor Bahru, Malaysia", null))
-	await saveStatementRule(rule("Bugis", "Changi"))
-	const rules = async () =>
-		(await db.statement_rules.toArray()).map(r => r.actions.location?.value).sort((a, b) => (a?.from ?? "").localeCompare(b?.from ?? ""))
-	const id = async (name: string) => (await idOf(name)) ?? ""
-
-	await renameLocation(await id("Paradigm Mall"), " Paradigm JB ")
-	expect((await getRecord("climb")).location).toBe("Camp5, Paradigm JB, Johor Bahru, Malaysia")
-	expect(await errorsOf(renameLocation(await id("Bugis"), "bukit timah"))).toEqual({
-		name: ["Bukit Timah is already there. Merge them instead."],
-	})
-	// Only a Place keeps commas, as upgraded text the app could not split does.
-	expect(await errorsOf(renameLocation(await id("Paradigm JB"), "Paradigm, JB"))).toEqual({
-		name: ["Leave commas out of a name."],
-	})
-	await renameLocation(await id("Bugis"), "Bugis, Exit B")
-	expect(await idOf("Bugis, Exit B", "place")).toBeTruthy()
-	await renameLocation(await id("Bugis, Exit B"), "Bugis")
-
-	await changeLocationType(await id("Bukit Timah"), "area")
-	expect((await getRecord("walk")).location_parts).toMatchObject([{ type: "area" }])
-	expect(await errorsOf(changeLocationType(await id("Paradigm JB"), "country"))).toEqual({
-		type: ["A country cannot sit inside a city."],
-	})
-	expect(await errorsOf(changeLocationType(await id("Paradigm JB"), "place"))).toEqual({
-		type: ["What sits inside Paradigm JB must be smaller than a place."],
-	})
-
-	await moveLocation(await id("Bugis"), await id("Bukit Timah"))
-	expect((await getRecord("flight")).location).toBe("Bugis, Bukit Timah")
-	expect(await errorsOf(moveLocation(await id("Bukit Timah"), await id("Bugis")))).toEqual({
-		parent_id: ["Choose a Location outside this one."],
-	})
-
-	// Two spellings of one place: Records, same-named shops and rules all follow the merge.
-	await mergeLocation(await id("Changi"), await id("Changi Airport"))
-	expect(await idOf("Changi")).toBeUndefined()
-	expect(await getRecord("flight")).toMatchObject({ to_location: "Changi Airport" })
-	expect((await getRecord("latte")).location_id).toBe((await getRecord("coffee")).location_id)
-	expect((await tree()).filter(row => row.startsWith("Starbucks"))).toEqual([
-		"Starbucks (place) < Changi Airport",
-	])
-	expect(await rules()).toEqual([
-		{ from: "Bugis, Bukit Timah", to: "Changi Airport" },
-		{ from: "Paradigm JB, Johor Bahru, Malaysia", to: null },
-	])
-	expect(await errorsOf(mergeLocation(await id("Johor Bahru"), await id("Camp5")))).toEqual({
-		target_id: ["Choose a Location outside this one."],
-	})
 })
 
 test("the default country and city stay hidden, and changing them keeps Records and rules in place", async () => {
