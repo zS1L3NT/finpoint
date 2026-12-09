@@ -33,8 +33,8 @@ const record = (overrides: Partial<RecordRow> = {}): RecordRow => ({
 	id: `r${++ids}`,
 	title: "Grab Ride",
 	people: [],
-	location: null,
-	to_location: null,
+	location_id: null,
+	to_location_id: null,
 	description: null,
 	datetime: "2026-10-01 12:00",
 	amount: -15,
@@ -44,10 +44,18 @@ const record = (overrides: Partial<RecordRow> = {}): RecordRow => ({
 	revision: 1,
 	...overrides,
 })
+type Details = Partial<RecordRow> & { location?: string }
+/** Stores a typed Location as a top-level place and points the Record at it. */
+async function placed({ location, ...details }: Details): Promise<Partial<RecordRow>> {
+	if (!location) return details
+	const id = `loc-${location}`
+	await db.locations.put({ id, name: location, type: "place", parent_id: null })
+	return { ...details, location_id: id }
+}
 /** Adds a Statement and the Record the user made from it. */
-async function decided(description: string, details: Partial<RecordRow>, at = "2026-10-01 12:00") {
+async function decided(description: string, details: Details, at = "2026-10-01 12:00") {
 	const s = statement(description, { datetime: at, amount: details.amount ?? -15 })
-	const r = record({ datetime: at, ...details })
+	const r = record({ datetime: at, ...(await placed(details)) })
 	await db.statements.add(s)
 	await db.records.add(r)
 	await db.allocations.add({ statement_id: s.id, record_id: r.id, amount: s.amount })
@@ -232,7 +240,9 @@ test("Location leans on the bank text over the typed Title until history says ot
 		)
 	for (const day of ["06", "07", "08"])
 		await db.records.add(
-			record({ title: "Lunch", location: "Canteen B", datetime: `2026-10-${day} 12:00` }),
+			record(
+				await placed({ title: "Lunch", location: "Canteen B", datetime: `2026-10-${day} 12:00` }),
+			),
 		)
 	const next = statement("FOODCOURT QR PAYMENT", { datetime: "2026-10-09 12:00" })
 	await db.statements.add(next)

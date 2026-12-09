@@ -2,6 +2,7 @@ import { UiIcon as IconifyIcon } from "@/components/icon"
 import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { bankMeta } from "@/lib/banks"
+import { headlineParts, type LocationPart, partsText } from "@/lib/locations"
 import { themeColor } from "@/lib/palette"
 import { classForCurrency, cn, formatCurrency, pluralize, round2 } from "@/lib/utils"
 
@@ -248,14 +249,15 @@ export function PreviewItem({
 
 /**
  * Where the item happened, as the Location fact's value: nothing when empty (the fact shows a
- * dash), one place as plain text, or for a move a start ring and an end pin joined by a
- * dotted line that runs the full height of the first place, however it wraps.
+ * dash), one place, or for a move a start ring and an end pin joined by a dotted line that runs
+ * the full height of the first place, however it wraps. Each place reads as its Place and Area,
+ * with its City and Country muted on a line below.
  */
-export function PreviewRoute({ from, to }: { from: string | null; to: string | null }) {
-	const stops = to ? [from, to] : from ? [from] : []
+export function PreviewRoute({ from, to }: { from: LocationPart[]; to: LocationPart[] }) {
+	const stops = to.length ? [from, to] : from.length ? [from] : []
 	if (!stops.length) return null
 	// One place is plain text: the label's pin already says it is a place.
-	if (stops.length === 1) return stops[0]
+	if (stops.length === 1) return <PreviewStop parts={stops[0] ?? []} />
 	return (
 		<span className="grid min-w-0 gap-y-2.5">
 			{stops.map((stop, index) => {
@@ -286,10 +288,27 @@ export function PreviewRoute({ from, to }: { from: string | null; to: string | n
 							/>
 						)}
 						<span className="sr-only">{last ? "To " : "From "}</span>
-						<span className="min-w-0 break-words">{stop || EMPTY}</span>
+						<span className="min-w-0 break-words">
+							{stop.length ? <PreviewStop parts={stop} /> : EMPTY}
+						</span>
 					</span>
 				)
 			})}
+		</span>
+	)
+}
+
+function PreviewStop({ parts }: { parts: LocationPart[] }) {
+	const near = headlineParts(parts)
+	const outer = parts.slice(near.length)
+	return (
+		<span className="grid min-w-0">
+			<span className="min-w-0 break-words">{partsText(near)}</span>
+			{outer.length ? (
+				<span className="min-w-0 text-xs break-words text-muted-foreground">
+					{partsText(outer)}
+				</span>
+			) : null}
 		</span>
 	)
 }

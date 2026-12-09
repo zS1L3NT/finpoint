@@ -3,7 +3,13 @@
 
 import { db, type RecordRow } from "@/data/db"
 import { canUseMonthlyBudget } from "@/lib/analytics"
-import { locationLabel } from "@/lib/utils"
+import {
+	type LocationIndex,
+	locationLabel,
+	normalizeLocation,
+	partsText,
+	shortParts,
+} from "@/lib/locations"
 import { compareRecords, contribution } from "@/logic/analytics"
 import { duplicateStatementIds } from "@/logic/duplicates"
 import {
@@ -13,6 +19,7 @@ import {
 	type ParamSource,
 	textParam,
 } from "@/logic/filter-params"
+import { loadLocations, placeLocation, pruneLocations } from "@/logic/locations"
 import { expandCategoryIds } from "@/logic/monthly-shared"
 import { isPendingRecord, pendingStatementIds, tallyAllocations } from "@/logic/pending"
 import { resolveRecordChoices } from "@/logic/record-choices"
@@ -32,6 +39,8 @@ export type RecordDetail = AppRecord & {
 
 export type RecordFilters = {
 	query?: string | null
+	/** A Location id: Records there or anywhere inside it. */
+	location?: string | null
 	exclude_budget_id?: string | null
 	start_date?: string | null
 	end_date?: string | null
@@ -54,6 +63,7 @@ export type RecordFilters = {
  */
 export function parseRecordFilters(params: ParamSource): RecordFilters {
 	return {
+		location: textParam(params.get("location")),
 		start_date: textParam(params.get("start_date")),
 		end_date: textParam(params.get("end_date")),
 		min_amount: numberParam(params.get("min_amount")),
@@ -77,8 +87,13 @@ export class ConflictError extends Error {
 	}
 }
 
-function subtitle(row: Pick<RecordRow, "people" | "location" | "to_location">): string | null {
-	const place = locationLabel(row.location, row.to_location)
+/** A list row shows each end's Place and Area, or its City and Country when it has neither. */
+function subtitle(
+	row: Pick<RecordRow, "people" | "location_id" | "to_location_id">,
+	index: LocationIndex,
+) {
+	const short = (id: string | null) => partsText(shortParts(index.parts(id)))
+	const place = locationLabel(short(row.location_id), short(row.to_location_id))
 	return (
 		[row.people.length ? `w/ ${row.people.join(", ")}` : "", place ? `@ ${place}` : ""]
 			.filter(Boolean)
@@ -101,6 +116,7 @@ function byFrequency(records: Pick<RecordRow, "people">[]) {
 }
 
 export async function enrichRecords(rows: RecordRow[]) {
+	const index = await loadLocations()
 	const categories = new Map((await db.categories.toArray()).map(c => [c.id, c]))
 	const monthlyBudgets = new Map((await db.monthly_budgets.toArray()).map(b => [b.id, b]))
 	const byRecord = tallyAllocations(await db.allocations.toArray(), await pendingStatementIds())
@@ -119,7 +135,11 @@ export async function enrichRecords(rows: RecordRow[]) {
 			allocation_count: entry?.count ?? 0,
 			pending_statement_count: entry?.pending ?? 0,
 			is_pending: isPendingRecord(row.amount, entry),
-			subtitle: subtitle(row),
+			location: index.text(row.location_id),
+			to_location: index.text(row.to_location_id),
+			location_parts: index.parts(row.location_id),
+			to_location_parts: index.parts(row.to_location_id),
+			subtitle: subtitle(row, index),
 			category: category
 				? {
 						...category,
@@ -154,17 +174,25 @@ export async function listRecords(filters: RecordFilters = {}) {
 		resolveRecordChoices(r, categories.get(r.category_id)),
 	)
 
+	const index = await loadLocations()
 	const q = (filters.query ?? "").trim().toLowerCase()
 	if (q) {
 		rows = rows.filter(
 			record =>
 				record.title.toLowerCase().includes(q) ||
 				record.people.some(person => person.toLowerCase().includes(q)) ||
-				(record.location ?? "").toLowerCase().includes(q) ||
-				(record.to_location ?? "").toLowerCase().includes(q) ||
+				(index.text(record.location_id) ?? "").toLowerCase().includes(q) ||
+				(index.text(record.to_location_id) ?? "").toLowerCase().includes(q) ||
 				(record.description ?? "").toLowerCase().includes(q),
 		)
 	}
+	const scope = filters.location
+	if (scope)
+		rows = rows.filter(
+			record =>
+				index.within(record.location_id, scope) ||
+				index.within(record.to_location_id, scope),
+		)
 	const { start_date, end_date } = filters
 	if (start_date) rows = rows.filter(r => r.datetime.slice(0, 10) >= start_date)
 	if (end_date) rows = rows.filter(r => r.datetime.slice(0, 10) <= end_date)
@@ -295,12 +323,16 @@ function validateRecordInput(input: RecordInput) {
 	const people = [...new Set((input.people ?? []).map(p => p.trim()).filter(Boolean))]
 	// Going somewhere needs both ends; a single place stays optional.
 	const split = typeof input.to_location === "string"
-	const location = split
+	const rawLocation = split
 		? v.text(input.location, "location", "Enter where this started.")
 		: v.nullableText(input.location)
-	const to_location = split
+	const rawToLocation = split
 		? v.text(input.to_location, "to_location", "Enter where this ended.")
 		: null
+	const location = rawLocation ? normalizeLocation(rawLocation) : null
+	const to_location = rawToLocation ? normalizeLocation(rawToLocation) : null
+	if (split && rawLocation && !location) v.reject("location", "Enter where this started.")
+	if (split && rawToLocation && !to_location) v.reject("to_location", "Enter where this ended.")
 	v.throwIfInvalid()
 	return { ...input, title, people, location, to_location, datetime, amount, category_id }
 }
@@ -412,12 +444,17 @@ export async function createRecord(input: RecordInput) {
 			db.categories,
 			db.statements,
 			db.monthly_budgets,
+			db.locations,
+			db.settings,
 		],
 		async () => {
 			const category = await db.categories.get(dto.category_id)
 			if (!category) throw new ValidationError({ category_id: ["Select a category."] })
 			await checkMonthlyBudget(dto)
 			await validateAllocations(statements)
+			const index = await loadLocations()
+			const location_id = await placeLocation(index, dto.location, "location")
+			const to_location_id = await placeLocation(index, dto.to_location, "to_location")
 
 			const analytics = analyticsValues(dto)
 			const id = newId()
@@ -425,8 +462,8 @@ export async function createRecord(input: RecordInput) {
 				id,
 				title: dto.title.trim(),
 				people: dto.people,
-				location: dto.location,
-				to_location: dto.to_location,
+				location_id,
+				to_location_id,
 				description: dto.description?.trim() || null,
 				datetime: inputToStored(dto.datetime),
 				amount: dto.amount,
@@ -473,6 +510,8 @@ export async function createMatchingRecords(
 			db.categories,
 			db.statements,
 			db.monthly_budgets,
+			db.locations,
+			db.settings,
 		],
 		async () => {
 			const allocations = await db.allocations.toArray()
@@ -507,7 +546,15 @@ export async function updateRecord(id: string, input: RecordInput & { revision?:
 
 	return db.transaction(
 		"rw",
-		[db.records, db.allocations, db.categories, db.statements, db.monthly_budgets],
+		[
+			db.records,
+			db.allocations,
+			db.categories,
+			db.statements,
+			db.monthly_budgets,
+			db.locations,
+			db.settings,
+		],
 		async () => {
 			const existing = await db.records.get(id)
 			if (!existing) throw new Error("Record not found.")
@@ -520,13 +567,16 @@ export async function updateRecord(id: string, input: RecordInput & { revision?:
 			const prior = new Map(currentAllocations.map(a => [a.statement_id, a.amount]))
 			await checkMonthlyBudget(dto, existing)
 			await validateAllocations(statements, prior)
+			const index = await loadLocations()
+			const location_id = await placeLocation(index, dto.location, "location")
+			const to_location_id = await placeLocation(index, dto.to_location, "to_location")
 
 			const analytics = analyticsValues(dto, existing)
 			await db.records.update(id, {
 				title: dto.title.trim(),
 				people: dto.people,
-				location: dto.location,
-				to_location: dto.to_location,
+				location_id,
+				to_location_id,
 				description: dto.description?.trim() || null,
 				datetime: inputToStored(dto.datetime),
 				amount: dto.amount,
@@ -534,6 +584,7 @@ export async function updateRecord(id: string, input: RecordInput & { revision?:
 				...analytics,
 				revision: existing.revision + 1,
 			})
+			await pruneLocations()
 			await db.allocations.where("record_id").equals(id).delete()
 			for (const item of statements) {
 				await db.allocations.add({
@@ -551,15 +602,20 @@ export async function updateRecord(id: string, input: RecordInput & { revision?:
 }
 
 export async function deleteRecord(id: string) {
-	await db.transaction("rw", [db.records, db.allocations, db.budget_records], async () => {
-		await db.allocations.where("record_id").equals(id).delete()
-		await db.budget_records.where("record_id").equals(id).delete()
-		await db.records.delete(id)
-	})
+	await db.transaction(
+		"rw",
+		[db.records, db.allocations, db.budget_records, db.locations],
+		async () => {
+			await db.allocations.where("record_id").equals(id).delete()
+			await db.budget_records.where("record_id").equals(id).delete()
+			await db.records.delete(id)
+			await pruneLocations()
+		},
+	)
 }
 
 export async function recordCompletions() {
-	const records = await db.records.toArray()
+	const [records, index] = await Promise.all([db.records.toArray(), loadLocations()])
 
 	const unique = (values: (string | null)[]) =>
 		[...new Set(values.filter((v): v is string => !!v?.trim()))].sort((a, b) =>
@@ -568,7 +624,13 @@ export async function recordCompletions() {
 
 	return {
 		titles: unique(records.map(r => r.title)),
-		locations: unique(records.flatMap(r => [r.location, r.to_location])),
+		/** Every Location as typed, with its parts so suggestions can show each one's type. */
+		locations: [...index.byId.keys()]
+			.map(id => ({ text: index.text(id) ?? "", parts: index.parts(id) }))
+			.filter(option => option.text)
+			.sort((a, b) => a.text.localeCompare(b.text)),
 		people: byFrequency(records)(new Set(records.flatMap(r => r.people))),
+		/** Every Location and the defaults, so a Location field can show where text would land. */
+		locationTree: { rows: [...index.byId.values()], defaults: index.defaults },
 	}
 }

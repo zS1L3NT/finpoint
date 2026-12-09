@@ -193,7 +193,7 @@ test("upgrades remove retired budget metadata and preserve Drive baselines", asy
 		await old.table("meta").put({ key: "drive_last_hash", value: baseline })
 		old.close()
 		await db.open()
-		expect(db.verno).toBe(11)
+		expect(db.verno).toBe(12)
 		expect(await db.monthly_budgets.toArray()).toEqual(rows.map(({ [legacyPaceKey]: _, group: _group, ...row }) => row))
 		expect((await db.meta.get("drive_last_hash"))?.value).toBe(clean ? await hashSnapshot(await exportData()) : baseline)
 	}
@@ -206,7 +206,7 @@ test("old backup import removes retired budget metadata and exports current fiel
 	for (const version of [6, 7, 8]) {
 		await importData({ ...backup, version, tables: { ...backup.tables, monthly_budgets: [{ ...budget, group: "core", [legacyPaceKey]: "daily" }] } })
 		expect(await db.monthly_budgets.get(budget.id)).toEqual(budget)
-		expect((await exportData()).version).toBe(9)
+		expect((await exportData()).version).toBe(10)
 		expect((await exportData()).tables.monthly_budgets).toEqual([budget])
 	}
 })

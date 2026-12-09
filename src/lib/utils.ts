@@ -38,9 +38,7 @@ export const formatCurrency = (amount: number) => {
 export const pluralize = (count: number, noun: string) =>
 	`${count} ${noun}${count === 1 ? "" : "s"}`
 
-/** A Record's place as written: "Bugis", or "Bugis → Changi" when it went somewhere. */
-export const locationLabel = (from: string | null, to: string | null) =>
-	from && to ? `${from} → ${to}` : from
+export { locationLabel } from "@/lib/locations"
 
 export const classForCurrency = (amount: number) => {
 	return amount < 0 ? "text-destructive" : amount > 0 ? "text-creative" : "text-foreground"

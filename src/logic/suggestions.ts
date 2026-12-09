@@ -12,7 +12,9 @@ import {
 	type MonthlyBudgetRow,
 	type StatementRow,
 } from "@/data/db"
+import { expandKnownLocations } from "@/lib/locations"
 import { locationLabel, parseDatetime, pluralize } from "@/lib/utils"
+import { loadLocations } from "@/logic/locations"
 import { resolveRecordChoices } from "@/logic/record-choices"
 import { descriptionSimilarity, descriptionTokens, SAME_ACTIVITY } from "@/logic/similarity"
 import { matchesStatement } from "@/logic/statement-rules"
@@ -26,9 +28,15 @@ const MIN_SHARE = 0.25
 const RULE_SUPPORT = 3
 const RULE_PURITY = 0.9
 
+/** A Record as the learner reads it: its Locations as the text a person types. */
+type LearnedRecord = ReturnType<typeof resolveRecordChoices> & {
+	location: string | null
+	to_location: string | null
+}
+
 type Tables = {
 	statements: StatementRow[]
-	records: ReturnType<typeof resolveRecordChoices>[]
+	records: LearnedRecord[]
 	allocations: AllocationRow[]
 	categories: CategoryRow[]
 	monthlyBudgets: MonthlyBudgetRow[]
@@ -36,7 +44,7 @@ type Tables = {
 
 type Example = {
 	statement: StatementRow
-	record: ReturnType<typeof resolveRecordChoices>
+	record: LearnedRecord
 	tokens: string[]
 }
 
@@ -71,10 +79,7 @@ export type SuggestionAccuracy = {
  * The values a Record holds for a field, as keys to count: each person on its own, and a place
  * from and to as one key, so a place is only ever suggested whole.
  */
-const FIELD_VALUES: Record<
-	RuleField,
-	(record: ReturnType<typeof resolveRecordChoices>) => string[]
-> = {
+const FIELD_VALUES: Record<RuleField, (record: LearnedRecord) => string[]> = {
 	title: r => [r.title],
 	people: r => r.people,
 	location: r => (r.location ? [placeKey({ from: r.location, to: r.to_location })] : []),
@@ -111,21 +116,25 @@ const CHIP_LIMIT: Record<RuleField, number> = {
 }
 
 async function loadTables(): Promise<Tables> {
-	const [statements, records, allocations, categories, monthlyBudgets] = await Promise.all([
-		db.statements.toArray(),
-		db.records.toArray(),
-		db.allocations.toArray(),
-		db.categories.toArray(),
-		db.monthly_budgets.toArray(),
-	])
+	const [statements, records, allocations, categories, monthlyBudgets, locations] =
+		await Promise.all([
+			db.statements.toArray(),
+			db.records.toArray(),
+			db.allocations.toArray(),
+			db.categories.toArray(),
+			db.monthly_budgets.toArray(),
+			loadLocations(),
+		])
 	return {
 		statements,
-		records: records.map(r =>
-			resolveRecordChoices(
+		records: records.map(r => ({
+			...resolveRecordChoices(
 				r,
 				categories.find(c => c.id === r.category_id),
 			),
-		),
+			location: locations.text(r.location_id),
+			to_location: locations.text(r.to_location_id),
+		})),
 		allocations,
 		categories,
 		monthlyBudgets,
@@ -184,7 +193,7 @@ function createModel({ statements, records, allocations }: Tables) {
 	}
 
 	// Records by title, for what a typed title usually comes with.
-	const titled = new Map<string, ReturnType<typeof resolveRecordChoices>[]>()
+	const titled = new Map<string, LearnedRecord[]>()
 	for (const record of records) {
 		const key = record.title.toLowerCase()
 		const list = titled.get(key)
@@ -296,7 +305,7 @@ const LEARN_SAMPLE = 300
 
 /** A past Record that might inform a suggestion, with the raw signals its weight comes from. */
 type Clue = {
-	record: ReturnType<typeof resolveRecordChoices>
+	record: LearnedRecord
 	similarity: number
 	shape: number
 	days: number
@@ -306,7 +315,7 @@ type Clue = {
 }
 type Evidence = {
 	statements: Clue[]
-	titled: { record: ReturnType<typeof resolveRecordChoices>; days: number }[]
+	titled: { record: LearnedRecord; days: number }[]
 }
 
 /** Collects every past Record that could count, before any weights apply. */
@@ -326,10 +335,10 @@ function gather(
 				DateTime.now(),
 				...input.statements.map(s => parseDatetime(s.datetime)).filter(d => d.isValid),
 			)
-	const usable = (record: ReturnType<typeof resolveRecordChoices>) =>
+	const usable = (record: LearnedRecord) =>
 		record.id !== input.exclude && (!input.before || record.datetime < input.before)
 	const nowMs = now.toMillis()
-	const days = (record: ReturnType<typeof resolveRecordChoices>) =>
+	const days = (record: LearnedRecord) =>
 		Math.max(0, (nowMs - (model.times.get(record.id)?.ms ?? nowMs)) / 86_400_000)
 	// Midnight stands for an unknown time.
 	const at = input.datetime ? parseDatetime(input.datetime.replace("T", " ")) : null
@@ -396,16 +405,10 @@ function weigh(clue: Clue, w: Weights) {
 
 type Tally = {
 	total: number
-	values: Map<
-		string,
-		{ weight: number; records: Set<string>; latest: ReturnType<typeof resolveRecordChoices> }
-	>
+	values: Map<string, { weight: number; records: Set<string>; latest: LearnedRecord }>
 }
 
-function tally(
-	field: RuleField,
-	clues: { record: ReturnType<typeof resolveRecordChoices>; weight: number }[],
-): Tally {
+function tally(field: RuleField, clues: { record: LearnedRecord; weight: number }[]): Tally {
 	const result: Tally = { total: 0, values: new Map() }
 	for (const { record, weight } of clues) {
 		if (!weight) continue
@@ -478,10 +481,7 @@ function rank(evidence: Evidence, field: RuleField, w: Weights) {
  */
 function topValue(evidence: Evidence, field: RuleField, w: Weights) {
 	const scores = new Map<string, number>()
-	const add = (
-		clues: { record: ReturnType<typeof resolveRecordChoices>; weight: number }[],
-		share: number,
-	) => {
+	const add = (clues: { record: LearnedRecord; weight: number }[], share: number) => {
 		const total = clues.reduce((sum, clue) => sum + clue.weight, 0)
 		if (!total) return 0
 		for (const { record, weight } of clues)
@@ -527,7 +527,7 @@ function allocatedStatements(tables: Tables) {
 	return allocated
 }
 
-const byDate = (records: ReturnType<typeof resolveRecordChoices>[]) =>
+const byDate = (records: LearnedRecord[]) =>
 	[...records].sort((a, b) => a.datetime.localeCompare(b.datetime))
 
 /** Records with allocated Statements, oldest first: the ones a replay can score. */
@@ -581,7 +581,7 @@ function companionsOf(model: Model, chosen: string[], before?: string) {
  */
 function learnWeights(
 	model: Model,
-	sample: ReturnType<typeof resolveRecordChoices>[],
+	sample: LearnedRecord[],
 	allocated: Map<string, StatementRow[]>,
 ): LearnedWeights {
 	const cases = sample.map(record => {
@@ -697,16 +697,28 @@ function suggest(
 					: true,
 		)
 		if (field === "title") ranked.title = sorted.map(([value]) => value)
-		// Either end of a ranked place completes the Location inputs.
-		if (field === "location")
-			ranked.location = [
-				...new Set(
-					sorted.flatMap(([key]) => {
-						const { from, to } = fromPlaceKey(key)
-						return to === null ? [from] : [from, to]
-					}),
-				),
-			]
+		// Either end of a ranked place — plus same-day places and their outer parents — completes
+		// the Location inputs.
+		if (field === "location") {
+			const day = input.datetime?.slice(0, 10)
+			const sameDay =
+				day && !input.before
+					? model.records
+							.filter(
+								record =>
+									record.id !== input.exclude &&
+									record.datetime.slice(0, 10) === day,
+							)
+							.flatMap(record => [record.location, record.to_location])
+					: []
+			ranked.location = expandKnownLocations([
+				...sorted.flatMap(([key]) => {
+					const { from, to } = fromPlaceKey(key)
+					return to === null ? [from] : [from, to]
+				}),
+				...sameDay,
+			])
+		}
 		for (const [value, { score, reason }] of sorted.slice(0, CHIP_LIMIT[field]))
 			if (score >= MIN_SHARE)
 				chips.push(
@@ -857,7 +869,7 @@ export async function suggestedStatementRules(): Promise<RuleSuggestion[]> {
 	const tables = await loadTables()
 	const model = createModel(tables)
 	const rules = await db.statement_rules.toArray()
-	const labelled = new Map<string, ReturnType<typeof resolveRecordChoices>>()
+	const labelled = new Map<string, LearnedRecord>()
 	for (const example of model.examples) labelled.set(example.statement.id, example.record)
 
 	// Bank boilerplate (card and payment-method prefixes) spreads across many Categories;

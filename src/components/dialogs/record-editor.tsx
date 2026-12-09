@@ -211,6 +211,7 @@ function RecordEditForm({
 		titles: [],
 		locations: [],
 		people: [],
+		locationTree: undefined,
 	}
 	// Statements attached in this form that the `statements` prop does not hold (yet).
 	const [attached, setAttached] = useState(statements)
@@ -463,9 +464,11 @@ function RecordEditForm({
 								<LocationField
 									id="location"
 									label="Location"
-									placeholder="Add a place"
+									placeholder="e.g. Shop, Area, City"
 									value={place}
-									suggestions={completions.locations}
+									places={completions.locations}
+									tree={completions.locationTree}
+									suggestions={completions.locations.map(option => option.text)}
 									errors={{
 										location: getApiFieldErrors("location"),
 										to_location: getApiFieldErrors("to_location"),
@@ -902,7 +905,10 @@ function RecordPreview({
 							</PreviewItem>
 							<PreviewItem icon="lucide:map-pin" label="Location">
 								{record.location || record.to_location ? (
-									<PreviewRoute from={record.location} to={record.to_location} />
+									<PreviewRoute
+										from={record.location_parts}
+										to={record.to_location_parts}
+									/>
 								) : null}
 							</PreviewItem>
 							<PreviewItem icon="lucide:text" label="Description">

@@ -1,4 +1,5 @@
 import { migrateRecordChoices } from "@/data/record-choices"
+import { migrateRecordLocations } from "@/data/record-places"
 // Abundant deterministic demo workspace for new users.
 // Generates ~4-5 months of accounts, statements, records, allocations,
 // budgets, Monthly Budgets, and amounts, then loads via importData (replaces all).
@@ -8,7 +9,7 @@ import { migrateRecordChoices } from "@/data/record-choices"
 import { DateTime } from "luxon"
 import { DEFAULT_CATEGORIES, DEFAULT_MONTHLY_BUDGETS } from "@/data/defaults"
 import { EXPORT_VERSION, type FinpointExport } from "@/data/export-import"
-import { DEFAULT_SETTINGS } from "@/data/settings"
+import { DEFAULT_LOCATION, DEFAULT_SETTINGS } from "@/data/settings"
 import { slugify } from "@/logic/shared"
 import type { AnalyticsTreatment } from "@/types"
 
@@ -655,6 +656,14 @@ export function generateTestData(): FinpointExport {
 		version: EXPORT_VERSION,
 		exported_at: new Date().toISOString(),
 		settings: DEFAULT_SETTINGS,
-		tables: { ...tables, records: tables.records.map(r => migrateRecordChoices(r, true)) },
+		tables: (() => {
+			let locations = 0
+			const { locations: rows, records } = migrateRecordLocations(
+				tables.records.map(r => migrateRecordChoices(r, true)),
+				DEFAULT_LOCATION,
+				() => `demo-l-${String(++locations).padStart(4, "0")}`,
+			)
+			return { ...tables, locations: rows, records }
+		})(),
 	}
 }

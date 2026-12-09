@@ -406,8 +406,8 @@ test.describe("harness widgets section", () => {
 			await existing.click()
 			await expect(page.getByTestId("suggested-value")).toHaveText("Suggested value: Dessert")
 
-			// Reopening on an existing value shows all existing options with the match checked,
-			// and does not offer it as new.
+			// Reopening on an existing value lists only what it matches, checked, and does not
+			// offer it as new.
 			await input.click()
 			await expect(
 				page.getByRole("option", { name: "Use “Dessert”", exact: true }),
@@ -415,7 +415,7 @@ test.describe("harness widgets section", () => {
 			await expect(
 				page.getByRole("option", { name: "Dessert", exact: true }),
 			).toHaveAttribute("aria-selected", "true")
-			await expect(page.getByRole("option", { name: "Dinner", exact: true })).toBeVisible()
+			await expect(page.getByRole("option", { name: "Dinner", exact: true })).toHaveCount(0)
 
 			// Typing an existing option with different casing matches it instead of offering a duplicate.
 			await input.fill("groceries")

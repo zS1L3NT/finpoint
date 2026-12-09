@@ -53,6 +53,7 @@ const STORE_NAMES = [
 	"statements",
 	"duplicate_dismissals",
 	"categories",
+	"locations",
 	"records",
 	"allocations",
 	"budgets",

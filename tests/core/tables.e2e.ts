@@ -389,8 +389,18 @@ test("Records lists: later and future Records keep amounts and drills, long Reco
 		const people = "People café ".repeat(10).trim()
 		const location = "Location 早餐 ".repeat(10).trim()
 		const description = "Description café 早餐 ".repeat(20).trim()
+		// A Record names its innermost Location; this one sits in the default Singapore city.
+		await patchRows(page, "locations", [
+			{ id: "t1-l-unicode", name: location, type: "place", parent_id: "t1-l-sg-city" },
+		])
 		await patchRows(page, "records", [
-			{ id: IDS.records.unicode, title, people: [people], location, description },
+			{
+				id: IDS.records.unicode,
+				title,
+				people: [people],
+				location_id: "t1-l-unicode",
+				description,
+			},
 		])
 		await page.goto("/records?query=Record+%E6%97%A9%E9%A4%90&per_page=100")
 		const open = page

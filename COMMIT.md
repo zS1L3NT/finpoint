@@ -65,23 +65,22 @@ Common gitmojis (full list at [gitmoji.dev](https://gitmoji.dev)):
 
 ### PR Evidence
 
-- **UI changes** need before and after screenshots. **Motion or timing changes** also need a short before and after video.
-- **Upload evidence to GitHub.** Open the pull request first, because the upload goes through its comment box. Then upload the files and edit the body. With the `pr-evidence` skill installed, upload through it. Without it, drop the files into the pull request's comment box in a signed-in browser, copy the `https://github.com/user-attachments/assets/…` URLs, discard the unsent comment, and put the URLs in the body.
-- **Never commit evidence.** Screenshots, videos, and other assets that only the pull request needs stay out of the repository, including `.github/pr-assets/`.
-- **One block per feature.** Under `## Evidence`, add one `<details>` block for each feature or part that changed. Open the first block (`<details open>`) and leave the rest closed.
-  - **Summary line:** the feature name in bold, then the tags that apply: `screenshots`, `motion`, `new` (no before state).
-  - **First line:** the route, the data state, and the theme the evidence shows.
-  - **Screenshots:** a Before | After table with one row per viewport: Desktop (1280×800) and Mobile (390×844). Both sides of a row use the same route, data, theme, and crop. Add a Dark row only when the change depends on the theme. For new UI, write `—` in the Before cell.
-  - **Motion:** a Before clip and an After clip, stacked, each with a one-line caption naming the interaction. Use MP4 clips of 10 seconds or less at the same viewport. Put each video URL on its own line, never inside a table, or GitHub shows a link instead of a player.
-  - **Blank lines:** leave one after `</summary>` and one before `</details>`, or GitHub shows the Markdown inside as raw text.
+- **UI changes** need before and after screenshots; **motion or timing changes** also need short before and after clips.
+- **Upload to GitHub, never commit.** Open the pull request first, since uploads go through its comment box. With the `pr-evidence` skill, upload through it; without it, drop the files into the comment box in a signed-in browser, copy the `https://github.com/user-attachments/assets/…` URLs, and discard the comment. Keep evidence out of the repository, including `.github/pr-assets/`.
+- **One block per distinct change, not per place.** Under `## Evidence`, add one `<details>` block for each change a reviewer would see differently. The same component in several routes or forms gets one block, with the other places named on its first line. Skip any block whose screenshots would repeat another's. Open the first block (`<details open>`) and leave the rest closed.
+  - **Summary line:** the change in bold, then the tags that apply: `screenshots`, `motion`, `new` (no before state).
+  - **First line:** the route (plus any other places it appears), the data state, and the theme.
+  - **Screenshots:** a Before | After table with a Desktop (1280×800) and a Mobile (390×844) row, same route, data, theme, and crop on both sides. Write `—` for a new UI's Before. Add a Dark row only when the change depends on the theme. In the Mobile row, align Before right and After left (`<td align="right">`, `<td align="left">`) so the phones sit side by side.
+  - **Motion:** a Before and an After MP4 (10 seconds or less, same viewport), stacked, each with a one-line caption naming the interaction. Put each video URL on its own line, never in a table, or GitHub shows a link instead of a player.
+  - **Blank lines:** leave one after `</summary>` and one before `</details>`, or GitHub shows the Markdown as raw text.
 
-Repeat this block for each feature:
+Repeat this block for each distinct change:
 
 ````markdown
 <details open>
 <summary><b>Settings form saves on blur</b> · screenshots · motion</summary>
 
-`/settings` · seeded account · light
+`/settings` (also `/onboarding`) · seeded account · light
 
 #### Screenshots
 
@@ -94,8 +93,8 @@ Repeat this block for each feature:
   </tr>
   <tr>
     <td><b>Mobile</b></td>
-    <td><img src="https://github.com/user-attachments/assets/…" width="240"></td>
-    <td><img src="https://github.com/user-attachments/assets/…" width="240"></td>
+    <td align="right"><img src="https://github.com/user-attachments/assets/…" width="240"></td>
+    <td align="left"><img src="https://github.com/user-attachments/assets/…" width="240"></td>
   </tr>
 </table>
 
@@ -127,4 +126,4 @@ https://github.com/user-attachments/assets/…
 ### PR Evidence
 
 - **Dark theme.** Take screenshots in the dark theme. Add a Light row only when the change depends on the theme.
-- **Every screen it changes:** when a shared component or field changes, find every screen that renders it and show each one in its own block, not only the screen the change was built for.
+- **Check every screen it changes:** when a shared component or field changes, look at every screen that renders it, then give a block only to the screens where it looks or behaves differently (see *One block per distinct change*).

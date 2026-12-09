@@ -92,6 +92,7 @@ export default function RecordCreatorDialog({
 		titles: [],
 		locations: [],
 		people: [],
+		locationTree: undefined,
 	}
 	// Resolve the Monthly Budget lookup before the popup mounts so the
 	// Analytics select keeps its laid-out label from the first frame.
@@ -487,16 +488,20 @@ export default function RecordCreatorDialog({
 										<LocationField
 											id="location"
 											label="Location"
-											placeholder="Add a place"
+											placeholder="e.g. Shop, Area, City"
 											value={{
 												location: current.location,
 												to_location: current.to_location,
 												split_location: current.split_location,
 											}}
+											places={completions.locations}
+											tree={completions.locationTree}
 											suggestions={[
 												...new Set([
 													...(learned?.ranked.location ?? []),
-													...completions.locations,
+													...completions.locations.map(
+														option => option.text,
+													),
 												]),
 											]}
 											autopopulated={autofillNote("location")}

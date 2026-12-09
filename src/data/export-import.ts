@@ -7,15 +7,21 @@
 import { DateTime } from "luxon"
 import { db, withoutActionModes } from "@/data/db"
 import { migrateRecordChoices } from "@/data/record-choices"
-import { migrateRecordPlaces, migrateRuleActionPlaces } from "@/data/record-places"
 import {
+	migrateRecordLocations,
+	migrateRecordPlaces,
+	migrateRuleActionPlaces,
+} from "@/data/record-places"
+import {
+	DEFAULT_LOCATION,
 	DEFAULT_SETTINGS,
 	type FinpointSettings,
 	readSettings,
 	replaceSettings,
 } from "@/data/settings"
+import { fitsInside, LOCATION_TYPES, type LocationType } from "@/lib/locations"
 
-export const EXPORT_VERSION = 9
+export const EXPORT_VERSION = 10
 
 type TableName =
 	| "statement_rules"
@@ -23,6 +29,7 @@ type TableName =
 	| "statements"
 	| "duplicate_dismissals"
 	| "categories"
+	| "locations"
 	| "records"
 	| "allocations"
 	| "budgets"
@@ -38,6 +45,7 @@ export const TABLES: TableName[] = [
 	"statements",
 	"duplicate_dismissals",
 	"categories",
+	"locations",
 	"records",
 	"allocations",
 	"budgets",
@@ -136,7 +144,10 @@ export function parseImportFile(text: string): FinpointExport {
 		parsed.version = 7
 	}
 	if (parsed?.version === 6) parsed.version = 7
-	if (parsed?.version === 7 || parsed?.version === 8) parsed.version = EXPORT_VERSION
+	if (parsed?.version === 7 || parsed?.version === 8 || parsed?.version === 9) {
+		if (parsed.tables) (parsed.tables as Record<string, unknown[]>).locations = []
+		parsed.version = EXPORT_VERSION
+	}
 	if (parsed?.app !== "finpoint" || typeof parsed !== "object" || !parsed.tables) {
 		throw new Error("This file is not a Finpoint backup.")
 	}
@@ -166,15 +177,58 @@ export function parseImportFile(text: string): FinpointExport {
 			parsed.tables.statement_rules as { actions: Record<string, { value: unknown }> }[]
 		).map(rule => ({ ...rule, actions: migrateRuleActionPlaces(rule.actions) }))
 	}
+	const isText = (value: unknown) => typeof value === "string"
+	if ((originalVersion ?? 0) < 10) {
+		for (const row of parsed.tables.records as Record<string, unknown>[])
+			if (
+				!(row.location == null || isText(row.location)) ||
+				!(row.to_location == null || (isText(row.to_location) && row.location != null))
+			)
+				throw new Error("This backup contains an invalid Record People or Location.")
+		const { locations, records } = migrateRecordLocations(
+			parsed.tables.records as Record<string, unknown>[],
+			DEFAULT_LOCATION,
+		)
+		parsed.tables.locations = locations
+		parsed.tables.records = records
+	}
 	for (const row of parsed.tables.records as Record<string, unknown>[]) {
-		const text = (value: unknown) => typeof value === "string"
 		if (
 			!Array.isArray(row.people) ||
-			!row.people.every(text) ||
-			!(row.location === null || text(row.location)) ||
-			!(row.to_location === null || (text(row.to_location) && row.location !== null))
+			!row.people.every(isText) ||
+			!(row.location_id == null || isText(row.location_id)) ||
+			!(
+				row.to_location_id == null ||
+				(isText(row.to_location_id) && row.location_id != null)
+			) ||
+			// Location text belongs to older backups, which were converted above.
+			row.location != null ||
+			row.to_location != null
 		)
 			throw new Error("This backup contains an invalid Record People or Location.")
+	}
+	const locationTypes = new Map(
+		(parsed.tables.locations as Record<string, unknown>[]).map(row => [row.id, row.type]),
+	)
+	for (const row of parsed.tables.locations as Record<string, unknown>[]) {
+		const parentType = row.parent_id == null ? null : locationTypes.get(row.parent_id)
+		if (
+			!isText(row.id) ||
+			// Only a Place may hold commas: old text the upgrade could not split stays in one.
+			!(
+				isText(row.name) &&
+				(row.name as string).trim() &&
+				(row.type === "place" || !(row.name as string).includes(","))
+			) ||
+			!LOCATION_TYPES.includes(row.type as LocationType) ||
+			!(row.parent_id === null || isText(row.parent_id)) ||
+			(parentType != null &&
+				!(
+					LOCATION_TYPES.includes(parentType as LocationType) &&
+					fitsInside(row.type as LocationType, parentType as LocationType)
+				))
+		)
+			throw new Error("This backup contains an invalid Location.")
 	}
 	for (const row of parsed.tables.records as Record<string, unknown>[]) {
 		const treatment = row.treatment_choice as Record<string, unknown> | undefined
@@ -216,6 +270,13 @@ export function parseImportFile(text: string): FinpointExport {
 	if (endDateToday != null && typeof endDateToday !== "boolean") {
 		throw new Error("This backup contains an invalid default end-date setting.")
 	}
+	const country = parsed.settings?.default_location_country
+	const city = parsed.settings?.default_location_city
+	if (
+		(country != null && !(isText(country) && country.trim())) ||
+		(city != null && !(isText(city) && city.trim()))
+	)
+		throw new Error("This backup contains an invalid default location.")
 	const pageSize = parsed.settings?.default_page_size
 	if (pageSize != null && !(Number.isInteger(pageSize) && pageSize >= 1 && pageSize <= 250)) {
 		throw new Error("This backup contains an invalid default rows per page.")
@@ -253,6 +314,10 @@ export function parseImportFile(text: string): FinpointExport {
 			default_filter_end_date_today:
 				endDateToday ?? DEFAULT_SETTINGS.default_filter_end_date_today,
 			default_page_size: pageSize ?? DEFAULT_SETTINGS.default_page_size,
+			default_location_country:
+				country === undefined ? DEFAULT_SETTINGS.default_location_country : country,
+			default_location_city:
+				city === undefined ? DEFAULT_SETTINGS.default_location_city : city,
 		},
 	}
 }
@@ -267,6 +332,7 @@ function brokenReferences(tables: Record<TableName, unknown[]>): string[] {
 	const records = ids("records")
 	const budgets = ids("budgets")
 	const monthlyBudgets = ids("monthly_budgets")
+	const locations = ids("locations")
 	const lines: string[] = []
 	const check = (
 		table: TableName,
@@ -290,6 +356,9 @@ function brokenReferences(tables: Record<TableName, unknown[]>): string[] {
 		monthlyBudgets,
 		"Monthly Budget",
 	)
+	check("records", "Records", r => r.location_id, locations, "Location")
+	check("records", "Records", r => r.to_location_id, locations, "Location")
+	check("locations", "Locations", r => r.parent_id, locations, "parent Location")
 	check("categories", "Categories", r => r.parent_category_id, categories, "parent Category")
 	check(
 		"categories",

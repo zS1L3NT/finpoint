@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test"
+import type { RecordRow } from "@/data/db"
 import { expectPointerCursor, expectVisibleBackdrop } from "../support/assertions"
 import { getScenario, IDS, statementRules } from "../support/data"
 import {
@@ -698,6 +699,8 @@ test("Record editor: people are added as chips and a Location splits into From a
 	await people.press("Enter")
 	await expect(chips).toHaveText([known, "Someone New"])
 	await expect(people).toHaveValue("")
+	// With nothing typed, no one is listed.
+	await expect(page.getByRole("option")).toHaveCount(0)
 
 	const location = dialog.getByLabel("Location", { exact: true })
 	await location.fill("Home")
@@ -738,9 +741,238 @@ test("Record editor: people are added as chips and a Location splits into From a
 	await reopened.getByRole("button", { name: "Save changes" }).click()
 	await expect(reopened).not.toBeVisible()
 	const [saved] = (await readRows(page, "records")).filter(r => r.id === record.id)
-	expect(saved).toMatchObject({ location: "Home", to_location: null })
+	const locations = await readRows(page, "locations")
+	const home = locations.find(row => row.name === "Home")
+	expect(saved).toMatchObject({ location_id: home?.id, to_location_id: null })
+	// Changi has no Record left, so it is gone.
+	expect(locations.some(row => row.name === "Changi")).toBe(false)
 	// One place is a single pin with no trip labels.
 	await expect(place).toHaveText("Home")
+})
+
+/** The populated workspace plus a climb in Johor Bahru and a taxi there from Home. */
+function locationWorkspace() {
+	const base = getScenario("populated")
+	const category_id = base.tables.categories[0]?.id ?? IDS.categories.dining
+	const row = (
+		id: string,
+		title: string,
+		location_id: string,
+		to_location_id: string | null,
+		datetime: string,
+	): RecordRow => ({
+		id,
+		title,
+		people: [],
+		location_id,
+		to_location_id,
+		description: null,
+		datetime,
+		amount: -20,
+		category_id,
+		treatment_choice: { kind: "category" },
+		monthly_budget_choice: { kind: "category" },
+		revision: 1,
+	})
+	return {
+		locations: [
+			...base.tables.locations,
+			{ id: "l-my", name: "Malaysia", type: "country" as const, parent_id: null },
+			{ id: "l-jb", name: "Johor Bahru", type: "city" as const, parent_id: "l-my" },
+			{ id: "l-mall", name: "Paradigm Mall", type: "area" as const, parent_id: "l-jb" },
+			{ id: "l-camp5", name: "Camp5", type: "place" as const, parent_id: "l-mall" },
+			{ id: "l-typo", name: "Paradigm", type: "area" as const, parent_id: "l-jb" },
+			{ id: "l-dtf", name: "Din Tai Fung", type: "place" as const, parent_id: "l-typo" },
+			{
+				id: "l-timah",
+				name: "Bukit Timah",
+				type: "area" as const,
+				parent_id: "t1-l-sg-city",
+			},
+			{ id: "l-home", name: "Home", type: "place" as const, parent_id: "l-timah" },
+		],
+		records: [
+			...base.tables.records,
+			row("r-loc-climb", "Camp5 Climb", "l-camp5", null, "2026-10-20 15:00"),
+			row("r-loc-taxi", "Grab to Mall", "l-home", "l-mall", "2026-10-20 14:30"),
+			row("r-loc-dinner", "Mall Dinner", "l-dtf", null, "2026-10-20 19:00"),
+		],
+	}
+}
+
+test("Locations: list rows keep Place and Area, the preview reads plainly, and the filter keeps its tree", async ({
+	page,
+}) => {
+	await seedWorkspace(page, "populated", locationWorkspace())
+
+	// List rows show only the Place and Area, with the full location in the hover title.
+	await page.goto("/records")
+	const main = page.locator("main")
+	await expect(main).toContainText("@ Camp5, Paradigm Mall")
+	await expect(main).toContainText("@ Home, Bukit Timah → Paradigm Mall")
+	await expect(main).not.toContainText("Johor Bahru")
+	await expect(
+		main
+			.locator('[title="Camp5, Paradigm Mall, Johor Bahru, Malaysia"]')
+			.filter({ visible: true })
+			.first(),
+	).toBeVisible()
+
+	// The preview is plain text: Place and Area, then the City and Country beneath.
+	await page
+		.getByRole("link", { name: "Open Camp5 Climb", exact: true })
+		.filter({ visible: true })
+		.click()
+	const preview = page.getByRole("dialog", { name: "Record", exact: true })
+	const place = preview
+		.getByText("Location", { exact: true })
+		.locator("xpath=following-sibling::dd")
+	await expect(place).toHaveText("Camp5, Paradigm MallJohor Bahru, Malaysia")
+	await expect(place.getByRole("link")).toHaveCount(0)
+	await expect(place.getByRole("button")).toHaveCount(0)
+	await page.keyboard.press("Escape")
+	await expect(preview).not.toBeVisible()
+
+	// Searching the default country lists it with its places; Malaysia stays out.
+	await page.getByRole("button", { name: "Any location", exact: true }).click()
+	const search = page.getByPlaceholder("Search locations...")
+	const option = (name: string) => page.getByRole("option").filter({ hasText: name })
+	await search.fill("Singapore")
+	await expect(option("Singapore")).toBeVisible()
+	await expect(option("Bukit Timah")).toBeVisible()
+	await expect(option("Home")).toBeVisible()
+	await expect(option("Malaysia")).toHaveCount(0)
+	// A search keeps each match inside its parents and lists everything inside the match.
+	await search.fill("Malaysia")
+	await expect(option("Camp5")).toBeVisible()
+	await expect(option("Bukit Timah")).toHaveCount(0)
+	await search.fill("Paradigm")
+	await expect(option("Malaysia")).toBeVisible()
+	await expect(option("Johor Bahru")).toBeVisible()
+	await expect(option("Camp5")).toBeVisible()
+	await option("Paradigm Mall").click()
+	await expect(page).toHaveURL(/location=l-mall/)
+	await expect(page.locator("[data-filter=location][data-active]")).toContainText("Paradigm Mall")
+	// Filtering by the mall finds the climb inside it and the taxi going to it.
+	for (const title of ["Camp5 Climb", "Grab to Mall"])
+		await expect(
+			page
+				.getByRole("link", { name: `Open ${title}`, exact: true })
+				.filter({ visible: true }),
+		).toBeVisible()
+	await expect(
+		page
+			.getByRole("link", { name: "Open FairPrice Run", exact: true })
+			.filter({ visible: true }),
+	).toHaveCount(0)
+
+	// The creator asks for the shop first and continues it into known outer Locations.
+	const creator = await openEditor(page, "/records", "Create Record", "Create New Record")
+	const locationInput = creator.getByLabel("Location", { exact: true })
+	await expect(locationInput).toHaveAttribute("placeholder", "e.g. Shop, Area, City")
+	await locationInput.fill("Din Tai Fung, Paradigm M")
+	const continuation = page.getByRole("option", {
+		name: "Din Tai Fung, Paradigm Mall, Johor Bahru, Malaysia",
+		exact: true,
+	})
+	await expect(continuation).toBeVisible()
+	await expect(
+		page.getByRole("option", {
+			name: "Din Tai Fung, Camp5, Paradigm Mall, Johor Bahru, Malaysia",
+			exact: true,
+		}),
+	).toHaveCount(0)
+	await pickOption(continuation)
+	await expect(locationInput).toHaveValue("Din Tai Fung, Paradigm Mall, Johor Bahru, Malaysia")
+})
+
+test("Locations: focusing a Location field shows where the text is stored, level by level", async ({
+	page,
+}) => {
+	await seedWorkspace(page, "populated", locationWorkspace())
+	const creator = await openEditor(page, "/records", "Create Record", "Create New Record")
+	const input = creator.getByLabel("Location", { exact: true })
+	const levels = page.locator('dl[aria-label="Stored as"]').locator("dd")
+
+	// An empty field lists nothing on focus: no unrelated Locations, and no levels until there is text.
+	await input.focus()
+	await expect(page.getByRole("option")).toHaveCount(0)
+	await expect(levels).toHaveCount(0)
+
+	// The country list and the city list place each part; an empty level names itself.
+	await input.fill("Phuket, Thailand")
+	await expect(levels).toHaveText(["Place", "Area", "PhuketNew", "ThailandNew"])
+	await input.fill("Bangkok Airport, Thailand")
+	await expect(levels).toHaveText(["Bangkok AirportNew", "Area", "City", "ThailandNew"])
+	// A known Area is matched, and the hidden defaults say so.
+	await input.fill("Kopitiam, Bukit Timah")
+	await expect(levels).toHaveText([
+		"KopitiamNew",
+		"Bukit Timah",
+		"SingaporeDefault",
+		"SingaporeDefault",
+	])
+
+	// Arrowing to a suggestion shows its levels instead of the typed text.
+	await input.fill("Par")
+	await expect(levels.first()).toHaveText("ParNew")
+	await input.press("ArrowDown")
+	await expect(levels.first()).not.toHaveText("ParNew")
+	await expect(levels.nth(2)).toHaveText("Johor Bahru")
+	await expect(levels.nth(3)).toHaveText("Malaysia")
+
+	// Text deeper than four levels says so in place of the rows.
+	await input.fill("A, B, C, D, E")
+	await expect(
+		page.getByRole("alert").filter({ hasText: "Use at most four parts" }),
+	).toBeVisible()
+	await expect(levels).toHaveCount(0)
+
+	// Clicking back into a filled field puts the caret at its end and lists only what the text
+	// leads to, never every other Location.
+	await input.fill("Home, Bukit Timah")
+	await input.press("Tab")
+	await expect(page.getByRole("option")).toHaveCount(0)
+	await input.click({ position: { x: 4, y: 4 } })
+	await expect
+		.poll(() => input.evaluate(el => (el as HTMLInputElement).selectionStart))
+		.toBe("Home, Bukit Timah".length)
+	await expect(page.getByRole("option").first()).toContainText("Home, Bukit Timah")
+	await expect(page.getByRole("option").filter({ hasNotText: "Bukit Timah" })).toHaveCount(0)
+})
+
+test("Locations: Settings changes the default country and city, which stay hidden", async ({
+	page,
+}) => {
+	await seedWorkspace(page, "populated", locationWorkspace())
+	await page.goto("/settings")
+	// Settings holds only the default location; Locations themselves are not listed there.
+	await expect(page.getByText("Locations", { exact: true })).toHaveCount(0)
+
+	// Moving home to Johor Bahru hides it and shows Singapore beside places there.
+	const country = page.getByLabel("Default country", { exact: true })
+	await expect(country).toHaveValue("Singapore")
+	await country.fill("Malaysia")
+	await pickOption(page.getByRole("option", { name: "Malaysia", exact: true }))
+	// The city suggestions are the cities already inside the chosen country.
+	await page.getByLabel("Default city", { exact: true }).fill("Johor")
+	await pickOption(page.getByRole("option", { name: "Johor Bahru", exact: true }))
+	await page.getByRole("button", { name: "Save default location", exact: true }).click()
+	await expect(page.getByText("Default location saved.")).toBeVisible()
+
+	await page.goto("/records")
+	const main = page.locator("main")
+	await expect(main).toContainText("@ Din Tai Fung, Paradigm")
+	await expect(main).toContainText("@ Camp5, Paradigm Mall")
+	await page
+		.getByRole("link", { name: "Open FairPrice Run", exact: true })
+		.filter({ visible: true })
+		.click()
+	const place = page
+		.getByRole("dialog", { name: "Record", exact: true })
+		.getByText("Location", { exact: true })
+		.locator("xpath=following-sibling::dd")
+	await expect(place).toHaveText("BedokSingapore")
 })
 
 test("Record creator: validates required fields, applies Category defaults and persists values", async ({
@@ -863,7 +1095,10 @@ test("Record editor: null optional fields, long title, sign and penny keyboard s
 	await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue(record.title)
 	await expect(dialog.getByLabel("People", { exact: true })).toHaveValue("")
 	await expect(dialog.locator("[data-slot=combobox-chip]")).toHaveText(record.people)
-	await expect(dialog.getByLabel("Location", { exact: true })).toHaveValue(record.location ?? "")
+	await expect(dialog.getByLabel("Location", { exact: true })).toHaveValue(
+		getScenario("populated").tables.locations.find(row => row.id === record.location_id)
+			?.name ?? "",
+	)
 	await dialog.getByLabel("Title", { exact: true }).fill(longText)
 	const amount = dialog.getByLabel("Amount", { exact: true }).first()
 	await amount.fill("0")
