@@ -846,12 +846,16 @@ test("Locations: list rows keep Place and Area, the preview reads plainly, and t
 	await search.fill("Singapore")
 	await expect(option("Singapore")).toBeVisible()
 	await expect(option("Bukit Timah")).toBeVisible()
+	await expect(option("Home")).toBeVisible()
 	await expect(option("Malaysia")).toHaveCount(0)
-	// A search keeps each match inside its parents instead of flattening the list.
+	// A search keeps each match inside its parents and lists everything inside the match.
+	await search.fill("Malaysia")
+	await expect(option("Camp5")).toBeVisible()
+	await expect(option("Bukit Timah")).toHaveCount(0)
 	await search.fill("Paradigm")
 	await expect(option("Malaysia")).toBeVisible()
 	await expect(option("Johor Bahru")).toBeVisible()
-	await expect(option("Camp5")).toHaveCount(0)
+	await expect(option("Camp5")).toBeVisible()
 	await option("Paradigm Mall").click()
 	await expect(page).toHaveURL(/location=l-mall/)
 	await expect(page.locator("[data-filter=location][data-active]")).toContainText("Paradigm Mall")
@@ -929,6 +933,13 @@ test("Locations: focusing a Location field shows where the text is stored, level
 		page.getByRole("alert").filter({ hasText: "Use at most four parts" }),
 	).toBeVisible()
 	await expect(levels).toHaveCount(0)
+
+	// Coming back to a chosen Location lists it first, not scrolled to among its neighbours.
+	await input.fill("Home, Bukit Timah")
+	await input.press("Tab")
+	await expect(page.getByRole("option")).toHaveCount(0)
+	await input.click()
+	await expect(page.getByRole("option").first()).toContainText("Home, Bukit Timah")
 })
 
 test("Locations: Settings merges and renames them, and the default country and city stay hidden", async ({

@@ -1,7 +1,7 @@
-# Graph Report - t3-b2f4df73-c9b6c44d38b04069  (2026-12-08)
+# Graph Report - t3-b2f4df73-c9b6c44d38b04069  (2026-12-09)
 
 ## Corpus Check
-- 296 files · ~289,831 words
+- 296 files · ~289,978 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 9 file(s) not represented in the graph (top: (none) 5, .example 1, .lock 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `d6c6cd45`
+- Built from commit: `02356e36`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -565,11 +565,11 @@ _Questions this graph is uniquely positioned to answer:_
   _84 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `dashboard.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.1111111111111111 - nodes in this community are weakly interconnected._
-- **Why does `src/data/* (persistence, migrations, seeding, backup serialization, Drive storage)` connect `src/data/* (persistence, migrations, seeding, backup serialization, Drive storage)` to `auto-sync.ts`, `app/layout.tsx`?**
-  _High betweenness centrality (0.067) - this node is a cross-community bridge._
+- **Why does `react` connect `Button` to `auto-sync.ts`, `(month)/page.tsx`, `ref_types`, `primitives.tsx`, `trend-chart.tsx`, `row-groups.tsx`, `category-history-chart.tsx`, `cn`, `ui/field.tsx`, `alert-dialog.tsx`, `command.tsx`, `package.json`, `accounts/[id]/page.tsx`, `records/page.tsx`, `(month)/layout.tsx`, `settings/page.tsx`, `input-group.tsx`, `pagination.tsx`, `location-field.tsx`, `app-sidebar.tsx`, `lucide-react`, `sync/page.tsx`, `spending-calendar.tsx`, `utils.ts`, `icon.tsx`, `app/layout.tsx`, `budgets/[id]/page.tsx`, `monthly-budget-usage.tsx`?**
+  _High betweenness centrality (0.069) - this node is a cross-community bridge._
 - **Should `auto-sync.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.10227272727272728 - nodes in this community are weakly interconnected._
-- **Why does `react` connect `Button` to `auto-sync.ts`, `(month)/page.tsx`, `ref_types`, `primitives.tsx`, `trend-chart.tsx`, `row-groups.tsx`, `category-history-chart.tsx`, `cn`, `ui/field.tsx`, `alert-dialog.tsx`, `command.tsx`, `package.json`, `accounts/[id]/page.tsx`, `records/page.tsx`, `(month)/layout.tsx`, `settings/page.tsx`, `input-group.tsx`, `pagination.tsx`, `location-field.tsx`, `app-sidebar.tsx`, `lucide-react`, `sync/page.tsx`, `spending-calendar.tsx`, `utils.ts`, `icon.tsx`, `app/layout.tsx`, `budgets/[id]/page.tsx`, `monthly-budget-usage.tsx`?**
-  _High betweenness centrality (0.066) - this node is a cross-community bridge._
+- **Why does `src/data/* (persistence, migrations, seeding, backup serialization, Drive storage)` connect `src/data/* (persistence, migrations, seeding, backup serialization, Drive storage)` to `auto-sync.ts`, `app/layout.tsx`?**
+  _High betweenness centrality (0.061) - this node is a cross-community bridge._
 - **Should `google-drive.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.1028225806451613 - nodes in this community are weakly interconnected._

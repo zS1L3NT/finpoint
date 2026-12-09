@@ -4211,7 +4211,7 @@
       "file_type": "code",
       "norm_label": "clickbackdropbeside()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1411"
+      "source_location": "L1422"
     },
     {
       "id": "tests_core_editors_e2e_confirmrepeatedly",
@@ -4223,7 +4223,7 @@
       "file_type": "code",
       "norm_label": "confirmrepeatedly()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1788"
+      "source_location": "L1799"
     },
     {
       "id": "tests_core_editors_e2e_expectlevels",
@@ -4235,7 +4235,7 @@
       "file_type": "code",
       "norm_label": "expectlevels()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1405"
+      "source_location": "L1416"
     },
     {
       "id": "tests_core_editors_e2e_holdwrites",
@@ -4247,7 +4247,7 @@
       "file_type": "code",
       "norm_label": "holdwrites()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1730"
+      "source_location": "L1741"
     },
     {
       "id": "tests_core_editors_e2e_listrow",
@@ -4259,7 +4259,7 @@
       "file_type": "code",
       "norm_label": "listrow()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1418"
+      "source_location": "L1429"
     },
     {
       "id": "tests_core_editors_e2e_locationworkspace",
@@ -4283,7 +4283,7 @@
       "file_type": "code",
       "norm_label": "readrows()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1699"
+      "source_location": "L1710"
     },
     {
       "id": "tests_core_editors_e2e_releasewrites",
@@ -4295,7 +4295,7 @@
       "file_type": "code",
       "norm_label": "releasewrites()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1782"
+      "source_location": "L1793"
     },
     {
       "id": "tests_core_editors_e2e_resubmitwhileclosing",
@@ -4307,7 +4307,7 @@
       "file_type": "code",
       "norm_label": "resubmitwhileclosing()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1719"
+      "source_location": "L1730"
     },
     {
       "id": "tests_core_editors_e2e_spyonwrites",
@@ -4319,7 +4319,7 @@
       "file_type": "code",
       "norm_label": "spyonwrites()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1760"
+      "source_location": "L1771"
     },
     {
       "id": "tests_core_editors_e2e_startcounting",
@@ -4331,7 +4331,7 @@
       "file_type": "code",
       "norm_label": "startcounting()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1774"
+      "source_location": "L1785"
     },
     {
       "id": "tests_core_editors_e2e_writeattempts",
@@ -4343,7 +4343,7 @@
       "file_type": "code",
       "norm_label": "writeattempts()",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1779"
+      "source_location": "L1790"
     },
     {
       "id": "tests_core_sheets_e2e_expectheldread",
@@ -6515,7 +6515,7 @@
       "file_type": "code",
       "norm_label": "locationfilterrow()",
       "source_file": "app/records/page.tsx",
-      "source_location": "L615"
+      "source_location": "L612"
     },
     {
       "id": "src_components_form_date_field_datefield",
@@ -11891,7 +11891,7 @@
       "file_type": "code",
       "norm_label": "locationlevels()",
       "source_file": "src/components/form/location-field.tsx",
-      "source_location": "L315"
+      "source_location": "L326"
     },
     {
       "id": "src_components_form_location_field_placeinput",
@@ -32465,7 +32465,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "app/records/page.tsx",
-      "source_location": "L523",
+      "source_location": "L520",
       "weight": 1.0
     },
     {
@@ -32477,7 +32477,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "app/records/page.tsx",
-      "source_location": "L524",
+      "source_location": "L521",
       "weight": 1.0
     },
     {
@@ -32489,7 +32489,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "app/records/page.tsx",
-      "source_location": "L531",
+      "source_location": "L528",
       "weight": 1.0
     },
     {
@@ -32501,7 +32501,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "app/records/page.tsx",
-      "source_location": "L533",
+      "source_location": "L530",
       "weight": 1.0
     },
     {
@@ -32513,7 +32513,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "app/records/page.tsx",
-      "source_location": "L536",
+      "source_location": "L533",
       "weight": 1.0
     },
     {
@@ -32525,7 +32525,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "app/records/page.tsx",
-      "source_location": "L538",
+      "source_location": "L535",
       "weight": 1.0
     },
     {
@@ -32537,7 +32537,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "app/records/page.tsx",
-      "source_location": "L558",
+      "source_location": "L555",
       "weight": 1.0
     },
     {
@@ -32549,7 +32549,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "app/records/page.tsx",
-      "source_location": "L563",
+      "source_location": "L560",
       "weight": 1.0
     },
     {
@@ -32561,7 +32561,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "app/records/page.tsx",
-      "source_location": "L565",
+      "source_location": "L562",
       "weight": 1.0
     },
     {
@@ -32573,7 +32573,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "app/records/page.tsx",
-      "source_location": "L584",
+      "source_location": "L581",
       "weight": 1.0
     },
     {
@@ -32585,7 +32585,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "app/records/page.tsx",
-      "source_location": "L586",
+      "source_location": "L583",
       "weight": 1.0
     },
     {
@@ -32597,7 +32597,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "app/records/page.tsx",
-      "source_location": "L590",
+      "source_location": "L587",
       "weight": 1.0
     },
     {
@@ -32609,7 +32609,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "app/records/page.tsx",
-      "source_location": "L592",
+      "source_location": "L589",
       "weight": 1.0
     },
     {
@@ -32621,7 +32621,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "app/records/page.tsx",
-      "source_location": "L630",
+      "source_location": "L627",
       "weight": 1.0
     },
     {
@@ -32633,7 +32633,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "app/records/page.tsx",
-      "source_location": "L650",
+      "source_location": "L647",
       "weight": 1.0
     },
     {
@@ -41765,7 +41765,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/location-field.tsx",
-      "source_location": "L335",
+      "source_location": "L346",
       "weight": 1.0
     },
     {
@@ -41777,7 +41777,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/location-field.tsx",
-      "source_location": "L338",
+      "source_location": "L349",
       "weight": 1.0
     },
     {
@@ -41789,7 +41789,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/location-field.tsx",
-      "source_location": "L195",
+      "source_location": "L198",
       "weight": 1.0
     },
     {
@@ -41801,7 +41801,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/location-field.tsx",
-      "source_location": "L207",
+      "source_location": "L216",
       "weight": 1.0
     },
     {
@@ -41813,7 +41813,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/location-field.tsx",
-      "source_location": "L242",
+      "source_location": "L252",
       "weight": 1.0
     },
     {
@@ -41825,7 +41825,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/location-field.tsx",
-      "source_location": "L259",
+      "source_location": "L270",
       "weight": 1.0
     },
     {
@@ -41837,7 +41837,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/location-field.tsx",
-      "source_location": "L260",
+      "source_location": "L271",
       "weight": 1.0
     },
     {
@@ -41849,7 +41849,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/location-field.tsx",
-      "source_location": "L263",
+      "source_location": "L274",
       "weight": 1.0
     },
     {
@@ -41861,7 +41861,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/location-field.tsx",
-      "source_location": "L266",
+      "source_location": "L277",
       "weight": 1.0
     },
     {
@@ -41873,7 +41873,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/location-field.tsx",
-      "source_location": "L268",
+      "source_location": "L279",
       "weight": 1.0
     },
     {
@@ -41885,7 +41885,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/location-field.tsx",
-      "source_location": "L273",
+      "source_location": "L284",
       "weight": 1.0
     },
     {
@@ -41897,7 +41897,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/components/form/location-field.tsx",
-      "source_location": "L303",
+      "source_location": "L314",
       "weight": 1.0
     },
     {
@@ -60797,7 +60797,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1405",
+      "source_location": "L1416",
       "weight": 1.0
     },
     {
@@ -60809,7 +60809,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1411",
+      "source_location": "L1422",
       "weight": 1.0
     },
     {
@@ -60821,7 +60821,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1418",
+      "source_location": "L1429",
       "weight": 1.0
     },
     {
@@ -60833,7 +60833,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1699",
+      "source_location": "L1710",
       "weight": 1.0
     },
     {
@@ -60845,7 +60845,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1719",
+      "source_location": "L1730",
       "weight": 1.0
     },
     {
@@ -60857,7 +60857,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1730",
+      "source_location": "L1741",
       "weight": 1.0
     },
     {
@@ -60869,7 +60869,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1760",
+      "source_location": "L1771",
       "weight": 1.0
     },
     {
@@ -60881,7 +60881,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1774",
+      "source_location": "L1785",
       "weight": 1.0
     },
     {
@@ -60893,7 +60893,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1779",
+      "source_location": "L1790",
       "weight": 1.0
     },
     {
@@ -60905,7 +60905,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1782",
+      "source_location": "L1793",
       "weight": 1.0
     },
     {
@@ -60917,7 +60917,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/core/editors.e2e.ts",
-      "source_location": "L1788",
+      "source_location": "L1799",
       "weight": 1.0
     },
     {
@@ -112239,7 +112239,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "app/records/page.tsx",
-      "source_location": "L615",
+      "source_location": "L612",
       "weight": 1.0
     },
     {
@@ -116221,7 +116221,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/components/form/location-field.tsx",
-      "source_location": "L315",
+      "source_location": "L326",
       "weight": 1.0
     },
     {
@@ -134462,5 +134462,5 @@
       "source_file": "tests/README.md"
     }
   ],
-  "built_at_commit": "d6c6cd45aa3011c5694ebc7e0768bf88aa8ee122"
+  "built_at_commit": "02356e36416dc8e6bedec936b5ab9694d0deb7d2"
 }

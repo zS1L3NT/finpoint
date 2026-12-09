@@ -437,7 +437,7 @@ type LocationRow = { node: LocationTreeNode; depth: number; branch: boolean; dim
 /**
  * Locations as one tree, every row shaped alike: the default country's places first (its name and
  * default city are hidden, as everywhere), then everywhere else. Searching keeps each match under
- * its parents; searching the default's own name lists it with its places.
+ * its parents and lists everything inside it; searching the default's own name lists its places.
  */
 function LocationFilter({
 	tree,
@@ -477,29 +477,26 @@ function LocationFilter({
 	const matches = (node: LocationTreeNode) => node.name.toLowerCase().includes(needle)
 	const hasMatch = (node: LocationTreeNode): boolean =>
 		matches(node) || shownChildren(node.id).some(hasMatch)
-	const rowsOf = (roots: LocationTreeNode[], depth: number): LocationRow[] =>
+	// Inside a match, every row shows: filtering by a place includes everything in it.
+	const rowsOf = (roots: LocationTreeNode[], depth: number, within = false): LocationRow[] =>
 		roots.flatMap(node => {
 			const children = shownChildren(node.id)
-			if (needle && !hasMatch(node)) return []
-			const expanded = needle ? children.some(hasMatch) : !collapsed.has(node.id)
+			const found = within || (!!needle && matches(node))
+			if (needle && !found && !hasMatch(node)) return []
+			const expanded = needle ? found || children.some(hasMatch) : !collapsed.has(node.id)
 			return [
-				{ node, depth, branch: children.length > 0, dim: !!needle && !matches(node) },
-				...(expanded ? rowsOf(children, depth + 1) : []),
+				{ node, depth, branch: children.length > 0, dim: !!needle && !found },
+				...(expanded ? rowsOf(children, depth + 1, found) : []),
 			]
 		})
 	const sectionRows = sections.map(section => {
-		// The default's own name finds it, with its places listed (not opened) beneath.
+		// The default's own name finds it, with all of its places beneath.
 		if (needle && section.home && matches(section.home))
 			return {
 				...section,
 				rows: [
 					{ node: section.home, depth: 0, branch: true, dim: false },
-					...section.roots.map(node => ({
-						node,
-						depth: 1,
-						branch: shownChildren(node.id).length > 0,
-						dim: !matches(node),
-					})),
+					...rowsOf(section.roots, 1, true),
 				],
 			}
 		return { ...section, rows: rowsOf(section.roots, 0) }

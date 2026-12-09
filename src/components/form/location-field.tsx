@@ -182,6 +182,9 @@ function PlaceInput({
 	// Mirrors SuggestedInput in text-field.tsx: opening on an existing place browses all known
 	// places until typed into, and picking freezes the list while the popup exits.
 	const [browsing, setBrowsing] = useState(false)
+	// The value the field held when browsing began leads the list, so it opens at the top rather
+	// than scrolled down to that value among its alphabetical neighbours.
+	const [lead, setLead] = useState<string | null>(null)
 	const [frozenQuery, setFrozenQuery] = useState<string | null>(null)
 	// Opens on focus as well as on typing, so the levels show before anything is typed.
 	const [open, setOpen] = useState(false)
@@ -198,8 +201,14 @@ function PlaceInput({
 	const activeIsNew = isNew(activeQuery, matched)
 	// Known matches and outer-place continuations lead so Enter completes them; a brand-new place
 	// is offered last as Use “…” (matching TextField).
-	const filteredItems = [...matched, ...(activeIsNew ? [activeQuery] : [])]
-	const items = [...new Set([...known, ...filteredItems, ...(typed ? [typed] : [])])]
+	const ordered =
+		browsing && lead && matched.includes(lead)
+			? [lead, ...matched.filter(s => s !== lead)]
+			: matched
+	const filteredItems = [...ordered, ...(activeIsNew ? [activeQuery] : [])]
+	// While the text still equals the chosen value, Base UI lists every item in this order and
+	// ignores filteredItems, so the same order leads here.
+	const items = [...new Set([...filteredItems, ...known, ...(typed ? [typed] : [])])]
 	const previewed = (pointed ?? frozenQuery ?? value).trim()
 	const levels = index && previewed ? index.preview(previewed) : null
 
@@ -231,6 +240,7 @@ function PlaceInput({
 					if (next) {
 						setFrozenQuery(null)
 						setBrowsing(details.reason !== "input-change")
+						setLead(selected)
 					}
 				}}
 				onItemHighlighted={(item, details) => {
@@ -254,6 +264,7 @@ function PlaceInput({
 						setOpen(true)
 						setFrozenQuery(null)
 						setBrowsing(true)
+						setLead(selected)
 					}}
 				/>
 				<ComboboxContent
