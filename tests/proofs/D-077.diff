@@ -1,0 +1,13 @@
+diff --git a/src/lib/locations.ts b/src/lib/locations.ts
+index 8d565dba..d148cc5b 100644
+--- a/src/lib/locations.ts
++++ b/src/lib/locations.ts
+@@ -471,7 +471,7 @@ export function locationInputSuggestions(input: string, known: string[]): string
+ 	if (lastComma === -1) {
+ 		const query = trimmed.toLowerCase()
+ 		const starts = known.filter(place => place.toLowerCase().startsWith(query))
+-		const words = known.filter(place => matchesWordStart(place, query))
++		const words = known.filter(place => place.toLowerCase().includes(query[0] ?? ""))
+ 		for (const place of [...starts, ...words]) add(place)
+ 		return result
+ 	}

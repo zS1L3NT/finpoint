@@ -1,0 +1,358 @@
+import { expect, test } from "bun:test"
+import { db } from "@/data/db"
+import { exportData } from "@/data/export-import"
+import { dismissedDuplicatePairs } from "@/logic/duplicates"
+import { getRecord } from "@/logic/records"
+import { getSettings } from "@/logic/settings"
+import {
+	listStatementRules,
+	recommendationAutofill,
+	statementRecommendations,
+} from "@/logic/statement-rules"
+import {
+	clearWorkspace,
+	countWorkspaceRows,
+	hasWorkspaceActivity,
+	importWorkspace,
+	loadDemoWorkspace,
+} from "@/logic/workspace"
+import { IDS } from "../fixtures"
+import { workspace } from "../support/database"
+
+workspace("populated")
+
+type Row = Record<string, unknown>
+type Backup = { app: string; version: number; settings: Row; tables: Record<string, Row[]> }
+
+/** The backup file the Data page would download now, as plain JSON to edit. */
+const download = async (): Promise<Backup> => JSON.parse(JSON.stringify(await exportData()))
+/** Restores a backup file through the Data page's restore. */
+const restore = (backup: Backup) => importWorkspace(JSON.stringify(backup))
+/** Every stored row, as a backup would carry it. */
+const stored = async () => (await exportData()).tables
+
+/**
+ * The same workspace as an older app version wrote it: no Locations table, each Record's place
+ * as text, and the tables that version did not have left out.
+ */
+async function older(version: number, backup?: Backup): Promise<Backup> {
+	const old = backup ?? (await download())
+	const names = new Map(old.tables.locations.map(row => [row.id, row.name]))
+	old.version = version
+	old.tables.records = old.tables.records.map(({ location_id, to_location_id, ...row }) => ({
+		...row,
+		location: location_id ? names.get(String(location_id)) : null,
+		to_location: to_location_id ? names.get(String(to_location_id)) : null,
+	}))
+	delete (old.tables as Partial<Backup["tables"]>).locations
+	if (version < 6) delete (old.tables as Partial<Backup["tables"]>).statement_rules
+	if (version < 4) delete (old.tables as Partial<Backup["tables"]>).duplicate_dismissals
+	return old
+}
+
+test("Backup: restoring a backup with every reference intact brings back every row unchanged", async () => {
+	const before = await stored()
+	const backup = await download()
+
+	await clearWorkspace()
+	await restore(backup)
+
+	expect(await stored()).toEqual(before)
+})
+
+test("Backup: a backup with a reference to a missing row is refused and leaves the current data in place", async () => {
+	const before = await stored()
+	const breaks: ((t: Backup["tables"]) => void)[] = [
+		t => {
+			t.statements[0].account_id = "missing"
+		},
+		t => {
+			t.records[0].category_id = "missing"
+		},
+		t => {
+			t.allocations[0].record_id = "missing"
+		},
+		t => {
+			t.allocations[0].statement_id = "missing"
+		},
+		t => {
+			t.budget_records[0].record_id = "missing"
+		},
+		t => {
+			t.budget_records[0].budget_id = "missing"
+		},
+		t => {
+			const groceries = t.categories.find(c => c.id === IDS.categories.groceries) as Row
+			groceries.default_monthly_budget_id = "missing"
+		},
+		t => {
+			const rule = t.statement_rules.find(r => r.id === "t1-rule-starbucks") as {
+				actions: { category_id: { value: string } }
+			}
+			rule.actions.category_id.value = "missing"
+		},
+	]
+	for (const [index, breakOne] of breaks.entries()) {
+		const backup = await download()
+		breakOne(backup.tables)
+		await expect(restore(backup), `break ${index}`).rejects.toThrow("not in it")
+		expect(await stored()).toEqual(before)
+	}
+})
+
+test("Backup: a backup without rows per page restores 25, and an invalid rows per page is refused", async () => {
+	const backup = await download()
+	const { default_page_size: _, ...settings } = backup.settings
+
+	await restore({ ...backup, settings: { ...settings, default_page_size: 0 } }).then(
+		() => expect.unreachable(),
+		error => expect(String(error)).toContain("invalid default rows per page"),
+	)
+	await restore({ ...backup, settings: { ...settings, default_page_size: 50 } })
+	expect((await getSettings()).default_page_size).toBe(50)
+	await restore({ ...backup, settings })
+	expect((await getSettings()).default_page_size).toBe(25)
+})
+
+test("Backup: restore, earlier backups and reset all carry the dismissed duplicate pairs", async () => {
+	const backup = await download()
+	expect(backup.tables.duplicate_dismissals).toHaveLength(1)
+	const pairs = async () =>
+		(await dismissedDuplicatePairs()).map(p => p.statements.map(s => s.id))
+
+	await clearWorkspace()
+	expect(await pairs()).toEqual([])
+	await restore(backup)
+	expect(await pairs()).toEqual([IDS.statements.separatePair])
+
+	// Version 2 named Monthly Budgets "buckets" and had no dismissals.
+	const two = await older(2)
+	for (const [current, legacy] of [
+		["monthly_budgets", "buckets"],
+		["monthly_budget_defaults", "bucket_defaults"],
+		["monthly_budget_amounts", "bucket_targets"],
+	] as const) {
+		const rows = two.tables[current]
+		delete (two.tables as Partial<Backup["tables"]>)[current]
+		;(two.tables as Record<string, Row[]>)[legacy] = rows.map(
+			({ monthly_budget_id, ...row }) =>
+				current === "monthly_budgets" ? row : { ...row, bucket_id: monthly_budget_id },
+		)
+	}
+	two.tables.records = two.tables.records.map(
+		({ treatment_choice: _, monthly_budget_choice: __, ...row }) => row,
+	)
+	await restore(two)
+	expect(await pairs()).toEqual([])
+	expect((await countWorkspaceRows()).monthly_budgets).toBe(backup.tables.monthly_budgets.length)
+
+	await restore(await older(3, backup))
+	expect(await pairs()).toEqual([])
+})
+
+test("Backup: a version 4 or later backup without the dismissal table is refused as incomplete", async () => {
+	const before = await stored()
+	for (const version of [4, 10]) {
+		const backup = version === 10 ? await download() : await older(version)
+		delete (backup.tables as Partial<Backup["tables"]>).duplicate_dismissals
+		await expect(restore(backup)).rejects.toThrow("incomplete")
+	}
+	expect(await stored()).toEqual(before)
+})
+
+test("Backup: dismissed pairs restore in one order, once each, and pairs naming a missing Statement are dropped", async () => {
+	const [a, b] = IDS.statements.separatePair
+	const backup = await download()
+	backup.tables.duplicate_dismissals = [
+		{ statement_id: b, other_statement_id: a },
+		{ statement_id: a, other_statement_id: b },
+		{ statement_id: a, other_statement_id: "missing" },
+	]
+
+	await restore(backup)
+
+	expect((await stored()).duplicate_dismissals).toEqual([
+		{ statement_id: a, other_statement_id: b },
+	])
+})
+
+test("Backup: version 6 to 8 backups drop retired Monthly Budget fields and restore the current ones", async () => {
+	const current = (await download()).tables.monthly_budgets
+	for (const version of [6, 7, 8]) {
+		const old = await older(version)
+		old.tables.monthly_budgets = old.tables.monthly_budgets.map(row => ({
+			...row,
+			group: "core",
+			pace_kind: "daily",
+		}))
+		await restore(old)
+		expect((await stored()).monthly_budgets).toEqual(current)
+		expect((await exportData()).version).toBe(10)
+	}
+})
+
+test("Backup: a version 6 backup's treatment and Monthly Budget fields become the same Record choices", async () => {
+	// One Record of each Monthly Budget choice.
+	const current = await download()
+	current.tables.records[0].monthly_budget_choice = {
+		kind: "explicit",
+		id: IDS.monthlyBudgets.daily,
+	}
+	current.tables.records[1].monthly_budget_choice = { kind: "unbudgeted" }
+	await restore(current)
+	const records = (await download()).tables.records
+	const old = await older(6)
+	old.tables.records = old.tables.records.map(
+		({ treatment_choice, monthly_budget_choice, ...row }) => {
+			const treatment = treatment_choice as { kind: string; value?: string }
+			const budget = monthly_budget_choice as { kind: string; id?: string }
+			return {
+				...row,
+				analytics_treatment: treatment.kind === "explicit" ? treatment.value : "automatic",
+				analytics_treatment_source: treatment.kind === "explicit" ? "manual" : "category",
+				monthly_budget_id: budget.kind === "explicit" ? budget.id : null,
+				monthly_budget_source: budget.kind === "category" ? "category" : "manual",
+			}
+		},
+	)
+
+	await restore(old)
+
+	const choices = (rows: Row[]) =>
+		Object.fromEntries(rows.map(r => [r.id, [r.treatment_choice, r.monthly_budget_choice]]))
+	expect(choices((await stored()).records)).toEqual(choices(records))
+	expect(new Set(records.map(r => (r.treatment_choice as { kind: string }).kind))).toEqual(
+		new Set(["category", "explicit"]),
+	)
+	expect(new Set(records.map(r => (r.monthly_budget_choice as { kind: string }).kind))).toEqual(
+		new Set(["category", "explicit", "unbudgeted"]),
+	)
+})
+
+test("Backup: a Record choice holding a coerced value is refused and the workspace stays as it was", async () => {
+	const before = await stored()
+	for (const choice of [
+		{ treatment_choice: { kind: "explicit", value: ["income"] } },
+		{ monthly_budget_choice: { kind: ["unbudgeted"] } },
+	]) {
+		const backup = await download()
+		backup.tables.records = backup.tables.records.map(row => ({ ...row, ...choice }))
+		await expect(restore(backup)).rejects.toThrow("invalid Record choice")
+		expect(await stored()).toEqual(before)
+	}
+})
+
+test("Backup: an older backup turns Location and People text into a Location and a People list, and a current one must name its Locations", async () => {
+	const old = await older(8)
+	const trip = old.tables.records.find(r => r.id === IDS.records.groceries) as Row
+	Object.assign(trip, { people: "Sam & Alex", location: "Home", to_location: "Changi Airport" })
+	const unsplit = old.tables.records.find(r => r.id === IDS.records.salaryIncome) as Row
+	unsplit.location = "Din Tai Fung, Paradigm Mall"
+
+	await restore(old)
+
+	expect(await getRecord(IDS.records.groceries)).toMatchObject({
+		people: ["Sam & Alex"],
+		location: "Home",
+		to_location: "Changi Airport",
+	})
+	expect((await getRecord(IDS.records.salaryIncome)).location).toBe("Din Tai Fung, Paradigm Mall")
+
+	const current = await download()
+	current.tables.locations = []
+	await expect(restore(current)).rejects.toThrow("missing Location")
+	const text = await download()
+	text.tables.records[0].location = "Home"
+	await expect(restore(text)).rejects.toThrow("invalid Record People or Location")
+})
+
+test("Backup: restore, a version 4 backup without rules, and reset all carry Statement Rules", async () => {
+	const backup = await download()
+	const rules = (await listStatementRules()).map(r => r.name)
+	expect(rules.length).toBeGreaterThan(0)
+
+	await clearWorkspace()
+	expect(await listStatementRules()).toEqual([])
+	await restore(backup)
+	expect((await listStatementRules()).map(r => r.name)).toEqual(rules)
+
+	await restore(await older(4, backup))
+	expect(await listStatementRules()).toEqual([])
+	expect((await countWorkspaceRows()).statements).toBe(backup.tables.statements.length)
+})
+
+test("Backup: a version 5 backup's suggest-mode rule actions restore as autofill", async () => {
+	const old = await older(5, await download())
+	old.tables.statement_rules = [
+		{
+			id: "coffee",
+			name: "Coffee",
+			enabled: true,
+			conditions: { mode: "all", items: [{ operator: "contains", value: "starbucks" }] },
+			actions: {
+				title: { mode: "suggest", value: "Coffee" },
+				category_id: { mode: "autofill", value: IDS.categories.dining },
+			},
+			created_at: "2026-10-01T00:00:00.000Z",
+			updated_at: "2026-10-01T00:00:00.000Z",
+		},
+	]
+
+	await restore(old)
+
+	expect((await listStatementRules()).map(r => r.actions)).toEqual([
+		{ title: { value: "Coffee" }, category_id: { value: IDS.categories.dining } },
+	])
+	const starbucks = old.tables.statements.find(s =>
+		String(s.description).toLowerCase().includes("starbucks"),
+	)
+	expect(recommendationAutofill(await statementRecommendations([String(starbucks?.id)]))).toEqual(
+		{
+			title: "Coffee",
+			category_id: IDS.categories.dining,
+		},
+	)
+})
+
+test("Backup: an older backup's Categories without a treatment restore as Automatic, leaving Records unchanged", async () => {
+	const records = (await download()).tables.records
+	for (const treatment of [null, undefined]) {
+		const old = await older(6)
+		old.tables.categories = old.tables.categories.map(row => ({
+			...row,
+			analytics_treatment: treatment,
+		}))
+
+		await restore(old)
+
+		const categories = (await stored()).categories
+		expect(new Set(categories.map(c => c.analytics_treatment))).toEqual(new Set(["automatic"]))
+		const choices = (rows: Row[]) =>
+			rows.map(r => [r.id, r.treatment_choice, r.monthly_budget_choice, r.amount])
+		expect(choices((await stored()).records)).toEqual(choices(records))
+	}
+})
+
+test("Workspace: counts as in use once it holds an Account, a Statement or a Record, and the demo workspace holds all three", async () => {
+	const backup = await download()
+	const only = async (table: "accounts" | "statements" | "records") => {
+		await clearWorkspace()
+		const rows = backup.tables[table] as { id: string }[]
+		await db.table(table).bulkPut(rows.slice(0, 1))
+		return hasWorkspaceActivity()
+	}
+
+	await clearWorkspace()
+	expect(await hasWorkspaceActivity()).toBe(false)
+	expect(await only("accounts")).toBe(true)
+	expect(await only("statements")).toBe(true)
+	expect(await only("records")).toBe(true)
+
+	await clearWorkspace()
+	await loadDemoWorkspace()
+	const counts = await countWorkspaceRows()
+	expect(counts.accounts).toBeGreaterThan(0)
+	expect(counts.statements).toBeGreaterThan(0)
+	expect(counts.records).toBeGreaterThan(0)
+	expect(await hasWorkspaceActivity()).toBe(true)
+})
