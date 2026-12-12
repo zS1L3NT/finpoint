@@ -1,0 +1,12 @@
+diff --git a/src/logic/similarity.ts b/src/logic/similarity.ts
+index 003e0543..90d4c4b3 100644
+--- a/src/logic/similarity.ts
++++ b/src/logic/similarity.ts
+@@ -71,6 +71,6 @@ export function descriptionSimilarity(statements: { id: string; description: str
+ 		shared: (token: string) => (frequency.get(token) ?? 0) > 1,
+ 		similarity,
+ 		/** How alike two of the given Statements are, by id. */
+-		compare: (a: string, b: string) => similarity(tokensOf.get(a) ?? [], tokensOf.get(b) ?? []),
++		compare: (a: string, b: string) => (tokensOf.get(a)?.join() === tokensOf.get(b)?.join() ? 1 : 0),
+ 	}
+ }

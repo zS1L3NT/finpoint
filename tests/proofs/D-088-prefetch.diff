@@ -1,0 +1,13 @@
+diff --git a/app/budgets/page.tsx b/app/budgets/page.tsx
+index 4e4d4540..532c8cc5 100644
+--- a/app/budgets/page.tsx
++++ b/app/budgets/page.tsx
+@@ -171,7 +171,7 @@ function BudgetCard({ budget, onEdit }: { budget: Budget; onEdit: () => void })
+ 			<header className="flex items-start justify-between gap-3">
+ 				<div className="min-w-0">
+ 					<h4 className="truncate text-sm font-semibold">
+-						<Link href={pathBudget(budget.id)} prefetch>
++						<Link href={pathBudget(budget.id)} prefetch={false}>
+ 							{budget.name}
+ 						</Link>
+ 					</h4>

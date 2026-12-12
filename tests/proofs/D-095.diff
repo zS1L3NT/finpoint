@@ -1,0 +1,15 @@
+diff --git a/src/components/dialogs/statement-rule.tsx b/src/components/dialogs/statement-rule.tsx
+index 5b49ac83..05d4d793 100644
+--- a/src/components/dialogs/statement-rule.tsx
++++ b/src/components/dialogs/statement-rule.tsx
+@@ -326,8 +326,8 @@ export default function StatementRuleDialog({
+ 												aria-label="Text to look for"
+ 												placeholder={
+ 													condition.operator === "regex"
+-														? "e.g. grab|gojek|tada|ryde"
+-														: "e.g. spotify"
++														? "e.g. ^(GRAB|GOJEK)"
++														: "e.g. SPOTIFY"
+ 												}
+ 												className="font-mono"
+ 												value={condition.value}

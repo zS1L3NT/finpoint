@@ -10,7 +10,13 @@
 		"lint:check": "biome check",
 		"types:check": "tsc --noEmit",
 		"types:e2e": "tsc --project tsconfig.e2e.json --noEmit",
-		"test:e2e": "playwright test"
+		"test:e2e": "playwright test",
+		"test:servers": "bun scripts/test-servers.ts",
+		"check:tests": "bun scripts/check-tests.ts",
+		"guards": "bun scripts/check-tests.ts guards",
+		"prove-red": "bun scripts/prove-red.ts",
+		"mutation": "bun scripts/mutation.ts",
+		"equivalence": "bun tests/equivalence/run.ts"
 	},
 	"dependencies": {
 		"@base-ui/react": "^1.4.0",
@@ -46,6 +52,7 @@
 	"devDependencies": {
 		"@biomejs/biome": "^2.4.12",
 		"@playwright/test": "^1.64.1",
+		"@stryker-mutator/core": "9.6.1",
 		"@tailwindcss/postcss": "^4.3.3",
 		"@types/luxon": "^3.7.1",
 		"@types/node": "^22.13.5",

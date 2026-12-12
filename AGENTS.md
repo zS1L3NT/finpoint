@@ -28,11 +28,8 @@
 - `src/lib/city-list.ts` is generated from GeoNames (CC BY 4.0) by `bun scripts/city-list.ts <cities15000.txt>`; regenerate it rather than editing it.
 
 ## Project Graph
-- Use `graphify-out/graph.json` to locate relevant symbols and dependencies before architecture or change-impact investigations; verify findings against current source.
-- After every task that changes code, tests, or configuration (including renames and deletions), refresh the graph after the final edits and verification, before committing, updating a PR, or reporting completion. One refresh may cover the task's batch of edits.
-- Run `graphify update .` for structural code changes. If documents or images changed, or the command reports pending semantic extraction, use the graphify skill with `--update` to refresh those too. Use the graphify skill for initial setup when the tool or graph is missing; no API key is required.
-- Include updated `graph.json`, `GRAPH_REPORT.md`, `manifest.json`, and `.graphify_labels.json` from `graphify-out/` with the source changes. Review graph health warnings and report any unresolved refresh failure explicitly.
-- Keep graph caches, machine-specific paths, and HTML visualizations local. The graph belongs in repository tooling, outside `public/` and application routes.
+- The graph in `graphify-out/` is local to each worktree and never committed. Query it (`graphify path`, `graphify explain`, or `graphify-out/graph.json`) to locate symbols and dependencies for architecture and change-impact questions; verify findings against current source.
+- When `graphify-out/` is missing or stale, rebuild it with `graphify update .` (structural only, no API key, a few seconds).
 
 ## Domain Language
 - Read `CONTEXT.md` for canonical domain terms and avoided aliases.
@@ -43,7 +40,7 @@
 
 ## Verification
 - Run `bun test` for the domain and importer tests (`tests/domain/`), which use Dexie with in-memory IndexedDB.
-- Browser tests (`tests/core/`, `tests/animations/`, Playwright) are scoped to what you change: run the files and projects that exercise the components, routes, or helpers you touched, and make them pass. Core tests run in parallel; animation tests run alone, one at a time. Local runs use the dev servers: `bun run test:e2e -- <files> --project=desktop --project=mobile` for core, `PLAYWRIGHT_ANIMATIONS=1 bun run test:e2e -- <files> --workers=1` for animations. CI (`.github/workflows/ci.yml`) runs the whole suite on every pull request in named, time-balanced groups; a new browser test file must join exactly one group there. See `tests/README.md` for the area layout, the CI groups, and how to pick cases.
+- Browser tests (`tests/core/`, `tests/animations/`, Playwright) are scoped to what you change: run the files and projects that exercise the components, routes, or helpers you touched, and make them pass. Core tests run in parallel; animation tests run alone, one at a time. Each checkout tests against its own servers on ports derived from its path (`tests/support/servers.ts`); a run refuses another checkout's server, and `bun run test:servers` keeps this checkout's dev servers warm between runs. Never point a run at port 5173. Local runs: `bun run test:e2e -- <files> --project=desktop --project=mobile` for core, `PLAYWRIGHT_ANIMATIONS=1 bun run test:e2e -- <files> --workers=1` for animations. CI (`.github/workflows/ci.yml`) runs the whole suite on every pull request in named, time-balanced groups; a new browser test file must join exactly one group there. See `tests/README.md` for the area layout, the CI groups, and how to pick cases.
 - When asked to verify with `npm run dev`, run it directly, smoke-test the relevant local route, and stop the dev server afterwards.
 - A failing test your change was not meant to affect is a regression: fix the code and keep the test exactly as it was. Edit a test only where its behaviour changed on purpose, and name each edited test in your report. A test you loosen must still go red when the feature is broken on purpose. Before calling a failure flaky, repeat it on the branch and on `main` and report both counts.
 

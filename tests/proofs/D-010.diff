@@ -1,0 +1,12 @@
+diff --git a/app/accounts/[id]/page.tsx b/app/accounts/[id]/page.tsx
+index a04fa226..53c4bec0 100644
+--- a/app/accounts/[id]/page.tsx
++++ b/app/accounts/[id]/page.tsx
+@@ -48,7 +48,6 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
+ 	})
+ 
+ 	// undefined means the live query is still resolving; only null is genuinely missing.
+-	if (account === undefined) return null
+ 
+ 	if (!account) {
+ 		return (

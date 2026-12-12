@@ -1,0 +1,13 @@
+diff --git a/src/components/dialogs/item-preview.tsx b/src/components/dialogs/item-preview.tsx
+index 0c745fd3..56b38516 100644
+--- a/src/components/dialogs/item-preview.tsx
++++ b/src/components/dialogs/item-preview.tsx
+@@ -171,7 +171,7 @@ export function PreviewSections({
+ 	return (
+ 		<div
+ 			className={cn(
+-				"grid divide-y divide-border [&>section]:gap-3 [&>section]:py-4 [&>section:first-child]:pt-0 [&>section:last-child]:pb-0",
++				"grid grid-cols-2 divide-y divide-border [&>section]:gap-3 [&>section]:py-4 [&>section:first-child]:pt-0 [&>section:last-child]:pb-0",
+ 				className,
+ 			)}
+ 		>

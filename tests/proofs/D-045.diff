@@ -1,0 +1,25 @@
+diff --git a/src/components/sheets/records-sheet.tsx b/src/components/sheets/records-sheet.tsx
+index 704dc751..18274c03 100644
+--- a/src/components/sheets/records-sheet.tsx
++++ b/src/components/sheets/records-sheet.tsx
+@@ -64,7 +64,7 @@ export default function RecordsSheet() {
+ 	const start = shown?.start_date ? DateTime.fromISO(shown.start_date) : null
+ 	const end = shown?.end_date ? DateTime.fromISO(shown.end_date) : null
+ 	const at = start?.isValid ? start : DateTime.fromFormat(`${month} ${year}`, "MMMM yyyy")
+-	const data = useLiveQuery(
++	const data = useOnce(
+ 		() =>
+ 			shown
+ 				? getMonthlyRecords(
+@@ -210,3 +210,11 @@ export default function RecordsSheet() {
+ 		</Sheet>
+ 	)
+ }
++
++// Sabotage: read the sheet's Records once, so later edits never reach it.
++function useOnce<T>(read: () => Promise<T> | T, deps: unknown[]): T | undefined {
++	const [value, setValue] = useState<T>()
++	// biome-ignore lint/correctness/useExhaustiveDependencies: reads once per filter
++	useEffect(() => void Promise.resolve(read()).then(setValue), deps)
++	return value
++}

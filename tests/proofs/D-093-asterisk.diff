@@ -1,0 +1,11 @@
+--- a/app/categories/page.tsx
++++ b/app/categories/page.tsx
+@@ -182,7 +182,7 @@
+ 						className="text-muted-foreground hover:text-foreground"
+ 						onClick={onAddSubcategory}
+ 					>
+-						<IconifyIcon icon="lucide:plus" />
++						<IconifyIcon icon="lucide:asterisk" />
+ 					</Button>
+ 				}
+ 			/>

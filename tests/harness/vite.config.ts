@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import react from "@vitejs/plugin-react"
@@ -58,13 +59,15 @@ export default defineConfig(({ command }) => ({
 			},
 		},
 	},
+	// Ports come from tests/support/servers.ts; the header lets a test run confirm that a
+	// reused dev server belongs to this checkout.
 	server: {
-		port: 5174,
 		strictPort: true,
 		host: "127.0.0.1",
+		headers: { "x-finpoint-checkout": encodeURIComponent(realpathSync(repoRoot)) },
 	},
 	preview: {
-		port: 5174,
 		strictPort: true,
+		host: "127.0.0.1",
 	},
 }))

@@ -1,0 +1,14 @@
+diff --git a/src/components/dialogs/record-editor.tsx b/src/components/dialogs/record-editor.tsx
+index 92c4a425..de9ecf07 100644
+--- a/src/components/dialogs/record-editor.tsx
++++ b/src/components/dialogs/record-editor.tsx
+@@ -774,6 +774,9 @@ function RecordEditForm({
+ 						</p>
+ 					) : null}
+ 				</div>
++				<Button type="button" variant="ghost">
++					Analytics
++				</Button>
+ 				<Button type="button" variant="outline" onClick={onDone}>
+ 					Cancel
+ 				</Button>

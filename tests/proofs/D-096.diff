@@ -1,0 +1,13 @@
+diff --git a/src/logic/importer.ts b/src/logic/importer.ts
+index 4f7f8aa2..b770a9da 100644
+--- a/src/logic/importer.ts
++++ b/src/logic/importer.ts
+@@ -476,7 +476,7 @@ export async function importRevolut(
+ 					datetime: (statement["Started Date"] ?? "").slice(0, 16).replace("T", " "),
+ 					description: descriptionKey(statement.Description),
+ 					amount: round2(parseAmount(statement.Amount) - parseAmount(statement.Fee)),
+-					is_pending: statement.State === "PENDING" ? 1 : 0,
++					is_pending: 0,
+ 				})
+ 			}
+ 			return { rows, skipped }

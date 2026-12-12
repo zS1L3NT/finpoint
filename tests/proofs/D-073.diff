@@ -1,0 +1,13 @@
+diff --git a/src/components/form/location-field.tsx b/src/components/form/location-field.tsx
+index 3b964b20..4a001daa 100644
+--- a/src/components/form/location-field.tsx
++++ b/src/components/form/location-field.tsx
+@@ -250,7 +250,7 @@ function PlaceInput({
+ 						const input = event.currentTarget
+ 						requestAnimationFrame(() => {
+ 							const end = input.value.length
+-							input.setSelectionRange(end, end)
++							void end
+ 						})
+ 						if (open) return
+ 						setOpen(true)

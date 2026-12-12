@@ -1,0 +1,308 @@
+import { beforeEach, expect, test } from "bun:test"
+import { db } from "@/data/db"
+import {
+	attachBudgetRecords,
+	budgetProgress,
+	createBudget,
+	deleteBudget,
+	detachBudgetRecords,
+	getBudget,
+	listBudgets,
+	updateBudget,
+} from "@/logic/budgets"
+import { createCategory } from "@/logic/categories"
+import { deleteRecord, listRecords } from "@/logic/records"
+import { ValidationError } from "@/logic/validate"
+import { workspace } from "../support/database"
+import { createRecord } from "../support/record-writes"
+import { type RaceOutcome, writeRace } from "../support/write-race"
+
+workspace("empty")
+
+const october = { start_date: "2026-10-01", end_date: "2026-10-31" }
+let food = ""
+
+beforeEach(async () => {
+	food = (await createCategory({ name: "Food", icon: "utensils", color: "#123456" })).id
+})
+
+const add = (title: string, amount: number, categoryId = food, day = "05") =>
+	createRecord({ title, amount, datetime: `2026-10-${day}T12:00`, categoryId })
+const manualBudget = (name = "Trip", amount = 500) =>
+	createBudget({ name, amount, ...october, automatic: false })
+
+test("Budget: spent sums its attached Records under the Dashboard treatment rule, refunds subtracting, equal on list and detail (D-090)", async () => {
+	const transfer = await createCategory({
+		name: "Transfer",
+		icon: "x",
+		color: "#123456",
+		analytics_treatment: "neutral",
+	})
+	const shop = await createCategory({
+		name: "Shop",
+		icon: "x",
+		color: "#123456",
+		analytics_treatment: "spending",
+	})
+	const budget = await manualBudget("October", 2000)
+	await attachBudgetRecords(budget.id, [
+		await add("Groceries", -1500), // Automatic and negative: spending
+		await add("Move", 300, transfer.id), // Transfer: never counts
+		await add("Salary", 3000), // Automatic and positive: income, does not reduce spending
+		await add("Kettle", -100, shop.id), // Spending
+		await add("Kettle refund", 130, shop.id), // a Spending refund subtracts
+	])
+	// 1500 + 100 - 130
+	expect((await getBudget(budget.id)).used_amount).toBe(1470)
+	expect((await listBudgets()).find(b => b.id === budget.id)?.used_amount).toBe(1470)
+})
+
+test("Budget: a refund larger than the spending leaves spent negative", async () => {
+	const shop = await createCategory({
+		name: "Shop",
+		icon: "x",
+		color: "#123456",
+		analytics_treatment: "spending",
+	})
+	const budget = await manualBudget()
+	await attachBudgetRecords(budget.id, [
+		await add("Buy", -100, shop.id),
+		await add("Refund", 130, shop.id),
+	])
+	expect((await getBudget(budget.id)).used_amount).toBe(-30)
+	expect((await listBudgets())[0]?.used_amount).toBe(-30)
+})
+
+test("Budget: spent adds cent amounts exactly", async () => {
+	const shop = await createCategory({
+		name: "Shop",
+		icon: "x",
+		color: "#123456",
+		analytics_treatment: "spending",
+	})
+	const budget = await manualBudget()
+	await attachBudgetRecords(budget.id, [
+		await add("Bread", -0.1, shop.id),
+		await add("Milk", -0.2, shop.id),
+		await add("Eggs", -12.35, shop.id),
+		await add("Deposit back", 1.05, shop.id),
+	])
+	// 0.10 + 0.20 + 12.35 - 1.05, with no floating-point drift.
+	expect((await getBudget(budget.id)).used_amount).toBe(11.6)
+})
+
+test("Budgets list: newest start date first (D-089)", async () => {
+	for (const [name, start_date] of [
+		["September", "2026-09-01"],
+		["November", "2026-11-01"],
+		["Mid October", "2026-10-15"],
+		["August", "2026-08-01"],
+	] as const)
+		await createBudget({ name, amount: 100, start_date, end_date: "2026-12-31" })
+	expect((await listBudgets()).map(b => b.name)).toEqual([
+		"November",
+		"Mid October",
+		"September",
+		"August",
+	])
+})
+
+test("Budget: a negative amount is refused on create and update, and the stored amount is kept", async () => {
+	const input = { name: "Bad", amount: -500, ...october }
+	const errorsOf = async (run: Promise<unknown>) =>
+		run.then(
+			() => ({}),
+			error => (error instanceof ValidationError ? error.errors : Promise.reject(error)),
+		)
+	expect(Object.keys(await errorsOf(createBudget(input)))).toEqual(["amount"])
+	expect(await listBudgets()).toEqual([])
+	const budget = await manualBudget("Good", 2000)
+	expect(Object.keys(await errorsOf(updateBudget(budget.id, input)))).toEqual(["amount"])
+	expect((await getBudget(budget.id)).amount).toBe(2000)
+	// Zero is allowed.
+	expect((await updateBudget(budget.id, { ...input, amount: 0 })).amount).toBe(0)
+})
+
+test("Budget: an end date before the start date or an impossible date is refused", async () => {
+	const errorsOf = (input: { start_date: string; end_date: string }) =>
+		createBudget({ name: "Odd", amount: 10, ...input }).then(
+			() => ({}),
+			(error: ValidationError) => error.errors,
+		)
+	expect(
+		Object.keys(await errorsOf({ start_date: "2026-10-10", end_date: "2026-10-09" })),
+	).toEqual(["end_date"])
+	expect(
+		Object.keys(await errorsOf({ start_date: "2026-02-31", end_date: "2026-03-01" })),
+	).toEqual(["start_date"])
+	expect(await listBudgets()).toEqual([])
+})
+
+test("automatic Budget: takes the Records already dated inside its window, and only those", async () => {
+	const inside = await add("Inside", -10, food, "01")
+	const last = await add("Last day", -20, food, "31")
+	await createRecord({
+		title: "Before",
+		amount: -40,
+		datetime: "2026-09-30T23:59",
+		categoryId: food,
+	})
+	const budget = await createBudget({ name: "Auto", amount: 100, ...october, automatic: true })
+	expect((await getBudget(budget.id)).records.map(r => r.id).sort()).toEqual(
+		[inside, last].sort(),
+	)
+	expect((await getBudget(budget.id)).used_amount).toBe(30)
+})
+
+test("Budget: attaching and detaching several Records is all or nothing, ignores repeats and updates spent", async () => {
+	const budget = await manualBudget()
+	const first = await add("Flight", -120)
+	const second = await add("Hotel", -200)
+
+	await expect(attachBudgetRecords(budget.id, [first, "missing"])).rejects.toThrow(
+		"Record not found.",
+	)
+	expect((await getBudget(budget.id)).records).toHaveLength(0)
+
+	await attachBudgetRecords(budget.id, [first, second, first])
+	expect((await getBudget(budget.id)).records.map(r => r.id).sort()).toEqual(
+		[first, second].sort(),
+	)
+	expect((await getBudget(budget.id)).used_amount).toBe(320)
+
+	await detachBudgetRecords(budget.id, [first, first])
+	expect((await getBudget(budget.id)).records.map(r => r.id)).toEqual([second])
+	expect((await getBudget(budget.id)).used_amount).toBe(200)
+	await detachBudgetRecords(budget.id, [second])
+	expect((await getBudget(budget.id)).used_amount).toBe(0)
+})
+
+test("Budget detail: orders same-minute Records like the Records list", async () => {
+	const budget = await manualBudget()
+	const ids = [
+		await add("Zed", -5),
+		await add("Alpha", -5),
+		await add("Big", -50),
+		await add("Early", -1, food, "04"),
+	]
+	await attachBudgetRecords(budget.id, ids)
+	const detail = (await getBudget(budget.id)).records.map(r => r.title)
+	expect(detail).toEqual((await listRecords()).map(r => r.title))
+	expect(detail.at(-1)).toBe("Early")
+})
+
+test("Budget: attaching a Record to a deleted Budget, or to a Record being deleted, stores nothing", async () => {
+	const linksOf = async (recordId: string) =>
+		db.budget_records.where("record_id").equals(recordId).count()
+	const reason = (outcome: RaceOutcome) =>
+		outcome.status === "rejected" ? (outcome.reason as Error).message : "saved"
+
+	// A Budget deleted before the attach.
+	const record = await add("Lunch", -10)
+	const deleted = await manualBudget("Deleted")
+	await deleteBudget(deleted.id)
+	expect(await db.budgets.get(deleted.id)).toBeUndefined()
+	await expect(attachBudgetRecords(deleted.id, [record])).rejects.toThrow("Budget not found.")
+	expect(await linksOf(record)).toBe(0)
+
+	// A Budget deleted while the attach is held: the delete wins and the attach finds no Budget.
+	const racing = await manualBudget("Racing")
+	const [attachedFirst, deletedSecond] = await writeRace(
+		() => attachBudgetRecords(racing.id, [record]),
+		() => deleteBudget(racing.id),
+	)
+	expect(reason(deletedSecond)).toBe("saved")
+	expect(reason(attachedFirst)).toBe("Budget not found.")
+	expect(await db.budgets.get(racing.id)).toBeUndefined()
+	expect(await linksOf(record)).toBe(0)
+
+	// A Record deleted while the attach is held: the delete wins and the attach finds no Record.
+	const budget = await manualBudget()
+	const doomed = await add("Dinner", -20)
+	const [attach, remove] = await writeRace(
+		() => attachBudgetRecords(budget.id, [doomed]),
+		() => deleteRecord(doomed),
+	)
+	expect(reason(remove)).toBe("saved")
+	expect(reason(attach)).toBe("Record not found.")
+	expect(await db.records.get(doomed)).toBeUndefined()
+	expect(await linksOf(doomed)).toBe(0)
+	expect((await getBudget(budget.id)).records).toEqual([])
+})
+
+const spend = (day: string, amount: number) => ({
+	datetime: `${day} 12:00`,
+	amount,
+	analytics_treatment: "spending" as const,
+})
+
+test("Budget progress: Records outside the window keep their own points and never set the pace", () => {
+	const progress = budgetProgress(
+		[spend("2026-09-20", -100), spend("2026-10-02", -30), spend("2026-10-12", -50)],
+		"2026-10-01",
+		"2026-10-10",
+		"2026-10-05",
+	)
+	expect(progress.points.map(p => p.key)).toEqual([
+		"before",
+		"2026-10-01",
+		"2026-10-02",
+		"2026-10-03",
+		"2026-10-04",
+		"2026-10-05",
+		"2026-10-06",
+		"2026-10-07",
+		"2026-10-08",
+		"2026-10-09",
+		"2026-10-10",
+		"after",
+	])
+	expect(progress.points[0]?.usage).toBe(100)
+	expect(progress.points[5]?.usage).toBe(130)
+	expect(progress.points[6]?.usage).toBeNull()
+	// $30 over five elapsed days; the $100 before the window is not pace.
+	expect(progress.pace).toBe(6)
+	expect(progress).toMatchObject({ dayCount: 10, elapsedDays: 5, remainingDays: 5, spent: 130 })
+	expect(progress.scheduled).toBe(50)
+	// 130 spent + 5 days × 6 + 50 scheduled after the window.
+	expect(progress.points.at(-1)).toMatchObject({ projection: 210, scheduled: 50 })
+	expect(progress.projected).toBe(210)
+})
+
+test("Budget progress: a scheduled Record steps the projection up on its day", () => {
+	const { points } = budgetProgress(
+		[spend("2026-10-01", -40), spend("2026-10-04", -200)],
+		"2026-10-01",
+		"2026-10-05",
+		"2026-10-02",
+	)
+	// 40 spent by the 2nd at a pace of 20 a day, plus 200 on the 4th.
+	expect(points.map(p => p.projection)).toEqual([null, 40, 60, 280, 300])
+	expect(points.map(p => p.scheduled)).toEqual([0, 0, 0, 200, 0])
+	expect(points.map(p => p.usage)).toEqual([40, 40, null, null, null])
+})
+
+test("Budget progress: a Budget not yet started projects its scheduled Records from what is already spent", () => {
+	const progress = budgetProgress(
+		[spend("2026-09-01", -500), spend("2026-10-02", -120)],
+		"2026-10-01",
+		"2026-10-03",
+		"2026-09-15",
+	)
+	expect(progress.points.map(p => p.usage)).toEqual([500, null, null, null])
+	expect(progress.points.map(p => p.projection)).toEqual([500, 500, 620, 620])
+	expect(progress.elapsedDays).toBe(0)
+	expect(progress.pace).toBe(0)
+})
+
+test("Budget progress: a finished Budget with nothing scheduled has no projection", () => {
+	const progress = budgetProgress(
+		[spend("2026-10-01", -40), spend("2026-10-09", -10)],
+		"2026-10-01",
+		"2026-10-03",
+		"2026-10-20",
+	)
+	expect(progress.points.every(p => p.projection === null)).toBe(true)
+	expect(progress.points.at(-1)).toMatchObject({ key: "after", usage: 50 })
+	expect(progress.remainingDays).toBe(0)
+})

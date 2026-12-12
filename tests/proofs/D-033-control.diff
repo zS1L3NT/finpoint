@@ -1,0 +1,15 @@
+diff --git a/src/components/charts/cashflow-chart.tsx b/src/components/charts/cashflow-chart.tsx
+index d7c6ae6e..a84e9010 100644
+--- a/src/components/charts/cashflow-chart.tsx
++++ b/src/components/charts/cashflow-chart.tsx
+@@ -135,8 +135,8 @@ export default function CashflowChart({
+ 					<MonthlyBudgetBadge key={b.id} name={b.name} color={b.color} />
+ 				))}
+ 				{showProjection && data.some(point => point.scheduled_spending) ? (
+-					<span className="flex items-center gap-1.5 px-1.5 text-xs text-muted-foreground">
+-						<span className="size-2 rounded-full border-[1.5px] border-current" />
++					<span className="flex items-center gap-2 rounded-full border px-2 py-0.5 text-xs font-medium text-foreground">
++						<span className="size-2.5 rotate-45 border-2 border-current" />
+ 						Scheduled Record
+ 					</span>
+ 				) : null}

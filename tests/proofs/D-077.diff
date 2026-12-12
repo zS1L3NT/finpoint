@@ -1,0 +1,13 @@
+diff --git a/src/components/form/people-field.tsx b/src/components/form/people-field.tsx
+index e00e8d71..9d0abda2 100644
+--- a/src/components/form/people-field.tsx
++++ b/src/components/form/people-field.tsx
+@@ -49,7 +49,7 @@ export default function PeopleField({
+ 	// pick, so the next name typed would still list the last one's matches.
+ 	const { contains } = ComboboxPrimitive.useFilter()
+ 	// Only names the text matches: an empty field lists no one.
+-	const filteredItems = typed ? items.filter(item => contains(item, typed)) : []
++	const filteredItems = items
+ 
+ 	return (
+ 		<FormField

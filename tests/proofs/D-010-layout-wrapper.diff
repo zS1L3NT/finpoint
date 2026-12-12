@@ -1,0 +1,31 @@
+diff --git a/app/providers.tsx b/app/providers.tsx
+index 1cdc4f47..a281a20d 100644
+--- a/app/providers.tsx
++++ b/app/providers.tsx
+@@ -78,8 +78,10 @@ export default function Providers({ children }: { children: React.ReactNode }) {
+ 							<SpeedInsights />
+ 							<AppSidebar />
+ 							<SidebarInset className="min-h-full">
+-								<ShellHeader />
+-								{children}
++								<div className="flex min-h-full flex-col">
++									<ShellHeader />
++									{children}
++								</div>
+ 							</SidebarInset>
+ 						</SidebarProvider>
+ 					</TooltipProvider>
+diff --git a/app/records/page.tsx b/app/records/page.tsx
+index 835d4292..5f984ec0 100644
+--- a/app/records/page.tsx
++++ b/app/records/page.tsx
+@@ -216,7 +216,8 @@ export default function RecordsPage() {
+ 		[paginated],
+ 	)
+ 
+-	if (recordsQuery === undefined || pageSize === undefined) return null
++	if (recordsQuery === undefined || pageSize === undefined)
++		return <div className="m-4 h-40 rounded-md bg-muted" />
+ 
+ 	return (
+ 		<>

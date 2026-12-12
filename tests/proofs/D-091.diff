@@ -1,0 +1,13 @@
+diff --git a/src/data/export-import.ts b/src/data/export-import.ts
+index 7dfccb3e..5a35d542 100644
+--- a/src/data/export-import.ts
++++ b/src/data/export-import.ts
+@@ -439,6 +439,7 @@ function monthlyBudgetFields({
+ 	color,
+ 	display_order,
+ 	archived,
++	...rest
+ }: Record<string, unknown>) {
+-	return { id, name, color, display_order, archived }
++	return { id, name, color, display_order, archived, ...rest }
+ }

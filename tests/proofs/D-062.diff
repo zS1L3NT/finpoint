@@ -1,0 +1,12 @@
+diff --git a/src/components/dialogs/record-editor.tsx b/src/components/dialogs/record-editor.tsx
+index 92c4a425..25e5a743 100644
+--- a/src/components/dialogs/record-editor.tsx
++++ b/src/components/dialogs/record-editor.tsx
+@@ -564,7 +564,6 @@ function RecordEditForm({
+ 										<TextareaField
+ 											id={field.name}
+ 											label="Description"
+-											placeholder="Optional notes"
+ 											value={field.state.value}
+ 											errors={mergeErrors(
+ 												field.state.meta.errors,

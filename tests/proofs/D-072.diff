@@ -1,0 +1,13 @@
+diff --git a/app/records/page.tsx b/app/records/page.tsx
+index 835d4292..3d166b51 100644
+--- a/app/records/page.tsx
++++ b/app/records/page.tsx
+@@ -486,7 +486,7 @@ function LocationFilter({
+ 			const expanded = needle ? found || children.some(hasMatch) : !collapsed.has(node.id)
+ 			return [
+ 				{ node, depth, branch: children.length > 0, dim: !!needle && !found },
+-				...(expanded ? rowsOf(children, depth + 1, found) : []),
++				...(expanded ? rowsOf(children, needle ? depth : depth + 1, found) : []),
+ 			]
+ 		})
+ 	const sectionRows = sections.map(section => {

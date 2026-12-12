@@ -1,0 +1,914 @@
+// Self-tests of scripts/check-tests.ts. Each case plants a small repository (a register, a CI
+// file, test helpers and the files under test), runs the real script on it, and checks the
+// verdict. The spoofs come from the T13 review: each one passed the first, text-based checker.
+// Set CHECK_TESTS_SCRIPT to run these cases against another version of the script.
+import { afterAll, describe, expect, test } from "bun:test"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+
+const ROOT = join(import.meta.dir, "../..")
+const SCRIPT = process.env.CHECK_TESTS_SCRIPT ?? join(ROOT, "scripts/check-tests.ts")
+const made: string[] = []
+afterAll(() => {
+	for (const dir of made) rmSync(dir, { recursive: true, force: true })
+})
+
+const BASE: Record<string, string> = {
+	// The repository's own compiler options, so imports resolve as they do here.
+	"tsconfig.json": readFileSync(join(ROOT, "tsconfig.json"), "utf8"),
+	"docs/decisions.md": `- **D-001** Rows open from their amount. *Since 2026; browser test.*
+- **D-002** Pending amounts stay put. *Since 2026; domain test.*
+`,
+	".github/workflows/ci.yml": `jobs:
+  core-group:
+    strategy:
+      matrix:
+        include:
+          - group: all
+            files: tests/core/ tests/features/
+  animations-group:
+    strategy:
+      matrix:
+        include:
+          - group: features
+            files: tests/features/
+`,
+	"tests/support/browser.ts": `import { test as base, expect } from "@playwright/test"
+export const test = base.extend({})
+export { expect }
+`,
+	"tests/support/motion.ts": `import type { Page } from "@playwright/test"
+export async function sampleVisibleRowAnimations(page: Page, selector: string, reveal: () => Promise<void>) { return [] }
+export async function expectModalEntrance(page: Page, selector: string, open: () => Promise<unknown>) {}
+export async function expectModalExit(page: Page, selector: string, close: () => Promise<unknown>) {}
+`,
+	"tests/support/modal-motion.ts": `import type { Page } from "@playwright/test"
+import { expectModalEntrance, expectModalExit } from "./motion"
+export async function expectModalMotion(page: Page, selector: string, { open, close }: { open: () => Promise<unknown>; close: () => Promise<unknown> }) {
+	await expectModalEntrance(page, selector, open)
+	await expectModalExit(page, selector, close)
+}
+`,
+	"src/logic/records.ts": `export function listRecords() { return [] }
+export function createRecord() {}
+`,
+	"src/components/dialogs/probe.tsx": `export const Probe = () => <Dialog open />
+`,
+}
+
+/** Runs the checker on BASE plus `files`; `checks` picks which checks run (never --pending). */
+function check(files: Record<string, string>, ...checks: string[]) {
+	const dir = mkdtempSync(join(tmpdir(), "check-tests-"))
+	made.push(dir)
+	symlinkSync(join(ROOT, "node_modules"), join(dir, "node_modules"), "dir")
+	for (const [path, text] of Object.entries({
+		...BASE,
+		"scripts/check-tests.ts": readFileSync(SCRIPT, "utf8"),
+		...files,
+	})) {
+		mkdirSync(dirname(join(dir, path)), { recursive: true })
+		writeFileSync(join(dir, path), text)
+	}
+	const run = Bun.spawnSync(["bun", "scripts/check-tests.ts", ...checks], {
+		cwd: dir,
+		stdout: "pipe",
+		stderr: "pipe",
+	})
+	return { code: run.exitCode, output: `${run.stdout}\n${run.stderr}` }
+}
+const fails = (result: ReturnType<typeof check>, message: RegExp) => {
+	expect(result.output).toMatch(message)
+	expect(result.code).toBe(1)
+}
+const passes = (result: ReturnType<typeof check>) => {
+	expect(result.output).toContain(": ok (")
+	expect(result.code).toBe(0)
+}
+
+const browser = (body: string) => ({
+	"tests/features/probe.e2e.ts": `import { expect, test } from "../support/browser"
+${body}
+`,
+})
+const domain = (body: string) => ({
+	"tests/logic/probe.test.ts": `import { expect, test } from "bun:test"
+${body}
+`,
+})
+const guardD002 = domain(
+	`test("pending Statement: keeps its amount (D-002)", () => { expect(1).toBe(1) })`,
+)
+const modalTest = (
+	body: string,
+	options = `tag: "@motion", annotation: { type: "modal", description: "src/components/dialogs/probe.tsx" }`,
+) =>
+	browser(`import { expectModalMotion } from "../support/modal-motion"
+test("Probe dialog: opens and closes with and without motion", { ${options} }, async ({ page }) => {
+${body}
+})`)
+
+describe("guards", () => {
+	test("check-tests guards: a running test whose title ends with the id guards it", () => {
+		passes(
+			check(
+				{
+					...browser(`test("list rows: open from the amount (D-001)", async () => {})`),
+					...guardD002,
+				},
+				"guards",
+			),
+		)
+	})
+	test("check-tests guards: a commented-out test guards nothing", () => {
+		fails(
+			check(
+				{
+					...browser(
+						`// test("list rows: open from the amount (D-001)", async () => {})`,
+					),
+					...guardD002,
+				},
+				"guards",
+			),
+			/D-001 is guarded by a browser test but no running test/,
+		)
+	})
+	test("check-tests guards: a skipped test guards nothing", () => {
+		fails(
+			check(
+				{
+					...browser(
+						`test.skip("list rows: open from the amount (D-001)", async () => {})`,
+					),
+					...guardD002,
+				},
+				"guards",
+			),
+			/D-001: a skipped, fixme or expected-failure test guards nothing/,
+		)
+	})
+	test("check-tests guards: a fixme or expected-failure test guards nothing", () => {
+		fails(
+			check(
+				{
+					...browser(
+						`test.fail("list rows: open from the amount (D-001)", async () => {})`,
+					),
+					...guardD002,
+				},
+				"guards",
+			),
+			/guards nothing/,
+		)
+		fails(
+			check(
+				{
+					...browser(
+						`test.fixme("list rows: open from the amount (D-001)", async () => {})`,
+					),
+					...guardD002,
+				},
+				"guards",
+			),
+			/guards nothing/,
+		)
+	})
+	test("check-tests guards: a test in a skipped describe guards nothing", () => {
+		fails(
+			check(
+				{
+					...browser(
+						`test.describe.skip("lists", () => { test("list rows: open from the amount (D-001)", async () => {}) })`,
+					),
+					...guardD002,
+				},
+				"guards",
+			),
+			/guards nothing/,
+		)
+	})
+	test("check-tests guards: a test skipped at run time guards nothing", () => {
+		fails(
+			check(
+				{
+					...browser(
+						`test("list rows: open from the amount (D-001)", async () => { test.skip(true, "later") })`,
+					),
+					...guardD002,
+				},
+				"guards",
+			),
+			/guards nothing/,
+		)
+	})
+	test("check-tests guards: a concatenated title is rejected, not read as ending with the id", () => {
+		fails(
+			check(
+				{
+					...browser(
+						`test("list rows: open from the amount (D-001)" + " extra", async () => {})`,
+					),
+					...guardD002,
+				},
+				"guards",
+			),
+			/a test title must be one literal string/,
+		)
+	})
+	test("check-tests guards: an unknown id fails", () => {
+		fails(
+			check(
+				{
+					...browser(`test("list rows: open from the amount (D-001)", async () => {})`),
+					...domain(`test("pending Statement: keeps its amount (D-999)", () => {})`),
+				},
+				"guards",
+			),
+			/D-999 is not in docs\/decisions.md/,
+		)
+	})
+})
+
+describe("broken decisions", () => {
+	const brokenD001 = {
+		"docs/decisions.md": `- **D-001** Rows open from their amount. *broken, to restore; browser test.*
+- **D-002** Pending amounts stay put. *broken, to restore; domain test.*
+`,
+	}
+	test("check-tests guards: a broken decision is guarded by one test.fixme or test.todo stating it", () => {
+		passes(
+			check(
+				{
+					...brokenD001,
+					...browser(
+						`test.fixme("list rows: open from the amount (D-001)", async () => {})`,
+					),
+					...domain(`test.todo("pending Statement: keeps its amount (D-002)", () => {})`),
+				},
+				"guards",
+			),
+		)
+	})
+	test("check-tests guards: a running guard of a broken decision fails", () => {
+		fails(
+			check(
+				{
+					...brokenD001,
+					...browser(`test("list rows: open from the amount (D-001)", async () => {})`),
+					...domain(`test.todo("pending Statement: keeps its amount (D-002)", () => {})`),
+				},
+				"guards",
+			),
+			/D-001 is broken, to restore in docs\/decisions.md:1; mark its guard test.fixme/,
+		)
+	})
+	test("check-tests guards: a broken decision with no fixme guard fails", () => {
+		fails(
+			check(
+				{
+					...brokenD001,
+					...domain(`test.todo("pending Statement: keeps its amount (D-002)", () => {})`),
+				},
+				"guards",
+			),
+			/D-001 is guarded by a browser test but no test.fixme \(test.todo in bun\) title ends with \(D-001\)/,
+		)
+	})
+	test("check-tests guards: a skipped or expected-failure guard of a broken decision fails", () => {
+		for (const body of [
+			`test.skip("list rows: open from the amount (D-001)", async () => {})`,
+			`test.fail("list rows: open from the amount (D-001)", async () => {})`,
+			`test.describe.skip("lists", () => { test.fixme("list rows: open from the amount (D-001)", async () => {}) })`,
+		])
+			fails(
+				check(
+					{
+						...brokenD001,
+						...browser(body),
+						...domain(
+							`test.todo("pending Statement: keeps its amount (D-002)", () => {})`,
+						),
+					},
+					"guards",
+				),
+				/D-001 is broken, to restore; its guard must be a plain test.fixme/,
+			)
+	})
+	test("check-tests guards: two fixme guards of one broken decision fail", () => {
+		fails(
+			check(
+				{
+					...brokenD001,
+					...browser(
+						`test.fixme("list rows: open from the amount (D-001)", async () => {})\ntest.fixme("Statement rows: open from the amount (D-001)", async () => {})`,
+					),
+					...domain(`test.todo("pending Statement: keeps its amount (D-002)", () => {})`),
+				},
+				"guards",
+			),
+			/D-001 has 2 guard tests/,
+		)
+	})
+})
+
+describe("titles", () => {
+	test("check-tests titles: a title held in a variable is rejected", () => {
+		fails(
+			check(
+				browser(`const title = "bad title [BB-001]"\ntest(title, async () => {})`),
+				"titles",
+			),
+			/a test title must be one literal string/,
+		)
+	})
+	test("check-tests titles: a concatenated describe title is rejected", () => {
+		fails(
+			check(
+				browser(
+					`test.describe("bad [BB-001]" + " group", () => { test("list rows: open", async () => {}) })`,
+				),
+				"titles",
+			),
+			/a describe title must be a literal string/,
+		)
+	})
+	test("check-tests titles: a describe title with a bracketed code is rejected", () => {
+		fails(
+			check(
+				browser(
+					`test.describe("lists [BB-001]", () => { test("list rows: open", async () => {}) })`,
+				),
+				"titles",
+			),
+			/describe titles carry no bracketed codes/,
+		)
+	})
+	test("check-tests titles: a test function passed through a variable is rejected", () => {
+		fails(
+			check(browser(`const t = test\nt("list rows: open", async () => {})`), "titles"),
+			/use test\(\.\.\.\) directly/,
+		)
+	})
+	test("check-tests titles: an unsupported declaration form is rejected", () => {
+		fails(
+			check(domain(`test.each([1, 2])("pending Statement: case %d", () => {})`), "titles"),
+			/unsupported test form/,
+		)
+	})
+})
+
+describe("selectors", () => {
+	test("check-tests selectors: a role selector and a commented CSS selector pass", () => {
+		passes(
+			check(
+				browser(
+					`test("list rows: open", async ({ page }) => {\n\t// page.locator(".row")\n\tawait page.locator('[role="dialog"]').click()\n})`,
+				),
+				"selectors",
+			),
+		)
+	})
+	test("check-tests selectors: a CSS selector in a helper the test imports fails", () => {
+		fails(
+			check(
+				{
+					"tests/support/probe.ts": `import type { Page } from "@playwright/test"\nexport const findRow = (page: Page) => page.locator(".row > td:nth-child(2)")\n`,
+					...browser(
+						`import { findRow } from "../support/probe"\ntest("list rows: open", async ({ page }) => { await findRow(page).click() })`,
+					),
+				},
+				"selectors",
+			),
+			/tests\/support\/probe.ts:2: selector ".row > td:nth-child\(2\)" is not an ARIA attribute selector/,
+		)
+	})
+	test("check-tests selectors: a selector a helper forwards is checked at the caller", () => {
+		fails(
+			check(
+				{
+					"tests/support/probe.ts": `import type { Page } from "@playwright/test"\nexport const find = (page: Page, selector: string) => page.locator(selector)\n`,
+					...browser(
+						`import { find } from "../support/probe"\ntest("list rows: open", async ({ page }) => { await find(page, ".row").click() })`,
+					),
+				},
+				"selectors",
+			),
+			/selector ".row" is not an ARIA attribute selector/,
+		)
+	})
+	test("check-tests selectors: test ids, data attributes and classes fail", () => {
+		const result = check(
+			browser(
+				`test("list rows: open", async ({ page }) => {\n\tawait page.getByTestId("row").click()\n\tawait page.locator('[data-slot="row"]').click()\n\tawait expect(page.getByRole("row")).toHaveClass(/active/)\n})`,
+			),
+			"selectors",
+		)
+		fails(result, /test id/)
+		fails(result, /\[data-slot="row"\]/)
+		fails(result, /CSS class/)
+	})
+})
+
+describe("imports", () => {
+	test("check-tests imports: a stable function imported by a relative path passes", () => {
+		passes(
+			check(
+				domain(
+					`import { listRecords } from "../../src/logic/records"\ntest("Records list: is empty", () => { expect(listRecords()).toEqual([]) })`,
+				),
+				"imports",
+			),
+		)
+	})
+	test("check-tests imports: a non-stable function imported by a relative path fails", () => {
+		fails(
+			check(
+				domain(
+					`import { createRecord } from "../../src/logic/records"\ntest("Records: are created", () => { createRecord() })`,
+				),
+				"imports",
+			),
+			/createRecord \(src\/logic\/records.ts\) is not in the stable logic list/,
+		)
+	})
+	test("check-tests imports: a single-quoted alias import fails the same way", () => {
+		fails(
+			check(
+				domain(
+					`import { createRecord } from '@/logic/records'\ntest("Records: are created", () => { createRecord() })`,
+				),
+				"imports",
+			),
+			/createRecord \(src\/logic\/records.ts\) is not in the stable logic list/,
+		)
+	})
+	test("check-tests imports: a dynamic import fails", () => {
+		fails(
+			check(
+				domain(
+					`test("Records: are created", async () => { const { createRecord } = await import("@/logic/records"); createRecord() })`,
+				),
+				"imports",
+			),
+			/use a static import/,
+		)
+	})
+	test("check-tests imports: a re-export through a test helper fails", () => {
+		fails(
+			check(
+				{
+					"tests/support/reexport.ts": `export { createRecord as make } from "@/logic/records"\n`,
+					...domain(
+						`import { make } from "../support/reexport"\ntest("Records: are created", () => { make() })`,
+					),
+				},
+				"imports",
+			),
+			/tests\/support\/reexport.ts:1: createRecord \(src\/logic\/records.ts\) is not in the stable logic list/,
+		)
+	})
+	test("check-tests imports: an old-suite helper fails however it is spelled", () => {
+		fails(
+			check(
+				{
+					"tests/support/data.ts": "export const IDS = {}\n",
+					...browser(
+						`import { IDS } from '../support/data.ts'\ntest("list rows: open", async () => { expect(IDS).toBeTruthy() })`,
+					),
+				},
+				"imports",
+			),
+			/old suite/,
+		)
+	})
+})
+
+describe("motion", () => {
+	test("check-tests motion: an untagged test calling an aliased sampler fails", () => {
+		fails(
+			check(
+				browser(
+					`import { expectModalEntrance as entrance } from "../support/motion"\ntest("Probe dialog: opens", async ({ page }) => { await entrance(page, '[role="dialog"]', async () => {}) })`,
+				),
+				"motion",
+			),
+			/samples animation frames; tag it/,
+		)
+	})
+	test("check-tests motion: a tag written in a comment does not count", () => {
+		fails(
+			check(
+				browser(
+					`import { expectModalEntrance } from "../support/motion"\ntest("Probe dialog: opens", async ({ page }) => {\n\t// tag: "@motion"\n\tawait expectModalEntrance(page, '[role="dialog"]', async () => {})\n})`,
+				),
+				"motion",
+			),
+			/tag it/,
+		)
+	})
+	test("check-tests motion: a sampler reached through a helper needs the tag too", () => {
+		fails(
+			check(
+				{
+					"tests/support/wrap.ts": `import type { Page } from "@playwright/test"\nimport { sampleVisibleRowAnimations } from "./motion"\nexport async function rows(page: Page) { return sampleVisibleRowAnimations(page, '[role="row"]', async () => {}) }\n`,
+					...browser(
+						`import { rows } from "../support/wrap"\ntest("Records table: rows cascade in", async ({ page }) => { await rows(page) })`,
+					),
+				},
+				"motion",
+			),
+			/tag it/,
+		)
+	})
+	test("check-tests motion: a tagged test passes", () => {
+		passes(
+			check(
+				browser(
+					`import { expectModalEntrance } from "../support/motion"\ntest("Probe dialog: opens", { tag: "@motion" }, async ({ page }) => { await expectModalEntrance(page, '[role="dialog"]', async () => {}) })`,
+				),
+				"motion",
+			),
+		)
+	})
+	test("check-tests motion: tests/core reaching the samplers through a helper fails", () => {
+		fails(
+			check(
+				{
+					"tests/support/wrap.ts": `export { expectModalEntrance } from "./motion"\n`,
+					"tests/core/probe.e2e.ts": `import { test } from "@playwright/test"\nimport { expectModalEntrance } from "../support/wrap"\ntest("probe", async () => {})\n`,
+				},
+				"motion",
+			),
+			/tests\/core reaches the motion samplers/,
+		)
+	})
+})
+
+describe("modals", () => {
+	test("check-tests modals: an awaited expectModalMotion in a tagged test covers the modal", () => {
+		passes(
+			check(
+				modalTest(
+					`\tawait expectModalMotion(page, '[role="dialog"]', { open: async () => {}, close: async () => {} })`,
+				),
+				"modals",
+			),
+		)
+	})
+	test("check-tests modals: a call written in a comment does not cover the modal", () => {
+		fails(
+			check(modalTest(`\t/* expectModalMotion( */`), "modals"),
+			/must await expectModalMotion/,
+		)
+	})
+	test("check-tests modals: a call in a callback that never runs does not cover the modal", () => {
+		fails(
+			check(
+				modalTest(
+					`\tconst later = () => expectModalMotion(page, '[role="dialog"]', { open: async () => {}, close: async () => {} })`,
+				),
+				"modals",
+			),
+			/must await expectModalMotion/,
+		)
+	})
+	test("check-tests modals: a local no-op named expectModalMotion does not cover the modal", () => {
+		fails(
+			check(
+				modalTest(
+					`\tconst expectModalMotion = async (..._: unknown[]) => {}\n\tawait expectModalMotion(page, '[role="dialog"]', {})`,
+				),
+				"modals",
+			),
+			/must await expectModalMotion/,
+		)
+	})
+	test("check-tests modals: a call in a function after the test does not cover the modal", () => {
+		const files = modalTest(`\tawait page.goto("/")`)
+		files["tests/features/probe.e2e.ts"] +=
+			`async function other(page: import("@playwright/test").Page) {\n\tawait expectModalMotion(page, '[role="dialog"]', { open: async () => {}, close: async () => {} })\n}\n`
+		fails(check(files, "modals"), /must await expectModalMotion/)
+	})
+	test("check-tests modals: a skipped or untagged test does not cover the modal", () => {
+		const call = `\tawait expectModalMotion(page, '[role="dialog"]', { open: async () => {}, close: async () => {} })`
+		fails(
+			check(
+				modalTest(
+					call,
+					`annotation: { type: "modal", description: "src/components/dialogs/probe.tsx" }`,
+				),
+				"modals",
+			),
+			/must be tagged @motion/,
+		)
+		const skipped = modalTest(call)
+		skipped["tests/features/probe.e2e.ts"] = (
+			skipped["tests/features/probe.e2e.ts"] as string
+		).replace('test("Probe', 'test.skip("Probe')
+		fails(check(skipped, "modals"), /a skipped test does not cover/)
+	})
+})
+
+// Round 2 of the T13 review.
+describe("registration", () => {
+	test("check-tests registration: nested describes, configure and steps are read as written", () => {
+		passes(
+			check(
+				{
+					...browser(
+						`test.describe("lists", () => {\n\ttest.describe.configure({ mode: "serial" })\n\ttest.describe("rows", () => {\n\t\ttest("list rows: open from the amount (D-001)", async () => {\n\t\t\tawait test.step("Records open", async () => {})\n\t\t})\n\t})\n})`,
+					),
+					...guardD002,
+				},
+				"guards",
+				"titles",
+			),
+		)
+	})
+	test("check-tests registration: a test declared inside a function that never runs fails", () => {
+		fails(
+			check(
+				{
+					...browser(
+						`function unused() {\n\ttest("list rows: open from the amount (D-001)", async () => {})\n}`,
+					),
+					...guardD002,
+				},
+				"guards",
+				"titles",
+			),
+			/declare tests at the top level or directly inside a describe/,
+		)
+	})
+	test("check-tests registration: a test declared in a loop or a condition fails", () => {
+		fails(
+			check(
+				{
+					...browser(
+						`for (const item of []) {\n\ttest("list rows: open from the amount (D-001)", async () => {})\n}`,
+					),
+					...guardD002,
+				},
+				"guards",
+				"titles",
+			),
+			/declare tests at the top level or directly inside a describe/,
+		)
+		fails(
+			check(
+				{
+					...browser(
+						`if (process.env.CI) test("list rows: open from the amount (D-001)", async () => {})`,
+					),
+					...guardD002,
+				},
+				"guards",
+				"titles",
+			),
+			/declare tests at the top level or directly inside a describe/,
+		)
+	})
+	test("check-tests registration: test reached through a namespace import fails", () => {
+		fails(
+			check(
+				{
+					"tests/features/probe.e2e.ts": `import * as pw from "@playwright/test"\npw.test("bad [BB-001]", async () => {})\n`,
+				},
+				"titles",
+			),
+			/import test by name/,
+		)
+	})
+})
+
+describe("local motion helpers", () => {
+	const helper = `import { expectModalExit } from "../support/motion"\nasync function close(page: import("@playwright/test").Page) {\n\tawait expectModalExit(page, '[role="dialog"]', async () => {})\n}\n`
+	test("check-tests motion: a tagged test calling a local sampler helper passes", () => {
+		passes(
+			check(
+				browser(
+					`${helper}test("Probe dialog: closes", { tag: "@motion" }, async ({ page }) => {\n\tawait close(page)\n})`,
+				),
+				"motion",
+			),
+		)
+	})
+	test("check-tests motion: an untagged test calling a local sampler helper fails", () => {
+		fails(
+			check(
+				browser(
+					`${helper}test("Probe dialog: closes", async ({ page }) => {\n\tawait close(page)\n})`,
+				),
+				"motion",
+			),
+			/samples animation frames; tag it/,
+		)
+	})
+	test("check-tests motion: a hook calling a local sampler helper fails", () => {
+		fails(
+			check(
+				browser(`${helper}test.beforeEach(async ({ page }) => {\n\tawait close(page)\n})`),
+				"motion",
+			),
+			/not in a hook or at the top level/,
+		)
+	})
+})
+
+describe("configured paths", () => {
+	const withAlias = (BASE["tsconfig.json"] as string).replace(
+		'"paths": {',
+		'"paths": {\n\t\t\t"#logic/*": ["./src/logic/*"],',
+	)
+	test("check-tests imports: a tsconfig path alias gets the same verdict as a relative import", () => {
+		expect(withAlias).toContain("#logic/*")
+		fails(
+			check(
+				{
+					"tsconfig.json": withAlias,
+					...domain(
+						`import { createRecord } from "#logic/records"\ntest("Records: are created", () => { createRecord() })`,
+					),
+				},
+				"imports",
+			),
+			/createRecord \(src\/logic\/records.ts\) is not in the stable logic list/,
+		)
+		passes(
+			check(
+				{
+					"tsconfig.json": withAlias,
+					...domain(
+						`import { listRecords } from "#logic/records"\ntest("Records list: is empty", () => { expect(listRecords()).toEqual([]) })`,
+					),
+				},
+				"imports",
+			),
+		)
+	})
+})
+
+describe("modal paths", () => {
+	const call = `await expectModalMotion(page, '[role="dialog"]', { open: async () => {}, close: async () => {} })`
+	test("check-tests modals: a call in a dead branch does not cover the modal", () => {
+		fails(
+			check(modalTest(`\tif (false) {\n\t\t${call}\n\t}`), "modals"),
+			/must await expectModalMotion/,
+		)
+	})
+	test("check-tests modals: a call in a loop or a step callback does not cover the modal", () => {
+		fails(
+			check(modalTest(`\tfor (const _ of []) ${call}`), "modals"),
+			/must await expectModalMotion/,
+		)
+		fails(
+			check(
+				modalTest(`\tawait test.step("opens", async () => {\n\t\t${call}\n\t})`),
+				"modals",
+			),
+			/must await expectModalMotion/,
+		)
+	})
+})
+
+// Round 3 of the T13 review.
+describe("samplers as values", () => {
+	const helper = `import { expectModalExit } from "../support/motion"\nasync function close({ page }: { page: import("@playwright/test").Page }) {\n\tawait expectModalExit(page, '[role="dialog"]', async () => {})\n}\n`
+	test("check-tests motion: a local sampler passed to test.step fails", () => {
+		fails(
+			check(
+				browser(
+					`${helper}test("Probe dialog: closes", async () => {\n\tawait test.step("Probe dialog: closes it", close)\n})`,
+				),
+				"motion",
+				"titles",
+			),
+			/call a frame sampler directly/,
+		)
+	})
+	test("check-tests motion: a local sampler passed to a hook fails", () => {
+		fails(
+			check(
+				browser(
+					`${helper}test.beforeEach(close)\ntest("Probe dialog: opens", async () => {})`,
+				),
+				"motion",
+				"titles",
+			),
+			/call a frame sampler directly/,
+		)
+	})
+	test("check-tests motion: an imported sampler passed as a value fails", () => {
+		fails(
+			check(
+				browser(
+					`import { expectModalExit } from "../support/motion"\ntest("Probe dialog: closes", { tag: "@motion" }, async () => {\n\tconst sample = expectModalExit\n})`,
+				),
+				"motion",
+			),
+			/call a frame sampler directly/,
+		)
+	})
+})
+
+// T14 review: a RegExp's .test() is a member name, not the test runner.
+describe("member names", () => {
+	test("check-tests titles: calling .test() on a regular expression is not a test declaration", () => {
+		passes(
+			check(
+				browser(
+					`const pattern = /Records/\ntest("Probe list: names Records", async () => {\n\texpect(/Records/.test("Records")).toBe(true)\n\texpect(pattern.test("Records")).toBe(true)\n})`,
+				),
+				"titles",
+			),
+		)
+	})
+	test("check-tests titles: the test runner kept in a variable still fails", () => {
+		fails(
+			check(
+				browser(`const alias = test\nalias("Probe list: opens", async () => {})`),
+				"titles",
+			),
+			/directly; the checker cannot follow it/,
+		)
+	})
+})
+
+// Round 4 of the T13 review: declaring a helper is not passing the sampler as a value.
+describe("sampler helper declarations", () => {
+	const sample = `await expectModalExit(page, '[role="dialog"]', async () => {})`
+	const imports = `import { expectModalExit } from "../support/motion"\n`
+	const tagged = (body: string) =>
+		`test("Probe dialog: closes", { tag: "@motion" }, async ({ page }) => {\n\t${body}\n})`
+	test("check-tests motion: a tagged test calling a local arrow sampler helper passes", () => {
+		passes(
+			check(
+				browser(
+					`${imports}const close = async (page: import("@playwright/test").Page) => {\n\t${sample}\n}\n${tagged("await close(page)")}`,
+				),
+				"motion",
+			),
+		)
+	})
+	test("check-tests motion: a tagged test calling a local function-expression sampler helper passes", () => {
+		passes(
+			check(
+				browser(
+					`${imports}const close = async function (page: import("@playwright/test").Page) {\n\t${sample}\n}\n${tagged("await close(page)")}`,
+				),
+				"motion",
+			),
+		)
+	})
+	test("check-tests motion: an object key spelled like a sampler is not a use of it", () => {
+		passes(
+			check(
+				browser(`${imports}const labels = { expectModalExit: "close" }\n${tagged(sample)}`),
+				"motion",
+			),
+		)
+	})
+	test("check-tests motion: a sampler in a shorthand object property is still a value use", () => {
+		fails(
+			check(browser(`${imports}${tagged("const helpers = { expectModalExit }")}`), "motion"),
+			/call a frame sampler directly/,
+		)
+	})
+})
+
+describe("helper namespaces", () => {
+	const locators = {
+		"tests/support/locators.ts": `import type { Page } from "@playwright/test"\nexport function dialog(page: Page) {\n\treturn page.getByRole("dialog")\n}\n`,
+		"tests/support/helpers.ts": `export * from "./locators"\nexport * from "./helpers"\n`,
+	}
+	test("check-tests registration: a namespace of role helpers behind a star barrel passes", () => {
+		passes(
+			check(
+				{
+					...locators,
+					...browser(
+						`import * as helpers from "../support/helpers"\ntest("Probe dialog: opens", async ({ page }) => {\n\tawait helpers.dialog(page).isVisible()\n})`,
+					),
+				},
+				"titles",
+				"motion",
+				"selectors",
+			),
+		)
+	})
+	test("check-tests registration: a namespace whose star barrel exposes test fails", () => {
+		fails(
+			check(
+				{
+					"tests/support/runner.ts": `export * from "./browser"\n`,
+					...browser(
+						`import * as helpers from "../support/runner"\nhelpers.test("Probe dialog: opens", async () => {})`,
+					),
+				},
+				"titles",
+			),
+			/import test by name/,
+		)
+	})
+})

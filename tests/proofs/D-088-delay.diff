@@ -1,0 +1,11 @@
+--- a/app/budgets/[id]/page.tsx
++++ b/app/budgets/[id]/page.tsx
+@@ -145,7 +145,7 @@
+ 		? { category: urlParams.get("category"), day: urlParams.get("day") }
+ 		: null
+ 	const openDrill = (filters: { category?: string; day?: string }) =>
+-		setParams({ records: "1", category: null, day: null, ...filters })
++		window.setTimeout(() => setParams({ records: "1", category: null, day: null, ...filters }), 900)
+ 	const closeDrill = () =>
+ 		setParams({ records: null, category: null, day: null }, { replace: true })
+ 	const drillCategory = drill?.category

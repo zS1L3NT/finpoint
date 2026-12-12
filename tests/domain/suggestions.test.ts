@@ -4,7 +4,7 @@ Dexie.dependencies.indexedDB = indexedDB
 Dexie.dependencies.IDBKeyRange = IDBKeyRange
 import { beforeEach, describe, expect, test } from "bun:test"
 import { DateTime } from "luxon"
-import type { RecordRow, StatementRow } from "../../src/data/db"
+import type { AllocationRow, RecordRow, StatementRow } from "../../src/data/db"
 const { db } = await import("../../src/data/db")
 const { importData } = await import("../../src/data/export-import")
 const { generateTestData } = await import("../../src/data/test-data")
@@ -493,6 +493,7 @@ test("the demo workspace benchmark: the first chip is usually right", async () =
 /**
  * Synthetic users with deliberately different habits. Each must get weights that fit their own
  * history, not one person's: nothing in the learner may assume a particular user.
+ * Each replays a few hundred Records, so each gets the benchmark's time budget.
  */
 describe("learned weights follow each user's own habits", () => {
 	const seeded = (seed: number) => () => {
@@ -511,15 +512,31 @@ describe("learned weights follow each user's own habits", () => {
 	) {
 		const random = seeded(7)
 		const start = DateTime.fromISO("2026-01-01")
+		const statements: StatementRow[] = []
+		const records: RecordRow[] = []
+		const allocations: AllocationRow[] = []
 		for (let i = 0; i < 240; i++) {
 			const day = start.plus({ days: Math.floor(i * 1.2) })
 			const p = persona(i, random)
-			await decided(
-				`${p.description} ${Math.floor(random() * 90000) + 10000}`,
-				{ title: p.title, category_id: p.category_id, amount: p.amount },
-				day.set({ hour: p.hour ?? 0, minute: 0 }).toFormat("yyyy-MM-dd HH:mm"),
-			)
+			const at = day.set({ hour: p.hour ?? 0, minute: 0 }).toFormat("yyyy-MM-dd HH:mm")
+			const description = `${p.description} ${Math.floor(random() * 90000) + 10000}`
+			const s = statement(description, { datetime: at, amount: p.amount })
+			const r = record({
+				datetime: at,
+				title: p.title,
+				category_id: p.category_id,
+				amount: p.amount,
+			})
+			statements.push(s)
+			records.push(r)
+			allocations.push({ statement_id: s.id, record_id: r.id, amount: s.amount })
 		}
+		// One write for the whole history: the learner reads it, not the order it was stored in.
+		await db.transaction("rw", [db.statements, db.records, db.allocations], async () => {
+			await db.statements.bulkAdd(statements)
+			await db.records.bulkAdd(records)
+			await db.allocations.bulkAdd(allocations)
+		})
 		const { fields } = await suggestionAccuracy()
 		const field = (name: string) => {
 			const entry = fields.find(f => f.field === name)
@@ -540,7 +557,7 @@ describe("learned weights follow each user's own habits", () => {
 		})
 		expect(field("title").weights?.price).toBeGreaterThan(1)
 		expect(field("title").rate).toBeGreaterThan(0.9)
-	})
+	}, 30_000)
 
 	test("titles that follow the time of day earn an hour boost", async () => {
 		const meals = [
@@ -582,7 +599,7 @@ describe("learned weights follow each user's own habits", () => {
 			}
 		})
 		expect(random("title").weights?.hour).toBe(1)
-	})
+	}, 30_000)
 
 	test("a user who changes habits gets a short memory; a steady user keeps a long one", async () => {
 		const changing = await live(i => ({
@@ -604,7 +621,7 @@ describe("learned weights follow each user's own habits", () => {
 				random() < 0.7 ? (["groceries", "dining", "transport"][i % 3] ?? "dining") : "subscriptions",
 		}))
 		expect(steady("category_id").weights?.halfLife).toBeGreaterThanOrEqual(120)
-	})
+	}, 30_000)
 
 	test("whether the title or the bank text decides the Category is learned, not assumed", async () => {
 		const reasons = [
@@ -633,5 +650,5 @@ describe("learned weights follow each user's own habits", () => {
 		})
 		expect(merchantLed("category_id").weights?.title).toBeLessThanOrEqual(1)
 		expect(merchantLed("category_id").rate).toBeGreaterThan(0.9)
-	})
+	}, 30_000)
 })

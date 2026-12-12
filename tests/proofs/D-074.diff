@@ -1,0 +1,12 @@
+diff --git a/src/components/form/location-field.tsx b/src/components/form/location-field.tsx
+index 3b964b20..7695297e 100644
+--- a/src/components/form/location-field.tsx
++++ b/src/components/form/location-field.tsx
+@@ -100,6 +100,7 @@ export default function LocationField({
+ 				// input, so a side label lines up with it.
+ 				<div className="flex min-h-8 items-center">{mode}</div>
+ 			)}
++			<p className="text-xs text-muted-foreground">Shop, area, city or country</p>
+ 			{value.split_location ? (
+ 				// A move reads like its preview: a start ring joined by a dotted line to an end pin.
+ 				<div className="grid min-w-0 grid-cols-[1rem_minmax(0,1fr)] items-start gap-x-2 gap-y-2">

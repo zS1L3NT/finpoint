@@ -77,7 +77,7 @@ export const scenarioFamilies: Record<string, Record<string, string>> = {
 	},
 	dormant: {
 		behaviour:
-			"Standalone harness at port 5174: assert rendered output, meaningful pointer/keyboard interaction, selected/disabled states and long content where supported; a mount alone is insufficient",
+			"Standalone harness: assert rendered output, meaningful pointer/keyboard interaction, selected/disabled states and long content where supported; a mount alone is insufficient",
 	},
 	route: {
 		data: "Populated/empty/long/zero/negative/null/pending/archived data as applicable; undefined live query shows no loader or premature empty state",

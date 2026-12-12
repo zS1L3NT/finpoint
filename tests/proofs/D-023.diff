@@ -1,0 +1,12 @@
+diff --git a/src/components/charts/monthly-budget-usage.tsx b/src/components/charts/monthly-budget-usage.tsx
+index e69cf391..f3d206ad 100644
+--- a/src/components/charts/monthly-budget-usage.tsx
++++ b/src/components/charts/monthly-budget-usage.tsx
+@@ -217,6 +217,7 @@ export default function MonthlyBudgetUsage({
+ 								<button
+ 									type="button"
+ 									aria-pressed={selected === budget.id}
++									onMouseEnter={() => onSelect(budget.id)}
+ 									onClick={() => select(budget.id)}
+ 									className="flex min-h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded text-left text-sm font-medium after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+ 								>

@@ -1,0 +1,13 @@
+diff --git a/app/(month)/page.tsx b/app/(month)/page.tsx
+index 59870ce3..79811101 100644
+--- a/app/(month)/page.tsx
++++ b/app/(month)/page.tsx
+@@ -709,7 +709,7 @@ function PaceSummary({
+ 	return (
+ 		<div className="@container mt-3">
+ 			<MetricGrid className="lg:grid-cols-2 @[52rem]:grid-cols-4 lg:@[52rem]:grid-cols-4">
+-				{stats.map(stat => (
++				{stats.slice(0, 1).map(stat => (
+ 					<DashboardMetric key={stat.label} {...stat} />
+ 				))}
+ 			</MetricGrid>

@@ -4,12 +4,15 @@
 # groups run one test at a time, since they sample animation frames. The `core` and
 # `animations` jobs gate their groups and merge the blob reports into one HTML report
 # artifact; with `checks` and `domain` they are the checks the ruleset requires.
-# The ledger fails if a browser test file is missing from these groups or listed twice.
+# `bun run check:tests` (in `checks`) fails if a browser test file is missing from these groups or
+# listed twice. The features-* core groups hold the new suite (tests/features), one per writer
+# slice; --pass-with-no-tests lets a group run before its slice has written its files. Its @motion
+# tests run one at a time in the animations group `features`.
 #
 # The workflow runs on every change so required checks always report; `changes` skips
 # the jobs a change cannot affect, and GitHub counts a job skipped by `if` as passing.
-# Docs and the project graph affect nothing; domain tests do not affect the browser
-# suite. If change detection fails, everything runs.
+# Docs affect nothing, except docs/decisions.md, which the guard check reads; domain tests do
+# not affect the browser suite. If change detection fails, everything runs.
 name: ci
 
 on:
@@ -48,8 +51,8 @@ jobs:
           else
             files="(unknown base: run everything)"
           fi
-          code=$(grep -Ev '\.md$|^graphify-out/|^docs/|^\.scratch/|^LICENSE' <<< "$files" || true)
-          e2e=$(grep -Ev '^tests/domain/' <<< "$code" || true)
+          code=$({ grep -E '^docs/decisions\.md$' <<< "$files" || true; grep -Ev '\.md$|^docs/|^\.scratch/|^LICENSE' <<< "$files" || true; })
+          e2e=$(grep -Ev '^tests/(domain|logic|tools)/|^docs/decisions\.md$' <<< "$code" || true)
           echo "code=$([ -n "$code" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "e2e=$([ -n "$e2e" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           {
@@ -75,6 +78,10 @@ jobs:
         run: bun types:check
       - name: Browser test types
         run: bun run types:e2e
+      # Guards, titles, selectors, CI groups and modal coverage. --pending allows the guards and
+      # modal tests the writer slices have not written yet; T21 removes it.
+      - name: Test suite structure
+        run: bun run check:tests --pending
 
   domain:
     needs: changes
@@ -107,13 +114,21 @@ jobs:
             files: tests/core/charts.e2e.ts tests/core/tables.e2e.ts
           - group: components
             files: tests/core/components.e2e.ts tests/core/sheets.e2e.ts tests/core/helpers.e2e.ts tests/core/ledger.e2e.ts
+          - group: features-lists
+            files: tests/features/shell.e2e.ts tests/features/lists.e2e.ts tests/features/records.e2e.ts tests/features/test-helpers.e2e.ts
+          - group: features-editing
+            files: tests/features/record-editor.e2e.ts tests/features/editors.e2e.ts tests/features/previews.e2e.ts
+          - group: features-workflows
+            files: tests/features/workflows.e2e.ts tests/features/statement-rules.e2e.ts tests/features/importer.e2e.ts tests/features/data.e2e.ts tests/features/settings.e2e.ts tests/features/accounts.e2e.ts tests/features/categories.e2e.ts tests/features/statements.e2e.ts
+          - group: features-dashboard
+            files: tests/features/dashboard.e2e.ts tests/features/budgets.e2e.ts
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - name: Playwright core (${{ matrix.group }})
         run: >-
           bunx playwright test ${{ matrix.files }}
-          --workers=2 --reporter=list,blob
+          --workers=2 --reporter=list,blob --pass-with-no-tests
         env:
           PLAYWRIGHT_BLOB_OUTPUT_FILE: blob-report/core-${{ matrix.group }}.zip
       - uses: actions/upload-artifact@v7
@@ -139,6 +154,8 @@ jobs:
             files: tests/animations/editors.e2e.ts tests/animations/modals.e2e.ts tests/animations/sheets.e2e.ts
           - group: display
             files: tests/animations/charts.e2e.ts tests/animations/routes.e2e.ts tests/animations/components.e2e.ts tests/animations/helpers.e2e.ts
+          - group: features
+            files: tests/features/
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup

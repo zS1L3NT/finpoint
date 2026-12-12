@@ -1,0 +1,796 @@
+// The lists: Records, Statements and the directory pages. Rows, filters, search, paging and
+// how rows enter, change and settle.
+import type { Page } from "@playwright/test"
+import { fixture, IDS } from "../fixtures"
+import { expect, seed, test } from "../support/browser"
+import { expectVisibleRowCascade } from "../support/motion"
+import {
+	asRowSamples,
+	box,
+	expectPaintedStill,
+	inRow,
+	openRecord,
+	type PaintedSample,
+	pageHeading,
+	paintedRows,
+	restsThroughout,
+	settle,
+} from "../support/shell"
+
+const RECORD_SEARCH = "Search title, people, location, description..."
+const STATEMENT_SEARCH = "Search descriptions..."
+
+test("list rows: clicking a row's amount, not its title, opens it (D-001)", async ({ page }) => {
+	const amount = (text: string) => page.getByText(text, { exact: true }).filter({ visible: true })
+
+	await test.step("Records open their preview", async () => {
+		await page.goto("/records")
+		await amount("-$84.20").click()
+		await expect(page.getByRole("dialog", { name: "Record" })).toContainText("FairPrice Run")
+	})
+	await test.step("Statements open their preview", async () => {
+		await page.goto("/statements")
+		await amount("-$52.40").click()
+		await expect(page.getByRole("dialog", { name: "Statement" })).toContainText("SHENG SIONG")
+	})
+	await test.step("Budgets open their page", async () => {
+		await page.goto("/budgets")
+		await amount("of $900.00").click()
+		await expect(page).toHaveURL(`/budgets/${IDS.budgets.automatic}`)
+	})
+	await test.step("Accounts open their page", async () => {
+		await page.goto("/accounts")
+		await amount("$4,787.80").click()
+		await expect(page).toHaveURL(`/accounts/${IDS.accounts.dbs}`)
+	})
+})
+
+/** The visible filter controls on a list page: every button or select that names a filter. */
+const filterControls = (page: Page) =>
+	page
+		.getByRole("main")
+		.getByRole("button", {
+			name: /^(Any |All |\d+ categor|\d{1,2} \w{3}|≤|≥|Paid|Received|Exactly|Between|-?\$)/,
+		})
+		.or(page.getByRole("main").getByRole("combobox"))
+		.filter({ visible: true })
+
+test("filter bar: every filter has the same 9.5rem width on every page, a long date range truncates inside it, and an active filter has a light border (D-004)", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1280, height: 900 })
+	for (const url of [
+		"/records",
+		"/records?start_date=2026-01-01&end_date=2026-10-31&min_amount=-100",
+		"/statements",
+		"/allocator",
+	]) {
+		await page.goto(url)
+		const controls = filterControls(page)
+		await expect(controls.first()).toBeVisible()
+		const widths = await controls.evaluateAll(elements =>
+			elements.map(element => Math.round(element.getBoundingClientRect().width)),
+		)
+		expect(widths.length, url).toBeGreaterThanOrEqual(3)
+		// 9.5rem at the default 16px root size.
+		expect(new Set(widths), url).toEqual(new Set([152]))
+	}
+	// The long date range is wider than its control, so it is clipped with an ellipsis inside
+	// the control and never paints over the next one.
+	await page.goto("/records?start_date=2024-12-31&end_date=2026-10-31")
+	const range = filterControls(page).filter({ hasText: /2026/ }).first()
+	await expect(range).toBeVisible()
+	const fit = await range.evaluate(control => {
+		const box = control.getBoundingClientRect()
+		// The innermost element that clips the label, and whether it ends in an ellipsis.
+		let clip: Element | null = null
+		const walker = document.createTreeWalker(control, NodeFilter.SHOW_ELEMENT)
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			const style = getComputedStyle(node as Element)
+			if (style.overflowX !== "visible" && (node as Element).textContent?.match(/2026/))
+				clip = node as Element
+		}
+		const clipBox = clip?.getBoundingClientRect()
+		return {
+			overflows: !!clip && clip.scrollWidth > clip.clientWidth,
+			clippedInside: !!clipBox && clipBox.right <= box.right + 0.5,
+			ellipsis: !!clip && getComputedStyle(clip).textOverflow === "ellipsis",
+		}
+	})
+	expect(fit, "the long range is clipped with an ellipsis inside its control").toEqual({
+		overflows: true,
+		clippedInside: true,
+		ellipsis: true,
+	})
+	// The active amount filter's border is light (white in dark mode); an idle one's is not.
+	await page.goto("/records?min_amount=-100")
+	const border = (name: RegExp) =>
+		page
+			.getByRole("main")
+			.getByRole("button", { name })
+			.first()
+			.evaluate(element => {
+				const canvas = document.createElement("canvas")
+				canvas.width = canvas.height = 1
+				const context = canvas.getContext("2d")
+				if (!context) throw new Error("Canvas is required to read a colour")
+				context.fillStyle = getComputedStyle(element).borderTopColor
+				context.fillRect(0, 0, 1, 1)
+				// Weigh by alpha: in dark mode an idle border is a faint white over a dark page.
+				const [r = 0, g = 0, b = 0, a = 0] = context.getImageData(0, 0, 1, 1).data
+				return ((r + g + b) / 3) * (a / 255)
+			})
+	expect(await border(/^Any category$/), "an idle filter").toBeLessThan(120)
+	expect(await border(/100/), "the active filter").toBeGreaterThan(200)
+})
+
+test("filter bar: active filters match the Clear count one for one and each resets on its own", async ({
+	page,
+}) => {
+	for (const [url, name] of [
+		["/records?is_allocated=false", "status"],
+		["/records?show_unbudgeted=1", "monthly budget"],
+		["/records?start_date=2026-10-01&end_date=2026-10-31", "date"],
+		["/records?min_amount=-100", "amount"],
+		["/statements?is_pending=true", "status"],
+		["/statements?is_unallocated=true", "allocation"],
+		["/statements?min_amount=-100", "amount"],
+	] as const) {
+		await page.goto(url)
+		const resets = page.getByRole("button", { name: /^Reset .* filter$/ })
+		await expect(resets).toHaveCount(1)
+		await expect(resets).toHaveAccessibleName(`Reset ${name} filter`)
+		await expect(page.getByRole("button", { name: /^Clear/ })).toHaveAccessibleName("Clear 1")
+		await resets.click()
+		await expect(resets).toHaveCount(0)
+		await expect(page.getByRole("button", { name: /^Clear/ })).toBeDisabled()
+	}
+	await page.goto("/records?min_amount=-100&is_allocated=false&show_unbudgeted=1")
+	await expect(page.getByRole("button", { name: /^Reset .* filter$/ })).toHaveCount(3)
+	await expect(page.getByRole("button", { name: /^Clear/ })).toHaveAccessibleName("Clear 3")
+})
+
+test("Records table: rows keep zero and negative amounts and show a Mismatch with its allocated amount", async ({
+	page,
+}) => {
+	await page.goto("/records?per_page=100")
+	for (const [title, amount] of [
+		["Rounding Adjustment", "$0.00"],
+		["Hawker Dinner", "-$60.00"],
+		["FairPrice Run", "-$84.20"],
+		["Returned Kettle", "$20.00"],
+	] as const)
+		await expect
+			.poll(async () => (await inRow(page, openRecord(page, title), amount)).length, title)
+			.toBe(1)
+	// Hawker Dinner's -$60.00 has only -$25.00 of Statements allocated to it.
+	const mismatch = page.getByTitle("-$25.00 of -$60.00 allocated").filter({ visible: true })
+	await expect(mismatch).toHaveText("Mismatch")
+	await expect
+		.poll(async () => (await inRow(page, openRecord(page, "Hawker Dinner"), "Mismatch")).length)
+		.toBe(1)
+	expect(await inRow(page, openRecord(page, "FairPrice Run"), "Mismatch")).toEqual([])
+})
+
+test("list amounts: money out paints red, money in paints green and zero neither, in light and dark (D-040)", async ({
+	page,
+}) => {
+	for (const colorScheme of ["light", "dark"] as const) {
+		await page.emulateMedia({ colorScheme })
+		await page.goto("/records?per_page=100")
+		for (const [title, amount, hue] of [
+			["FairPrice Run", "-$84.20", "red"],
+			["Hawker Dinner", "-$60.00", "red"],
+			["Returned Kettle", "$20.00", "green"],
+			["Rounding Adjustment", "$0.00", "neutral"],
+		] as const) {
+			await openRecord(page, title).scrollIntoViewIfNeeded()
+			await expect
+				.poll(
+					async () => (await inRow(page, openRecord(page, title), amount)).length,
+					title,
+				)
+				.toBe(1)
+			const [at] = await inRow(page, openRecord(page, title), amount)
+			if (!at) throw new Error(`${title}: no amount`)
+			// The amount's colour and the background behind it, read through a canvas.
+			const [[r, g, b], ground] = await page.evaluate(
+				({ x, y }) => {
+					const element = document.elementFromPoint(x, y)
+					if (!element) throw new Error("Nothing painted at the amount")
+					const canvas = document.createElement("canvas")
+					canvas.width = canvas.height = 1
+					const context = canvas.getContext("2d", { willReadFrequently: true })
+					if (!context) throw new Error("Canvas is required to read a colour")
+					const read = (colour: string) => {
+						context.clearRect(0, 0, 1, 1)
+						context.fillStyle = colour
+						context.fillRect(0, 0, 1, 1)
+						return [...context.getImageData(0, 0, 1, 1).data]
+					}
+					let behind: Element | null = element
+					while (behind && (read(getComputedStyle(behind).backgroundColor)[3] ?? 0) < 230)
+						behind = behind.parentElement
+					const [br = 0, bg = 0, bb = 0] = behind
+						? read(getComputedStyle(behind).backgroundColor)
+						: [255, 255, 255]
+					return [read(getComputedStyle(element).color), (br + bg + bb) / 3] as const
+				},
+				{ x: at.x + at.width / 2, y: at.y + at.height / 2 },
+			)
+			if (colorScheme === "dark") expect(ground, "a dark page").toBeLessThan(80)
+			else expect(ground, "a light page").toBeGreaterThan(180)
+			const painted =
+				r !== undefined && g !== undefined && b !== undefined
+					? r > g + 50 && r > b + 30
+						? "red"
+						: g > r + 30 && g > b
+							? "green"
+							: Math.max(r, g, b) - Math.min(r, g, b) < 40
+								? "neutral"
+								: `rgb(${r}, ${g}, ${b})`
+					: "unread"
+			expect(painted, `${colorScheme}: ${title} ${amount}`).toBe(hue)
+		}
+	}
+})
+
+test("list pagination: search stays in the URL, paging moves the URL, a new search resets the page, a reload restores it and an out-of-range page clamps", async ({
+	page,
+}) => {
+	await seed(page, fixture("dense"))
+	for (const [route, noun, search] of [
+		["/records", "record", RECORD_SEARCH],
+		["/statements", "statement", STATEMENT_SEARCH],
+	] as const) {
+		await page.goto(`${route}?per_page=10`)
+		await expect(page.getByText(new RegExp(`^Showing 10 of \\d+ ${noun}s\\.$`))).toBeVisible()
+		await expect(page.getByRole("link", { name: "Go to previous page" })).toHaveAttribute(
+			"aria-disabled",
+			"true",
+		)
+		const firstRow = page
+			.getByRole("link", { name: /Dense Record/ })
+			.filter({ visible: true })
+			.first()
+		const before = await firstRow.textContent()
+		await page.getByRole("link", { name: "Go to next page" }).click()
+		await expect(page).toHaveURL(/page=2/)
+		await expect(firstRow).not.toHaveText(before ?? "")
+		await page.getByPlaceholder(search).fill("Dense Record 1")
+		await expect(page).toHaveURL(/query=Dense(\+|%20)Record(\+|%20)1/)
+		await expect(page).not.toHaveURL(/page=2/)
+		await page.reload()
+		await expect(page.getByPlaceholder(search)).toHaveValue("Dense Record 1")
+		await expect(page).toHaveURL(/query=Dense(\+|%20)Record(\+|%20)1/)
+	}
+	// 60 Records at 10 a page make 6 pages; page 999 shows the sixth.
+	await page.goto("/records?per_page=10&page=999")
+	await expect(page.getByText("Showing 10 of 60 records.", { exact: true })).toBeVisible()
+	await expect(page.locator('[aria-current="page"]')).toHaveText("6")
+	await expect(page.getByRole("link", { name: "Go to next page" })).toHaveAttribute(
+		"aria-disabled",
+		"true",
+	)
+	await page.getByRole("link", { name: "Go to previous page" }).click()
+	await expect(page).toHaveURL(/page=5/)
+})
+
+test("Records table: the Category filter narrows Records and survives a reload", async ({
+	page,
+}) => {
+	await page.goto("/records")
+	await page.getByRole("button", { name: "Any category", exact: true }).click()
+	await page.getByPlaceholder("Search categories...").fill("Groceries")
+	await page.getByRole("option", { name: "Groceries", exact: true }).click()
+	await page.keyboard.press("Escape")
+	await expect(page).toHaveURL(new RegExp(`category_ids=${IDS.categories.groceries}`))
+	await expect(openRecord(page, "FairPrice Run")).toBeVisible()
+	await expect(openRecord(page, "Monthly Salary")).toHaveCount(0)
+	await page.reload()
+	await expect(page.getByRole("button", { name: "1 category", exact: true })).toBeVisible()
+	await expect(openRecord(page, "FairPrice Run")).toBeVisible()
+	await expect(openRecord(page, "Monthly Salary")).toHaveCount(0)
+})
+
+test("Records table: zero and signed amount filters apply, a day subtotals positive and negative Records, and Paid exactly zero works from the filter", async ({
+	page,
+}) => {
+	await page.goto("/records?min_amount=0&max_amount=0")
+	await expect(openRecord(page, "Rounding Adjustment")).toBeVisible()
+	await expect(page.getByText("Showing 1 of 1 record.", { exact: true })).toBeVisible()
+	// Between -100 and -80: FairPrice Run (-84.20) and Uniqlo Basics (-100), not the +20 refund.
+	await page.goto("/records?min_amount=-100&max_amount=-80")
+	await expect(openRecord(page, "FairPrice Run")).toBeVisible()
+	await expect(openRecord(page, "Uniqlo Basics")).toBeVisible()
+	await expect(page.getByText("Showing 2 of 2 records.", { exact: true })).toBeVisible()
+	await page.goto("/records?min_amount=20&max_amount=20")
+	await expect(openRecord(page, "Returned Kettle")).toBeVisible()
+	await expect(page.getByText("Showing 1 of 1 record.", { exact: true })).toBeVisible()
+	// 3 October holds MRT Fare (-2.10) and Cashback (+3.50): a subtotal of $1.40.
+	await page.goto("/records?start_date=2026-10-03&end_date=2026-10-03")
+	await expect(
+		page.getByText("2 Records", { exact: true }).filter({ visible: true }),
+	).toBeVisible()
+	await expect(page.getByText("$1.40", { exact: true }).filter({ visible: true })).toBeVisible()
+	await page.goto("/records")
+	await page.getByRole("button", { name: "Any amount", exact: true }).click()
+	await page.getByRole("radio", { name: "Paid", exact: true }).click()
+	await page.getByRole("radio", { name: "Exactly", exact: true }).click()
+	await page.getByLabel("Value", { exact: true }).fill("0")
+	await page.getByRole("button", { name: "Apply", exact: true }).click()
+	await expect(page).toHaveURL(/min_amount=0/)
+	await expect(page).toHaveURL(/max_amount=0/)
+	await expect(page.getByText("Showing 1 of 1 record.", { exact: true })).toBeVisible()
+	await expect(openRecord(page, "Rounding Adjustment")).toBeVisible()
+})
+
+test("Monthly Budget filter: All budgets comes first, then the active budgets, and Unbudgeted last", async ({
+	page,
+}) => {
+	await page.goto("/records")
+	await page
+		.getByRole("combobox")
+		.filter({ hasText: /^All budgets$/ })
+		.click()
+	// Travel is archived, so only Daily and Recurring are offered.
+	await expect(page.getByRole("option")).toHaveText([
+		"All budgets",
+		"Daily",
+		"Recurring",
+		"Unbudgeted",
+	])
+	await expect(page.getByRole("listbox").getByRole("separator")).toHaveCount(0)
+	await page.getByRole("option", { name: "Daily", exact: true }).click()
+	await expect(page).toHaveURL(new RegExp(`monthly_budget_id=${IDS.monthlyBudgets.daily}`))
+})
+
+test("rows per page: Settings sets the default for every list, and per_page still overrides it", async ({
+	page,
+}) => {
+	await seed(page, fixture("dense"))
+	await page.goto("/records")
+	await expect(page.getByText("Showing 25 of 60 records.", { exact: true })).toBeVisible()
+	await page.goto("/settings")
+	const input = page.getByLabel("Default rows per page")
+	const save = page.getByRole("button", { name: "Save rows per page" })
+	await page.getByRole("radio", { name: "50" }).click()
+	await save.click()
+	await expect(save).toBeDisabled()
+	await page.goto("/records")
+	await expect(page.getByText("Showing 50 of 60 records.", { exact: true })).toBeVisible()
+	await page.goto("/settings")
+	await input.fill("7")
+	await save.click()
+	await expect(save).toBeDisabled()
+	await page.goto("/statements")
+	await expect(page.getByText(/^Showing 7 of \d+ statements\.$/)).toBeVisible()
+	await page.goto("/records?per_page=100")
+	await expect(page.getByText("Showing 60 of 60 records.", { exact: true })).toBeVisible()
+})
+
+test("Records search: fast typing keeps every keystroke, and one Back undoes the search even after an erased keystroke", async ({
+	page,
+}) => {
+	await seed(page, fixture("dense"))
+	await page.goto("/records")
+	const search = page.getByPlaceholder(RECORD_SEARCH)
+	await expect(page.getByText("Showing 25 of 60 records.", { exact: true })).toBeVisible()
+	// Every keystroke lands before the router commits any of them.
+	await search.evaluate((input: HTMLInputElement, text: string) => {
+		const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set
+		let typed = ""
+		for (const char of text) {
+			typed += char
+			set?.call(input, typed)
+			input.dispatchEvent(new Event("input", { bubbles: true }))
+		}
+	}, "Dense Record 12")
+	await expect(page).toHaveURL(/query=Dense(\+|%20)Record(\+|%20)12$/)
+	await expect(page.getByText("Showing 1 of 1 record.", { exact: true })).toBeVisible()
+	await expect(search).toHaveValue("Dense Record 12")
+	await page.goBack()
+	await expect(page).not.toHaveURL(/query=/)
+	await expect(search).toHaveValue("")
+	await expect(page.getByText("Showing 25 of 60 records.", { exact: true })).toBeVisible()
+
+	await page.goto("/records?query=Dense")
+	await expect(search).toHaveValue("Dense")
+	await page.getByRole("button", { name: /^Clear/ }).click()
+	await expect(page).not.toHaveURL(/query=/)
+	// Type and erase in one task: the router never commits the typing, so a stale entry for
+	// it must not swallow the next Back.
+	await search.evaluate((input: HTMLInputElement) => {
+		const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set
+		for (const value of ["Dense", ""]) {
+			set?.call(input, value)
+			input.dispatchEvent(new Event("input", { bubbles: true }))
+		}
+	})
+	await expect(search).toHaveValue("")
+	await page.goBack()
+	await expect(page).toHaveURL(/query=Dense$/)
+	await expect(search).toHaveValue("Dense")
+})
+
+test("Categories page: search lives in the URL, survives a reload and one Back clears it", async ({
+	page,
+}) => {
+	await page.goto("/categories")
+	const search = page.getByRole("searchbox", { name: "Search categories", exact: true })
+	await search.fill("Groceries")
+	await expect(page).toHaveURL(/query=Groceries/)
+	await page.reload()
+	await expect(search).toHaveValue("Groceries")
+	await expect(page.getByRole("button", { name: "Edit Groceries", exact: true })).toBeVisible()
+	await expect(page.getByRole("button", { name: "Edit Housing", exact: true })).toHaveCount(0)
+	await page.goBack()
+	await expect(page).not.toHaveURL(/query=/)
+	await expect(search).toHaveValue("")
+})
+
+test("directory pages: search narrows Accounts, Categories and Budgets, and clearing it restores them", async ({
+	page,
+}) => {
+	for (const [route, kept, dropped, noun] of [
+		["/accounts", "Everyday Savings", "One Card", "accounts"],
+		["/categories", "Groceries", "Housing", "categories"],
+		["/budgets", "October Buffer", "October Daily", "budgets"],
+	] as const) {
+		await page.goto(route)
+		const search = page.getByRole("main").getByRole("searchbox")
+		await search.fill(kept)
+		await expect(page.getByRole("main").getByText(kept, { exact: true }).first()).toBeVisible()
+		await expect(page.getByRole("main").getByText(dropped, { exact: true })).toHaveCount(0)
+		await search.fill("no-such-item")
+		await expect(
+			page.getByText(new RegExp(`No ${noun} match your search\\.`, "i")),
+		).toBeVisible()
+		await search.fill("")
+		await expect(
+			page.getByRole("main").getByText(dropped, { exact: true }).first(),
+		).toBeVisible()
+	}
+})
+
+// Locations under Malaysia, beside the populated scenario's Singapore ones.
+function locationFixture() {
+	const base = fixture("populated")
+	const record = (
+		id: string,
+		title: string,
+		location_id: string,
+		to_location_id: string | null,
+	) => ({
+		id,
+		title,
+		people: [],
+		location_id,
+		to_location_id,
+		description: null,
+		datetime: "2026-10-14 15:00",
+		amount: -20,
+		category_id: IDS.categories.dining,
+		treatment_choice: { kind: "category" },
+		monthly_budget_choice: { kind: "category" },
+		revision: 1,
+	})
+	return fixture("populated", {
+		locations: [
+			...(base.stores.locations ?? []),
+			{ id: "l-my", name: "Malaysia", type: "country", parent_id: null },
+			{ id: "l-jb", name: "Johor Bahru", type: "city", parent_id: "l-my" },
+			{ id: "l-mall", name: "Paradigm Mall", type: "area", parent_id: "l-jb" },
+			{ id: "l-camp5", name: "Camp5", type: "place", parent_id: "l-mall" },
+			{ id: "l-timah", name: "Bukit Timah", type: "area", parent_id: "t1-l-sg-city" },
+			{ id: "l-home", name: "Home", type: "place", parent_id: "l-timah" },
+		],
+		records: [
+			...(base.stores.records ?? []),
+			record("r-climb", "Camp5 Climb", "l-camp5", null),
+			record("r-taxi", "Grab to Mall", "l-home", "l-mall"),
+		],
+	})
+}
+
+test("Locations: rows keep the Place and Area, the preview reads plainly, and the filter narrows to a Location", async ({
+	page,
+}) => {
+	await seed(page, locationFixture())
+	await page.goto("/records")
+	const main = page.getByRole("main")
+	await expect(main).toContainText("@ Camp5, Paradigm Mall")
+	await expect(main).toContainText("@ Home, Bukit Timah → Paradigm Mall")
+	await expect(main).not.toContainText("Johor Bahru")
+	await expect(
+		main
+			.getByTitle("Camp5, Paradigm Mall, Johor Bahru, Malaysia")
+			.filter({ visible: true })
+			.first(),
+	).toBeVisible()
+	await openRecord(page, "Camp5 Climb").click()
+	const preview = page.getByRole("dialog", { name: "Record", exact: true })
+	await expect(preview).toContainText("Camp5, Paradigm Mall")
+	await expect(preview).toContainText("Johor Bahru, Malaysia")
+	await expect(preview.getByRole("link", { name: /Camp5|Johor/ })).toHaveCount(0)
+	await page.keyboard.press("Escape")
+	await page.getByRole("button", { name: "Any location", exact: true }).click()
+	await page.getByPlaceholder("Search locations...").fill("Paradigm")
+	await page.getByRole("option").filter({ hasText: "Paradigm Mall" }).click()
+	await expect(page).toHaveURL(/location=l-mall/)
+	// The climb is inside the mall and the taxi goes to it.
+	await expect(openRecord(page, "Camp5 Climb")).toBeVisible()
+	await expect(openRecord(page, "Grab to Mall")).toBeVisible()
+	await expect(openRecord(page, "FairPrice Run")).toHaveCount(0)
+})
+
+test("Location filter: searching a City keeps the tree, with the City under its Country and its Places nested under it (D-072)", async ({
+	page,
+}) => {
+	await seed(page, locationFixture())
+	await page.goto("/records")
+	await page.getByRole("button", { name: "Any location", exact: true }).click()
+	const search = page.getByPlaceholder("Search locations...")
+	const option = (name: string) => page.getByRole("option").filter({ hasText: name })
+	const left = async (name: string) => {
+		const label = option(name).getByText(name, { exact: true })
+		return (await box(label)).x
+	}
+	await search.fill("Johor Bahru")
+	for (const name of ["Malaysia", "Johor Bahru", "Paradigm Mall", "Camp5"])
+		await expect(option(name)).toBeVisible()
+	await expect(option("Singapore")).toHaveCount(0)
+	await expect(option("Bedok")).toHaveCount(0)
+	const [country, city, area, place] = [
+		await left("Malaysia"),
+		await left("Johor Bahru"),
+		await left("Paradigm Mall"),
+		await left("Camp5"),
+	]
+	expect(city, "the City sits inside its Country").toBeGreaterThan(country)
+	expect(area, "the Area sits inside the City").toBeGreaterThan(city)
+	expect(place, "the Place sits inside the Area").toBeGreaterThan(area)
+	// The same tree when the match is a Country.
+	await search.fill("Singapore")
+	for (const name of ["Bukit Timah", "Home", "Bedok"]) await expect(option(name)).toBeVisible()
+	await expect(option("Malaysia")).toHaveCount(0)
+})
+
+test("Allocate: a day header totals what is left to allocate and says it covers the page", async ({
+	page,
+}) => {
+	const base = fixture("populated")
+	// A -$60.00 Statement with -$25.00 allocated leaves -$35.00 to allocate.
+	await seed(
+		page,
+		fixture("populated", {
+			statements: [
+				...(base.stores.statements ?? []),
+				{
+					id: "s-part",
+					account_id: IDS.accounts.dbs,
+					datetime: "2026-10-14 12:00",
+					description: "Partly allocated groceries",
+					amount: -60,
+					index: 1,
+					is_pending: 0,
+				},
+			],
+			allocations: [
+				...(base.stores.allocations ?? []),
+				{ statement_id: "s-part", record_id: IDS.records.groceries, amount: -25 },
+			],
+		}),
+	)
+	await page.goto("/allocator?start_date=2026-10-14&end_date=2026-10-14")
+	const total = page.getByTitle("Left to allocate on this page").filter({ visible: true })
+	await expect(total).toHaveText("-$35.00")
+})
+
+// ---------------------------------------------------------------------------------------------
+// Row motion. A tall viewport shows more than twelve rows. The recordings follow what a person
+// sees (each Record or Statement link's painted opacity and offset), not the element the app
+// animates; see paintedRows.
+
+async function tall(page: Page) {
+	await seed(page, fixture("dense"))
+	await page.setViewportSize({ width: 1920, height: 1440 })
+}
+
+/** When a recording first shows visible progress. */
+const arrival = (sample: PaintedSample) =>
+	sample.frames.find(frame => frame.opacity > 0.05)?.time ?? Number.NaN
+
+test("dense lists: Records, Statements and Allocate rows enter as a cascade, and stay still under reduced motion", {
+	tag: "@motion",
+}, async ({ page }) => {
+	test.setTimeout(180_000)
+	await tall(page)
+	for (const reducedMotion of ["no-preference", "reduce"] as const) {
+		await page.emulateMedia({ reducedMotion })
+		// Dense has 60 Records and 63 Statements; a tall screen shows more than twelve of each.
+		// Allocate lists only the few unallocated Statements.
+		for (const [name, minimum] of [
+			["Records", 13],
+			["Statements", 13],
+			["Workflows", 2],
+		] as const) {
+			await page.goto("/accounts")
+			await expect(pageHeading(page)).toBeVisible()
+			const samples = await paintedRows(page, "items", () =>
+				page.getByRole("link", { name, exact: true }).first().click(),
+			)
+			if (reducedMotion === "reduce") expectPaintedStill(samples, 2)
+			else expectVisibleRowCascade(asRowSamples(samples), minimum)
+		}
+	}
+})
+
+test("Records table: day headers enter with their grouped Records", { tag: "@motion" }, async ({
+	page,
+}) => {
+	await tall(page)
+	await page.goto("/accounts")
+	await expect(pageHeading(page)).toBeVisible()
+	const samples = await paintedRows(page, "days", () =>
+		page.getByRole("link", { name: "Records", exact: true }).first().click(),
+	)
+	const headers = samples.filter(sample => sample.text.startsWith("day "))
+	expect(headers.length, "several day headers on screen").toBeGreaterThanOrEqual(2)
+	// Headers enter as a cascade of their own...
+	expectVisibleRowCascade(asRowSamples(headers), 2)
+	// ...in step with their Records: each header enters no later than the Records under it,
+	// and they enter no later than the next header.
+	for (const header of headers) {
+		const index = samples.indexOf(header)
+		const next = samples.slice(index + 1).findIndex(sample => sample.text.startsWith("day "))
+		const group = samples.slice(index + 1, next === -1 ? undefined : index + 1 + next)
+		// The last header on screen may have its Records below the fold.
+		if (next === -1 && group.length === 0) continue
+		expect(group.length, `${header.text}: has Records`).toBeGreaterThan(0)
+		for (const record of group)
+			expect(
+				arrival(record) - arrival(header),
+				`${record.text} enters after ${header.text}`,
+			).toBeGreaterThanOrEqual(0)
+		const following = next === -1 ? undefined : samples[index + 1 + next]
+		if (following)
+			for (const record of group)
+				expect(
+					arrival(following) - arrival(record),
+					`${following.text} enters after ${record.text}`,
+				).toBeGreaterThanOrEqual(0)
+	}
+})
+
+test("list refilter: changed results enter with the row entrance, including from no results", {
+	tag: "@motion",
+}, async ({ page }) => {
+	test.setTimeout(120_000)
+	await tall(page)
+	for (const [route, search] of [
+		["/records", RECORD_SEARCH],
+		["/statements", STATEMENT_SEARCH],
+	] as const) {
+		await page.goto(`${route}?query=Dense+Record+1&per_page=100`)
+		await expect(
+			page
+				.getByRole("link", { name: /Dense Record 1/ })
+				.filter({ visible: true })
+				.first(),
+		).toBeVisible()
+		await settle(page)
+		const changed = await paintedRows(
+			page,
+			"items",
+			() => page.getByPlaceholder(search).fill("Dense Record 2"),
+			{ fresh: true },
+		)
+		expectVisibleRowCascade(asRowSamples(changed), 2)
+		await page.goto(`${route}?query=no-such-result&per_page=100`)
+		await expect(
+			page.getByText(/^No (records|statements) found\.$/).filter({ visible: true }),
+		).toBeVisible()
+		const fromNothing = await paintedRows(page, "items", () =>
+			page.getByPlaceholder(search).fill(""),
+		)
+		expectVisibleRowCascade(asRowSamples(fromNothing), 2)
+	}
+})
+
+test("list paging: a new page fades in without restarting the rise", { tag: "@motion" }, async ({
+	page,
+}) => {
+	await tall(page)
+	for (const route of ["/records", "/statements"]) {
+		await page.goto(`${route}?per_page=5`)
+		await expect(page.getByText(/^Showing 5 of \d+ (records|statements)\.$/)).toBeVisible()
+		await settle(page)
+		const samples = await paintedRows(
+			page,
+			"items",
+			() => page.getByRole("link", { name: "Go to next page" }).click(),
+			{ fresh: true },
+		)
+		expect(samples).toHaveLength(5)
+		for (const sample of samples) {
+			expect(sample.frames[0]?.opacity, "the new page fades in").toBeLessThan(0.95)
+			expect(sample.frames.at(-1)?.opacity).toBeGreaterThan(0.99)
+			expect(restsThroughout(sample), "rows do not rise again").toBe(true)
+		}
+	}
+})
+
+test("list refilter: rows narrowed mid-rise settle back in line", { tag: "@motion" }, async ({
+	page,
+}) => {
+	await tall(page)
+	const url = "/records?query=Dense+Record+1&per_page=100"
+	// Where the rows rest when nothing interrupts them.
+	await page.goto(url)
+	await expect(openRecord(page, "Dense Record 1")).toBeVisible()
+	await settle(page)
+	const resting = await restingBoxes(page)
+	expect(resting.length).toBeGreaterThanOrEqual(2)
+
+	await page.goto("/records?query=no-such-result&per_page=100")
+	await expect(page.getByText("No records found.").filter({ visible: true })).toBeVisible()
+	const search = page.getByPlaceholder(RECORD_SEARCH)
+	// Clear the search, and narrow it again on the first frame something is still rising.
+	await search.fill("")
+	await search.evaluate((input: HTMLInputElement) => {
+		const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set
+		return new Promise<void>(resolve => {
+			// Rising: a Record link's painted position moves between two frames.
+			let last = new Map<string, number>()
+			const rising = () => {
+				const now = new Map<string, number>()
+				let moved = false
+				for (const link of document.links) {
+					const name = link.getAttribute("aria-label") ?? ""
+					if (!name.startsWith("Open ")) continue
+					const y = link.getBoundingClientRect().y
+					const before = last.get(name)
+					if (before !== undefined && Math.abs(before - y) > 0.5) moved = true
+					now.set(name, y)
+				}
+				last = now
+				return moved
+			}
+			const tick = () => {
+				if (!rising()) {
+					requestAnimationFrame(tick)
+					return
+				}
+				set?.call(input, "Dense Record 1")
+				input.dispatchEvent(new Event("input", { bubbles: true }))
+				resolve()
+			}
+			requestAnimationFrame(tick)
+		})
+	})
+	await expect(page).toHaveURL(/query=Dense(\+|%20)Record(\+|%20)1/)
+	await settle(page)
+	expect(await restingBoxes(page), "every row rests where it would uninterrupted").toEqual(
+		resting,
+	)
+})
+
+/** Where each visible Record link sits, and the opacity a person sees, by its title. */
+async function restingBoxes(page: Page) {
+	const links = page.getByRole("link", { name: /^Open / }).filter({ visible: true })
+	return links.evaluateAll(elements =>
+		elements.map(element => {
+			let opacity = 1
+			for (let node: Element | null = element; node; node = node.parentElement)
+				opacity *= Number(getComputedStyle(node).opacity)
+			const rect = element.getBoundingClientRect()
+			return {
+				name: element.getAttribute("aria-label"),
+				x: Math.round(rect.x),
+				y: Math.round(rect.y),
+				opacity: Math.round(opacity * 100) / 100,
+			}
+		}),
+	)
+}

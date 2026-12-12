@@ -1,0 +1,17 @@
+diff --git a/app/allocator/page.tsx b/app/allocator/page.tsx
+index 9936c435..42349674 100644
+--- a/app/allocator/page.tsx
++++ b/app/allocator/page.tsx
+@@ -384,6 +384,12 @@ export default function AllocatorPage() {
+ 						</Button>
+ 					}
+ 				/>
++				{selectedStatements.length === 2 &&
++				selectedStatements.some(statement => statement.is_pending) ? (
++					<Button className="w-full sm:w-auto" variant="outline">
++						<IconifyIcon icon="lucide:replace" /> Replace pending
++					</Button>
++				) : null}
+ 			</SelectionBar>
+ 
+ 			{editingRecord ? (

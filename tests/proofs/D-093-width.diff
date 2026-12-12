@@ -1,0 +1,11 @@
+--- a/app/categories/page.tsx
++++ b/app/categories/page.tsx
+@@ -218,7 +218,7 @@
+ 			className={cn(
+ 				ROW_GRID,
+ 				"relative grid transition-colors duration-150 ease-out hover:bg-muted/40 has-[[data-edit]:active]:bg-muted/60",
+-				child ? "py-1.5" : "py-2.5",
++				child ? "py-1.5 w-1/2" : "py-2.5",
+ 			)}
+ 		>
+ 			<button

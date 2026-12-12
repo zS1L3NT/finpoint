@@ -1,0 +1,13 @@
+diff --git a/src/logic/budgets.ts b/src/logic/budgets.ts
+index 34eec2c8..9656d4e3 100644
+--- a/src/logic/budgets.ts
++++ b/src/logic/budgets.ts
+@@ -15,7 +15,7 @@ export type BudgetFilters = { query?: string | null }
+ /** A Budget's spent: the Dashboard's rule (Treatment-aware, refunds subtract, no clamp at zero). */
+ export function budgetSpent(records: Pick<AppRecord, "amount" | "analytics_treatment">[]) {
+ 	return fromCents(
+-		records.reduce((sum, r) => sum + contribution(r.analytics_treatment, r.amount).spending, 0),
++		records.reduce((sum, r) => sum + Math.max(0, contribution(r.analytics_treatment, r.amount).spending), 0),
+ 	)
+ }
+ 

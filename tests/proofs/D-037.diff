@@ -1,0 +1,14 @@
+diff --git a/src/components/charts/category-history-chart.tsx b/src/components/charts/category-history-chart.tsx
+index b4e44302..66ee205a 100644
+--- a/src/components/charts/category-history-chart.tsx
++++ b/src/components/charts/category-history-chart.tsx
+@@ -204,6 +204,9 @@ export default function CategoryHistoryChart({
+ 									)
+ 								}}
+ 								onSelect={index => setPicked(chartData[index]?.month ?? null)}
++								onActive={index => {
++									if (index !== null) setPicked(chartData[index]?.month ?? null)
++								}}
+ 								introKey={months.find(month => month.current)?.month}
+ 							/>
+ 						</>

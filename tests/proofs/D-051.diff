@@ -1,0 +1,13 @@
+diff --git a/src/components/dialogs/record-editor.tsx b/src/components/dialogs/record-editor.tsx
+index 92c4a425..2d89e27f 100644
+--- a/src/components/dialogs/record-editor.tsx
++++ b/src/components/dialogs/record-editor.tsx
+@@ -845,7 +845,7 @@ function RecordPreview({
+ 
+ 	return (
+ 		<>
+-			<RecordDialogHeader record={record} label="Record" />
++			<RecordDialogHeader record={record} label="Record">{record.category.name} · {record.datetime}</RecordDialogHeader>
+ 
+ 			<DialogBody>
+ 				{/* One column, top to bottom: the facts, then Analytics, then the Allocations. */}

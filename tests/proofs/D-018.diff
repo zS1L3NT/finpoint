@@ -1,0 +1,13 @@
+diff --git a/src/components/ui/dialog.tsx b/src/components/ui/dialog.tsx
+index f3f6ab66..3724b9d0 100644
+--- a/src/components/ui/dialog.tsx
++++ b/src/components/ui/dialog.tsx
+@@ -65,7 +65,7 @@ function DialogContent({
+   return (
+     <DialogPortal container={container}>
+       {/* Every level brings its own backdrop, so each dialog behind the top one dims a step further, and a click on it closes only the top one. */}
+-      <DialogOverlay forceRender />
++      <DialogOverlay />
+       {/* Nested dialogs stack like cards: each level behind the top one sinks back and lifts a step; three back fades out. A nested one rises in from lower and drops back out. */}
+       <DialogPrimitive.Popup
+         data-slot="dialog-content"

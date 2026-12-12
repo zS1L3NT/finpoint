@@ -1,0 +1,13 @@
+diff --git a/src/components/table/record-columns.tsx b/src/components/table/record-columns.tsx
+index a9698c5e..4ac6fe50 100644
+--- a/src/components/table/record-columns.tsx
++++ b/src/components/table/record-columns.tsx
+@@ -93,7 +93,7 @@ export function RecordDetails({
+ 	return (
+ 		<p className={cn("flex min-w-0 items-center gap-1 text-muted-foreground", className)}>
+ 			{status}
+-			<RecordMonthlyBudget record={record} inline />
++			<span className="shrink-0">{record.category.name}</span>
+ 			{details ? (
+ 				<span className="min-w-0 truncate" title={fullPlace}>
+ 					· {details}

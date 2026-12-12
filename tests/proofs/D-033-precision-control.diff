@@ -1,0 +1,11 @@
+--- a/src/logic/dashboard.ts
++++ b/src/logic/dashboard.ts
+@@ -875,7 +875,7 @@
+ 		: 0
+ 	return {
+ 		available: true,
+-		daily_spending: Math.round(dailySpending * 100) / 100,
++		daily_spending: dailySpending,
+ 		projected_spending:
+ 			Math.round(
+ 				(summary.spending + futureSummary.spending + dailySpending * remainingDays) * 100,
