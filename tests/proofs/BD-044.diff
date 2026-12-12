@@ -1,0 +1,15 @@
+diff --git a/src/data/seed.ts b/src/data/seed.ts
+index 59ccc222..2f77bf34 100644
+--- a/src/data/seed.ts
++++ b/src/data/seed.ts
+@@ -14,9 +14,7 @@ import { slugify } from "@/logic/shared"
+ export const SEED_HASH_KEY = "seed_hash"
+ 
+ export async function seedIfEmpty(): Promise<void> {
+-	const fresh =
+-		!(await db.meta.get("seeded_v2")) &&
+-		Object.values(await tableCounts()).every(count => count === 0)
++	const fresh = !(await db.meta.get("seeded_v2"))
+ 
+ 	// The marker makes repair one-time, so users can later remove all starter
+ 	// categories or monthlyBudgets without having them recreated on every visit.

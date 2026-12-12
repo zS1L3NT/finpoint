@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test"
-import { IDS, type Row } from "../fixtures"
+import { fixture, IDS, type Row } from "../fixtures"
 import { expect, seed, test } from "../support/browser"
 import { expectModalMotion } from "../support/modal-motion"
 import { expectModalExit, sampleVisibleRowAnimations } from "../support/motion"
@@ -25,6 +25,7 @@ import {
 	select,
 	storedRows,
 } from "../support/record-editing"
+import { driveBackup, driveWithBackup, startOver, V10_SCHEMA } from "../support/startup"
 
 const longText = "Editor café 日本語 — ".repeat(12)
 
@@ -1003,6 +1004,192 @@ test("Statement search sheet: keeps the earlier rows while a changed search reso
 	await releaseReads(page)
 	await expect(sheng).toBeVisible()
 	await expect(starbucks).toHaveCount(0)
+})
+
+// ---------------------------------------------------------------------------------------------
+// Suggestions and People
+
+/** The text of every option in the open list, as painted, in order. */
+const optionTexts = async (page: Page) =>
+	(await page.getByRole("option").allInnerTexts()).map(text => text.trim())
+
+/**
+ * Types `text` into an empty suggestion field and expects exactly `matches` (any order), then
+ * clears it and expects no list at all, and finally asks the empty field for its list with
+ * ArrowDown and still expects none.
+ */
+async function expectOnlyMatches(page: Page, field: Locator, text: string, matches: string[]) {
+	await field.fill(text)
+	await expect(page.getByRole("option")).toHaveCount(matches.length)
+	expect((await optionTexts(page)).sort()).toEqual([...matches].sort())
+	// Clearing what was typed must take the list away, not widen it to everything.
+	await field.fill("")
+	await expect(page.getByRole("option")).toHaveCount(0)
+	await field.press("ArrowDown")
+	await expect(page.getByRole("option")).toHaveCount(0)
+}
+
+test("Record creator: Title, People and Location suggestions list only what the typed text matches, and nothing while the field is empty (D-077)", async ({
+	page,
+}) => {
+	// The populated workspace's Records include the titles FairPrice Run and Kopi Run, the
+	// People Jia Le and Rong Xin, and the Places Bedok, Maxwell Food Centre, Tampines Mall and
+	// Orchard.
+	const dialog = await openRecordCreator(page)
+	await expectOnlyMatches(page, dialog.getByLabel("Title", { exact: true }), "Run", [
+		"FairPrice Run",
+		"Kopi Run",
+		"Use “Run”",
+	])
+	await expectOnlyMatches(page, dialog.getByLabel("People", { exact: true }), "Ji", [
+		"Jia Le",
+		"Add “Ji”",
+	])
+	await expectOnlyMatches(page, dialog.getByLabel("Location", { exact: true }), "Tam", [
+		"Tampines Mall",
+		"Use “Tam”",
+	])
+})
+
+/** A Record of the populated workspace's shape naming `people`. */
+const withPeople = (id: string, day: string, people: string[]) => ({
+	id,
+	title: `Supper ${id}`,
+	people,
+	location_id: null,
+	to_location_id: null,
+	description: null,
+	datetime: `2026-10-${day} 21:00`,
+	amount: -12,
+	category_id: IDS.categories.dining,
+	treatment_choice: { kind: "category" },
+	monthly_budget_choice: { kind: "category" },
+	revision: 1,
+})
+
+/** The People field's row of chips: one remove button per chip, beside the name it shows. */
+const peopleChips = (dialog: Locator) =>
+	dialog
+		.getByRole("toolbar")
+		.filter({ has: dialog.page().getByRole("combobox", { name: "People", exact: true }) })
+
+/** Expects the People field to show exactly `people` as chips, in any order. */
+async function expectChips(dialog: Locator, people: string[]) {
+	const row = peopleChips(dialog)
+	await expect(row.getByRole("button")).toHaveCount(people.length)
+	for (const person of people) await expect(row.getByText(person, { exact: true })).toBeVisible()
+}
+
+test("Record editor: a Record names several People as chips, suggested from past People by how often they appear, and an old People text becomes its first person unchanged (D-079)", async ({
+	page,
+}) => {
+	// An older version stored People as one text. After the update the Record still names it,
+	// whole, as its one person.
+	await startOver(page, "/records?record=old-dinner", {
+		version: 10,
+		schema: V10_SCHEMA,
+		stores: {
+			accounts: [{ id: "acc", name: "DBS", balance: 0, bank: "DBS" }],
+			categories: [
+				{
+					id: "food",
+					name: "Food",
+					icon: "circle",
+					color: "#123456",
+					parent_category_id: null,
+					analytics_treatment: "spending",
+					default_monthly_budget_id: null,
+				},
+			],
+			records: [
+				{
+					id: "old-dinner",
+					title: "Old dinner",
+					amount: -5,
+					datetime: "2026-10-03 12:00",
+					category_id: "food",
+					people: "Sam & Alex",
+					location: null,
+					description: null,
+					treatment_choice: { kind: "category" },
+					monthly_budget_choice: { kind: "category" },
+					revision: 1,
+				},
+			],
+			meta: [{ key: "seeded_v2", value: "1" }],
+		},
+	})
+	await recordPreview(page).getByRole("button", { name: "Edit", exact: true }).click()
+	const upgraded = page.getByRole("dialog", { name: "Edit Record", exact: true })
+	await expectChips(upgraded, ["Sam & Alex"])
+
+	// Ivan is on four Records, Hana on three and Dan on two. They were first recorded in the
+	// order Hana, Dan, Ivan, and the alphabet puts them Dan, Hana, Ivan, so only counting
+	// gives Ivan, Hana, Dan.
+	await seed(
+		page,
+		populatedWith({
+			records: [
+				withPeople("d079-a", "01", ["Hana", "Dan"]),
+				withPeople("d079-b", "02", ["Ivan"]),
+				withPeople("d079-c", "03", ["Ivan", "Hana"]),
+				withPeople("d079-d", "04", ["Ivan"]),
+				withPeople("d079-e", "05", ["Ivan", "Hana", "Dan"]),
+			],
+		}),
+	)
+	const creator = await openRecordCreator(page)
+	await creator.getByLabel("People", { exact: true }).fill("an")
+	await expect(page.getByRole("option")).toHaveCount(4)
+	expect(await optionTexts(page)).toEqual(["Ivan", "Hana", "Dan", "Add “an”"])
+
+	const editor = await openRecordEditor(page, "d079-e")
+	await expectChips(editor, ["Ivan", "Hana", "Dan"])
+})
+
+// ---------------------------------------------------------------------------------------------
+// Startup seeding beside existing rows (BD-044)
+
+/** A Drive copy another device saved, holding one Account this browser has never had. */
+const elsewhere = driveBackup({
+	accounts: [{ id: "drive-acc", name: "DRIVE COPY", balance: 0, bank: "UOB" }],
+})
+
+test("Drive sync: starter rows seeded beside an existing workspace still count as changes, so a Drive copy waits for a decision instead of replacing them", async ({
+	page,
+}) => {
+	// A workspace that holds an Account but was never seeded, as one restored before seeding
+	// ran. Starting the app seeds the starter Categories beside it.
+	await seed(
+		page,
+		fixture("empty", {
+			accounts: [{ id: "frank", name: "FRANK", balance: 0, bank: "OCBC" }],
+			meta: [],
+		}),
+	)
+	const drive = await driveWithBackup(page, elsewhere, "2026-10-14T09:00:00.000Z")
+	await page.goto("/sync")
+	await expect(page.getByText("Needs your decision").first()).toBeVisible({ timeout: 20_000 })
+
+	await page.goto("/accounts")
+	await expect(page.getByRole("main").getByText("FRANK", { exact: true })).toBeVisible()
+	await expect(page.getByRole("main").getByText("DRIVE COPY", { exact: true })).toHaveCount(0)
+	await page.goto("/categories")
+	await expect(page.getByRole("main").getByText("Groceries", { exact: true })).toBeVisible()
+	expect(drive.refused).toEqual([])
+})
+
+test("Drive sync: a fresh workspace's untouched starter rows give way to the Drive copy", async ({
+	page,
+}) => {
+	const drive = await driveWithBackup(page, elsewhere, "2026-10-14T09:00:00.000Z")
+	await startOver(page, "/accounts")
+	await expect(page.getByRole("main").getByText("DRIVE COPY", { exact: true })).toBeVisible({
+		timeout: 20_000,
+	})
+	await page.goto("/sync")
+	await expect(page.getByText("Needs your decision")).toHaveCount(0)
+	expect(drive.refused).toEqual([])
 })
 
 // ---------------------------------------------------------------------------------------------

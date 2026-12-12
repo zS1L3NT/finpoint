@@ -1,13 +1,13 @@
-diff --git a/src/lib/locations.ts b/src/lib/locations.ts
-index 8d565dba..d148cc5b 100644
---- a/src/lib/locations.ts
-+++ b/src/lib/locations.ts
-@@ -471,7 +471,7 @@ export function locationInputSuggestions(input: string, known: string[]): string
- 	if (lastComma === -1) {
- 		const query = trimmed.toLowerCase()
- 		const starts = known.filter(place => place.toLowerCase().startsWith(query))
--		const words = known.filter(place => matchesWordStart(place, query))
-+		const words = known.filter(place => place.toLowerCase().includes(query[0] ?? ""))
- 		for (const place of [...starts, ...words]) add(place)
- 		return result
- 	}
+diff --git a/src/components/form/people-field.tsx b/src/components/form/people-field.tsx
+index e00e8d71..9d0abda2 100644
+--- a/src/components/form/people-field.tsx
++++ b/src/components/form/people-field.tsx
+@@ -49,7 +49,7 @@ export default function PeopleField({
+ 	// pick, so the next name typed would still list the last one's matches.
+ 	const { contains } = ComboboxPrimitive.useFilter()
+ 	// Only names the text matches: an empty field lists no one.
+-	const filteredItems = typed ? items.filter(item => contains(item, typed)) : []
++	const filteredItems = items
+ 
+ 	return (
+ 		<FormField

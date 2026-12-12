@@ -1,13 +1,13 @@
-diff --git a/src/data/record-places.ts b/src/data/record-places.ts
-index 4322b0bf..b0d251f6 100644
---- a/src/data/record-places.ts
-+++ b/src/data/record-places.ts
-@@ -16,7 +16,7 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
- export function migrateRecordPlaces(row: Record<string, unknown>) {
- 	return {
- 		...row,
--		people: Array.isArray(row.people) ? row.people : row.people ? [String(row.people)] : [],
-+		people: Array.isArray(row.people) ? row.people : row.people ? String(row.people).split(" & ") : [],
- 		to_location: row.to_location ?? null,
- 	}
- }
+diff --git a/src/components/form/people-field.tsx b/src/components/form/people-field.tsx
+index e00e8d71..695a5de3 100644
+--- a/src/components/form/people-field.tsx
++++ b/src/components/form/people-field.tsx
+@@ -75,7 +75,7 @@ export default function PeopleField({
+ 				<ComboboxChips ref={anchor} className={hinted ? AUTOPOPULATED_BORDER : undefined}>
+ 					<ComboboxValue>
+ 						{(people: string[]) =>
+-							people.map(person => <ComboboxChip key={person}>{person}</ComboboxChip>)
++							people.slice(0, 1).map(person => <ComboboxChip key={person}>{person}</ComboboxChip>)
+ 						}
+ 					</ComboboxValue>
+ 					<ComboboxChipsInput
