@@ -360,11 +360,31 @@ export async function paintedTexts(
 				}
 				return found
 			}
+			// The scheduled starts of opacity animations on the text and on wrappers that hold no
+			// other tracked text: a fade shared with the others (the page's) is not its entrance.
+			const starts = (element: Element, items: Element[]) => {
+				const found: number[] = []
+				for (
+					let node: Element | null = element;
+					node && items.every(item => item === element || !node?.contains(item));
+					node = node.parentElement
+				)
+					for (const animation of node.getAnimations()) {
+						const effect = animation.effect
+						if (!(effect instanceof KeyframeEffect)) continue
+						if (!effect.getKeyframes().some(frame => "opacity" in frame)) continue
+						if (typeof animation.startTime !== "number") continue
+						found.push(animation.startTime + Number(effect.getComputedTiming().delay))
+					}
+				return found
+			}
 			let stop = false
 			const tick = (time: number) => {
 				if (stop) return
-				for (const track of tracks) {
-					const found = find(track.text)
+				const current = tracks.map(track => find(track.text))
+				const items = current.flatMap(found => found.slice(0, 1))
+				for (const [index, track] of tracks.entries()) {
+					const found = current[index] ?? []
 					track.copies.push({
 						time,
 						opacities: found.map(element => paint(element).opacity),
@@ -386,6 +406,7 @@ export async function paintedTexts(
 						scaleX: Math.hypot(matrix.a, matrix.b),
 						scaleY: Math.hypot(matrix.c, matrix.d),
 						angle: (Math.atan2(matrix.b, matrix.a) * 180) / Math.PI,
+						starts: starts(element, items),
 					})
 				}
 				requestAnimationFrame(tick)
