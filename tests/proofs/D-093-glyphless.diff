@@ -1,0 +1,12 @@
+diff --git a/app/categories/page.tsx b/app/categories/page.tsx
+index 25ea09c8..16ae19cc 100644
+--- a/app/categories/page.tsx
++++ b/app/categories/page.tsx
+@@ -182,7 +182,6 @@ function CategoryGroup({
+ 						className="text-muted-foreground hover:text-foreground"
+ 						onClick={onAddSubcategory}
+ 					>
+-						<IconifyIcon icon="lucide:plus" />
+ 					</Button>
+ 				}
+ 			/>

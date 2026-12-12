@@ -117,7 +117,7 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 
 ## Workflows, Duplicates and Pending Statements
 
-- **D-080** Workflows rows always show a checkbox with a 44px target; there is no Select mode; clicking a row opens the Statement preview. *holds; browser test.*
+- **D-080** Workflows rows always show a checkbox with a 44px target; there is no Select mode; clicking a row opens the Statement preview. *broken, to restore; browser test.*
 - **D-081** The Workflows selection card has no Replace pending button, on phones or desktop. *holds; browser test.*
 - **D-082** Fix Duplicates and Replace Pending rank candidates with the Statement similarity model, extending its earlier checks. *holds; domain test.*
 - **D-083** An unconfirmed (Pending) Statement can be deleted, and its Allocations go with it. *holds; domain test.*

@@ -1,0 +1,14 @@
+diff --git a/app/sync/page.tsx b/app/sync/page.tsx
+index b2a3badc..94a39a12 100644
+--- a/app/sync/page.tsx
++++ b/app/sync/page.tsx
+@@ -641,8 +641,7 @@ export default function DataSettingsPage() {
+ 								) : (
+ 									<>
+ 										{/* Pausing means nothing while sign-in has expired: sync has stopped already. */}
+-										{driveConnected &&
+-										(sync.paused || sync.kind !== "needs-auth") ? (
++										{driveConnected ? (
+ 											<Button
+ 												type="button"
+ 												variant={sync.paused ? "default" : "outline"}
