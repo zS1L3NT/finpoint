@@ -1,0 +1,165 @@
+// The importer: bank choice, file choice, rejected files, duplicates, and Revolut pending rows.
+import type { Page } from "@playwright/test"
+import { expect, test } from "../support/browser"
+import { pickOption, storedRows } from "../support/record-editing"
+
+type Upload = { name: string; mimeType: string; buffer: Buffer }
+
+/** A DBS export for Everyday Savings with one settled row of -9.99 on 14 October 2026. */
+const dbs = (description = "WORKFLOW E2E IMPORT"): Upload => ({
+	name: `${description}.csv`,
+	mimeType: "text/csv",
+	buffer: Buffer.from(
+		[
+			"Account Details For:,Everyday Savings t1-acc-dbs",
+			...Array.from({ length: 7 }, (_, index) => `metadata ${index}`),
+			"Transaction Date,Status,Supplementary Code,Client Reference,Additional Reference,Debit Amount,Credit Amount",
+			`14 Oct 2026,Settled,${description},,,-9.99,`,
+		].join("\n"),
+	),
+})
+
+const bank = (page: Page, name: "DBS" | "Revolut") =>
+	page.getByRole("radiogroup", { name: "Bank" }).getByRole("radio", { name: new RegExp(name) })
+
+async function choose(page: Page, files: Upload[]) {
+	const [chooser] = await Promise.all([
+		page.waitForEvent("filechooser"),
+		page.getByRole("button", { name: /Drop.*here/ }).click(),
+	])
+	await chooser.setFiles(files)
+}
+
+const statementCount = async (page: Page) => (await storedRows(page, "statements")).length
+
+test("Importer: a file without account details and a file that is not a workbook are refused and change nothing", async ({
+	page,
+}) => {
+	await page.goto("/importer")
+	const before = await statementCount(page)
+	await bank(page, "DBS").click()
+	await choose(page, [
+		{ name: "broken.csv", mimeType: "text/csv", buffer: Buffer.from("nope,not,bank\n1,2\n") },
+	])
+	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
+	await expect(
+		page.getByText("Account details are missing from this export.", { exact: true }),
+	).toBeVisible()
+	expect(await statementCount(page)).toBe(before)
+
+	await choose(page, [
+		{
+			name: "garbage.xlsx",
+			mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+			buffer: Buffer.from("definitely not a workbook"),
+		},
+	])
+	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
+	await expect(
+		page.getByRole("alert").filter({ hasText: /garbage\.xlsx|could not|missing/i }),
+	).not.toHaveCount(0)
+	expect(await statementCount(page)).toBe(before)
+})
+
+test("Importer: a valid DBS export imports its one row, and importing it again adds nothing", async ({
+	page,
+}) => {
+	await page.goto("/importer")
+	const before = await statementCount(page)
+	await bank(page, "DBS").click()
+	await choose(page, [dbs()])
+	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
+	await expect(page.getByText("1 new statement imported")).toBeVisible()
+	expect(await statementCount(page)).toBe(before + 1)
+
+	// A successful import resets the form, bank included.
+	await bank(page, "DBS").click()
+	await choose(page, [dbs()])
+	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
+	await expect(page.getByText("0 new statements imported")).toBeVisible()
+	expect(await statementCount(page)).toBe(before + 1)
+
+	await page.goto("/statements?query=WORKFLOW+E2E+IMPORT")
+	await expect(
+		page
+			.getByRole("main")
+			.getByRole("link", { name: "WORKFLOW E2E IMPORT", exact: true })
+			.filter({ visible: true }),
+	).toHaveCount(1)
+})
+
+test("Importer: the bank and an invalid file can be chosen and imported from the keyboard", async ({
+	page,
+}) => {
+	await page.goto("/importer")
+	await bank(page, "DBS").focus()
+	await page.keyboard.press("Space")
+	await expect(bank(page, "DBS")).toBeChecked()
+	await page.getByRole("button", { name: /Drop.*here/ }).focus()
+	const [chooser] = await Promise.all([
+		page.waitForEvent("filechooser"),
+		page.keyboard.press("Enter"),
+	])
+	await chooser.setFiles([
+		{ name: "broken.csv", mimeType: "text/csv", buffer: Buffer.from("nope,not,bank\n1,2\n") },
+	])
+	await page.getByRole("button", { name: "Import 1 file", exact: true }).focus()
+	await page.keyboard.press("Enter")
+	await expect(
+		page.getByText("Account details are missing from this export.", { exact: true }),
+	).toBeVisible()
+})
+
+test("Importer: switching to a one-file bank keeps only the first file, and the dropped file is not imported", async ({
+	page,
+}) => {
+	await page.goto("/importer")
+	const before = await statementCount(page)
+	await bank(page, "DBS").click()
+	await choose(page, [dbs("TRIM FIRST"), dbs("TRIM SECOND")])
+	await expect(page.getByRole("button", { name: "Import 2 files", exact: true })).toBeVisible()
+
+	// Revolut takes one file.
+	await bank(page, "Revolut").click()
+	await expect(page.getByRole("button", { name: "Import 1 file", exact: true })).toBeVisible()
+	await expect(page.getByText("TRIM FIRST.csv", { exact: true })).toBeVisible()
+	await expect(page.getByText("TRIM SECOND.csv", { exact: true })).toHaveCount(0)
+
+	// Back on DBS the dropped file stays dropped.
+	await bank(page, "DBS").click()
+	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
+	await expect(page.getByText("1 new statement imported")).toBeVisible()
+	expect(await statementCount(page)).toBe(before + 1)
+	const descriptions = (await storedRows(page, "statements")).map(row => row.description)
+	expect(descriptions).toContain("TRIM FIRST")
+	expect(descriptions).not.toContain("TRIM SECOND")
+})
+
+test("Importer: a PENDING Revolut row imports as a Pending Statement that the Replace pending queue lists", async ({
+	page,
+}) => {
+	await page.goto("/importer")
+	const before = await statementCount(page)
+	await bank(page, "Revolut").click()
+	await page.getByLabel("Account", { exact: true }).click()
+	await pickOption(page.getByRole("option", { name: "Vault", exact: true }))
+	await choose(page, [
+		{
+			name: "revolut-pending.csv",
+			mimeType: "text/csv",
+			buffer: Buffer.from(
+				"State,Started Date,Description,Amount,Fee\nPENDING,2026-10-14 12:00:00,Workflow pending import,-9.99,0",
+			),
+		},
+	])
+	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
+	await expect(page.getByText("1 new statement imported")).toBeVisible()
+	expect(await statementCount(page)).toBe(before + 1)
+
+	await page.goto("/allocator/pending")
+	const queue = page.getByRole("region", { name: "Pending statements", exact: true })
+	await queue
+		.getByRole("textbox", { name: "Search descriptions...", exact: true })
+		.fill("Workflow pending import")
+	await expect(queue.getByRole("button", { name: /Workflow pending import/ })).toBeVisible()
+})

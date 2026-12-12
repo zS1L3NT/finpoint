@@ -1,0 +1,12 @@
+diff --git a/app/sync/page.tsx b/app/sync/page.tsx
+index b2a3badc..23611481 100644
+--- a/app/sync/page.tsx
++++ b/app/sync/page.tsx
+@@ -806,6 +806,7 @@ export default function DataSettingsPage() {
+ 											{[
+ 												["Last synced", sync.lastSyncAt],
+ 												["Last Drive change", sync.remoteModifiedTime],
++												["Last checked", sync.lastSyncAt],
+ 											].map(([label, at]) => (
+ 												<div key={label} className="grid gap-0.5 px-2 py-2">
+ 													<dt className="text-[0.6875rem] text-muted-foreground">

@@ -1,0 +1,50 @@
+diff --git a/app/settings/page.tsx b/app/settings/page.tsx
+index 25fb3f29..6352c3b8 100644
+--- a/app/settings/page.tsx
++++ b/app/settings/page.tsx
+@@ -486,22 +486,6 @@ function DefaultLocationCard() {
+ 			<CardContent>
+ 				{settings === undefined ? null : (
+ 					<div className="grid max-w-md gap-5">
+-						<TextField
+-							id="default_location_country"
+-							label="Default country"
+-							description="Leave empty to show every country."
+-							value={country}
+-							placeholder="No default country"
+-							suggestions={COUNTRY_NAMES()}
+-							errors={getApiFieldErrors("default_location_country")}
+-							onChange={value => {
+-								setEdits(prev => ({
+-									...prev,
+-									country: value === savedCountry ? undefined : value,
+-								}))
+-								clearApiError("default_location_country")
+-							}}
+-						/>
+ 						<TextField
+ 							id="default_location_city"
+ 							label="Default city"
+@@ -519,6 +503,22 @@ function DefaultLocationCard() {
+ 								clearApiError("default_location_city")
+ 							}}
+ 						/>
++						<TextField
++							id="default_location_country"
++							label="Default country"
++							description="Leave empty to show every country."
++							value={country}
++							placeholder="No default country"
++							suggestions={COUNTRY_NAMES()}
++							errors={getApiFieldErrors("default_location_country")}
++							onChange={value => {
++								setEdits(prev => ({
++									...prev,
++									country: value === savedCountry ? undefined : value,
++								}))
++								clearApiError("default_location_country")
++							}}
++						/>
+ 					</div>
+ 				)}
+ 			</CardContent>

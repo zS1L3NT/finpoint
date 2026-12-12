@@ -1,0 +1,11 @@
+--- a/src/data/google-drive.ts
++++ b/src/data/google-drive.ts
+@@ -394,7 +394,7 @@
+ 		const response = await driveFetch(
+ 			`/upload/drive/v3/files/${existingId}?uploadType=media`,
+ 			token,
+-			{ method: "PATCH", headers: { "Content-Type": "application/json" }, body: text },
++			{ method: "PATCH", headers: { "Content-Type": "application/json" }, body: "{}" },
+ 		)
+ 		return (await response.json()) as DriveFileMeta
+ 	}

@@ -1,0 +1,14 @@
+diff --git a/app/allocator/pending/page.tsx b/app/allocator/pending/page.tsx
+index 58d4c122..fd94ac26 100644
+--- a/app/allocator/pending/page.tsx
++++ b/app/allocator/pending/page.tsx
+@@ -158,8 +158,7 @@ export default function AllocatorPendingPage() {
+ 				: Promise.resolve({ data: null, error: null }),
+ 		[selectedPendingStatement?.id, candidateQuery, candidateScope, candidatePage],
+ 	)
+-	const candidates =
+-		candidateResult?.pendingId === selectedPendingStatement?.id ? candidateResult : undefined
++	const candidates = candidateResult
+ 
+ 	const selectPending = (statement: PendingReplacementStatement | null) => {
+ 		setReviewStatement(null)
