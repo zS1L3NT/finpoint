@@ -15,7 +15,8 @@
 		"check:tests": "bun scripts/check-tests.ts",
 		"guards": "bun scripts/check-tests.ts guards",
 		"prove-red": "bun scripts/prove-red.ts",
-		"mutation": "bun scripts/mutation.ts"
+		"mutation": "bun scripts/mutation.ts",
+		"equivalence": "bun tests/equivalence/run.ts"
 	},
 	"dependencies": {
 		"@base-ui/react": "^1.4.0",
