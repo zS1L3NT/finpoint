@@ -679,6 +679,9 @@ export async function expectModalExit(page: Page, selector: string, close: () =>
 		sample()
 		return {
 			frames,
+			// Sheets and the mobile sidebar slide out without fading; dialogs fade. Read from the
+			// observed element, so a role selector judges the same motion as a data-slot one.
+			slides: ["sheet-content", "sidebar"].includes(element.getAttribute("data-slot") ?? ""),
 			removed: () => !element.isConnected && !overlay.isConnected,
 			stop: () => {
 				stopped = true
@@ -737,10 +740,9 @@ export async function expectModalExit(page: Page, selector: string, close: () =>
 				frame => frame.popup !== null && frame.popup > 0 && frame.popup < 1,
 			)
 			const moving = new Set(frames.map(frame => frame.pose).filter(pose => pose !== null))
+			const slides = await recorder.evaluate(state => state.slides)
 			expect(
-				fading.length > 1 ||
-					((selector.includes("sheet") || selector.includes("sidebar")) &&
-						moving.size > 2),
+				fading.length > 1 || (slides && moving.size > 2),
 				"Popup must animate before removal",
 			).toBe(true)
 			expect(

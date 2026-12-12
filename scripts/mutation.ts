@@ -1,0 +1,119 @@
+// Mutation score of logic modules against the domain tests that cover them: StrykerJS changes
+// one piece of src/logic/<module>.ts at a time (a flipped condition, an emptied string, a
+// removed call) and runs that module's test files; a mutant the tests still pass "survived".
+//
+//   bun run mutation -- <module> [module ...] [--concurrency <n>]
+//
+// TARGETS names the test files for every module in src/logic, including the ones no test file
+// is named after (pagination, analytics, ...): a module is measured against the files whose
+// behaviours exercise it (research/writer-slices.tsv). Prints each module's score and its
+// survivors, writes test-results/mutation/<module>.json, and exits 1 when a module scores
+// below BAR or a mapped test file does not exist yet. Opt-in, not in CI: a run costs one
+// test-file run per mutant (about 50 s for a 250-line module on the Mac).
+// Self-test: tests/tools/mutation.test.ts.
+import { spawnSync } from "bun"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+
+export const BAR = 75
+
+/** src/logic/<module>.ts → the tests/logic/<file>.test.ts files that cover it. */
+export const TARGETS: Record<string, string[]> = {
+	accounts: ["accounts"],
+	analytics: ["dashboard", "records", "budgets"],
+	"auto-sync": ["auto-sync"],
+	budgets: ["budgets"],
+	categories: ["categories"],
+	dashboard: ["dashboard"],
+	"drive-sync": ["drive-sync"],
+	duplicates: ["duplicates"],
+	"filter-params": ["filter-params"],
+	importer: ["importer"],
+	locations: ["locations"],
+	monthly: ["dashboard", "filter-params"],
+	"monthly-budgets": ["monthly-budgets"],
+	"monthly-shared": ["records", "dashboard"],
+	pagination: ["filter-params", "statements", "settings"],
+	pending: ["pending"],
+	"record-choices": ["records", "categories"],
+	"record-defaults": ["record-defaults"],
+	records: ["records"],
+	replacements: ["statements", "duplicates"],
+	settings: ["settings"],
+	shared: ["records", "budgets", "categories"],
+	similarity: ["suggestions", "duplicates"],
+	"statement-enrichment": ["statements", "pending"],
+	"statement-rules": ["statement-rules"],
+	statements: ["statements"],
+	suggestions: ["suggestions"],
+	validate: ["records", "categories", "budgets", "settings"],
+	workspace: ["backup", "drive-sync"],
+}
+
+if (import.meta.main) {
+	try {
+		main()
+	} catch (error) {
+		console.error(`mutation: ${(error as Error).message}`)
+		process.exit(1)
+	}
+}
+
+function main() {
+	const ROOT = join(import.meta.dir, "..")
+	const args = process.argv.slice(2).filter(arg => arg !== "--")
+	const at = args.indexOf("--concurrency")
+	const concurrency = at === -1 ? 4 : Number(args[at + 1])
+	const modules = args.filter((arg, i) => !arg.startsWith("--") && (at === -1 || i !== at + 1))
+	if (!modules.length) {
+		console.error("Usage: bun run mutation -- <module> [module ...] [--concurrency <n>]")
+		process.exit(2)
+	}
+
+	const out = join(ROOT, "test-results/mutation")
+	mkdirSync(out, { recursive: true })
+	const below: string[] = []
+	for (const name of modules) {
+		const source = `src/logic/${name}.ts`
+		const targets = TARGETS[name]
+		if (!targets) throw new Error(`${name} is not in TARGETS in scripts/mutation.ts; add its test files there.`)
+		const tests = targets.map(file => `tests/logic/${file}.test.ts`)
+		const missing = [source, ...tests].filter(file => !existsSync(join(ROOT, file)))
+		if (missing.length) throw new Error(`${missing.join(", ")} not written yet; a score needs every mapped test file.`)
+		const config = join(out, `${name}.config.json`)
+		const report = join(out, `${name}.json`)
+		writeFileSync(
+			config,
+			JSON.stringify({
+				testRunner: "command",
+				commandRunner: { command: `bun test ${tests.join(" ")}` },
+				mutate: [source],
+				coverageAnalysis: "off",
+				concurrency,
+				reporters: ["clear-text", "json"],
+				clearTextReporter: { allowColor: false, logTests: false },
+				jsonReporter: { fileName: report },
+				// The sandbox copy skips build output and the browser suites.
+				ignorePatterns: [".next", "test-results", "playwright-report", "graphify-out", "tests/harness/dist", "tests/core", "tests/animations", "tests/features"],
+				tempDirName: ".stryker-tmp",
+				cleanTempDir: "always",
+			}),
+		)
+		console.log(`\n▶ ${source} against ${tests.join(", ")}`)
+		const run = spawnSync(["bunx", "stryker", "run", config], { cwd: ROOT, stdout: "inherit", stderr: "inherit" })
+		if (run.exitCode !== 0 || !existsSync(report)) throw new Error(`Stryker failed on ${source}.`)
+		const { files } = JSON.parse(readFileSync(report, "utf8")) as {
+			files: Record<string, { mutants: { status: string }[] }>
+		}
+		const mutants = Object.values(files).flatMap(file => file.mutants)
+		const detected = mutants.filter(m => m.status === "Killed" || m.status === "Timeout").length
+		const valid = mutants.filter(m => !["CompileError", "RuntimeError", "Ignored"].includes(m.status)).length
+		const score = valid ? (100 * detected) / valid : 0
+		console.log(`${name}: ${score.toFixed(1)}% (${detected} of ${valid} mutants detected; bar ${BAR}%)`)
+		if (score < BAR) below.push(name)
+	}
+	if (below.length) {
+		console.log(`\nBelow ${BAR}%: ${below.join(", ")}. Kill the survivors above with tests, or list each one you leave with its reason.`)
+		process.exit(1)
+	}
+}

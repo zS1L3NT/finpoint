@@ -11,17 +11,26 @@ const desktopOnly = ["**/helpers.e2e.ts", "**/ledger.e2e.ts"]
 // Project testIgnore replaces the top-level value instead of merging, so the
 // animations exclusion must be repeated in every project's own ignores.
 const animationIgnores = animations ? [] : ["**/animations/**"]
+// The new suite (tests/features) runs on desktop and mobile only: a test that needs light,
+// reduced motion or a tall viewport sets it itself. Tests tagged @motion sample frames, which
+// fail under parallel load, so plain runs skip them and PLAYWRIGHT_ANIMATIONS=1 runs only them,
+// one at a time, in the desktop-motion and mobile-motion projects. The three piggyback projects
+// serve the old suite until T21.
+const features = ["**/features/**"]
+const motion = /@motion\b/
+const featureIgnores = animations ? features : []
+const mobileUse = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
 // PLAYWRIGHT_WORKERS is text: a count ("8") becomes a number, a percentage ("50%") stays text.
 const parseWorkers = (value = "1") => (value.endsWith("%") ? value : Number(value) || 1)
 const piggyback = (tag: RegExp, invert: RegExp[] = [/@mobile-only/, /@tall-only/]) => ({
-	testIgnore: [...animationIgnores, ...desktopOnly],
+	testIgnore: [...animationIgnores, ...desktopOnly, ...features],
 	grepInvert: invert,
 	...(full ? {} : { grep: tag }),
 })
 
 export default defineConfig({
 	testDir: "./tests",
-	testMatch: "{core,animations}/**/*.e2e.ts",
+	testMatch: "{core,animations,features}/**/*.e2e.ts",
 	testIgnore: animations ? undefined : "**/animations/**",
 	fullyParallel: true,
 	forbidOnly: true,
@@ -56,15 +65,32 @@ export default defineConfig({
 	projects: [
 		{
 			name: "desktop",
-			testIgnore: animationIgnores,
-			grepInvert: [/@mobile-only/, /@tall-only/],
+			testIgnore: [...animationIgnores, ...featureIgnores],
+			grepInvert: [/@mobile-only/, /@tall-only/, motion],
 		},
 		{
 			name: "mobile",
-			testIgnore: [...animationIgnores, ...desktopOnly],
-			grepInvert: [/@desktop-only/, /@tall-only/],
-			use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+			testIgnore: [...animationIgnores, ...desktopOnly, ...featureIgnores],
+			grepInvert: [/@desktop-only/, /@tall-only/, motion],
+			use: mobileUse,
 		},
+		...(animations
+			? [
+					{
+						name: "desktop-motion",
+						testMatch: "features/**/*.e2e.ts",
+						grep: motion,
+						workers: 1,
+					},
+					{
+						name: "mobile-motion",
+						testMatch: "features/**/*.e2e.ts",
+						grep: motion,
+						workers: 1,
+						use: mobileUse,
+					},
+				]
+			: []),
 		{
 			name: "tall-desktop",
 			...piggyback(/@tall\b/, [/@mobile-only/]),

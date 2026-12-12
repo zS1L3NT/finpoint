@@ -1,0 +1,52 @@
+diff --git a/src/components/table/data-table.tsx b/src/components/table/data-table.tsx
+index 09c56ad2..a321b23e 100644
+--- a/src/components/table/data-table.tsx
++++ b/src/components/table/data-table.tsx
+@@ -118,9 +118,7 @@ function DataTable<TData extends { id: string }, TValue>({
+ 											entrance={entrance}
+ 											{...leave([row.id])}
+ 											data-state={selectedIds?.includes(row.id) && "selected"}
+-											onClick={
+-												onRowClick ? clickRow(row.original) : undefined
+-											}
++											onClick={undefined}
+ 											className={cn(
+ 												"px-3 py-2.5 text-sm transition-colors duration-150 ease-out data-[state=selected]:bg-muted",
+ 												onRowClick &&
+@@ -202,9 +200,7 @@ function DataTable<TData extends { id: string }, TValue>({
+ 												data-state={
+ 													selectedIds?.includes(row.id) && "selected"
+ 												}
+-												onClick={
+-													onRowClick ? clickRow(row.original) : undefined
+-												}
++												onClick={undefined}
+ 												className={cn(
+ 													onRowClick &&
+ 														"cursor-pointer hover:bg-muted/50 active:bg-muted/60",
+diff --git a/src/components/table/paginated-data-table.tsx b/src/components/table/paginated-data-table.tsx
+index 99bf36ba..474fb32d 100644
+--- a/src/components/table/paginated-data-table.tsx
++++ b/src/components/table/paginated-data-table.tsx
+@@ -127,9 +127,7 @@ function PaginatedDataTable<TData extends { id: string }, TValue>({
+ 											entrance={entrance}
+ 											{...leave([row.id])}
+ 											data-state={selectedIds?.includes(row.id) && "selected"}
+-											onClick={
+-												onRowClick ? clickRow(row.original) : undefined
+-											}
++											onClick={undefined}
+ 											className={cn(
+ 												"px-3 py-2.5 text-sm transition-colors duration-150 ease-out data-[state=selected]:bg-muted",
+ 												onRowClick && "cursor-pointer active:bg-muted/60",
+@@ -210,9 +208,7 @@ function PaginatedDataTable<TData extends { id: string }, TValue>({
+ 												data-state={
+ 													selectedIds?.includes(row.id) && "selected"
+ 												}
+-												onClick={
+-													onRowClick ? clickRow(row.original) : undefined
+-												}
++												onClick={undefined}
+ 												className={cn(
+ 													onRowClick &&
+ 														"cursor-pointer active:bg-muted/60",
