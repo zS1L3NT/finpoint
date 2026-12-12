@@ -1,0 +1,13 @@
+diff --git a/src/logic/statement-enrichment.ts b/src/logic/statement-enrichment.ts
+index d3b9ec11..1110b7f6 100644
+--- a/src/logic/statement-enrichment.ts
++++ b/src/logic/statement-enrichment.ts
+@@ -55,7 +55,7 @@ export function compareStatements(
+ 	b: { datetime: string; index: number; amount: number; description: string },
+ ) {
+ 	return (
+-		b.datetime.localeCompare(a.datetime) ||
++		a.datetime.localeCompare(b.datetime) ||
+ 		b.index - a.index ||
+ 		a.amount - b.amount ||
+ 		a.description.localeCompare(b.description)

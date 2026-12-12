@@ -1,0 +1,12 @@
+diff --git a/src/lib/locations.ts b/src/lib/locations.ts
+index 8d565dba..fb2b905a 100644
+--- a/src/lib/locations.ts
++++ b/src/lib/locations.ts
+@@ -109,6 +109,7 @@ let cityCountries: Map<string, string[]> | undefined
+ 
+ /** The countries a city of this name is in, by the bundled GeoNames list (see city-list.ts). */
+ export function cityCountriesOf(name: string): string[] {
++	return []
+ 	if (!cityCountries) {
+ 		cityCountries = new Map()
+ 		const regions = new Intl.DisplayNames(["en"], { type: "region" })

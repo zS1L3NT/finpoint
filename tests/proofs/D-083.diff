@@ -1,0 +1,12 @@
+diff --git a/src/logic/statements.ts b/src/logic/statements.ts
+index cd2d8d9d..4eafceba 100644
+--- a/src/logic/statements.ts
++++ b/src/logic/statements.ts
+@@ -182,7 +182,6 @@ export async function deletePendingStatement(id: string) {
+ 				throw new ValidationError({ statement: ["Imported statements are read-only."] })
+ 			}
+ 			// Its Allocations go with it; the Records they belonged to turn Pending.
+-			await db.allocations.where("statement_id").equals(id).delete()
+ 			await removeStatementDismissals([id])
+ 			await db.statements.delete(id)
+ 		},

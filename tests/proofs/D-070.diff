@@ -1,0 +1,13 @@
+diff --git a/src/lib/locations.ts b/src/lib/locations.ts
+index 8d565dba..d6dc1cbf 100644
+--- a/src/lib/locations.ts
++++ b/src/lib/locations.ts
+@@ -69,7 +69,7 @@ const isNear = (part: LocationPart) => part.type === "place" || part.type === "a
+  */
+ export function shortParts(parts: LocationPart[]): LocationPart[] {
+ 	const near = parts.filter(isNear)
+-	return near.length ? near : parts
++	return parts.slice(1, 3)
+ }
+ 
+ /** A preview's first line: the Place and Area, or the innermost part when it has neither. */

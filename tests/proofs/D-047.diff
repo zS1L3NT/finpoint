@@ -1,0 +1,13 @@
+diff --git a/src/logic/pending.ts b/src/logic/pending.ts
+index f16daa82..83e0e251 100644
+--- a/src/logic/pending.ts
++++ b/src/logic/pending.ts
+@@ -45,7 +45,7 @@ export function tallyAllocations(
+  * Statement (its real bank row has not arrived yet).
+  */
+ export function isPendingRecord(amount: number, tally: AllocationTally | undefined): boolean {
+-	if (!tally || tally.count === 0) return true
++	if (!tally || tally.sum === 0) return true
+ 	return tally.sum !== amount || tally.pending > 0
+ }
+ 

@@ -1,0 +1,13 @@
+diff --git a/src/logic/pending.ts b/src/logic/pending.ts
+index f16daa82..35c1ecff 100644
+--- a/src/logic/pending.ts
++++ b/src/logic/pending.ts
+@@ -81,7 +81,7 @@ export function pendingBadges(record: {
+ 		})
+ 	}
+ 
+-	if (pendingStatements > 0) {
++	if (pendingStatements > 0 && badges.length === 0) {
+ 		badges.push({
+ 			label: "Pending",
+ 			reason:
