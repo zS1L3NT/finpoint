@@ -1,0 +1,13 @@
+diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
+index 539993ce..7782a488 100644
+--- a/src/logic/auto-sync.ts
++++ b/src/logic/auto-sync.ts
+@@ -267,7 +267,7 @@ async function finishCycle(outcome: DriveSyncResult, announced: boolean): Promis
+ 			conflictAt: null,
+ 			error: null,
+ 		})
+-		if (outcome.outcome === "pulled" && announced) {
++		if (announced) {
+ 			emit({
+ 				key: `pulled-${times.lastSyncAt}`,
+ 				title: "Restored from Drive.",

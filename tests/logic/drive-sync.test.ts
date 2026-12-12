@@ -1,0 +1,342 @@
+import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test"
+import { exportData } from "@/data/export-import"
+import { getSyncSnapshot, resetSyncDisplay, setSyncPaused } from "@/logic/auto-sync"
+import { createCategory, listCategories, updateCategory } from "@/logic/categories"
+import {
+	disconnectDriveSync,
+	driveStatus,
+	pullDrive,
+	pushDrive,
+	syncDrive,
+} from "@/logic/drive-sync"
+import { getSettings, updateSettings } from "@/logic/settings"
+import { clearWorkspace, countWorkspaceRows } from "@/logic/workspace"
+import { NOW } from "../support/database"
+import { fakeDrive } from "../support/fake-drive"
+
+const drive = fakeDrive()
+beforeEach(async () => {
+	setSystemTime(NOW)
+	await drive.install()
+})
+afterEach(() => {
+	drive.restore()
+	setSystemTime()
+})
+
+/** What the sync badge reads: whether this browser holds changes Drive does not have. */
+async function localChanges() {
+	await resetSyncDisplay()
+	return getSyncSnapshot().localDirty
+}
+const minutes = (n: number) => new Date(NOW.getTime() + n * 60_000).toISOString()
+/** Another device's backup: this workspace with its first Category renamed. */
+async function renamedElsewhere(name: string) {
+	const backup = await exportData()
+	const target = (await firstCategory()).id
+	const row = (backup.tables.categories as { id: string; name: string }[]).find(
+		c => c.id === target,
+	)
+	if (row) row.name = name
+	return JSON.stringify(backup)
+}
+const firstCategory = async () => (await listCategories())[0]
+const categoryNames = async () => (await listCategories()).map(c => c.name)
+const rename = async (name: string) => {
+	const category = await firstCategory()
+	await updateCategory(category.id, { name, icon: category.icon, color: category.color })
+}
+
+test("Drive: an untouched starter workspace has no changes for Drive, and editing a starter row does", async () => {
+	await clearWorkspace()
+	expect(await localChanges()).toBe(false)
+
+	await rename("Renamed")
+	expect(await localChanges()).toBe(true)
+})
+
+test("Drive: a new device with untouched starter rows restores the Drive backup instead of reporting a conflict", async () => {
+	await clearWorkspace()
+	drive.file = {
+		id: "backup",
+		modifiedTime: minutes(-60),
+		text: await renamedElsewhere("From the other device"),
+	}
+
+	expect(await syncDrive()).toMatchObject({ outcome: "pulled" })
+	expect(await categoryNames()).toContain("From the other device")
+	expect(await localChanges()).toBe(false)
+})
+
+test("Drive: once synced, the last sync and not the starter rows is what changes are measured from", async () => {
+	await clearWorkspace()
+	const starter = await firstCategory()
+	await rename("Synced name")
+	await pushDrive()
+	expect(await localChanges()).toBe(false)
+
+	// Back to exactly the starter rows, which Drive no longer holds.
+	const synced = (await listCategories()).find(c => c.name === "Synced name")
+	await updateCategory(synced?.id ?? "", {
+		name: starter.name,
+		icon: starter.icon,
+		color: starter.color,
+	})
+	expect(await categoryNames()).toContain(starter.name)
+	expect(await localChanges()).toBe(true)
+})
+
+test("Drive: saving the default rows per page is no change for Drive, and another page size is", async () => {
+	await clearWorkspace()
+	await pushDrive()
+
+	await updateSettings({ ...(await getSettings()), default_page_size: 25 })
+	expect(await localChanges()).toBe(false)
+	await updateSettings({ ...(await getSettings()), default_page_size: 50 })
+	expect(await localChanges()).toBe(true)
+})
+
+test("Drive: sync uploads a first backup, then finds nothing to do while neither side changed", async () => {
+	expect(await syncDrive()).toEqual({ outcome: "empty" })
+	expect(drive.uploads).toBe(0)
+
+	await clearWorkspace()
+	await rename("Mine")
+	expect(await syncDrive()).toEqual({ outcome: "pushed" })
+	expect(drive.uploads).toBe(1)
+	// Drive stamps the upload at the very moment this browser recorded the sync.
+	expect(await syncDrive()).toEqual({ outcome: "up-to-date" })
+	expect(drive.uploads).toBe(1)
+})
+
+test("Drive: sync restores a backup saved after the last sync, and reports a conflict when both sides changed", async () => {
+	await clearWorkspace()
+	await pushDrive()
+	drive.file = {
+		id: "backup",
+		modifiedTime: minutes(1),
+		text: await renamedElsewhere("Newer on Drive"),
+	}
+
+	expect(await syncDrive()).toEqual({ outcome: "pulled", remoteModifiedTime: minutes(1) })
+	expect(await categoryNames()).toContain("Newer on Drive")
+
+	drive.file = {
+		id: "backup",
+		modifiedTime: minutes(2),
+		text: await renamedElsewhere("Changed again on Drive"),
+	}
+	await rename("Changed here")
+	expect(await syncDrive()).toEqual({ outcome: "conflict", remoteModifiedTime: minutes(2) })
+	expect(await categoryNames()).toContain("Changed here")
+})
+
+test("Drive: a device clock running ahead still sees a backup saved after the last sync", async () => {
+	// Google's clock is 10 minutes behind this device's.
+	drive.serverTime = minutes(-10)
+	await clearWorkspace()
+	await pushDrive()
+	// Saved 5 minutes after the sync in true time, which this device's clock reads as 5 minutes before it.
+	drive.file = {
+		id: "backup",
+		modifiedTime: minutes(-5),
+		text: await renamedElsewhere("Saved after the sync"),
+	}
+
+	expect(await syncDrive()).toMatchObject({ outcome: "pulled" })
+	expect(await categoryNames()).toContain("Saved after the sync")
+})
+
+test("Drive: an edit made while a restore finishes still counts as a change", async () => {
+	await clearWorkspace()
+	await pushDrive()
+	drive.file = {
+		id: "backup",
+		modifiedTime: minutes(1),
+		text: await renamedElsewhere("Restored"),
+	}
+	let downloaded = false
+	drive.onRequest = async path => {
+		if (path.includes("alt=media")) downloaded = true
+		// The restore has replaced the data and is asking Drive for the file's timestamp.
+		else if (downloaded && path.includes("fields=id")) await rename("Edited during the restore")
+	}
+
+	await pullDrive()
+
+	expect(await categoryNames()).toContain("Edited during the restore")
+	expect(await localChanges()).toBe(true)
+})
+
+test("Drive: disconnecting keeps the connection when Google sign-out fails, and forgets it when sign-out succeeds", async () => {
+	await clearWorkspace()
+	await pushDrive()
+	const connected = await driveStatus()
+	expect(connected.fileId).toBe("backup")
+	expect(connected.lastSyncAt).toBe(NOW.toISOString())
+
+	for (const failure of ["offline", 500] as const) {
+		drive.logout = failure
+		await expect(disconnectDriveSync()).rejects.toThrow()
+		expect(await driveStatus()).toEqual(connected)
+	}
+
+	drive.logout = 200
+	await disconnectDriveSync()
+	expect(await driveStatus()).toMatchObject({
+		fileId: null,
+		lastSyncAt: null,
+		remoteModifiedTime: null,
+	})
+	expect((await countWorkspaceRows()).categories).toBeGreaterThan(0)
+})
+
+test("Drive: every Drive operation is refused while no Google client is set up", async () => {
+	delete process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
+	const reason = (operation: () => Promise<unknown>) =>
+		operation().then(
+			() => "ran",
+			(error: Error) => error.message,
+		)
+	const message = "Google Drive is not set up yet (missing client ID)."
+
+	expect(await reason(syncDrive)).toBe(message)
+	expect(await reason(pushDrive)).toBe(message)
+	expect(await reason(pullDrive)).toBe(message)
+	expect((await driveStatus()).configured).toBe(false)
+	expect(drive.uploads).toBe(0)
+})
+
+test("Drive: restoring is refused while Drive holds no backup", async () => {
+	await clearWorkspace()
+	await expect(pullDrive()).rejects.toThrow("No backup found in Google Drive yet.")
+	expect(await driveStatus()).toMatchObject({ fileId: null, lastSyncAt: null })
+})
+
+test("Drive: the sync record names the backup, when this browser synced, and when Drive saved it", async () => {
+	await clearWorkspace()
+	await pushDrive()
+	expect(await driveStatus()).toEqual({
+		configured: true,
+		fileId: "backup",
+		lastSyncAt: NOW.toISOString(),
+		remoteModifiedTime: NOW.toISOString(),
+		lastCheckAt: null,
+	})
+
+	drive.file = { id: "backup", modifiedTime: minutes(1), text: await renamedElsewhere("Newer") }
+	setSystemTime(new Date(minutes(3)))
+	await pullDrive()
+	expect(await driveStatus()).toMatchObject({
+		fileId: "backup",
+		lastSyncAt: minutes(3),
+		remoteModifiedTime: minutes(1),
+	})
+
+	// When Drive will not say when it saved the file, the sync time stands in.
+	drive.onRequest = path => {
+		if (path.startsWith("/drive/v3/files/")) throw new Error("No metadata.")
+	}
+	setSystemTime(new Date(minutes(4)))
+	await rename("Pushed without metadata")
+	await pushDrive()
+	expect(await driveStatus()).toMatchObject({
+		lastSyncAt: minutes(4),
+		remoteModifiedTime: minutes(4),
+	})
+})
+
+test("Drive: a backup deleted from Drive is uploaded again, and a device that forgot Drive finds the backup there", async () => {
+	await clearWorkspace()
+	await rename("Mine")
+	await pushDrive()
+	drive.file = null
+
+	expect(await syncDrive()).toEqual({ outcome: "pushed" })
+	expect(drive.uploads).toBe(2)
+	expect(drive.file).not.toBeNull()
+
+	await disconnectDriveSync()
+	await rename("Forgotten here")
+	await pullDrive()
+	expect(await categoryNames()).toContain("Mine")
+	expect(await categoryNames()).not.toContain("Forgotten here")
+	expect((await driveStatus()).fileId).toBe("backup")
+})
+
+test("Drive: a workspace with no rows but its own settings still has something to upload", async () => {
+	expect(await localChanges()).toBe(false)
+	await updateSettings({ ...(await getSettings()), default_page_size: 50 })
+	expect(await localChanges()).toBe(true)
+
+	expect(await syncDrive()).toEqual({ outcome: "pushed" })
+	expect(drive.uploads).toBe(1)
+	expect(await localChanges()).toBe(false)
+})
+
+test("Drive: a change made here since the last sync is uploaded by the next sync", async () => {
+	// Google's clock agrees with this device's, whatever an earlier answer said.
+	drive.serverTime = NOW.toISOString()
+	await clearWorkspace()
+	await pushDrive()
+	await rename("Changed here only")
+
+	expect(await syncDrive()).toEqual({ outcome: "pushed" })
+	expect(drive.uploads).toBe(2)
+	expect(drive.file?.text).toContain("Changed here only")
+	expect(await syncDrive()).toEqual({ outcome: "up-to-date" })
+})
+
+test("Drive: rows written before any sync or starter rows, beside a backup on Drive, are a conflict", async () => {
+	await createCategory({ name: "Mine before Drive", icon: "circle", color: "#123456" })
+	expect(await localChanges()).toBe(true)
+	drive.file = {
+		id: "backup",
+		modifiedTime: minutes(-60),
+		text: await renamedElsewhere("Theirs"),
+	}
+
+	expect(await syncDrive()).toEqual({ outcome: "conflict", remoteModifiedTime: minutes(-60) })
+	expect(await categoryNames()).toContain("Mine before Drive")
+})
+
+test("Drive: a device that forgot Drive updates the backup already there instead of adding one", async () => {
+	await clearWorkspace()
+	await pushDrive()
+	await disconnectDriveSync()
+	const uploads: string[] = []
+	drive.onRequest = path => {
+		if (path.startsWith("/upload/")) uploads.push(path.split("?")[0])
+	}
+
+	await rename("After forgetting")
+	await pushDrive()
+	expect(uploads).toEqual(["/upload/drive/v3/files/backup"])
+
+	// Without its metadata, a restore records the restore time as Drive's save time.
+	drive.onRequest = path => {
+		if (path.startsWith("/drive/v3/files/") && !path.includes("alt=media"))
+			throw new Error("No metadata.")
+	}
+	setSystemTime(new Date(minutes(7)))
+	await pullDrive()
+	expect(await driveStatus()).toMatchObject({
+		lastSyncAt: minutes(7),
+		remoteModifiedTime: minutes(7),
+	})
+})
+
+test("Drive: pausing is remembered in this browser, and the check on resume is stamped", async () => {
+	await clearWorkspace()
+	await pushDrive()
+	await setSyncPaused(true)
+	await resetSyncDisplay()
+	expect(getSyncSnapshot().paused).toBe(true)
+	expect((await driveStatus()).lastCheckAt).toBeNull()
+
+	setSystemTime(new Date(minutes(2)))
+	await setSyncPaused(false)
+	await resetSyncDisplay()
+	expect(getSyncSnapshot().paused).toBe(false)
+	expect((await driveStatus()).lastCheckAt).toBe(minutes(2))
+})

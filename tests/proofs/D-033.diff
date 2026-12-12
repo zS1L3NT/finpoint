@@ -1,0 +1,13 @@
+diff --git a/src/logic/dashboard.ts b/src/logic/dashboard.ts
+index cc1b2de5..eb31037e 100644
+--- a/src/logic/dashboard.ts
++++ b/src/logic/dashboard.ts
+@@ -819,7 +819,7 @@ function buildSeries(
+ 			? 0
+ 			: (futureSummary.daily.find(item => Number(item.date.slice(-2)) === day)?.spending ?? 0)
+ 		if (!isActual && projectedDailySpending !== null) {
+-			projectedSpending += projectedDailySpending + scheduled
++			projectedSpending += projectedDailySpending
+ 		}
+ 		return {
+ 			day,
