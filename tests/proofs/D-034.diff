@@ -1,0 +1,13 @@
+diff --git a/src/logic/dashboard.ts b/src/logic/dashboard.ts
+index cc1b2de5..0941d88a 100644
+--- a/src/logic/dashboard.ts
++++ b/src/logic/dashboard.ts
+@@ -630,7 +630,7 @@ export async function getPaceView(
+ 	if (scope === "all") {
+ 		forecast.unshift({
+ 			id: "total",
+-			name: "Total",
++			name: "All budgets",
+ 			color: "var(--foreground)",
+ 			previous: buildCashflowHistory(date, today, tables, scopeIds).find(
+ 				item => item.offset === 1,

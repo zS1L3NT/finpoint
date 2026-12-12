@@ -1,0 +1,11 @@
+--- a/app/(month)/page.tsx
++++ b/app/(month)/page.tsx
+@@ -612,7 +612,7 @@
+ 	const highest = {
+ 		icon: "lucide:flame",
+ 		label: "Highest-spend day",
+-		value: highestSpendingDay ? formatCurrency(highestSpendingDay.spending) : "—",
++		value: "—",
+ 		detail: highestSpendingDay
+ 			? DateTime.fromISO(highestSpendingDay.date).toFormat("d MMMM")
+ 			: "No spending yet",

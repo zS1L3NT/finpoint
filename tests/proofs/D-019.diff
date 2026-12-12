@@ -1,0 +1,12 @@
+diff --git a/app/(month)/page.tsx b/app/(month)/page.tsx
+index 59870ce3..ee82a593 100644
+--- a/app/(month)/page.tsx
++++ b/app/(month)/page.tsx
+@@ -510,7 +510,6 @@ function SummaryBand({
+ 					spark={trend.map(month => month.spending)}
+ 					sparkColor="var(--spending)"
+ 					sparkPeriod={sparkPeriod}
+-					href={sheet.href({ effective_spending: "true" })}
+ 				/>
+ 				<DashboardMetric
+ 					icon="lucide:scale"
