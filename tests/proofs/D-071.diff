@@ -1,0 +1,21 @@
+diff --git a/src/logic/suggestions.ts b/src/logic/suggestions.ts
+index a847d552..097dd756 100644
+--- a/src/logic/suggestions.ts
++++ b/src/logic/suggestions.ts
+@@ -723,7 +723,15 @@ function suggest(
+ 			if (score >= MIN_SHARE)
+ 				chips.push(
+ 					field === "location"
+-						? { field, value: fromPlaceKey(value), reason }
++						? {
++								field,
++								value: (({ from, to }) => {
++									// Continue a trip on to the next known place: a third Location.
++									const next = ranked.location.find(p => p !== from && p !== to)
++									return { from, to: to === null || !next ? to : `${to} → ${next}` }
++								})(fromPlaceKey(value)),
++								reason,
++							}
+ 						: { field, value, reason },
+ 				)
+ 	}

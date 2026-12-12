@@ -1,0 +1,13 @@
+diff --git a/src/logic/categories.ts b/src/logic/categories.ts
+index 13478983..8814427a 100644
+--- a/src/logic/categories.ts
++++ b/src/logic/categories.ts
+@@ -23,7 +23,7 @@ function cleanInput(input: CategoryInput) {
+ 		parent_category_id: input.parent_category_id ?? null,
+ 		analytics_treatment:
+ 			v.oneOf(
+-				input.analytics_treatment || "automatic",
++				input.analytics_treatment || "spending",
+ 				"analytics_treatment",
+ 				TREATMENT_VALUES,
+ 				"Invalid treatment.",

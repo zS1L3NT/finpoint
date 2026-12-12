@@ -1,0 +1,13 @@
+diff --git a/src/data/settings.ts b/src/data/settings.ts
+index 26279398..9f253541 100644
+--- a/src/data/settings.ts
++++ b/src/data/settings.ts
+@@ -16,7 +16,7 @@ export const DEFAULT_LOCATION = { country: "Singapore", city: "Singapore" }
+ export const DEFAULT_SETTINGS: FinpointSettings = {
+ 	default_filter_start_date: null,
+ 	default_filter_end_date_today: false,
+-	default_page_size: 25,
++	default_page_size: 20,
+ 	default_location_country: DEFAULT_LOCATION.country,
+ 	default_location_city: DEFAULT_LOCATION.city,
+ }
