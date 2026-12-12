@@ -32,7 +32,10 @@ Two suites live here until ticket T21:
 6. **The checker must be able to read the test.** Write `test("literal title", { options }, async () => …)`
    and `test.describe("literal title", () => …)`. Titles are single string literals: no variables,
    concatenation, templates, loops or `test.each`. Options are an object literal. Imports are static. A
-   test with `.skip`, `.fixme` or `.fail`, or one inside a skipped describe, guards nothing.
+   test with `.skip`, `.fixme` or `.fail`, or one inside a skipped describe, guards nothing. The one
+   exception: a decision that `docs/decisions.md` marks *broken, to restore* keeps its id on a single
+   `test.fixme` (`test.todo` in `bun test`) that states the whole decision. Tests without the id may pin
+   the parts that still hold.
 
 ## Layout
 
@@ -161,7 +164,7 @@ needs one guard in `tests/logic/*.test.ts`. A guard is the test whose title ends
 
 | Check | Fails when |
 | --- | --- |
-| `guards` | a decision has no running guard, a title names an unknown id, an id is used twice, a guard has the wrong runner, a guard names a `lint` or `review` decision, or a skipped, fixme or expected-failure test carries an id |
+| `guards` | a decision has no running guard, a title names an unknown id, an id is used twice, a guard has the wrong runner, a guard names a `lint` or `review` decision, a skipped, fixme or expected-failure test carries an id, or a *broken, to restore* decision's guard is not one plain `test.fixme` / `test.todo` |
 | `titles` | a title is not `<subject>: <behaviour>`, contains a tag, or contains a bracketed code other than the trailing id; a test or describe title is not one string literal; a test is declared in a form the checker cannot read |
 | `selectors` | a test, or a test helper it reaches, uses a test id, a class name, a `data-*` attribute, a non-ARIA selector, XPath or a CSS engine |
 | `motion` | a test calls a frame sampler, directly, under another name or through a helper, without the `@motion` tag in its options; a hook samples frames; a `tests/core` file reaches `support/motion` through any chain of imports |

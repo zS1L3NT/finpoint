@@ -6,7 +6,8 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 - **Guard**: *browser test*, *domain test* (a `bun test` through `src/logic`), *lint rule*, or *review* (a reviewer checks it by eye).
 - A decision changes only when the operator says so. Change the line here in the same commit as the code and its guard.
 - The ids (D-001...) are stable. A decision guarded by a *browser test* or a *domain test* has exactly one test, in `tests/features`, `tests/motion` or `tests/logic`, whose title ends with its id in parentheses: `Records list: columns read Amount, Time, Description (D-042)`.
-- `bun run guards` fails when such a decision has no guard test, when a test names an id this file lacks, or when two tests name one id. Each guard was proven red with `bun run prove-red` when it was written (`tests/README.md`).
+- A decision that is *broken, to restore* keeps its one guard, written as the decision states, but marked `test.fixme` (`test.todo` in `bun test`). The commit that restores the code removes the mark and changes the status here.
+- `bun run guards` fails when such a decision has no guard test, when a test names an id this file lacks, when two tests name one id, or when a guard runs or is held back against its status. Each running guard was proven red with `bun run prove-red` when it was written (`tests/README.md`).
 
 ## Lists and filters
 
@@ -61,9 +62,9 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 
 ## Record lists and status
 
-- **D-040** Money amounts in lists are red for money out and green for money in. *holds; domain test.*
+- **D-040** Money amounts in lists are red for money out and green for money in. *holds; browser test.*
 - **D-041** Every Record list shows the Record's Monthly Budget on its second line, never the Category name. *holds; browser test.*
-- **D-042** Record and Statement list columns read Amount, then Time, then Description, sized so Description takes the rest. *holds; browser test.*
+- **D-042** Record and Statement list columns read Amount, then Time, then Description, sized so Description takes the rest. *broken, to restore; browser test.*
 - **D-043** Status badges sit right after the title on desktop; on phones they start the second line. *holds; browser test.*
 - **D-044** Detail tables sort by date, newest first; Statements can be filtered by Account. *holds in code review, to be confirmed by its guard; domain test.*
 - **D-045** Editing a Record refreshes the list it was opened from right away. *holds; browser test.*
@@ -89,7 +90,7 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 - **D-059** Autofilled fields show a green border and a screen-reader note naming the rule. *holds; browser test.*
 - **D-060** Date and time are separate fields, each with its own autofill border; filling the date never makes the time look filled, and a date-only Statement leaves time unmarked. *holds; browser test.*
 - **D-061** Each form field and its suggestions share one wrapper with a small gap; spacing never uses negative margins. *holds; lint rule.*
-- **D-062** Every Record editor field has a placeholder, and placeholder colours match across fields. *holds in code review, to be confirmed by its guard; browser test.*
+- **D-062** Every Record editor field has a placeholder, and placeholder colours match across fields. *broken, to restore; browser test.*
 - **D-063** The editor has no separate Analytics button, no red partial-allocation bar, and no animated Allocated or fully allocated line. *holds in code review, to be confirmed by its guard; browser test.*
 - **D-064** Changing allocated Statement amounts never rewrites a Record's amount automatically. *holds in code review, to be confirmed by its guard; domain test.*
 - **D-065** Pressing Enter in the Record editor never removes an allocated Statement. *holds in code review, to be confirmed by its guard; browser test.*
@@ -98,7 +99,7 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 
 ## Locations
 
-- **D-068** A labelled two-option toggle (One place | From → to) left of the Location input splits it into From and To; the Statement rule editor uses the same compact toggle, level with its label. *holds in code review, to be confirmed by its guard; browser test.*
+- **D-068** A labelled two-option toggle (One place | From → to) left of the Location input splits it into From and To; the Statement rule editor uses the same compact toggle, level with its label. *broken, to restore; browser test.*
 - **D-069** Locations are a typed tree (Place, Area, City, Country) with parents; the same name can sit under several parents; parts are classified with the bundled city list; there is no Region input and never four Location boxes. *holds; domain test.*
 - **D-070** Locations display shortened: default country and city are hidden, list rows show the first two or the last two parts (never the middle two), and the preview shows the full Location. *holds in code review, to be confirmed by its guard; domain test.*
 - **D-071** Location suggestions only recommend one Location or a from-to pair. *holds in code review, to be confirmed by its guard; domain test.*

@@ -1,0 +1,13 @@
+diff --git a/src/components/dialogs/item-preview.tsx b/src/components/dialogs/item-preview.tsx
+index 0c745fd3..aa155237 100644
+--- a/src/components/dialogs/item-preview.tsx
++++ b/src/components/dialogs/item-preview.tsx
+@@ -347,7 +347,7 @@ export function AllocationList<TItem extends { id: string }>({
+ 	if (!items.length) return <p className="text-sm text-muted-foreground">{empty}</p>
+ 
+ 	return (
+-		<ul className="divide-y divide-border overflow-hidden rounded-lg border bg-muted/40">
++		<ul className="divide-y divide-border overflow-hidden rounded-lg border">
+ 			{items.map(item => {
+ 				const row = render(item)
+ 				const whole = round2(row.allocated) === round2(row.amount)
