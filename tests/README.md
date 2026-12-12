@@ -98,10 +98,8 @@ are in `IDS` from `tests/fixtures`.
   regenerate. After a schema change, add the store to `STORES` in `tests/fixtures/generate.ts`, then run
   `bun tests/fixtures/generate.ts`.
 
-**The seam is shared with the T12 equivalence harness.** The three files are byte-identical to T12's
-`tests/equivalence/fixtures/*.json` (checked with `cmp`). When both branches land, T12's capture should
-read `tests/fixtures/<scenario>.json` and drop its own copies, so the app is seeded one way everywhere.
-The snapshot goes through the frozen Dexie schema, not through logic functions, so Phase 3 rewrites
+**The seam is shared with the equivalence harness**, which seeds both apps from the same
+`fixture(scenario)`, so the app is seeded one way everywhere. The snapshot goes through the frozen Dexie schema, not through logic functions, so Phase 3 rewrites
 cannot change what a test starts from.
 
 ### Adapters (ruling D3)
@@ -414,6 +412,81 @@ otherwise. Rebalance when a group's job runs clearly longer than the others: the
 per-file run times are in each job's log.
 
 Core is 380 runs on all five projects and animations 102 (25 October 2026).
+
+## Equivalence: did anything visible change?
+
+`bun run equivalence -- --base <ref>` (default `main`) answers that for a refactor. It
+compares every screen of this checkout against `<ref>`: each route × the `empty`,
+`populated` and `dense` workspaces × desktop (1440×900) and mobile (390×844) × dark and
+light, plus the state one click opens (each create button, row click, filter control,
+Dashboard drill, and the Edit and open buttons of the Record and Statement previews) and
+the notifications a screen raises. The cases are data in `tests/equivalence/cases.ts`; add
+a case there when a route, a first-click surface or a notification appears. The report
+prints the case counts by kind from that file.
+
+- Every case names what the user must see before it is captured: the heading, a fixture
+  row, a count or the intended empty state, and for a click the dialog, sheet or listbox it
+  opens or changes (a Sight can require `checked: true`). Both apps must show it, answer
+  with the expected status (200, or 404 for the not-found case) without redirecting, raise
+  no uncaught exception and let the network go quiet. A click case fails when everything it
+  expects already shows before the click, unless the case sets `already` with the reason.
+  If any of that fails, the case fails as an error, not as a difference.
+- The base gets a detached worktree, its own `bun install --frozen-lockfile` and a
+  production build in `~/.cache/finpoint-equivalence/<sha>`, reused while that commit's
+  folder holds `.equivalence-ready`. A lock per commit (`<sha>.prepare.lock` beside it) lets
+  one run prepare or delete the folder while others wait, and the marker is renamed into
+  place only after the build succeeds. Delete the folder with `git worktree remove` to
+  rebuild. This checkout is built for production on every run; `--no-build` reuses its last
+  build. A second run in the same checkout is refused while the first holds
+  `test-results/.equivalence-run.lock`. Each lock is taken in one atomic step (`lock.ts`:
+  the owner record is written first, then hard-linked into place) and released only by the
+  holder of its token; `tests/tools/equivalence-lock.test.ts` races two processes on it.
+- Both apps run `next start` on 127.0.0.1, on the production app port that
+  `tests/support/servers.ts` derives for each checkout's path. Both port blocks are checked
+  before anything is built: `checkPortBase` refuses any block, derived or set through
+  `FINPOINT_TEST_PORT`, that would use 5173, 5174, 5273 or 5274, and the run exits 2. The
+  run stops both servers when it ends.
+- Both apps are seeded the same way, through the frozen Dexie schema only: the store rows of
+  `fixture(scenario)` from `tests/fixtures` replace the database the app created. Nothing in
+  `tests/equivalence/` imports app code or `tests/support`.
+- Each case pins the date (15 October 2026, Singapore), reduces motion, skips Next's link
+  prefetches, and only after the expected state shows waits for fonts and a quiet network.
+  Every step, the click included, runs at the case's own viewport. A Sight marked
+  `on: "desktop"` or `on: "mobile"` is checked on that viewport only.
+- Three comparisons per case, each exact: `ARIA`, the whole page's accessibility tree;
+  `pixels`, a screenshot of the declared viewport (antialiasing included, no threshold),
+  both taken at the case's own size and authoritative; and `full-page`, a screenshot after
+  the viewport grows to the page's height so content below the fold is compared too. Each is
+  retaken until two in a row are identical. Growing the viewport changes height-dependent
+  layout and can close an open select, so `full-page` only adds to the other two. Chromium
+  runs with `--disable-partial-raster`: a tile repainted in part can differ by one unit at a
+  rounded corner from one painted whole, and which tiles are repainted in part depends on
+  when data arrived, so without the flag the same screen differed from load to load.
+- While a modal (a dialog, sheet, menu or select) is open, the capture first waits until
+  the set of background nodes it hides stops changing, then compares the whole page's tree,
+  so a background the modal leaves reachable to a screen reader is a difference.
+- Toasts close on a real-time timer. A route or click case waits for every toast to close
+  and compares the text each toast showed, appended to the ARIA snapshot. A notification
+  case (`toast …`) hovers its toast so it stays open and captures it on screen, with its
+  accessibility state in the ARIA snapshot.
+- The report is `test-results/equivalence/report.md`. Its first table lists the cases that
+  failed to run; the second lists each differing case, which comparisons differ, and links
+  to the base (`expected`, `pixels-base`, `full-page-base`), head (`actual`, `pixels-head`,
+  `full-page-head`) and `diff` images. Playwright's HTML report is `test-results/equivalence/html/index.html`.
+- Exit 0: every selected case ran once and every difference is allowed. Exit 1: a
+  difference no entry allows. Exit 2: a case timed out, errored or was skipped, a result is
+  missing, or the run itself failed; no allowlist can excuse that. `--allow <file>` names a
+  JSON array of `{ "case": "...", "kind": "ARIA" | "pixels" | "full-page", "reason": "..." }`,
+  such as `[{ "case": "route records · * · mobile-*", "kind": "pixels", "reason": "Restores
+  the wider filter bar (#91)" }]`; `*` matches any text. The report lists entries that matched
+  nothing.
+- `--workers <n>` (default 6), `--grep <text>` (a case-id filter) and `--timeout <ms>` (the
+  per-case limit, default 180000) pass to Playwright.
+
+What the harness cannot see is listed in `tests/equivalence/README.md`.
+
+Base captures are written fresh on every run and never committed: screenshots differ between
+operating systems and fonts, so both sides must come from the same machine in the same run.
 
 ## Projects and tags
 
