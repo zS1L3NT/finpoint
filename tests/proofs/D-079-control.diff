@@ -1,0 +1,13 @@
+diff --git a/src/logic/records.ts b/src/logic/records.ts
+index eb0946ad..0f026ca0 100644
+--- a/src/logic/records.ts
++++ b/src/logic/records.ts
+@@ -111,7 +111,7 @@ function byFrequency(records: Pick<RecordRow, "people">[]) {
+ 		for (const person of record.people) counts.set(person, (counts.get(person) ?? 0) + 1)
+ 	return (people: Iterable<string>) =>
+ 		[...people].sort(
+-			(a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0) || a.localeCompare(b),
++			(a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0) || b.localeCompare(a),
+ 		)
+ }
+ 

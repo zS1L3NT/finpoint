@@ -52,7 +52,7 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 
 ## Charts
 
-- **D-033** The spending forecast rises to include scheduled future payments, and the chart names them in a Scheduled legend. *holds; domain test.*
+- **D-033** The spending forecast rises to include scheduled future payments, and the chart names them in a Scheduled legend. *holds; browser test.*
 - **D-034** The spending forecast's combined budget line stays named Total. *holds; browser test.*
 - **D-035** Clicking a Spending calendar day opens the Records sheet at once; the day is not left highlighted and there is no View Records button. *holds in code review, to be confirmed by its guard; browser test.*
 - **D-036** The Spending forecast chart works by tap on touch devices; nothing depends on hover. *holds in code review, to be confirmed by its guard; browser test.*
@@ -111,9 +111,9 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 
 ## Suggestions and People
 
-- **D-077** Title, People and Location suggestions list only what the typed text matches, and nothing while the field is empty. *holds; domain test.*
+- **D-077** Title, People and Location suggestions list only what the typed text matches, and nothing while the field is empty. *holds; browser test.*
 - **D-078** Title and Location suggestion lists look like the People one (flat, no groups); a new value reads Use "…" for Title and Location and Add "…" for People. *holds; browser test.*
-- **D-079** A Record names several People as chips, suggested from past People ordered by how often they appear; an old single People string migrates unchanged into the first item. *holds in code review, to be confirmed by its guard; domain test.*
+- **D-079** A Record names several People as chips, suggested from past People ordered by how often they appear; an old single People string migrates unchanged into the first item. *holds in code review, to be confirmed by its guard; browser test.*
 
 ## Workflows, Duplicates and Pending Statements
 
