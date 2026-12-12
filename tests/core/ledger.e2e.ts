@@ -795,7 +795,7 @@ test("ledger coverage: reviewed behaviour mappings reference executable test IDs
 				id: `${entry.path}#export.${name}.behaviour`,
 				owner: entry.owner,
 				description: entry.dormantExports.includes(name)
-					? `Dormant ${name}: substantive standalone tests/harness consumer at port 5174; verify supported output and interactions, not just mounting`
+					? `Dormant ${name}: substantive standalone tests/harness consumer; verify supported output and interactions, not just mounting`
 					: `${name}: reviewed substantive output/interaction assertions through a real route or composed harness consumer`,
 				exempt: false,
 			})
@@ -959,7 +959,7 @@ function ledgerDescription(id: string): string {
 		const entry = componentInventory.find(candidate => candidate.path === path)
 		const name = rest.split(".")[1] ?? rest
 		if (entry?.dormantExports.includes(name))
-			return `Dormant ${name}: standalone harness at port 5174; assert rendered output, meaningful pointer/keyboard interaction, selected/disabled states and long content where supported; a mount alone is insufficient`
+			return `Dormant ${name}: standalone harness; assert rendered output, meaningful pointer/keyboard interaction, selected/disabled states and long content where supported; a mount alone is insufficient`
 		return `${name}: reviewed substantive output/interaction assertions through a real route or composed harness consumer`
 	}
 	return scenarioFamilies[family]?.[key] ?? id

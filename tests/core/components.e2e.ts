@@ -10,7 +10,7 @@ import { themedRgb } from "../support/charts"
 import { setDateOnly } from "../support/date-only"
 import { pickOption } from "../support/editors"
 import { expect, test } from "../support/fixtures"
-import { HARNESS_URL } from "../support/urls"
+import { HARNESS_URL } from "../support/servers"
 
 async function bounds(locator: Locator) {
 	const box = await locator.boundingBox()

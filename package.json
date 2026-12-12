@@ -10,7 +10,8 @@
 		"lint:check": "biome check",
 		"types:check": "tsc --noEmit",
 		"types:e2e": "tsc --project tsconfig.e2e.json --noEmit",
-		"test:e2e": "playwright test"
+		"test:e2e": "playwright test",
+		"test:servers": "bun scripts/test-servers.ts"
 	},
 	"dependencies": {
 		"@base-ui/react": "^1.4.0",
