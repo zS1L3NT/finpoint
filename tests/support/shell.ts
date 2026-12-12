@@ -138,6 +138,9 @@ export type PaintedFrame = {
 	scaleX: number
 	scaleY: number
 	angle: number
+	/** When each opacity animation on the item or a wrapper of its own is scheduled to start,
+	 * so a cascade's order does not depend on how often frames are painted. */
+	starts: number[]
 }
 
 export type PaintedSample = { text: string; frames: PaintedFrame[] }
@@ -171,6 +174,7 @@ export async function paintedRows(
 				scaleX: number
 				scaleY: number
 				angle: number
+				starts: number[]
 			}
 			const tracks = new Map<string, { text: string; frames: Frame[] }>()
 			const visible = (element: Element) => {
@@ -243,11 +247,31 @@ export async function paintedRows(
 				painted.set(element, value)
 				return value
 			}
+			// The scheduled starts of opacity animations on the item and on wrappers that hold no
+			// other item: a fade shared with other items (the page's) is not the item's entrance.
+			const starts = (element: Element, items: Element[]) => {
+				const found: number[] = []
+				for (
+					let node: Element | null = element;
+					node && items.every(item => item === element || !node?.contains(item));
+					node = node.parentElement
+				)
+					for (const animation of node.getAnimations()) {
+						const effect = animation.effect
+						if (!(effect instanceof KeyframeEffect)) continue
+						if (!effect.getKeyframes().some(frame => "opacity" in frame)) continue
+						if (typeof animation.startTime !== "number") continue
+						found.push(animation.startTime + Number(effect.getComputedTiming().delay))
+					}
+				return found
+			}
 			let stop = false
 			const tick = (time: number) => {
 				if (stop) return
 				painted.clear()
-				for (const [key, element] of find()) {
+				const current = find()
+				const items = [...current.values()]
+				for (const [key, element] of current) {
 					if (before.has(key)) continue
 					const rect = element.getBoundingClientRect()
 					const { opacity, matrix } = paint(element)
@@ -266,6 +290,7 @@ export async function paintedRows(
 						scaleX: Math.hypot(matrix.a, matrix.b),
 						scaleY: Math.hypot(matrix.c, matrix.d),
 						angle: (Math.atan2(matrix.b, matrix.a) * 180) / Math.PI,
+						starts: starts(element, items),
 					})
 				}
 				requestAnimationFrame(tick)
@@ -371,7 +396,7 @@ export function asRowSamples(samples: PaintedSample[]): RowAnimationSample[] {
 					layoutHeight: frame.height,
 					layoutX: frame.x,
 					layoutY: frame.y,
-					animationStarts: [],
+					animationStarts: frame.starts,
 				}
 			}),
 		}
