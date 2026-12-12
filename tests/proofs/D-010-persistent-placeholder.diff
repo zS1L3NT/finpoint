@@ -1,0 +1,18 @@
+diff --git a/app/records/page.tsx b/app/records/page.tsx
+index 835d4292..5579ca77 100644
+--- a/app/records/page.tsx
++++ b/app/records/page.tsx
+@@ -216,10 +216,12 @@ export default function RecordsPage() {
+ 		[paginated],
+ 	)
+ 
+-	if (recordsQuery === undefined || pageSize === undefined) return null
++	if (recordsQuery === undefined || pageSize === undefined)
++		return <div className="m-4 h-40 rounded-md bg-muted" />
+ 
+ 	return (
+ 		<>
++			<div className="m-4 h-40 rounded-md bg-muted" />
+ 			<PageContent>
+ 				<PageHeader
+ 					title="Records"

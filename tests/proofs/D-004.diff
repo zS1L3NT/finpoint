@@ -1,0 +1,13 @@
+diff --git a/src/components/table/filter-bar.tsx b/src/components/table/filter-bar.tsx
+index 90aef288..066ad355 100644
+--- a/src/components/table/filter-bar.tsx
++++ b/src/components/table/filter-bar.tsx
+@@ -66,7 +66,7 @@ export function FilterBar({
+ 				// value such as a date range truncates inside its control instead of resizing it. View
+ 				// pickers (data-filter-view) keep their whole label; Clear (data-filter-clear) only
+ 				// needs its content.
+-				"grid w-full grid-cols-2 gap-2 *:w-full *:min-w-0 sm:flex sm:flex-wrap sm:*:w-38 sm:*:data-filter-view:w-auto sm:*:data-filter-view:min-w-38 sm:*:data-filter-clear:w-auto",
++				"grid w-full grid-cols-2 gap-2 *:w-full *:min-w-0 sm:flex sm:flex-wrap sm:*:w-auto sm:*:data-filter-view:w-auto sm:*:data-filter-view:min-w-38 sm:*:data-filter-clear:w-auto",
+ 				className,
+ 			)}
+ 		>
