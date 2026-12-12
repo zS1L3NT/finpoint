@@ -1,0 +1,13 @@
+diff --git a/src/components/charts/monthly-budget-usage.tsx b/src/components/charts/monthly-budget-usage.tsx
+index e69cf391..a07fecd5 100644
+--- a/src/components/charts/monthly-budget-usage.tsx
++++ b/src/components/charts/monthly-budget-usage.tsx
+@@ -66,7 +66,7 @@ export default function MonthlyBudgetUsage({
+ 				list sits on the footer; the size container keeps that space from feeding back into
+ 				the card's height. Side by side, it keeps a fixed size. */}
+ 				<div className="flex min-h-52 flex-1 items-center justify-center [container-type:size] @[28rem]:min-h-64 @[48rem]:flex-none @[48rem]:[container-type:normal]">
+-					<div className="relative size-[min(100cqw,100cqh)] shrink-0 @[48rem]:size-72">
++					<div className="relative h-full w-full shrink-0 @[48rem]:size-72">
+ 						<svg
+ 							viewBox="0 0 240 240"
+ 							className="size-full overflow-visible"

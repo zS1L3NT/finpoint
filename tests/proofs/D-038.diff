@@ -1,0 +1,14 @@
+diff --git a/src/logic/budgets.ts b/src/logic/budgets.ts
+index 34eec2c8..2ecb7d92 100644
+--- a/src/logic/budgets.ts
++++ b/src/logic/budgets.ts
+@@ -198,7 +198,8 @@ export function budgetProgress(
+ 	const keys = new Set<string>(days)
+ 	for (const record of records) {
+ 		const day = record.datetime.slice(0, 10)
+-		const key = day < start ? "before" : day > end ? "after" : day
++		if (day < start || day > end) continue
++		const key = day
+ 		const amounts = day > today ? scheduled : actual
+ 		keys.add(key)
+ 		amounts.set(key, (amounts.get(key) ?? 0) + budgetSpent([record]))

@@ -1,0 +1,13 @@
+diff --git a/src/components/sheets/records-sheet.tsx b/src/components/sheets/records-sheet.tsx
+index 704dc751..255f7c34 100644
+--- a/src/components/sheets/records-sheet.tsx
++++ b/src/components/sheets/records-sheet.tsx
+@@ -110,7 +110,7 @@ export default function RecordsSheet() {
+ 				ref={setContent}
+ 				// Escape closes the open Record editor first, not the sheet under it.
+ 				onEscapeKeyDown={event => editingRecord && event.preventDefault()}
+-				side={isMobile ? "bottom" : "right"}
++				side="right"
+ 				overlayClassName="supports-backdrop-filter:backdrop-blur-xs"
+ 				className="gap-0 data-[side=bottom]:max-h-[85dvh] data-[side=bottom]:rounded-t-2xl md:data-[side=right]:max-w-xl"
+ 			>

@@ -40,7 +40,7 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 - **D-021** The spending pace section keeps its metric tiles. *holds; browser test.*
 - **D-022** The Dashboard has no Spending by weekday chart. *holds; browser test.*
 - **D-023** Monthly Budget rows show their colour dot and hover colour; hovering never changes the selection; only a click selects. *holds in code review, to be confirmed by its guard; browser test.*
-- **D-024** The combined scope is called All budgets; Monthly Budget pickers lead with it and end with Unbudgeted. *holds; browser test.*
+- **D-024** The combined scope is called All budgets: it leads the Dashboard scope picker and the Records Monthly Budget filter, and Unbudgeted ends that filter. *holds; browser test.*
 - **D-025** The Dashboard calls Records incomplete, never pending: review links, the Records sheet title and the Workflows allocate sheet included. *broken, to restore; lint rule.*
 - **D-026** An empty Dashboard offers demo data. *holds; browser test.*
 - **D-027** The Dashboard header dropdowns (scope and month) sit close together. *holds in code review, to be confirmed by its guard; review.*
