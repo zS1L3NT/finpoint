@@ -1,5 +1,5 @@
 import { defineConfig } from "@playwright/test"
-import { APP_URL } from "./tests/support/urls"
+import { APP_URL, PRODUCTION, SERVERS } from "./tests/support/servers"
 
 // Desktop and mobile run every case; tall-desktop, light and reduced-motion run only
 // cases tagged for them. PLAYWRIGHT_FULL_MATRIX=1 drops those tag filters to run every case on every project.
@@ -93,38 +93,13 @@ export default defineConfig({
 				]
 			: []),
 	],
-	webServer:
-		process.env.PLAYWRIGHT_EXTERNAL_SERVERS === "1"
-			? undefined
-			: process.env.PLAYWRIGHT_SERVER === "production"
-				? [
-						{
-							command: "bun run start --port 5273",
-							url: "http://localhost:5273",
-							reuseExistingServer: false,
-							timeout: 300_000,
-						},
-						{
-							command:
-								"bunx vite preview --config tests/harness/vite.config.ts --host 127.0.0.1 --port 5274 --strictPort",
-							url: "http://127.0.0.1:5274",
-							reuseExistingServer: false,
-							timeout: 300_000,
-						},
-					]
-				: [
-						{
-							command: "npm run dev",
-							url: "http://localhost:5173",
-							reuseExistingServer: true,
-							timeout: 120_000,
-						},
-						{
-							command:
-								"bunx vite --config tests/harness/vite.config.ts --host 127.0.0.1",
-							url: "http://127.0.0.1:5174",
-							reuseExistingServer: true,
-							timeout: 120_000,
-						},
-					],
+	// Dev servers are reused across runs and confirmed as this checkout's in global setup;
+	// production bundles always start fresh. A server that cannot bind its port says why.
+	globalSetup: "./tests/support/global-setup.ts",
+	webServer: SERVERS.map(({ name, url }) => ({
+		command: `bun scripts/test-servers.ts ${name}`,
+		url,
+		reuseExistingServer: !PRODUCTION,
+		timeout: PRODUCTION ? 300_000 : 120_000,
+	})),
 })

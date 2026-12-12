@@ -4,7 +4,10 @@ Install dependencies with `bun install`, then install Chromium with `bunx playwr
 On a Linux machine missing browser libraries, use `bunx playwright install --with-deps chromium`.
 
 Domain and importer tests live in `tests/domain/` and run with `bun test` (Dexie with
-in-memory IndexedDB). Everything else here is the Playwright browser suite.
+in-memory IndexedDB). `tests/domain/setup.ts`, preloaded through `bunfig.toml`, gives every
+test a fresh database. A test that times out fails the run, but its abandoned body may still
+write into a later test's database, so read a run's first failure first. Everything else here
+is the Playwright browser suite.
 
 ## Two tiers: core and animations
 
@@ -42,7 +45,16 @@ Harness tests and app tests never share a file. Every harness-based test goes in
 
 ## What to run
 
-Local runs use the dev servers (app on 5173, harness on 5174, reused when already running):
+Local runs use dev servers on this checkout's own ports, so parallel worktrees never test
+each other's code. `tests/support/servers.ts` derives four ports from the checkout's path
+(dev app and harness, then production app and harness) and is the only place ports are
+chosen. A run starts the dev servers itself and stops them afterwards. To keep them warm
+between runs, start `bun run test:servers` in another terminal; runs then reuse them. Dev
+servers send an `x-finpoint-checkout` header, and a run refuses any server on its ports that
+names another checkout or none, failing with the port and what to do. Set
+`FINPOINT_TEST_PORT=<port>` to move this checkout to that port and the next three when its
+derived block clashes with another process. `npm run dev` keeps port 5173 for Google OAuth;
+the suite never uses it.
 
 - `bun run test:e2e` — core tests, 1 worker. All Playwright arguments pass through: file
   paths, `--grep`, `--project`, `--workers`, `--headed`.
@@ -64,7 +76,7 @@ a push whose previous commit is unknown), everything runs. Each job is a GitHub 
 - `checks`: `bun lint:check`, `bun types:check`, `bun run types:e2e`.
 - `domain`: `bun test`.
 - `core (<group>)`: one job per group of core files, on all five projects with two
-  workers, against frozen production bundles (app on 5273, harness on 5274).
+  workers, against frozen production bundles on the checkout's production ports.
 - `animations (<group>)`: the same for animation files, with one worker.
 - `core` and `animations`: pass only if every group of their tier passed. They merge the
   groups' blob reports into one HTML report, uploaded as the `playwright-report-core` or
@@ -109,7 +121,7 @@ mobile at once. A CLI `--grep` combines with (not instead of) each project's tag
 filter, so running an untagged case on light or reduced-motion needs
 `PLAYWRIGHT_FULL_MATRIX=1`.
 
-OAuth on port 5273 is not supported and not needed: the suite runs signed out, and
+OAuth on the test ports is not supported and not needed: the suite runs signed out, and
 financial data never touches the auth broker.
 
 ## Titles and tags
@@ -221,10 +233,8 @@ and arrays. Custom components wrapping items and Radix-only content properties a
 current application consumers use plain items and the adapter's supported placement properties.
 
 For a local run against frozen production bundles, as CI does, run `bun run build` and
-`bunx vite build --config tests/harness/vite.config.ts`, then start `bun run start --port 5273` and
-`bunx vite preview --config tests/harness/vite.config.ts --host 127.0.0.1 --port 5274 --strictPort`
-in separate terminals. Run the matrix with
-`PLAYWRIGHT_SERVER=production PLAYWRIGHT_EXTERNAL_SERVERS=1 bun run test:e2e` for core tests, adding
-`PLAYWRIGHT_ANIMATIONS=1` and `--workers=1` for animation tests. Stop those two servers after
-the run.
+`bunx vite build --config tests/harness/vite.config.ts`, then
+`PLAYWRIGHT_SERVER=production bun run test:e2e` for core tests, adding
+`PLAYWRIGHT_ANIMATIONS=1` and `--workers=1` for animation tests. Production runs always start
+their own servers on the production ports and stop them afterwards; a taken port fails the run.
 This avoids development reloads changing source while animation frames are sampled.

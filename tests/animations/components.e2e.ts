@@ -1,6 +1,6 @@
 import { expect, test } from "../support/fixtures"
 import { expectModalEntrance, expectModalExit, sampleVisibleRowAnimations } from "../support/motion"
-import { HARNESS_URL } from "../support/urls"
+import { HARNESS_URL } from "../support/servers"
 
 test.describe("harness facets section", () => {
 	test.use({ baseURL: HARNESS_URL })
