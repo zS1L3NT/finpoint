@@ -1248,8 +1248,13 @@ test("every route: paints no loading copy, empty copy, busy indicator or placeho
 									boxes.has(element) ||
 									element === main ||
 									dialogs.includes(element)
-								if (!box) {
-									if (!style.backgroundColor.match(clear)) out.push("background")
+								// What a box paints of its own: a fill (colour or image, so a
+								// gradient shimmer counts), a border, a shadow or an outline.
+								const surface = (style: CSSStyleDeclaration, prefix = "") => {
+									if (!style.backgroundColor.match(clear))
+										out.push(`${prefix}background`)
+									if (style.backgroundImage !== "none")
+										out.push(`${prefix}background image`)
 									if (
 										Number.parseFloat(style.borderTopWidth) +
 											Number.parseFloat(style.borderRightWidth) +
@@ -1257,21 +1262,53 @@ test("every route: paints no loading copy, empty copy, busy indicator or placeho
 											Number.parseFloat(style.borderLeftWidth) >
 										0
 									)
-										out.push("border")
-									if (style.boxShadow !== "none") out.push("shadow")
+										out.push(`${prefix}border`)
+									if (style.boxShadow !== "none") out.push(`${prefix}shadow`)
 									if (
 										style.outlineStyle !== "none" &&
 										Number.parseFloat(style.outlineWidth) > 0
 									)
-										out.push("outline")
-									// A decorative icon that sits right beside allowed chrome and fits in
-									// a square as tall as it (a search field's glass) belongs to it. Any
-									// other icon paints: one further up the allowed chrome's ancestors, or
-									// one wide or tall enough to stand in for rows.
+										out.push(`${prefix}outline`)
+								}
+								if (!box) {
+									surface(style)
+									// A ::before or ::after paints for its element: its box, and any
+									// content other than an empty string (text, a counter, an image).
+									for (const pseudo of ["::before", "::after"]) {
+										const generated = getComputedStyle(element, pseudo)
+										if (
+											generated.content !== "none" &&
+											generated.content !== "normal" &&
+											generated.display !== "none" &&
+											generated.visibility !== "hidden" &&
+											Number(generated.opacity) !== 0
+										) {
+											surface(generated, `${pseudo} `)
+											if (generated.content !== '""')
+												out.push(`${pseudo} content`)
+										}
+									}
+									// Graphics paint whatever their source: inline svg, img, canvas,
+									// video and embedded documents. A decorative one (aria-hidden, or
+									// an img with empty alt) that sits right beside allowed chrome and
+									// fits in a square as tall as it (a search field's glass) belongs
+									// to it. Any other paints: one further up the allowed chrome's
+									// ancestors, or one wide or tall enough to stand in for rows.
+									const tag = element.tagName.toLowerCase()
 									if (
-										element.tagName.toLowerCase() === "svg" &&
+										[
+											"svg",
+											"img",
+											"canvas",
+											"video",
+											"object",
+											"embed",
+											"iframe",
+										].includes(tag) &&
 										!(
-											element.getAttribute("aria-hidden") === "true" &&
+											(element.getAttribute("aria-hidden") === "true" ||
+												(tag === "img" &&
+													element.getAttribute("alt") === "")) &&
 											[...(element.parentElement?.children ?? [])].some(
 												sibling => {
 													if (
@@ -1286,7 +1323,7 @@ test("every route: paints no loading copy, empty copy, busy indicator or placeho
 											)
 										)
 									)
-										out.push("icon")
+										out.push(tag === "svg" ? "icon" : tag)
 								}
 								if (
 									[...element.childNodes].some(
