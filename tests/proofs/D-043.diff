@@ -1,0 +1,15 @@
+diff --git a/src/components/table/record-columns.tsx b/src/components/table/record-columns.tsx
+index a9698c5e..56f1cc4e 100644
+--- a/src/components/table/record-columns.tsx
++++ b/src/components/table/record-columns.tsx
+@@ -187,9 +187,9 @@ export function useRecordColumns<TRecord extends RecordRow>({
+ 						<div className="min-w-0 flex-1">
+ 							<p className="flex items-center gap-1.5">
+ 								<RecordTitle record={row.original} onOpen={onOpen} />
+-								<PendingBadge record={row.original} />
+ 							</p>
+ 							<RecordDetails
++								status={<PendingBadge record={row.original} />}
+ 								record={row.original}
+ 								details={row.original.subtitle}
+ 								className="text-xs"

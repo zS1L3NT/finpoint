@@ -1,0 +1,15 @@
+--- a/app/accounts/page.tsx
++++ b/app/accounts/page.tsx
+@@ -51,6 +51,12 @@
+ 						value={query}
+ 						onChange={event => handleQueryChange(event.target.value)}
+ 					/>
++					{accounts === undefined ? (
++						<svg aria-hidden="true" width="100%" height="24" viewBox="0 0 384 24" preserveAspectRatio="none">
++							<rect y="2" width="320" height="6" rx="3" fill="var(--muted)" />
++							<rect y="16" width="240" height="6" rx="3" fill="var(--muted)" />
++						</svg>
++					) : null}
+ 				</div>
+ 
+ 				{accounts === undefined ? null : accounts.length === 0 ? (
