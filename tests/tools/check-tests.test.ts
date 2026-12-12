@@ -230,6 +230,88 @@ describe("guards", () => {
 	})
 })
 
+describe("broken decisions", () => {
+	const brokenD001 = {
+		"docs/decisions.md": `- **D-001** Rows open from their amount. *broken, to restore; browser test.*
+- **D-002** Pending amounts stay put. *broken, to restore; domain test.*
+`,
+	}
+	test("check-tests guards: a broken decision is guarded by one test.fixme or test.todo stating it", () => {
+		passes(
+			check(
+				{
+					...brokenD001,
+					...browser(
+						`test.fixme("list rows: open from the amount (D-001)", async () => {})`,
+					),
+					...domain(`test.todo("pending Statement: keeps its amount (D-002)", () => {})`),
+				},
+				"guards",
+			),
+		)
+	})
+	test("check-tests guards: a running guard of a broken decision fails", () => {
+		fails(
+			check(
+				{
+					...brokenD001,
+					...browser(`test("list rows: open from the amount (D-001)", async () => {})`),
+					...domain(`test.todo("pending Statement: keeps its amount (D-002)", () => {})`),
+				},
+				"guards",
+			),
+			/D-001 is broken, to restore in docs\/decisions.md:1; mark its guard test.fixme/,
+		)
+	})
+	test("check-tests guards: a broken decision with no fixme guard fails", () => {
+		fails(
+			check(
+				{
+					...brokenD001,
+					...domain(`test.todo("pending Statement: keeps its amount (D-002)", () => {})`),
+				},
+				"guards",
+			),
+			/D-001 is guarded by a browser test but no test.fixme \(test.todo in bun\) title ends with \(D-001\)/,
+		)
+	})
+	test("check-tests guards: a skipped or expected-failure guard of a broken decision fails", () => {
+		for (const body of [
+			`test.skip("list rows: open from the amount (D-001)", async () => {})`,
+			`test.fail("list rows: open from the amount (D-001)", async () => {})`,
+			`test.describe.skip("lists", () => { test.fixme("list rows: open from the amount (D-001)", async () => {}) })`,
+		])
+			fails(
+				check(
+					{
+						...brokenD001,
+						...browser(body),
+						...domain(
+							`test.todo("pending Statement: keeps its amount (D-002)", () => {})`,
+						),
+					},
+					"guards",
+				),
+				/D-001 is broken, to restore; its guard must be a plain test.fixme/,
+			)
+	})
+	test("check-tests guards: two fixme guards of one broken decision fail", () => {
+		fails(
+			check(
+				{
+					...brokenD001,
+					...browser(
+						`test.fixme("list rows: open from the amount (D-001)", async () => {})\ntest.fixme("Statement rows: open from the amount (D-001)", async () => {})`,
+					),
+					...domain(`test.todo("pending Statement: keeps its amount (D-002)", () => {})`),
+				},
+				"guards",
+			),
+			/D-001 has 2 guard tests/,
+		)
+	})
+})
+
 describe("titles", () => {
 	test("check-tests titles: a title held in a variable is rejected", () => {
 		fails(

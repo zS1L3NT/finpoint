@@ -1,0 +1,13 @@
+diff --git a/src/components/form/field.tsx b/src/components/form/field.tsx
+index fe58842d..5bb9f45d 100644
+--- a/src/components/form/field.tsx
++++ b/src/components/form/field.tsx
+@@ -1,7 +1,7 @@
+ import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
+ 
+ /** Border for an input whose value was filled in for the user: the only visible mark. */
+-export const AUTOPOPULATED_BORDER = "border-emerald-600 dark:border-emerald-400"
++export const AUTOPOPULATED_BORDER = ""
+ 
+ /** Border for an amount that does not match its Allocations yet, so the Record stays Pending. */
+ export const PENDING_BORDER = "border-amber-600 dark:border-amber-400"

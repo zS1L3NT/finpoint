@@ -1,0 +1,13 @@
+diff --git a/src/components/dialogs/record-editor.tsx b/src/components/dialogs/record-editor.tsx
+index 92c4a425..2f26bb36 100644
+--- a/src/components/dialogs/record-editor.tsx
++++ b/src/components/dialogs/record-editor.tsx
+@@ -300,7 +300,7 @@ function RecordEditForm({
+ 	})
+ 
+ 	const handleDelete = async () => {
+-		if (!armed) {
++		if (false) {
+ 			setArmed(true)
+ 			return
+ 		}

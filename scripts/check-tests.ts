@@ -5,7 +5,9 @@
 // Checks (all by default):
 //   guards     every decision in docs/decisions.md guarded by a browser or domain test has
 //              exactly one running test whose own title ends with its id; no test names an
-//              unknown id; a skipped, fixme or expected-failure test guards nothing
+//              unknown id; a skipped, fixme or expected-failure test guards nothing. A decision
+//              marked "broken, to restore" instead has exactly one test.fixme (Playwright) or
+//              test.todo (bun) guard that states it as written, until it is restored
 //   titles     new-suite test titles are literal and read `<subject>: <behaviour>`, with no
 //              bracketed code but a trailing decision id
 //   selectors  the new suite and every test helper it reaches find elements by role, label and
@@ -412,6 +414,13 @@ const running = (t: Test) => {
 	for (let suite = t.suite; suite; suite = suite.parent) if (suite.skipped) return false
 	return true
 }
+/** A guard held back until its decision is restored: test.fixme or test.todo, nothing else skipping it. */
+const pendingGuard = (t: Test) => {
+	const skipping = t.modifiers.filter(m => SKIPPING.has(m))
+	if (t.runtimeSkip || skipping.length !== 1 || !["fixme", "todo"].includes(skipping[0] as string)) return false
+	for (let suite = t.suite; suite; suite = suite.parent) if (suite.skipped) return false
+	return true
+}
 const effectiveTags = (t: Test) => {
 	const tags = [...t.tags]
 	for (let suite = t.suite; suite; suite = suite.parent) tags.push(...suite.tags)
@@ -681,10 +690,11 @@ const checks: Record<string, () => void> = {
 	guards() {
 		const register = "docs/decisions.md"
 		const text = read(register)
-		const decisions = new Map<string, { guard: string; line: number }>()
-		for (const match of text.matchAll(/^- \*\*(D-\d{3})\*\* .*; ([a-z ]+)\.\*$/gm)) {
+		const decisions = new Map<string, { guard: string; broken: boolean; line: number }>()
+		for (const match of text.matchAll(/^- \*\*(D-\d{3})\*\* .*\*([^*]*); ([a-z ]+)\.\*$/gm)) {
 			decisions.set(match[1] as string, {
-				guard: match[2] as string,
+				guard: match[3] as string,
+				broken: (match[2] as string).startsWith("broken"),
 				line: text.slice(0, match.index).split("\n").length,
 			})
 		}
@@ -693,7 +703,17 @@ const checks: Record<string, () => void> = {
 		for (const t of NEW_TESTS) {
 			const id = t.title.match(/\((D-\d{3})\)$/)?.[1]
 			if (!id) continue
-			if (!running(t)) {
+			const decision = decisions.get(id)
+			if (decision?.broken) {
+				if (running(t))
+					report(
+						t.file,
+						`${id} is broken, to restore in ${register}:${decision.line}; mark its guard test.fixme (test.todo in bun) until the code is restored, then change the status there`,
+						t.line,
+					)
+				else if (!pendingGuard(t))
+					report(t.file, `${id} is broken, to restore; its guard must be a plain test.fixme (test.todo in bun), not skipped or expected to fail`, t.line)
+			} else if (!running(t)) {
 				report(t.file, `${id}: a skipped, fixme or expected-failure test guards nothing; make it run or drop the id`, t.line)
 				continue
 			}
@@ -720,10 +740,11 @@ const checks: Record<string, () => void> = {
 					report(t.file, `${id} is guarded by a ${decision.guard} (${register}:${decision.line}); move this test to a ${want} file`, t.line)
 			}
 		}
-		for (const [id, { guard, line }] of decisions) {
+		for (const [id, { guard, broken, line }] of decisions) {
 			if (guards.has(id) || !["browser test", "domain test"].includes(guard)) continue
 			const folder = guard === "browser test" ? "tests/features" : "tests/logic"
-			report(register, `${id} is guarded by a ${guard} but no running test title ends with (${id}); add one in ${folder}`, line, true)
+			const kind = broken ? "test.fixme (test.todo in bun)" : "running test"
+			report(register, `${id} is guarded by a ${guard} but no ${kind} title ends with (${id}); add one in ${folder}`, line, true)
 		}
 	},
 

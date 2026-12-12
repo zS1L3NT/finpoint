@@ -1,0 +1,13 @@
+diff --git a/src/components/form/datetime-field.tsx b/src/components/form/datetime-field.tsx
+index 1f11239c..1c44382f 100644
+--- a/src/components/form/datetime-field.tsx
++++ b/src/components/form/datetime-field.tsx
+@@ -158,7 +158,7 @@ export default function DatetimeField({
+ 						!selectedTime && "text-muted-foreground",
+ 						invalid
+ 							? "border-destructive"
+-							: autopopulated?.time
++							: autopopulated?.date
+ 								? AUTOPOPULATED_BORDER
+ 								: null,
+ 					)}
