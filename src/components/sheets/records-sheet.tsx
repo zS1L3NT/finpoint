@@ -89,7 +89,7 @@ export default function RecordsSheet() {
 			shown?.effective_income === "true" ? "Income" : null,
 			shown?.effective_contributions === "true" ? "Contributions" : null,
 			shown?.effective_withdrawals === "true" ? "Withdrawals" : null,
-			shown?.is_allocated === "false" ? "Pending" : null,
+			shown?.is_allocated === "false" ? "Incomplete" : null,
 		]
 			.filter(Boolean)
 			.join(" · ") || "Records"

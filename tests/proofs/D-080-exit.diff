@@ -1,0 +1,13 @@
+diff --git a/src/components/selection-bar.tsx b/src/components/selection-bar.tsx
+index 4da24681..3047c7e7 100644
+--- a/src/components/selection-bar.tsx
++++ b/src/components/selection-bar.tsx
+@@ -74,7 +74,7 @@ export default function SelectionBar({
+ 			) : null}
+ 			{/* A leaving bar takes no presses from the moment it closes, so a row it is still fading
+ 			    off can be pressed at once. The bar inherits this from its wrapper, which has no box. */}
+-			<div className={open ? "contents" : "pointer-events-none contents"}>
++			<div className="contents">
+ 				<AnimatePresence>
+ 					{open ? (
+ 						<motion.aside

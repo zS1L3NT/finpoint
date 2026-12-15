@@ -1,0 +1,35 @@
+diff --git a/src/components/selection-bar.tsx b/src/components/selection-bar.tsx
+index ccb08f87..ce113b49 100644
+--- a/src/components/selection-bar.tsx
++++ b/src/components/selection-bar.tsx
+@@ -1,5 +1,5 @@
+ import { AnimatePresence, motion } from "framer-motion"
+-import { useEffect, useLayoutEffect, useRef, useState } from "react"
++import { useEffect, useRef, useState } from "react"
+ import { Button } from "@/components/ui/button"
+ import { useSidebar } from "@/components/ui/sidebar"
+ import { DURATION, EASE_OUT, SPRING } from "@/lib/motion"
+@@ -40,23 +40,6 @@ export default function SelectionBar({
+ 		document.addEventListener("click", record, true)
+ 		return () => document.removeEventListener("click", record, true)
+ 	}, [])
+-	// Opening over that control, such as a lower row's checkbox, scrolls it and its touch target
+-	// clear of the bar, so it can be unticked where it was ticked. It runs before paint, after the
+-	// bar's room below the content is reserved, so there is room to scroll into. The bar's resting
+-	// top comes from layout, which its entrance transform leaves alone.
+-	useLayoutEffect(() => {
+-		const node = bar.current
+-		const control = clicked.current
+-		if (!open || !node) return
+-		if (node.offsetHeight !== height) {
+-			setHeight(node.offsetHeight)
+-			return
+-		}
+-		if (!control?.isConnected || node.contains(control)) return
+-		const top = window.innerHeight - parseFloat(getComputedStyle(node).bottom) - height
+-		const covered = control.getBoundingClientRect().bottom + 24 - top
+-		if (covered > 0) window.scrollBy({ top: covered })
+-	}, [open, height])
+ 	// Centre over the content column rather than the window, so the bar never runs under the
+ 	// floating sidebar (its gap is the icon rail plus padding when collapsed).
+ 	const sidebarGap = isMobile

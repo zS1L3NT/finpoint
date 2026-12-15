@@ -148,7 +148,11 @@ export async function syncDrive(): Promise<DriveSyncResult> {
 	return { outcome: "pushed" }
 }
 
-export async function pushDrive(): Promise<void> {
+/**
+ * Upload this browser's data. `admit`, when given, is asked once everything before the upload
+ * has answered; false stops before anything is sent, and the result is false.
+ */
+export async function pushDrive(admit?: () => Promise<boolean>): Promise<boolean> {
 	if (!isDriveConfigured()) throw new Error("Google Drive is not set up yet (missing client ID).")
 
 	const token = await ensureDriveToken("push")
@@ -158,6 +162,7 @@ export async function pushDrive(): Promise<void> {
 	const storedFileId = await metaGet(FILE_ID_KEY)
 	let fileId = storedFileId
 	if (!fileId) fileId = (await findBackupFile(token))?.id ?? null
+	if (admit && !(await admit())) return false
 	const uploaded = await uploadBackupFile(token, JSON.stringify(snapshot), fileId)
 	const meta = await getFileMeta(token, uploaded.id).catch(() => null)
 	const now = new Date().toISOString()
@@ -167,15 +172,18 @@ export async function pushDrive(): Promise<void> {
 		db.meta.put({ key: LAST_HASH_KEY, value: localHash }),
 		db.meta.put({ key: REMOTE_TIME_KEY, value: meta?.modifiedTime ?? now }),
 	])
+	return true
 }
 
-export async function pullDrive(): Promise<void> {
+/** Restore from Drive; `admit` works as for `pushDrive`, asked before the download. */
+export async function pullDrive(admit?: () => Promise<boolean>): Promise<boolean> {
 	if (!isDriveConfigured()) throw new Error("Google Drive is not set up yet (missing client ID).")
 
 	const token = await ensureDriveToken("pull")
 	const storedFileId = await metaGet(FILE_ID_KEY)
 	const fileId = storedFileId ?? (await findBackupFile(token))?.id
 	if (!fileId) throw new Error("No backup found in Google Drive yet.")
+	if (admit && !(await admit())) return false
 
 	const text = await downloadBackupFile(token, fileId)
 	// Hash what the restore stored, not a later read: an edit made while the rest of this
@@ -189,6 +197,7 @@ export async function pullDrive(): Promise<void> {
 		db.meta.put({ key: LAST_HASH_KEY, value: localHash }),
 		db.meta.put({ key: REMOTE_TIME_KEY, value: meta?.modifiedTime ?? now }),
 	])
+	return true
 }
 
 export async function resumeDriveRedirect(

@@ -114,6 +114,7 @@ export function FormsSection() {
 					label="Payee"
 					value={payee}
 					placeholder="Choose payee"
+					clearLabel="Clear payee"
 					emptyText="No payees found."
 					items={PAYEES}
 					getItemId={item => item.id}
@@ -209,6 +210,7 @@ export function FormsSection() {
 					label="Disabled payee"
 					value={null}
 					placeholder="Choose payee"
+					clearLabel="Clear disabled payee"
 					emptyText="No payees found."
 					items={PAYEES}
 					getItemId={item => item.id}

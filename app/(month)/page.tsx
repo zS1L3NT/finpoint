@@ -527,7 +527,7 @@ function SummaryBand({
 					icon="lucide:percent"
 					label="Total surplus rate"
 					value={
-						summary.surplus_rate === null ? "—" : `${summary.surplus_rate.toFixed(1)}%`
+						summary.surplus_rate === null ? "-" : `${summary.surplus_rate.toFixed(1)}%`
 					}
 					detail={
 						summary.surplus_rate === null
@@ -580,7 +580,7 @@ function InvestmentRow({ summary }: { summary: AnalyticsSummary }) {
 				<DashboardMetric
 					icon="lucide:percent"
 					label="Net withdrawals / income"
-					value={rate === null ? "—" : `${rate.toFixed(1)}%`}
+					value={rate === null ? "-" : `${rate.toFixed(1)}%`}
 					detail={
 						rate === null
 							? "No positive net income"
@@ -612,7 +612,7 @@ function PaceSummary({
 	const highest = {
 		icon: "lucide:flame",
 		label: "Highest-spend day",
-		value: highestSpendingDay ? formatCurrency(highestSpendingDay.spending) : "—",
+		value: highestSpendingDay ? formatCurrency(highestSpendingDay.spending) : "-",
 		detail: highestSpendingDay
 			? DateTime.fromISO(highestSpendingDay.date).toFormat("d MMMM")
 			: "No spending yet",
@@ -642,7 +642,7 @@ function PaceSummary({
 					label: "Recommended pace",
 					value:
 						budget?.recommended_pace == null
-							? "—"
+							? "-"
 							: `${formatCurrency(budget.recommended_pace)} / day`,
 					detail: !budget
 						? `${daysLeft} · No planned amount`
@@ -671,7 +671,7 @@ function PaceSummary({
 					{
 						icon: "lucide:wallet",
 						label: remaining !== null && remaining < 0 ? "Over plan" : "Remaining",
-						value: remaining === null ? "—" : formatCurrency(Math.abs(remaining)),
+						value: remaining === null ? "-" : formatCurrency(Math.abs(remaining)),
 						detail:
 							amount === null ? "No planned amount" : "Plan less recorded spending",
 					},
@@ -735,7 +735,7 @@ function ReviewLinks({ data, month, year }: { data: DashboardData; month: string
 				>
 					<Link href={sheet.href({ is_allocated: "false" })} scroll={false}>
 						<IconifyIcon icon="lucide:circle-dashed" />
-						{data.review.pending_records} Pending Record
+						{data.review.pending_records} incomplete Record
 						{data.review.pending_records === 1 ? "" : "s"}
 					</Link>
 				</Button>

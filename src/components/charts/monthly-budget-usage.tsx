@@ -181,7 +181,7 @@ export default function MonthlyBudgetUsage({
 								}
 							>
 								{item?.amount === null
-									? "—"
+									? "-"
 									: centerCurrency(item?.amount ?? planned)}
 							</p>
 							<p className="mt-1 text-[0.6875rem] text-muted-foreground @[28rem]:text-xs">

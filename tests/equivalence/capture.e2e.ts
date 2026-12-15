@@ -1,8 +1,8 @@
 import { mkdirSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
-import { type Browser, expect, type Page, type Request, test } from "@playwright/test"
+import { type Browser, expect, type Locator, type Page, type Request, test } from "@playwright/test"
 import { type Fixture, fixture } from "../fixtures"
-import { CASES, type Case, IDS, type Sight } from "./cases"
+import { CASES, type Case, type CopyChange, IDS, type Sight } from "./cases"
 
 // Captures each case in the base app and the head app side by side, writes the base capture
 // as the snapshot and compares the head capture against it. Both apps get the same seed, the
@@ -19,7 +19,13 @@ import { CASES, type Case, IDS, type Sight } from "./cases"
 const URLS = { base: process.env.EQUIVALENCE_BASE_URL, head: process.env.EQUIVALENCE_HEAD_URL }
 const NOW = Date.parse("2026-10-15T12:00:00+08:00")
 const TIMEOUT = 20_000
-type Capture = { aria: string; png: Buffer; full: Buffer }
+/** A region painted over in both screenshots, with the copy change it belongs to. */
+type Region = {
+	change: CopyChange
+	box: { x: number; y: number; width: number; height: number } | null
+	text: string
+}
+type Capture = { aria: string; png: Buffer; full: Buffer; regions: Region[] }
 
 for (const c of CASES) {
 	test(c.id, async ({ browser }, testInfo) => {
@@ -28,8 +34,10 @@ for (const c of CASES) {
 			capture(browser, URLS.base, c).catch(labelled("base")),
 			capture(browser, URLS.head, c).catch(labelled("head")),
 		])
+		// An approved copy change reads as one name in the ARIA comparison, and nothing else does.
+		const copy = c.copy ?? []
 		for (const [name, value] of [
-			["aria.txt", base.aria],
+			["aria.txt", approve(base.aria, copy)],
 			["page.png", base.png],
 			["full-page.png", base.full],
 		] as const) {
@@ -38,6 +46,19 @@ for (const c of CASES) {
 			writeFileSync(path, value)
 		}
 		expect.soft(head.aria, "ARIA").toMatchSnapshot("aria.txt")
+		// What the screenshots paint over must sit in the same place in both apps and read the
+		// same once each approved old copy reads as the new.
+		expect
+			.soft(
+				head.regions.map(r => ({ box: r.box, text: r.text })),
+				"pixels",
+			)
+			.toEqual(
+				base.regions.map(r => ({
+					box: r.box,
+					text: r.text.split(r.change.from).join(r.change.to),
+				})),
+			)
 		await pixels("pixels", "page.png", base.png, head.png)
 		await pixels("full-page", "full-page.png", base.full, head.full)
 
@@ -131,6 +152,15 @@ async function capture(browser: Browser, baseURL: string, c: Case): Promise<Capt
 			await settle(page)
 		}
 		await steady(page)
+		const changes = await showsCopy(page, c.copy ?? [], baseURL === URLS.base ? "base" : "head")
+		const regions = await Promise.all(
+			changes.map(async ({ change, mask }) => ({
+				change,
+				box: await mask.boundingBox(),
+				text: await mask.innerText(),
+			})),
+		)
+		await paint(page, changes)
 
 		// The authoritative state, at the case's own viewport.
 		const { aria, png } = await still(page, false)
@@ -146,13 +176,83 @@ async function capture(browser: Browser, baseURL: string, c: Case): Promise<Capt
 		if (await fit(page, c.variant.viewport)) {
 			if (c.toast) await hold(page, c.toast)
 			await settle(page)
+			await paint(page, changes)
 		}
 		const full = (await still(page, true)).png
 		if (thrown.length) throw new Error(`The app threw: ${thrown.join(" | ")}`)
-		return { aria: `${aria}\n# Toasts raised: ${JSON.stringify(toasts)}`, png, full }
+		return { aria: `${aria}\n# Toasts raised: ${JSON.stringify(toasts)}`, png, full, regions }
 	} finally {
 		await context.close()
 	}
+}
+
+/**
+ * Fails unless this app shows each approved copy change's own copy exactly (`from` in the base,
+ * `to` in the head), and returns the regions its screenshots paint over. An open modal hides the
+ * page behind it from assistive technology, so hidden elements count.
+ */
+async function showsCopy(page: Page, changes: CopyChange[], side: "base" | "head") {
+	const regions: { change: CopyChange; mask: Locator }[] = []
+	for (const change of changes) {
+		const name = side === "base" ? change.from : change.to
+		const element = page
+			.getByRole(change.role, { name, exact: true, includeHidden: true })
+			.first()
+		await expect(element, `${change.decision}: ${change.role} "${name}"`).toBeVisible({
+			timeout: TIMEOUT,
+		})
+		if (change.mask === false) continue
+		const mask = change.mask ? page.getByLabel(change.mask.label, { exact: true }) : element
+		regions.push({ change, mask })
+	}
+	return regions
+}
+
+/**
+ * Paints over each approved copy change's region, grown by its `pad`, in one flat colour above
+ * everything, the same way in both apps. Painting again replaces the earlier paint. The paint
+ * is hidden from assistive technology, so the ARIA snapshot never sees it.
+ */
+async function paint(page: Page, regions: { change: CopyChange; mask: Locator }[]) {
+	const boxes = await Promise.all(
+		regions.map(async ({ change, mask }) => {
+			const box = await mask.boundingBox()
+			if (!box)
+				throw new Error(`${change.decision}: the region for "${change.to}" has no box.`)
+			return { ...box, pad: (change.mask && change.mask.pad) || 0 }
+		}),
+	)
+	await page.evaluate(boxes => {
+		const painted = globalThis as { equivalencePaint?: HTMLElement[] }
+		for (const old of painted.equivalencePaint ?? []) old.remove()
+		painted.equivalencePaint = boxes.map(({ x, y, width, height, pad }) => {
+			const cover = document.createElement("div")
+			cover.setAttribute("aria-hidden", "true")
+			Object.assign(cover.style, {
+				position: "absolute",
+				left: `${x + scrollX - pad}px`,
+				top: `${y + scrollY - pad}px`,
+				width: `${width + 2 * pad}px`,
+				height: `${height + 2 * pad}px`,
+				background: "#ff00ff",
+				zIndex: "2147483647",
+				pointerEvents: "none",
+			})
+			document.body.append(cover)
+			return cover
+		})
+	}, boxes)
+}
+
+/** The base's ARIA snapshot with each approved change's exact role and old name read as new. */
+function approve(aria: string, changes: CopyChange[]) {
+	return changes.reduce((text, { role, from, to }) => {
+		const old = JSON.stringify(from).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+		return text.replace(
+			new RegExp(`^(\\s*- ${role} )${old}(?=[: [\\n]|$)`, "gm"),
+			`$1${JSON.stringify(to).replaceAll("$", "$$$$")}`,
+		)
+	}, aria)
 }
 
 const labelled = (side: string) => (error: Error) => {

@@ -760,6 +760,7 @@ export default function RecordCreatorDialog({
 																	<AmountField
 																		id={field.name}
 																		ariaLabel="Amount"
+																		placeholder="0.00"
 																		value={field.state.value}
 																		errors={errors}
 																		suffix={`of ${formatCurrency(allocable)}`}

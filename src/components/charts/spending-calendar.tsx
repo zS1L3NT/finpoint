@@ -170,7 +170,7 @@ export default function SpendingCalendar({
 							style={{ backgroundColor: heat(level) }}
 						/>
 					))}
-					{max > 0 ? `${compact(cap)}${max > cap ? "+" : ""}` : "—"}
+					{max > 0 ? `${compact(cap)}${max > cap ? "+" : ""}` : "-"}
 				</span>
 			</div>
 		</div>

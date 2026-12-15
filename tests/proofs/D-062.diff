@@ -1,12 +1,24 @@
+diff --git a/src/components/dialogs/record-creator.tsx b/src/components/dialogs/record-creator.tsx
+index 1a7583c7..46342049 100644
+--- a/src/components/dialogs/record-creator.tsx
++++ b/src/components/dialogs/record-creator.tsx
+@@ -760,7 +760,6 @@ export default function RecordCreatorDialog({
+ 																	<AmountField
+ 																		id={field.name}
+ 																		ariaLabel="Amount"
+-																		placeholder="0.00"
+ 																		value={field.state.value}
+ 																		errors={errors}
+ 																		suffix={`of ${formatCurrency(allocable)}`}
 diff --git a/src/components/dialogs/record-editor.tsx b/src/components/dialogs/record-editor.tsx
-index 92c4a425..25e5a743 100644
+index e4964a26..92c4a425 100644
 --- a/src/components/dialogs/record-editor.tsx
 +++ b/src/components/dialogs/record-editor.tsx
-@@ -564,7 +564,6 @@ function RecordEditForm({
- 										<TextareaField
- 											id={field.name}
- 											label="Description"
--											placeholder="Optional notes"
- 											value={field.state.value}
- 											errors={mergeErrors(
- 												field.state.meta.errors,
+@@ -699,7 +699,6 @@ function RecordEditForm({
+ 																<AmountField
+ 																	id={field.name}
+ 																	ariaLabel="Amount"
+-																	placeholder="0.00"
+ 																	value={field.state.value}
+ 																	errors={errors}
+ 																	suffix={`of ${formatCurrency(allocable)}`}

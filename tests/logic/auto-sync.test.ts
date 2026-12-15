@@ -17,23 +17,27 @@ import { disconnectDriveSync, driveStatus, pullDrive, pushDrive } from "@/logic/
 import { fakeDrive } from "../support/fake-drive"
 
 // The engine runs in a browser tab. The tab here is a fake whose timers never fire on their
-// own: a test fires the debounce when it chooses, so nothing runs after the test ends.
+// own: a test fires the debounce when it chooses, so nothing runs after the test ends. The
+// engine lives exactly as long as this tab: it starts below and stops in afterAll, so a rerun
+// of this file starts a fresh engine on a fresh tab.
 const timers = new Map<number, () => void>()
 const listeners = new Map<string, () => void>()
+const listen = (type: string, run: () => void) => listeners.set(type, run)
+const unlisten = (type: string, run: () => void) => {
+	if (listeners.get(type) === run) listeners.delete(type)
+}
 let nextTimer = 1
 const tab = {
 	setTimeout: (run: () => void) => {
 		timers.set(nextTimer, run)
 		return nextTimer++
 	},
-	addEventListener: (type: string, run: () => void) => listeners.set(type, run),
+	addEventListener: listen,
+	removeEventListener: unlisten,
 }
 Object.defineProperty(globalThis, "window", { value: tab, writable: true, configurable: true })
 Object.defineProperty(globalThis, "document", {
-	value: {
-		hidden: false,
-		addEventListener: (type: string, run: () => void) => listeners.set(type, run),
-	},
+	value: { hidden: false, addEventListener: listen, removeEventListener: unlisten },
 	writable: true,
 	configurable: true,
 })
@@ -43,7 +47,13 @@ globalThis.clearTimeout = ((id: number) => {
 }) as typeof clearTimeout
 
 const drive = fakeDrive()
-startAutoSync()
+let stopAutoSync = startAutoSync()
+
+/** The tab raises `type`; the engine must be listening for it. */
+const fire = (type: "focus" | "online" | "pagehide" | "visibilitychange") => {
+	expect([...listeners.keys()]).toContain(type)
+	listeners.get(type)?.()
+}
 
 /** The debounce and any other due timer fire now. */
 const fireTimers = () => {
@@ -78,7 +88,7 @@ const uploaded = (uploads: number) =>
 // Every activity a cycle or manual operation starts, in order.
 const started: SyncActivity[] = []
 let shown: SyncActivity = null
-subscribeSync(() => {
+const unsubscribeDisplay = subscribeSync(() => {
 	const { activity } = snapshot()
 	if (activity && activity !== shown) started.push(activity)
 	shown = activity
@@ -93,6 +103,13 @@ const cycled = (before: number) =>
  * or stood aside.
  */
 const decided = () => db.meta.delete("auto-sync-test-barrier")
+/**
+ * Lets `count` meta-store reads go by, so work the engine started moves on that many steps.
+ * Varying the count lands the next action at each point of that work in turn.
+ */
+const steps = async (count: number) => {
+	for (let step = 0; step < count; step++) await db.meta.get("auto-sync-test-step")
+}
 
 /** Gives this tab a lock manager that records each request and grants it unless `free` is
  * false (another tab holds the lock). */
@@ -146,10 +163,11 @@ afterEach(async () => {
 	setSystemTime()
 	drive.restore()
 })
-afterAll(() => {
+afterAll(async () => {
 	unsubscribe()
-	// The engine's write hooks stay on the shared database: keep them inert for later files.
-	tab.setTimeout = () => 0
+	unsubscribeDisplay()
+	// Removes the engine's write hooks from the shared database and its listeners from this tab.
+	await stopAutoSync()
 	globalThis.clearTimeout = realClearTimeout
 })
 
@@ -287,7 +305,7 @@ test("Auto sync: going offline does not clear the activity of a push still runni
 	await held(1)
 
 	Object.assign(navigator, { onLine: false })
-	listeners.get("online")?.()
+	fire("online")
 	await setSyncPaused(false)
 	expect(snapshot()).toMatchObject({ kind: "offline", activity: "pushing" })
 })
@@ -299,14 +317,14 @@ test("Auto sync: leaving the page uploads pending writes, but not while another 
 	drive.uploads = 0
 	await write()
 	lockManager(false)
-	listeners.get("pagehide")?.()
+	fire("pagehide")
 	expect(flushes).toHaveLength(1)
 	await Promise.all(flushes)
 	expect(drive.arrived).toBe(1)
 	expect(drive.uploads).toBe(0)
 
 	lockManager()
-	listeners.get("pagehide")?.()
+	fire("pagehide")
 	expect(flushes).toHaveLength(2)
 	await Promise.all(flushes)
 	expect(drive.uploads).toBe(1)
@@ -379,7 +397,7 @@ test("Auto sync: saving to Drive announces nothing, and background sync announce
 	await setSyncPaused(false)
 	expect(events.map(event => event.title)).toEqual([
 		"Restored from Drive.",
-		"Both sides changed — choose which to keep.",
+		"Both sides changed - choose which to keep.",
 	])
 })
 
@@ -471,7 +489,7 @@ test("Auto sync: without a Google client the display reads unconfigured and noth
 	})
 
 	fireTimers()
-	listeners.get("pagehide")?.()
+	fire("pagehide")
 	await decided()
 	expect(started).toEqual([])
 	expect(flushes).toEqual([])
@@ -504,7 +522,7 @@ test("Auto sync: a restore and a conflict are announced with keys of their own, 
 	await setSyncPaused(false)
 	expect(events[1]).toEqual({
 		key: `conflict-${theirs}`,
-		title: "Both sides changed — choose which to keep.",
+		title: "Both sides changed - choose which to keep.",
 		detail: "Open Data and choose which copy to keep.",
 	})
 	expect(snapshot()).toMatchObject({
@@ -577,24 +595,24 @@ test("Auto sync: a hidden tab waits until it is shown, and a recent check is not
 	await write()
 	Object.assign(document, { hidden: true })
 	fireTimers()
-	listeners.get("focus")?.()
+	fire("focus")
 	await decided()
 	expect(started).toEqual([])
 
 	Object.assign(document, { hidden: false })
-	listeners.get("visibilitychange")?.()
+	fire("visibilitychange")
 	await uploaded(1)
 	const after = { checks, started: started.length }
 
-	listeners.get("focus")?.()
-	listeners.get("online")?.()
+	fire("focus")
+	fire("online")
 	await decided()
 	expect(started).toHaveLength(after.started)
 	expect(checks).toBe(after.checks)
 
 	await write()
 	timers.clear()
-	listeners.get("focus")?.()
+	fire("focus")
 	await uploaded(2)
 })
 
@@ -623,20 +641,208 @@ test("Auto sync: leaving the page uploads nothing while paused, offline or witho
 	await pushDrive()
 	await write()
 	lockManager()
+	// The control: unpaused, online and signed in, leaving uploads the write.
+	fire("pagehide")
+	await Promise.all(flushes)
+	expect(drive.uploads).toBe(2)
+	flushes.length = 0
+
+	await write()
 	await setSyncPaused(true)
-	listeners.get("pagehide")?.()
+	fire("pagehide")
 	expect(flushes).toEqual([])
 
 	Object.assign(navigator, { onLine: false })
 	await setSyncPaused(false)
-	listeners.get("pagehide")?.()
+	fire("pagehide")
 	expect(flushes).toEqual([])
 
 	Object.assign(navigator, { onLine: true })
 	await disconnectDrive()
-	listeners.get("pagehide")?.()
+	fire("pagehide")
 	expect(flushes).toEqual([])
+	expect(drive.uploads).toBe(2)
+})
+
+test("Auto sync: Pause pressed while a focus check is still reading stays shown, and leaving the page then uploads nothing", {
+	timeout: 30_000,
+}, async () => {
+	lockManager()
+	const leaks: { at: number; paused: boolean; uploads: number }[] = []
+	for (let at = 0; at < 24; at++) {
+		await setSyncPaused(false)
+		fire("focus")
+		await steps(at % 12)
+		await setSyncPaused(true)
+		// Long enough for the focus check to finish whatever it started.
+		await steps(30)
+		await write()
+		const before = drive.uploads
+		fire("pagehide")
+		await Promise.all(flushes)
+		const paused = snapshot().paused
+		const uploads = drive.uploads - before
+		if (!paused || uploads) leaks.push({ at, paused, uploads })
+	}
+	expect(leaks).toEqual([])
+
+	// The controls: resumed, the same focus and leaving events each upload a new write.
+	await setSyncPaused(false)
+	const resumed = drive.uploads
+	await write()
+	fire("focus")
+	await uploaded(resumed + 1)
+	await write()
+	fire("pagehide")
+	await Promise.all(flushes)
+	expect(drive.uploads).toBe(resumed + 2)
+})
+
+test("Auto sync: Pause pressed while a focus check waits on Drive stops its upload, and resuming uploads the write", {
+	timeout: 30_000,
+}, async () => {
+	await pushDrive()
+	const pending = await write()
+	// Hold Drive's answer about the backup, the focus check's last request before it uploads.
+	let asked = false
+	const { promise: held, resolve: answer } = Promise.withResolvers<void>()
+	drive.onRequest = async path => {
+		if (asked || !path.startsWith("/drive/v3/files/")) return
+		asked = true
+		await held
+	}
+	timers.clear()
+	fire("focus")
+	await until(() => asked, "the focus check to ask Drive about the backup")
+	await setSyncPaused(true)
+	answer()
+	await until(() => snapshot().activity === null, "the focus check to settle")
+	// No upload request reached Drive after Pause.
+	expect(drive.arrived).toBe(1)
+	expect(snapshot()).toMatchObject({ paused: true, localDirty: true })
+
+	await setSyncPaused(false)
+	expect(drive.uploads).toBe(2)
+	expect(ids(uploadedCategories(2))).toContain(pending.id)
+	expect(snapshot()).toMatchObject({ paused: false, localDirty: false })
+})
+
+test("Auto sync: stopping waits for the cycle a Resume started, and the engine starts again afterwards", {
+	timeout: 30_000,
+}, async () => {
+	await pushDrive()
+	const pending = await write()
+	await setSyncPaused(true)
+	// Hold Drive's answer about the backup while Resume's cycle checks it.
+	let asked = false
+	const { promise: held, resolve: answer } = Promise.withResolvers<void>()
+	drive.onRequest = async path => {
+		if (asked || !path.startsWith("/drive/v3/files/")) return
+		asked = true
+		await held
+	}
+	const resumed = setSyncPaused(false)
+	await until(() => asked, "Resume's cycle to ask Drive about the backup")
+	let stopped = false
+	const stopping = stopAutoSync().then(() => {
+		stopped = true
+	})
+	try {
+		await steps(10)
+		expect(stopped).toBe(false)
+	} finally {
+		// Released either way, so a failure here never leaves the cycle hanging.
+		answer()
+		await resumed
+		await stopping
+	}
+	// The cycle it admitted finished its upload before stopping resolved, and nothing runs now.
+	expect(drive.uploads).toBe(2)
+	expect(ids(uploadedCategories(2))).toContain(pending.id)
+	expect(drive.inFlight).toBe(0)
+	expect(snapshot().activity).toBeNull()
+	expect(listeners.size).toBe(0)
+	await steps(10)
+	expect(drive.uploads).toBe(2)
+
+	// Started again on the same tab, it listens and uploads a new write on focus.
+	stopAutoSync = startAutoSync()
+	timers.clear()
+	await write()
+	fire("focus")
+	await uploaded(3)
+})
+
+test("Auto sync: a Resume while the engine is stopping starts no cycle", {
+	timeout: 30_000,
+}, async () => {
+	await pushDrive()
+	await write()
+	await setSyncPaused(true)
+	let asked = false
+	const { promise: held, resolve: answer } = Promise.withResolvers<void>()
+	drive.onRequest = async path => {
+		if (asked || !path.startsWith("/drive/v3/files/")) return
+		asked = true
+		await held
+	}
+	const resumed = setSyncPaused(false)
+	await until(() => asked, "Resume's cycle to ask Drive about the backup")
+	const stopping = stopAutoSync()
+	try {
+		// A cycle that started now would read the device as offline before it did anything else.
+		expect(snapshot().kind).not.toBe("offline")
+		Object.assign(navigator, { onLine: false })
+		await setSyncPaused(false)
+		await steps(10)
+		expect(snapshot().kind).not.toBe("offline")
+	} finally {
+		Object.assign(navigator, { onLine: true })
+		answer()
+		await resumed
+		await stopping
+	}
+
+	stopAutoSync = startAutoSync()
+	timers.clear()
+})
+
+test("Auto sync: leaving the page uploads nothing while another tab has paused sync, and leaving after it resumes uploads the same write", {
+	timeout: 30_000,
+}, async () => {
+	await pushDrive()
+	const pending = await write()
+	lockManager()
+	// Pausing in another tab writes the shared flag; this tab's display has not caught up.
+	await db.meta.put({ key: "drive_sync_paused", value: "1" })
+	fire("pagehide")
+	await Promise.all(flushes)
 	expect(drive.uploads).toBe(1)
+
+	// The other tab resumes. Nothing new is written, and leaving again uploads that write.
+	await db.meta.delete("drive_sync_paused")
+	fire("pagehide")
+	await Promise.all(flushes)
+	expect(drive.uploads).toBe(2)
+	expect(ids(uploadedCategories(2))).toContain(pending.id)
+})
+
+test("Auto sync: a display refresh that overlaps a write still shows the write as unsynced", {
+	timeout: 30_000,
+}, async () => {
+	// Paused, so no cycle uploads the write before the display is read.
+	await setSyncPaused(true)
+	const lost: number[] = []
+	for (let at = 0; at < 16; at++) {
+		await pushDrive()
+		await resetSyncDisplay()
+		const refresh = resetSyncDisplay()
+		await steps(at)
+		await write()
+		await refresh
+		if (!snapshot().localDirty) lost.push(at)
+	}
+	expect(lost).toEqual([])
 })
 
 test("Auto sync: coming back online uploads what was written offline", {
@@ -650,7 +856,7 @@ test("Auto sync: coming back online uploads what was written offline", {
 	expect(started).toEqual([])
 
 	Object.assign(navigator, { onLine: true })
-	listeners.get("online")?.()
+	fire("online")
 	await uploaded(1)
 	expect(snapshot()).toMatchObject({ kind: "up-to-date", localDirty: false })
 })
@@ -661,7 +867,7 @@ test("Auto sync: a tab that is hidden again checks nothing, but resuming checks 
 	await write()
 	timers.clear()
 	Object.assign(document, { hidden: true })
-	listeners.get("visibilitychange")?.()
+	fire("visibilitychange")
 	await decided()
 	expect(started).toEqual([])
 
@@ -682,13 +888,13 @@ test("Auto sync: with nothing written, a check waits thirty seconds after the la
 	const first = { checks, started: started.length }
 
 	setSystemTime(new Date(start + 29_999))
-	listeners.get("focus")?.()
+	fire("focus")
 	await decided()
 	expect(started).toHaveLength(first.started)
 	expect(checks).toBe(first.checks)
 
 	setSystemTime(new Date(start + 30_000))
-	listeners.get("focus")?.()
+	fire("focus")
 	await cycled(first.started)
 	expect(checks).toBe(first.checks + 1)
 })
@@ -719,7 +925,7 @@ test("Auto sync: forgetting Drive drops a pending upload", { timeout: 30_000 }, 
 	timers.clear()
 	lockManager()
 	await resetSyncDisplay()
-	listeners.get("pagehide")?.()
+	fire("pagehide")
 	expect(flushes).toEqual([])
 	expect(drive.uploads).toBe(1)
 })

@@ -14,6 +14,7 @@ import {
 	releaseWrites,
 	storedRows,
 } from "../support/record-editing"
+import { box } from "../support/shell"
 
 type Box = { x: number; y: number; width: number; height: number }
 
@@ -418,9 +419,10 @@ test("form fields: suggestions filter as typed, selects, comboboxes and dates co
 	await expect(title).toHaveValue("FairPrice Run")
 
 	await chooseCategory(page, dialog, "Dining Out")
-	// Its clear button has no accessible name, so clear it by deleting the text.
-	await dialog.getByLabel("Category", { exact: true }).fill("")
-	await dialog.getByLabel("Category", { exact: true }).press("Tab")
+	await expect(dialog.getByLabel("Category", { exact: true })).toHaveValue("Dining Out")
+	const clear = dialog.getByRole("button", { name: "Clear Category", exact: true })
+	await expect(clear).toBeVisible()
+	await clear.click()
 	await expect(dialog.getByLabel("Category", { exact: true })).toHaveValue("")
 
 	await dialog.getByLabel("Treatment", { exact: true }).click()
@@ -615,8 +617,24 @@ function level(a: Box, b: Box) {
 	return Math.abs(a.y + a.height / 2 - (b.y + b.height / 2)) < 6
 }
 
-// The app places the toggle above the Location input, and on phones the rule editor's toggle
-// below its label; D-068 is broken, to restore.
+test("Statement rule editor: the Location format toggle sits level with the Location label on a phone and a desktop", async ({
+	page,
+}) => {
+	for (const width of [390, 1440]) {
+		await page.setViewportSize({ width, height: 900 })
+		const rule = await openFrom(page, "/statement-rules", "New rule", "New rule")
+		const toggle = await box(rule.getByRole("group", { name: "Location format" }))
+		const label = await box(rule.getByText("Location", { exact: true }))
+		expect(level(toggle, label), `${width}px: the toggle's centre line`).toBe(true)
+		expect(toggle.x, `${width}px: the toggle sits after its label`).toBeGreaterThan(label.x)
+		await page.keyboard.press("Escape")
+		await expect(rule).toHaveCount(0)
+	}
+})
+
+// Both editors place the toggle on the label's line, above the Location input, as the operator
+// approved (C-025); "left of the Location input" comes from issue #80 before that design. D-068
+// stays broken, to restore, until the operator rules on the placement.
 test.fixme("Location fields: a labelled two-option toggle left of the Location input splits it, and the rule editor's compact toggle sits level with its label (D-068)", async ({
 	page,
 }) => {

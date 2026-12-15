@@ -288,7 +288,7 @@ async function exchangeDriveCode(code: string, mode: "popup" | "redirect"): Prom
 export async function completeDriveRedirect(code: string): Promise<string> {
 	vaultProven = null
 	if (typeof navigator !== "undefined" && !navigator.onLine) {
-		throw new Error("You're offline — reconnect to sync with Google Drive.")
+		throw new Error("You're offline - reconnect to sync with Google Drive.")
 	}
 	return exchangeDriveCode(code, "redirect")
 }
@@ -300,7 +300,7 @@ export async function ensureDriveToken(action: DriveAction = "sync"): Promise<st
 	// Prefer the invisible refresh first: interactive sign-in is only warranted when
 	// the grant itself is gone (first connect, revoked access).
 	if (typeof navigator !== "undefined" && !navigator.onLine) {
-		throw new Error("You're offline — reconnect to sync with Google Drive.")
+		throw new Error("You're offline - reconnect to sync with Google Drive.")
 	}
 	try {
 		return await ensureDriveTokenSilent()
@@ -362,7 +362,7 @@ async function driveFetch(path: string, token: string, init?: RequestInit) {
 	}
 	if (response.status === 401 || response.status === 403) {
 		cachedToken = null
-		throw new Error("Google Drive needs reconnecting — connect again and retry.")
+		throw new Error("Google Drive needs reconnecting - connect again and retry.")
 	}
 	if (!response.ok) throw new Error("Google Drive request failed.")
 	return response

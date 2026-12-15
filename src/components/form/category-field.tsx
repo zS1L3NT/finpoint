@@ -23,6 +23,7 @@ export default function CategoryField({
 			{...props}
 			value={categoriesFlat.find(category => category.id === value) ?? null}
 			placeholder={placeholder}
+			clearLabel="Clear Category"
 			emptyText="No categories found."
 			items={categoriesFlat}
 			getItemId={category => category.id}

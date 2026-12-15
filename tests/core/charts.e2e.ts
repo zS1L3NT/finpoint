@@ -688,7 +688,9 @@ test.describe("pinned overview date", () => {
 			).toBeVisible()
 			await expect(metric(page, "Total spending")).toContainText("$1,400.00")
 			await expect(metric(page, "Total shortfall")).toContainText("$1,400.00")
-			await expect(metric(page, "Total surplus rate")).toContainText("—")
+			await expect(metric(page, "Total surplus rate")).toContainText(
+				/rate\s*-\s*No positive net income/,
+			)
 			await page.getByRole("button", { name: "Next month", exact: true }).click()
 			await expect(metric(page, "Total spending")).toContainText("$286.63")
 		})
@@ -909,7 +911,9 @@ test.describe("pinned overview date", () => {
 		await expect(metric(page, "Total income")).toContainText("$0.00")
 		await expect(metric(page, "Total spending")).toContainText("$0.00")
 		await expect(metric(page, "Total balance")).toContainText("$0.00")
-		await expect(metric(page, "Total surplus rate")).toContainText("—")
+		await expect(metric(page, "Total surplus rate")).toContainText(
+			/rate\s*-\s*No positive net income/,
+		)
 		await expect(metric(page, "Total surplus rate")).toContainText("No positive net income")
 		await expect(card(page, "Category trend")).toContainText(
 			"No spending in the available months.",

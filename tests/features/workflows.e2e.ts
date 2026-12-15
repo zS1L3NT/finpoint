@@ -139,9 +139,7 @@ test("Allocate to Records: every row shows its checkbox with no Select mode, and
 	await expect(target).toBeChecked()
 })
 
-// Each checkbox's target is 42px square (14px past its inner box, which sits inside the 1px
-// border), so a press 21px from its centre misses.
-test.fixme("Allocate to Records: every row always shows a checkbox with a 44px target, there is no Select mode, and clicking a row opens the Statement preview (D-080)", async ({
+test("Allocate to Records: every row always shows a checkbox with a 44px target, there is no Select mode, and clicking a row opens the Statement preview (D-080)", async ({
 	page,
 }) => {
 	await page.goto("/allocator")
@@ -153,13 +151,13 @@ test.fixme("Allocate to Records: every row always shows a checkbox with a 44px t
 	await expect(page.getByRole("button", { name: /^Select( mode)?$/ })).toHaveCount(0)
 	await expect(page.getByRole("switch")).toHaveCount(0)
 
-	// A press 21px from a checkbox's centre, in each direction, toggles it: a 44px target.
+	// A press 21px from a checkbox's centre, in each direction, toggles it: a 44px target. Each
+	// press aims at where the checkbox is now, as a finger would: the Selection Bar opening over a
+	// lower row scrolls the row clear of it, and a press the bar still covers misses.
 	for (const target of await boxes.all()) {
 		const name = await target.getAttribute("aria-label")
 		// The whole target area, centred in the viewport, so no press falls off screen.
 		await target.evaluate(element => element.scrollIntoView({ block: "center" }))
-		const centre = await box(target)
-		const [x, y] = [centre.x + centre.width / 2, centre.y + centre.height / 2]
 		let checked = false
 		for (const [dx, dy] of [
 			[-21, 0],
@@ -167,7 +165,11 @@ test.fixme("Allocate to Records: every row always shows a checkbox with a 44px t
 			[0, -21],
 			[0, 21],
 		] as const) {
-			await page.mouse.click(x + dx, y + dy)
+			const centre = await box(target)
+			await page.mouse.click(
+				centre.x + centre.width / 2 + dx,
+				centre.y + centre.height / 2 + dy,
+			)
 			checked = !checked
 			await expect(target, `${name}: a press at ${dx}, ${dy}`).toBeChecked({ checked })
 			await expect(preview(page)).toHaveCount(0)
@@ -183,6 +185,72 @@ test.fixme("Allocate to Records: every row always shows a checkbox with a 44px t
 	await page.keyboard.press("Escape")
 	await expect(preview(page)).toHaveCount(0)
 	await expect(target).toBeChecked()
+})
+
+test("Allocate to Records: on a phone in WebKit, a tapped lower row rests clear of the Selection Bar and a second tap unticks it", async ({
+	playwright,
+}) => {
+	// WebKit leaves focus on the page body after a tap, unlike Chromium, so this runs there.
+	const browser = await playwright.webkit.launch()
+	const { baseURL, colorScheme, locale, timezoneId } = test.info().project.use
+	const context = await browser.newContext({
+		baseURL,
+		colorScheme,
+		locale,
+		timezoneId,
+		viewport: { width: 390, height: 844 },
+		isMobile: true,
+		hasTouch: true,
+	})
+	const page = await context.newPage()
+	await setDateOnly(page, NOW)
+	await seed(page, fixture("populated"))
+	await page.goto("/allocator")
+	// STARBUCKS 4455 is the last row, so the page cannot scroll it above where the bar opens.
+	const target = checkbox(page, starbucks)
+	await target.evaluate(element => element.scrollIntoView({ block: "center" }))
+	await target.tap()
+	await expect(target).toBeChecked()
+	await expect(bar(page)).toBeVisible()
+	await settle(page)
+	const row = await box(target)
+	// The whole 44px target, 22px past the checkbox's centre, sits above the bar.
+	expect(row.y + row.height / 2 + 22).toBeLessThanOrEqual((await box(bar(page))).y)
+	await target.tap()
+	await expect(target).not.toBeChecked()
+	await expect(bar(page)).toHaveCount(0)
+	await browser.close()
+})
+
+test("Allocate to Records: a press on a row the leaving Selection Bar still covers ticks that row", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 })
+	await page.goto("/allocator")
+	// Scrolled to the end once the list has settled, STARBUCKS 4455, the last row, sits where the
+	// bar shows. Scrolled any earlier, rows still arriving above it push it off the screen.
+	const last = checkbox(page, starbucks)
+	await expect(page.getByRole("checkbox", { name: /^Select statement / })).toHaveCount(6)
+	await settle(page)
+	await last.evaluate(element => element.scrollIntoView({ block: "end" }))
+	const first = checkbox(page, sheng)
+	await first.click()
+	await expect(bar(page)).toBeVisible()
+	await settle(page)
+	const below = await box(last)
+	expect(below.y + below.height / 2).toBeGreaterThan((await box(bar(page))).y)
+	expect(below.y + below.height, "the row's checkbox is on the screen").toBeLessThanOrEqual(844)
+	// Unticking the only pick sends the bar away. Animations held, the press lands while it is still
+	// leaving, however slowly the press arrives.
+	const cdp = await page.context().newCDPSession(page)
+	await cdp.send("Animation.enable")
+	await cdp.send("Animation.setPlaybackRate", { playbackRate: 0 })
+	await first.click()
+	await expect(first).not.toBeChecked()
+	await expect(bar(page)).toHaveCount(1)
+	await page.mouse.click(below.x + below.width / 2, below.y + below.height / 2)
+	await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 })
+	await expect(last).toBeChecked()
 })
 
 test("Allocate to Records: the selection card offers no Replace pending action, on a phone or a desktop (D-081)", async ({
@@ -385,7 +453,10 @@ test("Allocate to Records: an allocated Statement fades out and the rows below s
 		await page.goto("/allocator")
 		await checkbox(page, sheng).click()
 		await page.getByRole("button", { name: "Allocate to Record", exact: true }).click()
-		const sheet = page.getByRole("dialog", { name: "Allocate to pending record", exact: true })
+		const sheet = page.getByRole("dialog", {
+			name: "Allocate to incomplete Record",
+			exact: true,
+		})
 		await sheet.getByLabel("Search records").fill("StashAway")
 		await sheet.getByRole("button", { name: /StashAway Deposit/ }).click()
 		const editor = page.getByRole("dialog", { name: "Edit Record", exact: true })

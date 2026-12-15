@@ -279,7 +279,10 @@ test("app modal surfaces: backdrops darken the page at half opacity", {
 			})
 			.check()
 		await page.getByRole("button", { name: "Allocate to Record", exact: true }).click()
-		const sheet = page.getByRole("dialog", { name: "Allocate to pending record", exact: true })
+		const sheet = page.getByRole("dialog", {
+			name: "Allocate to incomplete Record",
+			exact: true,
+		})
 		await expect(sheet).toBeVisible()
 		const alpha = await settledOverlayAlpha(page, "sheet-overlay")
 		expect(alpha).toBeGreaterThan(0.48)

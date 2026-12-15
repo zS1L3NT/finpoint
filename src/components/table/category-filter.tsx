@@ -58,8 +58,11 @@ export default function CategoryFilter({
 						className="justify-self-end"
 					/>
 				</PopoverTrigger>
+				{/* Fixed, as comboboxes are: the list scrolls its first option into view as it mounts,
+				    which scrolls the page too while the popup is still unplaced in the document. */}
 				<PopoverContent
 					align="start"
+					positionMethod="fixed"
 					variant="filter"
 					className="w-[calc(100vw-2rem)] overflow-hidden sm:w-72"
 				>

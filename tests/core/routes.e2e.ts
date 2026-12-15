@@ -816,7 +816,7 @@ test.describe("pinned 15 October 2026 date", () => {
 		await page.goto(`/?${month}`)
 		const header = page.locator("main header")
 		const review = header.getByLabel("Review this month")
-		const pending = review.getByRole("link", { name: /Pending Records?$/ })
+		const pending = review.getByRole("link", { name: /incomplete Records?$/ })
 		await expect(pending).toBeVisible()
 		const [links, subtitle] = await Promise.all([
 			review.boundingBox(),
@@ -826,7 +826,7 @@ test.describe("pinned 15 October 2026 date", () => {
 		expect(links.y).toBeGreaterThan(subtitle.y + subtitle.height - 1)
 		expect(links.y - (subtitle.y + subtitle.height)).toBeLessThanOrEqual(16)
 		await pending.click()
-		await expect(page.getByRole("dialog", { name: "Pending", exact: true })).toBeVisible()
+		await expect(page.getByRole("dialog", { name: "Incomplete", exact: true })).toBeVisible()
 	})
 	test("Record lists: each Record shows its Monthly Budget under its title, not its category name", async ({
 		page,

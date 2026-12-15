@@ -1,0 +1,13 @@
+diff --git a/src/components/ui/combobox.tsx b/src/components/ui/combobox.tsx
+index 4285bc8c..3dcf8124 100644
+--- a/src/components/ui/combobox.tsx
++++ b/src/components/ui/combobox.tsx
+@@ -94,7 +94,7 @@ function ComboboxInput({
+             <ComboboxTrigger />
+           </InputGroupButton>
+         )}
+-        {showClear && <ComboboxClear disabled={disabled} aria-label={clearLabel} />}
++        {showClear && <ComboboxClear disabled={disabled} />}
+       </InputGroupAddon>
+       {children}
+     </InputGroup>

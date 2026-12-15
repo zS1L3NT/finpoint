@@ -482,7 +482,7 @@ test.describe("harness widgets section", () => {
 			await option.click()
 			await expect(page.getByTestId("payee-value")).toHaveText("Payee value: Groceries")
 
-			await page.locator('[data-slot="combobox-clear"]').click()
+			await page.getByRole("button", { name: "Clear payee", exact: true }).click()
 			await expect(page.getByTestId("payee-value")).toHaveText("Payee value: none")
 			// Clearing resets Base UI's input text after the value change; on a fast host,
 			// typing before that reset lands left the list filtered by the old label.
@@ -1282,7 +1282,7 @@ test.describe("harness widgets section", () => {
 			await expect(page.getByTestId("combobox-value")).toHaveText("Combobox value: Banana")
 			await input.focus()
 			await page.keyboard.press("Tab")
-			const clear = page.locator('[data-slot="combobox-clear"]')
+			const clear = page.getByRole("button", { name: "Clear fruit", exact: true })
 			await expect(clear).toBeFocused()
 			await page.keyboard.press("Enter")
 			await expect(page.getByTestId("combobox-value")).toHaveText("Combobox value: none")
@@ -1883,7 +1883,7 @@ test("combobox field: reopening while the list fades out filters by the new sear
 	await input.pressSequentially("Gro")
 	await pickOption(page.getByRole("option", { name: "Groceries" }))
 	await expect(page.getByTestId("payee-value")).toHaveText("Payee value: Groceries")
-	await page.locator('[data-slot="combobox-clear"]').click({ force: true })
+	await page.getByRole("button", { name: "Clear payee", exact: true }).click({ force: true })
 	await input.click({ force: true })
 	await input.pressSequentially("zzz")
 	await expect(page.getByText("No payees found.")).toBeVisible()

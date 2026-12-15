@@ -313,7 +313,7 @@ export default function DataSettingsPage() {
 			toast.success("Restored data from your Drive.")
 			warnIfVaultUnproven()
 		} else if (result.outcome === "conflict") {
-			toast.warning("Both sides changed — choose which to keep.")
+			toast.warning("Both sides changed - choose which to keep.")
 		} else toast.info("Nothing to sync yet.")
 	}
 

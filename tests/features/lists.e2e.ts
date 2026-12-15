@@ -289,6 +289,36 @@ test("Records table: the Category filter narrows Records and survives a reload",
 	await expect(openRecord(page, "Monthly Salary")).toHaveCount(0)
 })
 
+test("Category filter: opening it by click or by keyboard leaves the page where it was scrolled", async ({
+	page,
+}) => {
+	await seed(page, fixture("dense"))
+	await page.goto("/records")
+	const trigger = page.getByRole("button", { name: "Any category", exact: true })
+	const first = page.getByRole("option").first()
+	await expect(trigger).toBeVisible()
+	const scrollY = () => page.evaluate(() => window.scrollY)
+	// Scrolled down so the top of the page is out of view, with the filter still on screen.
+	const { y } = await box(trigger)
+	await page.mouse.wheel(0, Math.max(120, y - 100))
+	await expect.poll(scrollY).toBeGreaterThanOrEqual(120)
+	await expect(trigger).toBeInViewport()
+	const scrolled = await scrollY()
+
+	await trigger.click()
+	await expect(first).toBeVisible()
+	await settle(page)
+	expect(await scrollY(), "opened by click").toBe(scrolled)
+	await page.keyboard.press("Escape")
+	await expect(first).toHaveCount(0)
+
+	await trigger.focus()
+	await page.keyboard.press("Enter")
+	await expect(first).toBeVisible()
+	await settle(page)
+	expect(await scrollY(), "opened by keyboard").toBe(scrolled)
+})
+
 test("Records table: zero and signed amount filters apply, a day subtotals positive and negative Records, and Paid exactly zero works from the filter", async ({
 	page,
 }) => {

@@ -23,8 +23,8 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 	{
 		heading: "Backups you control",
 		body: [
-			"Backup file (download / restore): the file you download contains everything above in plain JSON. It goes wherever you put it — your disk, your cloud, your messages. Whoever holds the file can read it, so treat it like a bank statement.",
-			"Google Drive sync (optional): if you connect it, the app writes the same plain-JSON backup to a hidden app folder in your own Google Drive and reads it back on your other devices. The file is not encrypted beyond what Google Drive itself provides, so Google — like anyone with access to your Drive — could read it. It is your Drive, under your Google account and Google's Privacy Policy.",
+			"Backup file (download / restore): the file you download contains everything above in plain JSON. It goes wherever you put it - your disk, your cloud, your messages. Whoever holds the file can read it, so treat it like a bank statement.",
+			"Google Drive sync (optional): if you connect it, the app writes the same plain-JSON backup to a hidden app folder in your own Google Drive and reads it back on your other devices. The file is not encrypted beyond what Google Drive itself provides, so Google - like anyone with access to your Drive - could read it. It is your Drive, under your Google account and Google's Privacy Policy.",
 			"Our sign-in endpoint exchanges and refreshes Google tokens. The browser uses the access token to read and write the app's backup folder in your Drive. Your financial data does not pass through the sign-in endpoint.",
 		],
 	},
@@ -32,7 +32,7 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 		heading: "Staying signed in to Drive (optional)",
 		body: [
 			"To spare you from re-approving Google every hour, connecting offers an optional lasting sign-in. Your browser sends a one-time code to our small auth endpoint, which exchanges it with Google and returns the lasting grant sealed inside an encrypted, httpOnly cookie (about 30 days) that JavaScript cannot read.",
-			"What the server holds: nothing but that sealed grant, inside a cookie that lives in your browser — there is no account database, and your financial data never passes through our server at all. The grant covers only the app's own Drive folder.",
+			"What the server holds: nothing but that sealed grant, inside a cookie that lives in your browser - there is no account database, and your financial data never passes through our server at all. The grant covers only the app's own Drive folder.",
 			"Logging out (Disconnect on the Data page, or revoking Finpoint in your Google account's third-party access page) deletes the cookie and tells Google to invalidate the grant.",
 		],
 	},
@@ -49,14 +49,14 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 		heading: "Your control",
 		body: [
 			"Access and delete everything locally at any time: use Clear all data on the Data page, clear the browser's site data, disconnect Google Drive, or delete the backup file from your Drive's app folder.",
-			"Because we hold no copy of your data, there is nothing for us to export or erase on request — that is the point of the design.",
+			"Because we hold no copy of your data, there is nothing for us to export or erase on request - that is the point of the design.",
 		],
 	},
 	{
 		heading: "Security and its limits",
 		body: [
 			"Traffic is encrypted in transit (HTTPS). Beyond that, your data's safety rests on your device and accounts: use your operating system's screen lock, keep your browser and Google account secure, and back up before switching devices.",
-			"Sync replaces the whole dataset, not individual edits — see the Terms of Service. Review what sync will do before confirming.",
+			"Sync replaces the whole dataset, not individual edits - see the Terms of Service. Review what sync will do before confirming.",
 		],
 	},
 	{
@@ -74,7 +74,7 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 	{
 		heading: "Contact",
 		body: [
-			"Questions about this policy: contact the person or repository that provided you this copy of Finpoint. These documents are templates, not legal advice — have them reviewed by a lawyer before relying on them for a public release.",
+			"Questions about this policy: contact the person or repository that provided you this copy of Finpoint. These documents are templates, not legal advice - have them reviewed by a lawyer before relying on them for a public release.",
 		],
 	},
 ]

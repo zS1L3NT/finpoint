@@ -1,0 +1,12 @@
+diff --git a/src/components/selection-bar.tsx b/src/components/selection-bar.tsx
+index 4da24681..0c748c1a 100644
+--- a/src/components/selection-bar.tsx
++++ b/src/components/selection-bar.tsx
+@@ -79,6 +79,7 @@ export default function SelectionBar({
+ 					{open ? (
+ 						<motion.aside
+ 							ref={measure}
++							layout="position"
+ 							initial={{ opacity: 0, y: 20, scale: 0.98 }}
+ 							animate={{ opacity: 1, y: 0, scale: 1 }}
+ 							exit={{

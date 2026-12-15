@@ -668,7 +668,7 @@ test("Record search sheet: selected Statements allocate to a Pending Record", as
 		"1 selected. Showing 6 of 6 statements.",
 	)
 	await page.getByRole("button", { name: "Allocate to record" }).click()
-	const sheet = page.getByRole("dialog", { name: "Allocate to pending record" })
+	const sheet = page.getByRole("dialog", { name: "Allocate to incomplete Record" })
 	await expect(sheet).toBeVisible()
 	await expect(sheet.getByText(/Allocating/)).toBeVisible()
 	await sheet.getByLabel("Search records").fill("StashAway")

@@ -490,6 +490,7 @@ export function PrimitivesSection() {
 						placeholder="Choose fruit"
 						aria-label="Fruit combobox"
 						showClear
+						clearLabel="Clear fruit"
 					/>
 					<ComboboxContent>
 						<ComboboxEmpty>No fruit found.</ComboboxEmpty>

@@ -227,6 +227,8 @@ export default function StatementRuleDialog({
 				tree={completions?.locationTree}
 				suggestions={completions?.locations.map(option => option.text) ?? []}
 				errors={{ location: getApiFieldErrors(`actions.${field}.value`), to_location: [] }}
+				// On phones the row's grid places the toggle beside the label and the input under both.
+				className="max-sm:contents max-sm:*:last:col-span-2"
 				onChange={next =>
 					setAction(
 						field,
@@ -401,7 +403,12 @@ export default function StatementRuleDialog({
 									{RULE_FIELDS.map(({ value: field, label }) => (
 										<div
 											key={field}
-											className="grid grid-cols-1 items-start gap-x-3 gap-y-1.5 sm:grid-cols-[7rem_minmax(0,1fr)]"
+											className={cn(
+												"grid grid-cols-1 items-start gap-x-3 gap-y-1.5 sm:grid-cols-[7rem_minmax(0,1fr)]",
+												// The Location toggle sits on its label's line, as in the Record editor.
+												field === "location" &&
+													"max-sm:grid-cols-[minmax(0,1fr)_auto]",
+											)}
 										>
 											<label
 												htmlFor={`rule-${field}`}

@@ -192,8 +192,9 @@ export default function AllocatorPage() {
 				toggleStatement(statement, event.shiftKey)
 			}}
 			aria-label={`Select statement ${statement.id}`}
-			// A 44px target, kept clear of the row that opens the preview.
-			className="after:-inset-3.5"
+			// A 44px target (15px past the 14px box inside its border), clear of the row that opens
+			// the preview.
+			className="after:-inset-[0.9375rem]"
 		/>
 	)
 	const pageCheckbox = (
@@ -203,7 +204,7 @@ export default function AllocatorPage() {
 			disabled={!pageIds.length}
 			onCheckedChange={() => setIds(pageIds, pageState !== true)}
 			aria-label="Select all statements on this page"
-			className="after:-inset-3.5"
+			className="after:-inset-[0.9375rem]"
 		/>
 	)
 	const statementMobileRow = useStatementMobileRow<Statement>({
@@ -362,8 +363,8 @@ export default function AllocatorPage() {
 					clear={() => setSelectedIds([])}
 				/>
 				<RecordSearchSheet
-					title="Allocate to pending record"
-					placeholder="Search pending records..."
+					title="Allocate to incomplete Record"
+					placeholder="Search incomplete Records..."
 					target={selectedAmount}
 					filters={{
 						start_date: defaultFilterStartDate ?? undefined,

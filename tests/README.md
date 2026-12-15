@@ -522,6 +522,14 @@ prints the case counts by kind from that file.
   such as `[{ "case": "route records · * · mobile-*", "kind": "pixels", "reason": "Restores
   the wider filter bar (#91)" }]`; `*` matches any text. The report lists entries that matched
   nothing.
+- An approved copy change is declared on its case, not in an allowlist: `copy` in
+  `tests/equivalence/cases.ts` names the decision, the role, the exact old name (base) and the
+  exact new name (head), and optionally the region the screenshots paint over. The capture
+  fails unless the base shows the old copy and the head the new, reads exactly those role-and-name
+  pairs as one in the ARIA comparison, and paints over only their regions (whose box and text
+  must still match across both apps). Everything else in the case compares exactly, so an
+  unrelated heading in the same dialog is still a difference, and a head copy other than the
+  approved one is a failed case.
 - `--workers <n>` (default 6), `--grep <text>` (a case-id filter) and `--timeout <ms>` (the
   per-case limit, default 180000) pass to Playwright.
 

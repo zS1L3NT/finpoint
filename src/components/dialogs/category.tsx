@@ -209,6 +209,7 @@ export default function CategoryDialog({
 								}
 								errors={getApiFieldErrors("parent_category_id")}
 								placeholder="Top-level category"
+								clearLabel="Clear parent category"
 								emptyText="No categories found."
 								items={parentOptions}
 								getItemId={option => option.id}
@@ -227,7 +228,8 @@ export default function CategoryDialog({
 							label="Icon"
 							value={iconOptions.find(icon => icon === values.icon) ?? null}
 							errors={getApiFieldErrors("icon")}
-							placeholder="Search Lucide icons"
+							placeholder="Search Lucide icons..."
+							clearLabel="Clear icon"
 							emptyText="No icons found."
 							limit={ICON_OPTION_LIMIT}
 							items={iconOptions}

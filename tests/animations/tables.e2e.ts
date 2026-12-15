@@ -767,7 +767,7 @@ test("allocator: an allocated Statement fades out and the rows below slide up", 
 	await expect(box).toBeVisible()
 	await box.click()
 	await page.getByRole("button", { name: "Allocate to record" }).click()
-	const sheet = page.getByRole("dialog", { name: "Allocate to pending record" })
+	const sheet = page.getByRole("dialog", { name: "Allocate to incomplete Record" })
 	await sheet.getByLabel("Search records").fill("StashAway")
 	await sheet.getByRole("button", { name: /StashAway Deposit/ }).click()
 	const editor = page.getByRole("dialog", { name: "Edit Record" })

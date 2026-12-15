@@ -90,7 +90,7 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 - **D-059** Autofilled fields show a green border and a screen-reader note naming the rule. *holds; browser test.*
 - **D-060** Date and time are separate fields, each with its own autofill border; filling the date never makes the time look filled, and a date-only Statement leaves time unmarked. *holds; browser test.*
 - **D-061** Each form field and its suggestions share one wrapper with a small gap; spacing never uses negative margins. *holds; lint rule.*
-- **D-062** Every Record editor field has a placeholder, and placeholder colours match across fields. *broken, to restore; browser test.*
+- **D-062** Every Record editor field has a placeholder, and placeholder colours match across fields. *holds; browser test.*
 - **D-063** The editor has no separate Analytics button, no red partial-allocation bar, and no animated Allocated or fully allocated line. *holds in code review, to be confirmed by its guard; browser test.*
 - **D-064** Changing allocated Statement amounts never rewrites a Record's amount automatically. *holds in code review, to be confirmed by its guard; domain test.*
 - **D-065** Pressing Enter in the Record editor never removes an allocated Statement. *holds in code review, to be confirmed by its guard; browser test.*
@@ -117,7 +117,7 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 
 ## Workflows, Duplicates and Pending Statements
 
-- **D-080** Workflows rows always show a checkbox with a 44px target; there is no Select mode; clicking a row opens the Statement preview. *broken, to restore; browser test.*
+- **D-080** Workflows rows always show a checkbox with a 44px target; there is no Select mode; clicking a row opens the Statement preview. *holds; browser test.*
 - **D-081** The Workflows selection card has no Replace pending button, on phones or desktop. *holds; browser test.*
 - **D-082** Fix Duplicates and Replace Pending rank candidates with the Statement similarity model, extending its earlier checks. *holds; domain test.*
 - **D-083** An unconfirmed (Pending) Statement can be deleted, and its Allocations go with it. *holds; domain test.*

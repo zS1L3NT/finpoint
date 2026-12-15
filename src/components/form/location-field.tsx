@@ -44,6 +44,7 @@ export default function LocationField({
 	autopopulated,
 	errors,
 	onChange,
+	className,
 }: {
 	id: string
 	label?: string
@@ -56,6 +57,7 @@ export default function LocationField({
 	autopopulated?: string
 	errors: { location: FieldErrorItem[]; to_location: FieldErrorItem[] }
 	onChange: (value: LocationInput) => void
+	className?: string
 }) {
 	const known = expandKnownLocations(suggestions)
 	const index = tree ? new LocationIndex(tree.rows, tree.defaults) : null
@@ -89,7 +91,7 @@ export default function LocationField({
 	)
 
 	return (
-		<Field>
+		<Field className={className}>
 			{label ? (
 				<div className="flex items-center justify-between gap-2">
 					<FieldLabel htmlFor={id}>{label}</FieldLabel>

@@ -43,6 +43,26 @@ export type Sight = (
 /** The one element a click lands on, located like a Sight; the first when several match. */
 export type Click = { role: Role; name?: string | RegExp; text?: string | RegExp }
 
+/**
+ * A copy change the operator approved in decision `decision`: an element with this role whose
+ * accessible name reads exactly `from` in the base and `to` in the head. Each app must show its
+ * exact copy, found even where an open modal hides it from assistive technology. The ARIA
+ * comparison then reads that role and name as one, and nothing else. The pixel comparisons paint
+ * over `mask` in both apps: the element itself unless given, an element named by `label` when the
+ * new copy reflows its neighbours, or nothing (`false`) for a name with no pixels of its own,
+ * such as a dialog named by its heading. `pad` grows a labelled region by that many pixels, for
+ * copy under a modal's blurred backdrop, whose blur spreads it past its box. A masked region
+ * must have the same box in both apps, and the same text once `from` reads `to`. Everything else
+ * compares as usual.
+ */
+export type CopyChange = {
+	decision: string
+	role: Role
+	from: string
+	to: string
+	mask?: { label: string; pad?: number } | false
+}
+
 export type Screen = {
 	name: string
 	/** `{account}`, `{budget}`, `{statement}` and `{record}` take the scenario's seeded ids. */
@@ -61,6 +81,8 @@ export type Screen = {
 	toast?: string
 	/** Variants the case exists in, when the layout hides its click target elsewhere. */
 	variants?: string[]
+	/** Approved copy changes this case may show, and nothing else. */
+	copy?: CopyChange[]
 }
 
 export type Kind = "route" | "click" | "toast"
@@ -124,7 +146,7 @@ export const IDS: Record<
 }
 
 const heading = (name: string | RegExp): Sight => ({ role: "heading", name })
-const dialog = (name?: string): Sight => ({ role: "dialog", name })
+const dialog = (name?: string | RegExp): Sight => ({ role: "dialog", name })
 const listbox: Sight = { role: "listbox" }
 const text = (value: string | RegExp): Sight => ({ text: value })
 const url = (value: RegExp): Sight => ({ url: value })
@@ -425,9 +447,36 @@ const CLICKS: Screen[] = [
 	click("dashboard", P, "biggest-change-drill", { role: "link", name: /^Housing / }, [
 		dialog("Housing"),
 	]),
-	click("dashboard", P, "pending-records-link", { role: "link", name: "4 Pending Records" }, [
-		dialog("Pending"),
-	]),
+	// D-025 renamed this link and its sheet from Pending to incomplete. Either approved copy
+	// opens the case, so a base from before the rename still captures, and the rename is the
+	// only difference the case allows. The link's new width moves the links after it, so its
+	// whole row is the masked region, grown past the sheet backdrop's 4px blur.
+	click(
+		"dashboard",
+		P,
+		"incomplete-records-link",
+		{ role: "link", name: /^4 (Pending|incomplete) Records$/ },
+		[dialog(/^(Pending|Incomplete)$/)],
+		{
+			copy: [
+				{
+					decision: "D-025",
+					role: "link",
+					from: "4 Pending Records",
+					to: "4 incomplete Records",
+					mask: { label: "Review this month", pad: 16 },
+				},
+				{
+					decision: "D-025",
+					role: "dialog",
+					from: "Pending",
+					to: "Incomplete",
+					mask: false,
+				},
+				{ decision: "D-025", role: "heading", from: "Pending", to: "Incomplete" },
+			],
+		},
+	),
 	click("dashboard", P, "unallocated-link", { role: "link", name: "6 unallocated Statements" }, [
 		heading("Workflows"),
 		{ role: "button", name: "Back to overview" },

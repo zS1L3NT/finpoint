@@ -570,24 +570,6 @@ async function placeholderColours(dialog: Locator, empty: boolean) {
 	return colours
 }
 
-test("Record editor: the Record's own fields show placeholders, all painted in one colour, in the creator and Edit Record", async ({
-	page,
-}) => {
-	const creator = await openRecordCreator(page)
-	const created = await placeholderColours(creator, true)
-	await creator.getByRole("button", { name: "Cancel", exact: true }).click()
-	await expect(creator).toHaveCount(0)
-
-	const editor = await openRecordEditor(page, IDS.records.nulls)
-	const edited = await placeholderColours(editor, false)
-	// Selects always hold a choice, so they show a value, never a blank.
-	await expect(editor.getByRole("combobox", { name: "Treatment", exact: true })).not.toHaveText(
-		"",
-	)
-
-	expect(new Set([...created, ...edited]).size, "one placeholder colour across fields").toBe(1)
-})
-
 /**
  * Clears every Amount control in a Record form, the Record's and each Allocation card's, and
  * returns each one's placeholder colour once it shows its placeholder.
@@ -607,8 +589,7 @@ async function amountPlaceholderColours(dialog: Locator) {
 	return colours
 }
 
-// The Allocation card's Amount field has no placeholder; D-062 is broken, to restore.
-test.fixme("Record editor: every field has a placeholder, Allocation Amounts included, all painted in one colour, in the creator and Edit Record (D-062)", async ({
+test("Record editor: every field has a placeholder, Allocation Amounts included, all painted in one colour, in the creator and Edit Record (D-062)", async ({
 	page,
 }) => {
 	const creator = await openRecordCreator(page)
@@ -925,7 +906,7 @@ test("Record search sheet: selected Statements allocate to a Pending Record", as
 	await page.goto("/allocator?select=1")
 	await page.getByRole("checkbox", { name: "Select statement t1-s-free-2", exact: true }).click()
 	await page.getByRole("button", { name: "Allocate to Record", exact: true }).click()
-	const sheet = page.getByRole("dialog", { name: "Allocate to pending record" })
+	const sheet = page.getByRole("dialog", { name: "Allocate to incomplete Record" })
 	await sheet.getByLabel("Search records").fill("StashAway")
 	await sheet.getByRole("button", { name: /StashAway Deposit/ }).click()
 	const editor = page.getByRole("dialog", { name: "Edit Record", exact: true })
@@ -1221,7 +1202,7 @@ test("allocator Record editor: saving animates the editor out over its backdrop"
 	await page.goto("/allocator?select=1")
 	await page.getByRole("checkbox", { name: "Select statement t1-s-free-2", exact: true }).click()
 	await page.getByRole("button", { name: "Allocate to Record", exact: true }).click()
-	const sheet = page.getByRole("dialog", { name: "Allocate to pending record" })
+	const sheet = page.getByRole("dialog", { name: "Allocate to incomplete Record" })
 	await sheet.getByLabel("Search records").fill("StashAway")
 	await sheet.getByRole("button", { name: /StashAway Deposit/ }).click()
 	const editor = page.getByRole("dialog", { name: "Edit Record", exact: true })

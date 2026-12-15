@@ -121,8 +121,8 @@ test("Dashboard drills: every drill opens the Records sheet over the Dashboard f
 			{ effective_spending: "true" },
 		],
 		[
-			"Pending review link",
-			() => main.getByRole("link", { name: "4 Pending Records", exact: true }).click(),
+			"incomplete review link",
+			() => main.getByRole("link", { name: "4 incomplete Records", exact: true }).click(),
 			{ is_allocated: "false" },
 		],
 		[
@@ -581,7 +581,7 @@ test("Dashboard scope: the picker sits beside the month navigation and scopes th
 	await expect(scope).toHaveText("Daily")
 })
 
-test("Dashboard review links: Pending links sit under the month subtitle and open what they count", async ({
+test("Dashboard review links: the links sit under the month subtitle and open what they count", async ({
 	page,
 }) => {
 	await page.goto(OVERVIEW)
@@ -589,7 +589,7 @@ test("Dashboard review links: Pending links sit under the month subtitle and ope
 		page.getByText("Through 15 Oct · SGD · Based on Record dates", { exact: true }),
 	)
 	const links = [
-		"4 Pending Records",
+		"4 incomplete Records",
 		"1 Pending Statement",
 		"6 unallocated Statements",
 		"4 unbudgeted spending Records",
@@ -601,16 +601,61 @@ test("Dashboard review links: Pending links sit under the month subtitle and ope
 		)
 		expect(link.y - (subtitle.y + subtitle.height), `${name}: close under it`).toBeLessThan(80)
 	}
-	await page.getByRole("link", { name: "4 Pending Records", exact: true }).click()
+	await page.getByRole("link", { name: "4 incomplete Records", exact: true }).click()
 	await expectSheetOverDashboard(page, { is_allocated: "false" })
-	await expect(sheet(page)).toHaveAccessibleName("Pending")
-	// Pending Records in October: Kopi Run, Hawker Dinner (partly allocated), Pasar Malam and
+	await expect(sheet(page)).toHaveAccessibleName("Incomplete")
+	// Incomplete Records in October: Kopi Run, Hawker Dinner (partly allocated), Pasar Malam and
 	// Uniqlo Basics have no complete Allocation.
 	await expect(sheet(page)).toContainText("4 Records")
 	await closeSheet(page)
 	await page.getByRole("link", { name: "4 unbudgeted spending Records", exact: true }).click()
 	await expectSheetOverDashboard(page, { show_unbudgeted: "true", effective_spending: "true" })
 	await expect(sheet(page)).toHaveAccessibleName("Unbudgeted")
+})
+
+test("Dashboard review links: one incomplete Record reads 1 incomplete Record and opens the Incomplete Records sheet", async ({
+	page,
+}) => {
+	// One October Record with no Allocation, so its Statement amounts cannot tally: incomplete.
+	await seed(
+		page,
+		fixture("empty", {
+			categories: [
+				{
+					id: "groceries",
+					name: "Groceries",
+					icon: "apple",
+					color: "#EF6C00",
+					parent_category_id: null,
+					analytics_treatment: "spending",
+					default_monthly_budget_id: null,
+				},
+			],
+			records: [
+				{
+					id: "kopi",
+					title: "Kopi Run",
+					people: [],
+					location_id: null,
+					to_location_id: null,
+					description: "",
+					datetime: "2026-10-03 08:00",
+					amount: -4.2,
+					category_id: "groceries",
+					treatment_choice: { kind: "category" },
+					monthly_budget_choice: { kind: "category" },
+					revision: 1,
+				},
+			],
+		}),
+	)
+	await page.goto(OVERVIEW)
+	const link = page.getByRole("link", { name: "1 incomplete Record", exact: true })
+	await expect(link).toBeVisible()
+	await link.click()
+	await expectSheetOverDashboard(page, { is_allocated: "false" })
+	await expect(sheet(page)).toHaveAccessibleName("Incomplete")
+	await expect(sheet(page)).toContainText("Kopi Run")
 })
 
 // ---------------------------------------------------------------------------------------------
