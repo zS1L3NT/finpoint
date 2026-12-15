@@ -1,7 +1,12 @@
-# Shared test-job setup: Bun, dependencies, Chromium with its system libraries, and
-# the frozen production bundles (Next app and component harness) the tests serve.
+# Shared test-job setup: Bun, dependencies, Chromium (and any other browser a group asks for)
+# with its system libraries, and the frozen production bundles (Next app and component
+# harness) the tests serve.
 name: setup
 description: Install dependencies and Chromium, then build the app and the harness
+inputs:
+  browsers:
+    description: Playwright browsers to install, such as "chromium webkit" for a WebKit-only test
+    default: chromium
 runs:
   using: composite
   steps:
@@ -15,8 +20,8 @@ runs:
       with:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-    - name: Install Chromium
-      run: bunx playwright install --with-deps chromium
+    - name: Install browsers
+      run: bunx playwright install --with-deps ${{ inputs.browsers }}
       shell: bash
     - name: Build app
       run: bun run build

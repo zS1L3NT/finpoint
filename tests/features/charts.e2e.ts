@@ -76,13 +76,22 @@ test("Spending forecast: a Monthly Budget's spending is a solid line and its pac
 				.getByText("Total", { exact: true }),
 		),
 	)
-	const dotted = strokeLines(total, 0.6).filter(
+	const lines = strokeLines(total, 0.6)
+	const dotted = lines.filter(
 		line =>
 			line.end - line.start > total.length / 2 &&
 			line.runs.length >= 15 &&
 			line.runs.every(run => run <= 6),
 	)
-	expect(dotted.length, "Total's comparison is dotted").toBeGreaterThanOrEqual(1)
+	// The longest lines read, so a failure shows what was painted instead.
+	const read = lines
+		.sort((a, b) => b.end - b.start - (a.end - a.start))
+		.slice(0, 3)
+		.map(line => `${line.start}-${line.end} of ${total.length}, runs ${line.runs.join(",")}`)
+	expect(
+		dotted.length,
+		`Total's comparison is dotted; read: ${read.join(" | ")}`,
+	).toBeGreaterThanOrEqual(1)
 })
 
 test("chart intros: the Spending forecast and the Budget chart grow in once, and neither hover nor resize replays it", {

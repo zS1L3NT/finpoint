@@ -119,12 +119,16 @@ jobs:
           - group: features-editing
             files: tests/features/record-editor.e2e.ts tests/features/editors.e2e.ts tests/features/previews.e2e.ts
           - group: features-workflows
+            # The WebKit tap test launches WebKit itself.
+            browsers: chromium webkit
             files: tests/features/workflows.e2e.ts tests/features/statement-rules.e2e.ts tests/features/importer.e2e.ts tests/features/data.e2e.ts tests/features/settings.e2e.ts tests/features/accounts.e2e.ts tests/features/categories.e2e.ts tests/features/statements.e2e.ts
           - group: features-dashboard
             files: tests/features/dashboard.e2e.ts tests/features/budgets.e2e.ts tests/features/charts.e2e.ts
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
+        with:
+          browsers: ${{ matrix.browsers || 'chromium' }}
       - name: Playwright core (${{ matrix.group }})
         run: >-
           bunx playwright test ${{ matrix.files }}
