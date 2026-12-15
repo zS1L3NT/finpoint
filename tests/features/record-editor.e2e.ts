@@ -1161,7 +1161,7 @@ test("Record editor: its preview opens and closes with motion, and without movem
 
 test("Statement search sheet: animates in and out when dismissed, and out again when Done completes it", {
 	tag: "@motion",
-	annotation: { type: "modal", description: "src/components/sheets/statement-search.tsx" },
+	annotation: { type: "modal", description: "src/components/sheets/search-sheet-shell.tsx" },
 }, async ({ page }) => {
 	const dialog = await openRecordEditor(page, IDS.records.partialPending)
 	const allocate = dialog.getByRole("button", { name: "Allocate statement", exact: true })

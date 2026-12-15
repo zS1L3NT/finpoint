@@ -1142,7 +1142,7 @@ test("Budget Records sheet: opens and closes with motion, by Escape and by its c
 
 test("Attach Records sheet: opens and closes with motion, and without movement under reduced motion", {
 	tag: "@motion",
-	annotation: { type: "modal", description: "src/components/sheets/record-search.tsx" },
+	annotation: { type: "modal", description: "src/components/sheets/search-sheet-shell.tsx" },
 }, async ({ page }) => {
 	await page.goto(MANUAL)
 	const trigger = page.getByRole("button", { name: "Attach Records", exact: true })

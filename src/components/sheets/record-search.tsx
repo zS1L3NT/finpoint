@@ -1,25 +1,14 @@
-import { useLiveQuery } from "dexie-react-hooks"
-import { useDeferredValue, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import Icon, { UiIcon as IconifyIcon } from "@/components/icon"
-import { filterControlClass } from "@/components/table/filter-bar"
+import SearchSheetShell from "@/components/sheets/search-sheet-shell"
 import { PendingBadge, RecordDetails } from "@/components/table/record-columns"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import {
-	Sheet,
-	SheetContent,
-	SheetDescription,
-	SheetHeader,
-	SheetTitle,
-	SheetTrigger,
-} from "@/components/ui/sheet"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { classForCurrency, cn, formatCurrency, parseDatetime, pluralize, round2 } from "@/lib/utils"
 import { listRecords, type RecordFilters } from "@/logic/records"
 import type { Record } from "@/types"
 
-const PAGE = 40
 const WIDEN = {
 	older: {
 		icon: "lucide:history",
@@ -65,21 +54,13 @@ export default function RecordSearchSheet({
 	trigger?: React.ReactNode
 }) {
 	const multiple = !!onSelectMany
-	const [query, setQuery] = useState("")
-	// Typing stays responsive; the list catches up at lower priority.
-	const deferredQuery = useDeferredValue(query)
 	const [widened, setWidened] = useState(false)
-	const [limit, setLimit] = useState(PAGE)
 	const [attachingId, setAttachingId] = useState<string | null>(null)
 	const [selected, setSelected] = useState<Record[]>([])
-	const [epoch, setEpoch] = useState(0)
 	const submitLock = useSubmitLock(isOpen)
 	useEffect(() => {
 		if (!isOpen) {
-			setEpoch(value => value + 1)
-			setQuery("")
 			setWidened(false)
-			setLimit(PAGE)
 			setAttachingId(null)
 			setSelected([])
 		}
@@ -90,36 +71,10 @@ export default function RecordSearchSheet({
 	const canWiden =
 		widen === "all" ? !!(filters?.start_date || filters?.end_date) : !!filters?.start_date
 	const isAllocated = filters?.is_allocated
-	// Cache tag for the current filter set; readiness gates on the opening
-	// epoch only, so prior rows stay mounted (dimmed) while a new read resolves.
-	const queryKey = `${deferredQuery}|${widened}|${excludeBudgetId ?? ""}|${startDate ?? ""}|${endDate ?? ""}|${isAllocated ?? ""}`
-	const data = useLiveQuery(async () => {
-		if (!isOpen) return null
-		const rows = await listRecords({
-			query: deferredQuery || null,
-			exclude_budget_id: excludeBudgetId,
-			start_date: startDate,
-			end_date: endDate,
-			is_allocated: isAllocated,
-		})
-		return { epoch, key: queryKey, rows }
-	}, [isOpen, epoch, deferredQuery, widened, excludeBudgetId, startDate, endDate, isAllocated])
-	const current =
-		isOpen && data !== undefined && data !== null && data.epoch === epoch ? data : undefined
-	const records = current?.rows
-	const stale = current !== undefined && (deferredQuery !== query || current.key !== queryKey)
 
 	const remainingOf = (record: Record) => round2(record.amount - record.allocated_amount)
 	const isMatch = (record: Record) =>
 		target !== undefined && target !== 0 && remainingOf(record) === round2(target)
-	const sorted =
-		records === undefined
-			? undefined
-			: target === undefined
-				? records
-				: [...records.filter(isMatch), ...records.filter(record => !isMatch(record))]
-	const visible = sorted?.slice(0, limit) ?? []
-	const matches = sorted?.filter(isMatch).length ?? 0
 	const selectedIds = new Set(selected.map(record => record.id))
 	const selectedAmount = round2(selected.reduce((sum, record) => sum + record.amount, 0))
 
@@ -142,127 +97,77 @@ export default function RecordSearchSheet({
 		})
 
 	return (
-		<Sheet open={isOpen} onOpenChange={setIsOpen}>
-			{trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
-			<SheetContent side="right" className="gap-0 md:data-[side=right]:max-w-xl">
-				<SheetHeader className="gap-1 border-b p-4 pr-12 md:px-6">
-					<SheetTitle className="text-base">{title}</SheetTitle>
-					<SheetDescription>
-						{description ? (
-							description
-						) : target !== undefined ? (
-							<>
-								Allocating{" "}
-								<span className="font-medium text-foreground tabular-nums">
-									{formatCurrency(target)}
-								</span>
-								{matches
-									? ` · ${pluralize(matches, "Record")} with exactly this amount remaining`
-									: ". Select the Record it belongs to."}
-							</>
-						) : (
-							"Select the Record to attach."
-						)}
-					</SheetDescription>
-				</SheetHeader>
-
-				<div className="flex items-center gap-2 border-b px-4 py-3 md:px-6">
-					<div className="relative flex-1">
-						<IconifyIcon
-							icon="lucide:search"
-							className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-						/>
-						<Input
-							type="search"
-							autoFocus
-							aria-label="Search records"
-							placeholder={placeholder ?? "Search title, people, location..."}
-							className="pl-8"
-							value={query}
-							onChange={event => {
-								setQuery(event.target.value)
-								setLimit(PAGE)
-							}}
-						/>
-					</div>
-					{canWiden ? (
-						<Button
-							type="button"
-							variant="outline"
-							className={filterControlClass(widened)}
-							aria-pressed={widened}
-							onClick={() => setWidened(value => !value)}
-						>
-							<IconifyIcon icon={WIDEN[widen].icon} data-icon="inline-start" />
-							<span className="hidden sm:inline">{WIDEN[widen].label}</span>
-							<span className="sm:hidden">{WIDEN[widen].short}</span>
-						</Button>
-					) : null}
-				</div>
-
-				<div
-					className={cn(
-						"flex-1 overflow-y-auto overscroll-contain transition-opacity duration-150 ease-out",
-						stale && "opacity-70",
-					)}
-				>
-					{sorted === undefined ? null : visible.length === 0 ? (
-						<div className="grid place-items-center gap-2 px-6 py-16 text-center text-sm text-muted-foreground">
-							<IconifyIcon icon="lucide:search-x" className="size-6" />
-							No matching Records.
-							{canWiden && !widened ? (
-								<Button variant="link" size="sm" onClick={() => setWidened(true)}>
-									{WIDEN[widen].empty}
-								</Button>
-							) : null}
-						</div>
-					) : (
-						<ul className="grid gap-px p-2">
-							{visible.map(record => (
-								<li key={record.id}>
-									<RecordOption
-										record={record}
-										remaining={remainingOf(record)}
-										showAllocation={target !== undefined}
-										match={isMatch(record)}
-										selectable={multiple}
-										checked={selectedIds.has(record.id)}
-										busy={attachingId === record.id}
-										disabled={
-											multiple ? submitLock.locked : attachingId !== null
-										}
-										onSelect={async () => {
-											if (multiple) {
-												toggleRecord(record)
-												return
-											}
-											if (!handler) return
-											setAttachingId(record.id)
-											try {
-												await handler(record)
-											} finally {
-												setAttachingId(null)
-											}
-										}}
-									/>
-								</li>
-							))}
-							{sorted.length > visible.length ? (
-								<li className="p-2">
-									<Button
-										variant="ghost"
-										className="w-full"
-										onClick={() => setLimit(value => value + PAGE)}
-									>
-										Show more ({sorted.length - visible.length} left)
-									</Button>
-								</li>
-							) : null}
-						</ul>
-					)}
-				</div>
-
-				{multiple ? (
+		<SearchSheetShell
+			title={title}
+			description={matches =>
+				description ? (
+					description
+				) : target !== undefined ? (
+					<>
+						Allocating{" "}
+						<span className="font-medium text-foreground tabular-nums">
+							{formatCurrency(target)}
+						</span>
+						{matches
+							? ` · ${pluralize(matches, "Record")} with exactly this amount remaining`
+							: ". Select the Record it belongs to."}
+					</>
+				) : (
+					"Select the Record to attach."
+				)
+			}
+			searchLabel="Search records"
+			placeholder={placeholder ?? "Search title, people, location..."}
+			empty="No matching Records."
+			isOpen={isOpen}
+			setIsOpen={setIsOpen}
+			read={query =>
+				listRecords({
+					query,
+					exclude_budget_id: excludeBudgetId,
+					start_date: startDate,
+					end_date: endDate,
+					is_allocated: isAllocated,
+				})
+			}
+			filterKey={`${widened}|${excludeBudgetId ?? ""}|${startDate ?? ""}|${endDate ?? ""}|${isAllocated ?? ""}`}
+			isMatch={isMatch}
+			widen={
+				canWiden
+					? {
+							...WIDEN[widen],
+							pressed: widened,
+							onToggle: () => setWidened(value => !value),
+						}
+					: undefined
+			}
+			renderRow={(record, match) => (
+				<RecordOption
+					record={record}
+					remaining={remainingOf(record)}
+					showAllocation={target !== undefined}
+					match={match}
+					selectable={multiple}
+					checked={selectedIds.has(record.id)}
+					busy={attachingId === record.id}
+					disabled={multiple ? submitLock.locked : attachingId !== null}
+					onSelect={async () => {
+						if (multiple) {
+							toggleRecord(record)
+							return
+						}
+						if (!handler) return
+						setAttachingId(record.id)
+						try {
+							await handler(record)
+						} finally {
+							setAttachingId(null)
+						}
+					}}
+				/>
+			)}
+			footer={
+				multiple ? (
 					<div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 text-sm md:px-6">
 						<span className="min-w-0 tabular-nums" aria-live="polite">
 							{selected.length ? (
@@ -298,9 +203,10 @@ export default function RecordSearchSheet({
 							</Button>
 						</div>
 					</div>
-				) : null}
-			</SheetContent>
-		</Sheet>
+				) : null
+			}
+			trigger={trigger}
+		/>
 	)
 }
 

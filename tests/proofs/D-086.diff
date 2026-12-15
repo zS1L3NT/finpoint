@@ -1,15 +1,15 @@
-diff --git a/src/components/sheets/record-search.tsx b/src/components/sheets/record-search.tsx
-index d9c7745f..56eed5e4 100644
---- a/src/components/sheets/record-search.tsx
-+++ b/src/components/sheets/record-search.tsx
-@@ -188,8 +188,8 @@ export default function RecordSearchSheet({
- 					{canWiden ? (
+diff --git a/src/components/sheets/search-sheet-shell.tsx b/src/components/sheets/search-sheet-shell.tsx
+index 9ccaf369..94ff8d2e 100644
+--- a/src/components/sheets/search-sheet-shell.tsx
++++ b/src/components/sheets/search-sheet-shell.tsx
+@@ -128,8 +128,8 @@ export default function SearchSheetShell<T extends { id: string }>({
+ 					{widen ? (
  						<Button
  							type="button"
 -							variant="outline"
--							className={filterControlClass(widened)}
-+							variant={widened ? "default" : "outline"}
-+							className={widened ? undefined : filterControlClass(widened)}
- 							aria-pressed={widened}
- 							onClick={() => setWidened(value => !value)}
+-							className={filterControlClass(widen.pressed)}
++							variant={widen.pressed ? "default" : "outline"}
++							className={widen.pressed ? undefined : filterControlClass(widen.pressed)}
+ 							aria-pressed={widen.pressed}
+ 							onClick={widen.onToggle}
  						>
