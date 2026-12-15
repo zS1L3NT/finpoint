@@ -31,7 +31,7 @@ import {
 } from "@/components/ui/select"
 import { useHistory } from "@/history"
 import { useMonthParams } from "@/hooks/use-month-params"
-import { STALE_MONTH_CLASS, useMonthTransition } from "@/hooks/use-month-transition"
+import { STALE_MONTH_CLASS, useMonthTransition, useStaleDim } from "@/hooks/use-month-transition"
 import { useRecordsSheet } from "@/hooks/use-records-sheet"
 import { useStagedMount } from "@/hooks/use-staged-mount"
 import { useUrlParams } from "@/hooks/use-url-params"
@@ -67,6 +67,7 @@ export default function DashboardPage() {
 	// Until the new month's query lands, the live query keeps the previous month's data.
 	const dataKey = data ? `${data.month}-${data.year}` : null
 	const stale = dataKey !== null && dataKey !== `${month}-${year}`
+	const dim = useStaleDim(stale)
 	useMonthTransition(contentRef, dataKey)
 	const budgets = data?.monthlyBudgets ?? []
 	const setScope = (value: string) =>
@@ -117,7 +118,7 @@ export default function DashboardPage() {
 		<div
 			ref={contentRef}
 			aria-busy={stale}
-			className={cn("reveal grid gap-5 md:gap-6", stale && STALE_MONTH_CLASS)}
+			className={cn("reveal grid gap-5 md:gap-6", dim && STALE_MONTH_CLASS)}
 		>
 			{active === false ? <DemoOffer /> : null}
 			{period.is_future ? (

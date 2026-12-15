@@ -125,7 +125,9 @@ test("chart intros: the Spending forecast and the Budget chart grow in once, and
 		// Under load Chromium can paint too few frames, or stall between them, in the 900ms after
 		// the click to see a 450ms intro at all. That is a failed measurement, not a verdict,
 		// whatever the frames show, so the recording is taken again, up to four times. Only the
-		// frames' times decide it.
+		// frames' times decide it, except that a recording which did catch the chart partly drawn
+		// has proved the growth whatever its gaps: the intro runs on the clock, so frames 100ms
+		// apart can step over the stretch where it is partly drawn.
 		let frames: GrowthFrame[] = []
 		const median = (values: number[]) =>
 			values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0
@@ -134,22 +136,53 @@ test("chart intros: the Spending forecast and the Budget chart grow in once, and
 				0,
 				...window.map((frame, i, all) => frame.time - (all[i - 1]?.time ?? frame.time)),
 			)
+		// Where the chart comes to rest: the median of its last frames.
+		const rest = () => median(frames.slice(-5).map(frame => frame.extent))
+		// The intro starts at the first frame whose ink falls back from where it had reached: the
+		// chart it replaces is drawn to its rest (or still growing in from the page's own load),
+		// and the new one opens with its clip closed. A new chart may open with ink already past
+		// half its width, so it is not judged against its rest.
+		const start = () => {
+			let peak = 0
+			return frames.findIndex(frame => {
+				if (frame.extent < peak - 0.05) return true
+				peak = Math.max(peak, frame.extent)
+				return false
+			})
+		}
+		// After it, ink is read against the chart's painted opacity, so a page fading around the
+		// chart is not taken for the chart drawing in. A frame painted at under a third of full
+		// opacity shows too little to read.
+		const intro = () =>
+			start() < 0
+				? []
+				: frames
+						.slice(start())
+						.filter(frame => frame.extent > 0 && frame.opacity >= 1 / 3)
+						.map(frame => frame.extent)
+		// Growing in, the ink stops well short of where it rests in some frame; a chart that only
+		// fades in reaches nearly its full width at once.
+		const partial = () => intro().some(extent => extent <= rest() * 0.85)
 		const early = () => {
 			const first = frames[0]?.time ?? 0
 			return frames.filter(frame => frame.time < first + 900)
 		}
-		// The intro itself, from its first frame under half the rested width through its 450ms. The
-		// frames before the click can fill the first 900ms, so a stall inside the intro is read here.
+		// The intro itself, from the frame before its first frame (the clip may have started any
+		// time after it) through 450ms after that first frame. The frames before the click can
+		// fill the first 900ms, so a stall inside the intro is read here.
 		const during = () => {
-			const rest = median(frames.slice(-5).map(frame => frame.extent))
-			const from = frames.find(frame => frame.extent < rest / 2)?.time
-			return from === undefined
+			const from = start()
+			const at = frames[from]?.time ?? 0
+			return from < 0
 				? []
-				: frames.filter(frame => frame.time >= from && frame.time <= from + 450)
+				: frames.filter((frame, i) => i >= from - 1 && frame.time <= at + 450)
 		}
 		const density = () => early().length
 		const stall = () => Math.max(gaps(early()), gaps(during()))
-		const adequate = () => density() >= 12 && stall() <= 120
+		// The clip crosses the stretch where the ink shows and is under 0.85 of its rest in about
+		// 60ms (450ms, ease-out), so frames at most 50ms apart cannot step over it.
+		const adequate = () =>
+			density() >= 12 && stall() <= 120 && (partial() || gaps(during()) <= 50)
 		for (let attempt = 0; attempt < 4 && (attempt === 0 || !adequate()); attempt++) {
 			await page.goto(from)
 			await expect(
@@ -165,29 +198,22 @@ test("chart intros: the Spending forecast and the Budget chart grow in once, and
 			`${name}: enough painted frames to read its intro`,
 		).toBeGreaterThanOrEqual(12)
 		expect(stall(), `${name}: no long stall between painted frames`).toBeLessThanOrEqual(120)
-		// Where the chart comes to rest: the median of its last frames.
-		const full = median(frames.slice(-5).map(frame => frame.extent))
-		expect(full, `${name}: ends drawn`).toBeGreaterThan(0.5)
-		const growth = frames.map(frame => frame.extent)
-		// The intro starts at the first frame whose ink reaches less than half as far as it rests:
-		// before it is the chart it replaces.
-		const start = growth.findIndex(extent => extent < full / 2)
-		// After it, ink is read against the chart's painted opacity, so a page fading around the
-		// chart is not taken for the chart drawing in. A frame painted at under a third of full
-		// opacity shows too little to read.
-		const intro = frames
-			.slice(Math.max(0, start))
-			.filter(frame => frame.extent > 0 && frame.opacity >= 1 / 3)
-			.map(frame => frame.extent)
-		// Growing in, the ink stops well short of where it rests in some frame; a chart that only
-		// fades in reaches nearly its full width at once.
+		expect(rest(), `${name}: ends drawn`).toBeGreaterThan(0.5)
 		expect(
-			start >= 0 && intro.some(extent => extent <= full * 0.85),
-			`${name}: grows in through partial frames (${growth.map(e => e.toFixed(2)).join(" ")})`,
+			partial(),
+			`${name}: grows in through partial frames (${frames.map(frame => frame.extent.toFixed(2)).join(" ")})`,
 		).toBe(true)
+		// A new month's content fades in around the chart; once it has, nothing dims it again.
+		const dimmed = frames.findIndex(frame => frame.opacity < 0.95)
+		const faded = frames.findIndex((frame, i) => i > dimmed && frame.opacity >= 0.95)
+		if (dimmed >= 0 && faded >= 0)
+			expect(
+				Math.min(...frames.slice(faded).map(frame => frame.opacity)),
+				`${name}: once faded in, it is not dimmed again (${frames.map(frame => `${frame.extent.toFixed(2)}@${frame.opacity.toFixed(2)}`).join(" ")})`,
+			).toBeGreaterThanOrEqual(0.9)
 		// From there it only grows, within a few pixels.
 		let reached = -1
-		for (const extent of intro) {
+		for (const extent of intro()) {
 			expect(
 				extent,
 				`${name}: grows without shrinking back (${frames.map(f => `${f.extent.toFixed(2)}@${f.opacity.toFixed(2)}`).join(" ")})`,
