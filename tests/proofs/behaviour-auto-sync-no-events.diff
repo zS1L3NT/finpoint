@@ -1,14 +1,14 @@
 diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
-index 627fbf6f..182cf015 100644
+index 3380580b..2ca06788 100644
 --- a/src/logic/auto-sync.ts
 +++ b/src/logic/auto-sync.ts
-@@ -500,9 +500,7 @@ export function startAutoSync(): () => Promise<void> {
- 		if (!page.hidden) track(cycle("focus"))
+@@ -517,9 +517,7 @@ export function startAutoSync(): () => Promise<void> {
+ 		if (!page.hidden) void background("focus")
  	}
  	tab.addEventListener("online", online)
 -	tab.addEventListener("focus", focus)
  	page.addEventListener("visibilitychange", visible)
 -	tab.addEventListener("pagehide", flushOnHide)
  	track(refreshSyncDisplay())
- 	const boot = tab.setTimeout(() => track(cycle("boot")), 4000)
+ 	const boot = tab.setTimeout(() => void background("boot"), 4000)
  	return async () => {

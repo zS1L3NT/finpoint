@@ -55,6 +55,8 @@ export function createRecord() {}
 `,
 	"src/components/dialogs/probe.tsx": `export const Probe = () => <Dialog open />
 `,
+	// The file the proof patches below break.
+	"src/a.ts": "a\n",
 }
 
 /** Runs the checker on BASE plus `files`; `checks` picks which checks run. */
@@ -1108,5 +1110,30 @@ describe("proofs", () => {
 	})
 	test("check-tests proofs: a file that is not a patch fails", () => {
 		fails(check({ "tests/proofs/D-001.diff": "breaks D-001\n" }, "proofs"), /not a patch/)
+	})
+	test("check-tests proofs: a patch the code has outgrown fails, naming git's reason", () => {
+		const result = check(
+			{ "src/a.ts": "changed\n", "tests/proofs/D-001.diff": patch("src/a.ts") },
+			"proofs",
+		)
+		fails(
+			result,
+			/tests\/proofs\/D-001.diff: the patch no longer applies to the working tree.*src\/a.ts:1/,
+		)
+	})
+	test("check-tests proofs: a patch for a file that is gone fails", () => {
+		const result = check({ "tests/proofs/D-001.diff": patch("src/gone.ts") }, "proofs")
+		fails(result, /D-001.diff: the patch no longer applies.*src\/gone.ts/)
+	})
+	test("check-tests proofs: only the patch that no longer applies is reported", () => {
+		const result = check(
+			{
+				"tests/proofs/D-001.diff": patch("src/a.ts"),
+				"tests/proofs/D-002.diff": patch("src/gone.ts"),
+			},
+			"proofs",
+		)
+		fails(result, /D-002.diff: the patch no longer applies/)
+		expect(result.output).not.toContain("D-001.diff")
 	})
 })

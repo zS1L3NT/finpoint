@@ -23,7 +23,8 @@
 //              expectModalMotion on it
 //   proofs     every sabotage patch in tests/proofs is named <id>.diff, <id>-<what it breaks>.diff
 //              or <id>[-<what>]-control.diff, for a decision in docs/decisions.md, a behaviour
-//              (BB-NNN or BD-NNN) or behaviour-<what it breaks>; and changes no file in tests/
+//              (BB-NNN or BD-NNN) or behaviour-<what it breaks>; changes no file in tests/; and applies
+//              cleanly to the working tree (git apply --check), so a proof never goes stale
 //
 // Tests are read with the TypeScript parser, not as text: comments never count, titles must be
 // literals, tags and annotations come from the test's options object, and imports resolve to
@@ -935,6 +936,11 @@ const checks: Record<string, () => void> = {
 			if (!paths.length) report(file, "this is not a patch; write it with git diff")
 			for (const path of new Set(paths))
 				if (path.startsWith("tests/")) report(file, `the patch changes ${path}; a proof breaks app code, never the tests`)
+			if (!paths.length) continue
+			// A proof the code has outgrown proves nothing: prove-red could not apply it.
+			const apply = Bun.spawnSync(["git", "apply", "--check", file], { cwd: ROOT, stdout: "ignore", stderr: "pipe" })
+			if (apply.exitCode !== 0)
+				report(file, `the patch no longer applies to the working tree; rebuild it against today's code (git apply --check: ${apply.stderr.toString().trim().replaceAll("\n", " | ")})`)
 		}
 	},
 

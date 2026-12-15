@@ -189,7 +189,7 @@ needs one guard in `tests/logic/*.test.ts`. A guard is the test whose title ends
 | `imports` | a domain test, or a helper it reaches, imports a logic function outside the stable list (however the import is spelled, including re-exports); any import is dynamic or unresolvable |
 | `groups` | a browser test file is in no core CI group or in more than one; a file with `@motion` tests is in no animations group or in more than one; a file without them is in one; a group filter matches no file |
 | `modals` | a component that renders a `Dialog`, `Sheet` or `AlertDialog` has no running `@motion` test, annotated with its file, that awaits `expectModalMotion` from `tests/support/modal-motion` in its own body |
-| `proofs` | a file in `tests/proofs` breaks the [proof names](#proof-names), names a decision id that is not in `docs/decisions.md`, is not a patch, or changes a file in `tests/` |
+| `proofs` | a file in `tests/proofs` breaks the [proof names](#proof-names), names a decision id that is not in `docs/decisions.md`, is not a patch, changes a file in `tests/`, or no longer applies to the working tree (`git apply --check`) |
 
 Each error names the file to edit and the change to make. `bun run guards` runs the `guards` check alone.
 
