@@ -2,7 +2,8 @@
 // reviews, searches and motion.
 import type { Locator, Page } from "@playwright/test"
 import { fixture, IDS, type Row } from "../fixtures"
-import { expect, seed, test } from "../support/browser"
+import { expect, NOW, seed, test } from "../support/browser"
+import { setDateOnly } from "../support/date-only"
 import { expectModalMotion } from "../support/modal-motion"
 import { expectModalEntrance, expectModalExit, expectVisibleRowCascade } from "../support/motion"
 import {
@@ -1310,6 +1311,46 @@ test.describe("Replace pending queue", () => {
 		await expect(page).toHaveURL(/candidate_query=Dense\+Record/)
 		await expect(page).toHaveURL(/[?&]page=2(&|$)/)
 		await expect(page).toHaveURL(/pending_statement_id=/)
+	})
+
+	test("Replace pending queue: the queue page survives a candidate search typed as the chosen row's panel settles", async ({
+		page,
+		isMobile,
+	}) => {
+		test.skip(
+			isMobile,
+			"Phones hide the queue, and its page links, while a pending Statement is chosen.",
+		)
+		// The empty panel's exit ending while the page link's navigation renders left the candidate
+		// panel on its children from before that page. Animations held until the link is followed,
+		// on a slowed CPU, line the two up; each attempt starts from a fresh load.
+		for (let attempt = 0; attempt < 4; attempt++) {
+			// A fresh tab each time, so every attempt loads the route as cold as the first.
+			const tab = attempt ? await page.context().newPage() : page
+			if (attempt) await setDateOnly(tab, NOW)
+			const cdp = await tab.context().newCDPSession(tab)
+			await cdp.send("Animation.enable")
+			await tab.goto("/allocator/pending?per_page=2")
+			const next = queue(tab).getByRole("link", { name: "Go to next page", exact: true })
+			await expect(next).toBeVisible()
+			const link = await next.boundingBox()
+			if (!link) throw new Error("The next page link has no box.")
+			// The rows settle first; then animations hold, so the empty panel's exit waits.
+			await rows(tab).first().click({ trial: true })
+			await cdp.send("Animation.setPlaybackRate", { playbackRate: 0 })
+			await rows(tab).first().click()
+			await tab.waitForURL(/pending_statement_id=/)
+			await cdp.send("Emulation.setCPUThrottlingRate", { rate: 20 })
+			await tab.mouse.click(link.x + link.width / 2, link.y + link.height / 2)
+			await cdp.send("Animation.setPlaybackRate", { playbackRate: 1000 })
+			await expect(tab).toHaveURL(/[?&]page=2(&|$)/)
+			await candidateSearch(tab).fill("Dense Record")
+			await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 })
+			await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 })
+			await expect(tab).toHaveURL(/candidate_query=Dense\+Record/)
+			await expect(tab).toHaveURL(/[?&]page=2(&|$)/)
+			if (attempt) await tab.close()
+		}
 	})
 
 	test("Replace pending queue: an Account filter undone with Back does not come back when typing", async ({

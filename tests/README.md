@@ -210,7 +210,9 @@ The tool:
 2. Runs the selected tests once green. The selected tests are the ones that ran. Every one must pass,
    with no error outside them. Two tests with the same file, describe path and title (and project) are
    rejected in either run, so one result can never stand in for another; give each test a unique title.
-3. Applies the patch, or reverts the commit without its `tests/` changes.
+3. Applies the patch, or reverts the commit without its `tests/` changes. A patch that changes
+   `package.json`, `bun.lock` or `patches/` reinstalls dependencies from scratch, so a proof can
+   take back a dependency patch.
 4. Runs the tests again. The same tests must run, and every one must fail on an `expect(...)` assertion.
    A crash, an import or collection error, a timeout, a skip, an interruption or a missing test proves
    nothing. `--expect` adds a required text, but it never replaces these rules.

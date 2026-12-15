@@ -13,8 +13,10 @@ function Dialog({ onOpenChange, ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} onOpenChange={(open, details) => {
     // Radix sheets are portalled outside the Base UI dialog tree. Let the
     // focused sheet handle Escape before closing its underlying editor. A dialog
-    // mounted inside a sheet is nearer the focus than that sheet, and closes itself.
-    if (!open && details.reason === "escape-key" && details.event.target instanceof Element && details.event.target.closest('[data-slot="sheet-content"], [data-slot="dialog-content"]')?.getAttribute("data-slot") === "sheet-content") {
+    // mounted inside a sheet sits above that sheet and closes itself, even before
+    // its initial focus (moved on the next frame) has left the sheet.
+    const layer = details.event.target instanceof Element ? details.event.target.closest('[data-slot="sheet-content"], [data-slot="dialog-content"]') : null
+    if (!open && details.reason === "escape-key" && layer?.getAttribute("data-slot") === "sheet-content" && !layer.querySelector('[data-slot="dialog-content"]')) {
       details.cancel()
       details.allowPropagation()
       return

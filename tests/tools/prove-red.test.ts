@@ -7,7 +7,7 @@ import { afterAll, describe, expect, test } from "bun:test"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { judge, parsePlaywright, type Run } from "../../scripts/prove-red"
+import { changesInstall, judge, parsePlaywright, type Run } from "../../scripts/prove-red"
 
 const ROOT = join(import.meta.dir, "../..")
 const SCRIPT = process.env.PROVE_RED_SCRIPT ?? join(ROOT, "scripts/prove-red.ts")
@@ -35,8 +35,16 @@ test("value: is positive", () => { expect(value()).toBeGreaterThan(0) })
 test("value: settles to one", async () => { expect(await settle()).toBe(1) }, 300)
 `
 
-/** A fixture repository holding `tests`, and the patch that turns src/value.ts into `broken`. */
-function fixture(broken: string, tests: string) {
+/**
+ * A fixture repository holding `tests` and any `files` that replace its defaults, and the patch
+ * that turns `target` into `broken`.
+ */
+function fixture(
+	broken: string,
+	tests: string,
+	files: Record<string, string> = {},
+	target = "src/value.ts",
+) {
 	const work = mkdtempSync(join(tmpdir(), "prove-red-self-"))
 	made.push(work)
 	const dir = join(work, "repo")
@@ -46,6 +54,7 @@ function fixture(broken: string, tests: string) {
 		"scripts/prove-red.ts": readFileSync(SCRIPT, "utf8"),
 		"src/value.ts": SOURCE,
 		"tests/logic/value.test.ts": tests,
+		...files,
 	})) {
 		mkdirSync(dirname(join(dir, path)), { recursive: true })
 		writeFileSync(join(dir, path), text)
@@ -65,9 +74,9 @@ function fixture(broken: string, tests: string) {
 		"-qm",
 		"fixture",
 	)
-	writeFileSync(join(dir, "src/value.ts"), broken)
+	writeFileSync(join(dir, target), broken)
 	writeFileSync(join(work, "break.diff"), git(dir, "diff"))
-	git(dir, "checkout", "--", "src/value.ts")
+	git(dir, "checkout", "--", target)
 	const command = [
 		"bun",
 		"scripts/prove-red.ts",
@@ -286,4 +295,33 @@ describe("Playwright reports", () => {
 			"no tests were selected",
 		)
 	})
+})
+
+describe("installs", () => {
+	test("prove-red: a patch to package.json, bun.lock or patches/ reinstalls dependencies, and no other patch does", () => {
+		expect(changesInstall(["package.json"])).toBe(true)
+		expect(changesInstall(["src/a.ts", "bun.lock"])).toBe(true)
+		expect(changesInstall(["patches/framer-motion@12.38.0.patch"])).toBe(true)
+		expect(changesInstall(["src/package.json", "app/patches/x.ts"])).toBe(false)
+	})
+	test("prove-red: the red run sees what a reinstall after a package.json patch produces", () => {
+		// Bun patches only registry packages, so install output here comes from the root postinstall:
+		// the value reaches the tests only once the patched package.json is installed again.
+		const manifest = (n: number) =>
+			`{ "name": "fixture", "private": true, "scripts": { "postinstall": "echo 'export const value = (): number => ${n}' > src/generated.ts" } }\n`
+		const { dir, command } = fixture(
+			manifest(-1),
+			TESTS,
+			{
+				"package.json": manifest(1),
+				".gitignore": "node_modules\nsrc/generated.ts\n",
+				"src/value.ts":
+					'import { value } from "./generated"\nexport { value }\nexport const settle = async () => value()\n',
+			},
+			"package.json",
+		)
+		const run = Bun.spawnSync(command, { cwd: dir, stdout: "pipe", stderr: "pipe" })
+		expect(`${run.stdout}\n${run.stderr}`).toContain("PROVEN RED: 3 of 3")
+		expect(run.exitCode).toBe(0)
+	}, 60_000)
 })

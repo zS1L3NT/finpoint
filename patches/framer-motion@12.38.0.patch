@@ -1,0 +1,81 @@
+diff --git a/node_modules/framer-motion/.bun-tag-7a70d0c1a1a26e05 b/.bun-tag-7a70d0c1a1a26e05
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/dist/cjs/index.js b/dist/cjs/index.js
+index 660b9cdcf0a980f6497cc486facdb9436d45da25..1e4038f0659a9a1d6443e317c4160bdabd546def 100644
+--- a/dist/cjs/index.js
++++ b/dist/cjs/index.js
+@@ -349,10 +349,15 @@ const AnimatePresence = ({ children, custom, initial = true, onExitComplete, pre
+             }
+         }
+         /**
+-         * If we're in "wait" mode, and we have exiting children, we want to
+-         * only render these until they've all exited.
++         * Once every exiting child has finished animating out, remove them
++         * all at once. Otherwise, if we're in "wait" mode, we want to only
++         * render the exiting children until they've all exited (backported
++         * from framer-motion 15).
+          */
+-        if (mode === "wait" && exitingChildren.length) {
++        if (exitingChildren.every((child) => exitComplete.get(getChildKey(child)))) {
++            nextChildren = presentChildren;
++        }
++        else if (mode === "wait") {
+             nextChildren = exitingChildren;
+         }
+         setRenderedChildren(onlyElements(nextChildren));
+@@ -398,7 +403,14 @@ const AnimatePresence = ({ children, custom, initial = true, onExitComplete, pre
+                 });
+                 if (isEveryExitComplete) {
+                     forceRender?.();
+-                    setRenderedChildren(pendingPresentChildren.current);
++                    /**
++                     * Re-diff rather than setting the children to render
++                     * directly: this update can be applied after a
++                     * transition has committed new children, so any
++                     * children read now could be stale by then
++                     * (backported from framer-motion 15).
++                     */
++                    setDiffedChildren([]);
+                     propagate && safeToRemove?.();
+                     onExitComplete && onExitComplete();
+                 }
+diff --git a/dist/es/components/AnimatePresence/index.mjs b/dist/es/components/AnimatePresence/index.mjs
+index 1950f406d6b05fc4ebae476223b7e61b20ea7cbd..248e89afc6f996553a164c18e07d79c09395f0d3 100644
+--- a/dist/es/components/AnimatePresence/index.mjs
++++ b/dist/es/components/AnimatePresence/index.mjs
+@@ -112,10 +112,15 @@ const AnimatePresence = ({ children, custom, initial = true, onExitComplete, pre
+             }
+         }
+         /**
+-         * If we're in "wait" mode, and we have exiting children, we want to
+-         * only render these until they've all exited.
++         * Once every exiting child has finished animating out, remove them
++         * all at once. Otherwise, if we're in "wait" mode, we want to only
++         * render the exiting children until they've all exited (backported
++         * from framer-motion 15).
+          */
+-        if (mode === "wait" && exitingChildren.length) {
++        if (exitingChildren.every((child) => exitComplete.get(getChildKey(child)))) {
++            nextChildren = presentChildren;
++        }
++        else if (mode === "wait") {
+             nextChildren = exitingChildren;
+         }
+         setRenderedChildren(onlyElements(nextChildren));
+@@ -161,7 +166,14 @@ const AnimatePresence = ({ children, custom, initial = true, onExitComplete, pre
+                 });
+                 if (isEveryExitComplete) {
+                     forceRender?.();
+-                    setRenderedChildren(pendingPresentChildren.current);
++                    /**
++                     * Re-diff rather than setting the children to render
++                     * directly: this update can be applied after a
++                     * transition has committed new children, so any
++                     * children read now could be stale by then
++                     * (backported from framer-motion 15).
++                     */
++                    setDiffedChildren([]);
+                     propagate && safeToRemove?.();
+                     onExitComplete && onExitComplete();
+                 }

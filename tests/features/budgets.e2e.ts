@@ -797,6 +797,40 @@ test("Budget detail: category and day drills open the Budget's Records in a shee
 	await expect(records).toContainText("October Buffer · 2 Records · $117.53")
 })
 
+test("Budget Records sheet: Escape closes a Record preview that focus has not reached yet, and the sheet stays", async ({
+	page,
+}) => {
+	await page.goto(`${MANUAL}?records=1&category=${IDS.categories.groceries}`)
+	const records = sheet(page)
+	const row = openRecord(records, "FairPrice Run")
+	await expect(row).toBeVisible()
+	// The preview moves focus into itself on the next animation frame. Holding frames keeps focus
+	// on the row, as a busy machine does, so Escape lands before focus moves.
+	await page.evaluate(() => {
+		const held: FrameRequestCallback[] = []
+		const request = window.requestAnimationFrame
+		window.requestAnimationFrame = callback => held.push(callback)
+		Object.assign(window, {
+			releaseFrames: () => {
+				window.requestAnimationFrame = request
+				for (const callback of held) request(callback)
+			},
+		})
+	})
+	await row.focus()
+	await page.keyboard.press("Enter")
+	const preview = page.getByRole("dialog", { name: "Record", exact: true })
+	await expect(preview).toContainText("FairPrice Run")
+	// The page hides the row from the accessibility tree behind the preview, so ask for focus by name.
+	expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe(
+		"Open FairPrice Run",
+	)
+	await page.keyboard.press("Escape")
+	await page.evaluate(() => (window as unknown as { releaseFrames: () => void }).releaseFrames())
+	await expect(preview).toHaveCount(0)
+	await expect(records).toContainText("October Buffer · 2 Records · $117.53")
+})
+
 test("Budgets: a Budget opens from the list without another route request, and its Records sheet opens before navigation finishes (D-088)", async ({
 	page,
 }) => {

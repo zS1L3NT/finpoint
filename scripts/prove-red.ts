@@ -27,6 +27,7 @@
 // them at the end. The worktree is removed afterwards, whatever happens: on SIGINT or SIGTERM
 // it first stops every process it started, with all their descendants, and waits for them to
 // exit. This checkout is never touched. The patch may not touch tests/: a proof breaks the app, never the test.
+// A patch to package.json, bun.lock or patches/ reinstalls dependencies before the red run.
 // Self-tests: tests/tools/prove-red.test.ts.
 import { type Subprocess, spawn, spawnSync } from "bun"
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
@@ -150,6 +151,10 @@ export function parsePlaywright(
 	for (const suite of report?.suites ?? []) visit(suite, undefined)
 	return { exitCode, tests, errors, output }
 }
+
+/** Whether a patch changes what `bun install` puts in node_modules. */
+export const changesInstall = (paths: string[]) =>
+	paths.some(path => path === "package.json" || path === "bun.lock" || path.startsWith("patches/"))
 
 /** The tests a run actually ran; a test filtered out or skipped is not selected. */
 const ran = (run: Run) => run.tests.filter(t => t.status !== "skipped")
@@ -393,6 +398,12 @@ async function main() {
 
 		step(`Applying ${patch}`)
 		git(tree, "apply", "--binary", diffFile)
+		// Bun keeps an installed package when only its patch goes, so reinstall from scratch.
+		if (changesInstall(touched))
+			await runStep(
+				["bun", "install", "--frozen-lockfile", "--force"],
+				"bun install failed in the throwaway worktree after the patch.",
+			)
 		if (runner === "playwright" && production) {
 			step("Rebuilding production bundles with the patch")
 			await build()
