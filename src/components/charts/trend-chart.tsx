@@ -3,7 +3,7 @@ import ChartFrame, { type ChartSize, ReadoutRows } from "@/components/charts/cha
 import { formatChartCurrency } from "@/lib/chart-currency"
 import { formatCurrency } from "@/lib/utils"
 
-export type TrendSeries = {
+type TrendSeries = {
 	key: string
 	label: string
 	values: Array<number | null>

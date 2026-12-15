@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { AUTOPOPULATED_BORDER, type FieldErrorItem, FormField } from "@/components/form/field"
+import { AUTOPOPULATED_BORDER, FormField } from "@/components/form/field"
 import { UiIcon } from "@/components/icon"
 import {
 	Combobox,
@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/combobox"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import type { FieldErrorItem } from "@/hooks/use-api-form-errors"
 import {
 	expandKnownLocations,
 	LOCATION_TYPE_ICONS,
@@ -24,13 +25,13 @@ import {
 } from "@/lib/locations"
 import { cn } from "@/lib/utils"
 
-export type LocationInput = { location: string; to_location: string; split_location: boolean }
+type LocationInput = { location: string; to_location: string; split_location: boolean }
 
 /** A known Location as typed, with its parts so a suggestion can show its type. */
-export type LocationOption = { text: string; parts: LocationPart[] }
+type LocationOption = { text: string; parts: LocationPart[] }
 
 /** Every Location and the hidden defaults, so the field can show where text would be stored. */
-export type LocationTree = { rows: LocationNode[]; defaults: LocationDefaults }
+type LocationTree = { rows: LocationNode[]; defaults: LocationDefaults }
 
 /** One place, or where the Record went from and to; both modes stay named on screen. */
 export default function LocationField({

@@ -7,7 +7,7 @@ import { themeColor } from "@/lib/palette"
 import { formatCurrency } from "@/lib/utils"
 import type { getPaceView } from "@/logic/dashboard"
 
-export type CashflowPoint = {
+type CashflowPoint = {
 	day: number
 	income: number | null
 	spending: number | null

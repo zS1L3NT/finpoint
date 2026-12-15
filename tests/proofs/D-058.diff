@@ -1,8 +1,8 @@
 diff --git a/src/components/allocate-bar.tsx b/src/components/allocate-bar.tsx
-index 65cb0acc..0f7c3ec6 100644
+index 0d137ec8..60264299 100644
 --- a/src/components/allocate-bar.tsx
 +++ b/src/components/allocate-bar.tsx
-@@ -62,7 +62,7 @@ export function AllocationMismatch({
+@@ -11,7 +11,7 @@ export function AllocationMismatch({
  	// One quiet line in the Amount field's note slot: the state, the total and the fix.
  	return (
  		<p

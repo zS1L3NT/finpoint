@@ -27,7 +27,7 @@ export default function BudgetsPage() {
 	const [isCreatingBudget, setIsCreatingBudget] = useState(false)
 	const [editingBudget, setEditingBudget] = useState<Budget | null>(null)
 
-	const { query, pageSize, handleQueryChange, handlePageSizeChange } = usePaginatedTableState()
+	const { query, handleQueryChange } = usePaginatedTableState()
 
 	const budgets = useLiveQuery(() => listBudgets({ query: query || null }), [query])
 
@@ -44,8 +44,6 @@ export default function BudgetsPage() {
 				<PaginationHeader
 					query={query}
 					onQueryChange={handleQueryChange}
-					pageSize={pageSize}
-					onPageSizeChange={handlePageSizeChange}
 					searchPlaceholder="Search all budgets..."
 					actions={
 						<BudgetCreatorDialog

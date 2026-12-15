@@ -5,8 +5,9 @@ import { DateTime } from "luxon"
 import Papa from "papaparse"
 import * as XLSX from "xlsx"
 import { db } from "@/data/db"
+import { round2 } from "@/lib/utils"
 import { ensureAccount } from "@/logic/accounts"
-import { newId, round2 } from "@/logic/shared"
+import { newId } from "@/logic/shared"
 import { ValidationError, Validator } from "@/logic/validate"
 
 export type ImportResult = { imported: number; reindexed: number; skipped: number }

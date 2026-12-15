@@ -2,7 +2,7 @@
 
 import { DateTime } from "luxon"
 import { db } from "@/data/db"
-import { round2 } from "@/logic/shared"
+import { round2 } from "@/lib/utils"
 import { hasAllocable, tallyStatementAllocations } from "@/logic/statement-enrichment"
 import { Validator } from "@/logic/validate"
 import type { Account } from "@/types"

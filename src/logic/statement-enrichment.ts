@@ -2,8 +2,8 @@
 // Statements. Imports neither `records.ts` nor `statements.ts`, so both can use it.
 
 import type { AccountRow, AllocationRow, StatementRow } from "@/data/db"
+import { round2 } from "@/lib/utils"
 import { maskDescription } from "@/logic/replacements"
-import { round2 } from "@/logic/shared"
 
 export type StatementTotals = Map<string, { sum: number; count: number }>
 

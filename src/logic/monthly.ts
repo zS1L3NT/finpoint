@@ -12,7 +12,7 @@ import {
 } from "@/logic/filter-params"
 import { listRecords, type RecordFilters } from "@/logic/records"
 
-export type MonthlyFilters = Omit<RecordFilters, "exclude_budget_id">
+type MonthlyFilters = Omit<RecordFilters, "exclude_budget_id">
 
 /**
  * The Records sheet's URL filters. `is_allocated` reads as the Records list does, so a link

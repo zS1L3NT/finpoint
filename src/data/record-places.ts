@@ -44,7 +44,7 @@ const SEPARATORS = [",", ";", "|", " - ", " / "]
  * are checked, so text written inner to outer ("Bedok, Singapore") or outer to inner
  * ("Singapore, Bedok") both work; whatever is left stays exactly as typed, separators and all.
  */
-export function legacyLocation(
+function legacyLocation(
 	text: string,
 	defaults: LocationDefaults,
 ): { place: string | null; city: string | null; country: string | null } {

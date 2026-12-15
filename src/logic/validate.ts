@@ -4,9 +4,9 @@
 // UI catches it and feeds setApiErrors, so error shapes stay
 // Laravel-compatible ({ field: string[] }).
 
-import { round2, slugify } from "@/logic/shared"
+import { round2, slugify } from "@/lib/utils"
 
-export type FieldErrors = Record<string, string[]>
+type FieldErrors = Record<string, string[]>
 
 export class ValidationError extends Error {
 	errors: FieldErrors

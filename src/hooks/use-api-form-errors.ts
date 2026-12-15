@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react"
-import type { FieldErrorItem } from "@/components/form/field"
+
+export type FieldErrorItem = { message?: string }
 
 const toDotPath = (path: string) => path.replace(/\[(\d+)\]/g, ".$1")
 

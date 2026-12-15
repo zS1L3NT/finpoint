@@ -50,8 +50,7 @@ export default function AllocatorPage() {
 	const minAmount = searchParams.get("min_amount")
 	const maxAmount = searchParams.get("max_amount")
 
-	const { query, page, pageSize, handleQueryChange, handlePageSizeChange, setParams } =
-		usePaginatedTableState()
+	const { query, page, pageSize, handleQueryChange, setParams } = usePaginatedTableState()
 
 	const accounts = useLiveQuery(() => listAccounts(), []) ?? []
 	const categories = useLiveQuery(() => listCategories(), []) ?? []
@@ -261,8 +260,6 @@ export default function AllocatorPage() {
 					header={{
 						query,
 						onQueryChange: handleQueryChange,
-						pageSize,
-						onPageSizeChange: handlePageSizeChange,
 						searchPlaceholder: "Search descriptions...",
 						filters: (
 							<FilterBar>

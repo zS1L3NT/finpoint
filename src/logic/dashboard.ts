@@ -12,6 +12,7 @@ import {
 	type RecordRow,
 	type StatementRow,
 } from "@/data/db"
+import { round2 } from "@/lib/utils"
 import { type AnalyticsRecord, contribution, summarize } from "@/logic/analytics"
 import { defaultAmountFor } from "@/logic/monthly-budgets"
 import {
@@ -21,17 +22,16 @@ import {
 	tallyAllocations,
 } from "@/logic/pending"
 import { resolveRecordChoices } from "@/logic/record-choices"
-import { round2 } from "@/logic/shared"
 import {
 	hasAllocable,
 	type StatementTotals,
 	tallyStatementAllocations,
 } from "@/logic/statement-enrichment"
 
-export const COMPARISON_MONTHS = 2
+const COMPARISON_MONTHS = 2
 export const BREAKDOWN_MONTHS = 4
 
-export type DashboardInput = { month: string; year: number }
+type DashboardInput = { month: string; year: number }
 
 export type CashflowHistoryMonth = {
 	month: string
@@ -179,7 +179,7 @@ async function loadDashboardTables(): Promise<LoadedTables> {
 }
 
 /** MonthlyBudget ids for a pace/breakdown scope, or null for everything. */
-export function scopeMonthlyBudgetIds(scope: string): string[] | null {
+function scopeMonthlyBudgetIds(scope: string): string[] | null {
 	if (scope === "all") return null
 	return [scope]
 }
@@ -686,7 +686,7 @@ export async function getPaceView(
 	}
 }
 
-export async function getMonthlyBudgetDaily(
+async function getMonthlyBudgetDaily(
 	month: string,
 	year: number,
 	preloaded?: LoadedTables,

@@ -3,7 +3,7 @@
 import { createContext, useContext } from "react"
 import { createPortal } from "react-dom"
 
-export type MonthHeaderSlots = { status: HTMLElement | null; controls: HTMLElement | null }
+type MonthHeaderSlots = { status: HTMLElement | null; controls: HTMLElement | null }
 
 const MonthHeaderSlot = createContext<MonthHeaderSlots>({ status: null, controls: null })
 

@@ -228,7 +228,7 @@ async function refreshTimes(): Promise<{
 }
 
 /** Cheap local-only refresh: no network, safe to call after any write burst. */
-export async function refreshSyncDisplay(): Promise<void> {
+async function refreshSyncDisplay(): Promise<void> {
 	if (!isDriveConfigured()) {
 		set({
 			configured: false,

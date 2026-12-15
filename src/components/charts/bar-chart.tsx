@@ -2,7 +2,7 @@ import ChartFrame, { type ChartSize, ReadoutRows } from "@/components/charts/cha
 import { formatChartCurrency } from "@/lib/chart-currency"
 import { cn, formatCurrency } from "@/lib/utils"
 
-export type BarSeries = {
+type BarSeries = {
 	key: string
 	label: string
 	color: string

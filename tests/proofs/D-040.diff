@@ -1,9 +1,9 @@
 diff --git a/src/lib/utils.ts b/src/lib/utils.ts
-index 100aca29..93d17b63 100644
+index 2de5515a..8930ec73 100644
 --- a/src/lib/utils.ts
 +++ b/src/lib/utils.ts
-@@ -41,7 +41,7 @@ export const pluralize = (count: number, noun: string) =>
- export { locationLabel } from "@/lib/locations"
+@@ -48,7 +48,7 @@ export const pluralize = (count: number, noun: string) =>
+ 	`${count} ${noun}${count === 1 ? "" : "s"}`
  
  export const classForCurrency = (amount: number) => {
 -	return amount < 0 ? "text-destructive" : amount > 0 ? "text-creative" : "text-foreground"

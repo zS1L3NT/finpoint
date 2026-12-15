@@ -10,7 +10,7 @@ import { DateTime } from "luxon"
 import { DEFAULT_CATEGORIES, DEFAULT_MONTHLY_BUDGETS } from "@/data/defaults"
 import { EXPORT_VERSION, type FinpointExport } from "@/data/export-import"
 import { DEFAULT_LOCATION, DEFAULT_SETTINGS } from "@/data/settings"
-import { slugify } from "@/logic/shared"
+import { slugify } from "@/lib/utils"
 import type { AnalyticsTreatment } from "@/types"
 
 function mulberry32(seed: number) {

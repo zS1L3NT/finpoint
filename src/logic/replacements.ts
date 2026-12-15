@@ -2,7 +2,7 @@
 
 import { toCents } from "@/logic/shared"
 
-export type ReplacementStatement = {
+type ReplacementStatement = {
 	id: string
 	account_id: string
 	amount: number
@@ -10,7 +10,7 @@ export type ReplacementStatement = {
 	is_pending: boolean
 }
 
-export type ReplacementAllocation = { amount: number }
+type ReplacementAllocation = { amount: number }
 
 export function replacementReason(
 	statement: ReplacementStatement,
@@ -57,7 +57,7 @@ export function ensureCanReplace(
 	if (reason) throw new Error(reason)
 }
 
-export function dayDifference(a: string, b: string): number {
+function dayDifference(a: string, b: string): number {
 	const startOfDay = (value: string) => {
 		const date = value.split(" ")[0] ?? ""
 		const [y = 0, m = 1, d = 1] = date.split("-").map(Number)

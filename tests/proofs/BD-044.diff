@@ -1,8 +1,8 @@
 diff --git a/src/data/seed.ts b/src/data/seed.ts
-index 59ccc222..2f77bf34 100644
+index ad68304e..ae5e8914 100644
 --- a/src/data/seed.ts
 +++ b/src/data/seed.ts
-@@ -14,9 +14,7 @@ import { slugify } from "@/logic/shared"
+@@ -14,9 +14,7 @@ import { slugify } from "@/lib/utils"
  export const SEED_HASH_KEY = "seed_hash"
  
  export async function seedIfEmpty(): Promise<void> {

@@ -41,7 +41,7 @@ export type DriveSyncResult = {
 	remoteModifiedTime?: string | null
 }
 
-export type DriveStatus = {
+type DriveStatus = {
 	configured: boolean
 	fileId: string | null
 	lastSyncAt: string | null

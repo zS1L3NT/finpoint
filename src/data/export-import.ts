@@ -39,7 +39,7 @@ type TableName =
 	| "monthly_budget_amounts"
 	| "analytics_months"
 
-export const TABLES: TableName[] = [
+const TABLES: TableName[] = [
 	"statement_rules",
 	"accounts",
 	"statements",

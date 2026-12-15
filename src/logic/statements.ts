@@ -2,6 +2,7 @@
 // and `Statement::appQuery` (filters, ordering, derived amounts).
 
 import { asPending, db, type StatementRow } from "@/data/db"
+import { round2 } from "@/lib/utils"
 import { compareRecords } from "@/logic/analytics"
 import { duplicateStatementIds, removeStatementDismissals } from "@/logic/duplicates"
 import { flagParam, numberParam, type ParamSource, textParam } from "@/logic/filter-params"
@@ -14,7 +15,7 @@ import {
 	replacementReason,
 	unmaskDescription,
 } from "@/logic/replacements"
-import { inputToStored, newId, round2 } from "@/logic/shared"
+import { inputToStored, newId } from "@/logic/shared"
 import { descriptionSimilarity, SAME_ACTIVITY } from "@/logic/similarity"
 import {
 	compareStatements,
@@ -100,7 +101,7 @@ export async function listStatements(filters: StatementFilters = {}) {
 	return enriched.sort(compareStatements)
 }
 
-export type StatementInput = {
+type StatementInput = {
 	account_id: string
 	datetime: string
 	amount: number

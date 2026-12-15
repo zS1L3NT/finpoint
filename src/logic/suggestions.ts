@@ -12,8 +12,8 @@ import {
 	type MonthlyBudgetRow,
 	type StatementRow,
 } from "@/data/db"
-import { expandKnownLocations } from "@/lib/locations"
-import { locationLabel, parseDatetime, pluralize } from "@/lib/utils"
+import { expandKnownLocations, locationLabel } from "@/lib/locations"
+import { parseDatetime, pluralize } from "@/lib/utils"
 import { loadLocations } from "@/logic/locations"
 import { resolveRecordChoices } from "@/logic/record-choices"
 import { descriptionSimilarity, descriptionTokens, SAME_ACTIVITY } from "@/logic/similarity"
@@ -53,7 +53,7 @@ export type RecordSuggestion =
 	| { field: Exclude<RuleField, "location">; value: string; reason: string }
 	| { field: "location"; value: LocationValue; reason: string }
 
-export type RuleSuggestion = {
+type RuleSuggestion = {
 	key: string
 	name: string
 	conditions: StatementRule["conditions"]
@@ -263,7 +263,7 @@ export type Weights = {
 	/** How much the same kind of payment counts when the merchant itself is new. */
 	shape: number
 }
-export type LearnedWeights = {
+type LearnedWeights = {
 	fields: Record<RuleField, Weights>
 	/** Whether names in bank text have pointed to the right People in this workspace. */
 	namedPeople: boolean

@@ -7,7 +7,7 @@ const SETTLE_MS = 900
 type State = { listKey: string; pageKey: string; entrance: RowEntrance; rowsKey: string }
 
 /** Whether `next` is `previous` with some ids removed and the rest in the same order. */
-export function isPureRemoval(previous: string, next: string) {
+function isPureRemoval(previous: string, next: string) {
 	const kept = next === "" ? [] : next.split("|")
 	const before = previous === "" ? [] : previous.split("|")
 	let cursor = 0

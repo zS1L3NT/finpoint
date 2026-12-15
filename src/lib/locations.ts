@@ -127,11 +127,11 @@ export function cityCountriesOf(name: string): string[] {
 }
 
 /** Whether the city list puts a city of this name in `country`. */
-export const isCityOf = (name: string, country: string) =>
+const isCityOf = (name: string, country: string) =>
 	cityCountriesOf(name).some(other => same(other, country))
 
 /** Where a level of some text would land: its name, and whether it is new or a hidden default. */
-export type LevelPreview = { name: string; isNew: boolean; hidden: boolean }
+type LevelPreview = { name: string; isNew: boolean; hidden: boolean }
 
 /**
  * Every Location with its parents, plus the defaults the user hides. Placing text may add rows
@@ -436,7 +436,7 @@ export function expandKnownLocations(values: (string | null | undefined)[]): str
 
 /** Whether a word of `text` starts with `query`, so "Par" finds "Paradigm" but not "Park". */
 /** Whether `query` starts at the start of some word of `text`, so "Paradigm M" finds "Camp5, Paradigm Mall". */
-export function matchesWordStart(text: string, query: string): boolean {
+function matchesWordStart(text: string, query: string): boolean {
 	const lower = text.toLowerCase()
 	const needle = query.toLowerCase()
 	return (

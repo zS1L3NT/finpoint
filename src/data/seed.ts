@@ -5,7 +5,7 @@ import { db } from "@/data/db"
 import { DEFAULT_CATEGORIES, DEFAULT_MONTHLY_BUDGETS } from "@/data/defaults"
 import { exportData, tableCounts } from "@/data/export-import"
 import { hashSnapshot } from "@/data/snapshot-hash"
-import { slugify } from "@/logic/shared"
+import { slugify } from "@/lib/utils"
 
 // Hash of the starter rows as first seeded into an empty workspace. Drive sync
 // treats a workspace still matching it as untouched, so it never overrides a

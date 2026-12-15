@@ -5,7 +5,7 @@ import { formatChartCurrency } from "@/lib/chart-currency"
 import { themeColor } from "@/lib/palette"
 import { cn, formatCurrency } from "@/lib/utils"
 
-export type MonthlyBudgetUsageItem = {
+type MonthlyBudgetUsageItem = {
 	id: string
 	name: string
 	color: string

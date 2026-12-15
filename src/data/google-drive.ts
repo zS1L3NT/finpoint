@@ -24,7 +24,7 @@ const OAUTH_QUERY_KEYS = [
 
 export type DriveAction = "sync" | "push" | "pull"
 
-export type PendingDriveRedirect = {
+type PendingDriveRedirect = {
 	action: DriveAction
 	code?: string
 	error?: string
@@ -341,7 +341,7 @@ export async function disconnectDrive(): Promise<void> {
 	cachedToken = null
 }
 
-export type DriveFileMeta = { id: string; modifiedTime: string; size?: string }
+type DriveFileMeta = { id: string; modifiedTime: string; size?: string }
 
 let clockSkewMs = 0
 

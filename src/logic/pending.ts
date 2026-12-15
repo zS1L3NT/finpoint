@@ -2,10 +2,9 @@
 // dashboard totals agree on what "pending" means.
 
 import { type AllocationRow, db } from "@/data/db"
-import { formatCurrency, pluralize } from "@/lib/utils"
-import { round2 } from "@/logic/shared"
+import { formatCurrency, pluralize, round2 } from "@/lib/utils"
 
-export type PendingBadgeItem = {
+type PendingBadgeItem = {
 	label: "Mismatch" | "Pending"
 	reason: string
 }

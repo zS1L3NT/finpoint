@@ -2,15 +2,16 @@
 
 import { DateTime } from "luxon"
 import { db } from "@/data/db"
+import { round2 } from "@/lib/utils"
 import { compareRecords, contribution } from "@/logic/analytics"
 import { enrichRecords } from "@/logic/records"
-import { fromCents, newId, round2 } from "@/logic/shared"
+import { fromCents, newId } from "@/logic/shared"
 import { Validator } from "@/logic/validate"
 import type { Record as AppRecord, Budget } from "@/types"
 
-export type BudgetDetail = Budget & { records: AppRecord[] }
+type BudgetDetail = Budget & { records: AppRecord[] }
 
-export type BudgetFilters = { query?: string | null }
+type BudgetFilters = { query?: string | null }
 
 /** A Budget's spent: the Dashboard's rule (Treatment-aware, refunds subtract, no clamp at zero). */
 export function budgetSpent(records: Pick<AppRecord, "amount" | "analytics_treatment">[]) {
@@ -150,10 +151,6 @@ export async function attachBudgetRecords(budgetId: string, recordIds: string[])
 	})
 }
 
-export async function attachBudgetRecord(budgetId: string, recordId: string) {
-	await attachBudgetRecords(budgetId, [recordId])
-}
-
 export async function detachBudgetRecords(budgetId: string, recordIds: string[]) {
 	const ids = [...new Set(recordIds)]
 	if (!ids.length) return
@@ -161,10 +158,6 @@ export async function detachBudgetRecords(budgetId: string, recordIds: string[])
 	await db.budget_records.bulkDelete(
 		ids.map(recordId => [budgetId, recordId] as [string, string]),
 	)
-}
-
-export async function detachBudgetRecord(budgetId: string, recordId: string) {
-	await detachBudgetRecords(budgetId, [recordId])
 }
 
 export type BudgetProgressPoint = {

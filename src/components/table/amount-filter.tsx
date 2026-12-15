@@ -20,7 +20,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { cn, formatCurrency } from "@/lib/utils"
 
-export type AmountRange = { min: string | null; max: string | null }
+type AmountRange = { min: string | null; max: string | null }
 type Draft = {
 	direction: "paid" | "received" | "both"
 	comparison: "least" | "most" | "exact" | "between"

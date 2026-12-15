@@ -119,7 +119,7 @@ function RecordMonthlyBudget({ record, inline = false }: { record: Record; inlin
 	return <span className="shrink-0">{treatmentLabel(record.analytics_treatment)}</span>
 }
 
-export function RecordAmountCell({
+function RecordAmountCell({
 	record,
 	value,
 	showAllocated,

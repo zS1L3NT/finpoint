@@ -10,7 +10,7 @@ import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn, parseDate } from "@/lib/utils"
 
-export type DateRangeValue = {
+type DateRangeValue = {
 	start: string | null
 	end: string | null
 }

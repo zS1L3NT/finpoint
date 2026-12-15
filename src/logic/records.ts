@@ -10,6 +10,7 @@ import {
 	partsText,
 	shortParts,
 } from "@/lib/locations"
+import { round2 } from "@/lib/utils"
 import { compareRecords, contribution } from "@/logic/analytics"
 import { duplicateStatementIds } from "@/logic/duplicates"
 import {
@@ -24,7 +25,7 @@ import { expandCategoryIds } from "@/logic/monthly-shared"
 import { isPendingRecord, pendingStatementIds, tallyAllocations } from "@/logic/pending"
 import { resolveRecordChoices } from "@/logic/record-choices"
 import { inferRecordDatetime } from "@/logic/record-defaults"
-import { inputToStored, newId, round2, TREATMENT_VALUES } from "@/logic/shared"
+import { inputToStored, newId, TREATMENT_VALUES } from "@/logic/shared"
 import {
 	compareStatements,
 	enrichStatement,

@@ -5,7 +5,7 @@ import { useRecordsSheet } from "@/hooks/use-records-sheet"
 import { dayTicks } from "@/lib/chart-days"
 import { themeColor } from "@/lib/palette"
 
-export type MonthlyBudgetLine = {
+type MonthlyBudgetLine = {
 	id: string
 	name: string
 	color: string

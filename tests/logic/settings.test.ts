@@ -181,6 +181,20 @@ test("default filters: the start date must be a real date, and the end-date-toda
 	expect((await getSettings()).default_filter_start_date).toBeNull()
 })
 
+test("default filters: a start date in the first century is refused, though a Record date check would pass it", async () => {
+	// Settings re-reads the date through Date.UTC, which takes years 0-99 as 1900-1999, so such a
+	// date, which a restored backup can hold, never saves as the default filter.
+	for (const date of ["0000-02-29", "0050-01-01", "0099-12-31"])
+		expect(
+			Object.keys(
+				await fieldErrors(updateSettings({ ...defaults, default_filter_start_date: date })),
+			),
+		).toEqual(["default_filter_start_date"])
+	expect((await getSettings()).default_filter_start_date).toBeNull()
+	await updateSettings({ ...defaults, default_filter_start_date: "0100-01-01" })
+	expect((await getSettings()).default_filter_start_date).toBe("0100-01-01")
+})
+
 test("default Location: a city with a comma is refused, a city needs a country, and leaving them out keeps the saved ones", async () => {
 	expect(
 		await fieldErrors(updateSettings({ ...defaults, default_location_city: "Johor, Bahru" })),

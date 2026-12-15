@@ -5,7 +5,7 @@ import { TREATMENT_VALUES } from "@/logic/shared"
 import { ValidationError, Validator } from "@/logic/validate"
 import type { CategoryWithChildren } from "@/types"
 
-export type CategoryInput = {
+type CategoryInput = {
 	name: string
 	icon: string
 	color: string

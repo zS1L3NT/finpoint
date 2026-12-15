@@ -136,7 +136,7 @@ export async function getMonthlyBudgetAmountSource(monthlyBudgetId: string, mont
 	}
 }
 
-export async function amountFor(monthlyBudgetId: string, month: string): Promise<number | null> {
+async function amountFor(monthlyBudgetId: string, month: string): Promise<number | null> {
 	const override = await db.monthly_budget_amounts.get([monthlyBudgetId, month])
 	if (override) return override.amount
 

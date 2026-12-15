@@ -3,7 +3,7 @@ import * as jose from "jose"
 // Server-only: refresh-token vault where the auth cookie IS the vault.
 // Nothing here may be imported by client components: it reads server secrets.
 
-export const AUTH_COOKIE_NAME = "finpoint_auth"
+const AUTH_COOKIE_NAME = "finpoint_auth"
 const AUTH_COOKIE_MAX_AGE = 60 * 60 * 24 * 30
 
 function encryptionKey(): Uint8Array {

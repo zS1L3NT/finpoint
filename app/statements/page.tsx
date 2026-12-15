@@ -43,8 +43,7 @@ export default function StatementsPage() {
 	const minAmount = searchParams.get("min_amount")
 	const maxAmount = searchParams.get("max_amount")
 
-	const { query, page, pageSize, handleQueryChange, handlePageSizeChange, setParams } =
-		usePaginatedTableState()
+	const { query, page, pageSize, handleQueryChange, setParams } = usePaginatedTableState()
 
 	// `?statement=` opens one over the list: the links that once led to a Statement's own page.
 	const [openStatement, setOpenStatement] = useState<Statement | null>(null)
@@ -129,8 +128,6 @@ export default function StatementsPage() {
 					header={{
 						query,
 						onQueryChange: handleQueryChange,
-						pageSize,
-						onPageSizeChange: handlePageSizeChange,
 						searchPlaceholder: "Search descriptions...",
 						filters: (
 							<FilterBar>

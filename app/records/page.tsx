@@ -74,8 +74,7 @@ export default function RecordsPage() {
 		home: { country: null, city: null },
 	}
 	const { editingRecord, handleEdit, setEditingRecord } = useRecordEditor()
-	const { query, page, pageSize, handleQueryChange, handlePageSizeChange, setParams } =
-		usePaginatedTableState()
+	const { query, page, pageSize, handleQueryChange, setParams } = usePaginatedTableState()
 
 	// `?record=` opens one over the list: the links that once led to a Record's own page.
 	const linked = searchParams.get("record")
@@ -161,8 +160,6 @@ export default function RecordsPage() {
 		() => ({
 			query,
 			onQueryChange: handleQueryChange,
-			pageSize,
-			onPageSizeChange: handlePageSizeChange,
 			searchPlaceholder: "Search title, people, location, description...",
 			filters: (
 				<RecordFilters
@@ -189,8 +186,6 @@ export default function RecordsPage() {
 		[
 			query,
 			handleQueryChange,
-			pageSize,
-			handlePageSizeChange,
 			categories,
 			categoryIds,
 			locationTree,
