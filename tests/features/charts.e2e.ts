@@ -127,16 +127,28 @@ test("chart intros: the Spending forecast and the Budget chart grow in once, and
 		// whatever the frames show, so the recording is taken again, up to four times. Only the
 		// frames' times decide it.
 		let frames: GrowthFrame[] = []
+		const median = (values: number[]) =>
+			values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0
+		const gaps = (window: GrowthFrame[]) =>
+			Math.max(
+				0,
+				...window.map((frame, i, all) => frame.time - (all[i - 1]?.time ?? frame.time)),
+			)
 		const early = () => {
 			const first = frames[0]?.time ?? 0
 			return frames.filter(frame => frame.time < first + 900)
 		}
+		// The intro itself, from its first frame under half the rested width through its 450ms. The
+		// frames before the click can fill the first 900ms, so a stall inside the intro is read here.
+		const during = () => {
+			const rest = median(frames.slice(-5).map(frame => frame.extent))
+			const from = frames.find(frame => frame.extent < rest / 2)?.time
+			return from === undefined
+				? []
+				: frames.filter(frame => frame.time >= from && frame.time <= from + 450)
+		}
 		const density = () => early().length
-		const stall = () =>
-			Math.max(
-				0,
-				...early().map((frame, i, all) => frame.time - (all[i - 1]?.time ?? frame.time)),
-			)
+		const stall = () => Math.max(gaps(early()), gaps(during()))
 		const adequate = () => density() >= 12 && stall() <= 120
 		for (let attempt = 0; attempt < 4 && (attempt === 0 || !adequate()); attempt++) {
 			await page.goto(from)
@@ -154,8 +166,6 @@ test("chart intros: the Spending forecast and the Budget chart grow in once, and
 		).toBeGreaterThanOrEqual(12)
 		expect(stall(), `${name}: no long stall between painted frames`).toBeLessThanOrEqual(120)
 		// Where the chart comes to rest: the median of its last frames.
-		const median = (values: number[]) =>
-			values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0
 		const full = median(frames.slice(-5).map(frame => frame.extent))
 		expect(full, `${name}: ends drawn`).toBeGreaterThan(0.5)
 		const growth = frames.map(frame => frame.extent)
@@ -178,9 +188,10 @@ test("chart intros: the Spending forecast and the Budget chart grow in once, and
 		// From there it only grows, within a few pixels.
 		let reached = -1
 		for (const extent of intro) {
-			expect(extent, `${name}: grows without shrinking back`).toBeGreaterThanOrEqual(
-				reached - 0.05,
-			)
+			expect(
+				extent,
+				`${name}: grows without shrinking back (${frames.map(f => `${f.extent.toFixed(2)}@${f.opacity.toFixed(2)}`).join(" ")})`,
+			).toBeGreaterThanOrEqual(reached - 0.05)
 			reached = Math.max(reached, extent)
 		}
 
