@@ -1,11 +1,11 @@
 // Self-tests of the test helpers: the date-only clock keeps every clock but Date native, and
 // each frame sampler accepts intact motion and rejects every injected fault. They run against
 // probe pages, not the app.
-import { expect, type Page, test } from "@playwright/test"
+import { expect, type Locator, type Page, test } from "@playwright/test"
 import { installDateOnly, setDateOnly } from "../support/date-only"
 import { expectModalExit } from "../support/modal-motion"
 import { expectPopupEntrance, expectVisibleRowCascade } from "../support/motion"
-import { asRowSamples, expectPaintedStill, paintedRows } from "../support/painted"
+import { asRowSamples, expectPaintedStill, paintedRows, record } from "../support/painted"
 
 const october = new Date("2026-10-15T12:00:00+08:00").getTime()
 const september = new Date("2026-09-15T12:00:00+08:00").getTime()
@@ -318,6 +318,36 @@ test("painted-motion observer: sees an entrance on an ancestor wrapper as the ca
 	expect(first?.scaleX, "starts scaled through its wrapper").toBeLessThan(0.97)
 	expect((first?.y ?? 0) - (last?.y ?? 0), "starts lower through its wrapper").toBeGreaterThan(0)
 	expect(last).toMatchObject({ opacity: 1, scaleX: 1, scaleY: 1, angle: 0 })
+})
+
+test("painted-motion observer: sees a card already on screen in every frame, however late its Locator first resolves", {
+	tag: "@motion",
+}, async ({ page }) => {
+	await page.setContent("<article>Card</article>")
+	const card = page.getByRole("article")
+	// A busy machine resolves a Locator many frames after the recording starts: the first
+	// resolution here takes 300ms.
+	let first = true
+	const slow = new Proxy(card, {
+		get(target, key) {
+			const value = Reflect.get(target, key, target)
+			if (key !== "evaluateAll")
+				return typeof value === "function" ? value.bind(target) : value
+			return async (...args: Parameters<Locator["evaluateAll"]>) => {
+				if (first) await new Promise(resolve => setTimeout(resolve, 300))
+				first = false
+				return target.evaluateAll(...args)
+			}
+		},
+	})
+	const { times, targets } = await record(page, [slow], () => Promise.resolve(), { until: 300 })
+	const [sample] = targets[0] ?? []
+	expect(times.length, "frames were recorded").toBeGreaterThan(5)
+	expect(sample?.frames.length, "the card is seen in every recorded frame").toBe(times.length)
+	expect(
+		Math.min(...(sample?.frames.map(frame => frame.opacity) ?? [])),
+		"the card is fully opaque in every frame",
+	).toBe(1)
 })
 
 test("popup entrance assertion: accepts intact entrances and rejects each injected fault", {

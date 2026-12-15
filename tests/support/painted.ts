@@ -34,6 +34,7 @@ type Target = Locator | JSHandle<Element | null>
 /** The recorder that runs in the page; see `record`. */
 type Recorder = {
 	classify: (target: number, elements: Element[], mode: "track" | "exclude") => void
+	arm: () => void
 	stillFor: () => number
 	stop: () => { times: number[]; targets: (PaintedSample & { connected: boolean })[][] }
 }
@@ -77,6 +78,9 @@ export async function record(
 	const all = (mode: "track" | "exclude") =>
 		Promise.all(targets.map((_, index) => classify(index, mode)))
 	await all(fresh ? "exclude" : "track")
+	// Frames start only now. Before the Locators were first resolved nothing was followed, so an
+	// item already on screen would read as not rendered and then rise into view.
+	await state.evaluate(state => state.arm())
 	let polling = true
 	const poller = (async () => {
 		while (polling) {
@@ -217,10 +221,12 @@ function install(count: number): Recorder {
 	}
 
 	let stopped = false
+	let armed = false
 	let previous = ""
 	let changed = performance.now()
 	const tick = (time: number) => {
 		if (stopped) return
+		if (!armed) return void requestAnimationFrame(tick)
 		painted = new Map()
 		fades = new Map()
 		for (const animation of document.getAnimations()) {
@@ -279,6 +285,10 @@ function install(count: number): Recorder {
 				if (target.has(element) || now - entry.added >= GRACE) entry.unchecked.delete(index)
 				if (!entry.unchecked.size) pending.delete(element)
 			}
+		},
+		arm() {
+			armed = true
+			changed = performance.now()
 		},
 		stillFor: () => performance.now() - changed,
 		stop() {
