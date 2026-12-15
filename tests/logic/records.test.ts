@@ -639,3 +639,61 @@ test("Record completions: titles are offered once each, alphabetically, without 
 	expect(titles.indexOf("Aquarium")).toBeLessThan(titles.indexOf("Zoo trip"))
 	expect(titles.every(t => t.trim() !== "")).toBe(true)
 })
+
+test("Records list: filtering by a Category also lists its Subcategories' Records, and no sibling's or parent's", async () => {
+	const child = (await createCategory({ ...food, name: "Snacks", parent_category_id: category }))
+		.id
+	const sibling = (await createCategory({ ...food, name: "Taxis" })).id
+	const at = (title: string, categoryId: string) => createRecord(lunch({ title, categoryId }))
+	await at("Parent", category)
+	await at("Child", child)
+	await at("Sibling", sibling)
+
+	const titles = async (ids: string[]) =>
+		(await listRecords({ category_ids: ids })).map(r => r.title).sort()
+	expect(await titles([category])).toEqual(["Child", "Parent"])
+	expect(await titles([child])).toEqual(["Child"])
+	expect(await titles([child, sibling])).toEqual(["Child", "Sibling"])
+})
+
+test("Records and a Budget's Records: a Record shows its Category and Monthly Budget rows, and a deleted Category lists under its id", async () => {
+	const id = await createRecord(lunch())
+	const budgeted = (await getRecord(id)).monthly_budget
+	expect(budgeted).toMatchObject({ id: daily })
+	const withDefault = (await listRecords({ category_ids: [category] }))[0]?.category
+	expect(withDefault).toMatchObject({
+		id: category,
+		name: "Food",
+		can_delete: false,
+		records_count: 0,
+		default_monthly_budget: { id: daily },
+	})
+	expect((await getRecord(id)).category.default_monthly_budget?.id).toBe(daily)
+
+	await db.categories.delete(category)
+	const orphan = (await listRecords()).find(r => r.id === id)
+	expect(orphan).toMatchObject({
+		analytics_treatment: "automatic",
+		category: {
+			id: category,
+			name: category,
+			icon: "circle-question-mark",
+			color: "#9E9E9E",
+			parent_category_id: null,
+			analytics_treatment: "automatic",
+			default_monthly_budget_id: null,
+			can_delete: false,
+			records_count: 0,
+			default_monthly_budget: null,
+		},
+		monthly_budget: null,
+	})
+	const budget = await createBudget({
+		name: "October",
+		amount: 100,
+		start_date: "2026-10-01",
+		end_date: "2026-10-31",
+	})
+	await db.budget_records.put({ budget_id: budget.id, record_id: id })
+	expect((await getBudget(budget.id)).records[0]?.category.name).toBe(category)
+})

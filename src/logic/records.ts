@@ -21,7 +21,6 @@ import {
 	textParam,
 } from "@/logic/filter-params"
 import { loadLocations, placeLocation, pruneLocations } from "@/logic/locations"
-import { expandCategoryIds } from "@/logic/monthly-shared"
 import { isPendingRecord, pendingStatementIds, tallyAllocations } from "@/logic/pending"
 import { resolveRecordChoices } from "@/logic/record-choices"
 import { inferRecordDatetime } from "@/logic/record-defaults"
@@ -116,23 +115,51 @@ function byFrequency(records: Pick<RecordRow, "people">[]) {
 		)
 }
 
-export async function enrichRecords(rows: RecordRow[]) {
+/** Everything the Record read model joins in, loaded once for a whole read. */
+async function loadRecordContext() {
 	const index = await loadLocations()
 	const categories = new Map((await db.categories.toArray()).map(c => [c.id, c]))
 	const monthlyBudgets = new Map((await db.monthly_budgets.toArray()).map(b => [b.id, b]))
 	const byRecord = tallyAllocations(await db.allocations.toArray(), await pendingStatementIds())
-	const ordered = byFrequency(await db.records.toArray())
-	return rows.map(stored => {
-		const row = resolveRecordChoices(
-			{ ...stored, people: ordered(stored.people) },
-			categories.get(stored.category_id),
-		)
+	const records = await db.records.toArray()
+	return { index, categories, monthlyBudgets, byRecord, records, ordered: byFrequency(records) }
+}
+
+type RecordContext = Awaited<ReturnType<typeof loadRecordContext>>
+
+/** A Record whose Category row is gone still lists, under its id. */
+function missingCategory(id: string) {
+	return {
+		id,
+		name: id,
+		icon: "circle-question-mark",
+		color: "#9E9E9E",
+		parent_category_id: null,
+		analytics_treatment: "automatic" as const,
+		default_monthly_budget_id: null,
+		can_delete: false,
+		records_count: 0,
+		default_monthly_budget: null,
+	}
+}
+
+function resolveRecords(rows: RecordRow[], context: RecordContext) {
+	return rows.map(stored =>
+		resolveRecordChoices(
+			{ ...stored, people: context.ordered(stored.people) },
+			context.categories.get(stored.category_id),
+		),
+	)
+}
+
+function hydrateRecords(rows: ReturnType<typeof resolveRecords>, context: RecordContext) {
+	const { index, categories, monthlyBudgets, byRecord } = context
+	return rows.map(row => {
 		const entry = byRecord.get(row.id)
-		const allocated_amount = entry?.sum ?? 0
 		const category = categories.get(row.category_id)
 		return {
 			...row,
-			allocated_amount,
+			allocated_amount: entry?.sum ?? 0,
 			allocation_count: entry?.count ?? 0,
 			pending_statement_count: entry?.pending ?? 0,
 			is_pending: isPendingRecord(row.amount, entry),
@@ -150,18 +177,7 @@ export async function enrichRecords(rows: RecordRow[]) {
 							? (monthlyBudgets.get(category.default_monthly_budget_id) ?? null)
 							: null,
 					}
-				: {
-						id: row.category_id,
-						name: row.category_id,
-						icon: "circle-question-mark",
-						color: "#9E9E9E",
-						parent_category_id: null,
-						analytics_treatment: "automatic" as const,
-						default_monthly_budget_id: null,
-						can_delete: false,
-						records_count: 0,
-						default_monthly_budget: null,
-					},
+				: missingCategory(row.category_id),
 			monthly_budget: row.monthly_budget_id
 				? (monthlyBudgets.get(row.monthly_budget_id) ?? null)
 				: null,
@@ -169,13 +185,16 @@ export async function enrichRecords(rows: RecordRow[]) {
 	})
 }
 
-export async function listRecords(filters: RecordFilters = {}) {
-	const categories = new Map((await db.categories.toArray()).map(c => [c.id, c]))
-	let rows = (await db.records.toArray()).map(r =>
-		resolveRecordChoices(r, categories.get(r.category_id)),
-	)
+export async function enrichRecords(rows: RecordRow[]) {
+	const context = await loadRecordContext()
+	return hydrateRecords(resolveRecords(rows, context), context)
+}
 
-	const index = await loadLocations()
+export async function listRecords(filters: RecordFilters = {}) {
+	const context = await loadRecordContext()
+	const { index } = context
+	let rows = resolveRecords(context.records, context)
+
 	const q = (filters.query ?? "").trim().toLowerCase()
 	if (q) {
 		rows = rows.filter(
@@ -201,8 +220,11 @@ export async function listRecords(filters: RecordFilters = {}) {
 	if (min_amount !== undefined) rows = rows.filter(r => r.amount >= min_amount)
 	if (max_amount !== undefined) rows = rows.filter(r => r.amount <= max_amount)
 	if (filters.category_ids?.length) {
-		const expanded = new Set(await expandCategoryIds(filters.category_ids))
-		rows = rows.filter(r => expanded.has(r.category_id))
+		const chosen = new Set(filters.category_ids)
+		rows = rows.filter(r => {
+			const parent = context.categories.get(r.category_id)?.parent_category_id
+			return chosen.has(r.category_id) || (!!parent && chosen.has(parent))
+		})
 	}
 	if (filters.monthly_budget_id)
 		rows = rows.filter(r => r.monthly_budget_id === filters.monthly_budget_id)
@@ -234,7 +256,7 @@ export async function listRecords(filters: RecordFilters = {}) {
 		rows = rows.filter(r => !attached.has(r.id))
 	}
 
-	let enriched = await enrichRecords(rows)
+	let enriched = hydrateRecords(rows, context)
 
 	if (filters.is_allocated === true) enriched = enriched.filter(r => !r.is_pending)
 	if (filters.is_allocated === false) enriched = enriched.filter(r => r.is_pending)

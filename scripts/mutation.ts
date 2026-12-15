@@ -32,7 +32,6 @@ export const TARGETS: Record<string, string[]> = {
 	locations: ["locations"],
 	monthly: ["dashboard", "filter-params"],
 	"monthly-budgets": ["monthly-budgets"],
-	"monthly-shared": ["records", "dashboard"],
 	pagination: ["filter-params", "statements", "settings"],
 	pending: ["pending"],
 	"record-choices": ["records", "categories"],

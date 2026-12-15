@@ -1,0 +1,13 @@
+diff --git a/src/logic/records.ts b/src/logic/records.ts
+index 9223d0ae..de4b8ff8 100644
+--- a/src/logic/records.ts
++++ b/src/logic/records.ts
+@@ -131,7 +131,7 @@ type RecordContext = Awaited<ReturnType<typeof loadRecordContext>>
+ function missingCategory(id: string) {
+ 	return {
+ 		id,
+-		name: id,
++		name: "",
+ 		icon: "circle-question-mark",
+ 		color: "#9E9E9E",
+ 		parent_category_id: null,
