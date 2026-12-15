@@ -56,21 +56,37 @@ export async function paintedPixels(region: Locator) {
 const saturation = ([r, g, b]: Rgb) => Math.max(r, g, b) - Math.min(r, g, b)
 
 /**
- * The colour a legend entry paints for its series: the most saturated pixel of its swatch, so
- * its text and the anti-aliased rim of its dot do not count. A swatch with no colour of its own
- * (a foreground series such as Total) is the pixel furthest from the entry's background, which
- * is brighter than its muted text.
+ * The colour a legend entry paints for its series, read from its swatch: a filled dot, whose
+ * colour fills whole 3×3 patches. Text is too thin to, and its anti-aliasing only tints single
+ * pixels (Linux paints coloured subpixel fringes), so neither counts. Of those patches, the most
+ * saturated is the swatch; a swatch with no colour of its own (a foreground series such as
+ * Total) is the patch furthest from the entry's background, brighter than its muted text.
  */
 export async function legendColour(entry: Locator): Promise<Rgb> {
-	const pixels = (await paintedPixels(entry)).flat()
-	const vivid = pixels.reduce((best, pixel) =>
+	const rows = await paintedPixels(entry)
+	const ground = background(rows)
+	const distance = (a: Rgb, b: Rgb) => Math.hypot(...a.map((value, i) => value - (b[i] ?? 0)))
+	const solid = rows.flatMap((row, y) =>
+		row.filter(
+			(pixel, x) =>
+				distance(pixel, ground) > 40 &&
+				[-1, 0, 1].every(dy =>
+					[-1, 0, 1].every(dx => {
+						const near = rows[y + dy]?.[x + dx]
+						return near !== undefined && distance(near, pixel) <= 12
+					}),
+				),
+		),
+	)
+	const [first] = solid
+	if (!first) throw new Error("The legend entry paints no swatch")
+	const vivid = solid.reduce((best, pixel) =>
 		saturation(pixel) > saturation(best) ? pixel : best,
 	)
 	if (saturation(vivid) > 40) return vivid
-	const ground = background([pixels])
-	const distance = (pixel: Rgb) =>
-		Math.hypot(...pixel.map((value, i) => value - (ground[i] ?? 0)))
-	return pixels.reduce((best, pixel) => (distance(pixel) > distance(best) ? pixel : best))
+	return solid.reduce((best, pixel) =>
+		distance(pixel, ground) > distance(best, ground) ? pixel : best,
+	)
 }
 
 /** The commonest painted colour: the background a chart is drawn on. */
