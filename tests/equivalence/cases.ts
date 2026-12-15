@@ -45,9 +45,10 @@ export type Click = { role: Role; name?: string | RegExp; text?: string | RegExp
 
 /**
  * A copy change the operator approved in decision `decision`: an element with this role whose
- * accessible name reads exactly `from` in the base and `to` in the head. Each app must show its
- * exact copy, found even where an open modal hides it from assistive technology. The ARIA
- * comparison then reads that role and name as one, and nothing else. The pixel comparisons paint
+ * accessible name reads exactly `from` or `to` in the base and `to` in the head. Each app must
+ * show its exact copy, found even where an open modal hides it from assistive technology. A base
+ * already showing `to` makes the change a no-op for that case: it compares normally, with no
+ * painting. Otherwise the ARIA comparison reads that role and name as one, and nothing else. The pixel comparisons paint
  * over `mask` in both apps: the element itself unless given, an element named by `label` when the
  * new copy reflows its neighbours, or nothing (`false`) for a name with no pixels of its own,
  * such as a dialog named by its heading. `pad` grows a labelled region by that many pixels, for

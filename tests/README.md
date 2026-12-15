@@ -445,9 +445,10 @@ prints the case counts by kind from that file.
 - An approved copy change is declared on its case, not in an allowlist: `copy` in
   `tests/equivalence/cases.ts` names the decision, the role, the exact old name (base) and the
   exact new name (head), and optionally the region the screenshots paint over. The capture
-  fails unless the base shows the old copy and the head the new, reads exactly those role-and-name
-  pairs as one in the ARIA comparison, and paints over only their regions (whose box and text
-  must still match across both apps). Everything else in the case compares exactly, so an
+  fails unless the base shows the old or the new copy and the head the new, reads exactly those
+  role-and-name pairs as one in the ARIA comparison, and paints over only their regions (whose box
+  and text must still match across both apps). A base that already shows the new copy (one built
+  after the change) leaves that change a no-op: the case compares normally, with no paint. Everything else in the case compares exactly, so an
   unrelated heading in the same dialog is still a difference, and a head copy other than the
   approved one is a failed case.
 - `--workers <n>` (default 6), `--grep <text>` (a case-id filter) and `--timeout <ms>` (the

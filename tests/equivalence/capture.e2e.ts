@@ -30,12 +30,26 @@ type Capture = { aria: string; png: Buffer; full: Buffer; regions: Region[] }
 for (const c of CASES) {
 	test(c.id, async ({ browser }, testInfo) => {
 		if (!URLS.base || !URLS.head) throw new Error("Run through `bun run equivalence`.")
-		const [base, head] = await Promise.all([
-			capture(browser, URLS.base, c).catch(labelled("base")),
-			capture(browser, URLS.head, c).catch(labelled("head")),
+		// The base reports which approved changes it still shows as `from`; the head waits for that.
+		const old = Promise.withResolvers<CopyChange[]>()
+		old.promise.catch(() => undefined)
+		const settled = await Promise.allSettled([
+			capture(browser, URLS.base, c, old).catch((error: Error) => {
+				old.reject(error)
+				throw error
+			}),
+			capture(browser, URLS.head, c, old),
 		])
+		// A base that failed leaves the head waiting on it, so the base's error is the one to report.
+		const [base, head] = settled.map((s, i) => {
+			if (s.status === "fulfilled") return s.value
+			const error = s.reason as Error
+			error.message = `${i ? "head" : "base"}: ${error.message}`
+			throw error
+		}) as [Capture, Capture]
 		// An approved copy change reads as one name in the ARIA comparison, and nothing else does.
-		const copy = c.copy ?? []
+		// A base that already shows `to` has nothing to change.
+		const copy = await old.promise
 		for (const [name, value] of [
 			["aria.txt", approve(base.aria, copy)],
 			["page.png", base.png],
@@ -87,7 +101,12 @@ for (const c of CASES) {
 	})
 }
 
-async function capture(browser: Browser, baseURL: string, c: Case): Promise<Capture> {
+async function capture(
+	browser: Browser,
+	baseURL: string,
+	c: Case,
+	old: PromiseWithResolvers<CopyChange[]>,
+): Promise<Capture> {
 	const context = await browser.newContext({
 		baseURL,
 		viewport: c.variant.viewport,
@@ -152,7 +171,13 @@ async function capture(browser: Browser, baseURL: string, c: Case): Promise<Capt
 			await settle(page)
 		}
 		await steady(page)
-		const changes = await showsCopy(page, c.copy ?? [], baseURL === URLS.base ? "base" : "head")
+		const isBase = baseURL === URLS.base
+		const { active, changes } = await showsCopy(
+			page,
+			c.copy ?? [],
+			isBase ? undefined : await old.promise,
+		)
+		if (isBase) old.resolve(active)
 		const regions = await Promise.all(
 			changes.map(async ({ change, mask }) => ({
 				change,
@@ -187,25 +212,32 @@ async function capture(browser: Browser, baseURL: string, c: Case): Promise<Capt
 }
 
 /**
- * Fails unless this app shows each approved copy change's own copy exactly (`from` in the base,
- * `to` in the head), and returns the regions its screenshots paint over. An open modal hides the
- * page behind it from assistive technology, so hidden elements count.
+ * Fails unless this app shows each approved copy change's own copy exactly. The base shows
+ * `from` or `to`; the head shows `to`, and `old` names the changes the base showed as `from`.
+ * Returns those changes as `active` (a base already showing `to` has nothing to change) and the
+ * regions the screenshots paint over for them. An open modal hides the page behind it from
+ * assistive technology, so hidden elements count.
  */
-async function showsCopy(page: Page, changes: CopyChange[], side: "base" | "head") {
+async function showsCopy(page: Page, changes: CopyChange[], old?: CopyChange[]) {
+	const active: CopyChange[] = []
 	const regions: { change: CopyChange; mask: Locator }[] = []
+	const named = (change: CopyChange, name: string) =>
+		page.getByRole(change.role, { name, exact: true, includeHidden: true }).first()
 	for (const change of changes) {
-		const name = side === "base" ? change.from : change.to
-		const element = page
-			.getByRole(change.role, { name, exact: true, includeHidden: true })
-			.first()
-		await expect(element, `${change.decision}: ${change.role} "${name}"`).toBeVisible({
-			timeout: TIMEOUT,
-		})
+		const from = named(change, change.from)
+		const to = named(change, change.to)
+		const element = old ? to : from.or(to).first()
+		await expect(
+			element,
+			`${change.decision}: ${change.role} "${old ? change.to : `${change.from}" or "${change.to}`}"`,
+		).toBeVisible({ timeout: TIMEOUT })
+		if (old ? !old.includes(change) : !(await from.isVisible())) continue
+		active.push(change)
 		if (change.mask === false) continue
 		const mask = change.mask ? page.getByLabel(change.mask.label, { exact: true }) : element
 		regions.push({ change, mask })
 	}
-	return regions
+	return { active, changes: regions }
 }
 
 /**
@@ -253,11 +285,6 @@ function approve(aria: string, changes: CopyChange[]) {
 			`$1${JSON.stringify(to).replaceAll("$", "$$$$")}`,
 		)
 	}, aria)
-}
-
-const labelled = (side: string) => (error: Error) => {
-	error.message = `${side}: ${error.message}`
-	throw error
 }
 
 /** The elements a Sight or Click names. */
