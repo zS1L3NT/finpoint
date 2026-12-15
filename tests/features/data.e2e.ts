@@ -264,6 +264,74 @@ test("Drive overwrite confirmation: Cancel keeps both copies, and Replace Drive 
 	expect(drive.rejected).toEqual([])
 })
 
+test("Drive overwrite confirmation: Tab and Shift+Tab cycle through its two buttons without leaving it, and Escape closes it", async ({
+	page,
+}) => {
+	const { keep } = await openConflict(page)
+	await keep.focus()
+	await page.keyboard.press("Enter")
+	const dialog = confirmation(page)
+	await expect(dialog).toBeVisible()
+	// Which button has focus, once focus is back inside the dialog. The dialog may briefly hand
+	// focus to a guard outside it on the way round.
+	const focused = new Set<string>()
+	for (const key of ["Tab", "Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab"]) {
+		await page.keyboard.press(key)
+		await expect
+			.poll(() => dialog.evaluate(element => element.contains(document.activeElement)))
+			.toBe(true)
+		focused.add(await page.evaluate(() => document.activeElement?.textContent?.trim() ?? ""))
+	}
+	expect([...focused].sort()).toEqual(["Cancel", "Replace Drive backup"])
+	await page.keyboard.press("Escape")
+	await expect(dialog).toHaveCount(0)
+	await expect(keep).toBeVisible()
+})
+
+test("Drive overwrite confirmation: it takes focus when it opens, and closing it with Cancel or Escape leaves the page usable, so it opens again from the keyboard", async ({
+	page,
+}) => {
+	const { keep } = await openConflict(page)
+	const dialog = confirmation(page)
+	const cancel = dialog.getByRole("button", { name: "Cancel", exact: true })
+	for (const close of ["Cancel", "Escape"] as const) {
+		await keep.focus()
+		await page.keyboard.press("Enter")
+		await expect(dialog, `${close}: opens from the keyboard`).toBeVisible()
+		await expect(cancel, `${close}: focus moves into the dialog, onto Cancel`).toBeFocused()
+		if (close === "Cancel") await cancel.click()
+		else await page.keyboard.press("Escape")
+		await expect(dialog, `${close}: the dialog closes`).toHaveCount(0)
+		await expect(keep, `${close}: the page behind it is reachable again`).toBeVisible()
+		await keep.focus()
+		await expect(keep, `${close}: focus can move back to Keep this browser`).toBeFocused()
+	}
+})
+
+// Broken today, and not a register decision: the confirmation opens from state (`confirmingPush`
+// in app/sync/page.tsx), not from an AlertDialogTrigger, so Radix has no trigger to return focus to.
+// Measured at 54640bcd, on desktop and mobile, after opening it by keyboard from Keep this browser:
+// closing with Cancel and closing with Escape both leave document.activeElement on <body>. The app
+// code is byte-identical at a289a8fb, so the first suite's alert-dialog check passed only because
+// its harness dialog had a trigger. Phase 2 changes no app code; when focus is restored, drop
+// `.fixme`.
+test.fixme("Drive overwrite confirmation: closing it with Cancel or Escape returns focus to Keep this browser", async ({
+	page,
+}) => {
+	const { keep } = await openConflict(page)
+	const dialog = confirmation(page)
+	for (const close of ["Cancel", "Escape"] as const) {
+		await keep.focus()
+		await page.keyboard.press("Enter")
+		await expect(dialog, `${close}: opens from the keyboard`).toBeVisible()
+		if (close === "Cancel")
+			await dialog.getByRole("button", { name: "Cancel", exact: true }).click()
+		else await page.keyboard.press("Escape")
+		await expect(dialog, `${close}: the dialog closes`).toHaveCount(0)
+		await expect(keep, `${close}: focus is back on Keep this browser`).toBeFocused()
+	}
+})
+
 test("Drive overwrite confirmation: opens and closes on Cancel with motion, and without movement under reduced motion", {
 	tag: "@motion",
 	annotation: {

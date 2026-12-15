@@ -1,6 +1,6 @@
 // Checks the test suite's structure. Each failure names the file (and line) to edit.
 //
-//   bun scripts/check-tests.ts [check ...] [--pending]
+//   bun scripts/check-tests.ts [check ...]
 //
 // Checks (all by default):
 //   guards     every decision in docs/decisions.md guarded by a browser or domain test has
@@ -10,15 +10,15 @@
 //              test.todo (bun) guard that states it as written, until it is restored
 //   titles     new-suite test titles are literal and read `<subject>: <behaviour>`, with no
 //              bracketed code but a trailing decision id
-//   selectors  the new suite and every test helper it reaches find elements by role, label and
-//              text, never by CSS class, DOM shape, data attributes or test ids, and never call
-//              the old suite's selector-string samplers
-//   motion     a new browser test that samples animation frames, directly or through a helper,
-//              is tagged @motion; tests/core never reaches the frame samplers (motion.ts and
-//              painted.ts)
-//   imports    tests/logic and its helpers import only the stable logic list; the new suite
-//              never imports the old suite's helpers; every import is static and resolvable
-//   groups     every browser test file runs in exactly one CI group of each tier it belongs to
+//   selectors  the suite and every test helper it reaches find elements by role, label and
+//              text, never by CSS class, DOM shape (getElementsByTagName, document.links),
+//              data attributes or test ids
+//   motion     a browser test that samples animation frames, directly or through a helper, is
+//              tagged @motion
+//   imports    tests/logic and its helpers import only the stable logic list; every import is
+//              static and resolvable
+//   groups     every browser test file runs in exactly one core CI group; a file with @motion
+//              tests also runs in exactly one animations group, and a file without them in none
 //   modals     every modal in src/ and app/ has a running @motion test that awaits
 //              expectModalMotion on it
 //   proofs     every sabotage patch in tests/proofs is named <id>.diff, <id>-<what it breaks>.diff
@@ -28,10 +28,6 @@
 // Tests are read with the TypeScript parser, not as text: comments never count, titles must be
 // literals, tags and annotations come from the test's options object, and imports resolve to
 // the files they name however they are spelled. Self-tests: tests/tools/check-tests.test.ts.
-//
-// --pending reports missing guards, missing modal coverage and CI group filters that match no
-// file yet as warnings instead of failures, while the writer tickets fill the new suite in.
-// T21 removes it from CI.
 import { readFileSync, realpathSync, statSync } from "node:fs"
 import { join, relative } from "node:path"
 import { Glob, YAML } from "bun"
@@ -40,13 +36,11 @@ import ts from "typescript"
 // The real path, so files the TypeScript resolver returns (also real paths) compare equal.
 const ROOT = realpathSync(join(import.meta.dir, ".."))
 const args = process.argv.slice(2)
-const pending = args.includes("--pending")
-const only = args.filter(arg => !arg.startsWith("--"))
+const only = args
 
-type Problem = { file: string; line?: number; message: string; pending?: boolean }
+type Problem = { file: string; line?: number; message: string }
 const problems: Problem[] = []
-const report = (file: string, message: string, line?: number, isPending = false) =>
-	problems.push({ file, line, message, pending: isPending })
+const report = (file: string, message: string, line?: number) => problems.push({ file, line, message })
 
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8")
 const isFile = (file: string) => {
@@ -59,27 +53,20 @@ const isFile = (file: string) => {
 const files = (pattern: string) =>
 	[...new Glob(pattern).scanSync({ cwd: ROOT })].map(f => f.replaceAll("\\", "/")).sort()
 
-// The new suite. The old one (tests/core, tests/animations, tests/domain) goes in T21.
-const NEW = /^tests\/(features|logic)\//
-const BROWSER = files("tests/{core,animations,features}/**/*.e2e.ts")
-const DOMAIN = files("tests/{domain,logic}/**/*.test.ts")
-const NEW_FILES = [...BROWSER, ...DOMAIN].filter(f => NEW.test(f))
+const BROWSER = files("tests/features/**/*.e2e.ts")
+const DOMAIN = files("tests/logic/**/*.test.ts")
+const NEW_FILES = [...BROWSER, ...DOMAIN]
 
+// The two frame-sampler modules. painted.ts follows Locators; motion.ts holds the row-cascade
+// and popup-entrance measurements, which tests call with Locators or no selector at all.
 const MOTION = "tests/support/motion.ts"
-// The new suite's frame sampler: it follows Locators, and is checked like any helper.
 const PAINTED = "tests/support/painted.ts"
-// The old suite's samplers that take a CSS selector string, and what the new suite uses instead.
-const RETIRED = new Map([
-	[`${MOTION}#sampleVisibleRowAnimations`, "paintedRows from tests/support/painted.ts"],
-	[`${MOTION}#expectModalEntrance`, "expectModalEntrance from tests/support/modal-motion.ts"],
-	[`${MOTION}#expectModalExit`, "expectModalExit from tests/support/modal-motion.ts"],
-])
 const MODAL_MOTION = "tests/support/modal-motion.ts#expectModalMotion"
 // Test helpers the selector and import rules do not walk into, each audited. The frame
 // samplers read data-slot to pair a modal with its own backdrop and measure computed styles;
 // tests reach them only through their exported functions, whose selector arguments are checked.
 const AUDITED: Record<string, string> = {
-	[MOTION]: "frame-measurement internals of the old suite, called only through checked arguments",
+	[MOTION]: "frame-measurement internals, called only through checked arguments",
 }
 // The seams tests/logic writes through (ruling D3); their own imports of changing logic are
 // the point of them.
@@ -88,11 +75,6 @@ const ADAPTERS = new Set([
 	"tests/support/import-statements.ts",
 	"tests/support/database.ts",
 ])
-const OLD_HELPERS = new Set(
-	["fixtures", "data", "tables", "editors", "sheets", "charts", "assertions"].map(
-		name => `tests/support/${name}.ts`,
-	),
-)
 // db and the backup functions are frozen seams; no Phase 3 unit owns google-drive.ts.
 const DATA_SEAMS = new Set(["src/data/db.ts", "src/data/export-import.ts", "src/data/google-drive.ts"])
 // Calls whose first argument is a CSS selector string.
@@ -643,11 +625,7 @@ const samplers = new Set(
 			.map(name => `${file}#${name}`),
 	),
 )
-const selectorHelpers = new Map<string, Set<number>>([
-	[`${MOTION}#sampleVisibleRowAnimations`, new Set([1])],
-	[`${MOTION}#expectModalEntrance`, new Set([1])],
-	[`${MOTION}#expectModalExit`, new Set([1])],
-])
+const selectorHelpers = new Map<string, Set<number>>()
 
 const callsIn = (node: ts.Node) => {
 	const calls: ts.CallExpression[] = []
@@ -760,7 +738,7 @@ const checks: Record<string, () => void> = {
 			if (guards.has(id) || !["browser test", "domain test"].includes(guard)) continue
 			const folder = guard === "browser test" ? "tests/features" : "tests/logic"
 			const kind = broken ? "test.fixme (test.todo in bun)" : "running test"
-			report(register, `${id} is guarded by a ${guard} but no ${kind} title ends with (${id}); add one in ${folder}`, line, true)
+			report(register, `${id} is guarded by a ${guard} but no ${kind} title ends with (${id}); add one in ${folder}`, line)
 		}
 	},
 
@@ -778,16 +756,20 @@ const checks: Record<string, () => void> = {
 		for (const file of SCANNED) {
 			const m = mod(file) as Mod
 			walk(m.source, node => {
-				if (ts.isPropertyAccessExpression(node)) {
-					const name = node.name.text
-					if (name === "getByTestId") report(file, "finds elements by a test id; use getByRole, getByLabel or getByText", lineOf(node))
-					if (["className", "classList", "dataset", "getElementsByClassName"].includes(name))
-						report(file, `reads ${name}; find and assert by role, label and text`, lineOf(node))
-				}
+				// x.name and x["name"] are the same member.
+				const member = ts.isPropertyAccessExpression(node)
+					? node.name.text
+					: ts.isElementAccessExpression(node)
+						? literalText(node.argumentExpression)
+						: undefined
+				if (member === "getByTestId") report(file, "finds elements by a test id; use getByRole, getByLabel or getByText", lineOf(node))
+				if (["className", "classList", "dataset", "getElementsByClassName"].includes(member ?? ""))
+					report(file, `reads ${member}; find and assert by role, label and text`, lineOf(node))
+				if (member === "getElementsByTagName")
+					report(file, "finds elements by tag name, which is DOM shape; use getByRole, getByLabel or getByText", lineOf(node))
+				if (member === "links" && /(^|\.)document$/.test((node as ts.PropertyAccessExpression | ts.ElementAccessExpression).expression.getText()))
+					report(file, "reads document.links, which is DOM shape; use getByRole(\"link\", { name })", lineOf(node))
 				if (!ts.isCallExpression(node)) return
-				const retired = RETIRED.get(resolveCallee(m, node.expression) ?? "")
-				if (retired)
-					report(file, `this is the old suite's sampler, which takes a CSS selector string; use ${retired} with a Locator`, lineOf(node))
 				const method = ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : ""
 				const attribute = literalText(node.arguments[0])
 				if (method === "toHaveClass") report(file, "asserts a CSS class; assert what the user sees", lineOf(node))
@@ -856,11 +838,6 @@ const checks: Record<string, () => void> = {
 					report(file, "call a frame sampler directly inside a @motion test (await close(page)); do not pass it to test.step, a hook or another function", lineOf(node))
 			})
 		}
-		for (const file of BROWSER.filter(f => f.startsWith("tests/core/")))
-			for (const sampler of [MOTION, PAINTED]) {
-				const chain = reach(file, () => false).get(sampler)
-				if (chain) report(file, `tests/core reaches the motion samplers (${chain.join(" → ")}); move this test to tests/animations`)
-			}
 	},
 
 	imports() {
@@ -880,8 +857,6 @@ const checks: Record<string, () => void> = {
 					report(file, `${dep.spec} resolves to no file`, dep.line)
 					continue
 				}
-				if (dep.file && OLD_HELPERS.has(dep.file))
-					report(file, `${dep.spec} is the old suite's ${dep.file}; use tests/support/browser.ts or tests/support/database.ts`, dep.line)
 				if (!logicReach.has(file) || ADAPTERS.has(file) || dep.typeOnly || !dep.file?.startsWith("src/")) continue
 				if (dep.namespace) {
 					report(file, `import named functions from ${dep.spec}, not the whole module, so they can be checked against the stable list`, dep.line)
@@ -908,26 +883,29 @@ const checks: Record<string, () => void> = {
 		const workflow = YAML.parse(read(ci)) as {
 			jobs: Record<string, { strategy?: { matrix?: { include?: { group: string; files: string }[] } } }>
 		}
-		// tests/features runs in both tiers: its plain tests with the core groups and its @motion
-		// tests, one at a time, with the animation groups.
+		// Every browser file runs its plain tests in one core group. A file with @motion tests also
+		// runs them, one at a time, in one animations group; a file without any has nothing to run
+		// there, and Playwright fails a group that selects no test.
+		const motionFiles = new Set(NEW_TESTS.filter(t => effectiveTags(t).includes("@motion")).map(t => t.file))
 		const tiers = {
-			"core-group": /^tests\/(core|features)\//,
-			"animations-group": /^tests\/(animations|features)\//,
+			"core-group": BROWSER,
+			"animations-group": BROWSER.filter(file => motionFiles.has(file)),
 		}
-		for (const [job, tier] of Object.entries(tiers)) {
+		for (const [job, expected] of Object.entries(tiers)) {
 			const owners = new Map<string, string[]>()
 			for (const { group, files: filters } of workflow.jobs[job]?.strategy?.matrix?.include ?? []) {
 				for (const filter of filters.split(/\s+/).filter(Boolean)) {
 					const pattern = new RegExp(filter)
 					const matched = BROWSER.filter(file => pattern.test(file))
-					if (!matched.length) report(ci, `${job} group ${group}: ${filter} matches no test file`, undefined, true)
+					if (!matched.length) report(ci, `${job} group ${group}: ${filter} matches no test file`)
 					for (const file of matched) {
-						if (!tier.test(file)) report(ci, `${job} group ${group}: ${filter} matches ${file}, which belongs to the other tier`)
+						if (!expected.includes(file))
+							report(ci, `${job} group ${group}: ${filter} matches ${file}, which has no @motion test to run in an animations group`)
 						owners.set(file, [...(owners.get(file) ?? []), group])
 					}
 				}
 			}
-			for (const file of BROWSER.filter(file => tier.test(file))) {
+			for (const file of expected) {
 				const groups = owners.get(file) ?? []
 				if (groups.length !== 1)
 					report(ci, `${file} runs in ${groups.length ? `${job} groups ${groups.join(" and ")}` : `no ${job} group`}; list it in exactly one`)
@@ -995,8 +973,6 @@ const checks: Record<string, () => void> = {
 			report(
 				source,
 				`no test opens and closes this modal with and without motion; add one in tests/features tagged @motion, annotated { type: "modal", description: "${source}" }, that awaits expectModalMotion`,
-				undefined,
-				true,
 			)
 	},
 }
@@ -1042,17 +1018,11 @@ for (const name of selected) {
 	check()
 }
 
-const failures = problems.filter(p => !(pending && p.pending))
-const warnings = problems.filter(p => pending && p.pending)
 const show = (p: Problem) => `${p.file}${p.line ? `:${p.line}` : ""}: ${p.message}`
-if (warnings.length) {
-	console.log(`${warnings.length} pending (allowed by --pending until the new suite is complete):`)
-	for (const p of warnings) console.log(`  ${show(p)}`)
-}
-for (const p of failures) console.error(show(p))
+for (const p of problems) console.error(show(p))
 console.log(
-	failures.length
-		? `\n${failures.length} problem(s) in ${selected.join(", ")}.`
-		: `${selected.join(", ")}: ok (${NEW_TESTS.length} new-suite tests, ${BROWSER.length} browser files).`,
+	problems.length
+		? `\n${problems.length} problem(s) in ${selected.join(", ")}.`
+		: `${selected.join(", ")}: ok (${NEW_TESTS.length} tests, ${BROWSER.length} browser files).`,
 )
-process.exit(failures.length ? 1 : 0)
+process.exit(problems.length ? 1 : 0)

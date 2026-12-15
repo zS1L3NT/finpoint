@@ -26,28 +26,28 @@ const BASE: Record<string, string> = {
       matrix:
         include:
           - group: all
-            files: tests/core/ tests/features/
+            files: tests/features/
   animations-group:
     strategy:
       matrix:
         include:
           - group: features
-            files: tests/features/
+            files: tests/features/probe.e2e.ts
 `,
 	"tests/support/browser.ts": `import { test as base, expect } from "@playwright/test"
 export const test = base.extend({})
 export { expect }
 `,
 	"tests/support/motion.ts": `import type { Page } from "@playwright/test"
-export async function sampleVisibleRowAnimations(page: Page, selector: string, reveal: () => Promise<void>) { return [] }
-export async function expectModalEntrance(page: Page, selector: string, open: () => Promise<unknown>) {}
-export async function expectModalExit(page: Page, selector: string, close: () => Promise<unknown>) {}
+export async function sampleRows(page: Page, selector: string, reveal: () => Promise<void>) { return [] }
+export async function samplePopupEntrance(page: Page, selector: string, open: () => Promise<unknown>) {}
+export async function samplePopupExit(page: Page, selector: string, close: () => Promise<unknown>) {}
 `,
 	"tests/support/modal-motion.ts": `import type { Page } from "@playwright/test"
-import { expectModalEntrance, expectModalExit } from "./motion"
+import { samplePopupEntrance, samplePopupExit } from "./motion"
 export async function expectModalMotion(page: Page, selector: string, { open, close }: { open: () => Promise<unknown>; close: () => Promise<unknown> }) {
-	await expectModalEntrance(page, selector, open)
-	await expectModalExit(page, selector, close)
+	await samplePopupEntrance(page, selector, open)
+	await samplePopupExit(page, selector, close)
 }
 `,
 	"src/logic/records.ts": `export function listRecords() { return [] }
@@ -57,7 +57,7 @@ export function createRecord() {}
 `,
 }
 
-/** Runs the checker on BASE plus `files`; `checks` picks which checks run (never --pending). */
+/** Runs the checker on BASE plus `files`; `checks` picks which checks run. */
 function check(files: Record<string, string>, ...checks: string[]) {
 	const dir = mkdtempSync(join(tmpdir(), "check-tests-"))
 	made.push(dir)
@@ -408,6 +408,50 @@ describe("selectors", () => {
 		fails(result, /\[data-slot="row"\]/)
 		fails(result, /CSS class/)
 	})
+	for (const [name, body] of [
+		["getElementsByTagName", `[...document.getElementsByTagName("button")]`],
+		["getElementsByTagName by index", `document["getElementsByTagName"]("main")`],
+		["document.links", `[...document.links]`],
+		["document.links by index", `document["links"]`],
+		["window.document.links", `window.document.links`],
+	] as const)
+		test(`check-tests selectors: ${name} fails in a test and in a helper it imports`, () => {
+			const evaluate = (code: string) => `await page.evaluate(() => { return ${code} })`
+			fails(
+				check(
+					browser(`test("list rows: open", async ({ page }) => { ${evaluate(body)} })`),
+					"selectors",
+				),
+				/DOM shape/,
+			)
+			fails(
+				check(
+					{
+						"tests/support/probe.ts": `import type { Page } from "@playwright/test"\nexport const find = (page: Page) => ${evaluate(body).replace("await ", "")}\n`,
+						...browser(
+							`import { find } from "../support/probe"\ntest("list rows: open", async ({ page }) => { await find(page) })`,
+						),
+					},
+					"selectors",
+				),
+				/tests\/support\/probe.ts:2: .*DOM shape/,
+			)
+		})
+	test("check-tests selectors: role links, and links on something other than the document, pass", () => {
+		passes(
+			check(
+				browser(
+					`test("list rows: open", async ({ page }) => {\n\tconst menu = { links: [] }\n\texpect(menu.links).toEqual([])\n\tawait page.getByRole("link", { name: "Open" }).click()\n\tawait page.evaluate(() => document.querySelectorAll('[role="link"]').length)\n})`,
+				),
+				"selectors",
+			),
+		)
+	})
+	test("check-tests: --pending is no longer a flag", () => {
+		const result = check({}, "--pending")
+		expect(result.output).toMatch(/No check named --pending/)
+		expect(result.code).toBe(2)
+	})
 })
 
 describe("imports", () => {
@@ -468,18 +512,15 @@ describe("imports", () => {
 			/tests\/support\/reexport.ts:1: createRecord \(src\/logic\/records.ts\) is not in the stable logic list/,
 		)
 	})
-	test("check-tests imports: an old-suite helper fails however it is spelled", () => {
+	test("check-tests imports: an import of a file that does not exist fails however it is spelled", () => {
 		fails(
 			check(
-				{
-					"tests/support/data.ts": "export const IDS = {}\n",
-					...browser(
-						`import { IDS } from '../support/data.ts'\ntest("list rows: open", async () => { expect(IDS).toBeTruthy() })`,
-					),
-				},
+				browser(
+					`import { IDS } from '../support/data.ts'\ntest("list rows: open", async () => { expect(IDS).toBeTruthy() })`,
+				),
 				"imports",
 			),
-			/old suite/,
+			/resolves to no file/,
 		)
 	})
 })
@@ -489,7 +530,7 @@ describe("motion", () => {
 		fails(
 			check(
 				browser(
-					`import { expectModalEntrance as entrance } from "../support/motion"\ntest("Probe dialog: opens", async ({ page }) => { await entrance(page, '[role="dialog"]', async () => {}) })`,
+					`import { samplePopupEntrance as entrance } from "../support/motion"\ntest("Probe dialog: opens", async ({ page }) => { await entrance(page, '[role="dialog"]', async () => {}) })`,
 				),
 				"motion",
 			),
@@ -500,7 +541,7 @@ describe("motion", () => {
 		fails(
 			check(
 				browser(
-					`import { expectModalEntrance } from "../support/motion"\ntest("Probe dialog: opens", async ({ page }) => {\n\t// tag: "@motion"\n\tawait expectModalEntrance(page, '[role="dialog"]', async () => {})\n})`,
+					`import { samplePopupEntrance } from "../support/motion"\ntest("Probe dialog: opens", async ({ page }) => {\n\t// tag: "@motion"\n\tawait samplePopupEntrance(page, '[role="dialog"]', async () => {})\n})`,
 				),
 				"motion",
 			),
@@ -511,7 +552,7 @@ describe("motion", () => {
 		fails(
 			check(
 				{
-					"tests/support/wrap.ts": `import type { Page } from "@playwright/test"\nimport { sampleVisibleRowAnimations } from "./motion"\nexport async function rows(page: Page) { return sampleVisibleRowAnimations(page, '[role="row"]', async () => {}) }\n`,
+					"tests/support/wrap.ts": `import type { Page } from "@playwright/test"\nimport { sampleRows } from "./motion"\nexport async function rows(page: Page) { return sampleRows(page, '[role="row"]', async () => {}) }\n`,
 					...browser(
 						`import { rows } from "../support/wrap"\ntest("Records table: rows cascade in", async ({ page }) => { await rows(page) })`,
 					),
@@ -525,22 +566,10 @@ describe("motion", () => {
 		passes(
 			check(
 				browser(
-					`import { expectModalEntrance } from "../support/motion"\ntest("Probe dialog: opens", { tag: "@motion" }, async ({ page }) => { await expectModalEntrance(page, '[role="dialog"]', async () => {}) })`,
+					`import { samplePopupEntrance } from "../support/motion"\ntest("Probe dialog: opens", { tag: "@motion" }, async ({ page }) => { await samplePopupEntrance(page, '[role="dialog"]', async () => {}) })`,
 				),
 				"motion",
 			),
-		)
-	})
-	test("check-tests motion: tests/core reaching the samplers through a helper fails", () => {
-		fails(
-			check(
-				{
-					"tests/support/wrap.ts": `export { expectModalEntrance } from "./motion"\n`,
-					"tests/core/probe.e2e.ts": `import { test } from "@playwright/test"\nimport { expectModalEntrance } from "../support/wrap"\ntest("probe", async () => {})\n`,
-				},
-				"motion",
-			),
-			/tests\/core reaches the motion samplers/,
 		)
 	})
 })
@@ -683,7 +712,7 @@ describe("registration", () => {
 })
 
 describe("local motion helpers", () => {
-	const helper = `import { expectModalExit } from "../support/motion"\nasync function close(page: import("@playwright/test").Page) {\n\tawait expectModalExit(page, '[role="dialog"]', async () => {})\n}\n`
+	const helper = `import { samplePopupExit } from "../support/motion"\nasync function close(page: import("@playwright/test").Page) {\n\tawait samplePopupExit(page, '[role="dialog"]', async () => {})\n}\n`
 	test("check-tests motion: a tagged test calling a local sampler helper passes", () => {
 		passes(
 			check(
@@ -774,7 +803,7 @@ describe("modal paths", () => {
 
 // Round 3 of the T13 review.
 describe("samplers as values", () => {
-	const helper = `import { expectModalExit } from "../support/motion"\nasync function close({ page }: { page: import("@playwright/test").Page }) {\n\tawait expectModalExit(page, '[role="dialog"]', async () => {})\n}\n`
+	const helper = `import { samplePopupExit } from "../support/motion"\nasync function close({ page }: { page: import("@playwright/test").Page }) {\n\tawait samplePopupExit(page, '[role="dialog"]', async () => {})\n}\n`
 	test("check-tests motion: a local sampler passed to test.step fails", () => {
 		fails(
 			check(
@@ -803,7 +832,7 @@ describe("samplers as values", () => {
 		fails(
 			check(
 				browser(
-					`import { expectModalExit } from "../support/motion"\ntest("Probe dialog: closes", { tag: "@motion" }, async () => {\n\tconst sample = expectModalExit\n})`,
+					`import { samplePopupExit } from "../support/motion"\ntest("Probe dialog: closes", { tag: "@motion" }, async () => {\n\tconst sample = samplePopupExit\n})`,
 				),
 				"motion",
 			),
@@ -837,8 +866,8 @@ describe("member names", () => {
 
 // Round 4 of the T13 review: declaring a helper is not passing the sampler as a value.
 describe("sampler helper declarations", () => {
-	const sample = `await expectModalExit(page, '[role="dialog"]', async () => {})`
-	const imports = `import { expectModalExit } from "../support/motion"\n`
+	const sample = `await samplePopupExit(page, '[role="dialog"]', async () => {})`
+	const imports = `import { samplePopupExit } from "../support/motion"\n`
 	const tagged = (body: string) =>
 		`test("Probe dialog: closes", { tag: "@motion" }, async ({ page }) => {\n\t${body}\n})`
 	test("check-tests motion: a tagged test calling a local arrow sampler helper passes", () => {
@@ -864,14 +893,14 @@ describe("sampler helper declarations", () => {
 	test("check-tests motion: an object key spelled like a sampler is not a use of it", () => {
 		passes(
 			check(
-				browser(`${imports}const labels = { expectModalExit: "close" }\n${tagged(sample)}`),
+				browser(`${imports}const labels = { samplePopupExit: "close" }\n${tagged(sample)}`),
 				"motion",
 			),
 		)
 	})
 	test("check-tests motion: a sampler in a shorthand object property is still a value use", () => {
 		fails(
-			check(browser(`${imports}${tagged("const helpers = { expectModalExit }")}`), "motion"),
+			check(browser(`${imports}${tagged("const helpers = { samplePopupExit }")}`), "motion"),
 			/call a frame sampler directly/,
 		)
 	})
@@ -931,27 +960,111 @@ describe("painted sampler", () => {
 			/samples animation frames; tag it/,
 		)
 	})
-	test("check-tests motion: a tests/core file that reaches the painted sampler fails", () => {
+})
+
+describe("groups", () => {
+	const ci = (core: string[], animations: string[]) => ({
+		".github/workflows/ci.yml": `jobs:
+  core-group:
+    strategy:
+      matrix:
+        include:
+${core.map((files, i) => `          - group: core-${i}\n            files: ${files}`).join("\n")}
+  animations-group:
+    strategy:
+      matrix:
+        include:
+${animations.map((files, i) => `          - group: motion-${i}\n            files: ${files}`).join("\n")}
+`,
+	})
+	const plain = {
+		"tests/features/plain.e2e.ts": `import { test } from "../support/browser"\ntest("list rows: open", async () => {})\n`,
+	}
+	const motion = {
+		"tests/features/moving.e2e.ts": `import { test } from "../support/browser"\ntest("list rows: open", async () => {})\ntest("list rows: enter", { tag: "@motion" }, async () => {})\n`,
+	}
+	const files = { ...plain, ...motion }
+	test("check-tests groups: each file is in one core group, and a file with @motion tests in one animations group", () => {
+		passes(
+			check(
+				{
+					...files,
+					...ci(
+						["tests/features/plain.e2e.ts", "tests/features/moving.e2e.ts"],
+						["tests/features/moving.e2e.ts"],
+					),
+				},
+				"groups",
+			),
+		)
+	})
+	test("check-tests groups: a file in no core group fails", () => {
 		fails(
 			check(
 				{
-					...painted,
-					"tests/core/probe.e2e.ts": `import { test } from "@playwright/test"\nimport { paintedRows } from "../support/painted"\ntest("probe", async () => { void paintedRows })\n`,
+					...files,
+					...ci(["tests/features/plain.e2e.ts"], ["tests/features/moving.e2e.ts"]),
 				},
-				"motion",
+				"groups",
 			),
-			/tests\/core reaches the motion samplers/,
+			/tests\/features\/moving.e2e.ts runs in no core-group group/,
 		)
 	})
-	test("check-tests selectors: the old suite's selector-string samplers are refused to the new suite", () => {
+	test("check-tests groups: a file in two core groups fails", () => {
 		fails(
 			check(
-				browser(
-					`import { sampleVisibleRowAnimations } from "../support/motion"\ntest("list rows: enter", { tag: "@motion" }, async ({ page }) => { await sampleVisibleRowAnimations(page, '[role="row"]', async () => {}) })`,
-				),
-				"selectors",
+				{
+					...files,
+					...ci(
+						[
+							"tests/features/plain.e2e.ts tests/features/moving.e2e.ts",
+							"tests/features/plain.e2e.ts",
+						],
+						["tests/features/moving.e2e.ts"],
+					),
+				},
+				"groups",
 			),
-			/old suite's sampler, which takes a CSS selector string; use paintedRows/,
+			/plain.e2e.ts runs in core-group groups core-0 and core-1/,
+		)
+	})
+	test("check-tests groups: a file with @motion tests in no animations group fails", () => {
+		fails(
+			check(
+				{ ...files, ...ci(["tests/features/"], ["tests/features/plain.e2e.ts"]) },
+				"groups",
+			),
+			/tests\/features\/moving.e2e.ts runs in no animations-group group/,
+		)
+	})
+	test("check-tests groups: a file without @motion tests in an animations group fails", () => {
+		fails(
+			check(
+				{
+					...files,
+					...ci(
+						["tests/features/"],
+						["tests/features/moving.e2e.ts tests/features/plain.e2e.ts"],
+					),
+				},
+				"groups",
+			),
+			/plain.e2e.ts, which has no @motion test to run in an animations group/,
+		)
+	})
+	test("check-tests groups: a group filter that matches no file fails", () => {
+		fails(
+			check(
+				{
+					...files,
+					...ci(
+						["tests/features/ tests/features/gone.e2e.ts"],
+						["tests/features/moving.e2e.ts"],
+					),
+				},
+				"groups",
+			),
+			/core-group group core-0: tests\/features\/gone.e2e.ts matches no test file/,
 		)
 	})
 })

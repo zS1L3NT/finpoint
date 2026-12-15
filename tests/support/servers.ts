@@ -1,7 +1,7 @@
 import { realpathSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
-// Every checkout on a machine tests against its own pair of servers. The ports derive
+// Every checkout on a machine tests against its own server. The ports derive
 // from the checkout's path, so parallel worktrees never share one; FINPOINT_TEST_PORT
 // overrides the base when two paths happen to hash to the same block. Dev servers send
 // x-finpoint-checkout, and global-setup.ts refuses any reused server whose header names
@@ -11,7 +11,8 @@ export const CHECKOUT = realpathSync(fileURLToPath(new URL("../..", import.meta.
 export const CHECKOUT_HEADER = "x-finpoint-checkout"
 export const PRODUCTION = process.env.PLAYWRIGHT_SERVER === "production"
 
-// Each checkout owns four ports: dev app and harness, then production app and harness.
+// Each checkout owns a block of four ports: the dev app on the base and the production app two
+// above it. The other two stay free, so the equivalence harness's base worktree derives its port the same way.
 // 20000–47999 stays below macOS's ephemeral range (49152+). Exported so a tool serving
 // another checkout (the equivalence harness's base worktree) derives its block the same way.
 export const portBase = (checkout: string) => {
@@ -43,17 +44,14 @@ export const PORT_BASE = process.env.FINPOINT_TEST_PORT
 	? checkPortBase(Number(process.env.FINPOINT_TEST_PORT), "FINPOINT_TEST_PORT")
 	: checkPortBase(portBase(CHECKOUT))
 const appPort = PRODUCTION ? productionPort(PORT_BASE) : PORT_BASE
-const harnessPort = appPort + 1
 
 export const APP_URL = `http://127.0.0.1:${appPort}`
-export const HARNESS_URL = `http://127.0.0.1:${harnessPort}`
 
-// The port flags live here, not in the configs, so the one base above decides them. Both
-// servers bind 127.0.0.1 only: a process holding the port on another address of
+// The port flags live here, not in the configs, so the one base above decides them. The
+// server binds 127.0.0.1 only: a process holding the port on another address of
 // `localhost` could otherwise answer the identity check while the browser reaches it.
-// Each command is an argument list for `bun`, never a shell string, so it starts the same
+// The command is an argument list for `bun`, never a shell string, so it starts the same
 // under sh and cmd.exe (scripts/test-servers.ts spawns it).
-const harness = ["x", "vite", "--config", "tests/harness/vite.config.ts"]
 export const SERVERS = [
 	{
 		name: "app",
@@ -66,12 +64,6 @@ export const SERVERS = [
 			"--port",
 			`${appPort}`,
 		],
-	},
-	{
-		name: "harness",
-		port: harnessPort,
-		url: HARNESS_URL,
-		args: [...harness, ...(PRODUCTION ? ["preview"] : []), "--port", `${harnessPort}`],
 	},
 ]
 

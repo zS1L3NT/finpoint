@@ -940,11 +940,9 @@ test("Budgets: a Budget opens from the list without another route request, and i
 					)
 					if (title?.textContent !== "Groceries") continue
 					// The Record itself, by its link's name; the copy laid out on screen.
-					const record = [...dialog.getElementsByTagName("*")].find(
-						element =>
-							element.getAttribute("aria-label") === "Open FairPrice Run" &&
-							inView(element),
-					)
+					const record = [
+						...dialog.querySelectorAll('[aria-label="Open FairPrice Run"]'),
+					].find(element => inView(element))
 					if (!record || !inView(dialog) || !inView(title) || !(opacity(title) > 0))
 						continue
 					if (state.opened < 0) state.opened = state.frame

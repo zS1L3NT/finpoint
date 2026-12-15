@@ -94,7 +94,7 @@ function main() {
 				clearTextReporter: { allowColor: false, logTests: false },
 				jsonReporter: { fileName: report },
 				// The sandbox copy skips build output and the browser suites.
-				ignorePatterns: [".next", "test-results", "playwright-report", "graphify-out", "tests/harness/dist", "tests/core", "tests/animations", "tests/features"],
+				ignorePatterns: [".next", "test-results", "playwright-report", "graphify-out", "tests/features"],
 				tempDirName: ".stryker-tmp",
 				cleanTempDir: "always",
 			}),

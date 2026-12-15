@@ -365,13 +365,7 @@ async function main() {
 		const production = process.env.PLAYWRIGHT_SERVER === "production"
 		// Production runs start their own servers on the built bundles, so each run needs a build
 		// of the code it tests: one before the green run, one after the patch.
-		const build = async () => {
-			for (const command of [
-				["bun", "run", "build"],
-				["bunx", "vite", "build", "--config", "tests/harness/vite.config.ts"],
-			])
-				await runStep(command, `${command.join(" ")} failed in the throwaway worktree:`)
-		}
+		const build = () => runStep(["bun", "run", "build"], "bun run build failed in the throwaway worktree:")
 		if (runner === "playwright" && production) {
 			step("Building production bundles")
 			await build()

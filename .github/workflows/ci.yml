@@ -1,13 +1,12 @@
 # Continuous integration on GitHub-hosted runners (free for this public repository).
-# Browser tests run as named groups of files, balanced by measured run time, so a red
-# job names the area that broke. Core groups run every project in parallel; animation
-# groups run one test at a time, since they sample animation frames. The `core` and
-# `animations` jobs gate their groups and merge the blob reports into one HTML report
-# artifact; with `checks` and `domain` they are the checks the ruleset requires.
-# `bun run check:tests` (in `checks`) fails if a browser test file is missing from these groups or
-# listed twice. The features-* core groups hold the new suite (tests/features), one per writer
-# slice; --pass-with-no-tests lets a group run before its slice has written its files. Its @motion
-# tests run one at a time in the animations group `features`.
+# Browser tests run as named groups of files, balanced by measured run time, so a red job names
+# the files that broke. Core groups run each file's plain tests on desktop and mobile in
+# parallel; animation groups run the files' @motion tests one at a time, since they sample
+# animation frames. The `core` and `animations` jobs gate their groups and merge the blob
+# reports into one HTML report artifact; with `checks` and `domain` they are the checks the
+# ruleset requires. `bun run check:tests` (in `checks`) fails if a browser test file is missing
+# from the core groups or listed twice, or if a file with @motion tests is missing from the
+# animation groups, listed twice, or listed without such tests.
 #
 # The workflow runs on every change so required checks always report; `changes` skips
 # the jobs a change cannot affect, and GitHub counts a job skipped by `if` as passing.
@@ -52,7 +51,7 @@ jobs:
             files="(unknown base: run everything)"
           fi
           code=$({ grep -E '^docs/decisions\.md$' <<< "$files" || true; grep -Ev '\.md$|^docs/|^\.scratch/|^LICENSE' <<< "$files" || true; })
-          e2e=$(grep -Ev '^tests/(domain|logic|tools)/|^docs/decisions\.md$' <<< "$code" || true)
+          e2e=$(grep -Ev '^tests/(logic|tools)/|^docs/decisions\.md$' <<< "$code" || true)
           echo "code=$([ -n "$code" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "e2e=$([ -n "$e2e" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           {
@@ -78,10 +77,9 @@ jobs:
         run: bun types:check
       - name: Browser test types
         run: bun run types:e2e
-      # Guards, titles, selectors, CI groups and modal coverage. --pending allows the guards and
-      # modal tests the writer slices have not written yet; T21 removes it.
+      # Guards, titles, selectors, CI groups and modal coverage.
       - name: Test suite structure
-        run: bun run check:tests --pending
+        run: bun run check:tests
 
   domain:
     needs: changes
@@ -104,26 +102,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - group: pages
-            files: tests/core/routes.e2e.ts
-          - group: flows
-            files: tests/core/navigation.e2e.ts tests/core/workflows.e2e.ts
-          - group: editing
-            files: tests/core/editors.e2e.ts tests/core/modals.e2e.ts tests/core/keyboard.e2e.ts
-          - group: data
-            files: tests/core/charts.e2e.ts tests/core/tables.e2e.ts
-          - group: components
-            files: tests/core/components.e2e.ts tests/core/sheets.e2e.ts tests/core/helpers.e2e.ts tests/core/ledger.e2e.ts
-          - group: features-lists
-            files: tests/features/shell.e2e.ts tests/features/lists.e2e.ts tests/features/records.e2e.ts tests/features/test-helpers.e2e.ts
-          - group: features-editing
-            files: tests/features/record-editor.e2e.ts tests/features/editors.e2e.ts tests/features/previews.e2e.ts
-          - group: features-workflows
+          - group: editing-and-lists
+            files: tests/features/record-editor.e2e.ts tests/features/lists.e2e.ts
+          - group: shell-and-budgets
+            files: tests/features/shell.e2e.ts tests/features/budgets.e2e.ts
+          - group: dashboard-and-editors
+            files: tests/features/dashboard.e2e.ts tests/features/editors.e2e.ts
+          - group: workflows-and-previews
             # The WebKit tap test launches WebKit itself.
             browsers: chromium webkit
-            files: tests/features/workflows.e2e.ts tests/features/statement-rules.e2e.ts tests/features/importer.e2e.ts tests/features/data.e2e.ts tests/features/settings.e2e.ts tests/features/accounts.e2e.ts tests/features/categories.e2e.ts tests/features/statements.e2e.ts
-          - group: features-dashboard
-            files: tests/features/dashboard.e2e.ts tests/features/budgets.e2e.ts tests/features/charts.e2e.ts
+            files: tests/features/workflows.e2e.ts tests/features/previews.e2e.ts tests/features/accounts.e2e.ts tests/features/test-helpers.e2e.ts
+          - group: data-and-directories
+            files: tests/features/data.e2e.ts tests/features/statements.e2e.ts tests/features/statement-rules.e2e.ts tests/features/records.e2e.ts tests/features/categories.e2e.ts tests/features/settings.e2e.ts tests/features/charts.e2e.ts tests/features/importer.e2e.ts
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -132,7 +122,7 @@ jobs:
       - name: Playwright core (${{ matrix.group }})
         run: >-
           bunx playwright test ${{ matrix.files }}
-          --workers=2 --reporter=list,blob --pass-with-no-tests
+          --workers=2 --reporter=list,blob
         env:
           PLAYWRIGHT_BLOB_OUTPUT_FILE: blob-report/core-${{ matrix.group }}.zip
       - uses: actions/upload-artifact@v7
@@ -152,14 +142,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - group: tables
-            files: tests/animations/tables.e2e.ts
-          - group: editing
-            files: tests/animations/editors.e2e.ts tests/animations/modals.e2e.ts tests/animations/sheets.e2e.ts
-          - group: display
-            files: tests/animations/charts.e2e.ts tests/animations/routes.e2e.ts tests/animations/components.e2e.ts tests/animations/helpers.e2e.ts
-          - group: features
-            files: tests/features/
+          - group: helpers-and-lists
+            files: tests/features/test-helpers.e2e.ts tests/features/lists.e2e.ts tests/features/categories.e2e.ts tests/features/editors.e2e.ts
+          - group: workflows-and-editing
+            files: tests/features/workflows.e2e.ts tests/features/record-editor.e2e.ts tests/features/budgets.e2e.ts tests/features/accounts.e2e.ts
+          - group: shell-dashboard-and-data
+            files: tests/features/shell.e2e.ts tests/features/dashboard.e2e.ts tests/features/data.e2e.ts tests/features/charts.e2e.ts tests/features/statements.e2e.ts tests/features/statement-rules.e2e.ts
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup

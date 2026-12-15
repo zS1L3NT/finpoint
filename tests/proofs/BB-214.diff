@@ -1,0 +1,13 @@
+diff --git a/app/template.tsx b/app/template.tsx
+index 1f8ba29e..838cdbc7 100644
+--- a/app/template.tsx
++++ b/app/template.tsx
+@@ -14,7 +14,7 @@ export default function Template({ children }: { children: React.ReactNode }) {
+ 	const pathname = usePathname()
+ 
+ 	return (
+-		<div key={pathname} className="animate-in fade-in duration-200 ease-out">
++		<div key={pathname} className="">
+ 			{children}
+ 		</div>
+ 	)

@@ -1,11 +1,12 @@
 // The app shell: modals, the sidebar, keyboard chrome, navigation history, and what every
 // route shows while it loads, when it is empty and when it fits a narrow screen.
+import type { Page } from "@playwright/test"
 import { fixture, IDS } from "../fixtures"
 import { expect, NOW, seed, test } from "../support/browser"
 import { setDateOnly } from "../support/date-only"
 import { expectModalMotion } from "../support/modal-motion"
 import { expectVisibleRowCascade } from "../support/motion"
-import { asRowSamples, expectPaintedStill, paintedRows } from "../support/painted"
+import { asRowSamples, expectPaintedStill, paintedRows, record } from "../support/painted"
 import {
 	backdropAlpha,
 	box,
@@ -18,7 +19,7 @@ import {
 	settle,
 } from "../support/shell"
 
-const toggleSidebar = (page: import("@playwright/test").Page) =>
+const toggleSidebar = (page: Page) =>
 	page.getByRole("button", { name: "Toggle Sidebar", exact: true }).first()
 
 // ---------------------------------------------------------------------------------------------
@@ -915,22 +916,11 @@ test("Back: pressed as soon as a drilled Account appears, it returns to its orig
 	await expect(card).toBeVisible()
 	// Press Back from inside the page on the first frame it exists, before the drill's URL
 	// commits: the drill must not override the back navigation.
-	await card.evaluate(heading => {
-		;(heading as HTMLElement).click()
-		const pressBack = () => {
-			const back = [...document.getElementsByTagName("button")].find(button =>
-				button.textContent?.trim().startsWith("Back to Accounts"),
-			)
-			if (!back) {
-				requestAnimationFrame(pressBack)
-				return
-			}
-			back.click()
-			Reflect.set(window, "__pressedBack", true)
-		}
-		requestAnimationFrame(pressBack)
-	})
-	await expect.poll(() => page.evaluate(() => Reflect.get(window, "__pressedBack"))).toBe(true)
+	await card.evaluate(heading => (heading as HTMLElement).click())
+	// The Back button is found by role and name, and clicked on the frame it appears.
+	await page
+		.getByRole("button", { name: /^Back to Accounts/ })
+		.evaluate(back => (back as HTMLElement).click())
 	await expect(page).toHaveURL(origin)
 	await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 1000)))
 	await expect(page).toHaveURL(origin)
@@ -1076,7 +1066,7 @@ const PREMATURE = [
  * Holds the app's database open request at the browser boundary, once `hold` is set in
  * session storage, until `__resumeDatabase()` releases it.
  */
-async function holdDatabase(page: import("@playwright/test").Page) {
+async function holdDatabase(page: Page) {
 	await page.addInitScript(() => {
 		const open = indexedDB.open.bind(indexedDB)
 		const waiting: (() => void)[] = []
@@ -1109,7 +1099,7 @@ async function holdDatabase(page: import("@playwright/test").Page) {
  * count as that chrome; its ancestors may paint only their own box. Everything else in the
  * main landmark or an open dialog must paint nothing while the database is held.
  */
-function heldChrome(page: import("@playwright/test").Page) {
+function heldChrome(page: Page) {
 	const main = page.getByRole("main")
 	return [
 		// The page title above a directory or workflow: route copy, not data.
@@ -1375,8 +1365,8 @@ test("every route: once the database opens, its data enters once and stays", {
 	await page.goto("/privacy")
 	await page.evaluate(() => sessionStorage.setItem("hold", "1"))
 	for (const [route, ready] of [
-		["/records", "Open FairPrice Run"],
-		["/statements", "Pasar malam snacks"],
+		["/records", (page: Page) => page.getByRole("link", { name: /^Open / }).first()],
+		["/statements", (page: Page) => page.getByText("Pasar malam snacks", { exact: true })],
 	] as const) {
 		await page.goto(route)
 		await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
@@ -1387,55 +1377,19 @@ test("every route: once the database opens, its data enters once and stays", {
 		// any progress recorded below belongs to the data's arrival.
 		await settle(page)
 		await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 300)))
-		// Release the database, then record the painted opacity of the first visible copy of
-		// the ready text, every frame for 1.5 seconds.
-		const frames = await page.evaluate(
-			ready =>
-				new Promise<number[]>(resolve => {
-					const seen: number[] = []
-					const find = () => {
-						for (const link of document.links)
-							if (
-								link.getAttribute("aria-label") === ready &&
-								link.getBoundingClientRect().height
-							)
-								return link
-						const walker = document.createTreeWalker(
-							document.body,
-							NodeFilter.SHOW_ELEMENT,
-						)
-						for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-							const element = node as Element
-							if (
-								!element.childElementCount &&
-								element.textContent?.trim() === ready &&
-								element.getBoundingClientRect().height
-							)
-								return element
-						}
-						return null
-					}
-					const end = performance.now() + 1500
-					const tick = () => {
-						let opacity = 0
-						const element = find()
-						if (element) {
-							opacity = 1
-							for (
-								let node: Element | null = element;
-								node;
-								node = node.parentElement
-							)
-								opacity *= Number(getComputedStyle(node).opacity)
-						}
-						seen.push(opacity)
-						if (performance.now() > end) resolve(seen)
-						else requestAnimationFrame(tick)
-					}
-					Reflect.get(window, "__resumeDatabase")()
-					requestAnimationFrame(tick)
-				}),
-			ready,
+		// Release the database, then record the painted opacity of the ready item every frame for
+		// 1.5 seconds; a frame where it is not on screen counts as fully transparent.
+		const { times, targets } = await record(
+			page,
+			[ready(page)],
+			() => page.evaluate(() => Reflect.get(window, "__resumeDatabase")()),
+			{ until: 1500 },
+		)
+		const frames = times.map(
+			time =>
+				(targets[0] ?? []).flatMap(copy =>
+					copy.frames.filter(frame => frame.time === time),
+				)[0]?.opacity ?? 0,
 		)
 		const shown = frames.findIndex(opacity => opacity > 0.01)
 		expect(shown, `${route}: the data arrives`).toBeGreaterThanOrEqual(0)
@@ -1625,33 +1579,17 @@ test("route entrances: a page fades in on client navigation", {
 }, async ({ page }) => {
 	await gotoReady(page, "/privacy")
 	await expect(pageHeading(page)).toHaveText("Privacy Policy")
-	// Record, every frame for a second, how opaque the arriving page's heading is painted.
-	const frames = page.evaluate(
+	// Follow the arriving page's heading, frame by frame, as the link opens it.
+	const [heading] = await paintedRows(
+		page,
+		page.getByRole("heading", { name: "Terms of Service", level: 2 }),
 		() =>
-			new Promise<number[]>(resolve => {
-				const seen: number[] = []
-				const end = performance.now() + 1000
-				const frame = () => {
-					const heading = [...document.getElementsByTagName("h2")].find(
-						element => element.textContent === "Terms of Service",
-					)
-					if (heading) {
-						let opacity = 1
-						for (let node: Element | null = heading; node; node = node.parentElement)
-							opacity *= Number(getComputedStyle(node).opacity)
-						seen.push(opacity)
-					}
-					if (performance.now() < end) requestAnimationFrame(frame)
-					else resolve(seen)
-				}
-				requestAnimationFrame(frame)
-			}),
+			page
+				.getByRole("main")
+				.getByRole("link", { name: "Terms of Service", exact: true })
+				.click(),
 	)
-	await page
-		.getByRole("main")
-		.getByRole("link", { name: "Terms of Service", exact: true })
-		.click()
-	const opacities = await frames
+	const opacities = (heading?.frames ?? []).map(frame => frame.opacity)
 	expect(opacities.length, "the page arrived within a second").toBeGreaterThan(2)
 	expect(opacities[0], "the page starts faded").toBeLessThan(0.95)
 	expect(opacities.at(-1), "the page settles opaque").toBe(1)

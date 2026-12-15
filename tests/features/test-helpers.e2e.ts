@@ -241,7 +241,7 @@ test("painted-motion observer: under reduced motion accepts a still or fading ca
 		await test.step(fault, async () => {
 			await page.setContent("<button>Show</button>")
 			await page.evaluate(fault => {
-				document.getElementsByTagName("button")[0]?.addEventListener("click", () => {
+				document.body.addEventListener("click", () => {
 					const wrapper = document.createElement("div")
 					const card = document.createElement("article")
 					card.textContent = "Card"
@@ -290,7 +290,7 @@ test("painted-motion observer: sees an entrance on an ancestor wrapper as the ca
 }, async ({ page }) => {
 	await page.setContent("<button>Show</button>")
 	await page.evaluate(() => {
-		document.getElementsByTagName("button")[0]?.addEventListener("click", () => {
+		document.body.addEventListener("click", () => {
 			const outer = document.createElement("div")
 			const inner = document.createElement("div")
 			const card = document.createElement("article")
@@ -418,7 +418,7 @@ test("cascade assertion: fault probes accept an intact cascade and reject cutoff
 	for (const fault of ["none", "cutoff", "late batch", "reverse", "flash"] as const) {
 		await test.step(`cascade assertion: ${fault === "none" ? "accepts" : "rejects"} ${fault}`, async () => {
 			await page.setViewportSize({ width: 1920, height: 1440 })
-			await page.setContent("<main></main>")
+			await page.setContent("")
 			const samples = asRowSamples(
 				await paintedRows(page, page.getByRole("listitem"), () =>
 					page.evaluate(fault => {
@@ -427,9 +427,7 @@ test("cascade assertion: fault probes accept an intact cascade and reject cutoff
 							row.setAttribute("role", "listitem")
 							row.textContent = `Row ${index}`
 							row.style.height = "40px"
-							const main = document.getElementsByTagName("main")[0]
-							if (!main) throw new Error("Probe surface missing")
-							main.append(row)
+							document.body.append(row)
 							if (fault === "cutoff" && index >= 12) continue
 							const delay =
 								fault === "late batch" && index >= 12
@@ -458,7 +456,7 @@ test("cascade assertion: fault probes accept an intact cascade and reject cutoff
 		})
 	}
 	await test.step("cascade assertion: rejects a sub-millisecond native delay masquerading as a visible stagger", async () => {
-		await page.setContent("<main></main>")
+		await page.setContent("")
 		const samples = asRowSamples(
 			await paintedRows(page, page.getByRole("listitem"), () =>
 				page.evaluate(() => {
@@ -467,7 +465,7 @@ test("cascade assertion: fault probes accept an intact cascade and reject cutoff
 						row.setAttribute("role", "listitem")
 						row.textContent = `Row ${index}`
 						row.style.height = "40px"
-						document.getElementsByTagName("main")[0]?.append(row)
+						document.body.append(row)
 						row.animate([{ opacity: 0 }, { opacity: 1 }], {
 							delay: 60 + index * 0.1,
 							duration: 220,
@@ -481,7 +479,7 @@ test("cascade assertion: fault probes accept an intact cascade and reject cutoff
 	})
 	await test.step("cascade assertion: rejects a whole scheduled list compressed into ten milliseconds", async () => {
 		await page.setViewportSize({ width: 1920, height: 1440 })
-		await page.setContent("<main></main>")
+		await page.setContent("")
 		const samples = asRowSamples(
 			await paintedRows(page, page.getByRole("listitem"), () =>
 				page.evaluate(() => {
@@ -490,7 +488,7 @@ test("cascade assertion: fault probes accept an intact cascade and reject cutoff
 						row.setAttribute("role", "listitem")
 						row.textContent = `Row ${index}`
 						row.style.height = "40px"
-						document.getElementsByTagName("main")[0]?.append(row)
+						document.body.append(row)
 						row.animate([{ opacity: 0 }, { opacity: 1 }], {
 							delay: 60 + index * 0.5,
 							duration: 220,
@@ -543,7 +541,7 @@ test("cascade assertion: count probes at 13 and 15 items reject simultaneous tai
 	for (const count of [13, 15] as const) {
 		await test.step(`cascade assertion: rejects a simultaneous tail with ${count} items`, async () => {
 			await page.setViewportSize({ width: 1920, height: 1440 })
-			await page.setContent("<main></main>")
+			await page.setContent("")
 			const samples = asRowSamples(
 				await paintedRows(page, page.getByRole("listitem"), () =>
 					page.evaluate(count => {
@@ -552,7 +550,7 @@ test("cascade assertion: count probes at 13 and 15 items reject simultaneous tai
 							row.setAttribute("role", "listitem")
 							row.textContent = `Row ${index}`
 							row.style.height = "40px"
-							document.getElementsByTagName("main")[0]?.append(row)
+							document.body.append(row)
 							const delay = index < 12 ? index * 22 : 242
 							row.animate([{ opacity: 0 }, { opacity: 1 }], {
 								duration: 220,
@@ -571,7 +569,7 @@ test("cascade assertion: count probes at 13 and 15 items reject simultaneous tai
 
 		await test.step(`cascade assertion: accepts a bounded compressed stagger with ${count} items`, async () => {
 			await page.setViewportSize({ width: 1920, height: 1440 })
-			await page.setContent("<main></main>")
+			await page.setContent("")
 			const samples = asRowSamples(
 				await paintedRows(page, page.getByRole("listitem"), () =>
 					page.evaluate(count => {
@@ -580,7 +578,7 @@ test("cascade assertion: count probes at 13 and 15 items reject simultaneous tai
 							row.setAttribute("role", "listitem")
 							row.textContent = `Row ${index}`
 							row.style.height = "40px"
-							document.getElementsByTagName("main")[0]?.append(row)
+							document.body.append(row)
 							const delay = (450 * index) / (index + 15)
 							row.animate([{ opacity: 0 }, { opacity: 1 }], {
 								duration: 220,
@@ -597,12 +595,11 @@ test("cascade assertion: count probes at 13 and 15 items reject simultaneous tai
 
 		await test.step(`cascade assertion: accepts a frame-tied fallback with ${count} items`, async () => {
 			await page.setViewportSize({ width: 1920, height: 1440 })
-			await page.setContent("<main></main>")
+			await page.setContent("")
 			const samples = asRowSamples(
 				await paintedRows(page, page.getByRole("listitem"), () =>
 					page.evaluate(count => {
-						const main = document.getElementsByTagName("main")[0]
-						if (!main) throw new Error("Probe surface missing")
+						const main = document.body
 						const rows: HTMLDivElement[] = []
 						for (let index = 0; index < count; index++) {
 							const row = document.createElement("div")
@@ -634,7 +631,7 @@ test("cascade assertion: count probes at 13 and 15 items reject simultaneous tai
 
 	for (const count of [13, 15] as const) {
 		await test.step(`cascade assertion: fallback rejects a simultaneous ${count}-item tail`, async () => {
-			await page.setContent("<main></main>")
+			await page.setContent("")
 			await page.setViewportSize({ width: 1920, height: 1440 })
 			const samples = asRowSamples(
 				await paintedRows(page, page.getByRole("listitem"), () =>
@@ -644,7 +641,7 @@ test("cascade assertion: count probes at 13 and 15 items reject simultaneous tai
 							row.setAttribute("role", "listitem")
 							row.textContent = `Row ${index}`
 							row.style.cssText = "height:40px;opacity:0"
-							document.getElementsByTagName("main")[0]?.append(row)
+							document.body.append(row)
 							return row
 						})
 						const start = performance.now()
@@ -681,7 +678,7 @@ test("modal exit assertion: missing popup or backdrop motion fails even when bot
 				<button style="position:relative;z-index:1">Close</button>`,
 			)
 			await page.evaluate(broken => {
-				document.getElementsByTagName("button")[0]?.addEventListener("click", () => {
+				document.body.addEventListener("click", () => {
 					for (const name of ["popup", "backdrop"]) {
 						// The probe page holds the backdrop first and the popup second.
 						const element = document.body.children[name === "backdrop" ? 0 : 1]

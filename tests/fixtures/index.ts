@@ -1,5 +1,5 @@
 // The scenario fixtures every test tier seeds from: one Dexie store snapshot per scenario
-// (`bun tests/fixtures/generate.ts` writes them). The Dexie schema and these ids are frozen
+// (the JSON files are the source and change by hand). The Dexie schema and these ids are frozen
 // contracts, so a seeded test survives any refactor that keeps them.
 import dense from "./dense.json" with { type: "json" }
 import empty from "./empty.json" with { type: "json" }

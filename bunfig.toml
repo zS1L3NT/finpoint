@@ -1,2 +1,2 @@
 [test]
-preload = ["./tests/domain/setup.ts"]
+preload = ["./tests/logic/setup.ts"]

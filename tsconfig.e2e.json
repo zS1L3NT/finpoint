@@ -4,11 +4,5 @@
 		"incremental": false
 	},
 	"include": ["tests/**/*.ts", "tests/**/*.tsx", "playwright.config.ts"],
-	"exclude": [
-		"node_modules",
-		"tests/domain",
-		"tests/logic",
-		"tests/tools",
-		"tests/support/database.ts"
-	]
+	"exclude": ["node_modules", "tests/logic", "tests/tools", "tests/support/database.ts"]
 }

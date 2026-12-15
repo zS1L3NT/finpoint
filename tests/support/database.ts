@@ -28,7 +28,7 @@ export async function seed({ stores }: Fixture) {
 	if (present !== seeded)
 		throw new Error(
 			`The schema has stores ${present} but the fixture has ${seeded}. ` +
-				"Add the new store to tests/fixtures/generate.ts and regenerate.",
+				"Add the new store, with its rows, to each of tests/fixtures/*.json.",
 		)
 	await db.transaction("rw", db.tables, async () => {
 		for (const [name, rows] of Object.entries(stores)) {

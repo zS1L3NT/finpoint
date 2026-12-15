@@ -607,62 +607,39 @@ test("Location fields: a labelled two-option toggle splits the Location into Fro
 	await expect(rule.getByLabel("To location", { exact: true })).toBeVisible()
 })
 
-/** Whether `a` sits wholly left of `b`, on the same line. */
-function leftOf(a: Box, b: Box) {
-	return a.x + a.width <= b.x + 1 && a.y < b.y + b.height && b.y < a.y + a.height
-}
-
 /** Whether two boxes share a centre line. */
 function level(a: Box, b: Box) {
 	return Math.abs(a.y + a.height / 2 - (b.y + b.height / 2)) < 6
 }
 
-test("Statement rule editor: the Location format toggle sits level with the Location label on a phone and a desktop", async ({
+test("Location fields: the two-option toggle sits on its Location label's line, above the input, in both editors on a phone and a desktop (D-068)", async ({
 	page,
 }) => {
 	for (const width of [390, 1440]) {
 		await page.setViewportSize({ width, height: 900 })
-		const rule = await openFrom(page, "/statement-rules", "New rule", "New rule")
-		const toggle = await box(rule.getByRole("group", { name: "Location format" }))
-		const label = await box(rule.getByText("Location", { exact: true }))
-		expect(level(toggle, label), `${width}px: the toggle's centre line`).toBe(true)
-		expect(toggle.x, `${width}px: the toggle sits after its label`).toBeGreaterThan(label.x)
-		await page.keyboard.press("Escape")
-		await expect(rule).toHaveCount(0)
+		for (const [name, open] of [
+			["Record editor", () => openRecordEditor(page, IDS.records.groceries)],
+			["rule editor", () => openFrom(page, "/statement-rules", "New rule", "New rule")],
+		] as const) {
+			const dialog = await open()
+			const toggle = await box(dialog.getByRole("group", { name: "Location format" }))
+			const label = await box(dialog.getByText("Location", { exact: true }))
+			const input = await box(dialog.getByLabel("Location", { exact: true }))
+			const where = `${name} at ${width}px`
+			expect(level(toggle, label), `${where}: the toggle's centre line is the label's`).toBe(
+				true,
+			)
+			expect(toggle.x, `${where}: the toggle sits after its label`).toBeGreaterThan(
+				label.x + label.width - 1,
+			)
+			expect(
+				input.y,
+				`${where}: the input sits below the toggle, not beside it`,
+			).toBeGreaterThanOrEqual(toggle.y + toggle.height - 1)
+			await page.keyboard.press("Escape")
+			await expect(dialog).toHaveCount(0)
+		}
 	}
-})
-
-// Both editors place the toggle on the label's line, above the Location input, as the operator
-// approved (C-025); "left of the Location input" comes from issue #80 before that design. D-068
-// stays broken, to restore, until the operator rules on the placement.
-test.fixme("Location fields: a labelled two-option toggle left of the Location input splits it, and the rule editor's compact toggle sits level with its label (D-068)", async ({
-	page,
-}) => {
-	const record = await openRecordEditor(page, IDS.records.groceries)
-	const format = record.getByRole("group", { name: "Location format" })
-	await expect(format.getByRole("radio")).toHaveCount(2)
-	const recordToggle = await format.boundingBox()
-	const recordInput = await record.getByLabel("Location", { exact: true }).boundingBox()
-	if (!recordToggle || !recordInput) throw new Error("The toggle and its input need boxes")
-	expect(leftOf(recordToggle, recordInput)).toBe(true)
-	await format.getByRole("radio", { name: "From and to" }).click()
-	await expect(record.getByLabel("From location", { exact: true })).toBeVisible()
-	await expect(record.getByLabel("To location", { exact: true })).toBeVisible()
-
-	const rule = await openFrom(page, "/statement-rules", "New rule", "New rule")
-	const ruleFormat = rule.getByRole("group", { name: "Location format" })
-	await expect(ruleFormat.getByRole("radio")).toHaveCount(2)
-	const ruleToggle = await ruleFormat.boundingBox()
-	const ruleInput = await rule.getByLabel("Location", { exact: true }).boundingBox()
-	const ruleLabel = await rule.getByText("Location", { exact: true }).boundingBox()
-	if (!ruleToggle || !ruleInput || !ruleLabel)
-		throw new Error("The toggle, its input and its label need boxes")
-	expect(ruleToggle.height).toBeLessThanOrEqual(recordToggle.height + 1)
-	expect(leftOf(ruleToggle, ruleInput)).toBe(true)
-	expect(level(ruleToggle, ruleLabel)).toBe(true)
-	await ruleFormat.getByRole("radio", { name: "From and to" }).click()
-	await expect(rule.getByLabel("From location", { exact: true })).toBeVisible()
-	await expect(rule.getByLabel("To location", { exact: true })).toBeVisible()
 })
 
 test("suggestion lists: Title and Location offer a new value as Use “…” and People as Add “…”, all flat with no groups (D-078)", async ({

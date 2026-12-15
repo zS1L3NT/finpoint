@@ -3,6 +3,7 @@
 import type { Page } from "@playwright/test"
 import { fixture, IDS } from "../fixtures"
 import { expect, seed, test } from "../support/browser"
+import { setDateOnly } from "../support/date-only"
 import { expectVisibleRowCascade } from "../support/motion"
 import {
 	asRowSamples,
@@ -659,6 +660,78 @@ test("dense lists: Records, Statements and Allocate rows enter as a cascade, and
 	}
 })
 
+test("dense lists: the Records sheet's rows enter as a cascade, and stay still under reduced motion", {
+	tag: "@motion",
+}, async ({ page }) => {
+	test.setTimeout(180_000)
+	await tall(page)
+	// Each row of the sheet is the link that opens its Record; the footer's link is not a row.
+	const sheetRows = page
+		.getByRole("dialog", { name: "Records", exact: true })
+		.getByRole("link", { name: /^Open (?!in Records$)/ })
+	for (const reducedMotion of ["no-preference", "reduce"] as const) {
+		await page.emulateMedia({ reducedMotion })
+		// September is past, so no row sits in the sheet's dimmed "Later this month" section.
+		await page.goto("/?month=September&year=2026")
+		await expect(pageHeading(page)).toBeVisible()
+		const samples = await paintedRows(page, sheetRows, () =>
+			page
+				.getByRole("main")
+				.getByRole("link", { name: "View Total spending Records", exact: true })
+				.click(),
+		)
+		// Every row the sheet shows enters. Dense has too few spending Records in September to pass
+		// twelve; the rows' delays do not depend on how many there are, which the lists above prove.
+		const shown = await sheetRows.filter({ visible: true }).count()
+		expect(shown, "the sheet shows the month's spending Records").toBeGreaterThanOrEqual(5)
+		expect(samples, "every row on screen is recorded").toHaveLength(shown)
+		if (reducedMotion === "reduce") expectPaintedStill(samples, shown)
+		else expectVisibleRowCascade(asRowSamples(samples), shown)
+	}
+})
+
+test("dense lists: the Records sheet's future-dated Records enter as a cascade, and stay still under reduced motion", {
+	tag: "@motion",
+}, async ({ page }) => {
+	test.setTimeout(180_000)
+	await tall(page)
+	// With today in September, every October Record is future-dated: the sheet lists them in
+	// their own section, which the app dims to 80%.
+	await setDateOnly(page, new Date("2026-09-15T12:00:00+08:00"))
+	const sheet = page.getByRole("dialog", { name: "Records", exact: true })
+	const sheetRows = sheet.getByRole("link", { name: /^Open (?!in Records$)/ })
+	for (const reducedMotion of ["no-preference", "reduce"] as const) {
+		await page.emulateMedia({ reducedMotion })
+		await page.goto("/?month=October&year=2026")
+		await expect(pageHeading(page)).toBeVisible()
+		const samples = await paintedRows(page, sheetRows, () =>
+			page
+				.getByRole("main")
+				.getByRole("link", { name: /^Review \d+ future-dated Records?$/ })
+				.click(),
+		)
+		await expect(sheet.getByRole("heading", { name: "Future-dated Records" })).toBeVisible()
+		// October holds more future-dated Records than the sheet shows at once; those on screen
+		// are recorded, and a tall screen shows more than twelve of them.
+		expect(samples.length, "more than twelve rows on screen").toBeGreaterThan(12)
+		// The section's dimming is on purpose and the rows rest at it; read each row against that.
+		for (const sample of samples)
+			expect(sample.frames.at(-1)?.opacity, `${sample.text}: dimmed to 80%`).toBeCloseTo(
+				0.8,
+				2,
+			)
+		const undimmed = samples.map(sample => ({
+			...sample,
+			frames: sample.frames.map(frame => ({
+				...frame,
+				opacity: Math.min(1, frame.opacity / 0.8),
+			})),
+		}))
+		if (reducedMotion === "reduce") expectPaintedStill(undimmed, 13)
+		else expectVisibleRowCascade(asRowSamples(undimmed), 13)
+	}
+})
+
 test("Replace pending queue: dense queue rows enter as a cascade, and stay still under reduced motion", {
 	tag: "@motion",
 }, async ({ page }) => {
@@ -809,9 +882,9 @@ test("list refilter: rows narrowed mid-rise settle back in line", { tag: "@motio
 			const rising = () => {
 				const now = new Map<string, number>()
 				let moved = false
-				for (const link of document.links) {
+				for (const link of document.querySelectorAll('[aria-label^="Open "]')) {
+					if (!(link instanceof HTMLAnchorElement)) continue
 					const name = link.getAttribute("aria-label") ?? ""
-					if (!name.startsWith("Open ")) continue
 					const y = link.getBoundingClientRect().y
 					const before = last.get(name)
 					if (before !== undefined && Math.abs(before - y) > 0.5) moved = true

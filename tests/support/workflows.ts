@@ -22,34 +22,38 @@ export async function rowText(page: Page, link: Locator) {
 	await expect(link.first()).toBeVisible()
 	const main = await page.getByRole("main").boundingBox()
 	if (!main) throw new Error("Expected a main region")
-	return link.first().evaluate((start, main) => {
-		const own = start.getBoundingClientRect()
-		const rowLinks = [...document.links].filter(link => {
-			const target = new URL(link.href).searchParams
-			return target.has("statement") || target.has("record")
-		})
-		const next = rowLinks
-			.map(link => link.getBoundingClientRect())
-			.filter(rect => rect.height > 0 && rect.top >= own.bottom - 1)
-			.reduce((top, rect) => Math.min(top, rect.top), own.bottom + 44)
-		const top = own.top - 6
-		const bottom = Math.min(next - 1, own.bottom + 44)
-		const parts: { x: number; y: number; text: string }[] = []
-		const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
-		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-			const text = node.textContent?.trim()
-			if (!text) continue
-			const range = document.createRange()
-			range.selectNodeContents(node)
-			const rect = range.getBoundingClientRect()
-			const middle = rect.top + rect.height / 2
-			if (rect.width === 0 || middle < top || middle > bottom) continue
-			if (rect.left < main.x - 1 || rect.right > main.x + main.width + 1) continue
-			parts.push({ x: rect.left, y: Math.round(rect.top), text })
-		}
-		parts.sort((a, b) => a.y - b.y || a.x - b.x)
-		return parts.map(part => part.text).join(" ")
-	}, main)
+	const links = await page.getByRole("link").elementHandles()
+	return link.first().evaluate(
+		(start, { main, links }) => {
+			const own = start.getBoundingClientRect()
+			const rowLinks = (links as HTMLAnchorElement[]).filter(link => {
+				const target = new URL(link.href).searchParams
+				return target.has("statement") || target.has("record")
+			})
+			const next = rowLinks
+				.map(link => link.getBoundingClientRect())
+				.filter(rect => rect.height > 0 && rect.top >= own.bottom - 1)
+				.reduce((top, rect) => Math.min(top, rect.top), own.bottom + 44)
+			const top = own.top - 6
+			const bottom = Math.min(next - 1, own.bottom + 44)
+			const parts: { x: number; y: number; text: string }[] = []
+			const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+			for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+				const text = node.textContent?.trim()
+				if (!text) continue
+				const range = document.createRange()
+				range.selectNodeContents(node)
+				const rect = range.getBoundingClientRect()
+				const middle = rect.top + rect.height / 2
+				if (rect.width === 0 || middle < top || middle > bottom) continue
+				if (rect.left < main.x - 1 || rect.right > main.x + main.width + 1) continue
+				parts.push({ x: rect.left, y: Math.round(rect.top), text })
+			}
+			parts.sort((a, b) => a.y - b.y || a.x - b.x)
+			return parts.map(part => part.text).join(" ")
+		},
+		{ main, links },
+	)
 }
 
 /** "-$1,234.50" for -1234.5, the way the app writes money. */

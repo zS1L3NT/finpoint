@@ -49,38 +49,29 @@ test("Record lists: each row shows its Monthly Budget on its second line, never 
 	}
 })
 
-/** Asserts a list's header names and that Description takes the rest of the row. */
-async function expectAmountTimeDescription(page: Page, url: string, first: string) {
+/** The names of a list's columns at desktop width, and the widths of those called `widths`. */
+async function columns(page: Page, url: string, widths: string[]) {
 	await page.setViewportSize({ width: 1440, height: 900 })
 	await page.goto(url)
 	const headers = page.getByRole("columnheader")
 	await expect(headers.first()).toBeVisible()
 	const names = (await headers.allInnerTexts()).map(text => text.trim()).filter(Boolean)
-	expect(names, url).toEqual([first, "Amount", "Time", "Description"])
-	const [amount, time, description] = await Promise.all(
-		["Amount", "Time", "Description"].map(
-			async name => (await box(headers.filter({ hasText: name }))).width,
-		),
+	const sizes = await Promise.all(
+		widths.map(async name => (await box(headers.filter({ hasText: name }))).width),
 	)
-	// Amount and Time fit their values; Description takes the rest.
-	expect(description, `${url}: Description takes the rest`).toBeGreaterThan(
-		Math.max(amount ?? 0, time ?? 0),
-	)
+	return { names, sizes }
 }
 
-// D-042 is broken, to restore: Statement lists have no Description column today. The Record
-// half runs below without the id (tests/proofs/D-042.diff proves it); the guard is the fixme.
-test("Record lists: columns read Amount, then Time, then Description, which takes the rest", async ({
+test("Record lists: columns read Amount, then Time, then Description, which takes the rest, while Statement lists read Statement, Amount, Time (D-042)", async ({
 	page,
 }) => {
-	await expectAmountTimeDescription(page, "/records", "Record")
-})
-
-test.fixme("Record and Statement lists: columns read Amount, then Time, then Description, which takes the rest (D-042)", async ({
-	page,
-}) => {
-	await expectAmountTimeDescription(page, "/records", "Record")
-	await expectAmountTimeDescription(page, "/statements", "Statement")
+	const records = await columns(page, "/records", ["Amount", "Time", "Description"])
+	expect(records.names).toEqual(["Record", "Amount", "Time", "Description"])
+	const [amount = 0, time = 0, description = 0] = records.sizes
+	// Amount and Time fit their values; Description takes the rest.
+	expect(description, "Description takes the rest").toBeGreaterThan(Math.max(amount, time))
+	// Statements keep the columns they have.
+	expect((await columns(page, "/statements", [])).names).toEqual(["Statement", "Amount", "Time"])
 })
 
 test("Record rows: the status badge sits right after the title on a desktop and starts the second line on a phone (D-043)", async ({

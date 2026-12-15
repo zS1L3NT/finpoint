@@ -3,13 +3,9 @@
 Install dependencies with `bun install`, then install Chromium with `bunx playwright install chromium`.
 On a Linux machine missing browser libraries, use `bunx playwright install --with-deps chromium`.
 
-Two suites live here until ticket T21:
-
-- **The new suite**: `tests/features/` (browser) and `tests/logic/` (domain). Write every new test here.
-  It follows the rules in this first part.
-- **The old suite**: `tests/core/`, `tests/animations/` and `tests/domain/`. It keeps running unchanged
-  until T21 deletes it, together with `tests/component-inventory.ts`, `tests/core/ledger.e2e.ts`, the
-  Vite harness (`tests/harness/`) and the old helpers. Its rules are in [Old suite](#old-suite-until-t21).
+The suite is `tests/features/` (browser) and `tests/logic/` (domain). Write every new test there.
+`tests/tools/` tests the tools that check and prove it, and `tests/equivalence/` compares screens
+between two builds (see [Equivalence](#equivalence-did-anything-visible-change)).
 
 ## The bar for a new test
 
@@ -41,10 +37,10 @@ Two suites live here until ticket T21:
 
 | Folder | Holds | Runner |
 | --- | --- | --- |
-| `tests/features/<feature>.e2e.ts` | One file per user-facing feature (the lists, the Record editor, the Dashboard, …) | Playwright, `desktop` and `mobile` projects |
+| `tests/features/<feature>.e2e.ts` | One file per user-facing feature (the lists, the Record editor, the Dashboard, …) | Playwright, `desktop` and `mobile` projects; `@motion` tests on `desktop-motion` and `mobile-motion` |
 | `tests/logic/<module>.test.ts` | One file per `src/logic` module, plus `backup`, `migrations`, `drive-auth` and `currency` for the `src/data` and `src/lib` seams they test | `bun test` |
 | `tests/fixtures/` | The three seeding scenarios as JSON, their generator, and `fixture()` | both |
-| `tests/support/` | `browser.ts`, `database.ts`, the adapters, `painted.ts` and `modal-motion.ts` (new suite); everything else there is old-suite | both |
+| `tests/support/` | `browser.ts` and `database.ts` (the seeders), the adapters, the frame samplers (`painted.ts`, `painted-series.ts`, `motion.ts`, `modal-motion.ts`) and the helpers shared by one feature's files | both |
 | `tests/proofs/<id>.diff` | Sabotage patches that prove a guard red, and controls it must survive (see [Proof names](#proof-names)) | prove-red |
 | `tests/tools/*.test.ts` | Self-tests of `check-tests`, `prove-red` and the mutation map: each planted spoof and the failure it must produce | `bun test` |
 
@@ -55,13 +51,13 @@ A file exists only when it has tests.
 
 Motion tests do not get their own folder. A test that samples frames carries `tag: "@motion"` and stays in
 its feature's file, beside the plain tests of the same feature. They still run one at a time. Measured on
-this Mac on 10 December 2026, with the old suite's motion tests:
+this Mac on 10 December 2026, with the first suite's motion tests (since deleted):
 
 | Run | 1 worker | 6 workers |
 | --- | --- | --- |
 | 15 modal and sheet tests, desktop, `--repeat-each=3`, dev server | 6 of 90 failed | 12 of 90 failed |
 | the same, production bundles | 0 of 90 failed | 0 of 90 failed |
-| tables, charts, routes and editors on desktop, mobile and tall-desktop, `--repeat-each=2`, production | 120 of 120 passed (13.6 min) | 120 of 120 passed (4.8 min), then 119 of 120 |
+| tables, charts, routes and editors on desktop, mobile and a tall desktop viewport, `--repeat-each=2`, production | 120 of 120 passed (13.6 min) | 120 of 120 passed (4.8 min), then 119 of 120 |
 | the one test that failed (table refilter interrupted mid-rise), `--repeat-each=12`, production | 12 of 12 passed | 4 of 12 failed |
 
 Production bundles remove most failures, because the dev server compiles on first request. But a test that
@@ -94,9 +90,9 @@ are in `IDS` from `tests/fixtures`.
   `test.use({ scenario: "dense" })`. Call `seed(page, fixture(...))` to reseed in the middle of a test.
 - Domain: call `workspace(scenario, stores?)` from `tests/support/database` at the top of a file. Before
   each test it sets the system time to `NOW` and writes the snapshot through `db`.
-- Both seeders refuse a snapshot whose stores differ from the database's, and the error tells you to
-  regenerate. After a schema change, add the store to `STORES` in `tests/fixtures/generate.ts`, then run
-  `bun tests/fixtures/generate.ts`.
+- Both seeders refuse a snapshot whose stores differ from the database's, and the error names the
+  stores. After a schema change, add the store, with its rows, to each of the three JSON files by
+  hand: they are the source of the fixtures.
 
 **The seam is shared with the equivalence harness**, which seeds both apps from the same
 `fixture(scenario)`, so the app is seeded one way everywhere. The snapshot goes through the frozen Dexie schema, not through logic functions, so Phase 3 rewrites
@@ -120,7 +116,7 @@ file and no tests:
   `scripts/check-tests.ts`), plus `db`, `parseImportFile`, `importData` and `exportData` from `@/data`.
   The `imports` check enforces this. A function that is missing from the list waits for its Phase 3
   unit. Do not reach past it.
-- `tests/domain/setup.ts` (preloaded by `bunfig.toml`) deletes and reopens the database before every
+- `tests/logic/setup.ts` (preloaded by `bunfig.toml`) deletes and reopens the database before every
   test.
 - **No free-running timers.** Do not start a `setTimeout`, a `setInterval` or a promise that nothing
   awaits. **A known gap is accepted:** a test that times out fails the run, but its abandoned body
@@ -129,10 +125,9 @@ file and no tests:
 
 ## Projects and motion
 
-The new suite runs on the `desktop` (1440×900, dark) and `mobile` (390×844, touch, dark) projects only,
-and its `@motion` tests on their one-worker twins `desktop-motion` and `mobile-motion`.
-The `tall-desktop`, `light` and `reduced-motion` projects ignore `tests/features`. A test that needs one
-of those conditions sets it itself:
+The suite runs on the `desktop` (1440×900, dark) and `mobile` (390×844, touch, dark) projects only,
+and its `@motion` tests on their one-worker twins `desktop-motion` and `mobile-motion`. A test that
+needs another condition sets it itself:
 
 - light: `page.emulateMedia({ colorScheme: "light" })`
 - reduced motion: `page.emulateMedia({ reducedMotion: "reduce" })`
@@ -142,7 +137,7 @@ Then the condition appears where the test reads it, and a project does not run e
 
 `@motion` is the only tag. A test that calls a frame sampler must carry it (the `motion` check).
 
-The new suite has one frame sampler, `tests/support/painted.ts`. It follows the elements a Locator
+The suite's frame sampler is `tests/support/painted.ts`. It follows the elements a Locator
 names and records what a person sees of each, frame by frame: the painted opacity (its own times
 every ancestor's), where it paints, and the scale and rotation its transforms and its ancestors' add
 up to, plus the scheduled starts of its own fades. So it does not matter which wrapper the app
@@ -158,8 +153,9 @@ animates, and nothing is found by markup.
 - `expectPaintedStill`, `restsThroughout` and `asRowSamples` (for `expectVisibleRowCascade`) read the
   recordings.
 
-The old suite's selector-string samplers (`sampleVisibleRowAnimations`, and `expectModalEntrance` and
-`expectModalExit` in `tests/support/motion.ts`) are refused to the new suite by the `selectors` check.
+`tests/support/motion.ts` holds `expectVisibleRowCascade`, which reads the samples `asRowSamples`
+returns, and `expectPopupEntrance`, which a helper self-test uses. Both are samplers for the `motion`
+check, so a test that calls either carries `@motion`.
 
 Modal motion has one helper: `expectModalMotion(page, modal, { open, close })` from
 `tests/support/modal-motion`, where `modal` is a Locator such as
@@ -182,16 +178,16 @@ test("Account editor: opens and closes with motion, and without movement under r
 Each `browser test` decision needs one guard in `tests/features/*.e2e.ts`. Each `domain test` decision
 needs one guard in `tests/logic/*.test.ts`. A guard is the test whose title ends with the id.
 
-`bun run check:tests [check …] [--pending]` runs these checks (all of them by default):
+`bun run check:tests [check …]` runs these checks (all of them by default):
 
 | Check | Fails when |
 | --- | --- |
 | `guards` | a decision has no running guard, a title names an unknown id, an id is used twice, a guard has the wrong runner, a guard names a `lint` or `review` decision, a skipped, fixme or expected-failure test carries an id, or a *broken, to restore* decision's guard is not one plain `test.fixme` / `test.todo` |
 | `titles` | a title is not `<subject>: <behaviour>`, contains a tag, or contains a bracketed code other than the trailing id; a test or describe title is not one string literal; a test is declared in a form the checker cannot read |
-| `selectors` | a test, or a test helper it reaches, uses a test id, a class name, a `data-*` attribute, a non-ARIA selector, XPath or a CSS engine, or calls the old suite's selector-string samplers |
-| `motion` | a test calls a frame sampler (`support/motion` or `support/painted`), directly, under another name or through a helper, without the `@motion` tag in its options; a hook samples frames; a `tests/core` file reaches either sampler through any chain of imports |
-| `imports` | a domain test, or a helper it reaches, imports a logic function outside the stable list (however the import is spelled, including re-exports); any new-suite import is dynamic or unresolvable; a new test reaches an old-suite helper |
-| `groups` | a browser test file is in no CI group of its tier or in more than one (a features file belongs to both tiers) |
+| `selectors` | a test, or a test helper it reaches, uses a test id, a class name, a `data-*` attribute, a non-ARIA selector, XPath or a CSS engine, or finds elements by DOM shape with `getElementsByTagName` or `document.links` |
+| `motion` | a test calls a frame sampler (`support/motion` or `support/painted`), directly, under another name or through a helper, without the `@motion` tag in its options; a hook samples frames |
+| `imports` | a domain test, or a helper it reaches, imports a logic function outside the stable list (however the import is spelled, including re-exports); any import is dynamic or unresolvable |
+| `groups` | a browser test file is in no core CI group or in more than one; a file with `@motion` tests is in no animations group or in more than one; a file without them is in one; a group filter matches no file |
 | `modals` | a component that renders a `Dialog`, `Sheet` or `AlertDialog` has no running `@motion` test, annotated with its file, that awaits `expectModalMotion` from `tests/support/modal-motion` in its own body |
 | `proofs` | a file in `tests/proofs` breaks the [proof names](#proof-names), names a decision id that is not in `docs/decisions.md`, is not a patch, or changes a file in `tests/` |
 
@@ -207,16 +203,14 @@ Call a sampler directly; passing one as a value (to `test.step`, a hook or anoth
 A namespace import is rejected only when the module, through its star re-exports, exposes `test` or
 `describe`.
 A modal test covers its modal only by awaiting `expectModalMotion` as a statement of its own body, not
-inside a branch, loop or callback. It walks every test helper the new suite imports, except one audited internal:
-`tests/support/motion.ts`, the old suite's frame samplers. They read `data-slot` to pair a modal with
-its own backdrop, and tests reach them only through exported functions whose selector arguments are
-checked. Its self-tests in `tests/tools/check-tests.test.ts` plant each known spoof and require the
+inside a branch, loop or callback. It walks every test helper the suite imports, except one audited internal:
+`tests/support/motion.ts`, whose frame measurements read `data-slot` to pair a popup with its own
+backdrop. Tests reach it only through exported functions. Its self-tests in `tests/tools/check-tests.test.ts` plant each known spoof and require the
 failure it must produce. Run them with `bun test tests/tools`. Add a case there for any new way around a
 check.
 
-`--pending` reports a missing guard, missing modal coverage and an unmatched CI group filter as pending
-instead of failing. CI runs `bun run check:tests --pending` in the `checks` job until the writer slices
-land. T21 removes the flag, and from then on a missing guard fails CI.
+A missing guard, a modal with no `@motion` test and a CI group filter that matches no file all fail the
+check. CI runs `bun run check:tests` in its `checks` job.
 
 ## Prove-red
 
@@ -270,30 +264,6 @@ A proof is named for what it guards, then what it breaks. The `proofs` check enf
 or domain inventory (`BB-NNN`, `BD-NNN`), whose test names it in its coverage row. The words are
 lowercase and joined by hyphens.
 
-## Ledger replacement
-
-`tests/component-inventory.ts` and `tests/core/ledger.e2e.ts` stay until T21. In the new suite,
-`bun run check:tests` replaces them. Ruling D10 keeps three of the ledger's guarantees:
-
-- every browser test file belongs to exactly one CI group (`groups`)
-- core never imports the motion sampler (`motion`)
-- every modal has entrance and exit coverage, including under reduced motion (`modals`)
-
-The rest of the ledger was bookkeeping: per-test behaviour ids and file and export classification. The
-register's guards and prove-red replace it.
-
-## Vite harness drop plan
-
-T21 deletes `tests/harness/` and the `components` area. Before that, four behaviours that only the
-harness tests today must have app-route tests:
-
-| Behaviour | Writer |
-| --- | --- |
-| BB-002 Tab focus stays inside an open dialog, sheet or alert dialog | T14 (`shell`) |
-| BB-193 the amount input rejects text and a third decimal, steps by 0.01 and flips its sign | T15 (`record-editor`) |
-| BB-195 a combobox reopens during its fade-out | T15 (`editors`) |
-| BB-192 the Drive overwrite confirmation animates in and out on Cancel and Replace | T16 (`data`) |
-
 ## Mutation testing
 
 `bun run mutation -- <module> [module …]` uses StrykerJS to mutate `src/logic/<module>.ts` and, for each
@@ -307,18 +277,18 @@ file does not exist yet. The score counts killed and timed-out mutants. It is op
 not in CI.
 
 Measurements (StrykerJS 9.6.1, command runner, no coverage analysis, concurrency 4, Mac load average
-about 15):
+about 15; the first three rows ran the first suite's domain tests, which T21 deleted):
 
 | Module | Tests | Mutants | Score | Wall time |
 | --- | --- | --- | --- | --- |
-| `pending.ts` | old `pending-badges.test.ts` | 79 | 68.4% | 4.5 s |
-| `budgets.ts` | old `budget-spent` and `budget-progress` tests | 253 | 67.2% | 48 s |
-| `budgets.ts` | the whole old `tests/domain` | 253 | 73.1% (41 timeouts) | 8 min 19 s |
+| `pending.ts` | the first suite's `pending-badges.test.ts` | 79 | 68.4% | 4.5 s |
+| `budgets.ts` | the first suite's `budget-spent` and `budget-progress` tests | 253 | 67.2% | 48 s |
+| `budgets.ts` | the whole first suite's domain tests | 253 | 73.1% (41 timeouts) | 8 min 19 s |
 | `statements.ts` | the new `statements.test.ts` (one guard) | 503 | 8.7% | 27 s |
 
 Stryker runs the whole command once per mutant, so a run against the whole suite costs about 10 times
 more than a run against the module's own files and causes timeouts. That is why the script runs each
-module against its mapped files only. The bar is set above the old suite's measured 67 to 73% so that the rewrite
+module against its mapped files only. The bar is set above the first suite's measured 67 to 73% so that the rewrite
 must improve on it. A domain writer runs the script for every module it covers and lists in its ticket
 Result each survivor it leaves, with the reason (usually an equivalent mutant, such as a changed error
 message that no caller reads). It is not a CI job because judging an equivalent mutant needs a person.
@@ -326,134 +296,84 @@ The 8.7% row shows that the script reports a module with almost no tests.
 
 ## CI
 
-`.github/workflows/ci.yml` runs the plain tests of `tests/features` in four groups of the `core` matrix,
-one per browser writer slice: `features-lists` (T14), `features-editing` (T15), `features-workflows` (T16)
-and `features-dashboard` (T17). A group with no files yet passes (`--pass-with-no-tests`). The `@motion`
-tests run in the `animations` matrix group `features`, one at a time. The `groups` check requires every
-features file in exactly one group of each matrix. Split the `features` motion group by slice when it
-runs clearly longer than the others. `tests/logic` and the tool self-tests in `tests/tools` run in the
-`domain` job with `bun test`. Changes only under `tests/logic/` or `tests/tools/` skip the browser jobs. A
-change to `docs/decisions.md` runs the checks.
+`.github/workflows/ci.yml` runs on every pull request, on pushes to `main`, and on demand. Its first job,
+`changes`, lists the changed files and skips what they cannot affect: Markdown, `docs/` and `.scratch/`
+changes run nothing (except `docs/decisions.md`, which the guards read), and changes only under
+`tests/logic/` or `tests/tools/` skip the browser tests. A skipped job still reports as passing, so
+required checks never wait. When the changed files cannot be worked out (a manual run, or a push whose
+previous commit is unknown), everything runs. Each job is a GitHub check:
+
+- `checks`: `bun lint:check`, `bun types:check`, `bun run types:e2e` and `bun run check:tests`.
+- `domain`: `bun test`, which runs `tests/logic` and `tests/tools`.
+- `core (<group>)`: one job per group of browser files, running their plain tests on `desktop` and
+  `mobile` with two workers, against the frozen production bundle.
+- `animations (<group>)`: the same files' `@motion` tests on the two motion projects, one worker.
+- `core` and `animations`: pass only if every group of their tier passed. They merge the groups' blob
+  reports into one HTML report, uploaded as the `playwright-report-core` or `playwright-report-animations`
+  artifact, and annotate failures on their lines.
+
+Every browser file joins exactly one `core` group, and a file with `@motion` tests also one `animations`
+group; the `groups` check enforces both. Groups are named by the files they hold and balanced by run time,
+so no job holds up the rest. Each job spends about 1.5 minutes on setup (dependencies, Chromium, the build)
+before its tests.
+
+Group sizes come from local timings (this Mac, 15 December 2026, production bundle): every file's plain
+tests on `desktop` and `mobile` with 4 workers (10 minutes), and its `@motion` tests on the two motion
+projects with 1 worker (11 minutes). "Test time" is a file's run times added up. The last green CI run on
+`ai/refactor` (49482123843, 12 minutes) was the check: its four `features-*` jobs took 311 to 472 s and
+`animations (features)` took 689 s, which is why the one animations group became three.
+
+| Tier | Group | Files | Test time |
+| --- | --- | --- | --- |
+| core | `editing-and-lists` | record-editor, lists | 485 s |
+| core | `shell-and-budgets` | shell, budgets | 481 s |
+| core | `dashboard-and-editors` | dashboard, editors | 460 s |
+| core | `workflows-and-previews` | workflows, previews, accounts, test-helpers | 463 s |
+| core | `data-and-directories` | data, statements, statement-rules, records, categories, settings, charts, importer | 448 s |
+| animations | `helpers-and-lists` | test-helpers, lists, categories, editors | 219 s |
+| animations | `workflows-and-editing` | workflows, record-editor, budgets, accounts | 222 s |
+| animations | `shell-dashboard-and-data` | shell, dashboard, data, charts, statements, statement-rules | 220 s |
+
+Two workers run a core group's tests in roughly 0.45 of that time (the old `features-lists` group: 496 s
+of local test time, about 220 s in CI), so each job should take about 5 minutes with its setup.
+
+Rebalance when a group's job runs clearly longer than the others: the per-file run times are in each job's
+log, and a local run with `--reporter=json` gives them too.
 
 ## What to run
 
-Writers change no app code in Phase 2, so build the app once and test against the production bundles:
+Writers change no app code in Phase 2, so build the app once and test against the production bundle:
 
 ```sh
-bun run build && bunx vite build --config tests/harness/vite.config.ts     # once, and again after a rebase
+bun run build                                                        # once, and again after a rebase
 PLAYWRIGHT_SERVER=production bun run test:e2e -- tests/features/<file> --project=desktop --project=mobile
 PLAYWRIGHT_SERVER=production PLAYWRIGHT_ANIMATIONS=1 bun run test:e2e -- tests/features/<file> --workers=1
 ```
 
-Production runs start their own servers on this checkout's production ports and stop them afterwards.
-Each checkout uses its own ports (see [What to run](#what-to-run-1) in the old suite). Use dev servers
-(drop `PLAYWRIGHT_SERVER`) only while changing app code.
+Production runs start their own server on this checkout's production port and stop it afterwards. A
+local dev run (drop `PLAYWRIGHT_SERVER`) uses the checkout's dev port: `tests/support/servers.ts` derives
+a block of four ports from the checkout's path, so parallel worktrees never test each other's code, and it
+is the only place ports are chosen. `bun run test:servers` keeps the dev server warm between runs. Dev
+servers send an `x-finpoint-checkout` header, and a run refuses any server on its port that names another
+checkout or none. Set `FINPOINT_TEST_PORT=<port>` to move this checkout to that port and the next three
+when its derived block clashes. `npm run dev` keeps port 5173 for Google OAuth; the suite never uses it, or
+5174, 5273 or 5274.
 
+- `bun run test:e2e` runs the plain tests with one worker; all Playwright arguments pass through: file
+  paths, `--grep`, `--project`, `--workers`, `--headed`. `PLAYWRIGHT_WORKERS` (a number or a percentage
+  such as `50%`) sets the same worker count.
 - Domain: `bun test tests/logic/<module>.test.ts`, or `bun test` for everything.
-- Structure: `bun run check:tests --pending`, and `bun test tests/tools` after changing the checker or
-  prove-red.
+- Structure: `bun run check:tests`, and `bun test tests/tools` after changing the checker or prove-red.
+- `bun run types:e2e` checks the browser tests, their helpers and the Playwright configuration;
+  `bun lint:check` is the read-only Biome check.
 
-# Old suite (until T21)
+Playwright records failure screenshots and retains failure traces under `test-results/adhoc`, and writes
+the HTML report to `playwright-report/adhoc`; both directories are ignored. Open the report with
+`bunx playwright show-report playwright-report/adhoc`, or download a CI report artifact and open its
+folder the same way. Open a trace with `bunx playwright show-trace test-results/adhoc/<case>/trace.zip`.
 
-Domain and importer tests live in `tests/domain/` and run with `bun test` (Dexie with
-in-memory IndexedDB). `tests/domain/setup.ts`, preloaded through `bunfig.toml`, gives every
-test a fresh database. A test that times out fails the run, but its abandoned body may still
-write into a later test's database, so read a run's first failure first. Everything else here
-is the Playwright browser suite.
-
-## Two tiers: core and animations
-
-The folder names the tier. `tests/core/` holds mandatory tests: what renders,
-what persists, and what navigation, keyboard, validation, and workflow flows do.
-`tests/animations/` holds animation tests: anything that asserts how something
-animates (entrances, cascades, fades, frame-by-frame opacity or geometry, reduced-motion
-branches). Animation tests run one at a time. Core tests run in parallel.
-
-A test that checks animation behaviour with a frame sampler belongs in animations. Waiting
-for animations to finish before reading a value, or polling a functional condition
-with `requestAnimationFrame`, belongs in core.
-
-## Areas
-
-Each tier has one file per area. A file exists only if it has tests.
-
-| Area | Covers | Server |
-| --- | --- | --- |
-| `routes` | Page and route rendering, empty, invalid, static, and detail pages, layout sweeps, loading reveal, card grids and page fades (animations) | app |
-| `tables` | Record, Statement, and Allocate tables: filters, pagination, selection, grouping, row entrances (animations) | app |
-| `editors` | Create and update dialogs and their fields, long content, archiving edits | app |
-| `sheets` | Search and confirmation sheets, held-IndexedDB loading, pending queue search | app |
-| `modals` | App modal surfaces, backdrops, dropdown and select scroll behaviour, exit fades (animations) | app |
-| `navigation` | Back button, history, browser traversal, workflow tabs | app |
-| `keyboard` | Keyboard-only flows, sidebar shortcut, chrome buttons | app |
-| `workflows` | Allocation, duplicates, importer, settings, sync, backup and reset | app |
-| `charts` | Chart values, tooltips, drills, containment, chart transitions (animations) | app |
-| `components` | Everything served by the Vite component harness | harness |
-| `helpers` | Self-tests of test helpers (`date-only` in core, `assertion-probes` in animations) | both |
-| `ledger` | The behaviour ledger (`ledger.e2e.ts`), core only | none |
-
-Harness tests and app tests never share a file. Every harness-based test goes in
-`components` (or `helpers`).
-
-## What to run
-
-Local runs use dev servers on this checkout's own ports, so parallel worktrees never test
-each other's code. `tests/support/servers.ts` derives four ports from the checkout's path
-(dev app and harness, then production app and harness) and is the only place ports are
-chosen. A run starts the dev servers itself and stops them afterwards. To keep them warm
-between runs, start `bun run test:servers` in another terminal; runs then reuse them. Dev
-servers send an `x-finpoint-checkout` header, and a run refuses any server on its ports that
-names another checkout or none, failing with the port and what to do. Set
-`FINPOINT_TEST_PORT=<port>` to move this checkout to that port and the next three when its
-derived block clashes with another process. `npm run dev` keeps port 5173 for Google OAuth;
-the suite never uses it.
-
-- `bun run test:e2e` — core tests, 1 worker. All Playwright arguments pass through: file
-  paths, `--grep`, `--project`, `--workers`, `--headed`.
-  `PLAYWRIGHT_WORKERS` (a number or a percentage such as `50%`) sets the same worker count.
-- `PLAYWRIGHT_ANIMATIONS=1 bun run test:e2e -- tests/animations/<file> --workers=1` —
-  animation tests, always one worker.
-
-Run the files and projects that exercise what you changed. The whole suite runs in CI.
-
-## CI
-
-`.github/workflows/ci.yml` runs on every pull request, on pushes to `main`, and on demand.
-Its first job, `changes`, lists the changed files and skips what they cannot affect:
-Markdown, `docs/` and `.scratch/` changes run nothing, and
-`tests/domain/` changes skip the browser tests. A skipped job still reports as passing, so
-required checks never wait. When the changed files cannot be worked out (a manual run, or
-a push whose previous commit is unknown), everything runs. Each job is a GitHub check:
-
-- `checks`: `bun lint:check`, `bun types:check`, `bun run types:e2e`.
-- `domain`: `bun test`.
-- `core (<group>)`: one job per group of core files, on all five projects with two
-  workers, against frozen production bundles on the checkout's production ports.
-- `animations (<group>)`: the same for animation files, with one worker.
-- `core` and `animations`: pass only if every group of their tier passed. They merge the
-  groups' blob reports into one HTML report, uploaded as the `playwright-report-core` or
-  `playwright-report-animations` artifact, and annotate failures on their lines.
-
-Groups are named by area so a red job says what broke, and balanced by run time so no
-job holds up the rest. Each job spends about 1.5 minutes on setup (dependencies, Chromium,
-builds) before its tests. A whole run took 6.5 minutes (25 October 2026):
-
-| Tier | Group | Files | Runs | Tests |
-| --- | --- | --- | --- | --- |
-| core | `pages` | routes | 74 | 4.4 min |
-| core | `flows` | navigation, workflows | 90 | 4.7 min |
-| core | `editing` | editors, modals, keyboard | 57 | 3.0 min |
-| core | `data` | charts, tables | 60 | 3.3 min |
-| core | `components` | components, sheets, helpers, ledger | 99 | 4.2 min |
-| animations | `tables` | tables | 40 | 4.5 min |
-| animations | `editing` | editors, modals, sheets | 24 | 3.9 min |
-| animations | `display` | charts, routes, components, helpers | 38 | 4.4 min |
-
-A new browser test file must join exactly one group in `ci.yml`; the ledger fails
-otherwise. Rebalance when a group's job runs clearly longer than the others: the
-per-file run times are in each job's log.
-
-Core is 380 runs on all five projects and animations 102 (25 October 2026).
+OAuth on the test ports is not supported and not needed: the suite runs signed out, and financial data
+never touches the auth broker.
 
 ## Equivalence: did anything visible change?
 
@@ -537,139 +457,3 @@ What the harness cannot see is listed in `tests/equivalence/README.md`.
 
 Base captures are written fresh on every run and never committed: screenshots differ between
 operating systems and fonts, so both sides must come from the same machine in the same run.
-
-## Projects and tags
-
-The projects are `desktop` (1440×900, dark), `mobile` (390×844 with touch, dark),
-`tall-desktop` (1920×1440, dark), `light` (1440×900, light), and `reduced-motion`
-(1440×900, dark, reduce). Desktop and mobile run every case except the ones tagged
-away from them. Tall-desktop, light, and reduced-motion run only cases tagged for
-them. `helpers` and `ledger` files run in desktop only. `PLAYWRIGHT_FULL_MATRIX=1`
-drops the tag filters for a release run. `PLAYWRIGHT_BROWSERS=all` adds `firefox`
-and `webkit` (install them first with `bunx playwright install --with-deps firefox webkit`).
-
-Tags, and nothing else: `@tall`, `@tall-only`, `@light`, `@reduced-motion`,
-`@mobile-only`, `@desktop-only`. Tag a test `@light` if it asserts painted colour
-and `@reduced-motion` if it asserts a reduced-motion branch. The ledger coverage check
-fails if a test carries an unknown tag or if a test opts out of both desktop and
-mobile at once. A CLI `--grep` combines with (not instead of) each project's tag
-filter, so running an untagged case on light or reduced-motion needs
-`PLAYWRIGHT_FULL_MATRIX=1`.
-
-OAuth on the test ports is not supported and not needed: the suite runs signed out, and
-financial data never touches the auth broker.
-
-## Titles and tags
-
-Test and step titles read `<subject>: <behaviour>`. The subject is a short lowercase
-noun phrase naming the component, page, or flow under test, using CONTEXT.md domain
-terms (`Record`, `Statement`, `Budget`, `Monthly Budget`, `Account`, `Category`,
-`Pending Statement`, `Allocation`) with their capitals everywhere else lowercase.
-Quoted labels keep their on-screen spelling. The behaviour is a present-tense
-lowercase sentence saying what is proven. Grouped tests (several steps, one seed)
-use `<subject>: <present-tense summary of the steps>`. Titles carry no bracketed
-codes, no dotted prefixes, and no implementation phrasing. Loop-generated titles keep
-their template variables and stay unique across the suite; a loop value that becomes the
-subject follows the same rules (`Account editor`, `Records table`), with a separate display
-field when assertions need a different spelling. Renaming a title means renaming its ID in
-`component-inventory.ts` too; the ledger fails otherwise. There are no
-`test.describe` wrappers except to scope `test.use` (for example a harness section);
-the folder already names the tier and the file names the area.
-
-The behaviour ledger is `tests/component-inventory.ts` plus the checks in
-`tests/core/ledger.e2e.ts`. It parses static `test` and `test.step` titles,
-including ones generated by static `for…of` loops, and requires every mapped test ID
-to resolve to exactly one executable test. The tier guard fails if a `core/` file
-imports `support/motion`.
-
-## Fixtures
-
-Import `test`, `expect`, and `seedWorkspace` from `../support/fixtures`. Request the `workspace` fixture
-for automatic seeding, with `test.use({ workspaceScenario: "dense" })` when needed. Alternatively call
-`await seedWorkspace(page, "empty")` explicitly. Scenarios are `empty`, `populated`, and `dense`;
-`support/data.ts` exports stable `IDS`. Seeding replaces real IndexedDB data in the test context after
-application boot and reloads. It does not add a production endpoint or use Google services.
-
-The test clock pins `Date` while browser timers, `performance`, and `requestAnimationFrame` remain native.
-Use the shared Date-only helper to change the calendar date, including before navigation or reload.
-Do not use Playwright's clock in these tests. Its replacement animation callbacks run on timers instead of browser paint frames.
-Motion assertions need native frames to measure the rendered entrance.
-
-## Rendered assertions
-
-Functional helpers live in `support/assertions.ts`:
-
-- `expectVisibleBackdrop(page)` checks viewport coverage and the rendered background's alpha and opacity.
-- `expectPointerCursor(button)` checks that a visible, enabled control computes to `cursor: pointer`.
-  Test keyboard activation and the resulting behaviour separately.
-- `expectDropdownPreservesScroll(page, open, scrollContainer?)` checks existing overflow styles, layout
-  width and real pointer scrolling after opening the menu. Desktop uses wheel input; mobile uses a
-  trusted touch swipe. The fixture must have enough content to scroll.
-  Pass the app's existing scroll container when it owns scrolling instead of the document.
-
-Frame samplers live in `support/motion.ts` and must never be imported from `core/`:
-
-- `sampleVisibleRowAnimations(page, selector, reveal)` collects every matching element occupying the
-  viewport during requestAnimationFrame samples, including initially transparent rows. It returns text
-  labels, opacity, transforms, overflow and animation start times for diagnostics.
-- `expectVisibleRowCascade(samples, minimumRows)` requires every sampled row to enter and settle, with
-  staggered progress. Pass at least `13` for the tall-desktop regression. Never slice the rows to twelve.
-- `expectReducedRowMovement(samples, minimumRows)` is for reduced-motion rows. It requires real laid-out content, settled opacity, no native positional animation, and no interpolated or replayed movement. Motion may snap the initial positional pose to its final pose while retaining an opacity fade.
-- `expectPopupEntrance(page, open)` installs frame sampling before `open()`. It checks the whole popup's
-  entrance, stable initial child transforms/opacity, and transient overflow against settled overflow.
-  Tall mobile content may remain scrollable. Use it for opening an editor before revealing conditional fields.
-
-Sampling callbacks must act in the current document: click a client-side navigation link, open a popup,
-or reveal data. A full `page.goto` or reload destroys the sampler and fails the test. Choose a selector
-whose matching rows are absent before reveal, so existing content is not mistaken for a new entrance.
-Row sampling observes at least 400ms; popup sampling observes at least 1 second to catch delayed initial children. Both require 200ms of stable rendered values after active animations finish.
-After the action completes, a 10-second deadline fails if content never appears or never settles.
-Wait for hydration and relevant live data before calling a helper. The helper waits for fonts and existing finite animations before sampling.
-Frame sampling starts before the action. Missing, disappearing, and undersampled elements fail the assertion.
-The sampler records CSS `transform`, `translate`, `scale`, and `rotate` separately and normalises identity transforms.
-It excludes elements hidden by CSS clipping, including Base UI native selects. It keeps opacity-zero entrances observable and leaves application animations enabled.
-The popup helper checks that reduced motion suppresses movement and leaves the popup fully visible.
-Attach returned samples with `test.info().attach` when diagnosing a failure.
-
-Area helpers shared by one area's files live in `tests/support/<area>.ts`
-(`charts`, `editors`, `sheets`, `tables`). Helpers used by a single destination file
-stay local to that file.
-
-Sheet loading tests hold real IndexedDB transactions and observe the application's pending native
-read requests. Dexie can answer a warm query from memory, so these tests invalidate its table cache
-through the installed storage-mutation protocol before requiring a delayed read. The fixture changes
-no stored values or rendered results. A blocked independent probe alone does not prove the UI is waiting.
-
-Run `bun run types:e2e` to check browser tests, shared assertions, the Vite harness, and Playwright configuration.
-Run `bun lint:check` for a read-only Biome check, including browser tests.
-The application type check remains `bun types:check`.
-
-Configuration follows the [Playwright configuration guide](https://playwright.dev/docs/test-configuration)
-and [web server lifecycle guide](https://playwright.dev/docs/test-webserver), plus the installed Next.js
-Playwright guide under `node_modules/next/dist/docs/01-app/02-guides/testing/playwright.md`.
-
-Keep cases under `tests/core/` and `tests/animations/` with the `.e2e.ts` suffix. Bun's unit test discovery must not collect them.
-Playwright records failure screenshots and retains failure traces under `test-results/adhoc`,
-and writes the HTML report to `playwright-report/adhoc`; both directories are ignored. Open the
-report with `bunx playwright show-report playwright-report/adhoc`, or download a CI report
-artifact and open its folder the same way. Open a trace with
-`bunx playwright show-trace test-results/adhoc/<case>/trace.zip`.
-
-Grouped tests trade per-case isolation for wall-clock time. Each group keeps one seed and one
-browser context; steps re-navigate only where state would leak (documented per group), and
-history-dependent groups reset `localStorage` between steps. Destructive paths, held-IDB races,
-and differing history/fixture contracts stay standalone. A step failure aborts its group's later steps, so a red group
-may hide additional failures behind the first; re-run the containing test after fixing the
-first failure. Per-group timeouts are bounded sums of the steps' legitimate waits;
-the global timeout, single ad-hoc worker, and zero-retry policy are unchanged.
-
-The shared Select adapter discovers labels from literal `SelectItem` descendants, including groups
-and arrays. Custom components wrapping items and Radix-only content properties are not supported;
-current application consumers use plain items and the adapter's supported placement properties.
-
-For a local run against frozen production bundles, as CI does, run `bun run build` and
-`bunx vite build --config tests/harness/vite.config.ts`, then
-`PLAYWRIGHT_SERVER=production bun run test:e2e` for core tests, adding
-`PLAYWRIGHT_ANIMATIONS=1` and `--workers=1` for animation tests. Production runs always start
-their own servers on the production ports and stop them afterwards; a taken port fails the run.
-This avoids development reloads changing source while animation frames are sampled.

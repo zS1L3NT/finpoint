@@ -69,7 +69,7 @@ async function replaceStores({ database: name, stores }: Fixture) {
 		if (present !== seeded)
 			throw new Error(
 				`The database has stores ${present} but the fixture has ${seeded}. ` +
-					"Add the new store to tests/fixtures/generate.ts and regenerate.",
+					"Add the new store, with its rows, to each of tests/fixtures/*.json.",
 			)
 		await new Promise<void>((resolve, reject) => {
 			const transaction = database.transaction(Object.keys(stores), "readwrite")

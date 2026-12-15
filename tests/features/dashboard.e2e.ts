@@ -31,6 +31,7 @@ import {
 } from "../support/dashboard"
 import { setDateOnly } from "../support/date-only"
 import { expectModalMotion } from "../support/modal-motion"
+import { paintedGrowth } from "../support/painted"
 import {
 	colourDistance,
 	commonestColour,
@@ -1934,41 +1935,50 @@ test("Dashboard sparklines: the line draws in and its end point appears, and a c
 	tag: "@motion",
 }, async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 900 })
-	// Record the spending sparkline from the moment it mounts.
-	await page.addInitScript(() => {
-		const frames: { dash: string; end: number }[] = []
-		const tick = () => {
-			const spark = document.querySelector('[role="img"][aria-label^="Total spending"]')
-			// Child order, not paint: the shared painted-series sampler will replace this lookup.
-			const line = spark?.lastElementChild?.previousElementSibling
-			const end = spark?.lastElementChild
-			if (line && end)
-				frames.push({
-					dash: getComputedStyle(line).strokeDasharray,
-					end: Number(getComputedStyle(end).opacity),
-				})
-			if (frames.length < 120) requestAnimationFrame(tick)
-		}
-		requestAnimationFrame(tick)
-		Reflect.set(window, "__t17Spark", frames)
-	})
-	await page.goto(OVERVIEW)
-	await expect(page.getByRole("img", { name: /^Total spending, / })).toBeVisible()
-	await page.waitForTimeout(1500)
-	const spark: { dash: string; end: number }[] = await page.evaluate(() =>
-		Reflect.get(window, "__t17Spark"),
-	)
-	expect(spark.length).toBeGreaterThan(10)
+	// Open the Dashboard from another page, so the sparkline mounts in the document the sampler
+	// is watching, and read the ink it paints, frame by frame, from its first mark.
+	await page.goto("/records")
+	await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+	const spark = page.getByRole("img", { name: /^Total spending, / })
+	const drawn = (
+		await paintedGrowth(
+			page,
+			spark,
+			() =>
+				page
+					.getByRole("link", { name: "Dashboard", exact: true })
+					.filter({ visible: true })
+					.click(),
+			1500,
+		)
+	).filter(frame => !Number.isNaN(frame.extent))
+	expect(drawn.length, "enough painted frames to read the line").toBeGreaterThan(8)
+	// Where the sparkline comes to rest: the median of its last frames.
+	const full =
+		drawn
+			.slice(-5)
+			.map(frame => frame.extent)
+			.sort((a, b) => a - b)[2] ?? 0
+	expect(full, "the line ends drawn across the sparkline").toBeGreaterThan(0.9)
+	// Ink is read against the sparkline's painted opacity, so the page fading in around it is not
+	// taken for the line drawing.
+	const ink = drawn
+		.filter(frame => frame.extent > 0 && frame.opacity >= 1 / 3)
+		.map(frame => frame.extent)
 	expect(
-		new Set(spark.map(frame => frame.dash)).size,
-		"the line draws through frames",
-	).toBeGreaterThan(3)
-	expect(spark[0]?.end ?? 1, "the end point starts hidden").toBeLessThan(0.5)
-	expect(spark.at(-1)?.end, "the end point shows").toBeGreaterThan(0.99)
-	expect(
-		spark.some(frame => frame.end > 0.05 && frame.end < 0.95),
-		"it fades in",
+		ink.some(extent => extent <= full * 0.85),
+		`the line draws in through partial frames (${ink.map(extent => extent.toFixed(2)).join(" ")})`,
 	).toBe(true)
+	let reached = -1
+	for (const extent of ink) {
+		expect(extent, "the line only grows").toBeGreaterThanOrEqual(reached - 0.05)
+		reached = Math.max(reached, extent)
+	}
+	// The line's round cap stops at about 0.98 of the sparkline's width; only the end point's dot
+	// is inked beyond it.
+	expect(drawn.at(-1)?.extent, "the end point shows beyond the line").toBeGreaterThanOrEqual(
+		0.985,
+	)
 	// A month change swaps the Total spending figure through frames.
 	const value = page.getByRole("main").getByText("$286.63", { exact: true }).first()
 	await settle(page)
