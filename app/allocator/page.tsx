@@ -35,7 +35,6 @@ import { TABLE_WIDTH_CLASSNAMES } from "@/lib/table-width-classnames"
 import { formatCurrency, pluralize } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
 import { listCategories } from "@/logic/categories"
-import { paginateItems, parsePage, parsePageSize } from "@/logic/pagination"
 import { listStatements, parseStatementFilters } from "@/logic/statements"
 import type { Statement } from "@/types"
 
@@ -50,7 +49,7 @@ export default function AllocatorPage() {
 	const minAmount = searchParams.get("min_amount")
 	const maxAmount = searchParams.get("max_amount")
 
-	const { query, page, pageSize, handleQueryChange, setParams } = usePaginatedTableState()
+	const { query, pageSize, paginate, handleQueryChange, setParams } = usePaginatedTableState()
 
 	const accounts = useLiveQuery(() => listAccounts(), []) ?? []
 	const categories = useLiveQuery(() => listCategories(), []) ?? []
@@ -66,10 +65,7 @@ export default function AllocatorPage() {
 		[query, accountId, isPending, startDate, endDate, minAmount, maxAmount],
 	)
 	const statements = statementsQuery ?? []
-	const paginated = useMemo(
-		() => paginateItems(statements, parsePage(page), parsePageSize(pageSize ?? null)),
-		[statements, page, pageSize],
-	)
+	const paginated = useMemo(() => paginate(statements), [paginate, statements])
 
 	// Checkboxes pick Statements and a row click always previews one, so checking a Statement
 	// never costs the ones already picked.

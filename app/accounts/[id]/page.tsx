@@ -16,7 +16,6 @@ import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { bankMeta } from "@/lib/banks"
 import { formatCurrency, formatDatetime, pluralize } from "@/lib/utils"
 import { getAccount } from "@/logic/accounts"
-import { paginateItems, parsePage, parsePageSize } from "@/logic/pagination"
 import { listStatements } from "@/logic/statements"
 import { pathAccounts } from "@/routes"
 import type { Statement } from "@/types"
@@ -26,15 +25,12 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 	const [isEditingAccount, setIsEditingAccount] = useState(false)
 	const [openStatement, setOpenStatement] = useState<Statement | null>(null)
 
-	const { page, pageSize } = usePaginatedTableState()
+	const { pageSize, paginate } = usePaginatedTableState()
 
 	const account = useLiveQuery(() => (id ? getAccount(id).catch(() => null) : null), [id])
 	const statementsQuery = useLiveQuery(() => listStatements({ account_id: id ?? null }), [id])
 	const statements = statementsQuery ?? []
-	const paginated = useMemo(
-		() => paginateItems(statements, parsePage(page), parsePageSize(pageSize ?? null)),
-		[statements, page, pageSize],
-	)
+	const paginated = useMemo(() => paginate(statements), [paginate, statements])
 
 	const columns = useStatementColumns<Statement>({
 		showAccount: false,

@@ -48,7 +48,6 @@ import { cn, pluralize, selectableMonthlyBudgets } from "@/lib/utils"
 import { listCategories } from "@/logic/categories"
 import { type LocationTreeNode, listLocationTree } from "@/logic/locations"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
-import { paginateItems, parsePage, parsePageSize } from "@/logic/pagination"
 import { listRecords, parseRecordFilters } from "@/logic/records"
 import type { CategoryWithChildren, MonthlyBudget, Record } from "@/types"
 
@@ -74,7 +73,7 @@ export default function RecordsPage() {
 		home: { country: null, city: null },
 	}
 	const { editingRecord, handleEdit, setEditingRecord } = useRecordEditor()
-	const { query, page, pageSize, handleQueryChange, setParams } = usePaginatedTableState()
+	const { query, pageSize, paginate, handleQueryChange, setParams } = usePaginatedTableState()
 
 	// `?record=` opens one over the list: the links that once led to a Record's own page.
 	const linked = searchParams.get("record")
@@ -150,10 +149,7 @@ export default function RecordsPage() {
 		],
 	)
 	const records = recordsQuery ?? []
-	const paginated = useMemo(
-		() => paginateItems(records, parsePage(page), parsePageSize(pageSize ?? null)),
-		[records, page, pageSize],
-	)
+	const paginated = useMemo(() => paginate(records), [paginate, records])
 	const columns = useRecordColumns<Record>({ onOpen: handleEdit, grouped: true })
 	const mobileRow = useRecordMobileRow<Record>({ onOpen: handleEdit, grouped: true })
 	const tableHeader = useMemo(

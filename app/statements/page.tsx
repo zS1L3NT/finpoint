@@ -27,7 +27,6 @@ import { useHistory } from "@/history"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { pluralize } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
-import { paginateItems, parsePage, parsePageSize } from "@/logic/pagination"
 import { getStatement, listStatements, parseStatementFilters } from "@/logic/statements"
 import type { Statement } from "@/types"
 
@@ -43,7 +42,7 @@ export default function StatementsPage() {
 	const minAmount = searchParams.get("min_amount")
 	const maxAmount = searchParams.get("max_amount")
 
-	const { query, page, pageSize, handleQueryChange, setParams } = usePaginatedTableState()
+	const { query, pageSize, paginate, handleQueryChange, setParams } = usePaginatedTableState()
 
 	// `?statement=` opens one over the list: the links that once led to a Statement's own page.
 	const [openStatement, setOpenStatement] = useState<Statement | null>(null)
@@ -95,10 +94,7 @@ export default function StatementsPage() {
 		[query, accountId, isPending, isUnallocated, startDate, endDate, minAmount, maxAmount],
 	)
 	const statements = statementsQuery ?? []
-	const paginated = useMemo(
-		() => paginateItems(statements, parsePage(page), parsePageSize(pageSize ?? null)),
-		[statements, page, pageSize],
-	)
+	const paginated = useMemo(() => paginate(statements), [paginate, statements])
 	const columns = useStatementColumns<Statement>({
 		onOpen: setOpenStatement,
 		grouped: true,
