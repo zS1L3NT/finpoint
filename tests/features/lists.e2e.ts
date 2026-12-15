@@ -715,10 +715,12 @@ test("dense lists: the Records sheet's future-dated Records enter as a cascade, 
 		// are recorded, and a tall screen shows more than twelve of them.
 		expect(samples.length, "more than twelve rows on screen").toBeGreaterThan(12)
 		// The section's dimming is on purpose and the rows rest at it; read each row against that.
+		// The last frame can land just before a slow runner finishes the entrance (0.795 in CI), so
+		// it is read to within 0.05: still far from an undimmed row at 1.
 		for (const sample of samples)
 			expect(sample.frames.at(-1)?.opacity, `${sample.text}: dimmed to 80%`).toBeCloseTo(
 				0.8,
-				2,
+				1,
 			)
 		const undimmed = samples.map(sample => ({
 			...sample,
