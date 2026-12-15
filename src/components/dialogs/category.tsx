@@ -24,7 +24,7 @@ import { canUseDefaultMonthlyBudget, TREATMENTS, treatmentLabel } from "@/lib/an
 import { cn, selectableMonthlyBudgets } from "@/lib/utils"
 import { createCategory, deleteCategory, updateCategory } from "@/logic/categories"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
-import { deleteFailureMessage, ValidationError } from "@/logic/validate"
+import { deleteFailureMessage } from "@/logic/validate"
 import type { AnalyticsTreatment, Category, CategoryWithChildren } from "@/types"
 
 type CategoryFormValues = {
@@ -83,7 +83,7 @@ export default function CategoryDialog({
 	const monthlyBudgets = useLiveQuery(() => listMonthlyBudgets(), [])
 	const canEditParentCategory = !isEditing || isChildCategory(category)
 	const [values, setValues] = useState<CategoryFormValues>(EMPTY_FORM_VALUES)
-	const { getApiFieldErrors, clearApiError, resetApiErrors, setApiErrors } = useApiFormErrors()
+	const { getApiFieldErrors, clearApiError, resetApiErrors, failSave } = useApiFormErrors()
 	const parentOptions = categories.filter(option => option.id !== category?.id)
 	const iconOptions =
 		values.icon && !ICON_NAMES.includes(values.icon as (typeof ICON_NAMES)[number])
@@ -152,9 +152,7 @@ export default function CategoryDialog({
 				setIsOpen(false)
 				return true
 			} catch (cause) {
-				if (cause instanceof ValidationError) setApiErrors(cause.errors)
-				else toast.error("Unable to save this category.")
-				return false
+				return failSave(cause, "Unable to save this category.")
 			}
 		})
 	}

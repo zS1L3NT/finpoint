@@ -1096,7 +1096,7 @@ test("Budget detail: its Records enter as a cascade, and the row left after a de
 
 test("Budget creator: opens and closes with motion, and without movement under reduced motion", {
 	tag: "@motion",
-	annotation: { type: "modal", description: "src/components/dialogs/budget-creator.tsx" },
+	annotation: { type: "modal", description: "src/components/dialogs/budget.tsx" },
 }, async ({ page }) => {
 	await page.goto("/budgets")
 	const trigger = page.getByRole("button", { name: "New Budget", exact: true })
@@ -1109,7 +1109,7 @@ test("Budget creator: opens and closes with motion, and without movement under r
 
 test("Budget editor: opens and closes with motion, and without movement under reduced motion", {
 	tag: "@motion",
-	annotation: { type: "modal", description: "src/components/dialogs/budget-editor.tsx" },
+	annotation: { type: "modal", description: "src/components/dialogs/budget.tsx" },
 }, async ({ page }) => {
 	await page.goto(MANUAL)
 	const trigger = page.getByRole("button", { name: "Edit Budget", exact: true })

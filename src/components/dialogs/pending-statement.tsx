@@ -29,7 +29,7 @@ import {
 	deletePendingStatement,
 	updatePendingStatement,
 } from "@/logic/statements"
-import { deleteFailureMessage, ValidationError } from "@/logic/validate"
+import { deleteFailureMessage } from "@/logic/validate"
 import type { Account, Statement } from "@/types"
 
 /** Creates a Pending Statement; an existing one is edited from its Statement preview. */
@@ -112,7 +112,7 @@ export function PendingStatementForm({
 	)
 	// The first Delete click arms; the second deletes, as in the Record editor.
 	const [armed, setArmed] = useState(false)
-	const { getApiFieldErrors, clearApiError, setApiErrors } = useApiFormErrors()
+	const { getApiFieldErrors, clearApiError, failSave } = useApiFormErrors()
 	const formElement = useRef<HTMLFormElement>(null)
 	useEffect(() => {
 		// Fine pointers only: on touch screens a focused field would raise the keyboard unasked.
@@ -145,9 +145,7 @@ export function PendingStatementForm({
 				onDone()
 				return true
 			} catch (cause) {
-				if (cause instanceof ValidationError) setApiErrors(cause.errors)
-				else toast.error("Unable to save this Statement.")
-				return false
+				return failSave(cause, "Unable to save this Statement.")
 			}
 		})
 	}

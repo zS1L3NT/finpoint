@@ -6,8 +6,7 @@ import { DateTime } from "luxon"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
-import BudgetCreatorDialog from "@/components/dialogs/budget-creator"
-import BudgetEditorDialog from "@/components/dialogs/budget-editor"
+import BudgetDialog from "@/components/dialogs/budget"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
@@ -46,7 +45,7 @@ export default function BudgetsPage() {
 					onQueryChange={handleQueryChange}
 					searchPlaceholder="Search all budgets..."
 					actions={
-						<BudgetCreatorDialog
+						<BudgetDialog
 							isOpen={isCreatingBudget}
 							setIsOpen={setIsCreatingBudget}
 							trigger={
@@ -96,7 +95,7 @@ export default function BudgetsPage() {
 			</PageContent>
 
 			{editingBudget ? (
-				<BudgetEditorDialog
+				<BudgetDialog
 					budget={editingBudget}
 					isOpen
 					setIsOpen={open => {

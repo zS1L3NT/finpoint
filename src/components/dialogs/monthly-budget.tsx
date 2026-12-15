@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from "framer-motion"
 import { Check, Palette } from "lucide-react"
 import { DateTime } from "luxon"
 import { useState } from "react"
-import { toast } from "sonner"
 import AmountField from "@/components/form/amount-field"
 import TextField from "@/components/form/text-field"
 import { Button } from "@/components/ui/button"
@@ -24,7 +23,6 @@ import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { COLLAPSE_MOTION } from "@/lib/motion"
 import { formatCurrency } from "@/lib/utils"
 import { getMonthlyBudgetAmountSource, upsertMonthlyBudget } from "@/logic/monthly-budgets"
-import { ValidationError } from "@/logic/validate"
 import type { MonthlyBudget } from "@/types"
 
 export default function MonthlyBudgetDialog({
@@ -46,7 +44,7 @@ export default function MonthlyBudgetDialog({
 	const [noAmount, setNoAmount] = useState(monthlyBudget?.amount === null)
 	const [amountScope, setAmountScope] = useState<string | null>(null)
 	const [archived, setArchived] = useState(monthlyBudget?.archived ?? false)
-	const { apiErrors, getApiFieldErrors, resetApiErrors, setApiErrors } = useApiFormErrors()
+	const { apiErrors, getApiFieldErrors, resetApiErrors, failSave } = useApiFormErrors()
 	const { locked, run } = useSubmitLock(open)
 
 	const source = useLiveQuery(
@@ -104,12 +102,7 @@ export default function MonthlyBudgetDialog({
 				setOpen(false)
 				return true
 			} catch (cause) {
-				if (cause instanceof ValidationError) {
-					setApiErrors(cause.errors)
-				} else {
-					toast.error("Unable to save this monthly budget.")
-				}
-				return false
+				return failSave(cause, "Unable to save this monthly budget.")
 			}
 		})
 

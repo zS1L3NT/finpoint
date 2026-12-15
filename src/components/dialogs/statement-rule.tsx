@@ -44,7 +44,7 @@ import {
 	type RuleInput,
 	saveStatementRule,
 } from "@/logic/statement-rules"
-import { deleteFailureMessage, ValidationError } from "@/logic/validate"
+import { deleteFailureMessage } from "@/logic/validate"
 import type {
 	CategoryWithChildren,
 	RuleActions,
@@ -84,7 +84,7 @@ export default function StatementRuleDialog({
 	const [mode, setMode] = useState<"all" | "any">("all")
 	const [conditions, setConditions] = useState<(RuleCondition & { key: string })[]>([])
 	const [actions, setActions] = useState<RuleActions>({})
-	const { apiErrors, getApiFieldErrors, clearApiError, resetApiErrors, setApiErrors } =
+	const { apiErrors, getApiFieldErrors, clearApiError, resetApiErrors, failSave } =
 		useApiFormErrors()
 
 	const { locked, run } = useSubmitLock(isOpen)
@@ -144,9 +144,7 @@ export default function StatementRuleDialog({
 				setIsOpen(false)
 				return true
 			} catch (cause) {
-				if (cause instanceof ValidationError) setApiErrors(cause.errors)
-				else toast.error("Unable to save this rule.")
-				return false
+				return failSave(cause, "Unable to save this rule.")
 			}
 		})
 	}

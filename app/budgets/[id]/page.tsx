@@ -6,7 +6,7 @@ import { use, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import BudgetProgressChart from "@/components/charts/budget-progress-chart"
 import CategorySpendingMix from "@/components/charts/category-spending-mix"
-import BudgetEditorDialog from "@/components/dialogs/budget-editor"
+import BudgetDialog from "@/components/dialogs/budget"
 import RecordEditorDialog from "@/components/dialogs/record-editor"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
@@ -304,7 +304,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 					description="Budget details"
 					icon="lucide:piggy-bank"
 					actions={
-						<BudgetEditorDialog
+						<BudgetDialog
 							budget={budget}
 							isOpen={isEditingBudget}
 							setIsOpen={setIsEditingBudget}
