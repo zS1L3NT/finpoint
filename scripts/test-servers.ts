@@ -1,5 +1,5 @@
 import { connect } from "node:net"
-import { CHECKOUT, portAdvice, SERVERS } from "../tests/support/servers"
+import { CHECKOUT, PRODUCTION, portAdvice, SERVERS, staleBuildInput } from "../tests/support/servers"
 
 // Starts this checkout's test servers: the named one for Playwright's webServer, or all of
 // them with no arguments to keep them warm between browser test runs (stop with Ctrl-C).
@@ -7,6 +7,13 @@ import { CHECKOUT, portAdvice, SERVERS } from "../tests/support/servers"
 const names = process.argv.slice(2)
 const servers = SERVERS.filter(s => !names.length || names.includes(s.name))
 if (!servers.length) throw new Error(`No test server named ${names.join(", ")}`)
+// `next start` serves whatever .next holds, so a bundle built before the last change to the
+// app would test old code: refuse it rather than report on code that is no longer there.
+const stale = PRODUCTION ? staleBuildInput() : undefined
+if (stale) {
+	console.error(`The production bundle in .next is out of date: ${stale} since it was built. Run \`bun run build\` first.`)
+	process.exit(1)
+}
 const children = servers.map(({ name, url, args }) => {
 	console.log(`${name}: ${url}`)
 	return Bun.spawn([process.execPath, ...args], { cwd: CHECKOUT, stdio: ["inherit", "inherit", "inherit"] })

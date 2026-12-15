@@ -345,10 +345,13 @@ log, and a local run with `--reporter=json` gives them too.
 Writers change no app code in Phase 2, so build the app once and test against the production bundle:
 
 ```sh
-bun run build                                                        # once, and again after a rebase
+bun run build                                                        # once, and again after any app change
 PLAYWRIGHT_SERVER=production bun run test:e2e -- tests/features/<file> --project=desktop --project=mobile
 PLAYWRIGHT_SERVER=production PLAYWRIGHT_ANIMATIONS=1 bun run test:e2e -- tests/features/<file> --workers=1
 ```
+
+The production server serves whatever `.next` holds, so it refuses to start when an app file is newer
+than the bundle and asks for `bun run build`: a stale bundle once failed a test on a fault already fixed.
 
 Production runs start their own server on this checkout's production port and stop it afterwards. A
 local dev run (drop `PLAYWRIGHT_SERVER`) uses the checkout's dev port: `tests/support/servers.ts` derives

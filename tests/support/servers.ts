@@ -1,4 +1,5 @@
-import { realpathSync } from "node:fs"
+import { existsSync, readdirSync, realpathSync, statSync } from "node:fs"
+import { basename, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 // Every checkout on a machine tests against its own server. The ports derive
@@ -71,3 +72,62 @@ export const portAdvice = (port: number) =>
 	`Port ${port} is taken by something other than this checkout's test server (${CHECKOUT}). ` +
 	`Stop it (\`lsof -i :${port}\`, or \`netstat -ano | findstr :${port}\` on Windows, names the process), or set FINPOINT_TEST_PORT to a free ` +
 	`base port; the run uses that port and the next three.`
+
+// What the production bundle is built from: a test against a bundle older than any of these
+// tests code that is no longer there, and its result, green or red, says nothing about today's.
+const BUILD_INPUTS = [
+	"app",
+	"src",
+	"public",
+	"patches",
+	"next.config.ts",
+	"postcss.config.mjs",
+	"tsconfig.json",
+	"package.json",
+	"bun.lock",
+	".env",
+	".env.local",
+	".env.production",
+	".env.production.local",
+]
+// Files the operating system writes into folders it shows (Finder, Explorer): never inputs.
+const METADATA = new Set([".DS_Store", "Thumbs.db", "desktop.ini"])
+
+/**
+ * Why the production bundle in `checkout` is older than its inputs (a file changed or added, or
+ * a file removed from a folder), or undefined when it is current. A removal shows only as its
+ * folder's newer time; a folder made newer only by the system's metadata file is not a change.
+ * A checkout with no bundle has nothing stale: `next start` refuses it on its own.
+ */
+export function staleBuildInput(checkout = CHECKOUT): string | undefined {
+	const stamp = join(checkout, ".next", "BUILD_ID")
+	if (!existsSync(stamp)) return undefined
+	const built = statSync(stamp).mtimeMs
+	const relative = (path: string) => path.slice(checkout.length + 1)
+	for (const input of BUILD_INPUTS) {
+		const path = join(checkout, input)
+		if (!existsSync(path)) continue
+		if (!statSync(path).isDirectory()) {
+			if (statSync(path).mtimeMs > built) return `${relative(path)} changed`
+			continue
+		}
+		const folders = [path]
+		for (const entry of readdirSync(path, { recursive: true, encoding: "utf8" })) {
+			const file = join(path, entry)
+			const stat = statSync(file)
+			if (stat.isDirectory()) folders.push(file)
+			else if (!METADATA.has(basename(file)) && stat.mtimeMs > built)
+				return `${relative(file)} changed`
+		}
+		for (const folder of folders) {
+			const changed = statSync(folder).mtimeMs
+			if (changed <= built) continue
+			const explained = [...METADATA].some(name => {
+				const file = join(folder, name)
+				return existsSync(file) && statSync(file).mtimeMs >= changed - 1000
+			})
+			if (!explained) return `a file in ${relative(folder) || input} was removed or renamed`
+		}
+	}
+	return undefined
+}
