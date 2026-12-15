@@ -1,8 +1,8 @@
 diff --git a/src/logic/importer.ts b/src/logic/importer.ts
-index 4f7f8aa2..b770a9da 100644
+index e6260617..b33a8062 100644
 --- a/src/logic/importer.ts
 +++ b/src/logic/importer.ts
-@@ -476,7 +476,7 @@ export async function importRevolut(
+@@ -442,7 +442,7 @@ const parsers = {
  					datetime: (statement["Started Date"] ?? "").slice(0, 16).replace("T", " "),
  					description: descriptionKey(statement.Description),
  					amount: round2(parseAmount(statement.Amount) - parseAmount(statement.Fee)),

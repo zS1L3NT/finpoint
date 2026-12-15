@@ -23,16 +23,14 @@ import {
 import { Field, FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
-import { BANKS } from "@/lib/banks"
+import { BANKS, type BankId, bankMeta } from "@/lib/banks"
 import { SPRING, TRANSITION } from "@/lib/motion"
 import { themeColor } from "@/lib/palette"
 import { cn, pluralize } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
-import { importDbs, importOcbc, importRevolut, importUob } from "@/logic/importer"
+import { importStatements } from "@/logic/importer"
 import { ValidationError } from "@/logic/validate"
 import { pathAllocator } from "@/routes"
-
-const BANKS_REQUIRING_ADDITIONAL_INFO = ["revolut"]
 
 const ACCEPT = [
 	".csv",
@@ -107,14 +105,12 @@ export default function ImporterPage() {
 				const isNewAccount = value.account_select === "new"
 				const accountId = isNewAccount ? value.account_id : value.account_select
 				const accountName = isNewAccount ? value.account_name : undefined
-				const data =
-					value.bank === "dbs"
-						? await importDbs(files)
-						: value.bank === "uob"
-							? await importUob(files)
-							: value.bank === "ocbc"
-								? await importOcbc(files)
-								: await importRevolut(files[0] ?? null, accountId, accountName)
+				const data = await importStatements({
+					bank: value.bank as BankId,
+					files,
+					accountId,
+					accountName,
+				})
 				toast.success("Import complete.", {
 					description: (
 						<>
@@ -142,6 +138,7 @@ export default function ImporterPage() {
 	})
 
 	const bank = useStore(form.store, state => state.values.bank)
+	const { single } = bankMeta(bank)
 	const accountSelect = useStore(form.store, state => state.values.account_select)
 	const submitting = useStore(form.store, state => state.isSubmitting)
 
@@ -226,11 +223,7 @@ export default function ImporterPage() {
 															form.setFieldValue("account_select", "")
 															form.setFieldValue("account_id", "")
 															form.setFieldValue("account_name", "")
-															if (
-																BANKS_REQUIRING_ADDITIONAL_INFO.includes(
-																	item.value,
-																)
-															) {
+															if (item.single) {
 																const first = files.slice(0, 1)
 																form.setFieldValue("files", first)
 																setFiles(first)
@@ -273,7 +266,7 @@ export default function ImporterPage() {
 								}}
 							</form.Field>
 
-							{BANKS_REQUIRING_ADDITIONAL_INFO.includes(bank) && (
+							{single && (
 								<Step number={2} title="Account" animate>
 									<form.Field name="account_select">
 										{field => (
@@ -351,7 +344,6 @@ export default function ImporterPage() {
 							<form.Field name="files">
 								{field => {
 									const errors = mergeErrors(field.state.meta.errors, field.name)
-									const single = BANKS_REQUIRING_ADDITIONAL_INFO.includes(bank)
 									const pick = (picked: File[]) => {
 										const next = single ? picked.slice(0, 1) : picked
 										field.handleChange(next)
@@ -362,11 +354,7 @@ export default function ImporterPage() {
 									return (
 										<Step
 											animate
-											number={
-												BANKS_REQUIRING_ADDITIONAL_INFO.includes(bank)
-													? 3
-													: 2
-											}
+											number={single ? 3 : 2}
 											title="Statement files"
 										>
 											<Field data-invalid={!!errors.length}>

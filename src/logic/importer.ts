@@ -5,12 +5,17 @@ import { DateTime } from "luxon"
 import Papa from "papaparse"
 import * as XLSX from "xlsx"
 import { db } from "@/data/db"
+import { type BankId, bankMeta } from "@/lib/banks"
 import { round2 } from "@/lib/utils"
 import { ensureAccount } from "@/logic/accounts"
 import { newId } from "@/logic/shared"
 import { ValidationError, Validator } from "@/logic/validate"
 
 export type ImportResult = { imported: number; reindexed: number; skipped: number }
+
+export type ImportInput =
+	| { bank: "dbs" | "uob" | "ocbc"; files: File[] }
+	| { bank: "revolut"; files: File[]; accountId: string; accountName?: string }
 
 type Row = (string | null)[]
 type Parsed = {
@@ -269,42 +274,19 @@ async function upsertIndexed(
 	return { imported, reindexed, skipped }
 }
 
-async function importFiles(
-	files: File[],
-	parse: (data: Row[]) => Promise<{ rows: Parsed[]; skipped?: number }>,
-	withIndex = true,
-	normalizeDescription = descriptionKey,
-): Promise<ImportResult> {
-	if (!files.length) throw new ValidationError({ files: ["Select at least one file."] })
-
-	// Read files before opening IndexedDB's transaction; file I/O can outlive it.
-	const exports = await Promise.all(files.map(readFile))
-	return db.transaction("rw", db.accounts, db.statements, async () => {
-		const totals = { imported: 0, reindexed: 0, skipped: 0 }
-		for (const data of exports) {
-			const { rows, skipped = 0 } = await parse(data)
-			const validator = new Validator()
-			for (const row of rows) {
-				validator.text(row.account_id, "files", "A statement account is missing.")
-				validator.amount(row.amount, "files", "A statement amount is invalid.")
-				if (!DateTime.fromFormat(row.datetime, "yyyy-MM-dd HH:mm").isValid) {
-					validator.reject("files", "A statement date is invalid.")
-				}
-			}
-			validator.throwIfInvalid()
-			const result = await upsertIndexed(rows, withIndex, normalizeDescription)
-			totals.imported += result.imported
-			totals.reindexed += result.reindexed
-			totals.skipped += result.skipped + skipped
-		}
-		return totals
-	})
+type Parser = {
+	/** Whether the bank's rows carry a position within their day, which also numbers repeats. */
+	indexed: boolean
+	normalize: (description: string | null | undefined) => string
+	// A method, so a bank can narrow `input` to its own shape.
+	parse(data: Row[], input: ImportInput): Promise<{ rows: Parsed[]; skipped?: number }>
 }
 
-export async function importDbs(files: File[]): Promise<ImportResult> {
-	return importFiles(
-		files,
-		async data => {
+const parsers = {
+	dbs: {
+		indexed: true,
+		normalize: dbsDescriptionKey,
+		async parse(data) {
 			const details = data.shift()
 			if (!details || details[0] !== "Account Details For:") {
 				throw new ValidationError({
@@ -359,15 +341,11 @@ export async function importDbs(files: File[]): Promise<ImportResult> {
 			}
 			return { rows }
 		},
-		true,
-		dbsDescriptionKey,
-	)
-}
-
-export async function importUob(files: File[]): Promise<ImportResult> {
-	return importFiles(
-		files,
-		async data => {
+	},
+	uob: {
+		indexed: true,
+		normalize: descriptionKey,
+		async parse(data) {
 			const numberRow = data.find(row => row[0] === "Account Number:")
 			const accountId = (numberRow?.[1] ?? "").trim()
 			if (!accountId) {
@@ -400,15 +378,11 @@ export async function importUob(files: File[]): Promise<ImportResult> {
 			}
 			return { rows }
 		},
-		true,
-		descriptionKey,
-	)
-}
-
-export async function importOcbc(files: File[]): Promise<ImportResult> {
-	return importFiles(
-		files,
-		async data => {
+	},
+	ocbc: {
+		indexed: true,
+		normalize: descriptionKey,
+		async parse(data) {
 			const details = data.shift()
 			const account = /^OCBC\s+(.+?)\s+(\d[\d-]*)$/.exec(details?.[1]?.trim() ?? "")
 			if (details?.[0] !== "Account details for:" || !account) {
@@ -443,21 +417,12 @@ export async function importOcbc(files: File[]): Promise<ImportResult> {
 			await ensureAccount(accountId, accountName, "OCBC")
 			return { rows }
 		},
-		true,
-		descriptionKey,
-	)
-}
-
-export async function importRevolut(
-	file: File | null,
-	accountId: string,
-	accountName?: string,
-): Promise<ImportResult> {
-	if (!file) throw new ValidationError({ files: ["Select a file."] })
-	return importFiles(
-		[file],
-		async data => {
-			const id = await selectedAccount(accountId, accountName, "Revolut")
+	},
+	revolut: {
+		indexed: false,
+		normalize: descriptionKey,
+		async parse(data, input: Extract<ImportInput, { bank: "revolut" }>) {
+			const id = await selectedAccount(input.accountId, input.accountName, "Revolut")
 			const rows: Parsed[] = []
 			let skipped = 0
 			for (const statement of statementRows(data, [
@@ -486,6 +451,40 @@ export async function importRevolut(
 			}
 			return { rows, skipped }
 		},
-		false,
+	},
+} satisfies Record<BankId, Parser>
+
+export async function importStatements(input: ImportInput): Promise<ImportResult> {
+	const parser: Parser = parsers[input.bank]
+	const { single } = bankMeta(input.bank)
+	if (!input.files.length) {
+		throw new ValidationError({
+			files: [single ? "Select a file." : "Select at least one file."],
+		})
+	}
+
+	// Read files before opening IndexedDB's transaction; file I/O can outlive it.
+	const exports = await Promise.all(
+		(single ? input.files.slice(0, 1) : input.files).map(readFile),
 	)
+	return db.transaction("rw", db.accounts, db.statements, async () => {
+		const totals = { imported: 0, reindexed: 0, skipped: 0 }
+		for (const data of exports) {
+			const { rows, skipped = 0 } = await parser.parse(data, input)
+			const validator = new Validator()
+			for (const row of rows) {
+				validator.text(row.account_id, "files", "A statement account is missing.")
+				validator.amount(row.amount, "files", "A statement amount is invalid.")
+				if (!DateTime.fromFormat(row.datetime, "yyyy-MM-dd HH:mm").isValid) {
+					validator.reject("files", "A statement date is invalid.")
+				}
+			}
+			validator.throwIfInvalid()
+			const result = await upsertIndexed(rows, parser.indexed, parser.normalize)
+			totals.imported += result.imported
+			totals.reindexed += result.reindexed
+			totals.skipped += result.skipped + skipped
+		}
+		return totals
+	})
 }
