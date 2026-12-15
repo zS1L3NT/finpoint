@@ -44,7 +44,8 @@ const isLocator = (target: Target): target is Locator => "evaluateAll" in target
 /**
  * Records, frame by frame, the painted motion of every element each target resolves to while
  * `reveal` runs, until `until` ends: "still" waits at least 400ms and then until nothing
- * recorded has changed for 250ms; a number waits that many milliseconds.
+ * recorded has changed for 250ms and at least three painted frames; a number waits that many
+ * milliseconds.
  *
  * A Locator cannot be resolved inside the page, so the page records every element added to the
  * document from the first frame it paints, and this side resolves each Locator again every few
@@ -224,6 +225,9 @@ function install(count: number): Recorder {
 	let armed = false
 	let previous = ""
 	let changed = performance.now()
+	// Frames painted since the last change: a starved runner can go 250ms without painting in the
+	// middle of a fade, so rest needs painted frames that show no change, not just quiet time.
+	let unchanged = 0
 	const tick = (time: number) => {
 		if (stopped) return
 		if (!armed) return void requestAnimationFrame(tick)
@@ -258,7 +262,10 @@ function install(count: number): Recorder {
 					Number.isFinite(animation.effect?.getComputedTiming().endTime),
 			)
 		const now = JSON.stringify(signature)
-		if (now !== previous || running || pending.size) changed = time
+		if (now !== previous || running || pending.size) {
+			changed = time
+			unchanged = 0
+		} else unchanged++
 		previous = now
 		requestAnimationFrame(tick)
 	}
@@ -289,8 +296,9 @@ function install(count: number): Recorder {
 		arm() {
 			armed = true
 			changed = performance.now()
+			unchanged = 0
 		},
-		stillFor: () => performance.now() - changed,
+		stillFor: () => (unchanged >= 3 ? performance.now() - changed : 0),
 		stop() {
 			stopped = true
 			observer.disconnect()
