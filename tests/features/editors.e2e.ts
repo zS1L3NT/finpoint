@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test"
 import { fixture, IDS, type Row } from "../fixtures"
 import { expect, seed, test } from "../support/browser"
+import { record } from "../support/painted"
 import {
 	brightnessAt,
 	chooseCategory,
@@ -683,3 +684,39 @@ function fixturePending(): Row {
 		is_pending: 1,
 	}
 }
+
+// ---------------------------------------------------------------------------------------------
+// Motion
+
+test("Monthly Budget editor: choosing Override one month reveals the Monthly amount through in-between frames and slides the fields below down", {
+	tag: "@motion",
+}, async ({ page }) => {
+	await page.goto("/?month=October&year=2026")
+	await page.getByRole("button", { name: "Edit Daily", exact: true }).click()
+	const dialog = page.getByRole("dialog", { name: "Edit Daily", exact: true })
+	// The amount section mounts once the amount's source has loaded.
+	await expect(dialog.getByText("Amount for October 2026", { exact: true })).toBeVisible()
+	const rule = dialog.getByRole("group", { name: "Amount rule", exact: true })
+	await rule.getByRole("radio", { name: "Default", exact: true }).check()
+	const amount = dialog.getByLabel("Monthly amount", { exact: true })
+	await expect(amount).toHaveCount(0)
+	// The Archive checkbox sits below the amount, so the reveal pushes it down.
+	const archive = dialog.getByRole("checkbox", { name: "Archive monthly budget", exact: true })
+	const { targets } = await record(page, [amount, archive], () =>
+		rule.getByRole("radio", { name: "Override one month", exact: true }).check(),
+	)
+	await expect(amount).toBeVisible()
+	const revealed = targets[0]?.[0]?.frames ?? []
+	const below = targets[1]?.[0]?.frames ?? []
+	// The amount rests dimmed while No monthly amount is ticked, so read it against its rest.
+	const rest = revealed.at(-1)?.opacity ?? 0
+	expect(rest, "the Monthly amount shows").toBeGreaterThan(0.3)
+	expect(revealed[0]?.opacity ?? 1, "the Monthly amount starts hidden").toBeLessThan(rest * 0.5)
+	expect(
+		revealed.filter(frame => frame.opacity > rest * 0.02 && frame.opacity < rest * 0.98).length,
+		"the Monthly amount fades in through in-between frames",
+	).toBeGreaterThan(1)
+	const tops = below.map(frame => Math.round(frame.y))
+	expect(tops.at(-1) ?? 0, "the fields below move down").toBeGreaterThan(tops[0] ?? 0)
+	expect(new Set(tops).size, `the fields below slide: ${tops.join(", ")}`).toBeGreaterThan(2)
+})

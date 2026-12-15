@@ -1,0 +1,13 @@
+diff --git a/src/components/charts/cashflow-chart.tsx b/src/components/charts/cashflow-chart.tsx
+index d7c6ae6e..87e99e0a 100644
+--- a/src/components/charts/cashflow-chart.tsx
++++ b/src/components/charts/cashflow-chart.tsx
+@@ -105,7 +105,7 @@ export default function CashflowChart({
+ 							key: `${budget.id}-projection`,
+ 							label: budget.name,
+ 							color: themeColor(budget.color),
+-							dash: "7 5",
++							dash: "6 4",
+ 							fill: 0.12,
+ 							values: budget.points.map(p => p.projected_spending),
+ 							readoutFallback: true,

@@ -1,0 +1,12 @@
+diff --git a/src/components/dialogs/monthly-budget.tsx b/src/components/dialogs/monthly-budget.tsx
+index 0633f127..bd9047df 100644
+--- a/src/components/dialogs/monthly-budget.tsx
++++ b/src/components/dialogs/monthly-budget.tsx
+@@ -258,6 +258,7 @@ export default function MonthlyBudgetDialog({
+ 										<motion.div
+ 											className="overflow-hidden"
+ 											{...COLLAPSE_MOTION}
++											transition={{ duration: 0.3, ease: "easeInOut" }}
+ 										>
+ 											<FieldGroup className="gap-2">
+ 												<div className="flex items-center justify-between gap-2">

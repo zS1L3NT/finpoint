@@ -121,7 +121,7 @@ jobs:
           - group: features-workflows
             files: tests/features/workflows.e2e.ts tests/features/statement-rules.e2e.ts tests/features/importer.e2e.ts tests/features/data.e2e.ts tests/features/settings.e2e.ts tests/features/accounts.e2e.ts tests/features/categories.e2e.ts tests/features/statements.e2e.ts
           - group: features-dashboard
-            files: tests/features/dashboard.e2e.ts tests/features/budgets.e2e.ts
+            files: tests/features/dashboard.e2e.ts tests/features/budgets.e2e.ts tests/features/charts.e2e.ts
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup

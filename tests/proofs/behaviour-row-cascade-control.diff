@@ -1,0 +1,13 @@
+diff --git a/src/lib/motion.ts b/src/lib/motion.ts
+index 6665ea30..4e4ec87b 100644
+--- a/src/lib/motion.ts
++++ b/src/lib/motion.ts
+@@ -70,7 +70,7 @@ export const rowEnter = (index: number, entrance: RowEntrance) => {
+ 		transition: {
+ 			duration: refilter ? ROW_REFILTER_DURATION : ROW_CASCADE_DURATION,
+ 			ease: EASE_OUT,
+-			delay: cascadeDelay(index) * (refilter ? 2 / 3 : 1),
++			delay: cascadeDelay(index) * (refilter ? 2 / 3 : 1.25),
+ 			layout: SPRING.snappy,
+ 		},
+ 	}

@@ -18,8 +18,9 @@ import { expect, NOW, seed, test } from "../support/browser"
 import { card, distance, paintedAt, readout, sheet, sweep } from "../support/dashboard"
 import { setDateOnly } from "../support/date-only"
 import { expectModalMotion } from "../support/modal-motion"
+import { paintedRows, restsThroughout } from "../support/painted"
 import { colourDistance, paintedRegion, populatedWith, storedRows } from "../support/record-editing"
-import { box, openRecord, paintedRows, restsThroughout, settle } from "../support/shell"
+import { box, openRecord, settle } from "../support/shell"
 
 const MANUAL = `/budgets/${IDS.budgets.manual}`
 const AUTOMATIC = `/budgets/${IDS.budgets.automatic}`
@@ -1045,15 +1046,14 @@ test("Budget detail: its Records enter as a cascade, and the row left after a de
 	await page.goto("/budgets")
 	await expect(page.getByRole("link", { name: "October Buffer", exact: true })).toBeVisible()
 	await settle(page)
-	const entering = await paintedRows(page, "days", () =>
+	const recordLinks = page.getByRole("main").getByRole("link", { name: /^Open / })
+	const entering = await paintedRows(page, recordLinks, () =>
 		page.getByRole("link", { name: "October Buffer", exact: true }).click(),
 	)
-	// Each day header enters with its Record; the Records themselves cascade top to bottom.
-	const records = entering.filter(sample => sample.text.startsWith("item "))
-	expect(records.map(sample => sample.text)).toEqual([
-		`item ${IDS.records.unicode}`,
-		`item ${IDS.records.groceries}`,
-	])
+	// The Records cascade top to bottom.
+	const records = entering.filter(sample => sample.text.startsWith("Open "))
+	expect(records.map(sample => sample.text.startsWith("Open Kōpi"))).toEqual([true, false])
+	expect(records[1]?.text).toBe("Open FairPrice Run")
 	// Each enters from nothing and settles fully painted.
 	for (const sample of records) {
 		expect(sample.frames[0]?.opacity, `${sample.text}: starts hidden`).toBeLessThan(0.95)
@@ -1081,11 +1081,11 @@ test("Budget detail: its Records enter as a cascade, and the row left after a de
 		.getByRole("checkbox", { name: "Select FairPrice Run", exact: true })
 		.filter({ visible: true })
 		.click()
-	const after = await paintedRows(page, "items", async () => {
+	const after = await paintedRows(page, recordLinks, async () => {
 		await page.getByRole("button", { name: "Detach from budget", exact: true }).click()
 		await expect(openRecord(main, "FairPrice Run")).toHaveCount(0)
 	})
-	const kept = after.filter(sample => sample.text.includes(IDS.records.unicode))
+	const kept = after.filter(sample => sample.text.startsWith("Open Kōpi"))
 	expect(kept.length).toBe(1)
 	for (const sample of kept) {
 		expect(
@@ -1103,7 +1103,7 @@ test("Budget creator: opens and closes with motion, and without movement under r
 	await page.goto("/budgets")
 	const trigger = page.getByRole("button", { name: "New Budget", exact: true })
 	await expect(trigger).toBeVisible()
-	await expectModalMotion(page, '[role="dialog"]', {
+	await expectModalMotion(page, page.getByRole("dialog"), {
 		open: () => trigger.click(),
 		close: () => page.keyboard.press("Escape"),
 	})
@@ -1116,7 +1116,7 @@ test("Budget editor: opens and closes with motion, and without movement under re
 	await page.goto(MANUAL)
 	const trigger = page.getByRole("button", { name: "Edit Budget", exact: true })
 	await expect(trigger).toBeVisible()
-	await expectModalMotion(page, '[role="dialog"]', {
+	await expectModalMotion(page, page.getByRole("dialog"), {
 		open: () => trigger.click(),
 		close: () => page.keyboard.press("Escape"),
 	})
@@ -1132,11 +1132,11 @@ test("Budget Records sheet: opens and closes with motion, by Escape and by its c
 		{ name: /^Groceries/ },
 	)
 	await expect(category).toBeVisible()
-	await expectModalMotion(page, '[role="dialog"]', {
+	await expectModalMotion(page, page.getByRole("dialog"), {
 		open: () => category.click(),
 		close: () => page.keyboard.press("Escape"),
 	})
-	await expectModalMotion(page, '[role="dialog"]', {
+	await expectModalMotion(page, page.getByRole("dialog"), {
 		open: () => category.click(),
 		close: () => page.getByRole("button", { name: "Close", exact: true }).click(),
 	})
@@ -1149,7 +1149,7 @@ test("Attach Records sheet: opens and closes with motion, and without movement u
 	await page.goto(MANUAL)
 	const trigger = page.getByRole("button", { name: "Attach Records", exact: true })
 	await expect(trigger).toBeVisible()
-	await expectModalMotion(page, '[role="dialog"]', {
+	await expectModalMotion(page, page.getByRole("dialog"), {
 		open: () => trigger.click(),
 		close: () => page.keyboard.press("Escape"),
 	})

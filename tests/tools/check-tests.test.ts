@@ -912,3 +912,88 @@ describe("helper namespaces", () => {
 		)
 	})
 })
+
+describe("painted sampler", () => {
+	const painted = {
+		"tests/support/painted.ts": `import type { Locator, Page } from "@playwright/test"\nexport async function paintedRows(page: Page, items: Locator, reveal: () => Promise<unknown>) { return [] }\n`,
+	}
+	test("check-tests motion: calling the painted sampler without @motion fails", () => {
+		fails(
+			check(
+				{
+					...painted,
+					...browser(
+						`import { paintedRows } from "../support/painted"\ntest("list rows: enter", async ({ page }) => { await paintedRows(page, page.getByRole("row"), async () => {}) })`,
+					),
+				},
+				"motion",
+			),
+			/samples animation frames; tag it/,
+		)
+	})
+	test("check-tests motion: a tests/core file that reaches the painted sampler fails", () => {
+		fails(
+			check(
+				{
+					...painted,
+					"tests/core/probe.e2e.ts": `import { test } from "@playwright/test"\nimport { paintedRows } from "../support/painted"\ntest("probe", async () => { void paintedRows })\n`,
+				},
+				"motion",
+			),
+			/tests\/core reaches the motion samplers/,
+		)
+	})
+	test("check-tests selectors: the old suite's selector-string samplers are refused to the new suite", () => {
+		fails(
+			check(
+				browser(
+					`import { sampleVisibleRowAnimations } from "../support/motion"\ntest("list rows: enter", { tag: "@motion" }, async ({ page }) => { await sampleVisibleRowAnimations(page, '[role="row"]', async () => {}) })`,
+				),
+				"selectors",
+			),
+			/old suite's sampler, which takes a CSS selector string; use paintedRows/,
+		)
+	})
+})
+
+describe("proofs", () => {
+	const patch = (path: string) =>
+		`diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n-a\n+b\n`
+	test("check-tests proofs: decision, behaviour, variant, control and id-less behaviour proofs pass", () => {
+		passes(
+			check(
+				{
+					"tests/proofs/D-001.diff": patch("src/a.ts"),
+					"tests/proofs/D-001-control.diff": patch("src/a.ts"),
+					"tests/proofs/D-002-paused-rule.diff": patch("src/a.ts"),
+					"tests/proofs/D-001-precision-control.diff": patch("src/a.ts"),
+					"tests/proofs/BB-204.diff": `--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n-a\n+b\n`,
+					"tests/proofs/BD-044-control.diff": patch("src/a.ts"),
+					"tests/proofs/behaviour-cascade-tail-collapse.diff": patch("src/a.ts"),
+				},
+				"proofs",
+			),
+		)
+	})
+	for (const [name, why] of [
+		["D-1.diff", /name a proof/],
+		["d-001.diff", /name a proof/],
+		["D-001_width.diff", /name a proof/],
+		["D-001-Width.diff", /name a proof/],
+		["behaviour.diff", /name a proof/],
+		["D-001.patch", /name a proof/],
+		["D-999.diff", /D-999 is not in docs\/decisions.md/],
+	] as const)
+		test(`check-tests proofs: ${name} fails`, () => {
+			fails(check({ [`tests/proofs/${name}`]: patch("src/a.ts") }, "proofs"), why)
+		})
+	test("check-tests proofs: a patch that changes a test fails", () => {
+		fails(
+			check({ "tests/proofs/D-001.diff": patch("tests/features/lists.e2e.ts") }, "proofs"),
+			/changes tests\/features\/lists.e2e.ts; a proof breaks app code/,
+		)
+	})
+	test("check-tests proofs: a file that is not a patch fails", () => {
+		fails(check({ "tests/proofs/D-001.diff": "breaks D-001\n" }, "proofs"), /not a patch/)
+	})
+})

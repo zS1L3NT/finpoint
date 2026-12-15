@@ -1,0 +1,20 @@
+--- a/src/components/charts/chart-frame.tsx
++++ b/src/components/charts/chart-frame.tsx
+@@ -80,7 +80,7 @@
+ 	const current = active !== null && active < count ? active : null
+ 	useEffect(() => onActive?.(current), [current, onActive])
+ 
+-	const intro = !reduceMotion && played !== introKey
++	const intro = !reduceMotion && (played !== introKey || (current !== null && current >= count / 2))
+ 	const pointed = (event: React.MouseEvent<SVGSVGElement>) =>
+ 		Math.min(
+ 			Math.max(
+@@ -185,7 +185,7 @@
+ 						<defs>
+ 							<clipPath id={`${id}-intro`} data-chart-intro>
+ 								<motion.rect
+-									key={introKey}
++									key={`${introKey}-${current !== null && current >= count / 2 ? current : "rest"}`}
+ 									height={size.height}
+ 									initial={{ width: 0 }}
+ 									animate={{ width: size.width }}

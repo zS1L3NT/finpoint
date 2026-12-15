@@ -3,7 +3,7 @@ import { IDS } from "../fixtures"
 import { expect, test } from "../support/browser"
 import { expectModalMotion } from "../support/modal-motion"
 import { expectVisibleRowCascade } from "../support/motion"
-import { asRowSamples, expectPaintedStill, paintedRows } from "../support/shell"
+import { asRowSamples, expectPaintedStill, paintedRows } from "../support/painted"
 import { statementLink } from "../support/workflows"
 
 test("Account editor: opens and closes with motion, and without movement under reduced motion", {
@@ -13,7 +13,7 @@ test("Account editor: opens and closes with motion, and without movement under r
 	await page.goto("/accounts")
 	const rename = page.getByRole("button", { name: "Rename Everyday Savings" })
 	await expect(rename).toBeVisible()
-	await expectModalMotion(page, '[role="dialog"]', {
+	await expectModalMotion(page, page.getByRole("dialog", { name: "Edit Account", exact: true }), {
 		open: () => rename.click(),
 		close: () => page.keyboard.press("Escape"),
 	})
@@ -98,7 +98,12 @@ test("Account page: Statement rows enter as a cascade, and stay still under redu
 		await page.emulateMedia({ reducedMotion })
 		await page.goto("/accounts")
 		await expect(accountCard(page, "Everyday Savings")).toBeVisible()
-		const samples = await paintedRows(page, "items", () =>
+		// Each Statement row: a table row that holds its link.
+		const rows = page
+			.getByRole("main")
+			.getByRole("row")
+			.filter({ has: page.getByRole("link") })
+		const samples = await paintedRows(page, rows, () =>
 			page.getByRole("heading", { name: "Everyday Savings", exact: true }).click(),
 		)
 		if (reducedMotion === "reduce") expectPaintedStill(samples, 2)

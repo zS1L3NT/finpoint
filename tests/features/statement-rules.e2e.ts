@@ -5,8 +5,8 @@ import { fixture } from "../fixtures"
 import { expect, seed, test } from "../support/browser"
 import { expectModalMotion } from "../support/modal-motion"
 import { expectVisibleRowCascade } from "../support/motion"
+import { asRowSamples, expectPaintedStill, paintedRows } from "../support/painted"
 import { pickOption, select } from "../support/record-editing"
-import { asRowSamples, expectPaintedStill, paintedRows } from "../support/shell"
 
 /** The populated scenario's rules, by name. */
 const RULES = ["Archived travel", "Grab rides", "Groceries", "Raffles coffee", "Starbucks coffee"]
@@ -355,7 +355,7 @@ test("Statement rule editor: opens and closes with motion, and without movement 
 	await page.goto("/statement-rules")
 	const open = page.getByRole("button", { name: "New rule", exact: true })
 	await expect(open).toBeVisible()
-	await expectModalMotion(page, '[role="dialog"]', {
+	await expectModalMotion(page, page.getByRole("dialog", { name: "New rule", exact: true }), {
 		open: () => open.click(),
 		close: () => page.keyboard.press("Escape"),
 	})
@@ -375,7 +375,7 @@ test("Statement rules page: rule cards enter as a cascade, and stay still under 
 		const rulesLink = page
 			.getByRole("link", { name: "Rules", exact: true })
 			.filter({ visible: true })
-		const samples = await paintedRows(page, "cards", () => rulesLink.click())
+		const samples = await paintedRows(page, page.getByRole("article"), () => rulesLink.click())
 		if (reducedMotion === "reduce") expectPaintedStill(samples, 2)
 		else expectVisibleRowCascade(asRowSamples(samples), 2)
 	}

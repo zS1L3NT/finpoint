@@ -11,14 +11,19 @@
 //   titles     new-suite test titles are literal and read `<subject>: <behaviour>`, with no
 //              bracketed code but a trailing decision id
 //   selectors  the new suite and every test helper it reaches find elements by role, label and
-//              text, never by CSS class, DOM shape, data attributes or test ids
+//              text, never by CSS class, DOM shape, data attributes or test ids, and never call
+//              the old suite's selector-string samplers
 //   motion     a new browser test that samples animation frames, directly or through a helper,
-//              is tagged @motion; tests/core never reaches the frame samplers
+//              is tagged @motion; tests/core never reaches the frame samplers (motion.ts and
+//              painted.ts)
 //   imports    tests/logic and its helpers import only the stable logic list; the new suite
 //              never imports the old suite's helpers; every import is static and resolvable
 //   groups     every browser test file runs in exactly one CI group of each tier it belongs to
 //   modals     every modal in src/ and app/ has a running @motion test that awaits
 //              expectModalMotion on it
+//   proofs     every sabotage patch in tests/proofs is named <id>.diff, <id>-<what it breaks>.diff
+//              or <id>[-<what>]-control.diff, for a decision in docs/decisions.md, a behaviour
+//              (BB-NNN or BD-NNN) or behaviour-<what it breaks>; and changes no file in tests/
 //
 // Tests are read with the TypeScript parser, not as text: comments never count, titles must be
 // literals, tags and annotations come from the test's options object, and imports resolve to
@@ -61,6 +66,14 @@ const DOMAIN = files("tests/{domain,logic}/**/*.test.ts")
 const NEW_FILES = [...BROWSER, ...DOMAIN].filter(f => NEW.test(f))
 
 const MOTION = "tests/support/motion.ts"
+// The new suite's frame sampler: it follows Locators, and is checked like any helper.
+const PAINTED = "tests/support/painted.ts"
+// The old suite's samplers that take a CSS selector string, and what the new suite uses instead.
+const RETIRED = new Map([
+	[`${MOTION}#sampleVisibleRowAnimations`, "paintedRows from tests/support/painted.ts"],
+	[`${MOTION}#expectModalEntrance`, "expectModalEntrance from tests/support/modal-motion.ts"],
+	[`${MOTION}#expectModalExit`, "expectModalExit from tests/support/modal-motion.ts"],
+])
 const MODAL_MOTION = "tests/support/modal-motion.ts#expectModalMotion"
 // Test helpers the selector and import rules do not walk into, each audited. The frame
 // samplers read data-slot to pair a modal with its own backdrop and measure computed styles;
@@ -619,13 +632,16 @@ const SCANNED = [...new Set(NEW_FILES.flatMap(file => [...reach(file, f => f in 
 	file => !(file in AUDITED),
 )
 
+// Every exported function of a frame-sampler module is a sampler.
 const samplers = new Set(
-	[...(mod(MOTION)?.functions.keys() ?? [])]
-		.filter(name => {
-			const fn = mod(MOTION)?.functions.get(name)
-			return fn && (hasExport(fn) || hasExport(fn.parent?.parent?.parent ?? fn))
-		})
-		.map(name => `${MOTION}#${name}`),
+	[MOTION, PAINTED].flatMap(file =>
+		[...(mod(file)?.functions.keys() ?? [])]
+			.filter(name => {
+				const fn = mod(file)?.functions.get(name)
+				return fn && (hasExport(fn) || hasExport(fn.parent?.parent?.parent ?? fn))
+			})
+			.map(name => `${file}#${name}`),
+	),
 )
 const selectorHelpers = new Map<string, Set<number>>([
 	[`${MOTION}#sampleVisibleRowAnimations`, new Set([1])],
@@ -769,6 +785,9 @@ const checks: Record<string, () => void> = {
 						report(file, `reads ${name}; find and assert by role, label and text`, lineOf(node))
 				}
 				if (!ts.isCallExpression(node)) return
+				const retired = RETIRED.get(resolveCallee(m, node.expression) ?? "")
+				if (retired)
+					report(file, `this is the old suite's sampler, which takes a CSS selector string; use ${retired} with a Locator`, lineOf(node))
 				const method = ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : ""
 				const attribute = literalText(node.arguments[0])
 				if (method === "toHaveClass") report(file, "asserts a CSS class; assert what the user sees", lineOf(node))
@@ -837,10 +856,11 @@ const checks: Record<string, () => void> = {
 					report(file, "call a frame sampler directly inside a @motion test (await close(page)); do not pass it to test.step, a hook or another function", lineOf(node))
 			})
 		}
-		for (const file of BROWSER.filter(f => f.startsWith("tests/core/"))) {
-			const chain = reach(file, () => false).get(MOTION)
-			if (chain) report(file, `tests/core reaches the motion samplers (${chain.join(" → ")}); move this test to tests/animations`)
-		}
+		for (const file of BROWSER.filter(f => f.startsWith("tests/core/")))
+			for (const sampler of [MOTION, PAINTED]) {
+				const chain = reach(file, () => false).get(sampler)
+				if (chain) report(file, `tests/core reaches the motion samplers (${chain.join(" → ")}); move this test to tests/animations`)
+			}
 	},
 
 	imports() {
@@ -912,6 +932,31 @@ const checks: Record<string, () => void> = {
 				if (groups.length !== 1)
 					report(ci, `${file} runs in ${groups.length ? `${job} groups ${groups.join(" and ")}` : `no ${job} group`}; list it in exactly one`)
 			}
+		}
+	},
+
+	proofs() {
+		const register = read("docs/decisions.md")
+		// <id>, then kebab-case words naming what the patch breaks; a last word "control" marks a
+		// patch the guard must survive. "behaviour" proofs have no id, so they need the words.
+		const name = /^(?:(D-\d{3}|B[BD]-\d{3})(-[a-z0-9]+)*|behaviour(-[a-z0-9]+)+)\.diff$/
+		for (const file of files("tests/proofs/*")) {
+			const base = file.slice("tests/proofs/".length)
+			const match = base.match(name)
+			if (!match) {
+				report(
+					file,
+					"name a proof <id>.diff, <id>-<what it breaks>.diff or <id>-control.diff, with a decision id (D-NNN), a behaviour id (BB-NNN, BD-NNN) or behaviour-<what it breaks>.diff; words are lowercase and joined by hyphens",
+				)
+				continue
+			}
+			const id = match[1]
+			if (id?.startsWith("D-") && !register.includes(`**${id}**`))
+				report(file, `${id} is not in docs/decisions.md; rename the proof or drop it`)
+			const paths = [...read(file).matchAll(/^(?:---|\+\+\+) [ab]\/(\S+)/gm)].map(([, path]) => path ?? "")
+			if (!paths.length) report(file, "this is not a patch; write it with git diff")
+			for (const path of new Set(paths))
+				if (path.startsWith("tests/")) report(file, `the patch changes ${path}; a proof breaks app code, never the tests`)
 		}
 	},
 

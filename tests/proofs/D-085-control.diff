@@ -1,0 +1,13 @@
+diff --git a/app/allocator/pending/page.tsx b/app/allocator/pending/page.tsx
+index 58d4c122..20ae57db 100644
+--- a/app/allocator/pending/page.tsx
++++ b/app/allocator/pending/page.tsx
+@@ -327,7 +327,7 @@ export default function AllocatorPendingPage() {
+ 									key={selectedPendingStatement.id}
+ 									initial={{ opacity: 0, x: 10 }}
+ 									animate={{ opacity: 1, x: 0 }}
+-									exit={{ opacity: 0, x: -6, transition: TRANSITION.fast }}
++									exit={{ opacity: 0, x: -6, transition: TRANSITION.base }}
+ 									transition={TRANSITION.base}
+ 									className="flex flex-col gap-4"
+ 								>

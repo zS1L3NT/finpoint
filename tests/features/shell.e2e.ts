@@ -5,17 +5,15 @@ import { expect, NOW, seed, test } from "../support/browser"
 import { setDateOnly } from "../support/date-only"
 import { expectModalMotion } from "../support/modal-motion"
 import { expectVisibleRowCascade } from "../support/motion"
+import { asRowSamples, expectPaintedStill, paintedRows } from "../support/painted"
 import {
-	asRowSamples,
 	backdropAlpha,
 	box,
 	expectBackAboveHeading,
 	expectNoBack,
 	expectOpenKeepsScroll,
-	expectPaintedStill,
 	gotoReady,
 	pageHeading,
-	paintedRows,
 	resetHistory,
 	settle,
 } from "../support/shell"
@@ -336,13 +334,17 @@ test("mobile sheets: the sidebar and the amount filter animate in and out, and a
 	await gotoReady(page, "/records")
 	const amount = page.getByRole("button", { name: "Any amount", exact: true })
 	await expect(amount).toBeVisible()
-	await expectModalMotion(page, '[role="dialog"]', {
-		open: () => amount.click(),
-		close: () => page.keyboard.press("Escape"),
-	})
+	await expectModalMotion(
+		page,
+		page.getByRole("dialog", { name: "Filter by amount", exact: true }),
+		{
+			open: () => amount.click(),
+			close: () => page.keyboard.press("Escape"),
+		},
+	)
 	await page.emulateMedia({ reducedMotion: "no-preference" })
 	const trigger = toggleSidebar(page)
-	await expectModalMotion(page, '[role="dialog"]', {
+	await expectModalMotion(page, page.getByRole("dialog", { name: "Sidebar", exact: true }), {
 		open: () => trigger.click(),
 		close: () => page.keyboard.press("Escape"),
 	})
@@ -1608,7 +1610,7 @@ test("card grids: Accounts, Budgets and Categories enter as a cascade in the vie
 		for (const target of ["Accounts", "Budgets", "Categories"]) {
 			await page.goto("/records")
 			await expect(pageHeading(page)).toBeVisible()
-			const samples = await paintedRows(page, "cards", () =>
+			const samples = await paintedRows(page, page.getByRole("article"), () =>
 				page.getByRole("link", { name: target, exact: true }).first().click(),
 			)
 			// Dense has 32 Accounts, 35 Budgets and 40 Categories: a tall screen shows more than twelve.

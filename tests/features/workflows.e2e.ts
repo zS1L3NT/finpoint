@@ -4,8 +4,15 @@ import type { Locator, Page } from "@playwright/test"
 import { fixture, IDS, type Row } from "../fixtures"
 import { expect, NOW, seed, test } from "../support/browser"
 import { setDateOnly } from "../support/date-only"
-import { expectModalMotion } from "../support/modal-motion"
-import { expectModalEntrance, expectModalExit, expectVisibleRowCascade } from "../support/motion"
+import { expectModalEntrance, expectModalExit, expectModalMotion } from "../support/modal-motion"
+import { expectVisibleRowCascade } from "../support/motion"
+import {
+	asRowSamples,
+	entrances,
+	expectPaintedStill,
+	paintedTexts,
+	type TextSample,
+} from "../support/painted"
 import {
 	chooseCategory,
 	holdWrites,
@@ -14,16 +21,13 @@ import {
 	releaseWrites,
 	storedRows,
 } from "../support/record-editing"
-import { asRowSamples, box, expectPaintedStill, settle } from "../support/shell"
+import { box, settle } from "../support/shell"
 import {
-	entrances,
 	openReplacement,
-	paintedTexts,
 	queueSearch,
 	rowText,
 	statement,
 	statementLink,
-	type TextSample,
 	toasts,
 } from "../support/workflows"
 
@@ -392,6 +396,7 @@ test("Allocate to Records: an allocated Statement fades out and the rows below s
 		// The page's eyebrow above the list: tops are read against it, so a scroll moves nothing.
 		const [anchor, leaving, next] = await paintedTexts(
 			page,
+			page,
 			["Allocation workspace", "SHENG SIONG 9902", below[0] ?? ""],
 			() => editor.getByRole("button", { name: "Save changes", exact: true }).click(),
 			1500,
@@ -658,14 +663,10 @@ test("Replace pending review: opens and closes with motion, and without movement
 		description: "src/components/dialogs/statement-replacement-review.tsx",
 	},
 }, async ({ page }) => {
-	const { replace } = await openReplacement(page)
-	await expectModalMotion(page, '[role="dialog"]', {
+	const { replace, review } = await openReplacement(page)
+	await expectModalMotion(page, review, {
 		open: () => replace.click(),
-		close: () =>
-			page
-				.getByRole("dialog", { name: "Review Statement replacement", exact: true })
-				.getByRole("button", { name: "Cancel", exact: true })
-				.click(),
+		close: () => review.getByRole("button", { name: "Cancel", exact: true }).click(),
 	})
 	await expect(replace).toBeVisible()
 })
@@ -677,8 +678,8 @@ test("Replace pending review: Replace closes it with motion before it goes, and 
 		await page.emulateMedia({ reducedMotion })
 		await seed(page, fixture("populated"))
 		const { replace, review } = await openReplacement(page)
-		await expectModalEntrance(page, '[role="dialog"]', () => replace.click())
-		await expectModalExit(page, '[role="dialog"]', () =>
+		await expectModalEntrance(page, review, () => replace.click())
+		await expectModalExit(page, review, () =>
 			review.getByRole("button", { name: "Replace pending Statement", exact: true }).click(),
 		)
 		await expect(page.getByRole("dialog")).toHaveCount(0)
@@ -724,6 +725,7 @@ test("Replace pending: picking another Pending Statement animates its candidate 
 		.poll(async () => {
 			const [card] = await paintedTexts(
 				page,
+				candidates(page),
 				["SHENG SIONG 9902"],
 				() => Promise.resolve(),
 				100,
@@ -739,24 +741,23 @@ test("Replace pending: picking another Pending Statement animates its candidate 
 			.poll(async () => {
 				const [card] = await paintedTexts(
 					page,
+					candidates(page),
 					["SHENG SIONG 9902"],
 					() => Promise.resolve(),
 					100,
-					page.getByRole("region", { name: "Pending statements", exact: true }),
 				)
 				return card?.copies.some(copy => copy.opacities.length > 0)
 			})
 			.toBe(false)
 	}
 	// The queue names suggested matches too, so only the candidate cards are recorded.
-	const queue = page.getByRole("region", { name: "Pending statements", exact: true })
 	const texts = ["SHENG SIONG 9902", ...vaultImports]
 	const [previous, ...next] = await paintedTexts(
 		page,
+		candidates(page),
 		texts,
 		() => page.getByRole("button", { name: /^Pending grab ride / }).click(),
 		1500,
-		queue,
 	)
 	// Each new card is rendered once at a time and comes into view once, from off screen.
 	for (const sample of next) {
@@ -1061,7 +1062,7 @@ test("Duplicate review: opens and closes with motion, and without movement under
 	await chooseDonki(page)
 	const review = page.getByRole("button", { name: "Review deletion", exact: true })
 	await expect(review).toBeEnabled()
-	await expectModalMotion(page, '[role="dialog"]', {
+	await expectModalMotion(page, deletion(page), {
 		open: () => review.click(),
 		close: () => deletion(page).getByRole("button", { name: "Cancel", exact: true }).click(),
 	})
@@ -1084,7 +1085,7 @@ test("Fix Duplicates: duplicate groups and Separate pairs enter as a cascade, an
 	}))
 	/** One description from each group, in visible order once they have entered. */
 	const record = async (texts: string[], reveal: () => Promise<unknown>) =>
-		(await paintedTexts(page, texts, reveal, 1200)).toSorted(
+		(await paintedTexts(page, page, texts, reveal, 1200)).toSorted(
 			(a, b) => (a.frames.at(-1)?.y ?? 0) - (b.frames.at(-1)?.y ?? 0),
 		)
 	for (const reducedMotion of ["no-preference", "reduce"] as const) {
@@ -1137,10 +1138,10 @@ test("Replace pending: a Pending Statement's candidate cards enter as a cascade,
 		await expect(queueSearch(page)).toBeVisible()
 		const cards = await paintedTexts(
 			page,
+			candidates(page),
 			vaultImports,
 			() => page.getByRole("button", { name: /^Pending grab ride / }).click(),
 			1200,
-			page.getByRole("region", { name: "Pending statements", exact: true }),
 		)
 		expect(cards.filter(card => card.frames.length > 2)).toHaveLength(4)
 		// In visible order, top to bottom.

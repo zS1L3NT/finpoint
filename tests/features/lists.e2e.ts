@@ -6,16 +6,12 @@ import { expect, seed, test } from "../support/browser"
 import { expectVisibleRowCascade } from "../support/motion"
 import {
 	asRowSamples,
-	box,
 	expectPaintedStill,
-	inRow,
-	openRecord,
 	type PaintedSample,
-	pageHeading,
 	paintedRows,
 	restsThroughout,
-	settle,
-} from "../support/shell"
+} from "../support/painted"
+import { box, inRow, openRecord, pageHeading, settle } from "../support/shell"
 
 const RECORD_SEARCH = "Search title, people, location, description..."
 const STATEMENT_SEARCH = "Search descriptions..."
@@ -589,8 +585,15 @@ test("Allocate: a day header totals what is left to allocate and says it covers 
 
 // ---------------------------------------------------------------------------------------------
 // Row motion. A tall viewport shows more than twelve rows. The recordings follow what a person
-// sees (each Record or Statement link's painted opacity and offset), not the element the app
-// animates; see paintedRows.
+// sees (each row's painted opacity and offset), not the element the app animates; see
+// paintedRows. A row is a table row that holds a link: a Record or a Statement. Day headers
+// hold no link.
+
+const rows = (page: Page) =>
+	page
+		.getByRole("main")
+		.getByRole("row")
+		.filter({ has: page.getByRole("link") })
 
 async function tall(page: Page) {
 	await seed(page, fixture("dense"))
@@ -617,12 +620,39 @@ test("dense lists: Records, Statements and Allocate rows enter as a cascade, and
 		] as const) {
 			await page.goto("/accounts")
 			await expect(pageHeading(page)).toBeVisible()
-			const samples = await paintedRows(page, "items", () =>
+			const samples = await paintedRows(page, rows(page), () =>
 				page.getByRole("link", { name, exact: true }).first().click(),
 			)
 			if (reducedMotion === "reduce") expectPaintedStill(samples, 2)
 			else expectVisibleRowCascade(asRowSamples(samples), minimum)
 		}
+	}
+})
+
+test("Replace pending queue: dense queue rows enter as a cascade, and stay still under reduced motion", {
+	tag: "@motion",
+}, async ({ page }) => {
+	await tall(page)
+	// Each queue row is the button that picks a Pending Statement.
+	const queue = page
+		.getByRole("region", { name: "Pending statements", exact: true })
+		.getByRole("button", { name: /^Dense pending \d+ / })
+	for (const reducedMotion of ["no-preference", "reduce"] as const) {
+		await page.emulateMedia({ reducedMotion })
+		await page.goto("/allocator")
+		await expect(pageHeading(page)).toBeVisible()
+		const samples = await paintedRows(page, queue, () =>
+			page
+				.getByRole("navigation", { name: "Workflow views" })
+				.getByRole("link", { name: "Replace Pending", exact: true })
+				.click(),
+		)
+		// Every queue row on screen enters, not only some of them.
+		const shown = await queue.filter({ visible: true }).count()
+		expect(shown, "several queue rows show").toBeGreaterThanOrEqual(2)
+		expect(samples, "every queue row on screen is recorded").toHaveLength(shown)
+		if (reducedMotion === "reduce") expectPaintedStill(samples, shown)
+		else expectVisibleRowCascade(asRowSamples(samples), shown)
 	}
 })
 
@@ -632,10 +662,13 @@ test("Records table: day headers enter with their grouped Records", { tag: "@mot
 	await tall(page)
 	await page.goto("/accounts")
 	await expect(pageHeading(page)).toBeVisible()
-	const samples = await paintedRows(page, "days", () =>
+	// Each day header's "N Records" count, recorded with the rows.
+	const days = page.getByRole("main").getByText(/^\d+ records?$/i)
+	const samples = await paintedRows(page, rows(page).or(days), () =>
 		page.getByRole("link", { name: "Records", exact: true }).first().click(),
 	)
-	const headers = samples.filter(sample => sample.text.startsWith("day "))
+	const isDay = (sample: PaintedSample) => /^\d+ records?$/i.test(sample.text)
+	const headers = samples.filter(isDay)
 	expect(headers.length, "several day headers on screen").toBeGreaterThanOrEqual(2)
 	// Headers enter as a cascade of their own...
 	expectVisibleRowCascade(asRowSamples(headers), 2)
@@ -643,7 +676,7 @@ test("Records table: day headers enter with their grouped Records", { tag: "@mot
 	// and they enter no later than the next header.
 	for (const header of headers) {
 		const index = samples.indexOf(header)
-		const next = samples.slice(index + 1).findIndex(sample => sample.text.startsWith("day "))
+		const next = samples.slice(index + 1).findIndex(isDay)
 		const group = samples.slice(index + 1, next === -1 ? undefined : index + 1 + next)
 		// The last header on screen may have its Records below the fold.
 		if (next === -1 && group.length === 0) continue
@@ -682,7 +715,7 @@ test("list refilter: changed results enter with the row entrance, including from
 		await settle(page)
 		const changed = await paintedRows(
 			page,
-			"items",
+			rows(page),
 			() => page.getByPlaceholder(search).fill("Dense Record 2"),
 			{ fresh: true },
 		)
@@ -691,7 +724,7 @@ test("list refilter: changed results enter with the row entrance, including from
 		await expect(
 			page.getByText(/^No (records|statements) found\.$/).filter({ visible: true }),
 		).toBeVisible()
-		const fromNothing = await paintedRows(page, "items", () =>
+		const fromNothing = await paintedRows(page, rows(page), () =>
 			page.getByPlaceholder(search).fill(""),
 		)
 		expectVisibleRowCascade(asRowSamples(fromNothing), 2)
@@ -708,7 +741,7 @@ test("list paging: a new page fades in without restarting the rise", { tag: "@mo
 		await settle(page)
 		const samples = await paintedRows(
 			page,
-			"items",
+			rows(page),
 			() => page.getByRole("link", { name: "Go to next page" }).click(),
 			{ fresh: true },
 		)

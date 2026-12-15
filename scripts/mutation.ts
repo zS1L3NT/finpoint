@@ -40,7 +40,7 @@ export const TARGETS: Record<string, string[]> = {
 	records: ["records"],
 	replacements: ["statements", "duplicates"],
 	settings: ["settings"],
-	shared: ["records", "budgets", "categories"],
+	shared: ["records", "budgets", "categories", "drive-sync", "auto-sync"],
 	similarity: ["suggestions", "duplicates"],
 	"statement-enrichment": ["statements", "pending"],
 	"statement-rules": ["statement-rules"],

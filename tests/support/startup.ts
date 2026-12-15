@@ -1,7 +1,8 @@
-// Helpers for the T23 slice: starting the app over a database it did not write this visit
-// (an older version's, or one with rows but no seeding yet), and a Google Drive that holds a
-// backup from another device. Nothing here reads the page by selector.
-import type { Page, Route } from "@playwright/test"
+// Helpers for the T23 slice: starting the app over a database it did not write this visit (an
+// older version's, or one with rows but no seeding yet), and the backup another device left in
+// Drive, which fakeDrive in tests/support/workflows.ts serves. Nothing here reads the page by
+// selector.
+import type { Page } from "@playwright/test"
 import type { Row } from "../fixtures"
 
 /**
@@ -107,45 +108,4 @@ export function driveBackup(tables: Record<string, Row[]>) {
 		settings: { default_filter_start_date: null, default_filter_end_date_today: false },
 		tables: { ...empty, ...tables },
 	})
-}
-
-/**
- * Turns Drive on for this page and stands in for Google: the sign-in broker hands out a token,
- * and Drive's app folder holds `backup`, last changed at `modifiedTime`. The app's Drive client
- * may list, read and download it; anything else (an upload, another host) is refused and listed
- * in `refused`, so a test can assert Drive was left alone. Call before navigating.
- */
-export async function driveWithBackup(page: Page, backup: string, modifiedTime: string) {
-	const drive = { requests: [] as string[], refused: [] as string[] }
-	await page.addInitScript(() => {
-		// Next reads public settings through `process.env`; a real `process` takes precedence.
-		;(globalThis as unknown as { process: unknown }).process = {
-			env: { NEXT_PUBLIC_GOOGLE_CLIENT_ID: "finpoint-test-client" },
-		}
-	})
-	await page.route("**/api/auth/token", route =>
-		route.fulfill({ json: { access_token: "test-token", expires_in: 3600 } }),
-	)
-	const meta = { id: "drive-backup", modifiedTime, size: String(backup.length) }
-	await page.route(/^https:\/\/[^/]*(google|gstatic|googleapis)[^/]*\//, (route: Route) => {
-		const request = route.request()
-		const url = new URL(request.url())
-		const call = `${request.method()} ${url.hostname}${url.pathname}`
-		drive.requests.push(call)
-		const ours =
-			url.hostname === "www.googleapis.com" &&
-			request.method() === "GET" &&
-			request.headers().authorization === "Bearer test-token"
-		if (ours && url.pathname === "/drive/v3/files")
-			return route.fulfill({ json: { files: [meta] } })
-		if (ours && url.pathname === `/drive/v3/files/${meta.id}`)
-			return url.searchParams.get("alt") === "media"
-				? route.fulfill({ contentType: "application/json", body: backup })
-				: route.fulfill({ json: meta })
-		drive.refused.push(call)
-		return url.hostname === "www.googleapis.com"
-			? route.fulfill({ status: 400, json: { error: "refused" } })
-			: route.abort()
-	})
-	return drive
 }

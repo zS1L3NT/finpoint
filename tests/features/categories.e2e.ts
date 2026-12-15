@@ -360,8 +360,12 @@ test("Category editor: opens and closes with motion, and without movement under 
 	await page.goto("/categories")
 	const open = edit(page, "Groceries")
 	await expect(open).toBeVisible()
-	await expectModalMotion(page, '[role="dialog"]', {
-		open: () => open.click(),
-		close: () => page.keyboard.press("Escape"),
-	})
+	await expectModalMotion(
+		page,
+		page.getByRole("dialog", { name: "Edit Category", exact: true }),
+		{
+			open: () => open.click(),
+			close: () => page.keyboard.press("Escape"),
+		},
+	)
 })

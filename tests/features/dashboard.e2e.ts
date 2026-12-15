@@ -1764,11 +1764,11 @@ test("Records sheet: opens and closes with motion, by Escape and by its close bu
 	await page.goto(OVERVIEW)
 	const tile = page.getByRole("link", { name: "View Total spending Records", exact: true })
 	await expect(tile).toBeVisible()
-	await expectModalMotion(page, '[role="dialog"]', {
+	await expectModalMotion(page, page.getByRole("dialog"), {
 		open: () => tile.click(),
 		close: () => page.keyboard.press("Escape"),
 	})
-	await expectModalMotion(page, '[role="dialog"]', {
+	await expectModalMotion(page, page.getByRole("dialog"), {
 		open: () => tile.click(),
 		close: () => sheet(page).getByRole("button", { name: "Close", exact: true }).click(),
 	})
@@ -1781,7 +1781,7 @@ test("Monthly Budget editor: opens and closes with motion, and without movement 
 	await page.goto(OVERVIEW)
 	const edit = page.getByRole("button", { name: "Edit Daily", exact: true })
 	await expect(edit).toBeVisible()
-	await expectModalMotion(page, '[role="dialog"]', {
+	await expectModalMotion(page, page.getByRole("dialog"), {
 		open: () => edit.click(),
 		close: () => page.keyboard.press("Escape"),
 	})

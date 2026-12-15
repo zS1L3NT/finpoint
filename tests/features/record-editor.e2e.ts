@@ -1,8 +1,9 @@
 import type { Locator, Page } from "@playwright/test"
-import { fixture, IDS, type Row } from "../fixtures"
+import { IDS, type Row } from "../fixtures"
 import { expect, seed, test } from "../support/browser"
-import { expectModalMotion } from "../support/modal-motion"
-import { expectModalExit, sampleVisibleRowAnimations } from "../support/motion"
+import { expectModalExit, expectModalMotion } from "../support/modal-motion"
+import { expectPaintedStill, paintedRows, record } from "../support/painted"
+import { paintedEdgeBelow } from "../support/painted-series"
 import {
 	borderPixels,
 	chooseCategory,
@@ -25,7 +26,8 @@ import {
 	select,
 	storedRows,
 } from "../support/record-editing"
-import { driveBackup, driveWithBackup, startOver, V10_SCHEMA } from "../support/startup"
+import { box } from "../support/shell"
+import { startOver, V10_SCHEMA } from "../support/startup"
 
 const longText = "Editor café 日本語 — ".repeat(12)
 
@@ -71,6 +73,47 @@ const starbucksRule = rule("rule-starbucks", "Starbucks coffee", 1, "starbucks",
 	title: { value: "Morning coffee" },
 	category_id: { value: IDS.categories.dining },
 })
+
+/**
+ * Two September coffees with the team at Raffles Place, which teach the creator to suggest
+ * "Coffee with team", "Alex" and "Raffles Place" for a Starbucks Statement.
+ */
+function learnedCoffee() {
+	const coffee = (day: string) => ({
+		statement: {
+			id: `s-coffee-${day}`,
+			account_id: IDS.accounts.uob,
+			datetime: `2026-09-${day} 12:00`,
+			description: `STARBUCKS 30${day}`,
+			amount: -7.2,
+			is_pending: 0,
+		},
+		record: {
+			id: `r-coffee-${day}`,
+			title: "Coffee with team",
+			people: ["Alex"],
+			location_id: "l-raffles",
+			to_location_id: null,
+			description: null,
+			datetime: `2026-09-${day} 12:00`,
+			amount: -7.2,
+			category_id: IDS.categories.dining,
+			treatment_choice: { kind: "category" },
+			monthly_budget_choice: { kind: "category" },
+			revision: 1,
+		},
+		allocation: { statement_id: `s-coffee-${day}`, record_id: `r-coffee-${day}`, amount: -7.2 },
+	})
+	const days = [coffee("01"), coffee("02")]
+	return {
+		statements: days.map(day => day.statement),
+		records: days.map(day => day.record),
+		allocations: days.map(day => day.allocation),
+		locations: [
+			{ id: "l-raffles", name: "Raffles Place", type: "place", parent_id: "t1-l-sg-city" },
+		],
+	}
+}
 
 // ---------------------------------------------------------------------------------------------
 // Mismatch and Allocations
@@ -339,33 +382,6 @@ test("Record creator: rule autofill of Treatment and Monthly Budget follows the 
 test("Record creator: learned suggestions apply on click, and paused rules and archived Monthly Budgets stay out", async ({
 	page,
 }) => {
-	// Two September coffees with the team at Raffles Place teach the creator.
-	const coffee = (day: string) => ({
-		statement: {
-			id: `s-coffee-${day}`,
-			account_id: IDS.accounts.uob,
-			datetime: `2026-09-${day} 12:00`,
-			description: `STARBUCKS 30${day}`,
-			amount: -7.2,
-			is_pending: 0,
-		},
-		record: {
-			id: `r-coffee-${day}`,
-			title: "Coffee with team",
-			people: ["Alex"],
-			location_id: "l-raffles",
-			to_location_id: null,
-			description: null,
-			datetime: `2026-09-${day} 12:00`,
-			amount: -7.2,
-			category_id: IDS.categories.dining,
-			treatment_choice: { kind: "category" },
-			monthly_budget_choice: { kind: "category" },
-			revision: 1,
-		},
-		allocation: { statement_id: `s-coffee-${day}`, record_id: `r-coffee-${day}`, amount: -7.2 },
-	})
-	const days = [coffee("01"), coffee("02")]
 	const rules = [
 		starbucksRule,
 		rule("rule-groceries", "Groceries", 3, "sheng siong", {
@@ -379,25 +395,7 @@ test("Record creator: learned suggestions apply on click, and paused rules and a
 			people: { value: ["Sam"] },
 		}),
 	]
-	await seed(
-		page,
-		populatedWith(
-			{
-				statements: days.map(day => day.statement),
-				records: days.map(day => day.record),
-				allocations: days.map(day => day.allocation),
-				locations: [
-					{
-						id: "l-raffles",
-						name: "Raffles Place",
-						type: "place",
-						parent_id: "t1-l-sg-city",
-					},
-				],
-			},
-			{ statement_rules: rules },
-		),
-	)
+	await seed(page, populatedWith(learnedCoffee(), { statement_rules: rules }))
 
 	const dialog = await createRecordFor(page, ["t1-s-free-1"])
 	const title = dialog.getByLabel("Title", { exact: true })
@@ -1148,51 +1146,6 @@ test("Record editor: a Record names several People as chips, suggested from past
 })
 
 // ---------------------------------------------------------------------------------------------
-// Startup seeding beside existing rows (BD-044)
-
-/** A Drive copy another device saved, holding one Account this browser has never had. */
-const elsewhere = driveBackup({
-	accounts: [{ id: "drive-acc", name: "DRIVE COPY", balance: 0, bank: "UOB" }],
-})
-
-test("Drive sync: starter rows seeded beside an existing workspace still count as changes, so a Drive copy waits for a decision instead of replacing them", async ({
-	page,
-}) => {
-	// A workspace that holds an Account but was never seeded, as one restored before seeding
-	// ran. Starting the app seeds the starter Categories beside it.
-	await seed(
-		page,
-		fixture("empty", {
-			accounts: [{ id: "frank", name: "FRANK", balance: 0, bank: "OCBC" }],
-			meta: [],
-		}),
-	)
-	const drive = await driveWithBackup(page, elsewhere, "2026-10-14T09:00:00.000Z")
-	await page.goto("/sync")
-	await expect(page.getByText("Needs your decision").first()).toBeVisible({ timeout: 20_000 })
-
-	await page.goto("/accounts")
-	await expect(page.getByRole("main").getByText("FRANK", { exact: true })).toBeVisible()
-	await expect(page.getByRole("main").getByText("DRIVE COPY", { exact: true })).toHaveCount(0)
-	await page.goto("/categories")
-	await expect(page.getByRole("main").getByText("Groceries", { exact: true })).toBeVisible()
-	expect(drive.refused).toEqual([])
-})
-
-test("Drive sync: a fresh workspace's untouched starter rows give way to the Drive copy", async ({
-	page,
-}) => {
-	const drive = await driveWithBackup(page, elsewhere, "2026-10-14T09:00:00.000Z")
-	await startOver(page, "/accounts")
-	await expect(page.getByRole("main").getByText("DRIVE COPY", { exact: true })).toBeVisible({
-		timeout: 20_000,
-	})
-	await page.goto("/sync")
-	await expect(page.getByText("Needs your decision")).toHaveCount(0)
-	expect(drive.refused).toEqual([])
-})
-
-// ---------------------------------------------------------------------------------------------
 // Motion
 
 test("Record creator: opens and closes with motion, and without movement under reduced motion", {
@@ -1202,10 +1155,14 @@ test("Record creator: opens and closes with motion, and without movement under r
 	await page.goto("/records")
 	const create = page.getByRole("button", { name: "Create Record", exact: true })
 	await expect(create).toBeVisible()
-	await expectModalMotion(page, '[role="dialog"]', {
-		open: () => create.click(),
-		close: () => page.keyboard.press("Escape"),
-	})
+	await expectModalMotion(
+		page,
+		page.getByRole("dialog", { name: "Create New Record", exact: true }),
+		{
+			open: () => create.click(),
+			close: () => page.keyboard.press("Escape"),
+		},
+	)
 })
 
 test("Record editor: its preview opens and closes with motion, and without movement under reduced motion", {
@@ -1215,7 +1172,7 @@ test("Record editor: its preview opens and closes with motion, and without movem
 	await page.goto("/records")
 	const row = page.getByText("-$84.20", { exact: true }).filter({ visible: true })
 	await expect(row).toBeVisible()
-	await expectModalMotion(page, '[role="dialog"]', {
+	await expectModalMotion(page, page.getByRole("dialog", { name: "Record", exact: true }), {
 		open: () => row.click(),
 		close: () => page.keyboard.press("Escape"),
 	})
@@ -1227,16 +1184,16 @@ test("Statement search sheet: animates in and out when dismissed, and out again 
 }, async ({ page }) => {
 	const dialog = await openRecordEditor(page, IDS.records.partialPending)
 	const allocate = dialog.getByRole("button", { name: "Allocate statement", exact: true })
-	// The Statement search sheet is the Radix sheet over the Base UI Record editor.
-	await expectModalMotion(page, '[role="dialog"][aria-labelledby^="radix-"]', {
+	// The Statement search sheet opens over the Record editor.
+	const sheet = page.getByRole("dialog", { name: "Allocate Statements to Record", exact: true })
+	await expectModalMotion(page, sheet, {
 		open: () => allocate.click(),
 		close: () => page.keyboard.press("Escape"),
 	})
 	await page.emulateMedia({ reducedMotion: "no-preference" })
 	await allocate.click()
-	const sheet = page.getByRole("dialog", { name: "Allocate Statements to Record", exact: true })
 	await sheet.getByRole("button", { name: /STARBUCKS 4455/ }).click()
-	await expectModalExit(page, '[role="dialog"][aria-labelledby^="radix-"]', () =>
+	await expectModalExit(page, sheet, () =>
 		sheet.getByRole("button", { name: "Done", exact: true }).click(),
 	)
 })
@@ -1244,8 +1201,8 @@ test("Statement search sheet: animates in and out when dismissed, and out again 
 test("allocator Record creator: Cancel and Create keep the popup and backdrop through the exit", {
 	tag: "@motion",
 }, async ({ page }) => {
-	await createRecordFor(page, ["t1-s-free-1"])
-	await expectModalExit(page, '[role="dialog"]', () =>
+	const creator = await createRecordFor(page, ["t1-s-free-1"])
+	await expectModalExit(page, creator, () =>
 		page.getByRole("button", { name: "Cancel", exact: true }).click(),
 	)
 
@@ -1253,7 +1210,7 @@ test("allocator Record creator: Cancel and Create keep the popup and backdrop th
 	await dialog.getByLabel("Title", { exact: true }).fill("Exit probe")
 	await dialog.getByLabel("Title", { exact: true }).press("Escape")
 	await chooseCategory(page, dialog)
-	await expectModalExit(page, '[role="dialog"]', () =>
+	await expectModalExit(page, dialog, () =>
 		dialog.getByRole("button", { name: "Create Record", exact: true }).click(),
 	)
 })
@@ -1269,7 +1226,7 @@ test("allocator Record editor: saving animates the editor out over its backdrop"
 	await sheet.getByRole("button", { name: /StashAway Deposit/ }).click()
 	const editor = page.getByRole("dialog", { name: "Edit Record", exact: true })
 	await expect(editor.getByText("SHENG SIONG 9902")).toBeVisible()
-	await expectModalExit(page, '[role="dialog"]', () =>
+	await expectModalExit(page, editor, () =>
 		editor.getByRole("button", { name: "Save changes", exact: true }).click(),
 	)
 })
@@ -1279,12 +1236,142 @@ test("Record creator: the Mismatch line slides open with the field note instead 
 }, async ({ page }) => {
 	const dialog = await openRecordCreator(page)
 	await expect(dialog.getByRole("status")).toHaveCount(0)
-	const samples = await sampleVisibleRowAnimations(page, '[role="dialog"] [role="status"]', () =>
+	const samples = await paintedRows(page, dialog.getByRole("status"), () =>
 		recordAmount(dialog).fill("-12.34"),
 	)
 	const line = samples.find(sample => sample.text.includes("Mismatch"))
 	expect(line, "the Mismatch line is sampled").toBeDefined()
-	const tops = (line?.frames ?? []).map(frame => Math.round(frame.layoutY))
+	const tops = (line?.frames ?? []).map(frame => Math.round(frame.y))
 	// The note opens over several frames, so the line passes through in-between positions.
 	expect(new Set(tops).size, `positions ${tops.join(", ")}`).toBeGreaterThan(2)
+})
+
+test("Record editor: an Allocation card grows around its error, pushing the next card down, without squashing its amount, its remove button or the error", {
+	tag: "@motion",
+}, async ({ page }) => {
+	// A tall viewport keeps both Allocation cards on screen while the first grows.
+	await page.setViewportSize({ width: page.viewportSize()?.width ?? 1440, height: 1400 })
+	// Uniqlo Basics has two Allocations, Contactless 1001 and Contactless 1002, one card each.
+	const dialog = await openRecordEditor(page, IDS.records.split)
+	const removes = await Promise.all(
+		["Contactless 1001", "Contactless 1002"].map(async statement => {
+			const button = dialog.getByRole("button", {
+				name: `Remove Uniqlo Basics · ${statement}`,
+				exact: true,
+			})
+			return { button, y: (await box(button)).y }
+		}),
+	)
+	// The upper card errs; the lower card is the next one.
+	const [upper, lower] = removes.toSorted((a, b) => a.y - b.y)
+	if (!upper || !lower) throw new Error("Two Allocation cards")
+	const [first, second] = [upper.button, lower.button]
+	// The upper Allocation's Amount is the one between its remove button and the next card's.
+	const amounts = dialog.getByLabel("Amount", { exact: true })
+	const index = (
+		await amounts.evaluateAll(fields => fields.map(field => field.getBoundingClientRect().y))
+	).findIndex(y => y > upper.y && y < lower.y)
+	expect(index, "the upper Allocation has an Amount").toBeGreaterThan(-1)
+	const amount = amounts.nth(index)
+	await expect(amount).not.toHaveValue("0")
+	await amount.fill("0")
+	// The card's own bottom edge: where its fill ends, going down from just left of its Amount
+	// (inside the card's padding, clear of the Amount and of the error under it).
+	const inside = async () => {
+		const field = await box(amount)
+		return { x: field.x - 5, y: field.y + field.height / 2 }
+	}
+	const edgeBefore = await paintedEdgeBelow(page, await inside())
+	const error = dialog.getByText(/^The amount must be (positive|negative)\.$/)
+	const { targets } = await record(page, [amount, first, second, error], () =>
+		dialog.getByRole("button", { name: "Save changes", exact: true }).click(),
+	)
+	await expect(error).toHaveCount(1)
+	const [field, own, following, message] = targets.map(samples => samples[0])
+	if (!field || !own || !following || !message)
+		throw new Error("The amount, both remove buttons and the error paint")
+	// The card grows: the next card's remove button moves down from the first one's.
+	const gap = (index: number) =>
+		(following.frames.at(index)?.y ?? 0) - (own.frames.at(index)?.y ?? 0)
+	expect(gap(-1) - gap(0), "the next card moves down as the card grows").toBeGreaterThan(4)
+	// The card itself grows: its own painted edge moves down from its own remove button, which
+	// sits above the Amount, so a card that only moves down, or only gains outer space, does not count.
+	const edgeAfter = await paintedEdgeBelow(page, await inside())
+	const height = (edge: number, index: number) => edge - (own.frames.at(index)?.y ?? edge)
+	expect(
+		height(edgeAfter, -1) - height(edgeBefore, 0),
+		"the card's own edge moves down from its remove button",
+	).toBeGreaterThan(4)
+	// The error opens inside the card: under its Amount, above the card's edge.
+	const rest = (sample: typeof field) => sample.frames.at(-1) ?? { y: 0, height: 0 }
+	expect(rest(message).y, "the error sits under the Amount").toBeGreaterThan(
+		rest(field).y + rest(field).height - 1,
+	)
+	expect(
+		rest(message).y + rest(message).height,
+		"the error sits inside the card",
+	).toBeLessThanOrEqual(edgeAfter)
+	for (const sample of [field, own, following, message])
+		for (const frame of sample.frames)
+			expect(
+				[frame.scaleX, frame.scaleY].map(scale => Math.round(scale * 1000) / 1000),
+				`${sample.text} is never squashed (${frame.time})`,
+			).toEqual([1, 1])
+})
+
+test("Record creator: learned chips rise in after it opens, and appear without moving under reduced motion", {
+	tag: "@motion",
+}, async ({ page }) => {
+	// A tall viewport fits the whole creator, so every chip is on screen while it enters.
+	await page.setViewportSize({ width: page.viewportSize()?.width ?? 1440, height: 1400 })
+	await seed(page, populatedWith(learnedCoffee(), { statement_rules: [starbucksRule] }))
+	const creator = page.getByRole("dialog", { name: "Create New Record", exact: true })
+	const chips = creator.getByLabel("Suggestions from past Records").getByRole("button")
+	for (const reducedMotion of ["no-preference", "reduce"] as const) {
+		await page.emulateMedia({ reducedMotion })
+		await page.goto("/allocator?select=1")
+		await page
+			.getByRole("checkbox", { name: "Select statement t1-s-free-1", exact: true })
+			.click()
+		const { targets } = await record(page, [chips, creator], () =>
+			page.getByRole("button", { name: "Create Record", exact: true }).click(),
+		)
+		const learned = (targets[0] ?? []).filter(sample => sample.frames.length > 0)
+		expect(learned.map(sample => sample.text).toSorted()).toEqual([
+			"Alex",
+			"Coffee with team",
+			"Raffles Place",
+		])
+		if (reducedMotion === "reduce") expectPaintedStill(learned, 3)
+		else {
+			const dialog = targets[1]?.[0]?.frames ?? []
+			for (const chip of learned) {
+				// Read against the creator, which enters with its own fade and zoom.
+				const relative = chip.frames.flatMap(frame => {
+					const around = dialog.find(other => other.time === frame.time)
+					return around && around.opacity > 0.05
+						? [
+								{
+									opacity: frame.opacity / around.opacity,
+									offset: (frame.y - around.y) / around.scaleY,
+								},
+							]
+						: []
+				})
+				const rest = relative.at(-1)
+				if (!rest) throw new Error(`${chip.text} was not painted inside the creator`)
+				expect(rest.opacity, `${chip.text} settles visible`).toBeGreaterThan(0.99)
+				expect(
+					Math.min(...relative.map(value => value.opacity)),
+					`${chip.text} fades in after the creator`,
+				).toBeLessThan(0.9)
+				expect(
+					Math.max(...relative.map(value => value.offset)) - rest.offset,
+					`${chip.text} rises into place`,
+				).toBeGreaterThan(1)
+			}
+		}
+		await page.keyboard.press("Escape")
+		await expect(creator).toHaveCount(0)
+	}
 })

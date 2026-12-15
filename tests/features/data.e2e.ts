@@ -5,9 +5,9 @@ import { readFile } from "node:fs/promises"
 import type { Page } from "@playwright/test"
 import { fixture, IDS } from "../fixtures"
 import { expect, seed, test } from "../support/browser"
-import { expectModalMotion } from "../support/modal-motion"
-import { expectModalEntrance, expectModalExit } from "../support/motion"
+import { expectModalEntrance, expectModalExit, expectModalMotion } from "../support/modal-motion"
 import { storedRows } from "../support/record-editing"
+import { driveBackup, startOver } from "../support/startup"
 import { fakeDrive } from "../support/workflows"
 
 /** Collects every request the page makes to Google and fails each one. */
@@ -272,7 +272,7 @@ test("Drive overwrite confirmation: opens and closes on Cancel with motion, and 
 	},
 }, async ({ page }) => {
 	const { keep } = await openConflict(page)
-	await expectModalMotion(page, '[role="alertdialog"]', {
+	await expectModalMotion(page, confirmation(page), {
 		open: () => keep.click(),
 		close: () =>
 			confirmation(page).getByRole("button", { name: "Cancel", exact: true }).click(),
@@ -285,8 +285,8 @@ test("Drive overwrite confirmation: closes on Replace Drive backup with motion, 
 	for (const reducedMotion of ["no-preference", "reduce"] as const) {
 		await page.emulateMedia({ reducedMotion })
 		const { drive, keep } = await openConflict(page)
-		await expectModalEntrance(page, '[role="alertdialog"]', () => keep.click())
-		await expectModalExit(page, '[role="alertdialog"]', () =>
+		await expectModalEntrance(page, confirmation(page), () => keep.click())
+		await expectModalExit(page, confirmation(page), () =>
 			confirmation(page)
 				.getByRole("button", { name: "Replace Drive backup", exact: true })
 				.click(),
@@ -294,4 +294,70 @@ test("Drive overwrite confirmation: closes on Replace Drive backup with motion, 
 		await expect(page.getByText("Saved data to your Drive.", { exact: true })).toBeVisible()
 		expect(drive.rejected).toEqual([])
 	}
+})
+
+// ---------------------------------------------------------------------------------------------
+// Startup seeding beside existing rows (BD-044)
+
+/** A Drive copy another device saved, holding one Account this browser has never had. */
+const elsewhere = driveBackup({
+	accounts: [{ id: "drive-acc", name: "DRIVE COPY", balance: 0, bank: "UOB" }],
+})
+
+/** Drive was left alone: it still holds the other device's copy, and nothing was uploaded. */
+function expectDriveUntouched(drive: Awaited<ReturnType<typeof fakeDrive>>) {
+	expect(
+		drive.requests.filter(request => request.includes("/upload/")),
+		"no upload reached Drive",
+	).toEqual([])
+	expect(drive.backup === elsewhere, "Drive still holds the other device's copy").toBe(true)
+	expect(drive.rejected).toEqual([])
+}
+
+test("Drive sync: starter rows seeded beside an existing workspace still count as changes, so a Drive copy waits for a decision instead of replacing them", async ({
+	page,
+}) => {
+	// A workspace that holds an Account but was never seeded, as one restored before seeding
+	// ran. Starting the app seeds the starter Categories beside it.
+	await seed(
+		page,
+		fixture("empty", {
+			accounts: [{ id: "frank", name: "FRANK", balance: 0, bank: "OCBC" }],
+			meta: [],
+		}),
+	)
+	const drive = await fakeDrive(page, {
+		signedIn: true,
+		modifiedTime: "2026-10-14T09:00:00.000Z",
+		backup: elsewhere,
+	})
+	await page.goto("/sync")
+	await expect(page.getByText("Needs your decision").first()).toBeVisible({ timeout: 20_000 })
+	// While the conflict waits for a decision, Drive keeps the other device's copy.
+	expectDriveUntouched(drive)
+
+	await page.goto("/accounts")
+	await expect(page.getByRole("main").getByText("FRANK", { exact: true })).toBeVisible()
+	await expect(page.getByRole("main").getByText("DRIVE COPY", { exact: true })).toHaveCount(0)
+	await page.goto("/categories")
+	await expect(page.getByRole("main").getByText("Groceries", { exact: true })).toBeVisible()
+	expectDriveUntouched(drive)
+})
+
+test("Drive sync: a fresh workspace's untouched starter rows give way to the Drive copy", async ({
+	page,
+}) => {
+	const drive = await fakeDrive(page, {
+		signedIn: true,
+		modifiedTime: "2026-10-14T09:00:00.000Z",
+		backup: elsewhere,
+	})
+	await startOver(page, "/accounts")
+	await expect(page.getByRole("main").getByText("DRIVE COPY", { exact: true })).toBeVisible({
+		timeout: 20_000,
+	})
+	await page.goto("/sync")
+	await expect(page.getByText("Needs your decision")).toHaveCount(0)
+	// Taking in the Drive copy writes nothing back to Drive.
+	expectDriveUntouched(drive)
 })

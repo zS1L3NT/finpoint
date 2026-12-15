@@ -368,7 +368,7 @@ test("Statement preview: opens and closes with motion, and without movement unde
 	await page.goto("/statements")
 	const link = statementLink(page, "SHENG SIONG 9902")
 	await expect(link).toBeVisible()
-	await expectModalMotion(page, '[role="dialog"]', {
+	await expectModalMotion(page, page.getByRole("dialog", { name: "Statement", exact: true }), {
 		open: () => link.click(),
 		close: () => page.keyboard.press("Escape"),
 	})
@@ -381,8 +381,12 @@ test("Pending Statement editor: opens and closes with motion, and without moveme
 	await page.goto("/statements")
 	const create = page.getByRole("button", { name: "Create Pending Statement", exact: true })
 	await expect(create).toBeVisible()
-	await expectModalMotion(page, '[role="dialog"]', {
-		open: () => create.click(),
-		close: () => page.keyboard.press("Escape"),
-	})
+	await expectModalMotion(
+		page,
+		page.getByRole("dialog", { name: "Create Pending Statement", exact: true }),
+		{
+			open: () => create.click(),
+			close: () => page.keyboard.press("Escape"),
+		},
+	)
 })

@@ -1,0 +1,13 @@
+diff --git a/src/components/dialogs/record-editor.tsx b/src/components/dialogs/record-editor.tsx
+index 92c4a425..8c998216 100644
+--- a/src/components/dialogs/record-editor.tsx
++++ b/src/components/dialogs/record-editor.tsx
+@@ -627,7 +627,7 @@ function RecordEditForm({
+ 													scale: 0.98,
+ 													transition: TRANSITION.fast,
+ 												}}
+-												transition={{ layout: SPRING.snappy }}
++												transition={{ layout: { duration: 0.2, ease: "easeOut" } }}
+ 											>
+ 												<form.Field
+ 													name={`statements[${index}].amount` as const}

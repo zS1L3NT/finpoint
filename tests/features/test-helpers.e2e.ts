@@ -3,14 +3,9 @@
 // probe pages, not the app.
 import { expect, type Page, test } from "@playwright/test"
 import { installDateOnly, setDateOnly } from "../support/date-only"
-import {
-	expectModalExit,
-	expectPopupEntrance,
-	expectReducedRowMovement,
-	expectVisibleRowCascade,
-	sampleVisibleRowAnimations,
-} from "../support/motion"
-import { expectPaintedStill, paintedRows } from "../support/shell"
+import { expectModalExit } from "../support/modal-motion"
+import { expectPopupEntrance, expectVisibleRowCascade } from "../support/motion"
+import { asRowSamples, expectPaintedStill, paintedRows } from "../support/painted"
 
 const october = new Date("2026-10-15T12:00:00+08:00").getTime()
 const september = new Date("2026-09-15T12:00:00+08:00").getTime()
@@ -192,12 +187,12 @@ test("date-only clock: init script replay keeps the newest override in every ord
 	}
 })
 
-// A sheet slides out without fading; a dialog fades. The exit check must judge each by the
-// element it observes, so finding the modal by its role gives the same verdict as any other
-// way of finding it (review-T13 finding 3).
-const modal = (slot: string) => `
-	<div data-slot="${slot.replace("content", "overlay")}" style="position:fixed;inset:0;background:#0008"></div>
-	<div data-slot="${slot}" role="dialog" aria-label="Probe" style="position:fixed;right:0;top:0;width:300px;height:500px;background:white">Probe</div>`
+// A sheet slides out without fading; a dialog fades. The exit check tells them apart by what a
+// person sees, not by markup: a sheet rests against a viewport edge, a dialog away from every
+// edge (review-T13 finding 3).
+const modal = (place: string) => `
+	<div style="position:fixed;inset:0;background:#0008"></div>
+	<div role="dialog" aria-label="Probe" style="position:fixed;${place};width:300px;height:500px;background:white">Probe</div>`
 const slideOut = (page: Page) =>
 	page.evaluate(() => {
 		const [overlay, popup] = [...document.body.children] as HTMLElement[]
@@ -218,20 +213,20 @@ const slideOut = (page: Page) =>
 		})
 	})
 
-test("modal exit check: a sheet that slides out passes when found by its role", {
+test("modal exit check: a sheet against the viewport edge passes when it slides out without fading", {
 	tag: "@motion",
 }, async ({ page }) => {
-	await page.setContent(modal("sheet-content"))
-	await expectModalExit(page, '[role="dialog"]', () => slideOut(page))
+	await page.setContent(modal("right:0;top:0"))
+	await expectModalExit(page, page.getByRole("dialog", { name: "Probe" }), () => slideOut(page))
 })
 
-test("modal exit check: a dialog that slides out without fading fails when found by its role", {
+test("modal exit check: a centred dialog that slides out without fading fails", {
 	tag: "@motion",
 }, async ({ page }) => {
-	await page.setContent(modal("dialog-content"))
-	await expect(expectModalExit(page, '[role="dialog"]', () => slideOut(page))).rejects.toThrow(
-		/Popup must animate before removal/,
-	)
+	await page.setContent(modal("left:200px;top:100px"))
+	await expect(
+		expectModalExit(page, page.getByRole("dialog", { name: "Probe" }), () => slideOut(page)),
+	).rejects.toThrow(/Popup must animate before removal/)
 })
 
 // Fault injection verifies the sampler assertions themselves; product tests use real components.
@@ -239,49 +234,6 @@ test("modal exit check: a dialog that slides out without fading fails when found
 // Fault injection verifies the assertions themselves; product suites use real components.
 // Probes sharing a helper run as steps of one test: every step rebuilds its own
 // document with setContent, so no probe state leaks into the next one.
-test("reduced-motion assertion: positional probes accept immediate changes and reject animated movement", {
-	tag: "@motion",
-}, async ({ page }) => {
-	for (const moving of [false, true]) {
-		await test.step(`reduced-motion assertion: ${moving ? "rejects animated" : "accepts immediate"} positional changes while retaining fades`, async () => {
-			await page.setContent("<button>Show</button>")
-			await page.evaluate(moving => {
-				document.getElementsByTagName("button")[0]?.addEventListener("click", () => {
-					const row = document.createElement("div")
-					row.setAttribute("role", "listitem")
-					row.setAttribute("aria-roledescription", "reduced")
-					row.textContent = "Data row"
-					row.style.transform = "translateY(10px)"
-					row.style.opacity = "0"
-					document.body.append(row)
-					if (moving)
-						row.animate(
-							[
-								{ transform: "translateY(10px)", opacity: 0 },
-								{ transform: "none", opacity: 1 },
-							],
-							{ duration: 300, easing: "steps(1, end)", fill: "forwards" },
-						)
-					else
-						requestAnimationFrame(() => {
-							row.style.transform = "none"
-							row.style.opacity = "1"
-							row.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 })
-						})
-				})
-			}, moving)
-			const samples = await sampleVisibleRowAnimations(
-				page,
-				'[aria-roledescription="reduced"]',
-				() => page.getByRole("button", { name: "Show" }).click(),
-			)
-			if (moving)
-				expect(() => expectReducedRowMovement(samples)).toThrow(/positional animation/)
-			else expectReducedRowMovement(samples)
-		})
-	}
-})
-
 test("painted-motion observer: under reduced motion accepts a still or fading card and rejects translation, scale, rotation and a moving wrapper", {
 	tag: "@motion",
 }, async ({ page }) => {
@@ -319,7 +271,7 @@ test("painted-motion observer: under reduced motion accepts a still or fading ca
 						)
 				})
 			}, fault)
-			const samples = await paintedRows(page, "cards", () =>
+			const samples = await paintedRows(page, page.getByRole("article"), () =>
 				page.getByRole("button", { name: "Show" }).click(),
 			)
 			expect(samples).toHaveLength(1)
@@ -356,7 +308,7 @@ test("painted-motion observer: sees an entrance on an ancestor wrapper as the ca
 			)
 		})
 	})
-	const [sample] = await paintedRows(page, "cards", () =>
+	const [sample] = await paintedRows(page, page.getByRole("article"), () =>
 		page.getByRole("button", { name: "Show" }).click(),
 	)
 	if (!sample) throw new Error("The card was not observed")
@@ -467,33 +419,35 @@ test("cascade assertion: fault probes accept an intact cascade and reject cutoff
 		await test.step(`cascade assertion: ${fault === "none" ? "accepts" : "rejects"} ${fault}`, async () => {
 			await page.setViewportSize({ width: 1920, height: 1440 })
 			await page.setContent("<main></main>")
-			const samples = await sampleVisibleRowAnimations(page, '[role="listitem"]', () =>
-				page.evaluate(fault => {
-					for (let index = 0; index < 20; index++) {
-						const row = document.createElement("div")
-						row.setAttribute("role", "listitem")
-						row.textContent = `Row ${index}`
-						row.style.height = "40px"
-						const main = document.getElementsByTagName("main")[0]
-						if (!main) throw new Error("Probe surface missing")
-						main.append(row)
-						if (fault === "cutoff" && index >= 12) continue
-						const delay =
-							fault === "late batch" && index >= 12
-								? 264
-								: fault === "reverse"
-									? (19 - index) * 22
-									: index * 22
-						const enter = () =>
-							row.animate([{ opacity: 0 }, { opacity: 1 }], {
-								duration: 220,
-								delay,
-								fill: "both",
-							})
-						if (fault === "flash") setTimeout(enter, 70)
-						else enter()
-					}
-				}, fault),
+			const samples = asRowSamples(
+				await paintedRows(page, page.getByRole("listitem"), () =>
+					page.evaluate(fault => {
+						for (let index = 0; index < 20; index++) {
+							const row = document.createElement("div")
+							row.setAttribute("role", "listitem")
+							row.textContent = `Row ${index}`
+							row.style.height = "40px"
+							const main = document.getElementsByTagName("main")[0]
+							if (!main) throw new Error("Probe surface missing")
+							main.append(row)
+							if (fault === "cutoff" && index >= 12) continue
+							const delay =
+								fault === "late batch" && index >= 12
+									? 264
+									: fault === "reverse"
+										? (19 - index) * 22
+										: index * 22
+							const enter = () =>
+								row.animate([{ opacity: 0 }, { opacity: 1 }], {
+									duration: 220,
+									delay,
+									fill: "both",
+								})
+							if (fault === "flash") setTimeout(enter, 70)
+							else enter()
+						}
+					}, fault),
+				),
 			)
 			expect(samples).toHaveLength(20)
 			if (fault === "none") expectVisibleRowCascade(samples, 20)
@@ -505,42 +459,46 @@ test("cascade assertion: fault probes accept an intact cascade and reject cutoff
 	}
 	await test.step("cascade assertion: rejects a sub-millisecond native delay masquerading as a visible stagger", async () => {
 		await page.setContent("<main></main>")
-		const samples = await sampleVisibleRowAnimations(page, '[role="listitem"]', () =>
-			page.evaluate(() => {
-				for (let index = 0; index < 2; index++) {
-					const row = document.createElement("div")
-					row.setAttribute("role", "listitem")
-					row.textContent = `Row ${index}`
-					row.style.height = "40px"
-					document.getElementsByTagName("main")[0]?.append(row)
-					row.animate([{ opacity: 0 }, { opacity: 1 }], {
-						delay: 60 + index * 0.1,
-						duration: 220,
-						fill: "both",
-					})
-				}
-			}),
+		const samples = asRowSamples(
+			await paintedRows(page, page.getByRole("listitem"), () =>
+				page.evaluate(() => {
+					for (let index = 0; index < 2; index++) {
+						const row = document.createElement("div")
+						row.setAttribute("role", "listitem")
+						row.textContent = `Row ${index}`
+						row.style.height = "40px"
+						document.getElementsByTagName("main")[0]?.append(row)
+						row.animate([{ opacity: 0 }, { opacity: 1 }], {
+							delay: 60 + index * 0.1,
+							duration: 220,
+							fill: "both",
+						})
+					}
+				}),
+			),
 		)
 		expect(() => expectVisibleRowCascade(samples, 2)).toThrow(/visible item order/)
 	})
 	await test.step("cascade assertion: rejects a whole scheduled list compressed into ten milliseconds", async () => {
 		await page.setViewportSize({ width: 1920, height: 1440 })
 		await page.setContent("<main></main>")
-		const samples = await sampleVisibleRowAnimations(page, '[role="listitem"]', () =>
-			page.evaluate(() => {
-				for (let index = 0; index < 20; index++) {
-					const row = document.createElement("div")
-					row.setAttribute("role", "listitem")
-					row.textContent = `Row ${index}`
-					row.style.height = "40px"
-					document.getElementsByTagName("main")[0]?.append(row)
-					row.animate([{ opacity: 0 }, { opacity: 1 }], {
-						delay: 60 + index * 0.5,
-						duration: 220,
-						fill: "both",
-					})
-				}
-			}),
+		const samples = asRowSamples(
+			await paintedRows(page, page.getByRole("listitem"), () =>
+				page.evaluate(() => {
+					for (let index = 0; index < 20; index++) {
+						const row = document.createElement("div")
+						row.setAttribute("role", "listitem")
+						row.textContent = `Row ${index}`
+						row.style.height = "40px"
+						document.getElementsByTagName("main")[0]?.append(row)
+						row.animate([{ opacity: 0 }, { opacity: 1 }], {
+							delay: 60 + index * 0.5,
+							duration: 220,
+							fill: "both",
+						})
+					}
+				}),
+			),
 		)
 		expect(() => expectVisibleRowCascade(samples, 20)).toThrow(/span visible cascade progress/)
 	})
@@ -586,22 +544,24 @@ test("cascade assertion: count probes at 13 and 15 items reject simultaneous tai
 		await test.step(`cascade assertion: rejects a simultaneous tail with ${count} items`, async () => {
 			await page.setViewportSize({ width: 1920, height: 1440 })
 			await page.setContent("<main></main>")
-			const samples = await sampleVisibleRowAnimations(page, '[role="listitem"]', () =>
-				page.evaluate(count => {
-					for (let index = 0; index < count; index++) {
-						const row = document.createElement("div")
-						row.setAttribute("role", "listitem")
-						row.textContent = `Row ${index}`
-						row.style.height = "40px"
-						document.getElementsByTagName("main")[0]?.append(row)
-						const delay = index < 12 ? index * 22 : 242
-						row.animate([{ opacity: 0 }, { opacity: 1 }], {
-							duration: 220,
-							delay,
-							fill: "both",
-						})
-					}
-				}, count),
+			const samples = asRowSamples(
+				await paintedRows(page, page.getByRole("listitem"), () =>
+					page.evaluate(count => {
+						for (let index = 0; index < count; index++) {
+							const row = document.createElement("div")
+							row.setAttribute("role", "listitem")
+							row.textContent = `Row ${index}`
+							row.style.height = "40px"
+							document.getElementsByTagName("main")[0]?.append(row)
+							const delay = index < 12 ? index * 22 : 242
+							row.animate([{ opacity: 0 }, { opacity: 1 }], {
+								duration: 220,
+								delay,
+								fill: "both",
+							})
+						}
+					}, count),
+				),
 			)
 			expect(samples).toHaveLength(count)
 			expect(() => expectVisibleRowCascade(samples, count)).toThrow(
@@ -612,22 +572,24 @@ test("cascade assertion: count probes at 13 and 15 items reject simultaneous tai
 		await test.step(`cascade assertion: accepts a bounded compressed stagger with ${count} items`, async () => {
 			await page.setViewportSize({ width: 1920, height: 1440 })
 			await page.setContent("<main></main>")
-			const samples = await sampleVisibleRowAnimations(page, '[role="listitem"]', () =>
-				page.evaluate(count => {
-					for (let index = 0; index < count; index++) {
-						const row = document.createElement("div")
-						row.setAttribute("role", "listitem")
-						row.textContent = `Row ${index}`
-						row.style.height = "40px"
-						document.getElementsByTagName("main")[0]?.append(row)
-						const delay = (450 * index) / (index + 15)
-						row.animate([{ opacity: 0 }, { opacity: 1 }], {
-							duration: 220,
-							delay,
-							fill: "both",
-						})
-					}
-				}, count),
+			const samples = asRowSamples(
+				await paintedRows(page, page.getByRole("listitem"), () =>
+					page.evaluate(count => {
+						for (let index = 0; index < count; index++) {
+							const row = document.createElement("div")
+							row.setAttribute("role", "listitem")
+							row.textContent = `Row ${index}`
+							row.style.height = "40px"
+							document.getElementsByTagName("main")[0]?.append(row)
+							const delay = (450 * index) / (index + 15)
+							row.animate([{ opacity: 0 }, { opacity: 1 }], {
+								duration: 220,
+								delay,
+								fill: "both",
+							})
+						}
+					}, count),
+				),
 			)
 			expect(samples).toHaveLength(count)
 			expectVisibleRowCascade(samples, count)
@@ -636,32 +598,34 @@ test("cascade assertion: count probes at 13 and 15 items reject simultaneous tai
 		await test.step(`cascade assertion: accepts a frame-tied fallback with ${count} items`, async () => {
 			await page.setViewportSize({ width: 1920, height: 1440 })
 			await page.setContent("<main></main>")
-			const samples = await sampleVisibleRowAnimations(page, '[role="listitem"]', () =>
-				page.evaluate(count => {
-					const main = document.getElementsByTagName("main")[0]
-					if (!main) throw new Error("Probe surface missing")
-					const rows: HTMLDivElement[] = []
-					for (let index = 0; index < count; index++) {
-						const row = document.createElement("div")
-						row.setAttribute("role", "listitem")
-						row.textContent = `Row ${index}`
-						row.style.height = "40px"
-						row.style.opacity = "0"
-						main.append(row)
-						rows.push(row)
-					}
-					const start = performance.now()
-					const tick = (now: number) => {
-						rows.forEach((row, index) => {
-							const delay = 60 + (450 * index) / (index + 15)
-							row.style.opacity = String(
-								Math.max(0, Math.min(1, (now - start - delay) / 220)),
-							)
-						})
-						if (now - start < 800) requestAnimationFrame(tick)
-					}
-					requestAnimationFrame(tick)
-				}, count),
+			const samples = asRowSamples(
+				await paintedRows(page, page.getByRole("listitem"), () =>
+					page.evaluate(count => {
+						const main = document.getElementsByTagName("main")[0]
+						if (!main) throw new Error("Probe surface missing")
+						const rows: HTMLDivElement[] = []
+						for (let index = 0; index < count; index++) {
+							const row = document.createElement("div")
+							row.setAttribute("role", "listitem")
+							row.textContent = `Row ${index}`
+							row.style.height = "40px"
+							row.style.opacity = "0"
+							main.append(row)
+							rows.push(row)
+						}
+						const start = performance.now()
+						const tick = (now: number) => {
+							rows.forEach((row, index) => {
+								const delay = 60 + (450 * index) / (index + 15)
+								row.style.opacity = String(
+									Math.max(0, Math.min(1, (now - start - delay) / 220)),
+								)
+							})
+							if (now - start < 800) requestAnimationFrame(tick)
+						}
+						requestAnimationFrame(tick)
+					}, count),
+				),
 			)
 			expect(samples).toHaveLength(count)
 			expectVisibleRowCascade(samples, count)
@@ -672,29 +636,31 @@ test("cascade assertion: count probes at 13 and 15 items reject simultaneous tai
 		await test.step(`cascade assertion: fallback rejects a simultaneous ${count}-item tail`, async () => {
 			await page.setContent("<main></main>")
 			await page.setViewportSize({ width: 1920, height: 1440 })
-			const samples = await sampleVisibleRowAnimations(page, '[role="listitem"]', () =>
-				page.evaluate(count => {
-					const rows = Array.from({ length: count }, (_, index) => {
-						const row = document.createElement("div")
-						row.setAttribute("role", "listitem")
-						row.textContent = `Row ${index}`
-						row.style.cssText = "height:40px;opacity:0"
-						document.getElementsByTagName("main")[0]?.append(row)
-						return row
-					})
-					const start = performance.now()
-					const tick = (now: number) => {
-						rows.forEach((row, index) => {
-							const scheduledIndex = Math.min(index, 11)
-							const delay = 60 + (450 * scheduledIndex) / (scheduledIndex + 15)
-							row.style.opacity = String(
-								Math.max(0, Math.min(1, (now - start - delay) / 220)),
-							)
+			const samples = asRowSamples(
+				await paintedRows(page, page.getByRole("listitem"), () =>
+					page.evaluate(count => {
+						const rows = Array.from({ length: count }, (_, index) => {
+							const row = document.createElement("div")
+							row.setAttribute("role", "listitem")
+							row.textContent = `Row ${index}`
+							row.style.cssText = "height:40px;opacity:0"
+							document.getElementsByTagName("main")[0]?.append(row)
+							return row
 						})
-						if (now - start < 800) requestAnimationFrame(tick)
-					}
-					requestAnimationFrame(tick)
-				}, count),
+						const start = performance.now()
+						const tick = (now: number) => {
+							rows.forEach((row, index) => {
+								const scheduledIndex = Math.min(index, 11)
+								const delay = 60 + (450 * scheduledIndex) / (scheduledIndex + 15)
+								row.style.opacity = String(
+									Math.max(0, Math.min(1, (now - start - delay) / 220)),
+								)
+							})
+							if (now - start < 800) requestAnimationFrame(tick)
+						}
+						requestAnimationFrame(tick)
+					}, count),
+				),
 			)
 			expect(samples).toHaveLength(count)
 			expect(() => expectVisibleRowCascade(samples, count)).toThrow(
@@ -710,16 +676,15 @@ test("modal exit assertion: missing popup or backdrop motion fails even when bot
 	for (const broken of ["none", "popup", "backdrop", "flash", "remount"] as const) {
 		await test.step(`modal exit assertion: ${broken} missing animation`, async () => {
 			await page.setContent(
-				'<div data-slot="dialog-overlay"></div><div data-slot="dialog-content" role="dialog" aria-label="Modal">Modal</div><button>Close</button>',
+				`<div style="position:fixed;inset:0;background:#0008"></div>
+				<div role="dialog" aria-label="Modal" style="position:fixed;left:200px;top:100px;width:300px;height:200px;background:white">Modal</div>
+				<button style="position:relative;z-index:1">Close</button>`,
 			)
 			await page.evaluate(broken => {
 				document.getElementsByTagName("button")[0]?.addEventListener("click", () => {
-					for (const [name, slot] of [
-						["popup", "dialog-content"],
-						["backdrop", "dialog-overlay"],
-					]) {
+					for (const name of ["popup", "backdrop"]) {
 						// The probe page holds the backdrop first and the popup second.
-						const element = document.body.children[slot === "dialog-overlay" ? 0 : 1]
+						const element = document.body.children[name === "backdrop" ? 0 : 1]
 						if (!element) throw new Error("Missing modal probe")
 						if (broken === name) element.remove()
 						else
@@ -748,7 +713,7 @@ test("modal exit assertion: missing popup or backdrop motion fails even when bot
 					}
 				})
 			}, broken)
-			const result = expectModalExit(page, '[role="dialog"]', () =>
+			const result = expectModalExit(page, page.getByRole("dialog", { name: "Modal" }), () =>
 				page.getByRole("button", { name: "Close" }).click(),
 			)
 			if (broken === "none") await result

@@ -1,0 +1,13 @@
+--- a/src/components/charts/chart-frame.tsx
++++ b/src/components/charts/chart-frame.tsx
+@@ -188,8 +188,8 @@
+ 									key={introKey}
+ 									height={size.height}
+ 									initial={{ width: 0 }}
+-									animate={{ width: size.width }}
+-									transition={{ duration: CHART_INTRO_MS / 1000, ease: EASE_OUT }}
++									animate={{ width: [0, size.width, size.width, 0, 0, size.width, size.width] }}
++									transition={{ duration: CHART_INTRO_MS / 1000 + 0.3, times: [0, 0.55, 0.6, 0.601, 0.8, 0.801, 1], ease: EASE_OUT }}
+ 									onAnimationComplete={() => setPlayed(introKey)}
+ 								/>
+ 							</clipPath>

@@ -44,8 +44,8 @@ Two suites live here until ticket T21:
 | `tests/features/<feature>.e2e.ts` | One file per user-facing feature (the lists, the Record editor, the Dashboard, …) | Playwright, `desktop` and `mobile` projects |
 | `tests/logic/<module>.test.ts` | One file per `src/logic` module, plus `backup`, `migrations`, `drive-auth` and `currency` for the `src/data` and `src/lib` seams they test | `bun test` |
 | `tests/fixtures/` | The three seeding scenarios as JSON, their generator, and `fixture()` | both |
-| `tests/support/` | `browser.ts`, `database.ts`, the adapters and `modal-motion.ts` (new suite); everything else there is old-suite | both |
-| `tests/proofs/<D-NNN>.diff` | Sabotage patches that prove a guard red | prove-red |
+| `tests/support/` | `browser.ts`, `database.ts`, the adapters, `painted.ts` and `modal-motion.ts` (new suite); everything else there is old-suite | both |
+| `tests/proofs/<id>.diff` | Sabotage patches that prove a guard red, and controls it must survive (see [Proof names](#proof-names)) | prove-red |
 | `tests/tools/*.test.ts` | Self-tests of `check-tests`, `prove-red` and the mutation map: each planted spoof and the failure it must produce | `bun test` |
 
 The writer slices in `.scratch/pstack-rewrite/research/writer-slices.tsv` fix each file's name and owner.
@@ -140,10 +140,34 @@ of those conditions sets it itself:
 
 Then the condition appears where the test reads it, and a project does not run every other test again.
 
-`@motion` is the only tag. A test that calls a frame sampler must carry it (the `motion` check). Modal motion has one helper:
-`expectModalMotion(page, '[role="dialog"]', { open, close })` from `tests/support/modal-motion`. It
-checks the entrance and the exit with motion, then again under reduced motion. Annotate the test with
-the component file that owns the modal, as `tests/features/accounts.e2e.ts` shows:
+`@motion` is the only tag. A test that calls a frame sampler must carry it (the `motion` check).
+
+The new suite has one frame sampler, `tests/support/painted.ts`. It follows the elements a Locator
+names and records what a person sees of each, frame by frame: the painted opacity (its own times
+every ancestor's), where it paints, and the scale and rotation its transforms and its ancestors' add
+up to, plus the scheduled starts of its own fades. So it does not matter which wrapper the app
+animates, and nothing is found by markup.
+
+- `paintedRows(page, items, reveal, { fresh })` records the items `items` names while `reveal` runs,
+  until they rest. Items that arrive during `reveal` are followed from their first painted frame: the
+  page records every added element, and the Locator is resolved again every few frames to name them.
+  With `fresh`, items named before `reveal` are left out.
+- `record(page, [locators], reveal, { until })` does the same for several Locators at once, so a test
+  can read one element against another (a chip against its dialog).
+- `paintedTexts(page, scope, texts, reveal, duration)` follows texts, with every rendered copy.
+- `expectPaintedStill`, `restsThroughout` and `asRowSamples` (for `expectVisibleRowCascade`) read the
+  recordings.
+
+The old suite's selector-string samplers (`sampleVisibleRowAnimations`, and `expectModalEntrance` and
+`expectModalExit` in `tests/support/motion.ts`) are refused to the new suite by the `selectors` check.
+
+Modal motion has one helper: `expectModalMotion(page, modal, { open, close })` from
+`tests/support/modal-motion`, where `modal` is a Locator such as
+`page.getByRole("dialog", { name: "Edit Account", exact: true })`. It checks the entrance and the exit
+with motion, then again under reduced motion. The backdrop is the element painted behind the modal
+that covers the viewport, found by walking from the modal. A sheet rests against a viewport edge
+and may slide out; a dialog must fade. Annotate the test with the component file that owns the
+modal, as `tests/features/accounts.e2e.ts` shows:
 
 ```ts
 test("Account editor: opens and closes with motion, and without movement under reduced motion", {
@@ -164,11 +188,12 @@ needs one guard in `tests/logic/*.test.ts`. A guard is the test whose title ends
 | --- | --- |
 | `guards` | a decision has no running guard, a title names an unknown id, an id is used twice, a guard has the wrong runner, a guard names a `lint` or `review` decision, a skipped, fixme or expected-failure test carries an id, or a *broken, to restore* decision's guard is not one plain `test.fixme` / `test.todo` |
 | `titles` | a title is not `<subject>: <behaviour>`, contains a tag, or contains a bracketed code other than the trailing id; a test or describe title is not one string literal; a test is declared in a form the checker cannot read |
-| `selectors` | a test, or a test helper it reaches, uses a test id, a class name, a `data-*` attribute, a non-ARIA selector, XPath or a CSS engine |
-| `motion` | a test calls a frame sampler, directly, under another name or through a helper, without the `@motion` tag in its options; a hook samples frames; a `tests/core` file reaches `support/motion` through any chain of imports |
+| `selectors` | a test, or a test helper it reaches, uses a test id, a class name, a `data-*` attribute, a non-ARIA selector, XPath or a CSS engine, or calls the old suite's selector-string samplers |
+| `motion` | a test calls a frame sampler (`support/motion` or `support/painted`), directly, under another name or through a helper, without the `@motion` tag in its options; a hook samples frames; a `tests/core` file reaches either sampler through any chain of imports |
 | `imports` | a domain test, or a helper it reaches, imports a logic function outside the stable list (however the import is spelled, including re-exports); any new-suite import is dynamic or unresolvable; a new test reaches an old-suite helper |
 | `groups` | a browser test file is in no CI group of its tier or in more than one (a features file belongs to both tiers) |
 | `modals` | a component that renders a `Dialog`, `Sheet` or `AlertDialog` has no running `@motion` test, annotated with its file, that awaits `expectModalMotion` from `tests/support/modal-motion` in its own body |
+| `proofs` | a file in `tests/proofs` breaks the [proof names](#proof-names), names a decision id that is not in `docs/decisions.md`, is not a patch, or changes a file in `tests/` |
 
 Each error names the file to edit and the change to make. `bun run guards` runs the `guards` check alone.
 
@@ -226,9 +251,24 @@ selector that ends in `.test.ts` runs `bun test`; anything else runs Playwright.
 after the patch, and Playwright serves each build. Without it, the tool starts the worktree's dev servers
 once. Its self-tests are `tests/tools/prove-red.test.ts`.
 
-A patch must not touch `tests/`. Commit a sabotage patch as `tests/proofs/<D-NNN>.diff`. To turn an old
-breaking commit into a patch that still applies, write it against today's code:
+A patch must not touch `tests/`. Commit a sabotage patch in `tests/proofs`, named as below. To turn an
+old breaking commit into a patch that still applies, write it against today's code:
 `git diff HEAD <fix-sha>^ -- <file> > tests/proofs/D-NNN.diff`, then trim it to the breaking hunk.
+
+### Proof names
+
+A proof is named for what it guards, then what it breaks. The `proofs` check enforces the shape.
+
+| Name | Holds |
+| --- | --- |
+| `<id>.diff` | the main proof: the patch that turns the guard red |
+| `<id>-<what it breaks>.diff` | another way to break the same guard, such as `D-093-asterisk.diff` |
+| `<id>-control.diff`, `<id>-<what>-control.diff` | a legitimate variant the guard must pass: prove-red with it reports `NOT PROVEN`, every selected test passing after the patch |
+| `behaviour-<what it breaks>.diff` | a proof for a behaviour with no id, such as `behaviour-cascade-tail-collapse.diff` |
+
+`<id>` is a decision in `docs/decisions.md` (`D-NNN`, checked to exist) or a behaviour from the browser
+or domain inventory (`BB-NNN`, `BD-NNN`), whose test names it in its coverage row. The words are
+lowercase and joined by hyphens.
 
 ## Ledger replacement
 
