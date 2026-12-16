@@ -31,7 +31,13 @@ import {
 	tallyStatementAllocations,
 } from "@/logic/statement-enrichment"
 import { ValidationError, Validator } from "@/logic/validate"
-import type { Allocation, AnalyticsTreatment, Record as AppRecord, Statement } from "@/types"
+import type {
+	Allocation,
+	Record as AppRecord,
+	MonthlyBudgetChoice,
+	Statement,
+	TreatmentChoice,
+} from "@/types"
 
 export type RecordDetail = AppRecord & {
 	statements: Array<Statement & { pivot: Allocation }>
@@ -299,99 +305,65 @@ export async function getRecord(id: string): Promise<RecordDetail> {
 
 export type RecordStatementInput = { id: string; amount: number }
 
-export type RecordInput = {
+/**
+ * What a Record write takes. The choices are already resolved: the editor builds them from its
+ * form, so the logic never reads a form's source flags.
+ */
+export type RecordDraft = {
 	title: string
-	people?: string[]
-	location?: string | null
+	people: string[]
+	location: string | null
 	/** A string, even an empty one, means the Record goes from `location` to here. */
-	to_location?: string | null
-	description?: string | null
+	to_location: string | null
+	description: string | null
 	datetime: string
 	amount: number
 	category_id: string
-	analytics_treatment?: string | null
-	monthly_budget_id?: string | null
-	monthly_budget_source?: string | null
-	statements?: RecordStatementInput[]
+	treatment: TreatmentChoice
+	monthly_budget: MonthlyBudgetChoice
+	statements: RecordStatementInput[]
 }
 
-function validateRecordInput(input: RecordInput) {
+function validateRecordDraft(draft: RecordDraft) {
 	const v = new Validator()
-	const title = v.text(input.title, "title")
-	const datetime = v.datetime(input.datetime, "datetime")
-	const amount = v.amount(input.amount, "amount")
-	const category_id = v.text(input.category_id, "category_id", "Select a category.")
-	if (input.analytics_treatment) {
+	const title = v.text(draft.title, "title")
+	const datetime = v.datetime(draft.datetime, "datetime")
+	const amount = v.amount(draft.amount, "amount")
+	const category_id = v.text(draft.category_id, "category_id", "Select a category.")
+	if (draft.treatment.kind === "explicit")
 		v.oneOf(
-			input.analytics_treatment,
+			draft.treatment.value,
 			"analytics_treatment",
 			TREATMENT_VALUES,
 			"Invalid treatment.",
 		)
-	}
-	if (input.monthly_budget_source != null)
-		v.oneOf(
-			input.monthly_budget_source,
-			"monthly_budget_source",
-			["category", "manual"] as const,
-			"Invalid Monthly Budget choice.",
-		)
-	if (input.monthly_budget_id != null && typeof input.monthly_budget_id !== "string")
-		v.reject("monthly_budget_id", "Invalid Monthly Budget.")
-	if (
-		input.people != null &&
-		!(Array.isArray(input.people) && input.people.every(p => typeof p === "string"))
-	)
-		v.reject("people", "Invalid People.")
-	const people = [...new Set((input.people ?? []).map(p => p.trim()).filter(Boolean))]
+	const people = [...new Set(draft.people.map(p => p.trim()).filter(Boolean))]
 	// Going somewhere needs both ends; a single place stays optional.
-	const split = typeof input.to_location === "string"
+	const split = typeof draft.to_location === "string"
 	const rawLocation = split
-		? v.text(input.location, "location", "Enter where this started.")
-		: v.nullableText(input.location)
+		? v.text(draft.location, "location", "Enter where this started.")
+		: v.nullableText(draft.location)
 	const rawToLocation = split
-		? v.text(input.to_location, "to_location", "Enter where this ended.")
+		? v.text(draft.to_location, "to_location", "Enter where this ended.")
 		: null
 	const location = rawLocation ? normalizeLocation(rawLocation) : null
 	const to_location = rawToLocation ? normalizeLocation(rawToLocation) : null
 	if (split && rawLocation && !location) v.reject("location", "Enter where this started.")
 	if (split && rawToLocation && !to_location) v.reject("to_location", "Enter where this ended.")
 	v.throwIfInvalid()
-	return { ...input, title, people, location, to_location, datetime, amount, category_id }
-}
-
-function analyticsValues(
-	input: RecordInput,
-	existing?: RecordRow,
-): Pick<RecordRow, "treatment_choice" | "monthly_budget_choice"> {
-	return {
-		treatment_choice:
-			"analytics_treatment" in input
-				? input.analytics_treatment
-					? { kind: "explicit", value: input.analytics_treatment as AnalyticsTreatment }
-					: { kind: "category" }
-				: (existing?.treatment_choice ?? { kind: "category" }),
-		monthly_budget_choice:
-			input.monthly_budget_source === "category"
-				? { kind: "category" }
-				: "monthly_budget_id" in input
-					? input.monthly_budget_id
-						? { kind: "explicit", id: input.monthly_budget_id }
-						: { kind: "unbudgeted" }
-					: (existing?.monthly_budget_choice ?? { kind: "category" }),
-	}
+	return { ...draft, title, people, location, to_location, datetime, amount, category_id }
 }
 
 /**
  * An explicit Monthly Budget must exist and be active; a Record that already has an archived
  * one keeps it, so its history stays editable.
  */
-async function checkMonthlyBudget(input: RecordInput, existing?: RecordRow) {
-	if (input.monthly_budget_source === "category" || !input.monthly_budget_id) return
-	const budget = await db.monthly_budgets.get(input.monthly_budget_id)
+async function checkMonthlyBudget({ monthly_budget: choice }: RecordDraft, existing?: RecordRow) {
+	if (choice.kind !== "explicit") return
+	const budget = await db.monthly_budgets.get(choice.id)
 	const kept =
 		existing?.monthly_budget_choice.kind === "explicit" &&
-		existing.monthly_budget_choice.id === input.monthly_budget_id
+		existing.monthly_budget_choice.id === choice.id
 	if (!budget || (budget.archived && !kept))
 		throw new ValidationError({
 			monthly_budget_id: [
@@ -452,10 +424,10 @@ function budgetCovers(budget: { start_date: string; end_date: string }, datetime
 	return budget.start_date <= day && day <= budget.end_date
 }
 
-export async function createRecord(input: RecordInput) {
-	const dto = validateRecordInput(input)
+export async function createRecord(draft: RecordDraft) {
+	const dto = validateRecordDraft(draft)
 
-	const statements = dto.statements ?? []
+	const statements = dto.statements
 
 	return db.transaction(
 		"rw",
@@ -479,7 +451,6 @@ export async function createRecord(input: RecordInput) {
 			const location_id = await placeLocation(index, dto.location, "location")
 			const to_location_id = await placeLocation(index, dto.to_location, "to_location")
 
-			const analytics = analyticsValues(dto)
 			const id = newId()
 			await db.records.add({
 				id,
@@ -491,7 +462,8 @@ export async function createRecord(input: RecordInput) {
 				datetime: inputToStored(dto.datetime),
 				amount: dto.amount,
 				category_id: dto.category_id,
-				...analytics,
+				treatment_choice: dto.treatment,
+				monthly_budget_choice: dto.monthly_budget,
 				revision: 1,
 			})
 			for (const item of statements) {
@@ -520,7 +492,7 @@ export async function createRecord(input: RecordInput) {
  * remaining amount and date. All or none are created.
  */
 export async function createMatchingRecords(
-	input: Omit<RecordInput, "datetime" | "amount" | "statements">,
+	details: Omit<RecordDraft, "datetime" | "amount" | "statements">,
 	statementIds: string[],
 ) {
 	return db.transaction(
@@ -550,7 +522,7 @@ export async function createMatchingRecords(
 				)
 				if (!amount) continue
 				await createRecord({
-					...input,
+					...details,
 					datetime: inferRecordDatetime([statement]).value,
 					amount,
 					statements: [{ id: statement.id, amount }],
@@ -562,10 +534,11 @@ export async function createMatchingRecords(
 	)
 }
 
-export async function updateRecord(id: string, input: RecordInput & { revision?: number }) {
-	const dto = validateRecordInput(input)
+/** `revision` is the one the editor opened; a newer one in storage means another write got there first. */
+export async function updateRecord(id: string, draft: RecordDraft, revision: number) {
+	const dto = validateRecordDraft(draft)
 
-	const statements = dto.statements ?? []
+	const statements = dto.statements
 
 	return db.transaction(
 		"rw",
@@ -581,7 +554,7 @@ export async function updateRecord(id: string, input: RecordInput & { revision?:
 		async () => {
 			const existing = await db.records.get(id)
 			if (!existing) throw new Error("Record not found.")
-			if (input.revision !== undefined && Number(input.revision) !== existing.revision) {
+			if (revision !== existing.revision) {
 				throw new ConflictError("This Record changed while you were editing it.")
 			}
 			const category = await db.categories.get(dto.category_id)
@@ -594,7 +567,6 @@ export async function updateRecord(id: string, input: RecordInput & { revision?:
 			const location_id = await placeLocation(index, dto.location, "location")
 			const to_location_id = await placeLocation(index, dto.to_location, "to_location")
 
-			const analytics = analyticsValues(dto, existing)
 			await db.records.update(id, {
 				title: dto.title.trim(),
 				people: dto.people,
@@ -604,7 +576,8 @@ export async function updateRecord(id: string, input: RecordInput & { revision?:
 				datetime: inputToStored(dto.datetime),
 				amount: dto.amount,
 				category_id: dto.category_id,
-				...analytics,
+				treatment_choice: dto.treatment,
+				monthly_budget_choice: dto.monthly_budget,
 				revision: existing.revision + 1,
 			})
 			await pruneLocations()

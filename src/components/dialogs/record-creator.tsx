@@ -40,6 +40,7 @@ import { canUseMonthlyBudget } from "@/lib/analytics"
 import { COLLAPSE_MOTION, FIELD_NOTE_COLLAPSE_MOTION, SPRING, TRANSITION } from "@/lib/motion"
 import { cn, formatCurrency, formatDatetime, pluralize, round2 } from "@/lib/utils"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
+import { formChoices } from "@/logic/record-choices"
 import { inferRecordDatetime } from "@/logic/record-defaults"
 import { createMatchingRecords, createRecord, recordCompletions } from "@/logic/records"
 import { recommendationAutofill, statementRecommendations } from "@/logic/statement-rules"
@@ -194,9 +195,7 @@ export default function RecordCreatorDialog({
 						to_location: value.split_location ? value.to_location : null,
 						description: value.description,
 						category_id: value.category_id,
-						analytics_treatment: value.analytics_treatment || null,
-						monthly_budget_id: value.monthly_budget_id || null,
-						monthly_budget_source: value.monthly_budget_source,
+						...formChoices(value),
 					}
 					await createRecord({
 						...details,

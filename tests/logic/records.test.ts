@@ -102,9 +102,7 @@ test("Record: a new one inherits its Category's choices; explicit choices stay w
 		treatment_choice: { kind: "category" },
 		monthly_budget_choice: { kind: "category" },
 		analytics_treatment: "spending",
-		analytics_treatment_source: "category",
 		monthly_budget_id: daily,
-		monthly_budget_source: "category",
 	})
 	const explicit = await createRecord(
 		lunch({ title: "Explicit", treatment: "income", monthlyBudget: { id: recurring } }),
@@ -112,10 +110,8 @@ test("Record: a new one inherits its Category's choices; explicit choices stay w
 	// Income cannot take a Monthly Budget: the choice is kept but none shows.
 	expect(await getRecord(explicit)).toMatchObject({
 		analytics_treatment: "income",
-		analytics_treatment_source: "manual",
 		monthly_budget_id: null,
 		monthly_budget_choice: { kind: "explicit", id: recurring },
-		monthly_budget_source: "manual",
 	})
 
 	await setFood("income", recurring)
@@ -211,12 +207,10 @@ test("Record: inherits Automatic from its Category, and picking Automatic explic
 	expect(await getRecord(id)).toMatchObject({
 		analytics_treatment: "automatic",
 		treatment_choice: { kind: "category" },
-		analytics_treatment_source: "category",
 	})
 	await updateRecord(id, lunch({ treatment: "automatic" }))
 	expect(await getRecord(id)).toMatchObject({
 		treatment_choice: { kind: "explicit", value: "automatic" },
-		analytics_treatment_source: "manual",
 	})
 	await setFood("income", null)
 	expect((await getRecord(id)).analytics_treatment).toBe("automatic")
@@ -626,6 +620,22 @@ test("Record: a Monthly Budget archived after use stays on its Records and their
 	})
 	expect(await refused(createRecord(lunch({ monthlyBudget: { id: "gone" } })))).toEqual({
 		monthly_budget_id: ["Monthly Budget not found."],
+	})
+})
+
+test("Record: an archived Monthly Budget is kept only by the Record already on it, not by one moving from another", async () => {
+	const trips = {
+		name: "Trips",
+		color: "#123456",
+		month: "2026-10-01",
+		amount: 100,
+		scope: "month",
+	}
+	const { id: archived } = await upsertMonthlyBudget(trips)
+	await upsertMonthlyBudget({ ...trips, id: archived, archived: true })
+	const other = await createRecord(lunch({ monthlyBudget: { id: recurring } }))
+	expect(await refused(updateRecord(other, lunch({ monthlyBudget: { id: archived } })))).toEqual({
+		monthly_budget_id: ["Select an active Monthly Budget."],
 	})
 })
 

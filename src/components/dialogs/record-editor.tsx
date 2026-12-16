@@ -57,6 +57,7 @@ import { canUseMonthlyBudget, treatmentLabel } from "@/lib/analytics"
 import { FIELD_NOTE_COLLAPSE_MOTION, SPRING, TRANSITION } from "@/lib/motion"
 import { cn, formatCurrency, parseDatetime, round2 } from "@/lib/utils"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
+import { formChoices } from "@/logic/record-choices"
 import {
 	ConflictError,
 	deleteRecord,
@@ -263,21 +264,22 @@ function RecordEditForm({
 			run(async () => {
 				setSubmitError("")
 				try {
-					await updateRecord(record.id, {
-						title: value.title,
-						people: value.people,
-						location: value.location,
-						to_location: value.split_location ? value.to_location : null,
-						description: value.description,
-						datetime: value.datetime,
-						amount: value.amount,
-						category_id: value.category_id,
-						analytics_treatment: value.analytics_treatment || null,
-						monthly_budget_id: value.monthly_budget_id || null,
-						monthly_budget_source: value.monthly_budget_source,
-						revision: value.revision,
-						statements: value.statements,
-					})
+					await updateRecord(
+						record.id,
+						{
+							title: value.title,
+							people: value.people,
+							location: value.location,
+							to_location: value.split_location ? value.to_location : null,
+							description: value.description,
+							datetime: value.datetime,
+							amount: value.amount,
+							category_id: value.category_id,
+							...formChoices(value),
+							statements: value.statements,
+						},
+						value.revision,
+					)
 					onDone()
 					return true
 				} catch (cause) {
@@ -928,7 +930,7 @@ function RecordPreview({
 								<span className="grid gap-0.5">
 									{treatmentLabel(record.analytics_treatment)}
 									<span className="text-xs text-muted-foreground">
-										{record.analytics_treatment_source === "category"
+										{record.treatment_choice.kind === "category"
 											? `Set by ${record.category.name}`
 											: "Set manually"}
 									</span>

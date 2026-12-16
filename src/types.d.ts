@@ -82,10 +82,8 @@ export type Record = {
 	analytics_treatment: AnalyticsTreatment
 	treatment_choice: TreatmentChoice
 	monthly_budget_choice: MonthlyBudgetChoice
-	analytics_treatment_source: "category" | "manual"
 	revision: number
 	monthly_budget_id: string | null
-	monthly_budget_source: "category" | "manual" | null
 	monthly_budget?: MonthlyBudget | null
 }
 
