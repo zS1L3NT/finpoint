@@ -310,21 +310,28 @@ export async function importDbs(files: File[]): Promise<ImportResult> {
 					files: ["Account details are missing from this export."],
 				})
 			}
+			// ePOSB Kids exports name the account in several words and split references into Ref1-3.
+			const kids = data.some(row => row.includes("Transaction Ref1"))
 			const info = (details[1] ?? "").split(" ")
-			const accountId = (info[1] ?? "").replace(/-/g, "")
+			const accountId = (kids ? info.at(-1) : info[1])?.replace(/-/g, "")
 			if (!accountId)
 				throw new ValidationError({
 					files: ["Account details are missing from this export."],
 				})
-			await ensureAccount(accountId, info[0] ?? accountId, "DBS")
+			await ensureAccount(
+				accountId,
+				(kids ? info.slice(0, -1).join(" ") : info[0]) || accountId,
+				"DBS",
+			)
 
+			const references = kids
+				? ["Transaction Ref1", "Transaction Ref2", "Transaction Ref3"]
+				: ["Supplementary Code", "Client Reference", "Additional Reference"]
 			const rows: Parsed[] = []
 			for (const statement of statementRows(data, [
 				"Transaction Date",
 				"Status",
-				"Supplementary Code",
-				"Client Reference",
-				"Additional Reference",
+				...references,
 				"Debit Amount",
 				"Credit Amount",
 			])) {
@@ -334,11 +341,8 @@ export async function importDbs(files: File[]): Promise<ImportResult> {
 					})
 				}
 				const datetime = parseStatementDate(statement["Transaction Date"])
-				const description = [
-					statement["Supplementary Code"],
-					statement["Client Reference"],
-					statement["Additional Reference"],
-				]
+				const description = references
+					.map(reference => statement[reference])
 					.filter(v => v && v.trim() !== "" && v.trim() !== "-")
 					.join(", ")
 				rows.push({
