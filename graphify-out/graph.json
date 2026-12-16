@@ -8962,7 +8962,7 @@
       "file_type": "code",
       "norm_label": "importocbc()",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L403"
+      "source_location": "L407"
     },
     {
       "id": "src_logic_importer_importrevolut",
@@ -8974,7 +8974,7 @@
       "file_type": "code",
       "norm_label": "importrevolut()",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L446"
+      "source_location": "L450"
     },
     {
       "id": "src_logic_importer_importuob",
@@ -8986,7 +8986,7 @@
       "file_type": "code",
       "norm_label": "importuob()",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L362"
+      "source_location": "L366"
     },
     {
       "id": "src_logic_importer_parseamount",
@@ -14146,7 +14146,7 @@
       "file_type": "code",
       "norm_label": "replacefile()",
       "source_file": "tests/domain/importer.test.ts",
-      "source_location": "L188"
+      "source_location": "L210"
     },
     {
       "id": "tests_domain_importer_test_revolutfile",
@@ -52469,7 +52469,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L319",
+      "source_location": "L321",
       "weight": 1.0
     },
     {
@@ -52481,7 +52481,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L322",
+      "source_location": "L331",
       "weight": 1.0
     },
     {
@@ -52493,7 +52493,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L336",
+      "source_location": "L343",
       "weight": 1.0
     },
     {
@@ -52505,7 +52505,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L348",
+      "source_location": "L352",
       "weight": 1.0
     },
     {
@@ -52553,7 +52553,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L404",
+      "source_location": "L408",
       "weight": 1.0
     },
     {
@@ -52565,7 +52565,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L410",
+      "source_location": "L414",
       "weight": 1.0
     },
     {
@@ -52577,24 +52577,12 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L417",
+      "source_location": "L421",
       "weight": 1.0
     },
     {
       "source": "src_logic_importer_importocbc",
       "target": "src_logic_importer_parsestatementdate",
-      "relation": "calls",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "context": "call",
-      "source_file": "src/logic/importer.ts",
-      "source_location": "L426",
-      "weight": 1.0
-    },
-    {
-      "source": "src_logic_importer_importocbc",
-      "target": "src_logic_importer_debitcreditamount",
       "relation": "calls",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -52606,6 +52594,18 @@
     },
     {
       "source": "src_logic_importer_importocbc",
+      "target": "src_logic_importer_debitcreditamount",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/logic/importer.ts",
+      "source_location": "L434",
+      "weight": 1.0
+    },
+    {
+      "source": "src_logic_importer_importocbc",
       "target": "src_logic_accounts_ensureaccount",
       "relation": "calls",
       "_origin": "ast",
@@ -52613,36 +52613,12 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L438",
+      "source_location": "L442",
       "weight": 1.0
     },
     {
       "source": "src_logic_importer_importrevolut",
       "target": "src_logic_validate_validationerror",
-      "relation": "calls",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "context": "call",
-      "source_file": "src/logic/importer.ts",
-      "source_location": "L451",
-      "weight": 1.0
-    },
-    {
-      "source": "src_logic_importer_importrevolut",
-      "target": "src_logic_importer_importfiles",
-      "relation": "calls",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "context": "call",
-      "source_file": "src/logic/importer.ts",
-      "source_location": "L452",
-      "weight": 1.0
-    },
-    {
-      "source": "src_logic_importer_importrevolut",
-      "target": "src_logic_importer_selectedaccount",
       "relation": "calls",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -52654,6 +52630,30 @@
     },
     {
       "source": "src_logic_importer_importrevolut",
+      "target": "src_logic_importer_importfiles",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/logic/importer.ts",
+      "source_location": "L456",
+      "weight": 1.0
+    },
+    {
+      "source": "src_logic_importer_importrevolut",
+      "target": "src_logic_importer_selectedaccount",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/logic/importer.ts",
+      "source_location": "L459",
+      "weight": 1.0
+    },
+    {
+      "source": "src_logic_importer_importrevolut",
       "target": "src_logic_importer_statementrows",
       "relation": "calls",
       "_origin": "ast",
@@ -52661,7 +52661,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L458",
+      "source_location": "L462",
       "weight": 1.0
     },
     {
@@ -52673,7 +52673,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L477",
+      "source_location": "L481",
       "weight": 1.0
     },
     {
@@ -52685,7 +52685,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L478",
+      "source_location": "L482",
       "weight": 1.0
     },
     {
@@ -52697,7 +52697,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L478",
+      "source_location": "L482",
       "weight": 1.0
     },
     {
@@ -52709,7 +52709,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L363",
+      "source_location": "L367",
       "weight": 1.0
     },
     {
@@ -52721,7 +52721,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L369",
+      "source_location": "L373",
       "weight": 1.0
     },
     {
@@ -52733,7 +52733,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L379",
+      "source_location": "L383",
       "weight": 1.0
     },
     {
@@ -52745,7 +52745,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L381",
+      "source_location": "L385",
       "weight": 1.0
     },
     {
@@ -52757,7 +52757,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L387",
+      "source_location": "L391",
       "weight": 1.0
     },
     {
@@ -52769,7 +52769,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L392",
+      "source_location": "L396",
       "weight": 1.0
     },
     {
@@ -60749,7 +60749,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "tests/domain/importer.test.ts",
-      "source_location": "L188",
+      "source_location": "L210",
       "weight": 1.0
     },
     {
@@ -122418,7 +122418,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/logic/importer.ts",
-      "source_location": "L362",
+      "source_location": "L366",
       "weight": 1.0
     },
     {
@@ -122429,7 +122429,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/logic/importer.ts",
-      "source_location": "L403",
+      "source_location": "L407",
       "weight": 1.0
     },
     {
@@ -122440,7 +122440,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/logic/importer.ts",
-      "source_location": "L446",
+      "source_location": "L450",
       "weight": 1.0
     },
     {
@@ -130191,7 +130191,7 @@
       "confidence_score": 0.85,
       "context": "argument",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L358",
+      "source_location": "L362",
       "weight": 1.0
     },
     {
@@ -130215,7 +130215,7 @@
       "confidence_score": 0.85,
       "context": "argument",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L442",
+      "source_location": "L446",
       "weight": 1.0
     },
     {
@@ -130227,7 +130227,7 @@
       "confidence_score": 0.85,
       "context": "argument",
       "source_file": "src/logic/importer.ts",
-      "source_location": "L399",
+      "source_location": "L403",
       "weight": 1.0
     },
     {
@@ -131247,7 +131247,7 @@
       "confidence_score": 0.85,
       "context": "collection",
       "source_file": "tests/domain/importer.test.ts",
-      "source_location": "L115",
+      "source_location": "L137",
       "weight": 1.0
     },
     {
@@ -131259,7 +131259,7 @@
       "confidence_score": 0.85,
       "context": "collection",
       "source_file": "tests/domain/importer.test.ts",
-      "source_location": "L122",
+      "source_location": "L144",
       "weight": 1.0
     },
     {
@@ -132865,5 +132865,5 @@
       "source_file": "tests/README.md"
     }
   ],
-  "built_at_commit": "bcff04c8e1ac0db7d4a49cee951aa04ffb35a2d9"
+  "built_at_commit": "7e14ef794d42f55f7b543864483c34d8bdf61608"
 }

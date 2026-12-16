@@ -109,6 +109,28 @@ test("DBS preserves repeated blank-description Statements within one export", as
 	expect(await importDbs([dbsFile("", "", 2)])).toEqual({ imported: 0, reindexed: 0, skipped: 2 })
 })
 
+test("DBS imports ePOSB Kids exports with references split into Ref1-3", async () => {
+	const csv = [
+		'"Account Details For:","ePOSBkids Account 123-45678-9",,,,,,,',
+		'"Statement as at:","16 Dec 2026",,,,,,,',
+		'"",,,,,,,,',
+		'"Transaction Date","Transaction Code","Description","Transaction Ref1","Transaction Ref2","Transaction Ref3","Status","Debit Amount","Credit Amount"',
+		'"01 Dec 2026","ICT","PayNow Transfer 1234567 To: SHOP OTHR PayNow transfer","PayNow Transfer 1234567","To: SHOP","OTHR PayNow transfer","Settled",12.34,""',
+		'"30 Nov 2026","INT","  ","","","","Settled","",0.56',
+	].join("\n")
+	const file = () => new File([csv], "transaction_history.csv", { type: "text/csv" })
+
+	expect(await importDbs([file()])).toEqual({ imported: 2, reindexed: 0, skipped: 0 })
+	expect(await db.accounts.get("123456789")).toMatchObject({ name: "ePOSBkids Account", bank: "DBS" })
+	expect(
+		(await db.statements.orderBy("datetime").toArray()).map(s => [s.datetime, s.description, s.amount]),
+	).toEqual([
+		["2026-11-30 00:00", "", 0.56],
+		["2026-12-01 00:00", "PayNow Transfer 1234567, To: SHOP, OTHR PayNow transfer", -12.34],
+	])
+	expect(await importDbs([file()])).toEqual({ imported: 0, reindexed: 0, skipped: 2 })
+})
+
 for (const bank of [
 	{
 		name: "UOB",
