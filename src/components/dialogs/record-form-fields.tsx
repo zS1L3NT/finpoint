@@ -1,0 +1,425 @@
+import { createFormHook, createFormHookContexts, useStore } from "@tanstack/react-form"
+import { AnimatePresence, motion } from "framer-motion"
+import { AllocationMismatch } from "@/components/allocate-bar"
+import { AllocationEditCard, BankMark } from "@/components/dialogs/item-preview"
+import AmountField from "@/components/form/amount-field"
+import CategoryField from "@/components/form/category-field"
+import DatetimeField from "@/components/form/datetime-field"
+import LocationField from "@/components/form/location-field"
+import PeopleField from "@/components/form/people-field"
+import RecordAnalyticsFields from "@/components/form/record-analytics-fields"
+import TextField from "@/components/form/text-field"
+import TextareaField from "@/components/form/textarea-field"
+import { formatRowTime } from "@/components/table/record-columns"
+import { Badge } from "@/components/ui/badge"
+import { FieldGroup } from "@/components/ui/field"
+import type { useApiFormErrors } from "@/hooks/use-api-form-errors"
+import { FIELD_NOTE_COLLAPSE_MOTION, SPRING, TRANSITION } from "@/lib/motion"
+import { formatCurrency, round2 } from "@/lib/utils"
+import type { listMonthlyBudgets } from "@/logic/monthly-budgets"
+import type { CategoryWithChildren, RuleField, Statement } from "@/types"
+
+/** What the Record creator and the Record editor have in common; the editor's form adds its revision. */
+type RecordFormValues = {
+	title: string
+	people: string[]
+	location: string
+	to_location: string
+	split_location: boolean
+	datetime: string
+	amount: number
+	category_id: string
+	analytics_treatment: string
+	monthly_budget_id: string
+	monthly_budget_source: "category" | "manual"
+	description: string
+	statements: { id: string; amount: number }[]
+}
+
+type Completions = {
+	people: string[]
+	locations: React.ComponentProps<typeof LocationField>["places"]
+	locationTree?: React.ComponentProps<typeof LocationField>["tree"]
+}
+
+/** The creator's rule autofill: its notes, the touch that drops a note, and the learned chips. */
+type Autofill = {
+	note: (field: RuleField) => string | undefined
+	touch: (field: RuleField) => void
+	suggestions: (field: RuleField) => React.ReactNode
+	/** Set only with Statements to infer from. */
+	datetime?: (value: string) => { date?: string; time?: string }
+	amount?: string
+}
+
+type Api = Pick<
+	ReturnType<typeof useApiFormErrors>,
+	"getApiFieldErrors" | "mergeErrors" | "clearApiError"
+>
+
+// The editor's form carries a revision the creator's does not, so one `withForm` over both would not
+// type: each block takes the fields both forms have, mapped one to one.
+export const RECORD_FIELDS = {
+	title: "title",
+	people: "people",
+	location: "location",
+	to_location: "to_location",
+	split_location: "split_location",
+	datetime: "datetime",
+	amount: "amount",
+	category_id: "category_id",
+	analytics_treatment: "analytics_treatment",
+	monthly_budget_id: "monthly_budget_id",
+	monthly_budget_source: "monthly_budget_source",
+	description: "description",
+	statements: "statements",
+} as const
+
+const { fieldContext, formContext } = createFormHookContexts()
+
+export const { useAppForm, withFieldGroup } = createFormHook({
+	fieldContext,
+	formContext,
+	fieldComponents: {},
+	formComponents: {},
+})
+
+/** Title to Description, with the Mismatch note under Amount. */
+export const RecordFields = withFieldGroup<
+	RecordFormValues,
+	unknown,
+	{
+		categories: CategoryWithChildren[]
+		completions: Completions
+		titleSuggestions: string[]
+		locationSuggestions: string[]
+		api: Api
+		autofill?: Autofill
+	}
+>({
+	render: ({
+		group,
+		categories,
+		completions,
+		titleSuggestions,
+		locationSuggestions,
+		api,
+		autofill,
+	}) => {
+		const place = useStore(group.store, state => ({
+			location: state.values.location,
+			to_location: state.values.to_location,
+			split_location: state.values.split_location,
+		}))
+		const mismatch = useStore(group.store, state => ({
+			amount: round2(state.values.amount),
+			allocated: round2(state.values.statements.reduce((acc, el) => acc + el.amount, 0)),
+		}))
+		const isPendingAmount = mismatch.allocated !== mismatch.amount
+		// A field and its suggestions are one group, close together.
+		const grouped = (field: RuleField, input: React.ReactNode) =>
+			autofill ? (
+				<div className="grid gap-2">
+					{input}
+					{autofill.suggestions(field)}
+				</div>
+			) : (
+				input
+			)
+
+		return (
+			<FieldGroup>
+				{grouped(
+					"title",
+					<group.Field name="title">
+						{field => (
+							<TextField
+								id={field.name}
+								label="Title"
+								placeholder="What was this for?"
+								autopopulated={autofill?.note("title")}
+								value={field.state.value}
+								suggestions={titleSuggestions}
+								errors={api.mergeErrors(field.state.meta.errors, field.name)}
+								onChange={value => {
+									autofill?.touch("title")
+									field.handleChange(value)
+									api.clearApiError(field.name)
+								}}
+							/>
+						)}
+					</group.Field>,
+				)}
+				{grouped(
+					"people",
+					<group.Field name="people">
+						{field => (
+							<PeopleField
+								id={field.name}
+								label="People"
+								placeholder="Add people"
+								autopopulated={autofill?.note("people")}
+								value={field.state.value}
+								suggestions={completions.people}
+								errors={api.mergeErrors(field.state.meta.errors, field.name)}
+								onChange={value => {
+									field.handleChange(value)
+									autofill?.touch("people")
+									api.clearApiError(field.name)
+								}}
+							/>
+						)}
+					</group.Field>,
+				)}
+				{grouped(
+					"location",
+					<LocationField
+						id="location"
+						label="Location"
+						placeholder="e.g. Shop, Area, City"
+						value={place}
+						places={completions.locations}
+						tree={completions.locationTree}
+						suggestions={locationSuggestions}
+						autopopulated={autofill?.note("location")}
+						errors={{
+							location: api.getApiFieldErrors("location"),
+							to_location: api.getApiFieldErrors("to_location"),
+						}}
+						onChange={next => {
+							autofill?.touch("location")
+							group.setFieldValue("location", next.location)
+							group.setFieldValue("to_location", next.to_location)
+							group.setFieldValue("split_location", next.split_location)
+							api.clearApiError("location")
+							api.clearApiError("to_location")
+						}}
+					/>,
+				)}
+				<group.Field name="datetime">
+					{field => (
+						<DatetimeField
+							id={field.name}
+							autopopulated={
+								field.state.value
+									? autofill?.datetime?.(field.state.value)
+									: undefined
+							}
+							value={field.state.value}
+							errors={api.mergeErrors(field.state.meta.errors, field.name)}
+							onChange={value => {
+								field.handleChange(value)
+								api.clearApiError(field.name)
+							}}
+						/>
+					)}
+				</group.Field>
+				<group.Field name="amount">
+					{field => (
+						<AmountField
+							id={field.name}
+							pending={isPendingAmount}
+							label="Amount"
+							placeholder="0.00"
+							autopopulated={field.state.meta.isDirty ? undefined : autofill?.amount}
+							value={field.state.value}
+							errors={api.mergeErrors(field.state.meta.errors, field.name)}
+							onChange={value => {
+								field.handleChange(value)
+								api.clearApiError(field.name)
+							}}
+						/>
+					)}
+				</group.Field>
+				<AnimatePresence initial={false}>
+					{isPendingAmount && (
+						<motion.div className="overflow-hidden" {...FIELD_NOTE_COLLAPSE_MOTION}>
+							<AllocationMismatch
+								allocated={mismatch.allocated}
+								onUseAllocated={() => {
+									group.setFieldValue("amount", mismatch.allocated)
+									api.clearApiError("amount")
+								}}
+							/>
+						</motion.div>
+					)}
+				</AnimatePresence>
+				{grouped(
+					"category_id",
+					<group.Field name="category_id">
+						{field => (
+							<CategoryField
+								id={field.name}
+								label="Category"
+								autopopulated={autofill?.note("category_id")}
+								value={field.state.value}
+								categories={categories}
+								errors={api.mergeErrors(field.state.meta.errors, field.name)}
+								onChange={value => {
+									autofill?.touch("category_id")
+									field.handleChange(value?.id ?? "")
+									if (
+										group.getFieldValue("monthly_budget_source") === "category"
+									) {
+										group.setFieldValue(
+											"monthly_budget_id",
+											value?.default_monthly_budget_id ?? "",
+										)
+									}
+									api.clearApiError(field.name)
+								}}
+							/>
+						)}
+					</group.Field>,
+				)}
+				<group.Field name="description">
+					{field => (
+						<TextareaField
+							id={field.name}
+							label="Description"
+							placeholder="Optional notes"
+							value={field.state.value}
+							errors={api.mergeErrors(field.state.meta.errors, field.name)}
+							onChange={value => {
+								field.handleChange(value)
+								api.clearApiError(field.name)
+							}}
+						/>
+					)}
+				</group.Field>
+			</FieldGroup>
+		)
+	},
+})
+
+/** The Analytics section: Treatment and Monthly budget, beside the Category it follows. */
+export const RecordAnalytics = withFieldGroup<
+	RecordFormValues,
+	unknown,
+	{
+		categories: CategoryWithChildren[]
+		monthlyBudgets: Awaited<ReturnType<typeof listMonthlyBudgets>>
+		autofill?: Autofill
+	}
+>({
+	render: ({ group, categories, monthlyBudgets, autofill }) => {
+		const analytics = useStore(group.store, state => ({
+			treatment: state.values.analytics_treatment,
+			categoryId: state.values.category_id,
+			amount: state.values.amount,
+			monthlyBudgetId: state.values.monthly_budget_id,
+			monthlyBudgetSource: state.values.monthly_budget_source,
+		}))
+		const category = categories
+			.flatMap(category => [category, ...category.children])
+			.find(category => category.id === analytics.categoryId)
+
+		return (
+			<div>
+				<RecordAnalyticsFields
+					treatment={analytics.treatment}
+					categoryTreatment={category?.analytics_treatment}
+					categoryName={category?.name}
+					amount={analytics.amount}
+					monthlyBudgetId={analytics.monthlyBudgetId}
+					monthlyBudgetSource={analytics.monthlyBudgetSource}
+					categoryMonthlyBudgetId={category?.default_monthly_budget_id}
+					monthlyBudgets={monthlyBudgets}
+					treatmentSuggestions={autofill?.suggestions("analytics_treatment")}
+					monthlyBudgetSuggestions={autofill?.suggestions("monthly_budget_id")}
+					treatmentAutopopulated={autofill?.note("analytics_treatment")}
+					monthlyBudgetAutopopulated={autofill?.note("monthly_budget_id")}
+					onTreatmentChange={value => {
+						autofill?.touch("analytics_treatment")
+						group.setFieldValue("analytics_treatment", value)
+					}}
+					onMonthlyBudgetChange={(value, source) => {
+						autofill?.touch("monthly_budget_id")
+						group.setFieldValue("monthly_budget_id", value)
+						group.setFieldValue("monthly_budget_source", source)
+					}}
+				/>
+			</div>
+		)
+	},
+})
+
+/** One Statement a Record allocates, in the order of the form's `statements`. */
+type AllocationRow = {
+	statement: Statement
+	/** What the Statement has left to allocate, shown beside the amount. */
+	allocable: number
+	/** Present when the form may drop the Allocation. */
+	onRemove?: () => void
+}
+
+/** The Allocation cards, one amount field each. */
+export const RecordAllocations = withFieldGroup<
+	RecordFormValues,
+	unknown,
+	{ rows: AllocationRow[]; api: Api }
+>({
+	render: ({ group, rows, api }) => (
+		<div className="relative flex flex-col gap-2">
+			<AnimatePresence initial={false} mode="popLayout">
+				{rows.map(({ statement, allocable, onRemove }, index) => (
+					<motion.div
+						key={statement.id}
+						layout="position"
+						initial={{ opacity: 0, y: 6 }}
+						animate={{ opacity: 1, y: 0, transition: TRANSITION.base }}
+						exit={{ opacity: 0, scale: 0.98, transition: TRANSITION.fast }}
+						transition={{ layout: SPRING.snappy }}
+					>
+						<group.Field name={`statements[${index}].amount` as const}>
+							{field => {
+								const errors = api.mergeErrors(field.state.meta.errors, field.name)
+
+								return (
+									<AllocationEditCard
+										title={statement.description || "No description"}
+										badge={
+											statement.is_pending ? (
+												<Badge variant="warning" className="shrink-0">
+													Pending
+												</Badge>
+											) : null
+										}
+										media={<BankMark bank={statement.account.bank} />}
+										details={
+											<>
+												{statement.account.name} ·{" "}
+												<span className="whitespace-nowrap">
+													{formatRowTime(statement.datetime, false)}
+												</span>
+											</>
+										}
+										invalid={!!errors.length}
+										removeLabel={
+											onRemove &&
+											`Remove ${statement.description || "No description"}`
+										}
+										onRemove={onRemove}
+									>
+										<AmountField
+											id={field.name}
+											ariaLabel="Amount"
+											placeholder="0.00"
+											value={field.state.value}
+											errors={errors}
+											suffix={`of ${formatCurrency(allocable)}`}
+											onChange={value => {
+												field.handleChange(value)
+												api.clearApiError(field.name)
+											}}
+										/>
+									</AllocationEditCard>
+								)
+							}}
+						</group.Field>
+					</motion.div>
+				))}
+			</AnimatePresence>
+		</div>
+	),
+})

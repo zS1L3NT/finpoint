@@ -1,22 +1,17 @@
-import { useForm, useStore } from "@tanstack/react-form"
+import { useStore } from "@tanstack/react-form"
 import { useLiveQuery } from "dexie-react-hooks"
 import { AnimatePresence, motion } from "framer-motion"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
-import { AllocationMismatch } from "@/components/allocate-bar"
-import { AllocationEditCard, BankMark } from "@/components/dialogs/item-preview"
-import AmountField from "@/components/form/amount-field"
-import CategoryField from "@/components/form/category-field"
-import DatetimeField from "@/components/form/datetime-field"
-import LocationField from "@/components/form/location-field"
-import PeopleField from "@/components/form/people-field"
-import RecordAnalyticsFields from "@/components/form/record-analytics-fields"
+import {
+	RECORD_FIELDS,
+	RecordAllocations,
+	RecordAnalytics,
+	RecordFields,
+	useAppForm,
+} from "@/components/dialogs/record-form-fields"
 import RuleSuggestions, { ruleValueLabel } from "@/components/form/rule-suggestions"
-import TextField from "@/components/form/text-field"
-import TextareaField from "@/components/form/textarea-field"
 import { UiIcon as IconifyIcon } from "@/components/icon"
-import { formatRowTime } from "@/components/table/record-columns"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -31,13 +26,12 @@ import {
 	DialogTrigger,
 } from "@/components/ui/dialog"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { FieldGroup } from "@/components/ui/field"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { canUseMonthlyBudget } from "@/lib/analytics"
-import { COLLAPSE_MOTION, FIELD_NOTE_COLLAPSE_MOTION, SPRING, TRANSITION } from "@/lib/motion"
+import { COLLAPSE_MOTION, TRANSITION } from "@/lib/motion"
 import { cn, formatCurrency, formatDatetime, pluralize, round2 } from "@/lib/utils"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import { formChoices } from "@/logic/record-choices"
@@ -139,8 +133,7 @@ export default function RecordCreatorDialog({
 
 	const [submitError, setSubmitError] = useState("")
 
-	const { getApiFieldErrors, mergeErrors, clearApiError, resetApiErrors, setApiErrors } =
-		useApiFormErrors()
+	const api = useApiFormErrors()
 	const { locked, run } = useSubmitLock(isOpen)
 
 	const inferredDatetime = inferRecordDatetime(statements)
@@ -163,7 +156,7 @@ export default function RecordCreatorDialog({
 	})
 	const categoriesFlat = categories.flatMap(category => [category, ...category.children])
 
-	const form = useForm({
+	const form = useAppForm({
 		defaultValues: {
 			title: "",
 			people: [] as string[],
@@ -218,7 +211,7 @@ export default function RecordCreatorDialog({
 					return true
 				} catch (cause) {
 					if (cause instanceof ValidationError) {
-						setApiErrors(cause.errors)
+						api.setApiErrors(cause.errors)
 						setSubmitError("Correct the highlighted fields, then save again.")
 					} else {
 						setSubmitError(
@@ -232,11 +225,6 @@ export default function RecordCreatorDialog({
 		onSubmitInvalid: () => setSubmitError("Correct the highlighted fields, then save again."),
 	})
 
-	const mismatch = useStore(form.store, state => ({
-		amount: round2(state.values.amount),
-		allocated: round2(state.values.statements.reduce((acc, el) => acc + el.amount, 0)),
-	}))
-	const isPendingAmount = mismatch.allocated !== mismatch.amount
 	const analytics = useStore(form.store, state => ({
 		treatment: state.values.analytics_treatment,
 		categoryId: state.values.category_id,
@@ -277,7 +265,7 @@ export default function RecordCreatorDialog({
 			form.setFieldValue("location", place.from)
 			form.setFieldValue("to_location", place.to ?? "")
 			form.setFieldValue("split_location", place.to !== null)
-			clearApiError("to_location")
+			api.clearApiError("to_location")
 		} else
 			form.setFieldValue(
 				item.field,
@@ -285,7 +273,7 @@ export default function RecordCreatorDialog({
 					? ""
 					: String(item.value ?? ""),
 			)
-		clearApiError(item.field)
+		api.clearApiError(item.field)
 		if (
 			item.field === "category_id" &&
 			form.getFieldValue("monthly_budget_source") === "category"
@@ -384,6 +372,15 @@ export default function RecordCreatorDialog({
 			}}
 		/>
 	)
+	const autofill = {
+		note: autofillNote,
+		touch,
+		suggestions: ruleSuggestions,
+		datetime: statements.length ? datetimeNote : undefined,
+		amount: statements.length
+			? "Autopopulated from the available statement amounts."
+			: undefined,
+	}
 
 	return (
 		<Dialog
@@ -396,7 +393,7 @@ export default function RecordCreatorDialog({
 				setIsOpen(isOpen)
 				if (isOpen) {
 					form.reset()
-					resetApiErrors()
+					api.resetApiErrors()
 					setSubmitError("")
 				}
 			}}
@@ -430,248 +427,31 @@ export default function RecordCreatorDialog({
 									<h3 className="text-sm font-semibold">Record information</h3>
 								) : null}
 
-								<FieldGroup>
-									<div className="grid gap-2">
-										{/* A field and its suggestions are one group, close together. */}
-										<form.Field name="title">
-											{field => (
-												<TextField
-													id={field.name}
-													label="Title"
-													placeholder="What was this for?"
-													autopopulated={autofillNote("title")}
-													value={field.state.value}
-													suggestions={[
-														...(learned?.ranked.title ?? []),
-														...(completions?.titles ?? []),
-													]}
-													errors={mergeErrors(
-														field.state.meta.errors,
-														field.name,
-													)}
-													onChange={value => {
-														touch("title")
-														field.handleChange(value)
-														clearApiError(field.name)
-													}}
-												/>
-											)}
-										</form.Field>
-										{ruleSuggestions("title")}
-									</div>
-									<div className="grid gap-2">
-										<form.Field name="people">
-											{field => (
-												<PeopleField
-													id={field.name}
-													label="People"
-													placeholder="Add people"
-													autopopulated={autofillNote("people")}
-													value={field.state.value}
-													suggestions={completions.people}
-													errors={mergeErrors(
-														field.state.meta.errors,
-														field.name,
-													)}
-													onChange={value => {
-														field.handleChange(value)
-														touch("people")
-														clearApiError(field.name)
-													}}
-												/>
-											)}
-										</form.Field>
-										{ruleSuggestions("people")}
-									</div>
-									<div className="grid gap-2">
-										<LocationField
-											id="location"
-											label="Location"
-											placeholder="e.g. Shop, Area, City"
-											value={{
-												location: current.location,
-												to_location: current.to_location,
-												split_location: current.split_location,
-											}}
-											places={completions.locations}
-											tree={completions.locationTree}
-											suggestions={[
-												...new Set([
-													...(learned?.ranked.location ?? []),
-													...completions.locations.map(
-														option => option.text,
-													),
-												]),
-											]}
-											autopopulated={autofillNote("location")}
-											errors={{
-												location: getApiFieldErrors("location"),
-												to_location: getApiFieldErrors("to_location"),
-											}}
-											onChange={next => {
-												touch("location")
-												form.setFieldValue("location", next.location)
-												form.setFieldValue("to_location", next.to_location)
-												form.setFieldValue(
-													"split_location",
-													next.split_location,
-												)
-												clearApiError("location")
-												clearApiError("to_location")
-											}}
-										/>
-										{ruleSuggestions("location")}
-									</div>
-									<form.Field name="datetime">
-										{field => (
-											<DatetimeField
-												id={field.name}
-												autopopulated={
-													statements.length && field.state.value
-														? datetimeNote(field.state.value)
-														: undefined
-												}
-												value={field.state.value}
-												errors={mergeErrors(
-													field.state.meta.errors,
-													field.name,
-												)}
-												onChange={value => {
-													field.handleChange(value)
-													clearApiError(field.name)
-												}}
-											/>
-										)}
-									</form.Field>
-									<form.Field name="amount">
-										{field => (
-											<AmountField
-												id={field.name}
-												pending={isPendingAmount}
-												label="Amount"
-												placeholder="0.00"
-												autopopulated={
-													statements.length && !field.state.meta.isDirty
-														? "Autopopulated from the available statement amounts."
-														: undefined
-												}
-												value={field.state.value}
-												errors={mergeErrors(
-													field.state.meta.errors,
-													field.name,
-												)}
-												onChange={value => {
-													field.handleChange(value)
-													clearApiError(field.name)
-												}}
-											/>
-										)}
-									</form.Field>
-									<AnimatePresence initial={false}>
-										{isPendingAmount && (
-											<motion.div
-												className="overflow-hidden"
-												{...FIELD_NOTE_COLLAPSE_MOTION}
-											>
-												<AllocationMismatch
-													allocated={mismatch.allocated}
-													onUseAllocated={() => {
-														form.setFieldValue(
-															"amount",
-															mismatch.allocated,
-														)
-														clearApiError("amount")
-													}}
-												/>
-											</motion.div>
-										)}
-									</AnimatePresence>
-									<div className="grid gap-2">
-										<form.Field name="category_id">
-											{field => (
-												<CategoryField
-													id={field.name}
-													label="Category"
-													autopopulated={autofillNote("category_id")}
-													value={field.state.value}
-													categories={categories}
-													errors={mergeErrors(
-														field.state.meta.errors,
-														field.name,
-													)}
-													onChange={value => {
-														touch("category_id")
-														field.handleChange(value?.id ?? "")
-														if (
-															form.getFieldValue(
-																"monthly_budget_source",
-															) === "category"
-														) {
-															form.setFieldValue(
-																"monthly_budget_id",
-																value?.default_monthly_budget_id ??
-																	"",
-															)
-														}
-														clearApiError(field.name)
-													}}
-												/>
-											)}
-										</form.Field>
-										{ruleSuggestions("category_id")}
-									</div>
-									<form.Field name="description">
-										{field => (
-											<TextareaField
-												id={field.name}
-												label="Description"
-												placeholder="Optional notes"
-												value={field.state.value}
-												errors={mergeErrors(
-													field.state.meta.errors,
-													field.name,
-												)}
-												onChange={value => {
-													field.handleChange(value)
-													clearApiError(field.name)
-												}}
-											/>
-										)}
-									</form.Field>
-								</FieldGroup>
-								<div>
-									<RecordAnalyticsFields
-										treatment={analytics.treatment}
-										categoryTreatment={analyticsCategory?.analytics_treatment}
-										categoryName={analyticsCategory?.name}
-										amount={analytics.amount}
-										monthlyBudgetId={analytics.monthlyBudgetId}
-										monthlyBudgetSource={analytics.monthlyBudgetSource}
-										categoryMonthlyBudgetId={
-											analyticsCategory?.default_monthly_budget_id
-										}
-										monthlyBudgets={monthlyBudgets}
-										treatmentSuggestions={ruleSuggestions(
-											"analytics_treatment",
-										)}
-										monthlyBudgetSuggestions={ruleSuggestions(
-											"monthly_budget_id",
-										)}
-										treatmentAutopopulated={autofillNote("analytics_treatment")}
-										monthlyBudgetAutopopulated={autofillNote(
-											"monthly_budget_id",
-										)}
-										onTreatmentChange={value => {
-											touch("analytics_treatment")
-											form.setFieldValue("analytics_treatment", value)
-										}}
-										onMonthlyBudgetChange={(value, source) => {
-											touch("monthly_budget_id")
-											form.setFieldValue("monthly_budget_id", value)
-											form.setFieldValue("monthly_budget_source", source)
-										}}
-									/>
-								</div>
+								<RecordFields
+									form={form}
+									fields={RECORD_FIELDS}
+									categories={categories}
+									completions={completions}
+									titleSuggestions={[
+										...(learned?.ranked.title ?? []),
+										...completions.titles,
+									]}
+									locationSuggestions={[
+										...new Set([
+											...(learned?.ranked.location ?? []),
+											...completions.locations.map(option => option.text),
+										]),
+									]}
+									api={api}
+									autofill={autofill}
+								/>
+								<RecordAnalytics
+									form={form}
+									fields={RECORD_FIELDS}
+									categories={categories}
+									monthlyBudgets={monthlyBudgets}
+									autofill={autofill}
+								/>
 							</div>
 
 							{/* With none to allocate, the form is the whole dialog. */}
@@ -686,100 +466,15 @@ export default function RecordCreatorDialog({
 								</h3>
 
 								<ScrollArea className="h-fit max-h-200">
-									<div className="relative flex flex-col gap-2">
-										<AnimatePresence initial={false} mode="popLayout">
-											{statements.map((statement, index) => (
-												<motion.div
-													key={statement.id}
-													layout="position"
-													initial={{ opacity: 0, y: 6 }}
-													animate={{
-														opacity: 1,
-														y: 0,
-														transition: TRANSITION.base,
-													}}
-													exit={{
-														opacity: 0,
-														scale: 0.98,
-														transition: TRANSITION.fast,
-													}}
-													transition={{ layout: SPRING.snappy }}
-												>
-													<form.Field
-														name={
-															`statements[${index}].amount` as const
-														}
-													>
-														{field => {
-															const errors = mergeErrors(
-																field.state.meta.errors,
-																field.name,
-															)
-															const allocable =
-																statement.allocable_amount
-
-															return (
-																<AllocationEditCard
-																	title={
-																		statement.description ||
-																		"No description"
-																	}
-																	badge={
-																		statement.is_pending ? (
-																			<Badge
-																				variant="warning"
-																				className="shrink-0"
-																			>
-																				Pending
-																			</Badge>
-																		) : null
-																	}
-																	media={
-																		<BankMark
-																			bank={
-																				statement.account
-																					.bank
-																			}
-																		/>
-																	}
-																	details={
-																		<>
-																			{statement.account.name}{" "}
-																			·{" "}
-																			<span className="whitespace-nowrap">
-																				{formatRowTime(
-																					statement.datetime,
-																					false,
-																				)}
-																			</span>
-																		</>
-																	}
-																	invalid={!!errors.length}
-																>
-																	<AmountField
-																		id={field.name}
-																		ariaLabel="Amount"
-																		placeholder="0.00"
-																		value={field.state.value}
-																		errors={errors}
-																		suffix={`of ${formatCurrency(allocable)}`}
-																		onChange={value => {
-																			field.handleChange(
-																				value,
-																			)
-																			clearApiError(
-																				field.name,
-																			)
-																		}}
-																	/>
-																</AllocationEditCard>
-															)
-														}}
-													</form.Field>
-												</motion.div>
-											))}
-										</AnimatePresence>
-									</div>
+									<RecordAllocations
+										form={form}
+										fields={RECORD_FIELDS}
+										rows={statements.map(statement => ({
+											statement,
+											allocable: statement.allocable_amount,
+										}))}
+										api={api}
+									/>
 
 									<AnimatePresence initial={false}>
 										{!statements.length && (

@@ -1,24 +1,12 @@
-diff --git a/src/components/dialogs/record-creator.tsx b/src/components/dialogs/record-creator.tsx
-index 1a7583c7..46342049 100644
---- a/src/components/dialogs/record-creator.tsx
-+++ b/src/components/dialogs/record-creator.tsx
-@@ -760,7 +760,6 @@ export default function RecordCreatorDialog({
- 																	<AmountField
- 																		id={field.name}
- 																		ariaLabel="Amount"
--																		placeholder="0.00"
- 																		value={field.state.value}
- 																		errors={errors}
- 																		suffix={`of ${formatCurrency(allocable)}`}
-diff --git a/src/components/dialogs/record-editor.tsx b/src/components/dialogs/record-editor.tsx
-index e4964a26..92c4a425 100644
---- a/src/components/dialogs/record-editor.tsx
-+++ b/src/components/dialogs/record-editor.tsx
-@@ -699,7 +699,6 @@ function RecordEditForm({
- 																<AmountField
- 																	id={field.name}
- 																	ariaLabel="Amount"
--																	placeholder="0.00"
- 																	value={field.state.value}
- 																	errors={errors}
- 																	suffix={`of ${formatCurrency(allocable)}`}
+diff --git a/src/components/dialogs/record-form-fields.tsx b/src/components/dialogs/record-form-fields.tsx
+index f3bf38ef..ee7002f6 100644
+--- a/src/components/dialogs/record-form-fields.tsx
++++ b/src/components/dialogs/record-form-fields.tsx
+@@ -404,7 +404,6 @@ export const RecordAllocations = withFieldGroup<
+ 										<AmountField
+ 											id={field.name}
+ 											ariaLabel="Amount"
+-											placeholder="0.00"
+ 											value={field.state.value}
+ 											errors={errors}
+ 											suffix={`of ${formatCurrency(allocable)}`}

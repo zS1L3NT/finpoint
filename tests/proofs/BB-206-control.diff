@@ -1,13 +1,13 @@
-diff --git a/src/components/dialogs/record-editor.tsx b/src/components/dialogs/record-editor.tsx
-index 92c4a425..8c998216 100644
---- a/src/components/dialogs/record-editor.tsx
-+++ b/src/components/dialogs/record-editor.tsx
-@@ -627,7 +627,7 @@ function RecordEditForm({
- 													scale: 0.98,
- 													transition: TRANSITION.fast,
- 												}}
--												transition={{ layout: SPRING.snappy }}
-+												transition={{ layout: { duration: 0.2, ease: "easeOut" } }}
- 											>
- 												<form.Field
- 													name={`statements[${index}].amount` as const}
+diff --git a/src/components/dialogs/record-form-fields.tsx b/src/components/dialogs/record-form-fields.tsx
+index f3bf38ef..dbe8a5a1 100644
+--- a/src/components/dialogs/record-form-fields.tsx
++++ b/src/components/dialogs/record-form-fields.tsx
+@@ -369,7 +369,7 @@ export const RecordAllocations = withFieldGroup<
+ 						initial={{ opacity: 0, y: 6 }}
+ 						animate={{ opacity: 1, y: 0, transition: TRANSITION.base }}
+ 						exit={{ opacity: 0, scale: 0.98, transition: TRANSITION.fast }}
+-						transition={{ layout: SPRING.snappy }}
++						transition={{ layout: { duration: 0.2, ease: "easeOut" } }}
+ 					>
+ 						<group.Field name={`statements[${index}].amount` as const}>
+ 							{field => {
