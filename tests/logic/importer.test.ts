@@ -435,6 +435,30 @@ test("Import: each bank export opens its account under the bank's name, with wit
 	])
 })
 
+test("Import: an ePOSB Kids DBS export names its account in several words and joins its references from Ref1-3", async () => {
+	const kidsExport = csv("transaction_history.csv", [
+		'"Account Details For:","ePOSBkids Account 123-45678-9",,,,,,,',
+		'"Statement as at:","16 Dec 2026",,,,,,,',
+		'"",,,,,,,,',
+		'"Transaction Date","Transaction Code","Description","Transaction Ref1","Transaction Ref2","Transaction Ref3","Status","Debit Amount","Credit Amount"',
+		'"01 Dec 2026","ICT","PayNow Transfer 1234567 To: SHOP OTHR PayNow transfer","PayNow Transfer 1234567","To: SHOP","OTHR PayNow transfer","Settled",12.34,""',
+		'"30 Nov 2026","INT","  ","","","","Settled","",0.56',
+	])
+
+	expect(await dbs(kidsExport)).toEqual(added(2))
+	expect(await accounts()).toContainEqual(["123456789", "ePOSBkids Account", "DBS"])
+	expect(
+		(await listStatements())
+			.filter(s => s.account.id === "123456789")
+			.map(s => [s.datetime, s.description, s.amount])
+			.sort(),
+	).toEqual([
+		["2026-11-30 00:00", "", 0.56],
+		["2026-12-01 00:00", "PayNow Transfer 1234567, To: SHOP, OTHR PayNow transfer", -12.34],
+	])
+	expect(await dbs(kidsExport)).toEqual(added(0, 2))
+})
+
 test("Import: a re-export that lists a day's rows in another order renumbers them instead of adding them", async () => {
 	const day = (...references: string[]) =>
 		csv("dbs.csv", [

@@ -1,0 +1,13 @@
+diff --git a/src/logic/importer.ts b/src/logic/importer.ts
+index 890ebf15..03ff58fe 100644
+--- a/src/logic/importer.ts
++++ b/src/logic/importer.ts
+@@ -303,7 +303,7 @@ const parsers = {
+ 				})
+ 			await ensureAccount(
+ 				accountId,
+-				(kids ? info.slice(0, -1).join(" ") : info[0]) || accountId,
++				info[0] || accountId,
+ 				"DBS",
+ 			)
+ 
