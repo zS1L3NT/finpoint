@@ -1,0 +1,15 @@
+diff --git a/src/logic/sync-presentation.ts b/src/logic/sync-presentation.ts
+index e31351d5..bc06d89d 100644
+--- a/src/logic/sync-presentation.ts
++++ b/src/logic/sync-presentation.ts
+@@ -31,8 +31,8 @@ export function syncSidebar(sync: SyncSnapshot): SyncPresentation["sidebar"] {
+ 						? "danger"
+ 						: sync.kind === "offline"
+ 							? sync.localDirty
+-								? "warning"
+-								: "neutral"
++								? "neutral"
++								: "warning"
+ 							: sync.kind === "local-changes" || sync.kind === "never-synced"
+ 								? "busy"
+ 								: "good"

@@ -1,0 +1,12 @@
+diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
+index e5f0d450..536a3900 100644
+--- a/src/logic/auto-sync.ts
++++ b/src/logic/auto-sync.ts
+@@ -193,7 +193,6 @@ async function exclusive<R>(wait: boolean, work: () => Promise<R>): Promise<R |
+ 			const result = await work()
+ 			if (result === "paused") return result
+ 			pendingPush = writeSeq !== seenWrites
+-			if (pendingPush) armPushTimer()
+ 			return result
+ 		} finally {
+ 			running = false

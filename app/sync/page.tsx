@@ -34,6 +34,7 @@ import {
 	wasVaultProven,
 } from "@/logic/drive-sync"
 import { formatRelativeTime } from "@/logic/shared"
+import { type SyncTone, syncPresentation } from "@/logic/sync-presentation"
 import {
 	clearWorkspace,
 	countWorkspaceRows,
@@ -52,14 +53,7 @@ const COUNT_ROWS = [
 	["monthly_budgets", "Monthly budgets", "lucide:wallet-cards"],
 ] as const
 
-type StatusTone = {
-	tone: keyof typeof STATUS_TONES
-	icon: string
-	title: string
-	detail: string
-}
-
-const STATUS_TONES = {
+const STATUS_TONES: Record<SyncTone, { tile: string; ring: string }> = {
 	good: {
 		tile: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
 		ring: "border-emerald-500/30",
@@ -104,10 +98,8 @@ function MethodHeader({
 	)
 }
 
-type LinkTone = "good" | "busy" | "warning" | "danger" | "neutral"
-
 // Chip tints are background images, so the badge keeps its opaque card colour over the line.
-const LINK_TONES: Record<LinkTone, { chip: string; line: string; dot: string }> = {
+const LINK_TONES: Record<SyncTone, { chip: string; line: string; dot: string }> = {
 	good: {
 		chip: "border-emerald-500/40 bg-linear-to-r from-emerald-500/10 to-emerald-500/10 text-emerald-600 dark:text-emerald-400",
 		line: "border-emerald-500/40",
@@ -143,7 +135,7 @@ function SyncEndpoint({
 }: {
 	icon: string
 	label: string
-	tone: LinkTone
+	tone: SyncTone
 	value: string
 }) {
 	return (
@@ -448,127 +440,7 @@ export default function DataSettingsPage() {
 	const driveConnected = sync.lastSyncAt != null
 	const driveTeaser = sync.configured && sync.kind === "never-synced"
 	const syncConflict = sync.kind === "conflict"
-	const driveState: { tone: LinkTone; label: string } =
-		sync.kind === "conflict"
-			? { tone: "warning", label: "Needs your decision" }
-			: sync.paused
-				? { tone: "neutral", label: "Paused" }
-				: sync.kind === "needs-auth"
-					? { tone: "danger", label: "Reconnect needed" }
-					: sync.kind === "offline"
-						? { tone: "neutral", label: "Offline" }
-						: sync.kind === "error"
-							? { tone: "danger", label: "Sync failed" }
-							: !sync.remoteModifiedTime
-								? { tone: "neutral", label: "No copy yet" }
-								: sync.localDirty
-									? { tone: "neutral", label: "Behind this browser" }
-									: { tone: "good", label: "Up to date" }
-	const activityLabel =
-		sync.activity === "checking"
-			? "Checking Drive"
-			: sync.activity === "pushing"
-				? "Writing to Drive"
-				: "Reading from Drive"
-	// The line between the two copies: what is moving, or what stops them matching. Waiting
-	// changes share the banner's and the sidebar's blue.
-	const link: { tone: LinkTone; icon: string; label: string } = sync.activity
-		? { tone: "busy", icon: "lucide:refresh-cw", label: activityLabel }
-		: sync.kind === "conflict"
-			? { tone: "warning", icon: "lucide:git-compare-arrows", label: "Both sides changed" }
-			: sync.paused
-				? { tone: "neutral", icon: "lucide:pause", label: "Sync paused" }
-				: sync.kind === "needs-auth"
-					? { tone: "danger", icon: "lucide:unlink", label: "Sign-in expired" }
-					: sync.kind === "error"
-						? { tone: "danger", icon: "lucide:triangle-alert", label: "Sync failed" }
-						: sync.kind === "offline"
-							? { tone: "neutral", icon: "lucide:wifi-off", label: "Offline" }
-							: sync.localDirty
-								? {
-										tone: "busy",
-										icon: "lucide:arrow-right",
-										label: "Changes waiting to sync",
-									}
-								: { tone: "good", icon: "lucide:check", label: "In sync" }
-	const status: StatusTone = driveUnconfigured
-		? {
-				tone: "neutral",
-				icon: "lucide:hard-drive",
-				title: "Saved in this browser only",
-				detail: "Download a backup file below to keep a copy somewhere safe.",
-			}
-		: sync.activity
-			? {
-					tone: "busy",
-					icon: "lucide:refresh-cw",
-					title: `${activityLabel}…`,
-					detail:
-						sync.activityStartedAt != null
-							? `Started ${Math.max(0, Math.round((now - sync.activityStartedAt) / 1000))}s ago`
-							: "Just started",
-				}
-			: driveTeaser
-				? {
-						tone: "neutral",
-						icon: "lucide:cloud-off",
-						title: "Not backed up yet",
-						detail: "Connect your own Google Drive to keep every device in sync.",
-					}
-				: syncConflict
-					? {
-							tone: "warning",
-							icon: "lucide:git-compare-arrows",
-							title: "Needs your decision",
-							detail: `This browser and Google Drive both changed${sync.conflictAt ? ` (Drive copy from ${new Date(sync.conflictAt).toLocaleString()})` : ""}. Keep one; the other is replaced.`,
-						}
-					: sync.paused
-						? {
-								tone: "neutral",
-								icon: "lucide:circle-pause",
-								title: "Sync paused",
-								detail: sync.localDirty
-									? "Changes stay in this browser until you resume."
-									: "Nothing leaves or reaches this browser until you resume.",
-							}
-						: sync.kind === "needs-auth"
-							? {
-									tone: "danger",
-									icon: "lucide:key-round",
-									title: "Reconnect Google Drive",
-									detail: "Sign-in expired, so background sync has paused.",
-								}
-							: sync.kind === "error"
-								? {
-										tone: "danger",
-										icon: "lucide:triangle-alert",
-										title: "Sync failed",
-										detail: sync.error ?? "Try again in a moment.",
-									}
-								: sync.kind === "offline"
-									? {
-											tone: "neutral",
-											icon: "lucide:wifi-off",
-											title: "Offline",
-											detail: sync.localDirty
-												? "Your changes will sync when you're back online."
-												: "Nothing waiting to sync.",
-										}
-									: sync.localDirty
-										? {
-												tone: "busy",
-												icon: "lucide:cloud-upload",
-												title: "Changes waiting to sync",
-												detail: "They're saved here and will reach Drive shortly.",
-											}
-										: {
-												tone: "good",
-												icon: "lucide:cloud-check",
-												title: "In sync with Google Drive",
-												detail: sync.lastSyncAt
-													? `Last synced ${formatRelativeTime(sync.lastSyncAt, now)}`
-													: "Everything is backed up.",
-											}
+	const { driveCopy, link, banner } = syncPresentation(sync, now)
 
 	return (
 		<>
@@ -585,18 +457,18 @@ export default function DataSettingsPage() {
 						aria-live="polite"
 						className={cn(
 							"grid gap-5 rounded-xl border bg-card p-5 transition-colors duration-200 ease-out md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:p-6",
-							STATUS_TONES[status.tone].ring,
+							STATUS_TONES[banner.tone].ring,
 						)}
 					>
 						<div className="flex items-start gap-4">
 							<span
 								className={cn(
 									"grid size-12 shrink-0 place-items-center rounded-xl transition-colors duration-200 ease-out",
-									STATUS_TONES[status.tone].tile,
+									STATUS_TONES[banner.tone].tile,
 								)}
 							>
 								<IconifyIcon
-									icon={status.icon}
+									icon={banner.icon}
 									className={cn(
 										"size-6",
 										sync.activity &&
@@ -605,12 +477,12 @@ export default function DataSettingsPage() {
 								/>
 							</span>
 							<div
-								key={status.title}
+								key={banner.title}
 								className="min-w-0 animate-in duration-200 ease-out fade-in-0 slide-in-from-bottom-1"
 							>
-								<h3 className="text-sm font-semibold">{status.title}</h3>
+								<h3 className="text-sm font-semibold">{banner.title}</h3>
 								<p className="mt-0.5 text-xs text-muted-foreground">
-									{status.detail}
+									{banner.detail}
 								</p>
 							</div>
 						</div>
@@ -797,8 +669,8 @@ export default function DataSettingsPage() {
 											<SyncEndpoint
 												icon="lucide:cloud"
 												label="Google Drive"
-												tone={driveState.tone}
-												value={driveState.label}
+												tone={driveCopy.tone}
+												value={driveCopy.label}
 											/>
 										</dl>
 										{/* When the two copies last matched, and when the Drive copy last changed. */}

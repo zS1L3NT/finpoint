@@ -24,6 +24,7 @@ import { type Appearance, useAppearance } from "@/hooks/use-appearance"
 import { useDefaultFilterEndDateToday, useDefaultFilterStartDate } from "@/hooks/use-settings"
 import { useSyncStatus } from "@/hooks/use-sync-status"
 import { SPRING } from "@/lib/motion"
+import { type SyncTone, syncSidebar } from "@/logic/sync-presentation"
 import {
 	pathAccounts,
 	pathAllocator,
@@ -38,58 +39,21 @@ import {
 	pathStatements,
 } from "@/routes"
 
-function useSyncIndicator() {
-	const sync = useSyncStatus()
-	if (!sync.configured) return null
-	const busy = sync.activity != null
-	const tone: string =
-		sync.activity != null
-			? "bg-sky-500"
-			: sync.kind === "conflict"
-				? "bg-amber-500"
-				: sync.paused
-					? "bg-zinc-400"
-					: sync.kind === "needs-auth" || sync.kind === "error"
-						? "bg-red-500"
-						: sync.kind === "offline"
-							? sync.localDirty
-								? "bg-amber-500"
-								: "bg-zinc-400"
-							: sync.kind === "local-changes" || sync.kind === "never-synced"
-								? "bg-sky-500"
-								: "bg-emerald-500"
-	const title =
-		sync.activity === "checking"
-			? "Checking Drive…"
-			: sync.activity === "pushing"
-				? "Writing to Drive…"
-				: sync.activity === "pulling"
-					? "Reading from Drive…"
-					: sync.kind === "conflict"
-						? "Needs your decision"
-						: sync.paused
-							? "Sync paused"
-							: sync.kind === "needs-auth"
-								? "Reconnect Google Drive"
-								: sync.kind === "offline"
-									? "Offline"
-									: sync.kind === "local-changes"
-										? "Changes waiting to sync"
-										: sync.kind === "never-synced"
-											? "Not connected yet"
-											: sync.kind === "error"
-												? (sync.error ?? "Sync failed")
-												: "In sync"
-	return { tone, title, busy }
+const SYNC_DOT: Record<SyncTone, string> = {
+	busy: "bg-sky-500",
+	warning: "bg-amber-500",
+	neutral: "bg-zinc-400",
+	danger: "bg-red-500",
+	good: "bg-emerald-500",
 }
 
 function SyncDot() {
-	const indicator = useSyncIndicator()
+	const indicator = syncSidebar(useSyncStatus())
 	if (!indicator) return null
 	return (
 		<span
 			title={indicator.title}
-			className={`relative ml-auto size-2 shrink-0 rounded-full transition-colors duration-300 ease-out group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:top-1 group-data-[collapsible=icon]:right-1 group-data-[collapsible=icon]:size-1.5 ${indicator.tone}`}
+			className={`relative ml-auto size-2 shrink-0 rounded-full transition-colors duration-300 ease-out group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:top-1 group-data-[collapsible=icon]:right-1 group-data-[collapsible=icon]:size-1.5 ${SYNC_DOT[indicator.tone]}`}
 		>
 			{indicator.busy ? (
 				<span className="absolute inset-0 animate-ping rounded-full bg-sky-500/60 motion-reduce:hidden" />

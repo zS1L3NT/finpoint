@@ -45,6 +45,7 @@ export const TARGETS: Record<string, string[]> = {
 	"statement-rules": ["statement-rules"],
 	statements: ["statements"],
 	suggestions: ["suggestions"],
+	"sync-presentation": ["sync-presentation"],
 	validate: ["records", "categories", "budgets", "settings"],
 	workspace: ["backup", "drive-sync"],
 }

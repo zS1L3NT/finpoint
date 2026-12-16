@@ -75,6 +75,7 @@ const ADAPTERS = new Set([
 	"tests/support/record-writes.ts",
 	"tests/support/import-statements.ts",
 	"tests/support/database.ts",
+	"tests/support/sync-presentation-baseline.ts",
 ])
 // db and the backup functions are frozen seams; no Phase 3 unit owns google-drive.ts.
 const DATA_SEAMS = new Set(["src/data/db.ts", "src/data/export-import.ts", "src/data/google-drive.ts"])
@@ -1007,7 +1008,7 @@ const STABLE = new Set(
 	prepareSuggestions recordSuggestions similarStatements suggestedStatementRules suggestionAccuracy
 	DEFAULT_WEIGHTS descriptionSimilarity descriptionTokens SAME_ACTIVITY
 	syncDrive pushDrive pullDrive disconnectDriveSync driveStatus getSyncSnapshot subscribeSync
-	subscribeSyncEvents runManualDrive setSyncPaused startAutoSync resetSyncDisplay importWorkspace
+	subscribeSyncEvents syncPresentation runManualDrive setSyncPaused startAutoSync resetSyncDisplay importWorkspace
 	clearWorkspace loadDemoWorkspace countWorkspaceRows hasWorkspaceActivity
 	paginateItems parsePage parsePageSize PAGE_SIZES MAX_PAGE_SIZE flagParam looseFlagParam listParam
 	numberParam textParam

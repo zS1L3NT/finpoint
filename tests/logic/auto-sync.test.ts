@@ -139,7 +139,8 @@ const ids = (rows: Row[]) => rows.map(row => row.id)
 const events: SyncEvent[] = []
 const unsubscribe = subscribeSyncEvents(event => events.push(event))
 
-beforeEach(async () => {
+/** A fresh engine on an empty Drive, as every test starts. */
+const reset = async () => {
 	await drive.install()
 	Object.assign(document, { hidden: false })
 	await resetSyncDisplay()
@@ -152,8 +153,9 @@ beforeEach(async () => {
 	drive.uploads = 0
 	drive.arrived = 0
 	drive.bodies.length = 0
-})
-afterEach(async () => {
+}
+/** Nothing is held, running or armed any more. */
+const quiet = async () => {
 	drive.holdUploads = false
 	await drive.drain()
 	await until(() => snapshot().activity === null, "the last cycle to finish")
@@ -161,6 +163,10 @@ afterEach(async () => {
 	await drive.drain()
 	timers.clear()
 	setSystemTime()
+}
+beforeEach(reset)
+afterEach(async () => {
+	await quiet()
 	drive.restore()
 })
 afterAll(async () => {
@@ -228,6 +234,86 @@ test("Auto sync: a write during a push still shows as unsynced when the push set
 		localDirty: true,
 		activity: null,
 	})
+})
+
+test("Auto sync: a write made while a push runs is still uploaded, wherever the debounce fires among the push's steps", {
+	timeout: 60_000,
+}, async () => {
+	/** Lets everything the engine started run to its end. */
+	const settle = async () => {
+		await steps(30)
+		await until(
+			() => drive.inFlight === 0 && snapshot().activity === null,
+			"the engine to go quiet",
+		)
+		await steps(30)
+	}
+	const lost: { fires: string; at: number; armed: number }[] = []
+	for (const fires of ["before the push settles", "after the push settles"]) {
+		for (let at = 0; at < 14; at++) {
+			await db.delete()
+			await db.open()
+			await reset()
+			drive.holdUploads = true
+			await write()
+			fireTimers()
+			await held(1)
+
+			// The debounce for this write fires `at` steps from the push settling.
+			const later = await write()
+			if (fires === "before the push settles") {
+				fireTimers()
+				await steps(at)
+				drive.releaseUpload()
+			} else {
+				drive.releaseUpload()
+				await steps(at)
+				fireTimers()
+			}
+			drive.holdUploads = false
+			drive.releaseUpload()
+			await settle()
+			// Whatever is still unsynced must have an upload coming.
+			const armed = timers.size
+			if (snapshot().localDirty && !armed) lost.push({ fires, at, armed })
+			for (let again = 0; again < 4 && timers.size; again++) {
+				fireTimers()
+				await settle()
+			}
+			if (!ids(uploadedCategories()).includes(later.id)) lost.push({ fires, at, armed })
+			await quiet()
+		}
+	}
+	expect(lost).toEqual([])
+})
+
+test("Auto sync: a write made during a push is still uploaded when another tab pauses and resumes sync before the push settles", {
+	timeout: 30_000,
+}, async () => {
+	drive.holdUploads = true
+	await write()
+	fireTimers()
+	await held(1)
+
+	const later = await write()
+	// Another tab pauses, so this write's debounce fires, finds sync paused and stands aside
+	// before it reaches the running push.
+	await db.meta.put({ key: "drive_sync_paused", value: "1" })
+	fireTimers()
+	await until(() => snapshot().paused, "the paused display")
+	await steps(30)
+	// The other tab resumes before the push settles. No event reaches this tab, so only the
+	// settling push can ask for the write's upload.
+	await db.meta.delete("drive_sync_paused")
+	drive.holdUploads = false
+	drive.releaseUpload()
+	await uploaded(1)
+	await steps(30)
+	expect(ids(uploadedCategories(1))).not.toContain(later.id)
+	expect(timers.size).toBe(1)
+	fireTimers()
+	await uploaded(2)
+	expect(ids(uploadedCategories(2))).toContain(later.id)
 })
 
 test("Auto sync: settling a push stays inside it, so a manual operation started then is refused", {
