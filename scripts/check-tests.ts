@@ -997,7 +997,7 @@ const STABLE = new Set(
 	duplicateReview fixDuplicates allocationOutcome pairKey
 	listAccounts getAccount updateAccount ensureAccount
 	listBudgets getBudget createBudget updateBudget deleteBudget attachBudgetRecords detachBudgetRecords
-	budgetProgress budgetSpent
+	budgetProgress budgetSpent budgetCategorySpending
 	listMonthlyBudgets upsertMonthlyBudget getMonthlyBudgetAmountSource defaultAmountFor
 	getDashboardView getMonthlyRecords parseMonthlyFilters monthStart BREAKDOWN_MONTHS contribution summarize
 	compareRecords

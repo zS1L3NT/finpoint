@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from "bun:test"
 import { db } from "@/data/db"
 import {
 	attachBudgetRecords,
+	budgetCategorySpending,
 	budgetProgress,
 	createBudget,
 	deleteBudget,
@@ -10,7 +11,7 @@ import {
 	listBudgets,
 	updateBudget,
 } from "@/logic/budgets"
-import { createCategory } from "@/logic/categories"
+import { createCategory, listCategories } from "@/logic/categories"
 import { deleteRecord, listRecords } from "@/logic/records"
 import { ValidationError } from "@/logic/validate"
 import { workspace } from "../support/database"
@@ -55,6 +56,70 @@ test("Budget: spent sums its attached Records under the Dashboard treatment rule
 	// 1500 + 100 - 130
 	expect((await getBudget(budget.id)).used_amount).toBe(1470)
 	expect((await listBudgets()).find(b => b.id === budget.id)?.used_amount).toBe(1470)
+})
+
+/** The rows the Budget page draws in its Category mix, for a Budget holding `records`. */
+const categorySpending = async (records: Awaited<ReturnType<typeof add>>[]) => {
+	const budget = await manualBudget()
+	await attachBudgetRecords(budget.id, records)
+	return budgetCategorySpending((await getBudget(budget.id)).records, await listCategories())
+}
+const row = (id: string, name: string, spending: number, records: number) => ({
+	id,
+	name,
+	icon: "x",
+	color: "#123456",
+	spending,
+	outflow: spending,
+	refunds: 0,
+	records,
+})
+
+test("Budget Category spending: a Subcategory's Records count for its parent, and income and Transfers count for no Category", async () => {
+	const home = await createCategory({ name: "Home", icon: "x", color: "#123456" })
+	const lamp = await createCategory({
+		name: "Lamps",
+		icon: "x",
+		color: "#123456",
+		parent_category_id: home.id,
+	})
+	const transfer = await createCategory({
+		name: "Transfer",
+		icon: "x",
+		color: "#123456",
+		analytics_treatment: "neutral",
+	})
+	const rows = await categorySpending([
+		await add("Rent", -800, home.id),
+		await add("Lamp", -40, lamp.id),
+		await add("Rent back from a flatmate", 0.5, home.id), // Automatic and positive: income
+		await add("Move", -300, transfer.id),
+	])
+	expect(rows).toEqual([row(home.id, "Home", 840, 2)])
+})
+
+test("Budget Category spending: refunds net against their Category, a Category they cancel stays at zero, and rows follow the Categories' order", async () => {
+	const shop = await createCategory({
+		name: "Shop",
+		icon: "x",
+		color: "#123456",
+		analytics_treatment: "spending",
+	})
+	const home = await createCategory({
+		name: "Home",
+		icon: "x",
+		color: "#123456",
+		analytics_treatment: "spending",
+	})
+	const rows = await categorySpending([
+		await add("Buy", -100, shop.id),
+		await add("Refund", 130, shop.id),
+		await add("Chair", -50, home.id),
+		await add("Chair returned", 50, home.id),
+	])
+	const order = (await listCategories()).map(category => category.id)
+	expect(order.indexOf(home.id)).toBeLessThan(order.indexOf(shop.id))
+	expect(rows).toEqual([row(home.id, "Home", 0, 2), row(shop.id, "Shop", -30, 2)])
 })
 
 test("Budget: a refund larger than the spending leaves spent negative", async () => {

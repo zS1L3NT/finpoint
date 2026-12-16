@@ -1,0 +1,13 @@
+diff --git a/src/logic/budgets.ts b/src/logic/budgets.ts
+index 03e09447..e37e1941 100644
+--- a/src/logic/budgets.ts
++++ b/src/logic/budgets.ts
+@@ -27,7 +27,7 @@ type SpendingRecord = Pick<AppRecord, "amount" | "analytics_treatment" | "catego
+ export function inBudgetCategory(record: SpendingRecord, categoryId: string) {
+ 	return (
+ 		budgetSpent([record]) !== 0 &&
+-		(record.category.id === categoryId || record.category.parent_category_id === categoryId)
++		(record.category.id === categoryId)
+ 	)
+ }
+ 

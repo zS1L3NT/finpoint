@@ -35,14 +35,16 @@ import { TABLE_WIDTH_CLASSNAMES } from "@/lib/table-width-classnames"
 import { formatCurrency, parseDate, pluralize, round2 } from "@/lib/utils"
 import {
 	attachBudgetRecords,
+	budgetCategorySpending,
 	budgetProgress,
 	budgetSpent,
 	detachBudgetRecords,
 	getBudget,
+	inBudgetCategory,
 } from "@/logic/budgets"
 import { listCategories } from "@/logic/categories"
 import { pathBudget, pathBudgets } from "@/routes"
-import type { Budget, CategoryWithChildren, Record } from "@/types"
+import type { Budget, Record } from "@/types"
 
 export default function BudgetPage({ params }: { params: Promise<{ id: string }> }) {
 	const { id } = use(params)
@@ -136,7 +138,10 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 	const startsIn = Math.ceil(
 		parseDate(budget?.start_date ?? today).diff(parseDate(today), "days").days,
 	)
-	const categoryData = useMemo(() => getCategoryData(records, categories), [records, categories])
+	const categoryData = useMemo(
+		() => budgetCategorySpending(records, categories),
+		[records, categories],
+	)
 
 	// Like the Dashboard, a clicked category or chart day opens its Records in a sheet whose
 	// state lives in the URL (`records=1` plus `category` or `day`), so Back closes it.
@@ -153,15 +158,11 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 				.flatMap(category => [category, ...category.children])
 				.find(category => category.id === drill.category)
 		: null
+	const drillCategoryId = drill?.category
 	const drillRecords = !drill
 		? []
-		: drill.category
-			? records.filter(
-					record =>
-						budgetSpent([record]) !== 0 &&
-						(record.category.id === drill.category ||
-							record.category.parent_category_id === drill.category),
-				)
+		: drillCategoryId
+			? records.filter(record => inBudgetCategory(record, drillCategoryId))
 			: records.filter(
 					record =>
 						outsideKey(
@@ -547,28 +548,4 @@ function Legend({ color, label }: { color: string; label: string }) {
 			{label}
 		</span>
 	)
-}
-
-function getCategoryData(records: Record[], categories: CategoryWithChildren[]) {
-	return categories
-		.map(category => {
-			const matching = records.filter(
-				record =>
-					budgetSpent([record]) !== 0 &&
-					(record.category.id === category.id ||
-						record.category.parent_category_id === category.id),
-			)
-			const amount = budgetSpent(matching)
-			return {
-				id: category.id,
-				name: category.name,
-				icon: category.icon,
-				color: category.color,
-				spending: amount,
-				outflow: amount,
-				refunds: 0,
-				records: matching.length,
-			}
-		})
-		.filter(category => category.records > 0)
 }
