@@ -4,6 +4,7 @@
 import { db } from "@/data/db"
 import { exportData, importData, parseImportFile } from "@/data/export-import"
 import {
+	AuthRedirectError,
 	completeDriveRedirect,
 	type DriveAction,
 	disconnectDrive,
@@ -13,19 +14,15 @@ import {
 	getClockSkewMs,
 	getFileMeta,
 	isDriveConfigured,
+	takeDriveRedirectCallback,
 	uploadBackupFile,
+	wasVaultProven,
 } from "@/data/google-drive"
 import { SEED_HASH_KEY } from "@/data/seed"
 import { hasCustomSettings } from "@/data/settings"
 import { hashSnapshot } from "@/data/snapshot-hash"
+import type { SyncActivity } from "@/logic/auto-sync"
 import { isRemoteNewer } from "@/logic/shared"
-
-export {
-	AuthRedirectError,
-	type DriveAction,
-	takeDriveRedirectCallback,
-	wasVaultProven,
-} from "@/data/google-drive"
 
 const FILE_ID_KEY = "drive_file_id"
 const LAST_SYNC_KEY = "drive_last_sync_at"
@@ -200,10 +197,23 @@ export async function pullDrive(admit?: () => Promise<boolean>): Promise<boolean
 	return true
 }
 
-export async function resumeDriveRedirect(
-	code: string,
-	action: DriveAction,
-): Promise<DriveSyncResult> {
+/** Whether `cause` is this page leaving for Google sign-in, which the return from Google resumes. */
+export function isAuthRedirect(cause: unknown): boolean {
+	return cause instanceof AuthRedirectError
+}
+
+/** Whether the last manual connect proved sign-in lasts. Only an explicit false means it did not. */
+export function driveVaultProven(): boolean | null {
+	return wasVaultProven()
+}
+
+const REDIRECT_ACTIVITY = {
+	sync: "checking",
+	push: "pushing",
+	pull: "pulling",
+} as const satisfies Record<DriveAction, Exclude<SyncActivity, null>>
+
+async function resumeDriveRedirect(code: string, action: DriveAction): Promise<DriveSyncResult> {
 	await completeDriveRedirect(code)
 	if (action === "push") {
 		await pushDrive()
@@ -214,6 +224,27 @@ export async function resumeDriveRedirect(
 		return { outcome: "pulled" }
 	}
 	return syncDrive()
+}
+
+export type PendingDriveRedirect =
+	| { error: string }
+	| { activity: Exclude<SyncActivity, null>; resume: () => Promise<DriveSyncResult> }
+
+/**
+ * Takes the Google sign-in return this page was opened by (an installed app or a blocked popup
+ * signs in by redirect), or null when it was not. `resume` finishes the sign-in and runs the
+ * action that asked for it; the caller runs it under `runManualDrive` with `activity`.
+ */
+export function takePendingDriveRedirect(): PendingDriveRedirect | null {
+	const pending = takeDriveRedirectCallback()
+	if (!pending) return null
+	if (pending.error) return { error: pending.error }
+	const { action, code } = pending
+	if (!code) return null
+	return {
+		activity: REDIRECT_ACTIVITY[action],
+		resume: () => resumeDriveRedirect(code, action),
+	}
 }
 
 export async function disconnectDriveSync(): Promise<void> {

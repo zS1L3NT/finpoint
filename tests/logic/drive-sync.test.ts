@@ -5,9 +5,13 @@ import { createCategory, listCategories, updateCategory } from "@/logic/categori
 import {
 	disconnectDriveSync,
 	driveStatus,
+	driveVaultProven,
+	isAuthRedirect,
+	type PendingDriveRedirect,
 	pullDrive,
 	pushDrive,
 	syncDrive,
+	takePendingDriveRedirect,
 } from "@/logic/drive-sync"
 import { getSettings, updateSettings } from "@/logic/settings"
 import { clearWorkspace, countWorkspaceRows } from "@/logic/workspace"
@@ -15,14 +19,70 @@ import { NOW } from "../support/database"
 import { fakeDrive } from "../support/fake-drive"
 
 const drive = fakeDrive()
+const realWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
 beforeEach(async () => {
 	setSystemTime(NOW)
 	await drive.install()
 })
 afterEach(() => {
 	drive.restore()
+	if (realWindow) Object.defineProperty(globalThis, "window", realWindow)
+	else Reflect.deleteProperty(globalThis, "window")
 	setSystemTime()
 })
+
+const SYNC_PAGE = "https://finpoint.zectan.com/sync"
+
+/** An installed app at the Finpoint sync page, which signs in to Google by redirect. */
+function openSyncPage() {
+	const page = { href: SYNC_PAGE, assigned: null as string | null }
+	const storage = new Map<string, string>()
+	Object.defineProperty(globalThis, "window", {
+		value: {
+			location: {
+				get href() {
+					return page.href
+				},
+				origin: "https://finpoint.zectan.com",
+				assign: (url: string) => {
+					page.assigned = url
+				},
+			},
+			history: {
+				state: null,
+				replaceState: (_state: unknown, _title: string, url: string) => {
+					page.href = new URL(url, SYNC_PAGE).href
+				},
+			},
+			localStorage: {
+				getItem: (key: string) => storage.get(key) ?? null,
+				setItem: (key: string, value: string) => storage.set(key, value),
+				removeItem: (key: string) => storage.delete(key),
+			},
+			matchMedia: (query: string) => ({ matches: query === "(display-mode: standalone)" }),
+		},
+		writable: true,
+		configurable: true,
+	})
+	return page
+}
+
+/** Starts a Drive operation that needs sign-in, then returns to the page the way Google does. */
+async function returnFromGoogle(
+	page: ReturnType<typeof openSyncPage>,
+	start: () => Promise<unknown>,
+	code: string,
+) {
+	expect(isAuthRedirect(await start().catch(error => error))).toBe(true)
+	const state = new URL(page.assigned ?? "").searchParams.get("state")
+	page.href = `${SYNC_PAGE}?code=${code}&state=${state}`
+	return takePendingDriveRedirect()
+}
+
+async function resume(pending: PendingDriveRedirect | null) {
+	if (!pending || "error" in pending) throw new Error("There was no sign-in to resume.")
+	return { activity: pending.activity, result: await pending.resume() }
+}
 
 /** What the sync badge reads: whether this browser holds changes Drive does not have. */
 async function localChanges() {
@@ -339,4 +399,66 @@ test("Drive: pausing is remembered in this browser, and the check on resume is s
 	await resetSyncDisplay()
 	expect(getSyncSnapshot().paused).toBe(false)
 	expect((await driveStatus()).lastCheckAt).toBe(minutes(2))
+})
+
+test("Drive: returning from Google sign-in resumes the action that sent the page there", async () => {
+	const page = openSyncPage()
+
+	// A sync with nothing here and nothing on Drive finds nothing to do, and uploads nothing.
+	drive.signedIn = false
+	const checked = await resume(await returnFromGoogle(page, syncDrive, "sync-code"))
+	expect(checked).toEqual({ activity: "checking", result: { outcome: "empty" } })
+	expect(drive.exchanges.at(-1)).toEqual({ code: "sync-code", mode: "redirect" })
+	expect(drive.uploads).toBe(0)
+	// The broker holds no lasting grant, so the sign-in did not stick.
+	expect(driveVaultProven()).toBe(false)
+
+	await disconnectDriveSync()
+	await clearWorkspace()
+	await rename("Mine")
+	// Drive holds another device's newer backup, which a sync would call a conflict.
+	drive.file = {
+		id: "backup",
+		modifiedTime: minutes(1),
+		text: await renamedElsewhere("Theirs"),
+	}
+	drive.signedIn = false
+	const pushing = await returnFromGoogle(page, pushDrive, "push-code")
+	drive.signedIn = true
+	expect(await resume(pushing)).toEqual({ activity: "pushing", result: { outcome: "pushed" } })
+	expect(drive.exchanges.at(-1)).toEqual({ code: "push-code", mode: "redirect" })
+	expect(drive.file?.text).toContain("Mine")
+	expect(driveVaultProven()).toBe(true)
+
+	await disconnectDriveSync()
+	drive.file = {
+		id: "backup",
+		modifiedTime: minutes(1),
+		text: await renamedElsewhere("Theirs"),
+	}
+	drive.signedIn = false
+	const pulling = await returnFromGoogle(page, pullDrive, "pull-code")
+	expect(await resume(pulling)).toEqual({ activity: "pulling", result: { outcome: "pulled" } })
+	expect(drive.exchanges.at(-1)).toEqual({ code: "pull-code", mode: "redirect" })
+	expect(await categoryNames()).toContain("Theirs")
+})
+
+test("Drive: a page Google did not send back has nothing to resume, and a declined or stale return says why", () => {
+	const page = openSyncPage()
+	expect(takePendingDriveRedirect()).toBeNull()
+
+	page.href = `${SYNC_PAGE}?error=access_denied`
+	expect(takePendingDriveRedirect()).toEqual({ error: "Google Drive connection was cancelled." })
+	expect(page.href).toBe(SYNC_PAGE)
+
+	page.href = `${SYNC_PAGE}?error=server_error`
+	expect(takePendingDriveRedirect()).toEqual({ error: "Could not connect Google Drive." })
+
+	// A return this tab never asked for has no state to match.
+	page.href = `${SYNC_PAGE}?code=stale-code&state=unknown`
+	expect(takePendingDriveRedirect()).toEqual({
+		error: "Google sign-in expired or opened in a different browser. Try connecting again.",
+	})
+
+	expect(isAuthRedirect(new Error("Google Drive connection was cancelled."))).toBe(false)
 })

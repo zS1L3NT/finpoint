@@ -21,17 +21,21 @@ import {
 import { Input } from "@/components/ui/input"
 import { useSyncStatus } from "@/hooks/use-sync-status"
 import { cn } from "@/lib/utils"
-import { resetSyncDisplay, runManualDrive, setSyncPaused } from "@/logic/auto-sync"
 import {
-	AuthRedirectError,
+	resetSyncDisplay,
+	runManualDrive,
+	type SyncActivity,
+	setSyncPaused,
+} from "@/logic/auto-sync"
+import {
 	type DriveSyncResult,
 	disconnectDriveSync,
+	driveVaultProven,
+	isAuthRedirect,
 	pullDrive,
 	pushDrive,
-	resumeDriveRedirect,
 	syncDrive,
-	takeDriveRedirectCallback,
-	wasVaultProven,
+	takePendingDriveRedirect,
 } from "@/logic/drive-sync"
 import { formatRelativeTime } from "@/logic/shared"
 import { type SyncTone, syncPresentation } from "@/logic/sync-presentation"
@@ -52,6 +56,61 @@ const COUNT_ROWS = [
 	["budgets", "Budgets", "lucide:piggy-bank"],
 	["monthly_budgets", "Monthly budgets", "lucide:wallet-cards"],
 ] as const
+
+type BusyKey =
+	| "export"
+	| "import"
+	| "clear"
+	| "demo"
+	| "drive"
+	| "drive-push"
+	| "drive-pull"
+	| "drive-pause"
+	| "drive-disconnect"
+
+/** One operation of this page: its work, and what the page shows around it. */
+type Op<T = void> = {
+	busy: BusyKey
+	run: () => Promise<T>
+	done: (result: T) => void
+	fail: string
+	/** Show the error's own message, with `fail` for an error that has none. */
+	cause?: boolean
+	/** A first click arms it; it stays armed while it runs and is disarmed when it ends. */
+	confirm?: boolean
+}
+
+const op = <T = void>(row: Op<T>) => row
+
+type DriveActivity = Exclude<SyncActivity, null>
+
+const DRIVE_BUSY = {
+	checking: "drive",
+	pushing: "drive-push",
+	pulling: "drive-pull",
+} as const satisfies Record<DriveActivity, BusyKey>
+
+function warnIfVaultUnproven() {
+	if (driveVaultProven() === false) {
+		toast.warning("Connected for now, but lasting sign-in didn't stick.", {
+			description:
+				"Background sync will stop within the hour. Check cookies for this site, then reconnect.",
+		})
+	}
+}
+
+function toastSyncResult(result: DriveSyncResult) {
+	if (result.outcome === "up-to-date") toast.success("Already in sync with Google Drive.")
+	else if (result.outcome === "pushed") {
+		toast.success("Saved data to your Drive.")
+		warnIfVaultUnproven()
+	} else if (result.outcome === "pulled") {
+		toast.success("Restored data from your Drive.")
+		warnIfVaultUnproven()
+	} else if (result.outcome === "conflict") {
+		toast.warning("Both sides changed - choose which to keep.")
+	} else toast.info("Nothing to sync yet.")
+}
 
 const STATUS_TONES: Record<SyncTone, { tile: string; ring: string }> = {
 	good: {
@@ -194,9 +253,9 @@ function WorkspaceRow({
 }
 
 export default function DataSettingsPage() {
-	const [busy, setBusy] = useState<string | null>(null)
+	const [busy, setBusy] = useState<BusyKey | null>(null)
 	const [importFile, setImportFile] = useState<File | null>(null)
-	const [armed, setArmed] = useState<"clear" | "demo" | "pull" | null>(null)
+	const [armed, setArmed] = useState<BusyKey | null>(null)
 	const [confirmingPush, setConfirmingPush] = useState(false)
 	const [now, setNow] = useState(() => Date.now())
 	const [dragging, setDragging] = useState(false)
@@ -211,75 +270,9 @@ export default function DataSettingsPage() {
 		return () => window.clearInterval(timer)
 	}, [])
 
-	// Starting any operation disarms the confirmations except its own.
-	const begin = (own?: "clear" | "demo" | "pull") => setArmed(a => (a === own ? a : null))
-
-	const handleExport = async () => {
-		begin()
-		setBusy("export")
-		try {
-			await exportWorkspace()
-			toast.success("Backup file downloaded.")
-		} catch {
-			toast.error("Couldn't save backup file.")
-		} finally {
-			setBusy(null)
-		}
-	}
-
-	const handleImport = async () => {
-		if (!importFile) {
-			toast.error("Choose a backup file first.")
-			return
-		}
-		begin()
-		setBusy("import")
-		try {
-			await importWorkspace(await importFile.text())
-			toast.success("Backup file restored.")
-			setImportFile(null)
-			if (fileInputRef.current) fileInputRef.current.value = ""
-		} catch (cause) {
-			toast.error(cause instanceof Error ? cause.message : "Import failed.")
-		} finally {
-			setBusy(null)
-		}
-	}
-
-	const handleClear = async () => {
-		if (armed !== "clear") {
-			setArmed("clear")
-			return
-		}
-		begin("clear")
-		setBusy("clear")
-		try {
-			await clearWorkspace()
-			toast.success("Workspace cleared.")
-		} catch {
-			toast.error("Could not clear data.")
-		} finally {
-			setArmed(null)
-			setBusy(null)
-		}
-	}
-
-	const handleDemo = async () => {
-		if (armed !== "demo") {
-			setArmed("demo")
-			return
-		}
-		begin("demo")
-		setBusy("demo")
-		try {
-			await loadDemoWorkspace()
-			toast.success("Demo workspace loaded.")
-		} catch {
-			toast.error("Could not load demo data.")
-		} finally {
-			setArmed(null)
-			setBusy(null)
-		}
+	const clearImportFile = () => {
+		setImportFile(null)
+		if (fileInputRef.current) fileInputRef.current.value = ""
 	}
 
 	const clearDrivePrompts = () => {
@@ -287,154 +280,121 @@ export default function DataSettingsPage() {
 		setArmed(null)
 	}
 
-	const warnIfVaultUnproven = () => {
-		if (wasVaultProven() === false) {
-			toast.warning("Connected for now, but lasting sign-in didn't stick.", {
-				description:
-					"Background sync will stop within the hour. Check cookies for this site, then reconnect.",
-			})
+	const driveOp = (activity: DriveActivity, work: () => Promise<DriveSyncResult>, fail: string) =>
+		op({
+			busy: DRIVE_BUSY[activity],
+			run: () => runManualDrive(activity, work),
+			done: result => {
+				clearDrivePrompts()
+				toastSyncResult(result)
+			},
+			fail,
+			cause: true,
+		})
+
+	const ops = {
+		export: op({
+			busy: "export",
+			run: exportWorkspace,
+			done: () => toast.success("Backup file downloaded."),
+			fail: "Couldn't save backup file.",
+		}),
+		restore: (file: File) =>
+			op({
+				busy: "import",
+				run: async () => importWorkspace(await file.text()),
+				done: () => {
+					toast.success("Backup file restored.")
+					clearImportFile()
+				},
+				fail: "Import failed.",
+				cause: true,
+			}),
+		clear: op({
+			busy: "clear",
+			run: clearWorkspace,
+			done: () => toast.success("Workspace cleared."),
+			fail: "Could not clear data.",
+			confirm: true,
+		}),
+		demo: op({
+			busy: "demo",
+			run: loadDemoWorkspace,
+			done: () => toast.success("Demo workspace loaded."),
+			fail: "Could not load demo data.",
+			confirm: true,
+		}),
+		sync: driveOp("checking", syncDrive, "Drive sync failed."),
+		push: driveOp(
+			"pushing",
+			async () => {
+				await pushDrive()
+				return { outcome: "pushed" }
+			},
+			"Could not write to Drive.",
+		),
+		pull: {
+			...driveOp(
+				"pulling",
+				async () => {
+					await pullDrive()
+					return { outcome: "pulled" }
+				},
+				"Could not read from Drive.",
+			),
+			confirm: true,
+		},
+		pause: op({
+			busy: "drive-pause",
+			run: () => setSyncPaused(true),
+			done: () => toast.success("Sync paused in this browser."),
+			fail: "Could not pause sync.",
+		}),
+		resume: op({
+			busy: "drive-pause",
+			run: () => setSyncPaused(false),
+			done: () => toast.success("Sync resumed."),
+			fail: "Could not resume sync.",
+		}),
+		disconnect: op({
+			busy: "drive-disconnect",
+			run: async () => {
+				await disconnectDriveSync()
+				await resetSyncDisplay()
+			},
+			done: () => {
+				clearDrivePrompts()
+				toast.success("Google Drive disconnected on this device.")
+			},
+			fail: "Could not disconnect.",
+		}),
+	}
+
+	// Starting any operation disarms the confirmations except its own.
+	const perform = async <T,>(row: Op<T>) => {
+		setArmed(a => (row.confirm && a === row.busy ? a : null))
+		setBusy(row.busy)
+		try {
+			row.done(await row.run())
+		} catch (cause) {
+			if (isAuthRedirect(cause)) return
+			toast.error(row.cause && cause instanceof Error ? cause.message : row.fail)
+		} finally {
+			if (row.confirm) setArmed(null)
+			setBusy(null)
 		}
 	}
 
-	const toastSyncResult = (result: DriveSyncResult) => {
-		if (result.outcome === "up-to-date") toast.success("Already in sync with Google Drive.")
-		else if (result.outcome === "pushed") {
-			toast.success("Saved data to your Drive.")
-			warnIfVaultUnproven()
-		} else if (result.outcome === "pulled") {
-			toast.success("Restored data from your Drive.")
-			warnIfVaultUnproven()
-		} else if (result.outcome === "conflict") {
-			toast.warning("Both sides changed - choose which to keep.")
-		} else toast.info("Nothing to sync yet.")
-	}
+	// The first click arms a confirming operation; the next one runs it.
+	const arm = <T,>(row: Op<T>) => (armed === row.busy ? perform(row) : setArmed(row.busy))
 
 	// Resume a same-window OAuth redirect (installed PWAs and popup-blocked browsers).
 	useEffect(() => {
-		const pending = takeDriveRedirectCallback()
+		const pending = takePendingDriveRedirect()
 		if (!pending) return
-		if (pending.error) {
-			toast.error(pending.error)
-			return
-		}
-		if (!pending.code) return
-		const code = pending.code
-		const activity =
-			pending.action === "push"
-				? "pushing"
-				: pending.action === "pull"
-					? "pulling"
-					: "checking"
-		const busyKey =
-			pending.action === "push"
-				? "drive-push"
-				: pending.action === "pull"
-					? "drive-pull"
-					: "drive"
-		setBusy(busyKey)
-		void runManualDrive(activity, () => resumeDriveRedirect(code, pending.action))
-			.then(result => {
-				clearDrivePrompts()
-				toastSyncResult(result)
-			})
-			.catch(cause => {
-				if (cause instanceof AuthRedirectError) return
-				toast.error(cause instanceof Error ? cause.message : "Drive sync failed.")
-			})
-			.finally(() => {
-				setBusy(null)
-			})
+		if ("error" in pending) toast.error(pending.error)
+		else void perform(driveOp(pending.activity, pending.resume, "Drive sync failed."))
 	}, [])
-
-	const handleDriveSync = async () => {
-		begin()
-		setBusy("drive")
-		try {
-			const result = await runManualDrive("checking", syncDrive)
-			clearDrivePrompts()
-			toastSyncResult(result)
-		} catch (cause) {
-			if (cause instanceof AuthRedirectError) return
-			toast.error(cause instanceof Error ? cause.message : "Drive sync failed.")
-		} finally {
-			setBusy(null)
-		}
-	}
-
-	const resolveDrivePush = async () => {
-		begin()
-		setBusy("drive-push")
-		try {
-			await runManualDrive("pushing", async () => {
-				await pushDrive()
-				return { outcome: "pushed" }
-			})
-			clearDrivePrompts()
-			toast.success("Saved data to your Drive.")
-			warnIfVaultUnproven()
-		} catch (cause) {
-			if (cause instanceof AuthRedirectError) return
-			toast.error(cause instanceof Error ? cause.message : "Could not write to Drive.")
-		} finally {
-			setBusy(null)
-		}
-	}
-
-	const resolveDrivePull = async () => {
-		begin("pull")
-		setBusy("drive-pull")
-		try {
-			await runManualDrive("pulling", async () => {
-				await pullDrive()
-				return { outcome: "pulled" }
-			})
-			clearDrivePrompts()
-			toast.success("Restored data from your Drive.")
-			warnIfVaultUnproven()
-		} catch (cause) {
-			if (cause instanceof AuthRedirectError) return
-			toast.error(cause instanceof Error ? cause.message : "Could not read from Drive.")
-		} finally {
-			setArmed(null)
-			setBusy(null)
-		}
-	}
-
-	const handleDrivePull = () => {
-		if (armed !== "pull") {
-			setArmed("pull")
-			return
-		}
-		void resolveDrivePull()
-	}
-
-	const handlePause = async (paused: boolean) => {
-		begin()
-		setBusy("drive-pause")
-		try {
-			await setSyncPaused(paused)
-			toast.success(paused ? "Sync paused in this browser." : "Sync resumed.")
-		} catch {
-			toast.error(paused ? "Could not pause sync." : "Could not resume sync.")
-		} finally {
-			setBusy(null)
-		}
-	}
-
-	const handleDriveDisconnect = async () => {
-		begin()
-		setBusy("drive-disconnect")
-		try {
-			await disconnectDriveSync()
-			await resetSyncDisplay()
-			clearDrivePrompts()
-			toast.success("Google Drive disconnected on this device.")
-		} catch {
-			toast.error("Could not disconnect.")
-		} finally {
-			setBusy(null)
-		}
-	}
 
 	const driveUnconfigured = !sync.configured
 	const driveConnected = sync.lastSyncAt != null
@@ -494,7 +454,7 @@ export default function DataSettingsPage() {
 											type="button"
 											variant="outline"
 											disabled={busy !== null || sync.activity !== null}
-											onClick={() => void resolveDrivePull()}
+											onClick={() => void perform(ops.pull)}
 										>
 											<IconifyIcon icon="lucide:cloud-download" />
 											{busy === "drive-pull" ? "Reading…" : "Keep Drive copy"}
@@ -520,7 +480,11 @@ export default function DataSettingsPage() {
 												variant={sync.paused ? "default" : "outline"}
 												size="lg"
 												disabled={busy !== null || sync.activity !== null}
-												onClick={() => void handlePause(!sync.paused)}
+												onClick={() =>
+													void perform(
+														sync.paused ? ops.resume : ops.pause,
+													)
+												}
 											>
 												<IconifyIcon
 													icon={
@@ -535,7 +499,7 @@ export default function DataSettingsPage() {
 											variant={sync.paused ? "outline" : "default"}
 											size="lg"
 											disabled={busy !== null || sync.activity !== null}
-											onClick={() => void handleDriveSync()}
+											onClick={() => void perform(ops.sync)}
 										>
 											<IconifyIcon
 												icon={
@@ -724,12 +688,12 @@ export default function DataSettingsPage() {
 											sync.activity !== null ||
 											!driveConnected
 										}
-										onClick={() => handleDrivePull()}
+										onClick={() => void arm(ops.pull)}
 									>
 										<IconifyIcon icon="lucide:cloud-download" />
 										{busy === "drive-pull"
 											? "Reading…"
-											: armed === "pull"
+											: armed === "drive-pull"
 												? "Click again to replace this browser"
 												: "Restore from Drive"}
 									</Button>
@@ -743,7 +707,7 @@ export default function DataSettingsPage() {
 											sync.activity !== null ||
 											!driveConnected
 										}
-										onClick={() => void handleDriveDisconnect()}
+										onClick={() => void perform(ops.disconnect)}
 									>
 										{busy === "drive-disconnect"
 											? "Disconnecting…"
@@ -764,7 +728,7 @@ export default function DataSettingsPage() {
 									type="button"
 									className="w-full"
 									disabled={busy !== null || total === 0}
-									onClick={() => void handleExport()}
+									onClick={() => void perform(ops.export)}
 								>
 									<IconifyIcon icon="lucide:download" />
 									{busy === "export" ? "Downloading…" : "Download backup"}
@@ -835,11 +799,7 @@ export default function DataSettingsPage() {
 												type="button"
 												variant="ghost"
 												size="sm"
-												onClick={() => {
-													setImportFile(null)
-													if (fileInputRef.current)
-														fileInputRef.current.value = ""
-												}}
+												onClick={clearImportFile}
 											>
 												Cancel
 											</Button>
@@ -847,7 +807,9 @@ export default function DataSettingsPage() {
 												type="button"
 												size="sm"
 												disabled={busy !== null}
-												onClick={() => void handleImport()}
+												onClick={() =>
+													void perform(ops.restore(importFile))
+												}
 											>
 												{busy === "import" ? "Restoring…" : "Restore"}
 											</Button>
@@ -881,9 +843,7 @@ export default function DataSettingsPage() {
 								type="button"
 								variant={armed === "demo" ? "default" : "outline"}
 								disabled={busy !== null}
-								onClick={() => {
-									void handleDemo()
-								}}
+								onClick={() => void arm(ops.demo)}
 							>
 								{busy === "demo"
 									? "Loading…"
@@ -912,9 +872,7 @@ export default function DataSettingsPage() {
 								type="button"
 								variant="destructive"
 								disabled={busy !== null}
-								onClick={() => {
-									void handleClear()
-								}}
+								onClick={() => void arm(ops.clear)}
 							>
 								{busy === "clear"
 									? "Clearing…"
@@ -940,7 +898,7 @@ export default function DataSettingsPage() {
 			<DriveOverwriteConfirmation
 				isOpen={confirmingPush}
 				setIsOpen={setConfirmingPush}
-				onConfirm={() => void resolveDrivePush()}
+				onConfirm={() => void perform(ops.push)}
 			/>
 		</>
 	)

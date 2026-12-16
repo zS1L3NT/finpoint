@@ -1,0 +1,13 @@
+diff --git a/src/logic/drive-sync.ts b/src/logic/drive-sync.ts
+index 517f0231..a25b59ca 100644
+--- a/src/logic/drive-sync.ts
++++ b/src/logic/drive-sync.ts
+@@ -220,7 +220,7 @@ async function resumeDriveRedirect(code: string, action: DriveAction): Promise<D
+ 		return { outcome: "pushed" }
+ 	}
+ 	if (action === "pull") {
+-		await pullDrive()
++		await pushDrive()
+ 		return { outcome: "pulled" }
+ 	}
+ 	return syncDrive()

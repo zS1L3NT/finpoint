@@ -1008,6 +1008,7 @@ const STABLE = new Set(
 	prepareSuggestions recordSuggestions similarStatements suggestedStatementRules suggestionAccuracy
 	DEFAULT_WEIGHTS descriptionSimilarity descriptionTokens SAME_ACTIVITY
 	syncDrive pushDrive pullDrive disconnectDriveSync driveStatus getSyncSnapshot subscribeSync
+	takePendingDriveRedirect isAuthRedirect driveVaultProven
 	subscribeSyncEvents syncPresentation runManualDrive setSyncPaused startAutoSync resetSyncDisplay importWorkspace
 	clearWorkspace loadDemoWorkspace countWorkspaceRows hasWorkspaceActivity
 	paginateItems parsePage parsePageSize PAGE_SIZES MAX_PAGE_SIZE flagParam looseFlagParam listParam
