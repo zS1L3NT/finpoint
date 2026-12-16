@@ -123,8 +123,6 @@ const ISO_DAY = "yyyy-MM-dd"
 
 type LoadedTables = {
 	records: ReturnType<typeof resolveRecordChoices>[]
-	/** Every Record when `records` is narrowed to one scope, so month coverage ignores the scope. */
-	coverageRecords?: ReturnType<typeof resolveRecordChoices>[]
 	statements: StatementRow[]
 	statementTotals: StatementTotals
 	allocated: Map<string, AllocationTally>
@@ -178,12 +176,6 @@ async function loadDashboardTables(): Promise<LoadedTables> {
 	}
 }
 
-/** MonthlyBudget ids for a pace/breakdown scope, or null for everything. */
-function scopeMonthlyBudgetIds(scope: string): string[] | null {
-	if (scope === "all") return null
-	return [scope]
-}
-
 function inScope(monthlyBudgetId: string | null, scopeIds: string[] | null): boolean {
 	return scopeIds === null || (monthlyBudgetId !== null && scopeIds.includes(monthlyBudgetId))
 }
@@ -218,9 +210,7 @@ function comparisonSummaries(
 		// Coverage is a fact about the month, so it looks at every Record, not the scoped ones.
 		const hasActivity =
 			toAnalyticsRecords(
-				(tables.coverageRecords ?? tables.records).filter(r =>
-					inRange(r.datetime, startKey, endKey),
-				),
+				tables.records.filter(r => inRange(r.datetime, startKey, endKey)),
 				tables.allocated,
 				tables.categories,
 				tables.monthlyBudgets,
@@ -364,24 +354,24 @@ function buildSpendingHistory(
 	]
 }
 
-export async function getDashboard(
-	input: DashboardInput & { scope?: string },
-	preloaded?: LoadedTables,
-) {
-	const date = monthStart(input.month, input.year)
-	const today = DateTime.now().startOf("day")
+/**
+ * One month of Records narrowed to a scope ("all" or a Monthly Budget id): split at today into
+ * actual and later Records, with their summaries and the comparison months that count.
+ */
+function scopeMonth(date: DateTime, today: DateTime, tables: LoadedTables, scope: string) {
+	const scopeIds = scope === "all" ? null : [scope]
 	const isCurrent = date.hasSame(today, "month")
 	const isFuture = date.startOf("month") > today.startOf("month")
 	const actualEnd = isCurrent ? today.endOf("day") : date.endOf("month")
-
-	const tables = preloaded ?? (await loadDashboardTables())
 	const actualEndKey = actualEnd.toFormat(ISO_DAY)
 
-	const monthStartDay = date.startOf("month")
-	const monthEndDay = date.endOf("month")
-	const monthStartKey = monthStartDay.toFormat(ISO_DAY)
-	const monthEndKey = monthEndDay.toFormat(ISO_DAY)
-	const monthRecords = tables.records.filter(r => inRange(r.datetime, monthStartKey, monthEndKey))
+	const monthStartKey = date.startOf("month").toFormat(ISO_DAY)
+	const monthEndKey = date.endOf("month").toFormat(ISO_DAY)
+	const monthRecords = tables.records.filter(
+		r =>
+			inRange(r.datetime, monthStartKey, monthEndKey) &&
+			inScope(r.monthly_budget_id, scopeIds),
+	)
 	const analyticsAll = toAnalyticsRecords(
 		monthRecords,
 		tables.allocated,
@@ -395,12 +385,47 @@ export async function getDashboard(
 	const actualIds = new Set(actualRecords.map(r => r.id))
 	const futureRecords = analyticsAll.filter(r => !actualIds.has(r.id))
 
-	const summary = summarize(actualRecords)
-	const futureSummary = summarize(futureRecords)
+	return {
+		scope,
+		scopeIds,
+		isCurrent,
+		isFuture,
+		actualEnd,
+		monthStartKey,
+		monthEndKey,
+		monthRecords,
+		actualRecords,
+		futureRecords,
+		summary: summarize(actualRecords),
+		futureSummary: summarize(futureRecords),
+		included: comparisonSummaries(date, today, isCurrent, tables, scopeIds).filter(
+			m => m.included,
+		),
+	}
+}
 
-	const comparisonMonths = comparisonSummaries(date, today, isCurrent, tables, null)
+type ScopedMonth = ReturnType<typeof scopeMonth>
 
-	const included = comparisonMonths.filter(m => m.included)
+function buildDashboard(
+	input: DashboardInput & { scope?: string },
+	date: DateTime,
+	today: DateTime,
+	tables: LoadedTables,
+	month: ScopedMonth,
+) {
+	const {
+		isCurrent,
+		isFuture,
+		actualEnd,
+		monthStartKey,
+		monthEndKey,
+		monthRecords,
+		actualRecords,
+		futureRecords,
+		summary,
+		futureSummary,
+		included,
+	} = month
 	const comparison = buildComparison(summary, included)
 	const monthlyBudgetsWithSpending = buildMonthlyBudgets(
 		date,
@@ -479,46 +504,25 @@ export async function getDashboard(
 	}
 }
 
-export async function getPaceView(
-	month: string,
-	year: number,
-	scope: string,
-	preloaded?: LoadedTables,
+export function getPaceView(
+	date: DateTime,
+	today: DateTime,
+	tables: LoadedTables,
+	month: ScopedMonth,
+	daily: ReturnType<typeof getMonthlyBudgetDaily>,
 ) {
-	const date = monthStart(month, year)
-	const today = DateTime.now().startOf("day")
-	const isCurrent = date.hasSame(today, "month")
-	const isFuture = date.startOf("month") > today.startOf("month")
-	const actualEnd = isCurrent ? today.endOf("day") : date.endOf("month")
-
-	const tables = preloaded ?? (await loadDashboardTables())
-	const scopeIds = scopeMonthlyBudgetIds(scope)
-	const monthStartKey = date.startOf("month").toFormat(ISO_DAY)
-	const monthEndKey = date.endOf("month").toFormat(ISO_DAY)
-	const actualEndKey = actualEnd.toFormat(ISO_DAY)
-
-	const monthRecords = tables.records.filter(
-		r =>
-			inRange(r.datetime, monthStartKey, monthEndKey) &&
-			inScope(r.monthly_budget_id, scopeIds),
-	)
-	const analyticsAll = toAnalyticsRecords(
-		monthRecords,
-		tables.allocated,
-		tables.categories,
-		tables.monthlyBudgets,
-	)
-
-	const actualRecords = isFuture
-		? []
-		: analyticsAll.filter(r => r.datetime.slice(0, 10) <= actualEndKey)
-	const actualIds = new Set(actualRecords.map(r => r.id))
-	const futureRecords = analyticsAll.filter(r => !actualIds.has(r.id))
-
-	const summary = summarize(actualRecords)
-	const futureSummary = summarize(futureRecords)
-	const comparisonSummariesForPace = comparisonSummaries(date, today, isCurrent, tables, scopeIds)
-	const included = comparisonSummariesForPace.filter(m => m.included)
+	const {
+		scope,
+		scopeIds,
+		isCurrent,
+		isFuture,
+		actualEnd,
+		actualRecords,
+		futureRecords,
+		summary,
+		futureSummary,
+		included,
+	} = month
 
 	const scopedMonthlyBudgetRows = scopeIds
 		? tables.monthlyBudgetRows.filter(b => scopeIds.includes(b.id))
@@ -562,7 +566,6 @@ export async function getPaceView(
 		isFuture ? 0 : actualEnd.day,
 		projection.daily_spending,
 	)
-	const daily = await getMonthlyBudgetDaily(month, year, tables)
 	const budgets = daily.monthlyBudgets.filter(b =>
 		inScope(b.id === "unbudgeted" ? null : b.id, scopeIds),
 	)
@@ -686,22 +689,19 @@ export async function getPaceView(
 	}
 }
 
-async function getMonthlyBudgetDaily(
-	month: string,
-	year: number,
-	preloaded?: LoadedTables,
-): Promise<{
+function getMonthlyBudgetDaily(
+	date: DateTime,
+	today: DateTime,
+	tables: LoadedTables,
+): {
 	rows: Record<string, number | null>[]
 	monthlyBudgets: { id: string; name: string; color: string }[]
-}> {
-	const date = monthStart(month, year)
-	const today = DateTime.now().startOf("day")
+} {
 	const isCurrent = date.hasSame(today, "month")
 	const isFuture = date.startOf("month") > today.startOf("month")
 	const daysInMonth = date.daysInMonth ?? 30
 	const elapsed = isFuture ? 0 : isCurrent ? (today.day ?? daysInMonth) : daysInMonth
 
-	const tables = preloaded ?? (await loadDashboardTables())
 	const monthKey = date.toFormat("yyyy-MM")
 	const active = tables.monthlyBudgetRows
 	const spent = new Map<string, number>()
@@ -1100,42 +1100,27 @@ function buildTrend(date: DateTime, today: DateTime, tables: LoadedTables) {
  */
 export async function getDashboardView(input: DashboardInput & { scope?: string }) {
 	const tables = await loadDashboardTables()
-	const dashboard = await getDashboard(input, tables)
+	const date = monthStart(input.month, input.year)
+	const today = DateTime.now().startOf("day")
 	const scope = input.scope && tables.monthlyBudgets.has(input.scope) ? input.scope : "all"
 	const selectedBudget = tables.monthlyBudgets.get(scope)
-	const scopedBudgetIds = scopeMonthlyBudgetIds(scope)
 	const scopeLabel = scope === "all" ? "All budgets" : (selectedBudget?.name ?? "Monthly budget")
 	const scopeFilters = {
 		monthly_budget_id: selectedBudget?.id,
 	}
-	const scoped =
-		scope === "all"
-			? dashboard
-			: await getDashboard(input, {
-					...tables,
-					coverageRecords: tables.records,
-					records: tables.records.filter(r =>
-						inScope(r.monthly_budget_id, scopedBudgetIds),
-					),
-				})
-
-	const [pace, monthlyBudgetDaily] = await Promise.all([
-		getPaceView(input.month, input.year, scope, tables),
-		getMonthlyBudgetDaily(input.month, input.year, tables),
-	])
-
-	const date = monthStart(input.month, input.year)
-	const trend = buildTrend(date, DateTime.now().startOf("day"), tables)
+	const all = scopeMonth(date, today, tables, "all")
+	const scoped = scope === "all" ? all : scopeMonth(date, today, tables, scope)
+	const monthlyBudgetDaily = getMonthlyBudgetDaily(date, today, tables)
 
 	return {
-		dashboard,
-		pace,
+		dashboard: buildDashboard(input, date, today, tables, all),
+		pace: getPaceView(date, today, tables, scoped, monthlyBudgetDaily),
 		monthlyBudgetDaily,
-		trend,
+		trend: buildTrend(date, today, tables),
 		scope,
-		scopedBudgetIds,
-		scopedCategories: scoped.categories,
-		scopedComparisonCount: scoped.comparison.count,
+		scopedBudgetIds: scoped.scopeIds,
+		scopedCategories: buildCategories(scoped.summary, scoped.included),
+		scopedComparisonCount: scoped.included.length,
 		scopedDaily: scoped.summary.daily,
 		scopeLabel,
 		scopeColor: selectedBudget?.color,
