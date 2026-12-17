@@ -109,18 +109,23 @@ What fails when a rule is broken. *review* means nothing mechanical checks it, s
 | `const`, no `var`, no `arguments`, awaited promises, no empty blocks | Biome rules in `biome.json` (`useConst`, `noVar`, `noArguments`, `noFloatingPromises`, …) | a rule set to `error` fires |
 | No unused imports or variables, no `!` assertions | Biome `warn` rules | warning only: `bun lint:check` still passes |
 | `src/components/ui/**` and `tests/tools/lint-fixtures` are not linted | `files.includes` in `biome.json` | never: nothing flags a style slip there |
-| Types describe the data; no `as unknown as` in UI | `bun types:check`, `bun run types:e2e` | `tsc` reports an error (the cast itself: *review*) |
-| UI reads data through `src/logic/*`; only `app/providers.tsx` imports `@/data/*` outside `src/logic` | *review* (holds today: one importer) | nothing |
-| Pages take no props; filters and pagination live in URL search params | *review* | nothing |
-| Interactive routes are `"use client"`; privacy and terms stay server components | *review* | nothing |
+| Types describe the data | `bun types:check`, `bun run types:e2e` | `tsc` reports an error (whether a type is the true shape of the data: *review*, since `tsc` only checks that the types agree) |
+| No `as unknown as` in UI | `lint/double-cast.grit` | a cast of `as unknown as X`, or `(x as unknown) as X`, in `app/`, `src/components/` or `src/hooks/` |
+| UI reads data through `src/logic/*`; only `app/providers.tsx` imports `@/data/*` outside `src/logic` | Biome `noRestrictedImports` (`bun lint:check`), the first override that lists it in `biome.json` | a file in `app/` or `src/` outside `src/logic`, `src/data` and `app/providers.tsx` imports `@/data` or a relative path into a `data/` folder, by `import`, `import type`, `export … from` or `import()` |
+| Persistence sits below logic and UI: `src/data` imports only `src/lib`, `src/routes` and types | Biome `noRestrictedImports` (`bun lint:check`), the `src/data/**` override in `biome.json` | a file in `src/data` imports `@/logic`, `@/components`, `@/hooks`, `@/history` or an `app/` path, aliased or relative |
+| Pages take no props except a dynamic route's `{ params }` | `check:tests` `pages` | a page's default export takes any other parameter, such as `searchParams` or `props` |
+| Filters and pagination live in URL search params | *review* | nothing: whether a piece of state belongs in the URL is a design choice, and no syntax marks it |
+| Interactive routes are `"use client"`; privacy and terms stay server components | `check:tests` `pages` | an `app/**/page.tsx` other than privacy and terms lacks the directive, or privacy or terms has it |
 | No loading copy, skeleton or empty state while a live query is `undefined` (D-010) | browser test, `tests/features/shell.e2e.ts` | a route paints placeholder copy while the database opens |
 | A list's parse, Clear and count derive from its `FilterSpec` | `tests/logic/filter-params.test.ts` against `filter-params.base.json` | an answer differs from the recording |
-| Dexie change: bump the version, add an `upgrade` block, never edit an old block | `tests/logic/migrations.test.ts` opens each older version's database (an edited old block: *review*) | an upgrade loses or breaks rows |
-| Validation errors are `ValidationError` from `Validator`, Laravel-shaped | *review* | nothing |
-| Route strings come from `src/routes.ts` | *review* | nothing |
-| `src/lib/city-list.ts` is regenerated, never edited | its `Do not edit` header, *review* | nothing |
-| `import type`, `React.X` types, `isOpen`/`setIsOpen`, kebab-case filenames, declaration order | *review* | nothing |
-| Logic functions read validate, persist, return; form dialogs use `useApiFormErrors` | *review* | nothing |
+| Dexie change: bump the version, add an `upgrade` block, never edit an old block | `tests/logic/migrations.test.ts` opens each older version's database (an edited old block: *review*, since an edited block still opens, and only the history of the file shows the edit) | an upgrade loses or breaks rows |
+| Validation errors are `ValidationError` from `Validator`, Laravel-shaped | *review* | nothing: a single-field rule may throw `ValidationError` directly and an aggregate must use `Validator`, a line only a reader can draw |
+| Route strings come from `src/routes.ts` | `lint/routes.grit` | a string starting with `/` is an `href` or `to` value, the argument of `router.push`, `router.replace`, `router.prefetch`, `redirect` or `pathname.startsWith`, or is compared with `pathname`, in `app/` or `src/components/` (a path built in a variable or by concatenation: *review*) |
+| `src/lib/city-list.ts` is regenerated, never edited | its `Do not edit` header, *review* | nothing: a generated file edited by hand is still valid TypeScript, and CI has no GeoNames input to regenerate it from |
+| `import type` for type-only dependencies | Biome `useImportType` (`bun lint:check`) | a type-only import is written as a value import |
+| Kebab-case filenames | Biome `useFilenamingConvention` (`bun lint:check`) | a file in `app/`, `src/` or `tests/` has a name that is not kebab-case (`[id]` and `(group)` folders pass) |
+| `React.X` types, `isOpen`/`setIsOpen`, declaration order | *review* | nothing: `React.X` against an imported type follows the nearby files, a prop name needs the meaning of the prop, and order is relative to the neighbours |
+| Logic functions read validate, persist, return; form dialogs use `useApiFormErrors` | *review* | nothing: the order is the shape of a function body, and the Record creator and editor handle errors themselves on purpose |
 | Clear filters is a quiet ghost button (D-005) | `lint/D-005.grit` | `variant="destructive"`, or Clear without `variant="ghost"`, in `src/components/table/filter-bar.tsx` |
 | No `SidebarRail` (D-013) | `lint/D-013.grit` | it is imported or rendered in `app/` or `src/` |
 | Records are incomplete, never pending (D-025) | `lint/D-025.grit` | UI text says "pending Record" |
@@ -128,8 +133,8 @@ What fails when a rule is broken. *review* means nothing mechanical checks it, s
 | One wrapper per field, no negative margins (D-061) | `lint/D-061.grit`; wrapper structure: *review* | a negative margin in `src/components/form` or `dialogs` |
 | No em dash in UI copy (D-100) | `lint/D-100.grit` | U+2014 in a UI string |
 | Search placeholders read `Search <things>...` (D-101) | `lint/D-101.grit` | a `placeholder` starting with "Search" does not end with `...` |
-| Sentence case, British spelling, count-aware nouns, "unsaved" only for unpersisted edits | *review* | nothing |
-| Motion: timed UI animations at most 300ms, chart data intros 450ms, `ease-out`, reduced motion, `layout="position"`, `tabular-nums`, the `creative` token | *review*, plus the `@motion` tests of each decision | the decision's guard test fails |
+| Sentence case, British spelling, count-aware nouns, "unsaved" only for unpersisted edits | *review* | nothing: copy is judged by meaning, and a word list would flag the proper nouns and quoted text it must keep |
+| Motion: timed UI animations at most 300ms, chart data intros 450ms, `ease-out`, reduced motion, `layout="position"`, `tabular-nums`, the `creative` token | *review*, plus the `@motion` tests of each decision | the decision's guard test fails (the rest: *review*, since a duration lives in a class, a variable or a spring and only a frame sample sees what plays) |
 | Every modal has a `@motion` test (`expectModalMotion`) | `check:tests` `modals` | a `Dialog`, `Sheet` or `AlertDialog` component has none |
 | Every test- or lint-enforced product decision has its guard (`docs/decisions.md`) | `check:tests` `guards`, also `bun run guards` | a guard is missing, doubled, skipped, wrongly placed, or a lint decision has no wired plugin |
 | Test titles read `<subject>: <behaviour>`, with only a trailing `(D-NNN)` | `check:tests` `titles` | a title breaks the shape |
@@ -142,4 +147,4 @@ What fails when a rule is broken. *review* means nothing mechanical checks it, s
 | `src/logic` mutation score of at least 75% | `bun run mutation` (run by hand, not in CI) | the script exits 1 |
 | A refactor changes no screen | `bun run equivalence` (run by hand, not in CI) | a difference no `--allow` entry explains |
 | The test tools do what they claim | `bun test tests/tools` (in CI's `domain` job) | a planted spoof stops failing |
-| Commit, branch and PR rules (`COMMIT.md`); a failing test is fixed in the code, not the test | *review* | nothing |
+| Commit, branch and PR rules (`COMMIT.md`); a failing test is fixed in the code, not the test | *review*: whether an edited test reflects a behaviour change on purpose needs the requirement and the diff, and the commit, branch and PR workflow happens outside the source tree | nothing |

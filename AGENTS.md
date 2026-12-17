@@ -12,7 +12,7 @@
 - React Compiler is enabled in `next.config.ts`.
 - Keep validation errors as `ValidationError` with Laravel-shaped `{ field: string[] }` maps so forms keep working unchanged. Validate input shape through `Validator` in `src/logic/validate.ts`; a single-field rule failure after a read may throw `ValidationError({ field: [msg] })` directly. Aggregate failures through `Validator`, never a hand-built `errors` map.
 - For Dexie schema changes, bump the version and add an `upgrade` block; never rewrite old migration blocks.
-- Ephemeral UI state stays in component state or search params; anything that must survive reloads belongs in IndexedDB. Pages take no props; filters and pagination live in URL search params so views stay shareable.
+- Ephemeral UI state stays in component state or search params; anything that must survive reloads belongs in IndexedDB. Pages take no props except a dynamic route's `params` (as `app/accounts/[id]/page.tsx` and `app/budgets/[id]/page.tsx` do); filters and pagination live in URL search params so views stay shareable.
 
 ## Conventions
 - Code style lives in `STYLE.md`: read it before writing code, and add new style rules there.
@@ -22,11 +22,11 @@
 
 ## Patterns
 Reuse these before inventing a shape. Each is one file to copy from.
-- **Record form fields:** shared Record fields are defined once through TanStack `withFieldGroup` (`src/components/dialogs/record-form-fields.tsx`). Each dialog passes its own notes, suggestions and Allocation controls as props. A dialog shows a save failure through `useApiFormErrors` (`failSave`, as in `src/components/dialogs/account.tsx`).
+- **Record form fields:** shared Record fields are defined once through TanStack `withFieldGroup` (`src/components/dialogs/record-form-fields.tsx`). Each dialog passes its own notes, suggestions and Allocation controls as props. Most dialogs show a save failure through `useApiFormErrors` (`failSave`, as in `src/components/dialogs/account.tsx`). The Record creator and editor are the exception: they handle validation, submit and conflict errors themselves through `api.setApiErrors` (`record-creator.tsx`, `record-editor.tsx`).
 - **FilterSpec:** a list names its URL params once in a `FilterSpec` (`src/logic/filter-params.ts`); its parse, Clear set and active count derive from it. Never write them by hand.
 - **Operation table:** a page with many busy/try/toast handlers lists them as `op({ busy, run, done, fail })` rows that one `perform` runs (`app/sync/page.tsx`).
 - **Baseline from git:** a refactor that must keep old answers records them with `tests/support/*-baseline.ts` (`--rev <sha>` reads the old sources from git, `--check` fails when the committed `tests/logic/*.base.json` differs), and a domain test holds the new code to the recording.
-- **Lint plugin:** a decision guarded by a *lint rule* gets `lint/D-NNN.grit`, wired in `biome.json`, with a message ending in `(D-NNN)`. `bun run guards` demands one; proof lives in `tests/tools/lint-rules.test.ts`.
+- **Lint plugin:** a decision guarded by a *lint rule* gets `lint/D-NNN.grit`, wired in `biome.json`, with a message ending in `(D-NNN)`. `bun run guards` demands one; proof lives in `tests/tools/lint-rules.test.ts`. The layer rule, the route-string and double-cast plugins and the page checks are enforced the same way without a decision id (STYLE.md table).
 
 ## Commands
 - Use `bun install` for a fresh clone.

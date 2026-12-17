@@ -1,0 +1,13 @@
+diff --git a/biome.json b/biome.json
+index 087671d8..ee5d9b6f 100644
+--- a/biome.json
++++ b/biome.json
+@@ -233,7 +233,7 @@
+ 		},
+ 		{
+ 			"includes": ["app/**", "src/components/**", "src/hooks/**", "!src/components/ui/**"],
+-			"plugins": ["./lint/double-cast.grit"]
++			"plugins": []
+ 		}
+ 	]
+ }

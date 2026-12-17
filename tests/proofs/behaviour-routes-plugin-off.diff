@@ -1,0 +1,13 @@
+diff --git a/biome.json b/biome.json
+index 087671d8..f1bef980 100644
+--- a/biome.json
++++ b/biome.json
+@@ -229,7 +229,7 @@
+ 		},
+ 		{
+ 			"includes": ["app/**", "src/components/**", "!src/components/ui/**"],
+-			"plugins": ["./lint/routes.grit"]
++			"plugins": []
+ 		},
+ 		{
+ 			"includes": ["app/**", "src/components/**", "src/hooks/**", "!src/components/ui/**"],

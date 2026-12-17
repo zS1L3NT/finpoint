@@ -1,0 +1,42 @@
+diff --git a/biome.json b/biome.json
+index 4b1171fb..90cd9a11 100644
+--- a/biome.json
++++ b/biome.json
+@@ -196,37 +196,6 @@
+ 				}
+ 			}
+ 		},
+-		{
+-			"includes": ["src/data/**"],
+-			"linter": {
+-				"rules": {
+-					"style": {
+-						"noRestrictedImports": {
+-							"level": "error",
+-							"options": {
+-								"patterns": [
+-									{
+-										"group": [
+-											"@/logic",
+-											"@/logic/**",
+-											"@/components/**",
+-											"@/hooks/**",
+-											"@/history",
+-											"**/logic",
+-											"**/logic/**",
+-											"**/components/**",
+-											"**/hooks/**",
+-											"**/app/**"
+-										],
+-										"message": "Persistence sits below logic and UI: src/data imports only src/lib, src/routes and types, never @/logic/*, components, hooks or app/. (layer rule)"
+-									}
+-								]
+-							}
+-						}
+-					}
+-				}
+-			}
+-		},
+ 		{
+ 			"includes": ["app/**", "src/components/**", "!src/components/ui/**"],
+ 			"plugins": ["./lint/routes.grit"]

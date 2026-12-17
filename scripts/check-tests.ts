@@ -23,6 +23,9 @@
 //              tests also runs in exactly one animations group, and a file without them in none
 //   modals     every modal in src/ and app/ has a running @motion test that awaits
 //              expectModalMotion on it
+//   pages      every app/**/page.tsx starts with "use client", except the static legal pages
+//              (privacy, terms), which must not; a page's default export takes no parameter, or
+//              only a dynamic route's `{ params }`
 //   proofs     every sabotage patch in tests/proofs is named <id>.diff, <id>-<what it breaks>.diff
 //              or <id>[-<what>]-control.diff, for a decision in docs/decisions.md, a behaviour
 //              (BB-NNN or BD-NNN) or behaviour-<what it breaks>; changes no file in tests/; and applies
@@ -962,6 +965,65 @@ const checks: Record<string, () => void> = {
 			const apply = Bun.spawnSync(["git", "apply", "--check", file], { cwd: ROOT, stdout: "ignore", stderr: "pipe" })
 			if (apply.exitCode !== 0)
 				report(file, `the patch no longer applies to the working tree; rebuild it against today's code (git apply --check: ${apply.stderr.toString().trim().replaceAll("\n", " | ")})`)
+		}
+	},
+
+	pages() {
+		// The static content pages stay server components; every other route is interactive.
+		const SERVER_PAGES = new Set(["app/privacy/page.tsx", "app/terms/page.tsx"])
+		for (const file of files("app/**/page.tsx")) {
+			const source = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+			// A directive is a string statement in the prologue: the statements before the first import.
+			const prologue = []
+			for (const statement of source.statements) {
+				if (!ts.isExpressionStatement(statement) || !ts.isStringLiteral(statement.expression)) break
+				prologue.push(statement.expression.text)
+			}
+			const directive = prologue.includes("use client")
+			if (SERVER_PAGES.has(file) && directive)
+				report(file, 'a static content page is a server component: remove "use client"', 1)
+			else if (!SERVER_PAGES.has(file) && !directive)
+				report(file, 'an interactive page starts with "use client" (AGENTS.md: static content pages are the only server components)', 1)
+
+			// The default export, found as a declaration, an expression, or an identifier declared here.
+			const hasDefault = (node: ts.Node) =>
+				ts.canHaveModifiers(node) &&
+				(ts.getModifiers(node) ?? []).some(m => m.kind === ts.SyntaxKind.DefaultKeyword)
+			const declared = (name: string): ts.FunctionLikeDeclaration | undefined => {
+				for (const statement of source.statements) {
+					if (ts.isFunctionDeclaration(statement) && statement.name?.text === name) return statement
+					if (!ts.isVariableStatement(statement)) continue
+					for (const d of statement.declarationList.declarations) {
+						const init = d.initializer
+						if (ts.isIdentifier(d.name) && d.name.text === name && init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) return init
+					}
+				}
+			}
+			let page: ts.FunctionLikeDeclaration | undefined
+			for (const statement of source.statements) {
+				if (ts.isFunctionDeclaration(statement) && hasDefault(statement)) page = statement
+				else if (ts.isExportAssignment(statement) && !statement.isExportEquals) {
+					const e = statement.expression
+					if (ts.isArrowFunction(e) || ts.isFunctionExpression(e)) page = e
+					else if (ts.isIdentifier(e)) page = declared(e.text)
+				}
+			}
+			if (!page) {
+				report(file, "the default export is not a function this check can read; export the page as `export default function Name() {}`", 1)
+				continue
+			}
+			const line = source.getLineAndCharacterOfPosition(page.getStart(source)).line + 1
+			const [first, ...rest] = page.parameters
+			// `{ params }` (or `{ params: renamed }`) and nothing else: pages take no data props.
+			const onlyParams =
+				first &&
+				!rest.length &&
+				ts.isObjectBindingPattern(first.name) &&
+				first.name.elements.length === 1 &&
+				!first.name.elements[0]?.dotDotDotToken &&
+				(first.name.elements[0]?.propertyName ?? first.name.elements[0]?.name)?.getText(source) === "params"
+			if (first && !onlyParams)
+				report(file, "a page takes no props except a dynamic route's `{ params }`; read filters and pagination from the URL search params", line)
 		}
 	},
 

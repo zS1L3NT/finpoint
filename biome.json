@@ -66,6 +66,11 @@
 				"noNamespace": "error",
 				"noNonNullAssertion": "warn",
 				"useAsConstAssertion": "error",
+				"useImportType": "error",
+				"useFilenamingConvention": {
+					"level": "error",
+					"options": { "strictCase": false, "filenameCases": ["kebab-case"] }
+				},
 				"useBlockStatements": "off",
 				"useArrayLiterals": "off"
 			},
@@ -170,6 +175,65 @@
 					}
 				}
 			}
+		},
+		{
+			"includes": ["app/**", "src/**", "!src/logic/**", "!src/data/**", "!app/providers.tsx"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["@/data", "@/data/**", "**/data", "**/data/**"],
+										"message": "Only src/logic reads or writes persistence: import a function from @/logic/* instead of @/data/*. app/providers.tsx alone boots and seeds the database. (layer rule)"
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/data/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"@/logic",
+											"@/logic/**",
+											"@/components/**",
+											"@/hooks/**",
+											"@/history",
+											"**/logic",
+											"**/logic/**",
+											"**/components/**",
+											"**/hooks/**",
+											"**/app/**"
+										],
+										"message": "Persistence sits below logic and UI: src/data imports only src/lib, src/routes and types, never @/logic/*, components, hooks or app/. (layer rule)"
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["app/**", "src/components/**", "!src/components/ui/**"],
+			"plugins": ["./lint/routes.grit"]
+		},
+		{
+			"includes": ["app/**", "src/components/**", "src/hooks/**", "!src/components/ui/**"],
+			"plugins": ["./lint/double-cast.grit"]
 		}
 	]
 }

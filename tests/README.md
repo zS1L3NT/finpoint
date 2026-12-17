@@ -42,8 +42,8 @@ between two builds (see [Equivalence](#equivalence-did-anything-visible-change))
 | `tests/fixtures/` | The three seeding scenarios as JSON, their generator, and `fixture()` | both |
 | `tests/support/` | `browser.ts` and `database.ts` (the seeders), the adapters, the frame samplers (`painted.ts`, `painted-series.ts`, `motion.ts`, `modal-motion.ts`) and the helpers shared by one feature's files | both |
 | `tests/proofs/<id>.diff` | Sabotage patches that prove a guard red, and controls it must survive (see [Proof names](#proof-names)) | prove-red |
-| `tests/tools/*.test.ts` | Self-tests of `check-tests`, `prove-red`, the mutation map, the equivalence lock, the test servers and the lint plugins: each planted spoof and the failure it must produce. `tests/tools/lint-fixtures/<id>.tsx` holds the code of each lint rule's real past mistake | `bun test` |
-| `lint/D-NNN.grit` | One Biome plugin per decision guarded by a *lint rule* (see [Lint rules](#lint-rules)) | `bun lint:check` |
+| `tests/tools/*.test.ts` | Self-tests of `check-tests`, `prove-red`, the mutation map, the equivalence lock, the test servers and the lint plugins: each planted spoof and the failure it must produce. `tests/tools/lint-fixtures/` holds the code of each lint rule's real past mistake (`<id>.tsx` per decision; `layer-*`, `routes-*` and `double-cast-*` for the other rules) | `bun test` |
+| `lint/D-NNN.grit`, `lint/routes.grit`, `lint/double-cast.grit` | One Biome plugin per decision guarded by a *lint rule*, and the route-string and double-cast plugins (see [Lint rules](#lint-rules)) | `bun lint:check` |
 
 A file exists only when it has tests.
 
@@ -180,6 +180,7 @@ needs one guard in `tests/logic/*.test.ts`. A guard is the test whose title ends
 | `motion` | a test calls a frame sampler (`support/motion` or `support/painted`), directly, under another name or through a helper, without the `@motion` tag in its options; a hook samples frames |
 | `imports` | a domain test, or a helper it reaches, imports a logic function outside the stable list (however the import is spelled, including re-exports); any import is dynamic or unresolvable |
 | `groups` | a browser test file is in no core CI group or in more than one; a file with `@motion` tests is in no animations group or in more than one; a file without them is in one; a group filter matches no file |
+| `pages` | an `app/**/page.tsx` other than `privacy` and `terms` does not start with `"use client"`; `privacy` or `terms` does; a page's default export takes a parameter other than a dynamic route's `{ params }` (or is not a function the check can read) |
 | `modals` | a component that renders a `Dialog`, `Sheet` or `AlertDialog` has no running `@motion` test, annotated with its file, that awaits `expectModalMotion` from `tests/support/modal-motion` in its own body |
 | `proofs` | a file in `tests/proofs` breaks the [proof names](#proof-names), names a decision id that is not in `docs/decisions.md`, is not a patch, changes a file in `tests/`, or no longer applies to the working tree (`git apply --check`) |
 
@@ -220,6 +221,14 @@ header comment of each plugin names the decision, the spellings it catches and i
    its id, or with one that no `plugins` array lists.
 
 `bun lint:check` runs the plugins with the rest of Biome, so CI's `checks` job enforces them.
+
+Rules that are not decisions follow the same proof. They are Biome's `noRestrictedImports` (the layer
+rule: `app/**` and `src/**` outside `src/logic`, `src/data` and `app/providers.tsx` import no `@/data/*`,
+and `src/data` imports no logic, component, hook or `app/` path), `useImportType`,
+`useFilenamingConvention` (kebab-case), `lint/routes.grit` (no typed route paths) and
+`lint/double-cast.grit` (no `as unknown as` in UI). Each has past-mistake
+fixtures or written cases in `tests/tools/lint-rules.test.ts` and a `tests/proofs/behaviour-*-off.diff` that
+turns it off; the `pages` check has its cases in `tests/tools/check-tests.test.ts`.
 
 ## Baselines from git
 

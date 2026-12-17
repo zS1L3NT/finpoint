@@ -1,0 +1,31 @@
+// Routes: a path comes from src/routes.ts (pathAccounts(), pathBudget(id), ...), never a string
+// typed in a component. Flags a string that starts with "/" in a link target (an `href` or `to`
+// attribute), in the argument of router.push, router.replace, router.prefetch, redirect,
+// permanentRedirect or pathname.startsWith, or on the right of `pathname ===` / `!==`.
+// Strings are read as nodes, so quotes, braces, template literals and a ternary's first branch are
+// covered; a path typed only in a later branch of a ternary inside a call is not.
+// External URLs ("https://...", "//host/...") , "#anchors" and API paths ("/api/...") are not flagged.
+// Scope: app/** and src/components/** except src/components/ui/** (biome.json overrides).
+language js
+
+or { JsxString(), JsStringLiteralExpression(), JsTemplateExpression() } as $path where {
+	$path <: r"(?s)^[\"'`]/.*",
+	// API Route Handlers (/api/...) and protocol-relative external URLs (//host) are not app routes.
+	not $path <: r"(?s)^[\"'`](?://|/api(?:[/?#\"'`]|$)).*",
+	or {
+		$path <: within JsxAttribute() as $attribute where {
+			$attribute <: r"(?s)^(?:href|to)\s*=\s*\{?\s*(?:[^()]*\?\s*)?[\"'`]/.*"
+		},
+		$path <: within JsBinaryExpression() as $compare where {
+			$compare <: r"(?s)^pathname\s*[!=]==?\s*[\"'`]/.*"
+		},
+		$path <: within JsCallExpression() as $call where {
+			$call <: r"(?s)^(?:router\.(?:push|replace|prefetch)|(?:permanent)?[rR]edirect|pathname\.startsWith)\s*\(\s*(?:[^()]*\?\s*)?[\"'`]/.*"
+		}
+	},
+	register_diagnostic(
+		span = $path,
+		message = "Route paths come from src/routes.ts: call pathX() instead of typing the path. (routes)",
+		severity = "error"
+	)
+}

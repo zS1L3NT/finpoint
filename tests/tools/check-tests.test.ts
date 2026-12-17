@@ -1185,3 +1185,106 @@ describe("proofs", () => {
 		expect(result.output).not.toContain("D-001.diff")
 	})
 })
+
+describe("pages", () => {
+	const interactive = (body = "export default function AccountsPage() { return null }") =>
+		`"use client"\n\n${body}\n`
+	const fixtures = (files: Record<string, string>) => ({
+		"app/accounts/page.tsx": interactive(),
+		"app/privacy/page.tsx": "export default function PrivacyPage() { return null }\n",
+		"app/terms/page.tsx": "export default function TermsPage() { return null }\n",
+		...files,
+	})
+	test("check-tests pages: interactive pages with the directive, static pages without it, and a dynamic route's params pass", () => {
+		passes(
+			check(
+				fixtures({
+					"app/accounts/[id]/page.tsx": interactive(
+						"export default function AccountPage({ params }: { params: Promise<{ id: string }> }) { return null }",
+					),
+					"app/budgets/page.tsx": interactive(
+						"const BudgetsPage = () => null\nexport default BudgetsPage",
+					),
+					"app/sync/page.tsx": interactive("export default () => null"),
+					"app/records/[id]/page.tsx": interactive(
+						"export default function RecordPage({ params: routeParams }: { params: P }) { return null }",
+					),
+				}),
+				"pages",
+			),
+		)
+	})
+	test("check-tests pages: an interactive page without the directive fails", () => {
+		fails(
+			check(
+				fixtures({
+					"app/accounts/page.tsx": "export default function A() { return null }\n",
+				}),
+				"pages",
+			),
+			/app\/accounts\/page.tsx:1: an interactive page starts with "use client"/,
+		)
+	})
+	test("check-tests pages: the directive after another statement does not count", () => {
+		fails(
+			check(
+				fixtures({
+					"app/accounts/page.tsx": `import { use } from "react"\n"use client"\nexport default function A() { return null }\n`,
+				}),
+				"pages",
+			),
+			/an interactive page starts with "use client"/,
+		)
+	})
+	for (const name of ["privacy", "terms"])
+		test(`check-tests pages: the static ${name} page with the directive fails`, () => {
+			fails(
+				check(fixtures({ [`app/${name}/page.tsx`]: interactive() }), "pages"),
+				new RegExp(`app/${name}/page.tsx:1: a static content page is a server component`),
+			)
+		})
+	for (const [label, signature] of [
+		["searchParams", "{ searchParams }: { searchParams: Promise<{ q?: string }> }"],
+		["params with searchParams", "{ params, searchParams }: P"],
+		["a props object", "props: { params: P }"],
+		["a rest pattern", "{ ...props }: P"],
+		["a renamed other prop", "{ id }: { id: string }"],
+		["two parameters", "{ params }: P, other: string"],
+		["a rest of params", "{ ...params }: P"],
+	] as const)
+		test(`check-tests pages: a page taking ${label} fails`, () => {
+			fails(
+				check(
+					fixtures({
+						"app/accounts/[id]/page.tsx": interactive(
+							`export default function A(${signature}) { return null }`,
+						),
+					}),
+					"pages",
+				),
+				/app\/accounts\/\[id\]\/page.tsx:3: a page takes no props except a dynamic route's `\{ params \}`/,
+			)
+		})
+	test("check-tests pages: props are caught on an arrow and on an identifier export too", () => {
+		const result = check(
+			fixtures({
+				"app/budgets/page.tsx": interactive(
+					"const BudgetsPage = ({ searchParams }: P) => null\nexport default BudgetsPage",
+				),
+				"app/sync/page.tsx": interactive("export default ({ searchParams }: P) => null"),
+			}),
+			"pages",
+		)
+		fails(result, /app\/budgets\/page.tsx:3: a page takes no props/)
+		expect(result.output).toMatch(/app\/sync\/page.tsx:3: a page takes no props/)
+	})
+	test("check-tests pages: a default export it cannot read fails rather than passes", () => {
+		fails(
+			check(
+				fixtures({ "app/accounts/page.tsx": interactive("export default wrap(A)") }),
+				"pages",
+			),
+			/app\/accounts\/page.tsx:1: the default export is not a function/,
+		)
+	})
+})

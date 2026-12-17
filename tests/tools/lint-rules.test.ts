@@ -5,6 +5,8 @@
 // Biome does not run plugins on stdin, so each case builds a throwaway workspace holding this
 // repository's biome.json and lint/, puts the code at the path the rule applies to, and lints it
 // there. A rule that is not wired in biome.json, or whose scope misses its path, finds nothing.
+// The same harness proves the Biome built-ins that enforce the layer rule and two mechanical
+// STYLE rules (useImportType, useFilenamingConvention), and the routes plugin.
 // Titles carry the id as (D-xxx) in the tool tests' own style; `bun run guards` reads only
 // tests/features and tests/logic, so these never count as a decision's guard.
 import { afterAll, describe, expect, test } from "bun:test"
@@ -25,8 +27,8 @@ type Diagnostic = {
 	location: { path: string; start: { line: number } }
 }
 
-/** The plugin diagnostics Biome reports for `source` placed at `path` in a copy of this repo's lint setup. */
-function lintAt(path: string, source: string): Diagnostic[] {
+/** Every diagnostic Biome reports for `source` placed at `path` in a copy of this repo's lint setup. */
+function diagnosticsAt(path: string, source: string): Diagnostic[] {
 	const dir = mkdtempSync(join(tmpdir(), "lint-rules-"))
 	made.push(dir)
 	cpSync(join(ROOT, "biome.json"), join(dir, "biome.json"))
@@ -41,11 +43,20 @@ function lintAt(path: string, source: string): Diagnostic[] {
 	const report = JSON.parse(run.stdout.toString()) as { diagnostics: Diagnostic[] }
 	// Code Biome cannot parse would pass for the wrong reason.
 	expect(report.diagnostics.filter(d => d.category.startsWith("parse"))).toEqual([])
-	return report.diagnostics.filter(d => d.category === "plugin")
+	return report.diagnostics
 }
 
-const fixture = (id: string) =>
-	readFileSync(join(import.meta.dir, "lint-fixtures", `${id}.tsx`), "utf8")
+/** The plugin diagnostics Biome reports for `source` placed at `path`. */
+const lintAt = (path: string, source: string) =>
+	diagnosticsAt(path, source).filter(d => d.category === "plugin")
+
+/** The diagnostics of one built-in rule, such as `lint/style/useImportType`. */
+const ruleAt = (category: string, path: string, source: string) =>
+	diagnosticsAt(path, source).filter(d => d.category === category)
+
+const fixtureFile = (name: string) =>
+	readFileSync(join(import.meta.dir, "lint-fixtures", name), "utf8")
+const fixture = (id: string) => fixtureFile(`${id}.tsx`)
 
 /** One rule: the file today that its fixture's code came from. */
 const RULES = [
@@ -216,4 +227,270 @@ describe("lint rules, written variants", () => {
 			expect([...lines].sort((a, b) => a - b)).toEqual(want)
 		})
 	}
+})
+
+/**
+ * The layer rule (STYLE.md): code outside src/logic and src/data never imports persistence, and
+ * persistence imports no logic or UI. It is Biome's noRestrictedImports, configured in biome.json.
+ * Type-only imports are included: no UI file imports a type from src/data today (types live in
+ * @/types), and a row type from there is the same dependency, so it is a mistake too.
+ */
+const LAYER = "lint/style/noRestrictedImports"
+
+describe("layer rule", () => {
+	/** A past mistake and the file today that its code came from. */
+	for (const { fixture: name, file, from } of [
+		{ fixture: "layer-sync-page.tsx", file: "app/sync/page.tsx", from: "c756d54e^" },
+		{
+			fixture: "layer-duplicates-page.tsx",
+			file: "app/allocator/duplicates/page.tsx",
+			from: "c5703c45",
+		},
+		{ fixture: "layer-data-seed.ts", file: "src/data/seed.ts", from: "65ef2349^" },
+	])
+		test(`${file}: the layer rule flags its past mistake from ${from} and passes today's file`, () => {
+			const past = ruleAt(LAYER, file, fixtureFile(name))
+			expect(past.length).toBeGreaterThan(0)
+			for (const d of past) expect(d.message).toContain("(layer rule)")
+
+			expect(ruleAt(LAYER, file, readFileSync(join(ROOT, file), "utf8"))).toEqual([])
+		})
+
+	/** Each line is one case; `flagged` lines must carry the diagnostic and the others must not. */
+	const cases = (path: string, list: [boolean, string][]) => {
+		const found = ruleAt(LAYER, path, list.map(([, code]) => code).join("\n") + "\n")
+		const want = list.flatMap(([flagged], index) => (flagged ? [index + 1] : []))
+		expect([...new Set(found.map(d => d.location.start.line))].sort((a, b) => a - b)).toEqual(
+			want,
+		)
+	}
+
+	const UI_PATHS = [
+		"src/components/x.tsx",
+		"src/components/dialogs/x.tsx",
+		"src/hooks/x.ts",
+		"src/lib/x.ts",
+		"src/routes.ts",
+		"src/history.tsx",
+		"app/x/page.tsx",
+		"app/layout.tsx",
+		"app/api/auth/route.ts",
+	]
+	for (const path of UI_PATHS)
+		test(`${path}: written case, persistence is caught in every spelling and logic, lib and types pass`, () => {
+			const relative = "../".repeat(path.split("/").length - 1) + "src/data/db"
+			cases(path, [
+				[true, `import { db } from "@/data/db"`],
+				[true, `import type { StatementRow } from "@/data/db"`],
+				[true, `import { type StatementRow } from "@/data/db"`],
+				[true, `import db from "@/data"`],
+				[true, `import { seedIfEmpty } from "@/data/seed"`],
+				[true, `import * as data from "@/data/export-import"`],
+				[true, `import "@/data/db"`],
+				[true, `export { db } from "@/data/db"`],
+				[true, `export * from "@/data/db"`],
+				[true, `export type { StatementRow } from "@/data/db"`],
+				[true, `export const load = () => import("@/data/db")`],
+				[true, `import { db } from "${relative}"`],
+				[true, `import { db } from "./data/db"`],
+				[false, `import { listRecords } from "@/logic/records"`],
+				[false, `import { cn } from "@/lib/utils"`],
+				[false, `import type { Statement } from "@/types"`],
+				[false, `import { pathAccounts } from "@/routes"`],
+				[false, `import { Button } from "@/components/ui/button"`],
+				[false, `import Dexie from "dexie"`],
+				[false, `import { dataset } from "@/lib/database-utils"`],
+				[false, `export { listRecords } from "@/logic/records"`],
+			])
+		})
+
+	test("app/providers.tsx: written case, the one boot and seeding exception passes and its neighbours do not", () => {
+		const boot = [
+			`import { db } from "@/data/db"`,
+			`import { seedIfEmpty } from "@/data/seed"`,
+		].join("\n")
+		expect(ruleAt(LAYER, "app/providers.tsx", boot)).toEqual([])
+		expect(ruleAt(LAYER, "app/other.tsx", boot).length).toBe(2)
+		expect(ruleAt(LAYER, "src/components/providers.tsx", boot).length).toBe(2)
+		expect(ruleAt(LAYER, "app/accounts/providers.tsx", boot).length).toBe(2)
+	})
+
+	test("src/logic/x.ts: written case, logic may read persistence, relative or aliased", () => {
+		cases("src/logic/x.ts", [
+			[false, `import { db } from "@/data/db"`],
+			[false, `import type { StatementRow } from "@/data/db"`],
+			[false, `import { db } from "../data/db"`],
+			[false, `export { db } from "@/data/db"`],
+		])
+	})
+
+	test("src/data/x.ts: written case, persistence imports lib, routes and types but never logic or UI", () => {
+		cases("src/data/x.ts", [
+			[false, `import { db } from "@/data/db"`],
+			[false, `import { db } from "./db"`],
+			[false, `import { slugify } from "@/lib/utils"`],
+			[false, `import { pathDataSettings } from "@/routes"`],
+			[false, `import type { Statement } from "@/types"`],
+			[false, `import Dexie from "dexie"`],
+			[true, `import { slugify } from "@/logic/shared"`],
+			[true, `import { listRecords } from "@/logic"`],
+			[true, `import type { X } from "@/logic/records"`],
+			[true, `export { listRecords } from "@/logic/records"`],
+			[true, `import { listRecords } from "../logic/records"`],
+			[true, `import { Button } from "@/components/ui/button"`],
+			[true, `import type { FieldErrorItem } from "@/components/form/field"`],
+			[true, `import { useSettings } from "@/hooks/use-settings"`],
+			[true, `import { History } from "@/history"`],
+			[true, `import Providers from "../../app/providers"`],
+		])
+	})
+})
+
+describe("mechanical STYLE rules", () => {
+	test("src/lib/x.ts: written case, a type-only import is written import type (useImportType)", () => {
+		const of = (code: string) => ruleAt("lint/style/useImportType", "src/lib/x.ts", code)
+		expect(
+			of(`import { Statement } from "@/types"\nexport const a: Statement[] = []`).length,
+		).toBe(1)
+		expect(
+			of(
+				`import { Statement, Record } from "@/types"\nexport const a: Statement | Record = 1`,
+			).length,
+		).toBe(1)
+		expect(
+			of(`import type { Statement } from "@/types"\nexport const a: Statement[] = []`),
+		).toEqual([])
+		expect(
+			of(`import { type Statement } from "@/types"\nexport const a: Statement[] = []`).length,
+		).toBe(1)
+		expect(
+			of(`import { type Statement, cn } from "@/types"\nexport const a: Statement = cn`),
+		).toEqual([])
+		expect(of(`import { cn } from "@/lib/utils"\nexport const a = cn("x")`)).toEqual([])
+	})
+
+	test("src/lib: written case, a file name is kebab-case, with Next's dynamic and group folders allowed (useFilenamingConvention)", () => {
+		const flagged = (path: string) =>
+			ruleAt("lint/style/useFilenamingConvention", path, "export const a = 1").length
+		for (const path of [
+			"src/lib/BadName.ts",
+			"src/lib/badName.ts",
+			"src/lib/bad_name.ts",
+			"src/components/RecordRow.tsx",
+			"src/hooks/useThing.ts",
+		])
+			expect([path, flagged(path)]).toEqual([path, 1])
+		for (const path of [
+			"src/lib/good-name.ts",
+			"src/lib/city-list.ts",
+			"src/hooks/use-thing.ts",
+			"src/components/record-row.tsx",
+			"app/accounts/[id]/page.tsx",
+			"app/(month)/page.tsx",
+			"app/api/auth/exchange/route.ts",
+			"app/layout.tsx",
+			"src/routes.ts",
+		])
+			expect([path, flagged(path)]).toEqual([path, 0])
+	})
+})
+
+describe("route strings", () => {
+	test("src/components/layout/app-sidebar.tsx: the plugin flags its past mistake and passes today's file (routes)", () => {
+		const file = "src/components/layout/app-sidebar.tsx"
+		const past = lintAt(file, fixtureFile("routes-sidebar.tsx"))
+		expect(past.length).toBeGreaterThan(0)
+		for (const d of past) expect(d.message.endsWith("(routes)")).toBe(true)
+
+		const today = lintAt(file, readFileSync(join(ROOT, file), "utf8"))
+		expect(today.filter(d => d.message.endsWith("(routes)"))).toEqual([])
+	})
+
+	test("src/components/x.tsx: written case, typed paths are caught in links, router calls and pathname checks, and pathX() passes (routes)", () => {
+		const list: [boolean, string][] = [
+			[true, `export const a = <Link href="/accounts" />`],
+			[true, `export const a = <Link href={"/accounts"} />`],
+			[true, "export const a = <Link href={`/accounts/${id}`} />"],
+			[true, `export const a = <Link href={x ? "/a" : pathB()} />`],
+			[true, `export const a = <NavLink to="/budgets" />`],
+			[true, `export const a = () => router.push("/budgets")`],
+			[true, "export const a = () => router.replace(`/budgets/${id}`)"],
+			[true, `export const a = () => router.prefetch( "/budgets" )`],
+			[true, `export const a = () => redirect("/")`],
+			[true, `export const a = () => router.push(x ? "/a" : pathB())`],
+			[true, `export const a = pathname === "/"`],
+			[true, `export const a = pathname !== "/importer"`],
+			[true, `export const a = pathname.startsWith("/sync")`],
+			[false, `export const a = <Link href={pathAccount(id)} />`],
+			[false, `export const a = <Link href={pathAccounts({ q: "/x" })} />`],
+			[false, `export const a = <Link href="https://example.com/x" />`],
+			[false, `export const a = <Link href="#top" />`],
+			[false, `export const a = <a href="mailto:a@b.c" download="/x" title="/y" />`],
+			[false, `export const a = () => router.push(pathBudget(id))`],
+			[false, `export const a = () => router.push(pathBudget(id), { scroll: "/x" })`],
+			[false, `export const a = () => ticks.push("/")`],
+			[false, `export const a = pathname === pathDashboard()`],
+			[false, `export const a = pathname.startsWith(pathAllocator())`],
+			[false, `export const a = name === "/x"`],
+			[false, `export const a = <a href="/api/auth/logout" />`],
+			[false, "export const a = () => router.push(`/api/auth/exchange?code=${code}`)"],
+			[false, `export const a = <Link href="//cdn.example.com/x" />`],
+			[false, `export const a = () => redirect("//example.com")`],
+			[true, `export const a = <Link href="/apiary" />`],
+		]
+		const found = lintAt("src/components/x.tsx", list.map(([, code]) => code).join("\n") + "\n")
+		for (const d of found) expect(d.message.endsWith("(routes)")).toBe(true)
+		const want = list.flatMap(([flagged], index) => (flagged ? [index + 1] : []))
+		expect([...new Set(found.map(d => d.location.start.line))].sort((a, b) => a - b)).toEqual(
+			want,
+		)
+	})
+
+	test("src/routes.ts: written case, the route table and non-UI code are out of the plugin's scope (routes)", () => {
+		const code = `export const pathImporter = () => "/importer"\nexport const a = pathname === "/x"\n`
+		expect(lintAt("src/routes.ts", code)).toEqual([])
+		expect(lintAt("src/lib/x.ts", code)).toEqual([])
+		expect(lintAt("src/components/x.tsx", code).length).toBe(1)
+		expect(lintAt("app/x/page.tsx", code).length).toBe(1)
+	})
+})
+
+describe("double cast", () => {
+	test("app/allocator/page.tsx: the plugin flags its past mistake and passes today's file (double cast)", () => {
+		const file = "app/allocator/page.tsx"
+		const past = lintAt(file, fixtureFile("double-cast-allocator.tsx"))
+		expect(past.length).toBeGreaterThan(0)
+		for (const d of past) expect(d.message.endsWith("(double cast)")).toBe(true)
+
+		const today = lintAt(file, readFileSync(join(ROOT, file), "utf8"))
+		expect(today.filter(d => d.message.endsWith("(double cast)"))).toEqual([])
+	})
+
+	test("src/components/x.tsx: written case, as unknown as is caught in every spelling and a single cast passes (double cast)", () => {
+		const list: [boolean, string][] = [
+			[true, "export const a = x as unknown as Foo"],
+			[true, "export const a = f() as unknown as Promise<Foo[]>"],
+			[true, "export const a = g(x as unknown as Foo)"],
+			[true, "export const a = (x as unknown) as Foo"],
+			[true, "export const a = x as unknown   as Foo"],
+			[false, "export const a = x as Foo"],
+			[false, "export const a = x as unknown"],
+			[false, "export const a = { x: y as unknown, z: w as Foo }"],
+			[false, "export const a = x satisfies Foo"],
+		]
+		const found = lintAt("src/components/x.tsx", list.map(([, code]) => code).join("\n") + "\n")
+		for (const d of found) expect(d.message.endsWith("(double cast)")).toBe(true)
+		const want = list.flatMap(([flagged], index) => (flagged ? [index + 1] : []))
+		expect([...new Set(found.map(d => d.location.start.line))].sort((a, b) => a - b)).toEqual(
+			want,
+		)
+	})
+
+	test("src/logic/x.ts: written case, the plugin covers UI paths only (double cast)", () => {
+		const code = "export const a = x as unknown as Foo\n"
+		for (const path of ["src/components/x.ts", "src/hooks/x.ts", "app/x/page.ts"])
+			expect(lintAt(path, code).length).toBe(1)
+		for (const path of ["src/logic/x.ts", "src/data/x.ts", "src/lib/x.ts"])
+			expect(lintAt(path, code)).toEqual([])
+	})
 })
