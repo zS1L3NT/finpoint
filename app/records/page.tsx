@@ -46,22 +46,25 @@ import { LOCATION_TYPE_ICONS } from "@/lib/locations"
 import { themeColor } from "@/lib/palette"
 import { cn, pluralize, selectableMonthlyBudgets } from "@/lib/utils"
 import { listCategories } from "@/logic/categories"
+import { clearParams, countFilters, rawParams } from "@/logic/filter-params"
 import { type LocationTreeNode, listLocationTree } from "@/logic/locations"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
-import { listRecords, parseRecordFilters } from "@/logic/records"
+import { listRecords, parseRecordFilters, RECORD_FILTERS } from "@/logic/records"
 import type { CategoryWithChildren, MonthlyBudget, Record } from "@/types"
 
 export default function RecordsPage() {
 	const searchParams = useSearchParams()
-	const startDate = searchParams.get("start_date")
-	const endDate = searchParams.get("end_date")
-	const minAmount = searchParams.get("min_amount")
-	const maxAmount = searchParams.get("max_amount")
-	const isAllocated = searchParams.get("is_allocated")
-	const monthlyBudgetId = searchParams.get("monthly_budget_id")
-	const treatment = searchParams.get("treatment")
-	const location = searchParams.get("location")
-	const categoryIdsParam = searchParams.get("category_ids") ?? ""
+	const {
+		start_date: startDate,
+		end_date: endDate,
+		min_amount: minAmount,
+		max_amount: maxAmount,
+		is_allocated: isAllocated,
+		monthly_budget_id: monthlyBudgetId,
+		treatment,
+		location,
+		category_ids: categoryIdsParam,
+	} = rawParams(RECORD_FILTERS, searchParams)
 	const filters = parseRecordFilters(searchParams)
 	const showUnbudgeted = !!filters.show_unbudgeted
 	const categoryIds = filters.category_ids ?? []
@@ -91,42 +94,8 @@ export default function RecordsPage() {
 		},
 		[setParams],
 	)
-	const clearFilters = useCallback(
-		() =>
-			setParams({
-				query: null,
-				location: null,
-				start_date: null,
-				end_date: null,
-				min_amount: null,
-				max_amount: null,
-				is_allocated: null,
-				category_ids: null,
-				monthly_budget_id: null,
-				show_unbudgeted: null,
-				treatment: null,
-				effective_income: null,
-				effective_spending: null,
-				effective_contributions: null,
-				effective_withdrawals: null,
-				page: null,
-			}),
-		[setParams],
-	)
-	const activeFilterCount = [
-		searchParams.get("query"),
-		location,
-		startDate ?? endDate,
-		minAmount ?? maxAmount,
-		isAllocated,
-		categoryIds.length ? "categories" : null,
-		monthlyBudgetId ?? (showUnbudgeted ? "unbudgeted" : null),
-		treatment,
-		filters.effective_income ? "income" : null,
-		filters.effective_spending ? "spending" : null,
-		filters.effective_contributions ? "contributions" : null,
-		filters.effective_withdrawals ? "withdrawals" : null,
-	].filter(Boolean).length
+	const clearFilters = useCallback(() => setParams(clearParams(RECORD_FILTERS)), [setParams])
+	const activeFilterCount = countFilters(RECORD_FILTERS, searchParams)
 
 	const recordsQuery = useLiveQuery(
 		() => listRecords({ ...filters, query: query || null }),
@@ -138,7 +107,7 @@ export default function RecordsPage() {
 			minAmount,
 			maxAmount,
 			isAllocated,
-			categoryIdsParam,
+			categoryIdsParam ?? "",
 			monthlyBudgetId,
 			showUnbudgeted,
 			treatment,

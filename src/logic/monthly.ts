@@ -3,35 +3,35 @@
 import { DateTime } from "luxon"
 import { db } from "@/data/db"
 import { monthStart } from "@/logic/dashboard"
-import {
-	flagParam,
-	listParam,
-	looseFlagParam,
-	type ParamSource,
-	textParam,
-} from "@/logic/filter-params"
+import { defineFilters, type ParamSource, parseFilters } from "@/logic/filter-params"
 import { listRecords, type RecordFilters } from "@/logic/records"
 
 type MonthlyFilters = Omit<RecordFilters, "exclude_budget_id">
 
 /**
  * The Records sheet's URL filters. `is_allocated` reads as the Records list does, so a link
- * using `1`/`0` keeps its meaning; the other flags take `"true"` only.
+ * using `1`/`0` keeps its meaning; the other flags take `"true"` only. The sheet's own `records`
+ * param goes with them when it closes.
  */
+export const MONTHLY_FILTERS = defineFilters({
+	params: {
+		category_ids: "list",
+		is_allocated: "looseFlag",
+		monthly_budget_id: "text",
+		show_unbudgeted: "flag",
+		effective_income: "flag",
+		effective_spending: "flag",
+		effective_contributions: "flag",
+		effective_withdrawals: "flag",
+		treatment: "text",
+		start_date: "text",
+		end_date: "text",
+	},
+	also: ["records"],
+})
+
 export function parseMonthlyFilters(params: ParamSource): MonthlyFilters {
-	return {
-		category_ids: listParam(params.get("category_ids")),
-		is_allocated: looseFlagParam(params.get("is_allocated")),
-		monthly_budget_id: textParam(params.get("monthly_budget_id")),
-		show_unbudgeted: flagParam(params.get("show_unbudgeted")),
-		effective_income: flagParam(params.get("effective_income")),
-		effective_spending: flagParam(params.get("effective_spending")),
-		effective_contributions: flagParam(params.get("effective_contributions")),
-		effective_withdrawals: flagParam(params.get("effective_withdrawals")),
-		treatment: textParam(params.get("treatment")),
-		start_date: textParam(params.get("start_date")),
-		end_date: textParam(params.get("end_date")),
-	}
+	return parseFilters(MONTHLY_FILTERS, params)
 }
 
 export async function getMonthlyRecords(month: string, year: number, filters: MonthlyFilters = {}) {

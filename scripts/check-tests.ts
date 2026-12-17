@@ -76,6 +76,7 @@ const ADAPTERS = new Set([
 	"tests/support/import-statements.ts",
 	"tests/support/database.ts",
 	"tests/support/sync-presentation-baseline.ts",
+	"tests/support/filter-params-baseline.ts",
 ])
 // db and the backup functions are frozen seams; no Phase 3 unit owns google-drive.ts.
 const DATA_SEAMS = new Set(["src/data/db.ts", "src/data/export-import.ts", "src/data/google-drive.ts"])
@@ -1011,8 +1012,8 @@ const STABLE = new Set(
 	takePendingDriveRedirect isAuthRedirect driveVaultProven
 	subscribeSyncEvents syncPresentation runManualDrive setSyncPaused startAutoSync resetSyncDisplay importWorkspace
 	clearWorkspace loadDemoWorkspace countWorkspaceRows hasWorkspaceActivity
-	paginateItems parsePage parsePageSize PAGE_SIZES MAX_PAGE_SIZE flagParam looseFlagParam listParam
-	numberParam textParam
+	paginateItems parsePage parsePageSize PAGE_SIZES MAX_PAGE_SIZE parseFilters rawParams presentParams
+	clearParams countFilters RECORD_FILTERS STATEMENT_FILTERS ALLOCATOR_FILTERS MONTHLY_FILTERS
 	ValidationError deleteFailureMessage`.split(/\s+/),
 )
 

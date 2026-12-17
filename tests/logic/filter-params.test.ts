@@ -1,10 +1,26 @@
 import { expect, test } from "bun:test"
 import { createCategory } from "@/logic/categories"
-import { getMonthlyRecords, parseMonthlyFilters } from "@/logic/monthly"
-import { listRecords, parseRecordFilters } from "@/logic/records"
-import { parseStatementFilters } from "@/logic/statements"
+import {
+	clearParams,
+	countFilters,
+	type FilterSpec,
+	parseFilters,
+	presentParams,
+	rawParams,
+} from "@/logic/filter-params"
+import { getMonthlyRecords, MONTHLY_FILTERS, parseMonthlyFilters } from "@/logic/monthly"
+import { listRecords, parseRecordFilters, RECORD_FILTERS } from "@/logic/records"
+import { ALLOCATOR_FILTERS, parseStatementFilters, STATEMENT_FILTERS } from "@/logic/statements"
 import { workspace } from "../support/database"
+import {
+	applyChanges,
+	assertCoverage,
+	type Baseline,
+	LISTS,
+	type ListName,
+} from "../support/filter-params-baseline"
 import { createRecord } from "../support/record-writes"
+import recorded from "./filter-params.base.json"
 
 workspace("empty")
 
@@ -185,4 +201,110 @@ test("Category filter: a parent Category includes its child Categories on the Re
 		[meal, latte].sort(),
 	)
 	expect((await sheet("category_ids=")).records).toHaveLength(3)
+})
+
+// The recording is what the Records list, the Statements list, the Allocator and the Dashboard's
+// Records sheet did with each URL at ac15a40c (tests/support/filter-params-baseline.ts regenerates
+// it from that commit): what they parsed, how many filters they counted, and what Clear left.
+const base = recorded as unknown as Baseline
+const RECORDS_URL = (spec: FilterSpec, params: URLSearchParams) => ({
+	count: countFilters(spec, params),
+	cleared: applyChanges(params, clearParams(spec)),
+})
+const AFTER: Record<ListName, (params: URLSearchParams) => { output: unknown; cleared: string }> = {
+	records: params => {
+		const { count, cleared } = RECORDS_URL(RECORD_FILTERS, params)
+		return { output: { filters: parseRecordFilters(params), count }, cleared }
+	},
+	statements: params => {
+		const { count, cleared } = RECORDS_URL(STATEMENT_FILTERS, params)
+		return { output: { filters: parseStatementFilters(params), count }, cleared }
+	},
+	allocator: params => {
+		const { count, cleared } = RECORDS_URL(ALLOCATOR_FILTERS, params)
+		const filters = {
+			...parseFilters(ALLOCATOR_FILTERS, params),
+			query: null,
+			is_allocable: true,
+		}
+		return { output: { filters, count }, cleared }
+	},
+	sheet: params => ({
+		output: {
+			monthly: parseMonthlyFilters(params),
+			filters: params.has("records") ? presentParams(MONTHLY_FILTERS, params) : null,
+		},
+		cleared: applyChanges(params, clearParams(MONTHLY_FILTERS)),
+	}),
+}
+
+test("filter specs: the recording covers every param of every list, each coupled pair, and counts from none to many", () => {
+	assertCoverage(base)
+})
+
+test("filter specs: every recorded URL parses, counts and clears on all four lists as it did at ac15a40c", () => {
+	// Compared as JSON, so the key order the sheet's key and the live queries see is held too.
+	const wrong = LISTS.flatMap(name =>
+		base[name].rows.flatMap(([input, output, cleared], index) => {
+			const actual = AFTER[name](new URLSearchParams(input))
+			const expected = { output: base[name].outputs[output], cleared }
+			return JSON.stringify(actual) === JSON.stringify(expected)
+				? []
+				: [{ name, index, input, expected, actual }]
+		}),
+	)
+	expect({ count: wrong.length, first: wrong.slice(0, 3) }).toEqual({ count: 0, first: [] })
+})
+
+test("filter specs: a param reads back as the URL holds it, null when absent, and an Account of all stays all", () => {
+	expect(rawParams(STATEMENT_FILTERS, url("account_id=all&is_pending=1&min_amount="))).toEqual({
+		account_id: "all",
+		is_pending: "1",
+		is_unallocated: null,
+		start_date: null,
+		end_date: null,
+		min_amount: "",
+		max_amount: null,
+	})
+	expect(rawParams(MONTHLY_FILTERS, new Map([["treatment", "spending"]])).treatment).toBe(
+		"spending",
+	)
+	expect(rawParams(MONTHLY_FILTERS, new Map()).treatment).toBeNull()
+})
+
+test("filter specs: Clear names every param of the list and what the list reads elsewhere, and no other", () => {
+	expect(Object.keys(clearParams(ALLOCATOR_FILTERS)).sort()).toEqual(
+		[
+			"account_id",
+			"end_date",
+			"is_pending",
+			"max_amount",
+			"min_amount",
+			"page",
+			"query",
+			"start_date",
+		].sort(),
+	)
+	// `records` leads, so a drill that spreads this and sets `records` keeps it ahead of its filters in the URL.
+	expect(Object.keys(clearParams(MONTHLY_FILTERS))[0]).toBe("records")
+	expect(Object.keys(clearParams(MONTHLY_FILTERS))).not.toContain("query")
+	expect(Object.values(clearParams(RECORD_FILTERS)).every(value => value === null)).toBe(true)
+})
+
+test("filter specs: the count reads a pair through its first param present, even when empty, and counts raw values as typed", () => {
+	const count = (spec: FilterSpec, query: string) => countFilters(spec, url(query))
+	expect(count(RECORD_FILTERS, "start_date=&end_date=2026-10-31")).toBe(0)
+	expect(count(RECORD_FILTERS, "end_date=2026-10-31")).toBe(1)
+	expect(count(RECORD_FILTERS, "min_amount=&max_amount=5")).toBe(0)
+	expect(count(RECORD_FILTERS, "monthly_budget_id=&show_unbudgeted=1")).toBe(0)
+	expect(count(RECORD_FILTERS, "show_unbudgeted=1")).toBe(1)
+	expect(count(RECORD_FILTERS, "monthly_budget_id=mb&show_unbudgeted=1")).toBe(1)
+	expect(count(RECORD_FILTERS, "is_allocated=maybe&treatment=x")).toBe(2)
+	expect(count(RECORD_FILTERS, "effective_income=maybe&category_ids=,")).toBe(0)
+	expect(count(RECORD_FILTERS, "effective_income=1&effective_withdrawals=false")).toBe(1)
+	expect(count(STATEMENT_FILTERS, "account_id=all&is_pending=1")).toBe(1)
+	expect(count(STATEMENT_FILTERS, "account_id=dbs&query=a")).toBe(2)
+	expect(count(ALLOCATOR_FILTERS, "is_unallocated=true")).toBe(0)
+	// The Records sheet shows no filter count.
+	expect(count(MONTHLY_FILTERS, "treatment=x&start_date=2026-10-01&records=1")).toBe(0)
 })

@@ -27,20 +27,29 @@ import { useHistory } from "@/history"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { pluralize } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
-import { getStatement, listStatements, parseStatementFilters } from "@/logic/statements"
+import { clearParams, countFilters, rawParams } from "@/logic/filter-params"
+import {
+	getStatement,
+	listStatements,
+	parseStatementFilters,
+	STATEMENT_FILTERS,
+} from "@/logic/statements"
 import type { Statement } from "@/types"
 
 export default function StatementsPage() {
 	const { latest } = useHistory()
 	const [isCreatingStatement, setIsCreatingStatement] = useState(false)
 	const searchParams = useSearchParams()
-	const accountId = searchParams.get("account_id") ?? "all"
-	const isPending = searchParams.get("is_pending")
-	const isUnallocated = searchParams.get("is_unallocated")
-	const startDate = searchParams.get("start_date")
-	const endDate = searchParams.get("end_date")
-	const minAmount = searchParams.get("min_amount")
-	const maxAmount = searchParams.get("max_amount")
+	const {
+		account_id,
+		is_pending: isPending,
+		is_unallocated: isUnallocated,
+		start_date: startDate,
+		end_date: endDate,
+		min_amount: minAmount,
+		max_amount: maxAmount,
+	} = rawParams(STATEMENT_FILTERS, searchParams)
+	const accountId = account_id ?? "all"
 
 	const { query, pageSize, paginate, handleQueryChange, setParams } = usePaginatedTableState()
 
@@ -67,26 +76,8 @@ export default function StatementsPage() {
 	const updateFilters = (changes: { [key: string]: string | null }) => {
 		setParams({ ...changes, page: null })
 	}
-	const activeFilterCount = [
-		searchParams.get("query"),
-		accountId === "all" ? "" : accountId,
-		isPending,
-		isUnallocated,
-		startDate ?? endDate,
-		minAmount ?? maxAmount,
-	].filter(Boolean).length
-	const clearFilters = () =>
-		setParams({
-			query: null,
-			account_id: null,
-			is_pending: null,
-			is_unallocated: null,
-			start_date: null,
-			end_date: null,
-			min_amount: null,
-			max_amount: null,
-			page: null,
-		})
+	const activeFilterCount = countFilters(STATEMENT_FILTERS, searchParams)
+	const clearFilters = () => setParams(clearParams(STATEMENT_FILTERS))
 
 	const accounts = useLiveQuery(() => listAccounts(), [])
 	const statementsQuery = useLiveQuery(

@@ -1,23 +1,13 @@
 "use client"
 
 import { useUrlParams } from "@/hooks/use-url-params"
+import { clearParams, presentParams } from "@/logic/filter-params"
+import { MONTHLY_FILTERS } from "@/logic/monthly"
 import { pathDashboard } from "@/routes"
 
-const FILTER_KEYS = [
-	"category_ids",
-	"is_allocated",
-	"monthly_budget_id",
-	"show_unbudgeted",
-	"effective_income",
-	"effective_spending",
-	"effective_contributions",
-	"effective_withdrawals",
-	"treatment",
-	"start_date",
-	"end_date",
-] as const
+export type RecordsSheetFilters = Partial<Record<keyof typeof MONTHLY_FILTERS.params, string>>
 
-export type RecordsSheetFilters = Partial<Record<(typeof FILTER_KEYS)[number], string>>
+const cleared = clearParams(MONTHLY_FILTERS)
 
 /**
  * The Dashboard's Records sheet lives in its URL (`records=1` plus the filters), next to the
@@ -26,7 +16,6 @@ export type RecordsSheetFilters = Partial<Record<(typeof FILTER_KEYS)[number], s
 export function useRecordsSheet() {
 	const { params, setParams } = useUrlParams()
 
-	const cleared = { records: null, ...Object.fromEntries(FILTER_KEYS.map(key => [key, null])) }
 	const href = (filters: RecordsSheetFilters = {}) =>
 		pathDashboard({
 			...Object.fromEntries([...params].filter(([key]) => !(key in cleared))),
@@ -35,14 +24,7 @@ export function useRecordsSheet() {
 		})
 
 	return {
-		filters: params.has("records")
-			? (Object.fromEntries(
-					FILTER_KEYS.flatMap(key => {
-						const value = params.get(key)
-						return value ? [[key, value]] : []
-					}),
-				) as RecordsSheetFilters)
-			: null,
+		filters: params.has("records") ? presentParams(MONTHLY_FILTERS, params) : null,
 		href,
 		open: (filters?: RecordsSheetFilters) =>
 			setParams({ ...cleared, records: "1", ...filters }),

@@ -5,7 +5,7 @@ import { asPending, db, type StatementRow } from "@/data/db"
 import { round2 } from "@/lib/utils"
 import { compareRecords } from "@/logic/analytics"
 import { duplicateStatementIds, removeStatementDismissals } from "@/logic/duplicates"
-import { flagParam, numberParam, type ParamSource, textParam } from "@/logic/filter-params"
+import { defineFilters, type ParamSource, parseFilters } from "@/logic/filter-params"
 import { paginateItems } from "@/logic/pagination"
 import { enrichRecords } from "@/logic/records"
 import {
@@ -44,17 +44,37 @@ export type StatementFilters = {
 }
 
 /** The Statements list's URL filters (an `account_id` of `all` names no Account); `query` is read separately. */
+export const STATEMENT_FILTERS = defineFilters({
+	params: {
+		account_id: "account",
+		is_pending: "flag",
+		is_unallocated: "flag",
+		start_date: "text",
+		end_date: "text",
+		min_amount: "number",
+		max_amount: "number",
+	},
+	// Every slot counts the raw value, so `is_pending=1` counts though it filters nothing.
+	count: [
+		["query"],
+		["account_id"],
+		["is_pending"],
+		["is_unallocated"],
+		["start_date", "end_date"],
+		["min_amount", "max_amount"],
+	],
+})
+
+const { is_unallocated: _allocation, ...allocatorParams } = STATEMENT_FILTERS.params
+
+/** The Allocator's filters: the Statements list's, without its Allocation filter or that slot. */
+export const ALLOCATOR_FILTERS = defineFilters({
+	params: allocatorParams,
+	count: STATEMENT_FILTERS.count.filter(slot => !slot.includes("is_unallocated")),
+})
+
 export function parseStatementFilters(params: ParamSource): StatementFilters {
-	const account_id = params.get("account_id")
-	return {
-		account_id: account_id === "all" ? undefined : textParam(account_id),
-		is_pending: flagParam(params.get("is_pending")),
-		is_unallocated: flagParam(params.get("is_unallocated")),
-		start_date: textParam(params.get("start_date")),
-		end_date: textParam(params.get("end_date")),
-		min_amount: numberParam(params.get("min_amount")),
-		max_amount: numberParam(params.get("max_amount")),
-	}
+	return parseFilters(STATEMENT_FILTERS, params)
 }
 
 async function enrich(statements: StatementRow[]) {

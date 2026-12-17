@@ -35,19 +35,23 @@ import { TABLE_WIDTH_CLASSNAMES } from "@/lib/table-width-classnames"
 import { formatCurrency, pluralize } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
 import { listCategories } from "@/logic/categories"
-import { listStatements, parseStatementFilters } from "@/logic/statements"
+import { clearParams, countFilters, parseFilters, rawParams } from "@/logic/filter-params"
+import { ALLOCATOR_FILTERS, listStatements } from "@/logic/statements"
 import type { Statement } from "@/types"
 
 export default function AllocatorPage() {
 	const searchParams = useSearchParams()
 	const defaultFilterStartDate = useDefaultFilterStartDate()
 	const defaultFilterEndDateToday = useDefaultFilterEndDateToday()
-	const accountId = searchParams.get("account_id") ?? "all"
-	const isPending = searchParams.get("is_pending")
-	const startDate = searchParams.get("start_date")
-	const endDate = searchParams.get("end_date")
-	const minAmount = searchParams.get("min_amount")
-	const maxAmount = searchParams.get("max_amount")
+	const {
+		account_id,
+		is_pending: isPending,
+		start_date: startDate,
+		end_date: endDate,
+		min_amount: minAmount,
+		max_amount: maxAmount,
+	} = rawParams(ALLOCATOR_FILTERS, searchParams)
+	const accountId = account_id ?? "all"
 
 	const { query, pageSize, paginate, handleQueryChange, setParams } = usePaginatedTableState()
 
@@ -56,10 +60,8 @@ export default function AllocatorPage() {
 	const statementsQuery = useLiveQuery(
 		() =>
 			listStatements({
-				...parseStatementFilters(searchParams),
+				...parseFilters(ALLOCATOR_FILTERS, searchParams),
 				query: query || null,
-				// The Allocator has no Allocation filter in its URL.
-				is_unallocated: undefined,
 				is_allocable: true,
 			}),
 		[query, accountId, isPending, startDate, endDate, minAmount, maxAmount],
@@ -101,24 +103,8 @@ export default function AllocatorPage() {
 	const updateFilters = (changes: { [key: string]: string | null }) => {
 		setParams({ ...changes, page: null })
 	}
-	const activeFilterCount = [
-		searchParams.get("query"),
-		accountId === "all" ? "" : accountId,
-		isPending,
-		startDate ?? endDate,
-		minAmount ?? maxAmount,
-	].filter(Boolean).length
-	const clearFilters = () =>
-		setParams({
-			query: null,
-			account_id: null,
-			is_pending: null,
-			start_date: null,
-			end_date: null,
-			min_amount: null,
-			max_amount: null,
-			page: null,
-		})
+	const activeFilterCount = countFilters(ALLOCATOR_FILTERS, searchParams)
+	const clearFilters = () => setParams(clearParams(ALLOCATOR_FILTERS))
 
 	const selectedAmount = selectedStatements.reduce(
 		(sum, statement) => sum + statement.allocable_amount,

@@ -13,13 +13,7 @@ import {
 import { round2 } from "@/lib/utils"
 import { compareRecords, contribution } from "@/logic/analytics"
 import { duplicateStatementIds } from "@/logic/duplicates"
-import {
-	listParam,
-	looseFlagParam,
-	numberParam,
-	type ParamSource,
-	textParam,
-} from "@/logic/filter-params"
+import { defineFilters, type ParamSource, parseFilters } from "@/logic/filter-params"
 import { loadLocations, placeLocation, pruneLocations } from "@/logic/locations"
 import { isPendingRecord, pendingStatementIds, tallyAllocations } from "@/logic/pending"
 import { resolveRecordChoices } from "@/logic/record-choices"
@@ -67,23 +61,43 @@ export type RecordFilters = {
  * The Records list's URL filters; `query` is read separately. Flags also read `"1"` and `"0"`,
  * which links to this list have always accepted.
  */
+export const RECORD_FILTERS = defineFilters({
+	params: {
+		location: "text",
+		start_date: "text",
+		end_date: "text",
+		min_amount: "number",
+		max_amount: "number",
+		is_allocated: "looseFlag",
+		category_ids: "list",
+		monthly_budget_id: "text",
+		show_unbudgeted: "looseFlag",
+		effective_income: "looseFlag",
+		effective_spending: "looseFlag",
+		effective_contributions: "looseFlag",
+		effective_withdrawals: "looseFlag",
+		treatment: "text",
+	},
+	// `query`, `is_allocated` and `treatment` count by their raw value; Categories and the four
+	// effective flags count when they parse to something set.
+	count: [
+		["query"],
+		["location"],
+		["start_date", "end_date"],
+		["min_amount", "max_amount"],
+		["is_allocated"],
+		[{ parsed: "category_ids" }],
+		["monthly_budget_id", { parsed: "show_unbudgeted" }],
+		["treatment"],
+		[{ parsed: "effective_income" }],
+		[{ parsed: "effective_spending" }],
+		[{ parsed: "effective_contributions" }],
+		[{ parsed: "effective_withdrawals" }],
+	],
+})
+
 export function parseRecordFilters(params: ParamSource): RecordFilters {
-	return {
-		location: textParam(params.get("location")),
-		start_date: textParam(params.get("start_date")),
-		end_date: textParam(params.get("end_date")),
-		min_amount: numberParam(params.get("min_amount")),
-		max_amount: numberParam(params.get("max_amount")),
-		is_allocated: looseFlagParam(params.get("is_allocated")),
-		category_ids: listParam(params.get("category_ids")),
-		monthly_budget_id: textParam(params.get("monthly_budget_id")),
-		show_unbudgeted: looseFlagParam(params.get("show_unbudgeted")),
-		effective_income: looseFlagParam(params.get("effective_income")),
-		effective_spending: looseFlagParam(params.get("effective_spending")),
-		effective_contributions: looseFlagParam(params.get("effective_contributions")),
-		effective_withdrawals: looseFlagParam(params.get("effective_withdrawals")),
-		treatment: textParam(params.get("treatment")),
-	}
+	return parseFilters(RECORD_FILTERS, params)
 }
 
 export class ConflictError extends Error {
