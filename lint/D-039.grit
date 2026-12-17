@@ -1,0 +1,17 @@
+// D-039: a chart card description is one short line about what the card shows, with no
+// totals (no digits) and no interaction instructions (click, tap, select, hover, hold).
+// Scope: app/** and src/components/** (biome.json overrides).
+language js
+
+or {
+	`<CardDescription $props>$children</CardDescription>`
+} as $card where {
+	$children <: contains or { JsxText(), JsxString(), JsStringLiteralExpression(), JsTemplateChunkElement() } as $text where {
+		$text <: r"(?is).*(?:\d|\b(?:click|tap|select|hover|hold)\b).*"
+	},
+	register_diagnostic(
+		span = $card,
+		message = "A CardDescription is one short line about what the card shows: no digits, and no click, tap, select, hover or hold instructions. (D-039)",
+		severity = "error"
+	)
+}

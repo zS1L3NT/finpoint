@@ -15,7 +15,7 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 - **D-002** Rows in the Records sheet show hover feedback, like every other clickable row. *holds; browser test.*
 - **D-003** Every list offers 25, 50 and 100 rows per page; the default is one Settings value (25 until changed) shared by every paginated table, and it accepts a custom number. *holds; domain test.*
 - **D-004** Every filter button has the same width (9.5rem from sm up) on every page; long values such as a date range truncate inside it; an active filter has a light primary (white in dark mode) border. *holds; browser test.*
-- **D-005** Clear filters is a quiet ghost button sized to its content, never red. *holds; lint rule.*
+- **D-005** Clear filters is a quiet ghost button sized to its content, never red. Guard: `lint/D-005.grit`. *holds; lint rule.*
 - **D-006** Filter values are centred inside their controls. *retired; review.*
 - **D-007** Filter values sit left-aligned inside their controls. *holds; review.*
 - **D-008** Start and end date filters sit side by side on phones. *retired; review.*
@@ -26,7 +26,7 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 
 - **D-011** The sidebar stays; Categories, Statement Rules and Data keep their own sidebar routes; there is no top-bar navigation and no Settings tabs. *holds; browser test.*
 - **D-012** Replace the sidebar with top-bar buttons and move Categories, Statement Rules and Data into Settings. *retired; review.*
-- **D-013** The sidebar has no hover rail that looks like a resize handle. *holds; lint rule.*
+- **D-013** The sidebar has no hover rail that looks like a resize handle. Guard: `lint/D-013.grit`. *holds; lint rule.*
 - **D-014** Phones keep the standard sidebar sheet: no tab bar, edge-swipe drawer or folded filter sheet. *holds; review.*
 - **D-015** Records and Statements have no pages of their own: they open in a read-only preview over their list that edits in place, and old /records/:id and /statements/:id links open that preview. *holds; browser test.*
 - **D-016** Every Dashboard drill opens the Records sheet over the Dashboard from the URL (records=1 plus filters); Monthly Records is not a page and /records/monthly redirects there. *holds; browser test.*
@@ -41,7 +41,7 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 - **D-022** The Dashboard has no Spending by weekday chart. *holds; browser test.*
 - **D-023** Monthly Budget rows show their colour dot and hover colour; hovering never changes the selection; only a click selects. *holds; browser test.*
 - **D-024** The combined scope is called All budgets: it leads the Dashboard scope picker and the Records Monthly Budget filter, and Unbudgeted ends that filter. *holds; browser test.*
-- **D-025** The Dashboard calls Records incomplete, never pending: review links, the Records sheet title and the Workflows allocate sheet included. *broken, to restore; lint rule.*
+- **D-025** The Dashboard calls Records incomplete, never pending: review links, the Records sheet title and the Workflows allocate sheet included. Guard: `lint/D-025.grit`. *holds; lint rule.*
 - **D-026** An empty Dashboard offers demo data. *holds; browser test.*
 - **D-027** The Dashboard header dropdowns (scope and month) sit close together. *holds in code review, to be confirmed by its guard; review.*
 - **D-028** The Monthly budgets donut grows to fill its card until the budget list touches the bottom. *holds; browser test.*
@@ -58,7 +58,7 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 - **D-036** The Spending forecast chart works by tap on touch devices; nothing depends on hover. *holds; browser test.*
 - **D-037** Month-driven chart selection changes only when a month is clicked, never on hover. *holds; browser test.*
 - **D-038** Budget charts show spending before and after the Budget window as Before and After points, and clicking a chart opens the Records sheet like the Dashboard. *holds; browser test.*
-- **D-039** Chart card descriptions are one short line about what the card shows, with no totals and no interaction instructions. *holds; lint rule.*
+- **D-039** Chart card descriptions are one short line about what the card shows, with no totals and no interaction instructions. Guard: `lint/D-039.grit`. *holds; lint rule.*
 
 ## Record lists and status
 
@@ -89,7 +89,7 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 - **D-058** When a Record's amount does not match its Allocations, the Amount field gets an amber border and one quiet line under it (Mismatch · Allocated $X · Use total); never an alert box and never an always-on Allocated line. *holds; browser test.*
 - **D-059** Autofilled fields show a green border and a screen-reader note naming the rule. *holds; browser test.*
 - **D-060** Date and time are separate fields, each with its own autofill border; filling the date never makes the time look filled, and a date-only Statement leaves time unmarked. *holds; browser test.*
-- **D-061** Each form field and its suggestions share one wrapper with a small gap; spacing never uses negative margins. *holds; lint rule.*
+- **D-061** Each form field and its suggestions share one wrapper with a small gap; spacing never uses negative margins. Guard: `lint/D-061.grit`. *holds; lint rule.*
 - **D-062** Every Record editor field has a placeholder, and placeholder colours match across fields. *holds; browser test.*
 - **D-063** The editor has no separate Analytics button, no red partial-allocation bar, and no animated Allocated or fully allocated line. *holds; browser test.*
 - **D-064** Changing allocated Statement amounts never rewrites a Record's amount automatically. *holds; domain test.*
@@ -152,5 +152,5 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 
 ## Copy
 
-- **D-100** UI copy uses a plain hyphen, never a long em dash; an empty value shows -. *broken, to restore; lint rule.*
-- **D-101** Search fields share one placeholder pattern: Search <things>... *broken, to restore; lint rule.*
+- **D-100** UI copy uses a plain hyphen, never a long em dash; an empty value shows -. Guard: `lint/D-100.grit`. *holds; lint rule.*
+- **D-101** Search fields share one placeholder pattern: Search <things>... Guard: `lint/D-101.grit`. *holds; lint rule.*

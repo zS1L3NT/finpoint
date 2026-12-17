@@ -218,6 +218,54 @@ describe("guards", () => {
 			/a test title must be one literal string/,
 		)
 	})
+	const lintD003 = {
+		"docs/decisions.md": `- **D-003** Copy has no long dash. Guard: \`lint/D-003.grit\`. *holds; lint rule.*\n`,
+	}
+	const plugin = `register_diagnostic(span = $x, message = "No long dash. (D-003)", severity = "error")\n`
+	test("check-tests guards: a lint rule decision with a wired plugin naming its id passes", () => {
+		passes(
+			check(
+				{
+					...lintD003,
+					"lint/D-003.grit": plugin,
+					"biome.json": `{ "plugins": ["./lint/D-003.grit"] }`,
+				},
+				"guards",
+			),
+		)
+	})
+	test("check-tests guards: a lint rule decision without a plugin naming its id fails", () => {
+		fails(
+			check(
+				{
+					...lintD003,
+					"lint/D-004.grit": plugin.replace("D-003", "D-004"),
+					"biome.json": `{ "plugins": ["./lint/D-004.grit"] }`,
+				},
+				"guards",
+			),
+			/D-003 is guarded by a lint rule but no plugin in lint\/ has a message ending with \(D-003\)/,
+		)
+	})
+	test("check-tests guards: a plugin that biome.json does not list guards nothing", () => {
+		fails(
+			check({ ...lintD003, "lint/D-003.grit": plugin, "biome.json": "{}" }, "guards"),
+			/lint\/D-003.grit guards D-003 but no override lists it/,
+		)
+	})
+	test("check-tests guards: a plugin path in an unrelated biome.json property guards nothing", () => {
+		fails(
+			check(
+				{
+					...lintD003,
+					"lint/D-003.grit": plugin,
+					"biome.json": `{ "files": { "includes": ["./lint/D-003.grit"] }, "overrides": [{ "includes": ["a"], "plugins": [] }] }`,
+				},
+				"guards",
+			),
+			/lint\/D-003.grit guards D-003 but no override lists it/,
+		)
+	})
 	test("check-tests guards: an unknown id fails", () => {
 		fails(
 			check(

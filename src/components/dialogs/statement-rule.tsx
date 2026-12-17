@@ -434,6 +434,7 @@ export default function StatementRuleDialog({
 									fields on the left.
 								</p>
 							</header>
+							{/* biome-ignore lint/plugin: -mx-1 cancels px-1, which keeps focus rings inside the scroll area; not a field gap */}
 							<div className="-mx-1 overflow-y-auto px-1">
 								{!ready ? (
 									<p className="py-8 text-center text-xs text-muted-foreground">

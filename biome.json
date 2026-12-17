@@ -7,6 +7,7 @@
 			"tests/**/*.{ts,tsx}",
 			"playwright.config.ts",
 			"!src/components/ui/**/*.*",
+			"!tests/tools/lint-fixtures",
 			"next.config.ts",
 			"*.json",
 			"*.jsonc"
@@ -120,6 +121,22 @@
 		}
 	},
 	"overrides": [
+		{
+			"includes": ["src/components/table/filter-bar.tsx"],
+			"plugins": ["./lint/D-005.grit"]
+		},
+		{
+			"includes": ["app/**", "src/**", "!src/components/ui/**"],
+			"plugins": ["./lint/D-013.grit", "./lint/D-100.grit"]
+		},
+		{
+			"includes": ["app/**", "src/components/**", "!src/components/ui/**"],
+			"plugins": ["./lint/D-025.grit", "./lint/D-039.grit", "./lint/D-101.grit"]
+		},
+		{
+			"includes": ["src/components/form/**", "src/components/dialogs/**"],
+			"plugins": ["./lint/D-061.grit"]
+		},
 		{
 			"includes": ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"],
 			"linter": {

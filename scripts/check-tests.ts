@@ -7,7 +7,9 @@
 //              exactly one running test whose own title ends with its id; no test names an
 //              unknown id; a skipped, fixme or expected-failure test guards nothing. A decision
 //              marked "broken, to restore" instead has exactly one test.fixme (Playwright) or
-//              test.todo (bun) guard that states it as written, until it is restored
+//              test.todo (bun) guard that states it as written, until it is restored. A
+//              decision guarded by a lint rule has a plugin in lint/ whose messages end with its
+//              id, wired in biome.json
 //   titles     new-suite test titles are literal and read `<subject>: <behaviour>`, with no
 //              bracketed code but a trailing decision id
 //   selectors  the suite and every test helper it reaches find elements by role, label and
@@ -736,6 +738,23 @@ const checks: Record<string, () => void> = {
 				else if (!t.file.endsWith(want))
 					report(t.file, `${id} is guarded by a ${decision.guard} (${register}:${decision.line}); move this test to a ${want} file`, t.line)
 			}
+		}
+		const plugins = files("lint/*.grit")
+		// A plugin counts only when it sits in a `plugins` array, at the top or in an override.
+		let biome: { plugins?: unknown; overrides?: { plugins?: unknown }[] } = {}
+		try {
+			if (isFile("biome.json")) biome = JSON.parse(read("biome.json"))
+		} catch {}
+		const wired = new Set(
+			[biome.plugins, ...(biome.overrides ?? []).map(override => override.plugins)]
+				.flatMap(list => (Array.isArray(list) ? list : []))
+				.filter((entry): entry is string => typeof entry === "string"),
+		)
+		for (const [id, { guard, line }] of decisions) {
+			if (guard !== "lint rule") continue
+			const plugin = plugins.find(file => read(file).includes(`(${id})`))
+			if (!plugin) report(register, `${id} is guarded by a lint rule but no plugin in lint/ has a message ending with (${id}); add lint/${id}.grit`, line)
+			else if (!wired.has(`./${plugin}`)) report("biome.json", `${plugin} guards ${id} but no override lists it under plugins; wire it in biome.json`)
 		}
 		for (const [id, { guard, broken, line }] of decisions) {
 			if (guards.has(id) || !["browser test", "domain test"].includes(guard)) continue

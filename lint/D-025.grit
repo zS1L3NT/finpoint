@@ -1,0 +1,24 @@
+// D-025: the app calls Records incomplete, never pending. "Pending Statement" stays legal.
+// Checks JSX text, JSX attribute strings (quoted or in braces), strings in {braces} as a child, string arguments of toast
+// calls, and the values of title/description properties however many other members the
+// object has. Comments are exempt.
+// Scope: app/** and src/components/** (biome.json overrides).
+language js
+
+or { JsxText(), JsxString(), JsStringLiteralExpression(), JsTemplateChunkElement() } as $text where {
+	$text <: r"(?is).*\bpending\s+records?\b.*",
+	or {
+		$text <: or { JsxText(), JsxString() },
+		$text <: within or { JsxExpressionAttributeValue(), JsxExpressionChild() },
+		$text <: within `toast($_)`,
+		$text <: within `toast.$_($_)`,
+		$text <: within JsPropertyObjectMember() as $member where {
+			$member <: r"(?s)^\s*[\"']?(?:title|description)[\"']?\s*:.*"
+		}
+	},
+	register_diagnostic(
+		span = $text,
+		message = "The app calls Records incomplete, never pending: write \"incomplete Record\" instead of \"pending Record\". (D-025)",
+		severity = "error"
+	)
+}

@@ -401,6 +401,7 @@ export default function RecordCreatorDialog({
 			{trigger && <DialogTrigger render={trigger} />}
 			{monthlyBudgets === undefined ? null : (
 				<DialogContent className={statements.length ? "md:max-w-4xl" : "md:max-w-lg"}>
+					{/* biome-ignore lint/plugin: a header bleeding out of the dialog's px-4 so its border spans the dialog, not a field gap */}
 					<DialogHeader className="-mx-4 border-b px-4 pr-12 pb-4">
 						<DialogTitle>Create New Record</DialogTitle>
 						<DialogDescription>

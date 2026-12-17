@@ -1,0 +1,13 @@
+diff --git a/biome.json b/biome.json
+index 665d3b71..986ec945 100644
+--- a/biome.json
++++ b/biome.json
+@@ -131,7 +131,7 @@
+ 		},
+ 		{
+ 			"includes": ["app/**", "src/components/**", "!src/components/ui/**"],
+-			"plugins": ["./lint/D-025.grit", "./lint/D-039.grit", "./lint/D-101.grit"]
++			"plugins": ["./lint/D-025.grit", "./lint/D-101.grit"]
+ 		},
+ 		{
+ 			"includes": ["src/components/form/**", "src/components/dialogs/**"],

@@ -1,0 +1,15 @@
+// D-061: each form field and its suggestions share one wrapper with a small gap; spacing
+// never uses negative margins. Flags -m-*, -mt-*, -mx-* and the like (also an arbitrary mt-[-4px]), with or without a
+// variant prefix (sm:-mt-1), in any string, template chunk (also at its start, which has no
+// opening backtick) or JSX attribute string.
+// Scope: src/components/form/** and src/components/dialogs/** (biome.json overrides).
+language js
+
+or { JsStringLiteralExpression(), JsxString(), JsTemplateChunkElement() } as $classes where {
+	$classes <: r"(?s).*(?:^|[\s:!\"'`\[])(?:-m[trblxyse]?-(?:\d|px|\[|\()|m[trblxyse]?-\[-).*",
+	register_diagnostic(
+		span = $classes,
+		message = "Spacing never uses negative margins: group the field and its suggestions in one wrapper with a small gap instead of -m* utilities. (D-061)",
+		severity = "error"
+	)
+}

@@ -1,5 +1,5 @@
-// Pending Record rule, shared by every read model so lists, filters and
-// dashboard totals agree on what "pending" means.
+// Incomplete Record rule, shared by every read model so lists, filters and
+// dashboard totals agree on what "incomplete" means.
 
 import { type AllocationRow, db } from "@/data/db"
 import { formatCurrency, pluralize, round2 } from "@/lib/utils"

@@ -25,9 +25,9 @@ _Avoid_: Link, match, reconciliation
 An external financial account whose activity is imported into Finpoint. Accounts are sources of statements, not application users.
 _Avoid_: User account, login account
 
-**Pending Record**:
-A record whose allocated statement amounts do not tally with the record amount (`Mismatch`), or that is allocated to any Pending Statement (`Pending`). Both badges stack when both apply. Pending records are useful when the real-world activity is known before the bank statements are fully confirmed.
-_Avoid_: Draft record, unconfirmed record
+**Incomplete Record**:
+A record whose allocated statement amounts do not tally with the record amount (`Mismatch`), or that is allocated to any Pending Statement (`Pending`). Both badges stack when both apply. Incomplete Records are useful when the real-world activity is known before the bank statements are fully confirmed.
+_Avoid_: Pending Record, draft record, unconfirmed record
 
 **Pending Statement**:
 A Statement whose account activity is not confirmed yet, whether entered manually or imported with a pending bank status. Pending describes confirmation state, not provenance. A Pending Statement may be allocated like any Statement; replacing it with a confirmed Statement preserves its allocations.

@@ -71,6 +71,7 @@ export function PreviewHeader({
 	return (
 		<DialogHeader
 			className={cn(
+				// biome-ignore lint/plugin: a header bleeding out of the dialog's px-4 so its border spans the dialog, not a field gap
 				"-mx-4 items-center gap-3 border-b px-10 pb-3 text-center sm:items-stretch sm:px-4 sm:pr-14 sm:pb-4 sm:text-left",
 				compact &&
 					"max-sm:items-stretch max-sm:px-4 max-sm:pr-14 max-sm:pb-3 max-sm:text-left",
@@ -460,6 +461,7 @@ export function AllocationEditCard({
 						variant="ghost"
 						size="icon-sm"
 						aria-label={removeLabel}
+						// biome-ignore lint/plugin: pins the remove action's icon to the card's corner (5b93e3c1), not a field gap
 						className="-mt-1 -mr-1.5 text-muted-foreground hover:text-destructive max-sm:size-9 [&_svg]:size-4"
 						onClick={onRemove}
 					>
