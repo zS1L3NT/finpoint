@@ -10,7 +10,15 @@
 // Titles carry the id as (D-xxx) in the tool tests' own style; `bun run guards` reads only
 // tests/features and tests/logic, so these never count as a decision's guard.
 import { afterAll, describe, expect, test } from "bun:test"
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import {
+	cpSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
@@ -35,11 +43,17 @@ function diagnosticsAt(path: string, source: string): Diagnostic[] {
 	cpSync(join(ROOT, "lint"), join(dir, "lint"), { recursive: true })
 	mkdirSync(dirname(join(dir, path)), { recursive: true })
 	writeFileSync(join(dir, path), source)
-	const run = Bun.spawnSync([BIOME, "lint", "--reporter=json", "--max-diagnostics=none", path], {
-		cwd: dir,
-		stdout: "pipe",
-		stderr: "pipe",
-	})
+	// An absolute path with forward slashes: on Windows, Biome writes backslash paths into its JSON
+	// report unescaped, which breaks JSON.parse.
+	const target = join(realpathSync(dir), path).replaceAll("\\", "/")
+	const run = Bun.spawnSync(
+		[BIOME, "lint", "--reporter=json", "--max-diagnostics=none", target],
+		{
+			cwd: dir,
+			stdout: "pipe",
+			stderr: "pipe",
+		},
+	)
 	const report = JSON.parse(run.stdout.toString()) as { diagnostics: Diagnostic[] }
 	// Code Biome cannot parse would pass for the wrong reason.
 	expect(report.diagnostics.filter(d => d.category.startsWith("parse"))).toEqual([])

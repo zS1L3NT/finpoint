@@ -155,10 +155,14 @@ test("value: is one", () => { expect(value()).toBe(1) })
 		expect(result.output).not.toContain("PROVEN RED")
 		expect(result.code).toBe(1)
 	}, 60_000)
-	test("prove-red: SIGINT to prove-red alone stops the test runner before the worktree goes", async () => {
-		const { work, dir, command } = fixture(
-			SOURCE.replace("=> 1", "=> -1"),
-			`import { expect, test } from "bun:test"
+	// POSIX only: on Windows, process.kill(pid, "SIGINT") terminates the process outright (exit 1),
+	// so no handler runs and there is no signal to test.
+	test.skipIf(process.platform === "win32")(
+		"prove-red: SIGINT to prove-red alone stops the test runner before the worktree goes",
+		async () => {
+			const { work, dir, command } = fixture(
+				SOURCE.replace("=> 1", "=> -1"),
+				`import { expect, test } from "bun:test"
 import { writeFileSync } from "node:fs"
 import { value } from "../../src/value"
 test("value: is one", async () => {
@@ -167,33 +171,35 @@ test("value: is one", async () => {
 	expect(value()).toBe(1)
 }, 180_000)
 `,
-		)
-		const marker = join(work, "runner.pid")
-		const proof = Bun.spawn(command, {
-			cwd: dir,
-			stdout: "pipe",
-			stderr: "pipe",
-			env: { ...process.env, PROVE_RED_MARKER: marker },
-		})
-		leftovers.push(proof.pid)
-		const deadline = Date.now() + 60_000
-		while (!existsSync(marker) || !readFileSync(marker, "utf8")) {
-			if (Date.now() > deadline) throw new Error("the green run never started")
-			await Bun.sleep(100)
-		}
-		const runner = Number(readFileSync(marker, "utf8"))
-		leftovers.push(runner)
-		expect(alive(runner)).toBe(true)
-		// Only the parent: a terminal's process-group signal would kill the runner by itself.
-		process.kill(proof.pid, "SIGINT")
-		expect(await proof.exited).toBe(130)
-		const output = await new Response(proof.stdout).text()
-		const tree = output.match(/Copying this checkout into (\S+)/)?.[1] as string
-		expect(tree).toBeTruthy()
-		expect(alive(runner)).toBe(false)
-		expect(existsSync(tree)).toBe(false)
-		expect(git(dir, "worktree", "list", "--porcelain")).not.toContain(tree)
-	}, 120_000)
+			)
+			const marker = join(work, "runner.pid")
+			const proof = Bun.spawn(command, {
+				cwd: dir,
+				stdout: "pipe",
+				stderr: "pipe",
+				env: { ...process.env, PROVE_RED_MARKER: marker },
+			})
+			leftovers.push(proof.pid)
+			const deadline = Date.now() + 60_000
+			while (!existsSync(marker) || !readFileSync(marker, "utf8")) {
+				if (Date.now() > deadline) throw new Error("the green run never started")
+				await Bun.sleep(100)
+			}
+			const runner = Number(readFileSync(marker, "utf8"))
+			leftovers.push(runner)
+			expect(alive(runner)).toBe(true)
+			// Only the parent: a terminal's process-group signal would kill the runner by itself.
+			process.kill(proof.pid, "SIGINT")
+			expect(await proof.exited).toBe(130)
+			const output = await new Response(proof.stdout).text()
+			const tree = output.match(/Copying this checkout into (\S+)/)?.[1] as string
+			expect(tree).toBeTruthy()
+			expect(alive(runner)).toBe(false)
+			expect(existsSync(tree)).toBe(false)
+			expect(git(dir, "worktree", "list", "--porcelain")).not.toContain(tree)
+		},
+		120_000,
+	)
 	test("prove-red: a selector that matches no test proves nothing", () => {
 		const result = prove(SOURCE.replace("=> 1", "=> -1"), "-t", "no such test")
 		expect(result.output).toMatch(/no tests were selected|exited/)
