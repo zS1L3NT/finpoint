@@ -2,7 +2,7 @@
 
 ## Project Shape
 - Next.js App Router app; mostly client-side, plus a tiny auth broker. `npm run dev` is the only thing needed to start.
-- `app/layout.tsx` renders the shell (metadata, theme/sidebar cookies, `app/providers.tsx`) while IndexedDB (Dexie) opens and seeds in the background. No boot gate: live queries populate the UI as data arrives.
+- `app/layout.tsx` holds the metadata and a blocking theme script (it reads the `appearance` cookie; no `cookies()` call, so routes stay static) and wraps `app/providers.tsx`, which renders the shell while IndexedDB (Dexie) opens and seeds in the background. No boot gate: live queries populate the UI as data arrives.
 - Layer segregation (UI must not cross it):
   - `app/**/page.tsx` + `src/components/*` are UI only: render, read domain data via `useLiveQuery`, and call `logic/*`. Tables fed by a live query receive `loading={query === undefined}`; reserve silent `?? []` fallbacks for auxiliary lookup lists. Local reads show no spinner or loading copy. While a live query is still `undefined`, render nothing (no `Skeleton` placeholders, no empty-state or "not found" copy) and let the content's reveal animation play once the data arrives; never use blocking loaders. Interactive routes are `"use client"` (search params via `next/navigation`, covered by the root `Suspense` so routes stay static); static content pages (privacy, terms) stay server components.
   - `src/logic/*` holds domain reads and operations, retaining the old Laravel `Api/*Controller` mapping where applicable. Workspace backup/reset operations and background Drive sync also belong here.
@@ -17,11 +17,22 @@
 ## Conventions
 - Code style lives in `STYLE.md`: read it before writing code, and add new style rules there.
 - Commit, branch, and pull request rules live in `COMMIT.md`: read it before any commit, branch, or PR.
+- `STYLE.md` ends with the rule → enforcer table: what fails when a rule is broken, or *review* when nothing does. Add a row when you add a rule or an enforcer.
+- `docs/decisions.md` is the operator's register of product decisions. A decision changes only when the operator says so, in the same commit as its guard.
+
+## Patterns
+Reuse these before inventing a shape. Each is one file to copy from.
+- **Record form fields:** shared Record fields are defined once through TanStack `withFieldGroup` (`src/components/dialogs/record-form-fields.tsx`). Each dialog passes its own notes, suggestions and Allocation controls as props. A dialog shows a save failure through `useApiFormErrors` (`failSave`, as in `src/components/dialogs/account.tsx`).
+- **FilterSpec:** a list names its URL params once in a `FilterSpec` (`src/logic/filter-params.ts`); its parse, Clear set and active count derive from it. Never write them by hand.
+- **Operation table:** a page with many busy/try/toast handlers lists them as `op({ busy, run, done, fail })` rows that one `perform` runs (`app/sync/page.tsx`).
+- **Baseline from git:** a refactor that must keep old answers records them with `tests/support/*-baseline.ts` (`--rev <sha>` reads the old sources from git, `--check` fails when the committed `tests/logic/*.base.json` differs), and a domain test holds the new code to the recording.
+- **Lint plugin:** a decision guarded by a *lint rule* gets `lint/D-NNN.grit`, wired in `biome.json`, with a message ending in `(D-NNN)`. `bun run guards` demands one; proof lives in `tests/tools/lint-rules.test.ts`.
 
 ## Commands
 - Use `bun install` for a fresh clone.
 - Use `npm run dev` for normal local work (Next.js on port 5173, preserving the Google OAuth origin).
-- `bun lint` is write-mode (`biome check --write`); read-only checks are `bun lint:check` and `bun types:check`; `bun run build` builds the app.
+- `bun lint` is write-mode (`biome check --write`); read-only checks are `bun lint:check`, `bun types:check` and `bun run types:e2e` (browser tests and their helpers); `bun run build` builds the app.
+- `bun run check:tests` checks the test suite's structure (`bun run guards` runs its `guards` check alone). CI runs it with the three read-only checks in its `checks` job.
 
 ## Generated / Ignored Files
 - Biome ignores `src/components/ui/**/*`.
@@ -39,8 +50,9 @@
 - Before changing the shape of a shared helper API in a meaningful way, such as converting a plain column factory into a hook, consult the user first unless they explicitly asked for that refactor.
 
 ## Verification
+- The `verify-finpoint` skill (`.claude/skills/verify-finpoint/`) holds the full recipe: the feature map from each route to its tests and CI group, scoped runs, prove-red, equivalence, mutation and the flaky-repeat rule. Read it before verifying a change.
 - Run `bun test` for the domain tests (`tests/logic/`) and the self-tests of the test tools (`tests/tools/`). The domain tests use Dexie with in-memory IndexedDB.
-- Browser tests (`tests/features/`, Playwright) are scoped to what you change: run the files and projects that exercise the components, routes, or helpers you touched, and make them pass. Plain tests run in parallel; `@motion` tests run alone, one at a time. Each checkout tests against its own servers on ports derived from its path (`tests/support/servers.ts`); a run refuses another checkout's server, and `bun run test:servers` keeps this checkout's dev servers warm between runs. Never point a run at port 5173. Local runs: `bun run test:e2e -- <files> --project=desktop --project=mobile` for plain tests, `PLAYWRIGHT_ANIMATIONS=1 bun run test:e2e -- <files> --workers=1` for `@motion` tests. CI (`.github/workflows/ci.yml`) runs the whole suite on every pull request in named, time-balanced groups; a new browser test file must join exactly one core group there, and one animations group if it has `@motion` tests. See `tests/README.md` for the area layout, the CI groups, and how to pick cases.
+- Browser verification (`tests/features/`, Playwright) is scoped to every component, route and helper touched. Follow the `verify-finpoint` skill and `tests/README.md` for commands, ports and motion runs; each checkout tests against its own servers (`tests/support/servers.ts`). Never use ports 5173, 5174, 5273 or 5274 for tests. New browser files join exactly one core CI group, and one animations group if they contain `@motion` tests; CI selects jobs by changed paths.
 - When asked to verify with `npm run dev`, run it directly, smoke-test the relevant local route, and stop the dev server afterwards.
 - A failing test your change was not meant to affect is a regression: fix the code and keep the test exactly as it was. Edit a test only where its behaviour changed on purpose, and name each edited test in your report. A test you loosen must still go red when the feature is broken on purpose. Before calling a failure flaky, repeat it on the branch and on `main` and report both counts.
 

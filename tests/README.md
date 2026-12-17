@@ -38,39 +38,30 @@ between two builds (see [Equivalence](#equivalence-did-anything-visible-change))
 | Folder | Holds | Runner |
 | --- | --- | --- |
 | `tests/features/<feature>.e2e.ts` | One file per user-facing feature (the lists, the Record editor, the Dashboard, …) | Playwright, `desktop` and `mobile` projects; `@motion` tests on `desktop-motion` and `mobile-motion` |
-| `tests/logic/<module>.test.ts` | One file per `src/logic` module, plus `backup`, `migrations`, `drive-auth` and `currency` for the `src/data` and `src/lib` seams they test | `bun test` |
+| `tests/logic/<area>.test.ts` | One file per area of `src/logic` (`TARGETS` in `scripts/mutation.ts` maps each module to its files), plus `backup`, `migrations`, `drive-auth` and `currency` for the `src/data` and `src/lib` seams they test, and the recordings `*.base.json` (see [Baselines](#baselines-from-git)) | `bun test` |
 | `tests/fixtures/` | The three seeding scenarios as JSON, their generator, and `fixture()` | both |
 | `tests/support/` | `browser.ts` and `database.ts` (the seeders), the adapters, the frame samplers (`painted.ts`, `painted-series.ts`, `motion.ts`, `modal-motion.ts`) and the helpers shared by one feature's files | both |
 | `tests/proofs/<id>.diff` | Sabotage patches that prove a guard red, and controls it must survive (see [Proof names](#proof-names)) | prove-red |
-| `tests/tools/*.test.ts` | Self-tests of `check-tests`, `prove-red` and the mutation map: each planted spoof and the failure it must produce | `bun test` |
+| `tests/tools/*.test.ts` | Self-tests of `check-tests`, `prove-red`, the mutation map, the equivalence lock, the test servers and the lint plugins: each planted spoof and the failure it must produce. `tests/tools/lint-fixtures/<id>.tsx` holds the code of each lint rule's real past mistake | `bun test` |
+| `lint/D-NNN.grit` | One Biome plugin per decision guarded by a *lint rule* (see [Lint rules](#lint-rules)) | `bun lint:check` |
 
-The writer slices in `.scratch/pstack-rewrite/research/writer-slices.tsv` fix each file's name and owner.
 A file exists only when it has tests.
 
 ### One folder, two runs
 
 Motion tests do not get their own folder. A test that samples frames carries `tag: "@motion"` and stays in
-its feature's file, beside the plain tests of the same feature. They still run one at a time. Measured on
-this Mac on 10 December 2026, with the first suite's motion tests (since deleted):
-
-| Run | 1 worker | 6 workers |
-| --- | --- | --- |
-| 15 modal and sheet tests, desktop, `--repeat-each=3`, dev server | 6 of 90 failed | 12 of 90 failed |
-| the same, production bundles | 0 of 90 failed | 0 of 90 failed |
-| tables, charts, routes and editors on desktop, mobile and a tall desktop viewport, `--repeat-each=2`, production | 120 of 120 passed (13.6 min) | 120 of 120 passed (4.8 min), then 119 of 120 |
-| the one test that failed (table refilter interrupted mid-rise), `--repeat-each=12`, production | 12 of 12 passed | 4 of 12 failed |
-
-Production bundles remove most failures, because the dev server compiles on first request. But a test that
-catches an animation mid-flight still fails when other workers load the CPU, so the serial run is needed.
-Load averages were 6 to 42 during these runs.
+its feature's file, beside the plain tests of the same feature. They still run one at a time: a test that
+catches an animation mid-flight fails when other workers load the CPU. Measured on this Mac on 10 December
+2026 with the first suite's motion tests (since deleted), a dev server failed 6 of 90 runs on 1 worker and
+12 of 90 on 6, and production bundles failed none of 90 on either; but one table-refilter test still failed
+4 of 12 on 6 workers with production bundles and 0 of 12 on 1.
 
 - A plain run (`bun run test:e2e`) skips `@motion` tests and runs the rest in parallel on `desktop` and
   `mobile`.
 - `PLAYWRIGHT_ANIMATIONS=1` runs only the `@motion` tests of `tests/features`, on the `desktop-motion` and
-  `mobile-motion` projects, with one worker each. Pass `--workers=1` as well, as for the old animation
-  files.
+  `mobile-motion` projects, with one worker each. Pass `--workers=1` as well, as CI does.
 
-Writers run browser tests against production bundles, as CI does (see [What to run](#what-to-run)). Dev
+Run browser tests against production bundles, as CI does (see [What to run](#what-to-run)). Dev
 servers compile each route on its first request, and under this Mac's and the Windows machine's load
 that caused most of the timeouts seen so far: a Windows dev run at 8 workers had 83 failures, and all of
 them passed on 1 worker.
@@ -95,27 +86,27 @@ are in `IDS` from `tests/fixtures`.
   hand: they are the source of the fixtures.
 
 **The seam is shared with the equivalence harness**, which seeds both apps from the same
-`fixture(scenario)`, so the app is seeded one way everywhere. The snapshot goes through the frozen Dexie schema, not through logic functions, so Phase 3 rewrites
+`fixture(scenario)`, so the app is seeded one way everywhere. The snapshot goes through the frozen Dexie schema, not through logic functions, so a rewrite of the logic
 cannot change what a test starts from.
 
-### Adapters (ruling D3)
+### Adapters
 
-Tests write Records and import Statements through one file each, so a change in Phase 3 touches one
-file and no tests:
+Tests write Records and import Statements through one file each, so a change to the logic's write
+API touches one file and no tests:
 
 - `tests/support/record-writes.ts`: `createRecord(record)`, `updateRecord(id, record, revision?)` and
   `createMatchingRecords(details, statementIds)` take a `TestRecord` (title, amount, `datetime` as
   `YYYY-MM-DDTHH:mm`, `categoryId`, and optional people, locations, treatment, Monthly Budget and
-  Allocations). When `RecordDraft` replaces `RecordInput`, only `toInput` changes.
+  Allocations). It builds the logic's `RecordDraft` in `toDraft`; a change to that type changes only this file.
 - `tests/support/import-statements.ts`: `importStatements({ bank, files })` for DBS, UOB and OCBC, and
   `importStatements({ bank: "Revolut", file, accountId })`.
 
 ### Domain tests
 
-- Import only the stable logic functions (architecture-v2 §4, listed in `STABLE` in
-  `scripts/check-tests.ts`), plus `db`, `parseImportFile`, `importData` and `exportData` from `@/data`.
-  The `imports` check enforces this. A function that is missing from the list waits for its Phase 3
-  unit. Do not reach past it.
+- Import only the stable logic functions (listed in `STABLE` in `scripts/check-tests.ts`), plus the
+  frozen data seams `src/data/db.ts`, `src/data/export-import.ts` and `src/data/google-drive.ts`. The
+  `imports` check enforces this. Test an internal function through a listed one; do not reach past the
+  list. Adding a name to it changes the seam between tests and logic, so say so in the change.
 - `tests/logic/setup.ts` (preloaded by `bunfig.toml`) deletes and reopens the database before every
   test.
 - **No free-running timers.** Do not start a `setTimeout`, a `setInterval` or a promise that nothing
@@ -176,13 +167,14 @@ test("Account editor: opens and closes with motion, and without movement under r
 
 `docs/decisions.md` is the operator's register: 101 decisions, each with an id and an enforcement kind.
 Each `browser test` decision needs one guard in `tests/features/*.e2e.ts`. Each `domain test` decision
-needs one guard in `tests/logic/*.test.ts`. A guard is the test whose title ends with the id.
+needs one guard in `tests/logic/*.test.ts`. A guard is the test whose title ends with the id. Each
+`lint rule` decision needs one plugin (see [Lint rules](#lint-rules)); `review` decisions have no check.
 
 `bun run check:tests [check …]` runs these checks (all of them by default):
 
 | Check | Fails when |
 | --- | --- |
-| `guards` | a decision has no running guard, a title names an unknown id, an id is used twice, a guard has the wrong runner, a guard names a `lint` or `review` decision, a skipped, fixme or expected-failure test carries an id, or a *broken, to restore* decision's guard is not one plain `test.fixme` / `test.todo` |
+| `guards` | a decision has no running guard, a title names an unknown id, an id is used twice, a guard has the wrong runner, a guard names a `lint rule` or `review` decision, a skipped, fixme or expected-failure test carries an id, a *broken, to restore* decision's guard is not one plain `test.fixme` / `test.todo`, or a *lint rule* decision has no plugin in `lint/` whose messages end with its id, wired in a `plugins` array of `biome.json` |
 | `titles` | a title is not `<subject>: <behaviour>`, contains a tag, or contains a bracketed code other than the trailing id; a test or describe title is not one string literal; a test is declared in a form the checker cannot read |
 | `selectors` | a test, or a test helper it reaches, uses a test id, a class name, a `data-*` attribute, a non-ARIA selector, XPath or a CSS engine, or finds elements by DOM shape with `getElementsByTagName` or `document.links` |
 | `motion` | a test calls a frame sampler (`support/motion` or `support/painted`), directly, under another name or through a helper, without the `@motion` tag in its options; a hook samples frames |
@@ -212,10 +204,44 @@ check.
 A missing guard, a modal with no `@motion` test and a CI group filter that matches no file all fail the
 check. CI runs `bun run check:tests` in its `checks` job.
 
+## Lint rules
+
+A decision that `docs/decisions.md` guards with a *lint rule* gets one Biome plugin, `lint/D-NNN.grit`. Its
+diagnostic message ends with `(D-NNN)`, and `biome.json` lists it in the `plugins` array of an override whose
+`includes` is the rule's scope (a decision about copy in components must not fire in `src/logic`). The
+header comment of each plugin names the decision, the spellings it catches and its scope. To add one:
+
+1. Keep the code of a real past mistake in `tests/tools/lint-fixtures/D-NNN.tsx` and add the rule to `RULES`
+   in `tests/tools/lint-rules.test.ts`. The test requires the plugin to flag the fixture and to stay silent
+   on the file it came from as it is today. Spellings no past commit shows go in `WRITTEN`, as flagged and
+   unflagged lines.
+2. Add the sabotage patch `tests/proofs/D-NNN-lint-off.diff`, which takes the plugin out of `biome.json`.
+3. Write the plugin and wire it. `bun run guards` fails for a *lint rule* decision with no plugin ending in
+   its id, or with one that no `plugins` array lists.
+
+`bun lint:check` runs the plugins with the rest of Biome, so CI's `checks` job enforces them.
+
+## Baselines from git
+
+A refactor that must keep every old answer records those answers first. Two examples are
+`tests/support/filter-params-baseline.ts` (the list filters: `tests/logic/filter-params.base.json`) and
+`tests/support/sync-presentation-baseline.ts` (the sync card and sidebar copy:
+`tests/logic/sync-presentation.base.json`). Each script lifts the old rules out of the old sources as
+written, strips their types with `typescript.transpileModule`, runs them over every input the old code
+read, and writes the answers as JSON. Its domain test then holds the new code to each recorded row.
+
+- At the base commit, `bun tests/support/<name>-baseline.ts` writes the recording.
+- After the refactor, `--rev <sha>` reads the old sources from git instead, so the recording can be
+  rebuilt without checking the old commit out.
+- `--check` regenerates the recording in memory and fails when the committed file differs, so a recording
+  cannot drift from the commit it names.
+- Both scripts are in the `ADAPTERS` set of `scripts/check-tests.ts`, which lets them import changing logic.
+
 ## Prove-red
 
-A guard is trusted only after it is proven red. The proof uses the commit that once broke the
-behaviour (`broke_in` in the register) or, when there is none, a sabotage patch:
+A guard is trusted only after it is proven red. Nothing in CI checks this: the proof is run by hand, and a
+reviewer asks for it. It uses the commit that once broke the behaviour or, when there is none, a
+sabotage patch:
 
 ```sh
 bun run prove-red -- --patch tests/proofs/D-064.diff --expect "Expected: -25" -- tests/logic/statements.test.ts
@@ -260,9 +286,8 @@ A proof is named for what it guards, then what it breaks. The `proofs` check enf
 | `<id>-control.diff`, `<id>-<what>-control.diff` | a legitimate variant the guard must pass: prove-red with it reports `NOT PROVEN`, every selected test passing after the patch |
 | `behaviour-<what it breaks>.diff` | a proof for a behaviour with no id, such as `behaviour-cascade-tail-collapse.diff` |
 
-`<id>` is a decision in `docs/decisions.md` (`D-NNN`, checked to exist) or a behaviour from the browser
-or domain inventory (`BB-NNN`, `BD-NNN`), whose test names it in its coverage row. The words are
-lowercase and joined by hyphens.
+`<id>` is a decision in `docs/decisions.md` (`D-NNN`, checked to exist) or a behaviour id (`BB-NNN`, `BD-NNN`)
+kept from the rewrite's behaviour inventory. The words are lowercase and joined by hyphens.
 
 ## Mutation testing
 
@@ -270,29 +295,23 @@ lowercase and joined by hyphens.
 mutant, runs the domain test files that cover that module. `TARGETS` in `scripts/mutation.ts` lists those
 files for every module in `src/logic`, including modules no test file is named after: `pagination` runs
 against `filter-params`, `statements` and `settings`, `analytics` against `dashboard`, `records` and
-`budgets`, and so on. The behaviour assignments in the writer slices decide the map, and
-`tests/tools/mutation.test.ts` fails when a module is missing from it. The script prints the survivors,
-writes `test-results/mutation/<module>.json`, and exits 1 below a score of **75%** or when a mapped test
-file does not exist yet. The score counts killed and timed-out mutants. It is opt-in and runs on the Mac,
-not in CI.
+`budgets`, and so on. `tests/tools/mutation.test.ts` fails when a module is missing from the map. The script
+prints the survivors, writes `test-results/mutation/<module>.json`, and exits 1 below a score of **75%**
+or when a mapped test file does not exist yet. The score counts killed and timed-out mutants. It is opt-in
+and runs on the Mac, not in CI, because judging an equivalent mutant needs a person.
 
-Measurements (StrykerJS 9.6.1, command runner, no coverage analysis, concurrency 4, Mac load average
-about 15; the first three rows ran the first suite's domain tests, which T21 deleted):
+A change to `src/logic` runs the script for every module it touches and lists each survivor it leaves in
+its report, with the reason (usually an equivalent mutant, such as a changed error message that no caller
+reads). Measured on this Mac on 17 December 2026 (StrykerJS 9.6.1, command runner, no coverage analysis,
+concurrency 4, load average 7 to 10):
 
 | Module | Tests | Mutants | Score | Wall time |
 | --- | --- | --- | --- | --- |
-| `pending.ts` | the first suite's `pending-badges.test.ts` | 79 | 68.4% | 4.5 s |
-| `budgets.ts` | the first suite's `budget-spent` and `budget-progress` tests | 253 | 67.2% | 48 s |
-| `budgets.ts` | the whole first suite's domain tests | 253 | 73.1% (41 timeouts) | 8 min 19 s |
-| `statements.ts` | the new `statements.test.ts` (one guard) | 503 | 8.7% | 27 s |
+| `pending.ts` | `pending.test.ts` | 79 (62 detected) | 78.5% | 7 s |
 
 Stryker runs the whole command once per mutant, so a run against the whole suite costs about 10 times
 more than a run against the module's own files and causes timeouts. That is why the script runs each
-module against its mapped files only. The bar is set above the first suite's measured 67 to 73% so that the rewrite
-must improve on it. A domain writer runs the script for every module it covers and lists in its ticket
-Result each survivor it leaves, with the reason (usually an equivalent mutant, such as a changed error
-message that no caller reads). It is not a CI job because judging an equivalent mutant needs a person.
-The 8.7% row shows that the script reports a module with almost no tests.
+module against its mapped files only.
 
 ## CI
 
@@ -319,9 +338,7 @@ before its tests.
 
 Group sizes come from local timings (this Mac, 15 December 2026, production bundle): every file's plain
 tests on `desktop` and `mobile` with 4 workers (10 minutes), and its `@motion` tests on the two motion
-projects with 1 worker (11 minutes). "Test time" is a file's run times added up. The last green CI run on
-`ai/refactor` (49482123843, 12 minutes) was the check: its four `features-*` jobs took 311 to 472 s and
-`animations (features)` took 689 s, which is why the one animations group became three.
+projects with 1 worker (11 minutes). "Test time" is a file's run times added up.
 
 | Tier | Group | Files | Test time |
 | --- | --- | --- | --- |
@@ -334,19 +351,20 @@ projects with 1 worker (11 minutes). "Test time" is a file's run times added up.
 | animations | `workflows-and-editing` | workflows, record-editor, budgets, accounts | 222 s |
 | animations | `shell-dashboard-and-data` | shell, dashboard, data, charts, statements, statement-rules | 220 s |
 
-Two workers run a core group's tests in roughly 0.45 of that time (the old `features-lists` group: 496 s
-of local test time, about 220 s in CI), so each job should take about 5 minutes with its setup.
+Two workers run a core group's tests in roughly 0.45 of that time, so each job should take about 5
+minutes with its setup. `workflows-and-previews` also installs WebKit, because one test launches it.
 
 Rebalance when a group's job runs clearly longer than the others: the per-file run times are in each job's
 log, and a local run with `--reporter=json` gives them too.
 
 ## What to run
 
-Writers change no app code in Phase 2, so build the app once and test against the production bundle:
+Build the app once and test against the production bundle, as CI does. The plain run uses 6 workers on the
+user's Mac (8 cores); a `@motion` run always uses 1:
 
 ```sh
 bun run build                                                        # once, and again after any app change
-PLAYWRIGHT_SERVER=production bun run test:e2e -- tests/features/<file> --project=desktop --project=mobile
+PLAYWRIGHT_SERVER=production bun run test:e2e -- tests/features/<file> --project=desktop --project=mobile --workers=6
 PLAYWRIGHT_SERVER=production PLAYWRIGHT_ANIMATIONS=1 bun run test:e2e -- tests/features/<file> --workers=1
 ```
 

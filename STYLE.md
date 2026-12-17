@@ -1,6 +1,6 @@
 # Style Guide
 
-Code style only. Project commands, setup, verification, domain notes, and agent conduct live in AGENTS.md; commit, branch, and pull request rules live in COMMIT.md.
+Code style, and the table at the end that names what enforces each rule. Project commands, setup, verification, domain notes, and agent conduct live in AGENTS.md; commit, branch, and pull request rules live in COMMIT.md.
 
 <!-- setup-conventions:generated-start -->
 
@@ -98,3 +98,48 @@ Project-specific code style rules preserved from the previous guide.
 - Framer `layout` on anything holding text whose size can change is `layout="position"`, so a resize never scale-squashes its contents.
 - Changing numbers use `tabular-nums`; use `tracking-tight` only at `text-lg` and larger, and write 11px micro text as `text-[0.6875rem]`.
 - Positive money uses the `creative` token. Icons over user-chosen colours choose a contrasting foreground.
+
+## Rule → enforcer
+
+What fails when a rule is broken. *review* means nothing mechanical checks it, so a reviewer must. CI runs `bun lint:check`, `bun types:check`, `bun run types:e2e` and `bun run check:tests` in its `checks` job, `bun test` in `domain`, and the browser groups in `core` and `animations`. Equivalence, mutation and prove-red run on the Mac, not in CI. Add a row when you add a rule or an enforcer.
+
+| Rule | Enforcer | Fails when |
+| --- | --- | --- |
+| Tabs, double quotes, no semicolons, 100 columns, trailing commas, sorted imports | Biome formatter and `organizeImports` (`bun lint:check`) | the file differs from `bun lint` output |
+| `const`, no `var`, no `arguments`, awaited promises, no empty blocks | Biome rules in `biome.json` (`useConst`, `noVar`, `noArguments`, `noFloatingPromises`, …) | a rule set to `error` fires |
+| No unused imports or variables, no `!` assertions | Biome `warn` rules | warning only: `bun lint:check` still passes |
+| `src/components/ui/**` and `tests/tools/lint-fixtures` are not linted | `files.includes` in `biome.json` | never: nothing flags a style slip there |
+| Types describe the data; no `as unknown as` in UI | `bun types:check`, `bun run types:e2e` | `tsc` reports an error (the cast itself: *review*) |
+| UI reads data through `src/logic/*`; only `app/providers.tsx` imports `@/data/*` outside `src/logic` | *review* (holds today: one importer) | nothing |
+| Pages take no props; filters and pagination live in URL search params | *review* | nothing |
+| Interactive routes are `"use client"`; privacy and terms stay server components | *review* | nothing |
+| No loading copy, skeleton or empty state while a live query is `undefined` (D-010) | browser test, `tests/features/shell.e2e.ts` | a route paints placeholder copy while the database opens |
+| A list's parse, Clear and count derive from its `FilterSpec` | `tests/logic/filter-params.test.ts` against `filter-params.base.json` | an answer differs from the recording |
+| Dexie change: bump the version, add an `upgrade` block, never edit an old block | `tests/logic/migrations.test.ts` opens each older version's database (an edited old block: *review*) | an upgrade loses or breaks rows |
+| Validation errors are `ValidationError` from `Validator`, Laravel-shaped | *review* | nothing |
+| Route strings come from `src/routes.ts` | *review* | nothing |
+| `src/lib/city-list.ts` is regenerated, never edited | its `Do not edit` header, *review* | nothing |
+| `import type`, `React.X` types, `isOpen`/`setIsOpen`, kebab-case filenames, declaration order | *review* | nothing |
+| Logic functions read validate, persist, return; form dialogs use `useApiFormErrors` | *review* | nothing |
+| Clear filters is a quiet ghost button (D-005) | `lint/D-005.grit` | `variant="destructive"`, or Clear without `variant="ghost"`, in `src/components/table/filter-bar.tsx` |
+| No `SidebarRail` (D-013) | `lint/D-013.grit` | it is imported or rendered in `app/` or `src/` |
+| Records are incomplete, never pending (D-025) | `lint/D-025.grit` | UI text says "pending Record" |
+| Card descriptions are one short line, with no totals or instructions (D-039) | `lint/D-039.grit`; line length and other totals/instructions: *review* | a `CardDescription` holds digits or click, tap, select, hover or hold |
+| One wrapper per field, no negative margins (D-061) | `lint/D-061.grit`; wrapper structure: *review* | a negative margin in `src/components/form` or `dialogs` |
+| No em dash in UI copy (D-100) | `lint/D-100.grit` | U+2014 in a UI string |
+| Search placeholders read `Search <things>...` (D-101) | `lint/D-101.grit` | a `placeholder` starting with "Search" does not end with `...` |
+| Sentence case, British spelling, count-aware nouns, "unsaved" only for unpersisted edits | *review* | nothing |
+| Motion: timed UI animations at most 300ms, chart data intros 450ms, `ease-out`, reduced motion, `layout="position"`, `tabular-nums`, the `creative` token | *review*, plus the `@motion` tests of each decision | the decision's guard test fails |
+| Every modal has a `@motion` test (`expectModalMotion`) | `check:tests` `modals` | a `Dialog`, `Sheet` or `AlertDialog` component has none |
+| Every test- or lint-enforced product decision has its guard (`docs/decisions.md`) | `check:tests` `guards`, also `bun run guards` | a guard is missing, doubled, skipped, wrongly placed, or a lint decision has no wired plugin |
+| Test titles read `<subject>: <behaviour>`, with only a trailing `(D-NNN)` | `check:tests` `titles` | a title breaks the shape |
+| Tests find elements by role, label and text | `check:tests` `selectors` | a test id, class, `data-*`, DOM shape or non-ARIA selector appears in a test or helper |
+| A test that samples frames carries `@motion` | `check:tests` `motion` | it lacks the tag, or a hook samples |
+| Domain tests import only the stable logic list | `check:tests` `imports` | an import is dynamic, unresolved or off the list |
+| Every browser file is in one core CI group, and one animations group if it has `@motion` tests | `check:tests` `groups` | a file is in none or two, or a group filter matches nothing |
+| Sabotage patches are named, apply cleanly and leave `tests/` alone | `check:tests` `proofs` | a patch is misnamed, stale or changes a test |
+| Each guard was proven red once | `bun run prove-red` (run by hand), *review* | a guard that cannot fail is not caught |
+| `src/logic` mutation score of at least 75% | `bun run mutation` (run by hand, not in CI) | the script exits 1 |
+| A refactor changes no screen | `bun run equivalence` (run by hand, not in CI) | a difference no `--allow` entry explains |
+| The test tools do what they claim | `bun test tests/tools` (in CI's `domain` job) | a planted spoof stops failing |
+| Commit, branch and PR rules (`COMMIT.md`); a failing test is fixed in the code, not the test | *review* | nothing |
