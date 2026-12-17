@@ -94,7 +94,8 @@ test("date-only clock: keeps Date semantics and native animation and timer clock
 		for (const frame of frames) {
 			expect(frame.timeline).not.toBeNull()
 			expect(Math.abs(frame.time - Number(frame.timeline))).toBeLessThan(1)
-			expect(frame.now).toBeGreaterThanOrEqual(frame.time)
+			// Chromium coarsens both clocks, so now can read up to ~0.1ms under the frame time.
+			expect(frame.now).toBeGreaterThan(frame.time - 1)
 		}
 		expect(frames.at(-1)?.time).toBeGreaterThan(frames[0]?.time ?? Infinity)
 
