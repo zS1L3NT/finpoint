@@ -366,6 +366,11 @@ minutes with its setup. `workflows-and-previews` also installs WebKit, because o
 Rebalance when a group's job runs clearly longer than the others: the per-file run times are in each job's
 log, and a local run with `--reporter=json` gives them too.
 
+A failure that only CI shows is reproduced on Linux in Docker, with the official
+`mcr.microsoft.com/playwright:v<version>-noble` image matching the installed `@playwright/test`. Use a
+throwaway worktree, so the host's `node_modules` stays out of the container, and install Bun with
+`npm i -g bun` (the image has no `unzip`).
+
 ## What to run
 
 Build the app once and test against the production bundle, as CI does. The plain run uses 6 workers on the
