@@ -73,7 +73,9 @@ test("editors: a double submit creates one Pending Statement, Statement rule, Bu
 	)
 	await pending.getByLabel("Description", { exact: true }).fill("Double submit probe")
 	await pending.getByLabel("Amount", { exact: true }).fill("-1.23")
-	await doubleClick(pending.getByRole("button", { name: "Create statement", exact: true }))
+	await doubleClick(
+		pending.getByRole("button", { name: "Create Pending Statement", exact: true }),
+	)
 	await expect(pending).toHaveCount(0)
 	await expect.poll(() => count(page, "statements", "description", "Double submit probe")).toBe(1)
 
@@ -89,7 +91,7 @@ test("editors: a double submit creates one Pending Statement, Statement rule, Bu
 	const budget = await openFrom(page, "/budgets", "New Budget", "Create Budget")
 	await budget.getByLabel("Name", { exact: true }).fill("Double submit budget")
 	await chooseRange(page, budget)
-	await doubleClick(budget.getByRole("button", { name: "Create budget", exact: true }))
+	await doubleClick(budget.getByRole("button", { name: "Create Budget", exact: true }))
 	await expect(budget).toHaveCount(0)
 	await expect.poll(() => count(page, "budgets", "name", "Double submit budget")).toBe(1)
 
@@ -110,7 +112,7 @@ test("editors: a submit while the dialog is closing creates nothing more", async
 	const budget = await openFrom(page, "/budgets", "New Budget", "Create Budget")
 	await budget.getByLabel("Name", { exact: true }).fill("Closing submit budget")
 	await chooseRange(page, budget)
-	await clickWhileClosing(budget.getByRole("button", { name: "Create budget", exact: true }))
+	await clickWhileClosing(budget.getByRole("button", { name: "Create Budget", exact: true }))
 	await expect(budget).toHaveCount(0)
 
 	const record = await openRecordCreator(page)
@@ -141,7 +143,7 @@ test("Pending Statement creator: reopening it while its save is still held canno
 		await dialog.getByLabel("Description", { exact: true }).fill("Reopen probe")
 		await dialog.getByLabel("Amount", { exact: true }).fill("-1.23")
 	}
-	const create = dialog.getByRole("button", { name: "Create statement", exact: true })
+	const create = dialog.getByRole("button", { name: "Create Pending Statement", exact: true })
 	await fill()
 	await holdWrites(page, ["statements"])
 	await create.click()
@@ -209,7 +211,7 @@ test("editors: a write from another tab does not reset what is typed in an open 
 		const dialog = other.getByRole("dialog", { name: "Create Pending Statement" })
 		await dialog.getByLabel("Description", { exact: true }).fill(description)
 		await dialog.getByLabel("Amount", { exact: true }).fill("-2")
-		await dialog.getByRole("button", { name: "Create statement", exact: true }).click()
+		await dialog.getByRole("button", { name: "Create Pending Statement", exact: true }).click()
 		await expect(dialog).toHaveCount(0)
 		await other.close()
 		await expect.poll(() => count(page, "statements", "description", description)).toBe(1)
@@ -254,7 +256,7 @@ test("Budget detail: a repeated Detach click detaches once, keeps the Record and
 }) => {
 	await page.goto(`/budgets/${IDS.budgets.manual}`)
 	await page.getByRole("checkbox", { name: "Select FairPrice Run", exact: true }).click()
-	const detach = page.getByRole("button", { name: "Detach from budget", exact: true })
+	const detach = page.getByRole("button", { name: "Detach from Budget", exact: true })
 	await detach.evaluate(element => {
 		for (let i = 0; i < 3; i++)
 			element.dispatchEvent(new MouseEvent("click", { bubbles: true }))
@@ -267,7 +269,7 @@ test("Budget detail: a repeated Detach click detaches once, keeps the Record and
 	expect(await count(page, "records", "id", IDS.records.groceries)).toBe(1)
 })
 
-test("Statement rules page: a double click on Pause pauses the rule and leaves it paused", async ({
+test("Statement Rules page: a double click on Pause pauses the rule and leaves it paused", async ({
 	page,
 }) => {
 	await seed(
@@ -321,10 +323,10 @@ test("editor popups: each shows its backdrop and values, has pointer buttons, fi
 		["/budgets", "New Budget", "Create Budget", "Name", ""],
 		["/categories", "Create Category", "Create Category", "Name", ""],
 		["/categories", "Edit Groceries", "Edit Category", "Name", "Groceries"],
-		["/?month=October&year=2026", "New", "Create monthly budget", "Name", ""],
+		["/?month=October&year=2026", "New", "Create Monthly Budget", "Name", ""],
 		["/?month=October&year=2026", "Edit Daily", "Edit Daily", "Name", "Daily"],
 		["/statements", "Create Pending Statement", "Create Pending Statement", "Description", ""],
-		["/records", "Create Record", "Create New Record", "Title", ""],
+		["/records", "Create Record", "Create Record", "Title", ""],
 	] as const
 	for (const [route, trigger, title, field, value] of editors) {
 		await page.goto(route)
@@ -369,7 +371,7 @@ test("long editor content: Unicode text keeps creators readable, with Cancel and
 	const creators = [
 		["/budgets", "New Budget", "Create Budget", "Name"],
 		["/categories", "Create Category", "Create Category", "Name"],
-		["/?month=October&year=2026", "New", "Create monthly budget", "Name"],
+		["/?month=October&year=2026", "New", "Create Monthly Budget", "Name"],
 		["/statements", "Create Pending Statement", "Create Pending Statement", "Description"],
 		["/statement-rules", "New rule", "New rule", "Name"],
 	] as const
@@ -396,7 +398,7 @@ test("empty workspace: Category creation stays available and the Record Category
 	await seed(page, fixture("empty"))
 	const dialog = await openRecordCreator(page)
 	await dialog.getByLabel("Category", { exact: true }).click()
-	await expect(page.getByText("No categories found.", { exact: true })).toBeVisible()
+	await expect(page.getByText("No Categories found.", { exact: true })).toBeVisible()
 	await expect(page.getByRole("option")).toHaveCount(0)
 	await page.keyboard.press("Escape")
 	await dialog.getByRole("button", { name: "Cancel", exact: true }).click()
@@ -595,16 +597,16 @@ test("Location fields: a labelled two-option toggle splits the Location into Fro
 	await expect(format.getByRole("radio")).toHaveCount(2)
 	await expect(format.getByRole("radio", { name: "One place" })).toBeChecked()
 	await format.getByRole("radio", { name: "From and to" }).click()
-	await expect(record.getByLabel("From location", { exact: true })).toBeVisible()
-	await expect(record.getByLabel("To location", { exact: true })).toBeVisible()
+	await expect(record.getByLabel("From Location", { exact: true })).toBeVisible()
+	await expect(record.getByLabel("To Location", { exact: true })).toBeVisible()
 
 	const rule = await openFrom(page, "/statement-rules", "New rule", "New rule")
 	const ruleFormat = rule.getByRole("group", { name: "Location format" })
 	await expect(ruleFormat.getByRole("radio")).toHaveCount(2)
 	await expect(ruleFormat.getByRole("radio", { name: "One place" })).toBeChecked()
 	await ruleFormat.getByRole("radio", { name: "From and to" }).click()
-	await expect(rule.getByLabel("From location", { exact: true })).toBeVisible()
-	await expect(rule.getByLabel("To location", { exact: true })).toBeVisible()
+	await expect(rule.getByLabel("From Location", { exact: true })).toBeVisible()
+	await expect(rule.getByLabel("To Location", { exact: true })).toBeVisible()
 })
 
 /** Whether two boxes share a centre line. */
@@ -696,7 +698,7 @@ test("Monthly Budget editor: choosing Override one month reveals the Monthly amo
 	const amount = dialog.getByLabel("Monthly amount", { exact: true })
 	await expect(amount).toHaveCount(0)
 	// The Archive checkbox sits below the amount, so the reveal pushes it down.
-	const archive = dialog.getByRole("checkbox", { name: "Archive monthly budget", exact: true })
+	const archive = dialog.getByRole("checkbox", { name: "Archive Monthly Budget", exact: true })
 	const { targets } = await record(page, [amount, archive], () =>
 		rule.getByRole("radio", { name: "Override one month", exact: true }).check(),
 	)

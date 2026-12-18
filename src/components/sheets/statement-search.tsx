@@ -57,21 +57,19 @@ export default function StatementSearchSheet({
 			description={matches =>
 				target !== undefined && target !== 0 ? (
 					<>
-						This Record still needs{" "}
+						Needs{" "}
 						<span className="font-medium text-foreground tabular-nums">
 							{formatCurrency(target)}
 						</span>
 						{matches
-							? ` · ${pluralize(matches, "Statement")} with exactly this amount remaining`
-							: ". Select the statements to allocate to this record."}
+							? ` · ${matches} exact ${matches === 1 ? "match" : "matches"}`
+							: null}
 					</>
-				) : (
-					"Select the statements to allocate to this record."
-				)
+				) : null
 			}
-			searchLabel="Search statements"
+			searchLabel="Search Statements"
 			placeholder={placeholder ?? "Search descriptions..."}
-			empty="No allocable Statements."
+			empty="No Statements available to allocate."
 			isOpen={isOpen}
 			setIsOpen={setIsOpen}
 			read={query =>
@@ -116,7 +114,7 @@ export default function StatementSearchSheet({
 				attachedIds.length ? (
 					<div className="flex items-center justify-between gap-3 border-t px-4 py-3 text-sm md:px-6">
 						<span className="text-muted-foreground">
-							{pluralize(attachedIds.length, "Statement")} selected for allocation
+							{pluralize(attachedIds.length, "Statement")} selected for Allocation
 						</span>
 						<Button onClick={() => setIsOpen(false)}>Done</Button>
 					</div>

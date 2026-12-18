@@ -234,7 +234,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 			checked={allState}
 			disabled={!allIds.length}
 			onCheckedChange={() => setIds(allIds, allState !== true)}
-			aria-label="Select all attached records"
+			aria-label="Select all attached Records"
 			className="after:-inset-3.5"
 		/>
 	)
@@ -267,7 +267,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 				<Checkbox
 					checked={state}
 					onCheckedChange={() => setIds(ids, state !== true)}
-					aria-label={`Select all records on ${dayLabel(key)}`}
+					aria-label={`Select all Records on ${dayLabel(key)}`}
 				/>
 			</span>
 		)
@@ -298,7 +298,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 								className="size-4"
 							/>
 							<span>
-								{budget.automatic ? "Automatic" : "Manual"} record attachment
+								{budget.automatic ? "Automatic" : "Manual"} Record attachment
 							</span>
 						</div>
 					}
@@ -373,8 +373,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 						<CardHeader>
 							<CardTitle>Spending over time</CardTitle>
 							<CardDescription>
-								Cumulative usage against the budget limit. The projection extends
-								the current pace and steps up on days with scheduled Records.
+								Projection extends current pace and includes scheduled Records.
 							</CardDescription>
 						</CardHeader>
 						<CardContent>
@@ -400,10 +399,8 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 
 					<Card>
 						<CardHeader>
-							<CardTitle>Spending by category</CardTitle>
-							<CardDescription>
-								Where this Budget’s outgoing spending went.
-							</CardDescription>
+							<CardTitle>Spending by Category</CardTitle>
+							<CardDescription>Outgoing spending; refunds excluded.</CardDescription>
 						</CardHeader>
 						<CardContent>
 							{categoryData.length ? (
@@ -417,7 +414,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 								/>
 							) : (
 								<p className="py-10 text-center text-xs text-muted-foreground">
-									No outgoing Records in this budget.
+									No outgoing Records in this Budget.
 								</p>
 							)}
 						</CardContent>
@@ -432,14 +429,10 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 								{records.length}
 							</span>
 						</CardTitle>
-						<CardDescription>
-							Records that currently contribute to this budget.
-						</CardDescription>
 						<CardAction>
 							<RecordSearchSheet
 								title="Attach Records to Budget"
-								description="Select one or more Records to attach to this Budget."
-								placeholder="Search unattached records..."
+								placeholder="Search unattached Records..."
 								filters={{
 									exclude_budget_id: budget.id,
 									start_date: budget.start_date,
@@ -473,7 +466,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 							}
 							groupBy={dayGroups}
 							onRowClick={handleEdit}
-							emptyMessage="No records found."
+							emptyMessage="No Records attached."
 						/>
 					</CardContent>
 				</Card>
@@ -492,7 +485,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 					onClick={() => void detachIds(selectedIds)}
 				>
 					<IconifyIcon icon="lucide:link-2-off" />
-					Detach from budget
+					Detach from Budget
 				</Button>
 			</SelectionBar>
 
@@ -528,7 +521,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 							}
 						>
 							<IconifyIcon icon="lucide:link-2-off" data-icon="inline-start" />
-							Detach from budget
+							Detach from Budget
 						</Button>
 					}
 				/>

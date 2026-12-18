@@ -26,7 +26,7 @@ import Icon, { UiIcon as IconifyIcon } from "@/components/icon"
 import MonthlyBudgetBadge from "@/components/monthly-budget-badge"
 import RecordAmount from "@/components/record-amount"
 import StatementSearchSheet from "@/components/sheets/statement-search"
-import { formatRowTime, PendingBadge } from "@/components/table/record-columns"
+import { formatRowTime, IncompleteBadge } from "@/components/table/record-columns"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -36,14 +36,7 @@ import {
 	DialogFooter,
 	DialogTrigger,
 } from "@/components/ui/dialog"
-import {
-	Empty,
-	EmptyContent,
-	EmptyDescription,
-	EmptyHeader,
-	EmptyMedia,
-	EmptyTitle,
-} from "@/components/ui/empty"
+import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useDefaultFilterEndDateToday, useDefaultFilterStartDate } from "@/hooks/use-settings"
@@ -376,7 +369,7 @@ function RecordEditForm({
 			trigger={
 				<Button variant="outline" className="w-fit">
 					<IconifyIcon icon="lucide:link-2" data-icon="inline-start" />
-					Allocate statement
+					Allocate Statement
 				</Button>
 			}
 		/>
@@ -442,7 +435,7 @@ function RecordEditForm({
 
 					<div ref={allocationsSection} className="min-w-0">
 						<PreviewSection
-							title="Statement allocations"
+							title="Statement Allocations"
 							action={!!formStatements.length && attachStatementsSheet}
 						>
 							<div className="flex flex-col gap-2">
@@ -475,9 +468,6 @@ function RecordEditForm({
 														<IconifyIcon icon="lucide:credit-card" />
 													</EmptyMedia>
 													<EmptyTitle>No Statements</EmptyTitle>
-													<EmptyDescription>
-														No Statements selected for allocation.
-													</EmptyDescription>
 												</EmptyHeader>
 												<EmptyContent>{attachStatementsSheet}</EmptyContent>
 											</Empty>
@@ -539,7 +529,7 @@ function RecordDialogHeader({
 			media={<Icon {...record.category} size={22} className="rounded-md" />}
 			label={label}
 			title={record.title}
-			badge={<PendingBadge record={record} />}
+			badge={<IncompleteBadge record={record} />}
 			amount={
 				<RecordAmount record={record} showAccumulated={false} className="normal-nums" />
 			}
@@ -670,7 +660,7 @@ function RecordPreview({
 									</span>
 								</span>
 							</PreviewItem>
-							<PreviewItem icon="lucide:wallet" label="Monthly budget">
+							<PreviewItem icon="lucide:wallet" label="Monthly Budget">
 								{usesMonthlyBudget ? (
 									<span className="grid justify-items-start gap-0.5">
 										<MonthlyBudgetBadge
@@ -695,7 +685,7 @@ function RecordPreview({
 					</PreviewSection>
 
 					<PreviewSection
-						title="Statement allocations"
+						title="Statement Allocations"
 						description={allocatedOf(
 							record.allocated_amount,
 							record.amount,
@@ -705,8 +695,8 @@ function RecordPreview({
 					>
 						<AllocationList
 							items={record.statements}
-							noun="statement"
-							empty="No Statements allocated. Edit the Record to allocate a Statement."
+							noun="Statement"
+							empty="No Statements allocated."
 							render={statement => ({
 								title: statement.description || "No description",
 								// Only Pending: the Statements list's Duplicate? badge is a link, and the row is a button.

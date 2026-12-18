@@ -100,11 +100,6 @@ export default function CategoryHistoryChart({
 							: `Categories in ${shown?.month ?? "this month"}`}
 						{badge}
 					</CardTitle>
-					<CardDescription>
-						{shown?.current
-							? "Where this month’s spending went."
-							: `Where ${shown?.month ?? "the month"}’s spending went.`}
-					</CardDescription>
 				</CardHeader>
 				<CardContent className="min-h-0 overflow-y-auto">
 					{shown?.current ? (
@@ -151,8 +146,8 @@ export default function CategoryHistoryChart({
 							className="mt-2 px-2 text-xs text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 						>
 							{limit === undefined
-								? "Show fewer categories"
-								: `… ${categoryCount - visibleCategoryLimit} more categories`}
+								? "Show fewer Categories"
+								: `Show ${categoryCount - visibleCategoryLimit} more ${categoryCount - visibleCategoryLimit === 1 ? "Category" : "Categories"}`}
 						</button>
 					)}
 				</CardContent>

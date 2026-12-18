@@ -48,7 +48,7 @@ const recordPreview = (page: Page) => page.getByRole("dialog", { name: "Record",
 /** The Record's own Amount, not an Allocation's (which is also named Amount). */
 const recordAmount = (dialog: Locator) => dialog.getByLabel("Amount", { exact: true }).first()
 
-/** A rule a Statement description matches, as the Statement rules page stores it. */
+/** A rule a Statement description matches, as the Statement Rules page stores it. */
 function rule(
 	id: string,
 	name: string,
@@ -122,7 +122,7 @@ test("Record editor: a Mismatch gives Amount an amber border and one quiet line,
 	page,
 }) => {
 	// Hawker Dinner is -$60.00 with -$25.00 allocated.
-	const dialog = await openRecordEditor(page, IDS.records.partialPending)
+	const dialog = await openRecordEditor(page, IDS.records.partiallyAllocated)
 	const amount = recordAmount(dialog)
 	expect(amber(await colour(amount, "border-top-color")), "amber border").toBe(true)
 	const line = dialog.getByRole("status").filter({ hasText: "Mismatch" })
@@ -141,7 +141,7 @@ test("Record editor: a Mismatch gives Amount an amber border and one quiet line,
 	expect(amber(await colour(amount, "border-top-color"))).toBe(false)
 })
 
-test("Record creator: an Allocation short of the amount warns that the Record stays Pending, and Use total takes the Allocations' total", async ({
+test("Record creator: an Allocation short of the amount warns that the Record stays Incomplete, and Use total takes the Allocations' total", async ({
 	page,
 }) => {
 	const dialog = await createRecordFor(page, ["t1-s-free-1"])
@@ -219,7 +219,7 @@ test("Record editor: removing an Allocation keeps the other card and its amount,
 test("Record editor: no Analytics button, no partial-allocation bar and no Allocated or fully allocated line (D-063)", async ({
 	page,
 }) => {
-	for (const id of [IDS.records.split, IDS.records.partialPending]) {
+	for (const id of [IDS.records.split, IDS.records.partiallyAllocated]) {
 		const dialog = await openRecordEditor(page, id)
 		await expect(dialog.getByLabel("Title", { exact: true })).not.toHaveValue("")
 		await expect(dialog.getByRole("button", { name: /Analytics/ })).toHaveCount(0)
@@ -324,7 +324,7 @@ test("Record creator: date and time are separate fields, and a date-only Stateme
 	const dateOnly = await createRecordFor(page, ["t1-s-free-1"])
 	const date = dateOnly.getByLabel("Date", { exact: true })
 	const time = dateOnly.getByLabel("Time", { exact: true })
-	await expect(date).toHaveAccessibleDescription("Copied from the statement date.")
+	await expect(date).toHaveAccessibleDescription("Copied from the Statement date.")
 	expect(await paintsGreen(page, date), "date marked").toBe(true)
 	await expect(time).toHaveAccessibleDescription("")
 	expect(await paintsGreen(page, time), "time unmarked").toBe(false)
@@ -333,7 +333,7 @@ test("Record creator: date and time are separate fields, and a date-only Stateme
 	const timed = await createRecordFor(page, ["s-timed"])
 	const timedTime = timed.getByLabel("Time", { exact: true })
 	await expect(timedTime).toHaveValue("09:45")
-	await expect(timedTime).toHaveAccessibleDescription("From the statement.")
+	await expect(timedTime).toHaveAccessibleDescription("From the Statement.")
 	expect(await paintsGreen(page, timedTime), "a real time is marked on its own field").toBe(true)
 })
 
@@ -354,7 +354,7 @@ test("Record creator: rule autofill of Treatment and Monthly Budget follows the 
 
 	await test.step("an autofilled Category brings its default Monthly Budget, with no budget note", async () => {
 		const dialog = await open({ category_id: { value: IDS.categories.dining } })
-		const budget = dialog.getByLabel("Monthly budget", { exact: true })
+		const budget = dialog.getByLabel("Monthly Budget", { exact: true })
 		await expect(budget).toHaveText("Daily")
 		await expect(dialog).toContainText("Set by Dining Out")
 		await expect(budget).toHaveAccessibleDescription(/^(?!Autofilled)/)
@@ -367,11 +367,11 @@ test("Record creator: rule autofill of Treatment and Monthly Budget follows the 
 		const treatment = dialog.getByLabel("Treatment", { exact: true })
 		await expect(treatment).toContainText("Income")
 		await expect(treatment).toHaveAccessibleDescription(note)
-		await expect(dialog.getByLabel("Monthly budget", { exact: true })).toHaveCount(0)
+		await expect(dialog.getByLabel("Monthly Budget", { exact: true })).toHaveCount(0)
 	})
 	await test.step("an autofilled Monthly Budget stays when the Category changes", async () => {
 		const dialog = await open({ monthly_budget_id: { value: IDS.monthlyBudgets.recurring } })
-		const budget = dialog.getByLabel("Monthly budget", { exact: true })
+		const budget = dialog.getByLabel("Monthly Budget", { exact: true })
 		await expect(budget).toContainText("Recurring")
 		await expect(budget).toHaveAccessibleDescription(note)
 		await chooseCategory(page, dialog, "Groceries")
@@ -422,7 +422,7 @@ test("Record creator: learned suggestions apply on click, and paused rules and a
 	// SHENG SIONG matches both rules; the archived Travel budget never shows.
 	const sheng = await createRecordFor(page, ["t1-s-free-2"])
 	await expect(sheng.getByLabel("Title", { exact: true })).toHaveValue("Groceries")
-	const budget = sheng.getByLabel("Monthly budget", { exact: true })
+	const budget = sheng.getByLabel("Monthly Budget", { exact: true })
 	await expect(budget).toContainText("Recurring")
 	await expect(budget).not.toContainText("Travel")
 })
@@ -480,7 +480,7 @@ test("Record creator: validates required fields, applies Category defaults, and 
 			await chooseCategory(page, dialog)
 			// Groceries spends from Daily; the fields say where that came from.
 			await expect(dialog.getByLabel("Treatment", { exact: true })).toHaveText("Spending")
-			await expect(dialog.getByLabel("Monthly budget", { exact: true })).toHaveText("Daily")
+			await expect(dialog.getByLabel("Monthly Budget", { exact: true })).toHaveText("Daily")
 			await expect(dialog.getByText("Set by Groceries").first()).toBeVisible()
 			await dialog.getByRole("button", { name: "Create Record", exact: true }).click()
 			await expect(dialog).toHaveCount(0)
@@ -506,7 +506,7 @@ test("Record creator: clearing the date shows date validation, and archived Mont
 	await dialog.getByLabel("Title", { exact: true }).fill("Date validation")
 	await dialog.getByLabel("Title", { exact: true }).press("Escape")
 	await chooseCategory(page, dialog)
-	await dialog.getByLabel("Monthly budget", { exact: true }).click()
+	await dialog.getByLabel("Monthly Budget", { exact: true }).click()
 	await expect(page.getByRole("option", { name: "Daily", exact: true })).toBeVisible()
 	await expect(page.getByRole("option", { name: "Travel", exact: true })).toHaveCount(0)
 	await pickOption(page.getByRole("option", { name: "Daily", exact: true }))
@@ -533,10 +533,10 @@ test("Record creator: a failed save shows the correction line in the footer", as
 /** The text fields of a Record form and the placeholder each shows when empty. */
 const PLACEHOLDERS = {
 	Title: "What was this for?",
-	People: "Add people",
+	People: "Add People",
 	Location: "e.g. Shop, Area, City",
 	Amount: "0.00",
-	Category: "Select category",
+	Category: "Select Category",
 	Description: "Optional notes",
 } as const
 
@@ -556,8 +556,8 @@ async function placeholderColours(dialog: Locator, empty: boolean) {
 	for (const [label, text] of Object.entries(PLACEHOLDERS)) await check(label, text)
 	const format = dialog.getByRole("group", { name: "Location format" })
 	await format.getByRole("radio", { name: "From and to" }).click()
-	await check("From location", "From")
-	await check("To location", "To")
+	await check("From Location", "From")
+	await check("To Location", "To")
 	await format.getByRole("radio", { name: "One place" }).click()
 	if (empty) {
 		const date = dialog.getByLabel("Date", { exact: true })
@@ -696,15 +696,15 @@ test("Record editor: people are added as chips, and a Location splits into From 
 	await location.fill("Home")
 	await location.press("Escape")
 	await dialog.getByRole("radio", { name: "From and to" }).click()
-	await expect(dialog.getByLabel("From location", { exact: true })).toHaveValue("Home")
+	await expect(dialog.getByLabel("From Location", { exact: true })).toHaveValue("Home")
 	await dialog.getByRole("button", { name: "Save changes", exact: true }).click()
 	// Both ends are needed once it goes from one place to another.
-	await expect(dialog.getByLabel("To location", { exact: true })).toHaveAttribute(
+	await expect(dialog.getByLabel("To Location", { exact: true })).toHaveAttribute(
 		"aria-invalid",
 		"true",
 	)
-	await dialog.getByLabel("To location", { exact: true }).fill("Changi")
-	await dialog.getByLabel("To location", { exact: true }).press("Escape")
+	await dialog.getByLabel("To Location", { exact: true }).fill("Changi")
+	await dialog.getByLabel("To Location", { exact: true }).press("Escape")
 	await dialog.getByRole("button", { name: "Save changes", exact: true }).click()
 
 	const preview = recordPreview(page)
@@ -716,10 +716,10 @@ test("Record editor: people are added as chips, and a Location splits into From 
 	await preview.getByRole("button", { name: "Edit", exact: true }).click()
 	const reopened = page.getByRole("dialog", { name: "Edit Record", exact: true })
 	await expect(reopened.getByRole("radio", { name: "From and to" })).toBeChecked()
-	await expect(reopened.getByLabel("To location", { exact: true })).toHaveValue("Changi")
+	await expect(reopened.getByLabel("To Location", { exact: true })).toHaveValue("Changi")
 	// Back to one place keeps only the first.
 	await reopened.getByRole("radio", { name: "One place" }).click()
-	await expect(reopened.getByLabel("To location", { exact: true })).toHaveCount(0)
+	await expect(reopened.getByLabel("To Location", { exact: true })).toHaveCount(0)
 	await reopened.getByRole("button", { name: "Save changes", exact: true }).click()
 	await expect(preview).not.toContainText("Changi")
 	await expect(preview).toContainText("Home")
@@ -729,7 +729,7 @@ test("Record editor: a non-spending Treatment hides the Monthly Budget, and the 
 	page,
 }) => {
 	const dialog = await openRecordEditor(page, IDS.records.groceries)
-	const budget = dialog.getByLabel("Monthly budget", { exact: true })
+	const budget = dialog.getByLabel("Monthly Budget", { exact: true })
 	await expect(budget).toHaveText("Daily")
 	await expect(dialog.getByText("Set by Groceries").first()).toBeVisible()
 	await select(page, dialog, "Treatment", "Transfer / excluded")
@@ -833,10 +833,10 @@ test("Record editor: saving over a change made in another tab is refused and kee
 test("Record editor: a Statement attached but not saved survives a write from another tab", async ({
 	page,
 }) => {
-	const dialog = await openRecordEditor(page, IDS.records.partialPending)
-	await dialog.getByRole("button", { name: "Allocate statement", exact: true }).click()
+	const dialog = await openRecordEditor(page, IDS.records.partiallyAllocated)
+	await dialog.getByRole("button", { name: "Allocate Statement", exact: true }).click()
 	const sheet = page.getByRole("dialog", { name: "Allocate Statements to Record", exact: true })
-	await sheet.getByLabel("Search statements").fill("STARBUCKS")
+	await sheet.getByLabel("Search Statements").fill("STARBUCKS")
 	await sheet.getByRole("button", { name: /STARBUCKS 4455/ }).click()
 	await sheet.getByRole("button", { name: "Done", exact: true }).click()
 	const removes = dialog.getByRole("button", { name: /^Remove / })
@@ -848,7 +848,7 @@ test("Record editor: a Statement attached but not saved survives a write from an
 	const otherDialog = other.getByRole("dialog", { name: "Create Pending Statement" })
 	await otherDialog.getByLabel("Description", { exact: true }).fill("From another tab")
 	await otherDialog.getByLabel("Amount", { exact: true }).fill("-2")
-	await otherDialog.getByRole("button", { name: "Create statement", exact: true }).click()
+	await otherDialog.getByRole("button", { name: "Create Pending Statement", exact: true }).click()
 	await expect(otherDialog).toHaveCount(0)
 	await other.close()
 
@@ -870,14 +870,14 @@ test("Record editor: a Statement attached but not saved survives a write from an
 test("Statement search sheet: filters, stages a Statement that Done returns to the editor, and the editor's Cancel discards it", async ({
 	page,
 }) => {
-	const dialog = await openRecordEditor(page, IDS.records.partialPending)
+	const dialog = await openRecordEditor(page, IDS.records.partiallyAllocated)
 	const sheet = page.getByRole("dialog", { name: "Allocate Statements to Record", exact: true })
-	await dialog.getByRole("button", { name: "Allocate statement", exact: true }).click()
-	await sheet.getByLabel("Search statements").fill("SHENG")
+	await dialog.getByRole("button", { name: "Allocate Statement", exact: true }).click()
+	await sheet.getByLabel("Search Statements").fill("SHENG")
 	await expect(sheet.getByRole("button", { name: /SHENG SIONG 9902/ })).toBeVisible()
 	await expect(sheet.getByRole("button", { name: /STARBUCKS/ })).toHaveCount(0)
 	await sheet.getByRole("button", { name: /SHENG SIONG 9902/ }).click()
-	await expect(sheet.getByText("1 Statement selected for allocation")).toBeVisible()
+	await expect(sheet.getByText("1 Statement selected for Allocation")).toBeVisible()
 	// Closing the sheet stages it like Done; Cancel on the editor then discards it.
 	await page.keyboard.press("Escape")
 	await expect(sheet).toHaveCount(0)
@@ -889,8 +889,8 @@ test("Statement search sheet: filters, stages a Statement that Done returns to t
 	await preview.getByRole("button", { name: "Edit", exact: true }).click()
 	await expect(dialog).not.toContainText("SHENG SIONG 9902")
 
-	await dialog.getByRole("button", { name: "Allocate statement", exact: true }).click()
-	await sheet.getByLabel("Search statements").fill("STARBUCKS")
+	await dialog.getByRole("button", { name: "Allocate Statement", exact: true }).click()
+	await sheet.getByLabel("Search Statements").fill("STARBUCKS")
 	await sheet.getByRole("button", { name: /STARBUCKS 4455/ }).click()
 	await sheet.getByRole("button", { name: "Done", exact: true }).click()
 	await expect(sheet).toHaveCount(0)
@@ -902,12 +902,14 @@ test("Statement search sheet: filters, stages a Statement that Done returns to t
 	await expect(preview.getByText("STARBUCKS 4455", { exact: true })).toBeVisible()
 })
 
-test("Record search sheet: selected Statements allocate to a Pending Record", async ({ page }) => {
+test("Record search sheet: selected Statements allocate to an Incomplete Record", async ({
+	page,
+}) => {
 	await page.goto("/allocator?select=1")
-	await page.getByRole("checkbox", { name: "Select statement t1-s-free-2", exact: true }).click()
+	await page.getByRole("checkbox", { name: "Select Statement t1-s-free-2", exact: true }).click()
 	await page.getByRole("button", { name: "Allocate to Record", exact: true }).click()
-	const sheet = page.getByRole("dialog", { name: "Allocate to incomplete Record" })
-	await sheet.getByLabel("Search records").fill("StashAway")
+	const sheet = page.getByRole("dialog", { name: "Allocate to Incomplete Record" })
+	await sheet.getByLabel("Search Records").fill("StashAway")
 	await sheet.getByRole("button", { name: /StashAway Deposit/ }).click()
 	const editor = page.getByRole("dialog", { name: "Edit Record", exact: true })
 	await expect(editor.getByText("SHENG SIONG 9902")).toBeVisible()
@@ -933,7 +935,7 @@ async function expectBlankResults(page: Page, sheet: Locator) {
 	await expect(sheet.getByText(/statements?\b.*(found|match)|loading|please wait/i)).toHaveCount(
 		0,
 	)
-	const search = await sheet.getByLabel("Search statements").boundingBox()
+	const search = await sheet.getByLabel("Search Statements").boundingBox()
 	const frame = await sheet.boundingBox()
 	if (!search || !frame) throw new Error("The sheet and its search need boxes")
 	// Below the search bar and its bottom border.
@@ -952,9 +954,9 @@ async function expectBlankResults(page: Page, sheet: Locator) {
 test("Statement search sheet: shows nothing while its query is held, then its results", async ({
 	page,
 }) => {
-	const dialog = await openRecordEditor(page, IDS.records.partialPending)
+	const dialog = await openRecordEditor(page, IDS.records.partiallyAllocated)
 	await holdReads(page, "statements")
-	await dialog.getByRole("button", { name: "Allocate statement", exact: true }).click()
+	await dialog.getByRole("button", { name: "Allocate Statement", exact: true }).click()
 	const sheet = page.getByRole("dialog", { name: "Allocate Statements to Record", exact: true })
 	await expect(sheet).toBeVisible()
 	await expectHeldRead(page)
@@ -966,16 +968,16 @@ test("Statement search sheet: shows nothing while its query is held, then its re
 test("Statement search sheet: keeps the earlier rows while a changed search resolves", async ({
 	page,
 }) => {
-	const dialog = await openRecordEditor(page, IDS.records.partialPending)
-	await dialog.getByRole("button", { name: "Allocate statement", exact: true }).click()
+	const dialog = await openRecordEditor(page, IDS.records.partiallyAllocated)
+	await dialog.getByRole("button", { name: "Allocate Statement", exact: true }).click()
 	const sheet = page.getByRole("dialog", { name: "Allocate Statements to Record", exact: true })
 	const starbucks = sheet.getByRole("button", { name: /STARBUCKS 4455/ })
 	const sheng = sheet.getByRole("button", { name: /SHENG SIONG 9902/ })
-	await sheet.getByLabel("Search statements").fill("STARBUCKS")
+	await sheet.getByLabel("Search Statements").fill("STARBUCKS")
 	await expect(starbucks).toBeVisible()
 	await expect(sheng).toHaveCount(0)
 	await holdReads(page, "statements")
-	await sheet.getByLabel("Search statements").fill("SHENG SIONG")
+	await sheet.getByLabel("Search Statements").fill("SHENG SIONG")
 	await expectHeldRead(page)
 	await expect(starbucks).toBeVisible()
 	await expect(sheng).toHaveCount(0)
@@ -1138,7 +1140,7 @@ test("Record creator: opens and closes with motion, and without movement under r
 	await expect(create).toBeVisible()
 	await expectModalMotion(
 		page,
-		page.getByRole("dialog", { name: "Create New Record", exact: true }),
+		page.getByRole("dialog", { name: "Create Record", exact: true }),
 		{
 			open: () => create.click(),
 			close: () => page.keyboard.press("Escape"),
@@ -1163,8 +1165,8 @@ test("Statement search sheet: animates in and out when dismissed, and out again 
 	tag: "@motion",
 	annotation: { type: "modal", description: "src/components/sheets/search-sheet-shell.tsx" },
 }, async ({ page }) => {
-	const dialog = await openRecordEditor(page, IDS.records.partialPending)
-	const allocate = dialog.getByRole("button", { name: "Allocate statement", exact: true })
+	const dialog = await openRecordEditor(page, IDS.records.partiallyAllocated)
+	const allocate = dialog.getByRole("button", { name: "Allocate Statement", exact: true })
 	// The Statement search sheet opens over the Record editor.
 	const sheet = page.getByRole("dialog", { name: "Allocate Statements to Record", exact: true })
 	await expectModalMotion(page, sheet, {
@@ -1200,10 +1202,10 @@ test("allocator Record editor: saving animates the editor out over its backdrop"
 	tag: "@motion",
 }, async ({ page }) => {
 	await page.goto("/allocator?select=1")
-	await page.getByRole("checkbox", { name: "Select statement t1-s-free-2", exact: true }).click()
+	await page.getByRole("checkbox", { name: "Select Statement t1-s-free-2", exact: true }).click()
 	await page.getByRole("button", { name: "Allocate to Record", exact: true }).click()
-	const sheet = page.getByRole("dialog", { name: "Allocate to incomplete Record" })
-	await sheet.getByLabel("Search records").fill("StashAway")
+	const sheet = page.getByRole("dialog", { name: "Allocate to Incomplete Record" })
+	await sheet.getByLabel("Search Records").fill("StashAway")
 	await sheet.getByRole("button", { name: /StashAway Deposit/ }).click()
 	const editor = page.getByRole("dialog", { name: "Edit Record", exact: true })
 	await expect(editor.getByText("SHENG SIONG 9902")).toBeVisible()
@@ -1306,13 +1308,13 @@ test("Record creator: learned chips rise in after it opens, and appear without m
 	// A tall viewport fits the whole creator, so every chip is on screen while it enters.
 	await page.setViewportSize({ width: page.viewportSize()?.width ?? 1440, height: 1400 })
 	await seed(page, populatedWith(learnedCoffee(), { statement_rules: [starbucksRule] }))
-	const creator = page.getByRole("dialog", { name: "Create New Record", exact: true })
+	const creator = page.getByRole("dialog", { name: "Create Record", exact: true })
 	const chips = creator.getByLabel("Suggestions from past Records").getByRole("button")
 	for (const reducedMotion of ["no-preference", "reduce"] as const) {
 		await page.emulateMedia({ reducedMotion })
 		await page.goto("/allocator?select=1")
 		await page
-			.getByRole("checkbox", { name: "Select statement t1-s-free-1", exact: true })
+			.getByRole("checkbox", { name: "Select Statement t1-s-free-1", exact: true })
 			.click()
 		const { targets } = await record(page, [chips, creator], () =>
 			page.getByRole("button", { name: "Create Record", exact: true }).click(),

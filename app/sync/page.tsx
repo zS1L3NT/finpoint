@@ -54,7 +54,7 @@ const COUNT_ROWS = [
 	["records", "Records", "lucide:receipt-text"],
 	["categories", "Categories", "lucide:tag"],
 	["budgets", "Budgets", "lucide:piggy-bank"],
-	["monthly_budgets", "Monthly budgets", "lucide:wallet-cards"],
+	["monthly_budgets", "Monthly Budgets", "lucide:wallet-cards"],
 ] as const
 
 type BusyKey =
@@ -407,7 +407,7 @@ export default function DataSettingsPage() {
 			<PageContent>
 				<PageHeader
 					title="Data"
-					subtitle="Your data lives in this browser. Back it up automatically to your own Google Drive, or to a file you keep."
+					subtitle="Stored in this browser. Back up to Google Drive or a file."
 					description="Backup & sync"
 					icon="lucide:database"
 				/>
@@ -552,7 +552,7 @@ export default function DataSettingsPage() {
 							<MethodHeader
 								icon="lucide:cloud"
 								title="Google Drive"
-								description="Automatic. Stored in a hidden app folder in your own Drive. Your financial data never passes through Finpoint's server."
+								description="Stored in a hidden app folder in your Drive. Financial data never touches Finpoint's server."
 								badge={
 									driveUnconfigured
 										? "Not available"
@@ -562,107 +562,110 @@ export default function DataSettingsPage() {
 								}
 								active={!driveUnconfigured && !driveTeaser}
 							/>
-							<CardContent className="grid flex-1 content-start gap-3 py-4 text-xs">
-								{driveUnconfigured ? (
-									process.env.NODE_ENV === "development" ? (
-										<ol className="grid list-decimal gap-2 pl-5 text-muted-foreground">
-											<li>
-												Create a Web OAuth client in Google Cloud Console.
-											</li>
-											<li>
-												Add this site as an authorised JavaScript origin,
-												and <code>/sync</code> on it as an authorised
-												redirect URI.
-											</li>
-											<li>
-												Set <code>NEXT_PUBLIC_GOOGLE_CLIENT_ID</code> in{" "}
-												<code>.env</code> and restart.
-											</li>
-										</ol>
+							{driveTeaser ? null : (
+								<CardContent className="grid flex-1 content-start gap-3 py-4 text-xs">
+									{driveUnconfigured ? (
+										process.env.NODE_ENV === "development" ? (
+											<ol className="grid list-decimal gap-2 pl-5 text-muted-foreground">
+												<li>
+													Create a Web OAuth client in Google Cloud
+													Console.
+												</li>
+												<li>
+													Add this site as an authorised JavaScript
+													origin, and <code>/sync</code> on it as an
+													authorised redirect URI.
+												</li>
+												<li>
+													Set <code>NEXT_PUBLIC_GOOGLE_CLIENT_ID</code> in{" "}
+													<code>.env</code> and restart.
+												</li>
+											</ol>
+										) : (
+											<p className="text-muted-foreground">
+												Drive sync isn't enabled on this deployment. Backup
+												files work regardless.
+											</p>
+										)
 									) : (
-										<p className="text-muted-foreground">
-											Drive sync isn't enabled on this deployment. Backup
-											files work regardless.
-										</p>
-									)
-								) : driveTeaser ? (
-									<p className="text-muted-foreground">
-										Connect once and Finpoint keeps this browser and your other
-										devices in step in the background.
-									</p>
-								) : (
-									<div className="grid gap-4">
-										<dl className="grid grid-cols-[minmax(6.5rem,auto)_minmax(2.5rem,1fr)_minmax(6.5rem,auto)] items-start gap-2 px-2 pt-1 sm:px-6">
-											<SyncEndpoint
-												icon="lucide:monitor"
-												label="This browser"
-												tone={sync.localDirty ? "busy" : "good"}
-												value={
-													sync.localDirty
-														? "Changes waiting"
-														: "Saved locally"
-												}
-											/>
-											<div
-												className="relative flex h-10 items-center"
-												title={link.label}
-											>
-												<span
-													className={cn(
-														"w-full border-t transition-colors duration-200 ease-out",
-														LINK_TONES[link.tone].line,
-													)}
+										<div className="grid gap-4">
+											<dl className="grid grid-cols-[minmax(6.5rem,auto)_minmax(2.5rem,1fr)_minmax(6.5rem,auto)] items-start gap-2 px-2 pt-1 sm:px-6">
+												<SyncEndpoint
+													icon="lucide:monitor"
+													label="This browser"
+													tone={sync.localDirty ? "busy" : "good"}
+													value={
+														sync.localDirty
+															? "Changes waiting to sync"
+															: "Saved locally"
+													}
 												/>
-												<span
-													className={cn(
-														"absolute inset-0 m-auto grid size-6 place-items-center rounded-full border bg-card transition-colors duration-200 ease-out",
-														LINK_TONES[link.tone].chip,
-													)}
+												<div
+													className="relative flex h-10 items-center"
+													title={link.label}
 												>
-													<IconifyIcon
-														icon={link.icon}
-														aria-label={link.label}
+													<span
 														className={cn(
-															"size-3.5",
-															sync.activity &&
-																"animate-spin [animation-duration:2s] motion-reduce:animate-none",
+															"w-full border-t transition-colors duration-200 ease-out",
+															LINK_TONES[link.tone].line,
 														)}
 													/>
-												</span>
-											</div>
-											<SyncEndpoint
-												icon="lucide:cloud"
-												label="Google Drive"
-												tone={driveCopy.tone}
-												value={driveCopy.label}
-											/>
-										</dl>
-										{/* When the two copies last matched, and when the Drive copy last changed. */}
-										<dl className="grid grid-cols-2 divide-x rounded-lg border bg-background/60 text-center">
-											{[
-												["Last synced", sync.lastSyncAt],
-												["Last Drive change", sync.remoteModifiedTime],
-											].map(([label, at]) => (
-												<div key={label} className="grid gap-0.5 px-2 py-2">
-													<dt className="text-[0.6875rem] text-muted-foreground">
-														{label}
-													</dt>
-													<dd
-														className="font-medium tabular-nums"
-														title={
-															at
-																? new Date(at).toLocaleString()
-																: undefined
-														}
+													<span
+														className={cn(
+															"absolute inset-0 m-auto grid size-6 place-items-center rounded-full border bg-card transition-colors duration-200 ease-out",
+															LINK_TONES[link.tone].chip,
+														)}
 													>
-														{at ? formatRelativeTime(at, now) : "Never"}
-													</dd>
+														<IconifyIcon
+															icon={link.icon}
+															aria-label={link.label}
+															className={cn(
+																"size-3.5",
+																sync.activity &&
+																	"animate-spin [animation-duration:2s] motion-reduce:animate-none",
+															)}
+														/>
+													</span>
 												</div>
-											))}
-										</dl>
-									</div>
-								)}
-							</CardContent>
+												<SyncEndpoint
+													icon="lucide:cloud"
+													label="Google Drive"
+													tone={driveCopy.tone}
+													value={driveCopy.label}
+												/>
+											</dl>
+											{/* When the two copies last matched, and when the Drive copy last changed. */}
+											<dl className="grid grid-cols-2 divide-x rounded-lg border bg-background/60 text-center">
+												{[
+													["Last synced", sync.lastSyncAt],
+													["Last Drive change", sync.remoteModifiedTime],
+												].map(([label, at]) => (
+													<div
+														key={label}
+														className="grid gap-0.5 px-2 py-2"
+													>
+														<dt className="text-[0.6875rem] text-muted-foreground">
+															{label}
+														</dt>
+														<dd
+															className="font-medium tabular-nums"
+															title={
+																at
+																	? new Date(at).toLocaleString()
+																	: undefined
+															}
+														>
+															{at
+																? formatRelativeTime(at, now)
+																: "Never"}
+														</dd>
+													</div>
+												))}
+											</dl>
+										</div>
+									)}
+								</CardContent>
+							)}
 							{driveUnconfigured || driveTeaser ? null : (
 								<CardFooter className="flex flex-wrap gap-2 border-t py-3">
 									<Button
@@ -721,7 +724,7 @@ export default function DataSettingsPage() {
 							<MethodHeader
 								icon="lucide:file-json"
 								title="Backup file"
-								description="Manual. Download one file you keep, and restore it here or on another device."
+								description="Plain JSON backup you keep and restore on any device."
 							/>
 							<CardContent className="flex flex-1 flex-col gap-4 py-4">
 								<Button
@@ -786,7 +789,7 @@ export default function DataSettingsPage() {
 												Restore from a backup file
 											</span>
 											<span className="text-xs text-muted-foreground">
-												Drop it here or click to choose
+												Drop a JSON file or browse
 											</span>
 										</>
 									)}
@@ -827,7 +830,7 @@ export default function DataSettingsPage() {
 						<WorkspaceRow
 							icon="lucide:sparkles"
 							title="Try demo data"
-							description="3 accounts, 5 months of Records, 470+ Statements (40+ waiting to be allocated), 2 budgets and monthly budgets. Replaces everything in this browser."
+							description="Replaces everything in this browser with 5 months of sample Accounts, Statements, Records, Budgets and Monthly Budgets."
 						>
 							{armed === "demo" && busy !== "demo" ? (
 								<Button
@@ -855,7 +858,7 @@ export default function DataSettingsPage() {
 						<WorkspaceRow
 							icon="lucide:trash-2"
 							title="Clear all data"
-							description="Delete everything in this browser, then restore the default categories and monthly budgets. Settings are kept."
+							description="Deletes everything in this browser and restores default Categories and Monthly Budgets. Settings are kept."
 							destructive
 						>
 							{armed === "clear" && busy !== "clear" ? (

@@ -39,7 +39,7 @@ export default function SearchSheetShell<T extends { id: string }>({
 	trigger,
 }: {
 	title: string
-	/** Receives how many rows exactly match the target amount. */
+	/** Receives how many rows exactly match the target amount; null when there is nothing to say. */
 	description: (matches: number) => React.ReactNode
 	searchLabel: string
 	placeholder: string
@@ -96,14 +96,19 @@ export default function SearchSheetShell<T extends { id: string }>({
 	]
 	const visible = sorted?.slice(0, limit) ?? []
 	const matches = sorted?.filter(isMatch).length ?? 0
+	const details = description(matches)
 
 	return (
 		<Sheet open={isOpen} onOpenChange={setIsOpen}>
 			{trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
-			<SheetContent side="right" className="gap-0 md:data-[side=right]:max-w-xl">
+			<SheetContent
+				side="right"
+				className="gap-0 md:data-[side=right]:max-w-xl"
+				{...(details ? {} : { "aria-describedby": undefined })}
+			>
 				<SheetHeader className="gap-1 border-b p-4 pr-12 md:px-6">
 					<SheetTitle className="text-base">{title}</SheetTitle>
-					<SheetDescription>{description(matches)}</SheetDescription>
+					{details ? <SheetDescription>{details}</SheetDescription> : null}
 				</SheetHeader>
 
 				<div className="flex items-center gap-2 border-b px-4 py-3 md:px-6">

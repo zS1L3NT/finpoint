@@ -45,7 +45,7 @@ export const IDS = {
 		groceries: "t1-r-groceries",
 		salaryIncome: "t1-r-salary",
 		transferExcluded: "t1-r-transfer",
-		partialPending: "t1-r-partial",
+		partiallyAllocated: "t1-r-partial",
 		pendingStatement: "t1-r-pending",
 		zero: "t1-r-zero",
 		nulls: "t1-r-nulls",

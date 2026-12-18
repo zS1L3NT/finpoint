@@ -337,22 +337,22 @@ test("Import: an unusable file or bank export is refused with its reason and wri
 		"Account details are missing from this export.",
 	])
 	expect(await reason(dbs(await edit(dbsFile("Salary"), "Settled", "Pending")))).toEqual([
-		"This export contains an unsettled statement.",
+		"This export contains an unsettled Statement.",
 	])
 	expect(await reason(dbs(await edit(dbsFile("Salary"), "31 Jul 2026", "")))).toEqual([
-		"A statement date is missing.",
+		"A Statement date is missing.",
 	])
 	expect(await reason(uob(await edit(uobFile("Salary"), "Account Type:", "Type:")))).toEqual([
-		"The account type is missing from this export.",
+		"The Account type is missing from this export.",
 	])
 	expect(await reason(ocbc(await edit(ocbcFile("Salary"), "OCBC FRANK", "FRANK")))).toEqual([
-		"OCBC account details are missing from this export.",
+		"OCBC Account details are missing from this export.",
 	])
 	expect(
 		await reason(ocbc(await edit(ocbcFile("Salary"), "Account details for:", "Details:"))),
-	).toEqual(["OCBC account details are missing from this export."])
+	).toEqual(["OCBC Account details are missing from this export."])
 	expect(await reason(revolut(revolutFile([revolutRow("Grab", "DECLINED")])))).toEqual([
-		"This export contains a statement with an unsupported status.",
+		"This export contains a Statement with an unsupported status.",
 	])
 	expect(
 		await reason(importStatements({ bank: "Revolut", file: null, accountId: "123456" })),
@@ -370,11 +370,11 @@ test("Import: a Revolut file goes to a chosen account, or to a new one that need
 			accountName,
 		})
 
-	expect(await fieldErrors(into(" ", "Travel"))).toEqual({ account_id: ["Select an account."] })
-	expect(await fieldErrors(into(" "))).toEqual({ account_select: ["Select an account."] })
-	expect(await fieldErrors(into("missing"))).toEqual({ account_select: ["Select an account."] })
+	expect(await fieldErrors(into(" ", "Travel"))).toEqual({ account_id: ["Select an Account."] })
+	expect(await fieldErrors(into(" "))).toEqual({ account_select: ["Select an Account."] })
+	expect(await fieldErrors(into("missing"))).toEqual({ account_select: ["Select an Account."] })
 	expect(await fieldErrors(into("rev-9", "  "))).toEqual({
-		account_name: ["Enter an account name."],
+		account_name: ["Enter an Account name."],
 	})
 
 	expect(await into(" 123456 ")).toEqual(added(1))

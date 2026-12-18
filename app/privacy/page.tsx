@@ -16,7 +16,7 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 	{
 		heading: "Financial data stays on your device",
 		body: [
-			"Accounts, statements, records, allocations, budgets, categories, and monthly budgets are saved in this browser on this device. You can back them up to your own Google Drive or a file. Your financial data never passes through Finpoint's server.",
+			"Accounts, Statements, Records, Allocations, Budgets, Categories, and Monthly Budgets are saved in this browser on this device. You can back them up to your own Google Drive or a file. Your financial data never passes through Finpoint's server.",
 			"Clearing your browser's site data deletes this data. Uninstalling or resetting the browser does the same. Keep a backup if the data matters to you.",
 		],
 	},

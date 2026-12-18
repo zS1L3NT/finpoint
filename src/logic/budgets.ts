@@ -93,7 +93,7 @@ export async function getBudget(id: string): Promise<BudgetDetail> {
 				.anyOf(links.map(l => l.record_id))
 				.toArray()
 		: []
-	// Same read model as the Records list, so pending state and subtitles match.
+	// Same read model as the Records list, so incomplete state and subtitles match.
 	const enriched = (await enrichRecords(records)).sort(compareRecords)
 
 	return { ...budget, used_amount: budgetSpent(enriched), records: enriched }

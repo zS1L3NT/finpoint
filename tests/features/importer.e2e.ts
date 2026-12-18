@@ -157,7 +157,7 @@ test("Importer: a PENDING Revolut row imports as a Pending Statement that the Re
 	expect(await statementCount(page)).toBe(before + 1)
 
 	await page.goto("/allocator/pending")
-	const queue = page.getByRole("region", { name: "Pending statements", exact: true })
+	const queue = page.getByRole("region", { name: "Pending Statements", exact: true })
 	await queue
 		.getByRole("textbox", { name: "Search descriptions...", exact: true })
 		.fill("Workflow pending import")

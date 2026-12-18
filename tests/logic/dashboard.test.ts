@@ -362,7 +362,7 @@ test("Overview: the current month compares with the same days of each included m
 	expect(dashboard.summary.unbudgeted_count).toBe(1)
 	expect(dashboard.future_records_count).toBe(1)
 	expect(dashboard.review).toEqual({
-		pending_records: 6,
+		incomplete_records: 6,
 		pending_statements: 1,
 		unallocated_statements: 2,
 	})
@@ -690,7 +690,7 @@ test("Overview: a past month reads as a full month with its completed totals, he
 		["mb-trip", 0, null, null, null],
 	])
 	expect(dashboard.review).toEqual({
-		pending_records: 4,
+		incomplete_records: 4,
 		pending_statements: 0,
 		unallocated_statements: 0,
 	})

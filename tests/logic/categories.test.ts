@@ -264,7 +264,7 @@ test("Category: needs a name with letters or numbers, an icon and a colour, and 
 	expect(await messages(() => createCategory({ name: " ", icon: "", color: " " }))).toEqual({
 		name: ["The name field is required.", "The name must contain letters or numbers."],
 		icon: ["The icon field is required."],
-		color: ["The color field is required."],
+		color: ["The Colour field is required."],
 	})
 	expect(await messages(() => createCategory({ name: "!!!", icon: "x", color: "#1" }))).toEqual({
 		name: ["The name must contain letters or numbers."],
@@ -275,7 +275,7 @@ test("Category: needs a name with letters or numbers, an icon and a colour, and 
 	expect(
 		await messages(() => createCategory({ name: "cafe creme co", icon: "x", color: "#1" })),
 	).toEqual({
-		name: ["A category with a similar name already exists."],
+		name: ["A Category with a similar name already exists."],
 	})
 	expect((await createCategory({ name: "...Snacks!", icon: "x", color: "#1" })).id).toBe("snacks")
 	expect(await listCategories()).toHaveLength(2)
@@ -318,19 +318,19 @@ test("Category: a parent stays top level, a Category cannot be its own parent, a
 	expect(
 		await messages(() => updateCategory(top.id, { ...food, parent_category_id: top.id })),
 	).toEqual({
-		parent_category_id: ["A category cannot be its own parent."],
+		parent_category_id: ["A Category cannot be its own parent."],
 	})
 	expect(
 		await messages(() => createCategory({ ...food, name: "Self", parent_category_id: "self" })),
 	).toEqual({
-		parent_category_id: ["A category cannot be its own parent."],
+		parent_category_id: ["A Category cannot be its own parent."],
 	})
 	expect(
 		await messages(() =>
 			createCategory({ name: "Orphan", icon: "x", color: "#1", parent_category_id: "gone" }),
 		),
 	).toEqual({
-		parent_category_id: ["Invalid parent category."],
+		parent_category_id: ["Invalid parent Category."],
 	})
 	const child = await createCategory({
 		name: "Snacks",
@@ -359,7 +359,7 @@ test("Category: a parent stays top level, a Category cannot be its own parent, a
 			}),
 		),
 	).toEqual({
-		name: ["A category with a similar name already exists."],
+		name: ["A Category with a similar name already exists."],
 	})
 	const missing = updateCategory("gone", food)
 	expect(
@@ -386,7 +386,7 @@ test("Category: renaming it keeps the Statement Rules that fill it pointing at i
 		(error: unknown) => error,
 	)
 	expect(deleteFailureMessage(failure, "Could not delete.")).toBe(
-		"This category is still in use.",
+		"This Category is still in use.",
 	)
 	expect(deleteFailureMessage(new Error("disk"), "Could not delete.")).toBe("Could not delete.")
 })

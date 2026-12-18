@@ -56,7 +56,7 @@ export default function TotalSpendingChart({
 						: []),
 					{
 						key: "surplus",
-						label: "Surplus / Shortfall",
+						label: "Surplus / shortfall",
 						values: Array.from({ length }, (_, index) => data[index]?.surplus ?? null),
 						color: "var(--color-rose-500)",
 						over: "var(--color-emerald-500)",
@@ -66,10 +66,9 @@ export default function TotalSpendingChart({
 				introKey={`${month}-${year}`}
 				onSelect={openDay}
 			/>
-			<p className="text-xs text-muted-foreground">
-				Green is a surplus and red a shortfall.
-				{previous ? " The faint dashed line shows last month by day of month." : ""}
-			</p>
+			{previous ? (
+				<p className="text-xs text-muted-foreground">Dashed line shows last month.</p>
+			) : null}
 		</div>
 	)
 }

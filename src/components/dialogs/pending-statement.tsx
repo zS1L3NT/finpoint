@@ -54,8 +54,7 @@ export default function PendingStatementDialog({
 				<DialogHeader>
 					<DialogTitle>Create Pending Statement</DialogTitle>
 					<DialogDescription>
-						Add handwritten account activity now and replace it when the imported
-						Statement arrives.
+						Replaced when the matching imported Statement arrives.
 					</DialogDescription>
 				</DialogHeader>
 				{/* Remounts per opening, so each one starts from a blank form. */}
@@ -207,7 +206,7 @@ export function PendingStatementForm({
 					label="Account"
 					value={values.account_id}
 					errors={getApiFieldErrors("account_id")}
-					placeholder="Select an account"
+					placeholder="Select an Account"
 					items={accounts.map(account => ({
 						value: account.id,
 						label: `${account.name} · ${bankMeta(account.bank).label}`,
@@ -265,7 +264,7 @@ export function PendingStatementForm({
 					Cancel
 				</Button>
 				<Button type="submit" form="pending-statement-form" disabled={locked}>
-					{statement ? "Save changes" : "Create statement"}
+					{statement ? "Save changes" : "Create Pending Statement"}
 				</Button>
 			</DialogFooter>
 		</>

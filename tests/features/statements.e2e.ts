@@ -41,7 +41,7 @@ test("Pending Statement creator: starts on the first Account, needs a descriptio
 	page,
 }) => {
 	const dialog = await openCreator(page)
-	await dialog.getByRole("button", { name: "Create statement", exact: true }).click()
+	await dialog.getByRole("button", { name: "Create Pending Statement", exact: true }).click()
 	const account = dialog.getByLabel("Account", { exact: true })
 	await expect(account).toContainText("Everyday Savings")
 	await expect(account).not.toHaveAttribute("aria-invalid", "true")
@@ -52,7 +52,7 @@ test("Pending Statement creator: starts on the first Account, needs a descriptio
 	await select(page, dialog, "Account", "One Card · UOB")
 	await dialog.getByLabel("Description", { exact: true }).fill(longText)
 	await dialog.getByLabel("Amount", { exact: true }).fill("-0.01")
-	await dialog.getByRole("button", { name: "Create statement", exact: true }).click()
+	await dialog.getByRole("button", { name: "Create Pending Statement", exact: true }).click()
 	await expect(dialog).toHaveCount(0)
 	await page.reload()
 	const link = statementLink(page, longText)
@@ -165,7 +165,7 @@ test("Pending Statement dialog: creating and deleting one show no success toast"
 	const dialog = await openCreator(page)
 	await dialog.getByLabel("Description", { exact: true }).fill("No toast statement")
 	await dialog.getByLabel("Amount", { exact: true }).fill("-2")
-	await dialog.getByRole("button", { name: "Create statement", exact: true }).click()
+	await dialog.getByRole("button", { name: "Create Pending Statement", exact: true }).click()
 	await expect(dialog).toHaveCount(0)
 	await expect(statementLink(page, "No toast statement")).toBeVisible()
 	await page.waitForTimeout(500)
@@ -223,8 +223,8 @@ test("Account Statements: the Pending Statement is marked Pending and only its p
 	page,
 }) => {
 	await page.goto(`/accounts/${IDS.accounts.dbs}?per_page=100`)
-	await expect(page.getByText("1 pending Statement", { exact: true })).toBeVisible()
-	await expect(page.getByText("Imported and pending Statements", { exact: true })).toBeVisible()
+	await expect(page.getByText("1 Pending Statement", { exact: true })).toBeVisible()
+	await expect(page.getByText("Imported and Pending Statements", { exact: true })).toBeVisible()
 	expect(await rowText(page, statementLink(page, pending.description))).toContain("Pending")
 	expect(
 		await rowText(page, statementLink(page, "Monthly Salary · FAST Transfer 5123")),
@@ -315,16 +315,11 @@ test("Statement preview: a split Statement shows its share of the Record, and an
 
 	await page.goto(`/statements?statement=${IDS.statements.unallocated[0]}`)
 	await expect(preview).toContainText("DON DON DONKI PURCHASE 8821")
-	await expect(
-		preview.getByText(
-			"No Records allocated. Allocate this Statement from a Record or the Allocator.",
-			{ exact: true },
-		),
-	).toBeVisible()
+	await expect(preview.getByText("No Records allocated.", { exact: true })).toBeVisible()
 	await expect(preview.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0)
 })
 
-test("Statement preview: a long pending description stays readable in the list, the preview and its editor, and only a pending Statement awaits confirmation and offers Edit", async ({
+test("Statement preview: a long pending description stays readable in the list, the preview and its editor, and only a Pending Statement awaits confirmation and offers Edit", async ({
 	page,
 }) => {
 	const description = `Pending café 早餐 ${"description ".repeat(22)}`.trim()

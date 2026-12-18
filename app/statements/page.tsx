@@ -101,13 +101,7 @@ export default function StatementsPage() {
 	return (
 		<>
 			<PageContent>
-				<PageHeader
-					title="Statements"
-					subtitle="Review imported and pending statements with their allocated records."
-					description="Account activity"
-					icon="lucide:credit-card"
-					back={latest ?? undefined}
-				/>
+				<PageHeader title="Statements" back={latest ?? undefined} />
 
 				<PaginatedDataTable
 					paginated={paginated}
@@ -119,7 +113,7 @@ export default function StatementsPage() {
 						filters: (
 							<FilterBar>
 								<FilterSelect
-									name="account"
+									name="Account"
 									icon="lucide:landmark"
 									value={accountId === "all" ? null : accountId}
 									onValueChange={value => updateFilters({ account_id: value })}
@@ -142,7 +136,7 @@ export default function StatementsPage() {
 									<SelectItem value="false">Confirmed</SelectItem>
 								</FilterSelect>
 								<FilterSelect
-									name="allocation"
+									name="Allocation"
 									icon="lucide:circle-check-big"
 									value={isUnallocated}
 									onValueChange={value =>
@@ -203,12 +197,12 @@ export default function StatementsPage() {
 						),
 					}}
 					footer={{
-						summary: `Showing ${paginated.data.length} of ${pluralize(paginated.total, "statement")}.`,
+						summary: `Showing ${paginated.data.length} of ${pluralize(paginated.total, "Statement")}.`,
 					}}
 					mobileRow={mobileRow}
 					groupBy={byDay<Statement>("Statement")}
 					onRowClick={setOpenStatement}
-					emptyMessage="No statements found."
+					emptyMessage="No Statements found."
 					loading={statementsQuery === undefined || pageSize === undefined}
 				/>
 			</PageContent>

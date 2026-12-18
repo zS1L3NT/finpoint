@@ -12,14 +12,7 @@ import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
 import { Button } from "@/components/ui/button"
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardFooter,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
@@ -97,7 +90,7 @@ export default function ImporterPage() {
 		},
 		onSubmit: async ({ value }) => {
 			if (!value.bank) {
-				setApiErrors({ bank: ["Please select a bank"] })
+				setApiErrors({ bank: ["Select a bank."] })
 				return
 			}
 
@@ -114,12 +107,12 @@ export default function ImporterPage() {
 				toast.success("Import complete.", {
 					description: (
 						<>
-							<p>Imported {pluralize(data.imported, "statement")}.</p>
+							<p>Imported {pluralize(data.imported, "Statement")}.</p>
 							<p>
-								Updated statement order for {pluralize(data.reindexed, "statement")}
+								Updated Statement order for {pluralize(data.reindexed, "Statement")}
 								.
 							</p>
-							<p>Skipped {pluralize(data.skipped, "statement")}.</p>
+							<p>Skipped {pluralize(data.skipped, "Statement")}.</p>
 						</>
 					),
 				})
@@ -145,12 +138,7 @@ export default function ImporterPage() {
 	return (
 		<>
 			<PageContent>
-				<PageHeader
-					title="Importer"
-					subtitle="Upload one or more bank CSV exports, create any missing accounts, and move straight into allocation once the feed is loaded."
-					description="Import workspace"
-					icon="lucide:import"
-				/>
+				<PageHeader title="Importer" />
 
 				<form
 					className="grid max-w-3xl gap-6"
@@ -172,7 +160,7 @@ export default function ImporterPage() {
 								</span>
 								<div>
 									<p className="text-sm font-semibold">
-										{result.imported} new statement
+										{result.imported} new Statement
 										{result.imported === 1 ? "" : "s"} imported
 									</p>
 									<p className="text-xs text-muted-foreground">
@@ -193,10 +181,7 @@ export default function ImporterPage() {
 
 					<Card>
 						<CardHeader className="border-b">
-							<CardTitle>Upload statements</CardTitle>
-							<CardDescription>
-								Choose the bank, then add its CSV or Excel exports.
-							</CardDescription>
+							<CardTitle>Upload Statements</CardTitle>
 						</CardHeader>
 
 						<CardContent className="@container/importer space-y-6">
@@ -289,7 +274,7 @@ export default function ImporterPage() {
 															label: a.name,
 															value: a.id,
 														})),
-													{ label: "New account", value: "new" },
+													{ label: "New Account", value: "new" },
 												]}
 												onChange={value => {
 													field.handleChange(value)
@@ -409,12 +394,11 @@ export default function ImporterPage() {
 														)}
 													/>
 													<span className="font-medium">
-														Drop{" "}
-														{single ? "your export" : "bank exports"}{" "}
-														here
+														Drop {single ? "your export" : "files"} here
+														or browse
 													</span>
 													<span className="text-xs text-muted-foreground">
-														or click to choose · CSV, XLS or XLSX
+														CSV, XLS or XLSX
 													</span>
 												</button>
 												<FieldError errors={errors} />
@@ -481,7 +465,7 @@ export default function ImporterPage() {
 
 						<CardFooter className="flex flex-col gap-2 border-t bg-muted/20 sm:flex-row sm:justify-between">
 							<span className="text-xs text-muted-foreground">
-								Duplicates are skipped; missing accounts are created for you.
+								Duplicates are skipped; missing Accounts are created automatically.
 							</span>
 							<Button
 								type="submit"

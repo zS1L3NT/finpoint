@@ -235,7 +235,7 @@ test("Monthly Budget amount: needs the first day of a real month, a known scope 
 			() => "saved",
 			(error: Error) => error.message,
 		),
-	).toBe("Monthly budget not found.")
+	).toBe("Monthly Budget not found.")
 })
 
 test("Monthly Budgets list: in the order they were made, each new one after the last, with this month's amount", async () => {

@@ -19,14 +19,14 @@ function cleanInput(input: CategoryInput) {
 	const dto = {
 		name: v.text(input.name, "name"),
 		icon: v.text(input.icon, "icon"),
-		color: v.text(input.color, "color"),
+		color: v.text(input.color, "color", "The Colour field is required."),
 		parent_category_id: input.parent_category_id ?? null,
 		analytics_treatment:
 			v.oneOf(
 				input.analytics_treatment || "automatic",
 				"analytics_treatment",
 				TREATMENT_VALUES,
-				"Invalid treatment.",
+				"Invalid Treatment.",
 			) ?? "automatic",
 		default_monthly_budget_id: input.default_monthly_budget_id ?? null,
 	}
@@ -95,12 +95,12 @@ export async function listCategories(): Promise<CategoryWithChildren[]> {
 export async function createCategory(input: CategoryInput) {
 	const { id, ...dto } = cleanInput(input)
 	if (dto.parent_category_id === id) {
-		throw new ValidationError({ parent_category_id: ["A category cannot be its own parent."] })
+		throw new ValidationError({ parent_category_id: ["A Category cannot be its own parent."] })
 	}
 
 	return db.transaction("rw", [db.categories, db.monthly_budgets], async () => {
 		if (await db.categories.get(id)) {
-			throw new ValidationError({ name: ["A category with a similar name already exists."] })
+			throw new ValidationError({ name: ["A Category with a similar name already exists."] })
 		}
 		await checkReferences(dto.parent_category_id, dto.default_monthly_budget_id, null)
 		const row = { id, ...dto }
@@ -113,7 +113,7 @@ export async function createCategory(input: CategoryInput) {
 export async function updateCategory(currentId: string, input: CategoryInput) {
 	const { id, ...dto } = cleanInput(input)
 	if (dto.parent_category_id === id || dto.parent_category_id === currentId) {
-		throw new ValidationError({ parent_category_id: ["A category cannot be its own parent."] })
+		throw new ValidationError({ parent_category_id: ["A Category cannot be its own parent."] })
 	}
 
 	const tables = [db.categories, db.records, db.monthly_budgets, db.statement_rules]
@@ -121,7 +121,7 @@ export async function updateCategory(currentId: string, input: CategoryInput) {
 		const current = await db.categories.get(currentId)
 		if (!current) throw new Error("Category not found.")
 		if (id !== currentId && (await db.categories.get(id))) {
-			throw new ValidationError({ name: ["A category with a similar name already exists."] })
+			throw new ValidationError({ name: ["A Category with a similar name already exists."] })
 		}
 		// Top-level categories keep their position.
 		const parent_category_id =
@@ -162,13 +162,13 @@ async function checkReferences(
 	if (parentId) {
 		const parent = await db.categories.get(parentId)
 		if (!parent || parent.parent_category_id) {
-			throw new ValidationError({ parent_category_id: ["Invalid parent category."] })
+			throw new ValidationError({ parent_category_id: ["Invalid parent Category."] })
 		}
 	}
 	if (monthlyBudgetId) {
 		const budget = await db.monthly_budgets.get(monthlyBudgetId)
 		if (!budget)
-			throw new ValidationError({ default_monthly_budget_id: ["Monthly budget not found."] })
+			throw new ValidationError({ default_monthly_budget_id: ["Monthly Budget not found."] })
 		// A default that is already stored stays, even once archived.
 		if (budget.archived && monthlyBudgetId !== currentMonthlyBudgetId)
 			throw new ValidationError({
@@ -185,7 +185,7 @@ export async function deleteCategory(id: string) {
 			.filter(rule => rule.actions.category_id?.value === id)
 			.count()
 		if (records > 0 || children > 0 || rules > 0) {
-			throw new ValidationError({ category: ["This category is still in use."] })
+			throw new ValidationError({ category: ["This Category is still in use."] })
 		}
 
 		await db.categories.delete(id)

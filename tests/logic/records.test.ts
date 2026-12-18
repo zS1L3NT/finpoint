@@ -284,7 +284,7 @@ test("Record: an Allocation must name a Statement, run its direction and fit wha
 	const errors = (allocations: TestRecord["allocations"]) =>
 		refused(createRecord(lunch({ allocations }))).then(Object.entries)
 	expect(await errors([{ statementId: "gone", amount: -1 }])).toEqual([
-		["statements.0.id", ["Invalid statement."]],
+		["statements.0.id", ["Invalid Statement."]],
 	])
 	expect(await errors([{ statementId: "pay", amount: 5 }])).toEqual([
 		["statements.0.amount", ["The amount must be negative."]],
@@ -325,7 +325,7 @@ test("Record: needs a title, a real date and time, an amount and a Category that
 		Object.keys(await refused(createRecord(lunch({ datetime: "2026-13-45T10:00" })))),
 	).toEqual(["datetime"])
 	expect(await refused(createRecord(lunch({ categoryId: "gone" })))).toEqual({
-		category_id: ["Select a category."],
+		category_id: ["Select a Category."],
 	})
 	expect(
 		Object.keys(await refused(createRecord(lunch({ treatment: "gambling" as never })))),
@@ -524,7 +524,7 @@ test("Record: one per Statement, each for what is left of it and dated from it; 
 		]),
 	).toBe(2)
 	const made = await listRecords({ query: "groceries", category_ids: [category] })
-	expect(made.map(r => [r.amount, r.datetime, r.is_pending])).toEqual([
+	expect(made.map(r => [r.amount, r.datetime, r.is_incomplete])).toEqual([
 		[-20, "2026-10-02 09:15", false],
 		[-12.5, "2026-10-01 00:00", false],
 	])

@@ -22,7 +22,7 @@ const forecast = (page: Page) =>
 	page.getByRole("application", { name: "Cumulative spending by day", exact: true })
 
 const budgetChart = (page: Page) =>
-	page.getByRole("application", { name: "Cumulative budget spending by day", exact: true })
+	page.getByRole("application", { name: "Cumulative Budget spending by day", exact: true })
 
 test("Spending forecast: a Monthly Budget's spending is a solid line and its pace a dashed one, both over a backdrop that fades towards $0, beside last month's dotted comparison, which Total's forecast dots too", async ({
 	page,

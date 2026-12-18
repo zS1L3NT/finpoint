@@ -33,17 +33,12 @@ export default function BudgetsPage() {
 	return (
 		<>
 			<PageContent>
-				<PageHeader
-					title="Budgets"
-					subtitle="Track fixed spending windows, monitor how much has already been consumed, and jump straight into the records inside each budget."
-					description="Budget planner"
-					icon="lucide:piggy-bank"
-				/>
+				<PageHeader title="Budgets" />
 
 				<PaginationHeader
 					query={query}
 					onQueryChange={handleQueryChange}
-					searchPlaceholder="Search all budgets..."
+					searchPlaceholder="Search all Budgets..."
 					actions={
 						<BudgetDialog
 							isOpen={isCreatingBudget}
@@ -59,7 +54,7 @@ export default function BudgetsPage() {
 
 				{budgets === undefined ? null : budgets.length === 0 ? (
 					<p className="rounded-xl border border-dashed p-10 text-center text-xs text-muted-foreground">
-						{query ? "No budgets match your search." : "No budgets yet."}
+						{query ? "No Budgets match your search." : "No Budgets yet."}
 					</p>
 				) : (
 					BUDGET_STATES.map((state, stateIndex) => {

@@ -36,7 +36,7 @@ test("Category editor: a Spending Category offers active Monthly Budgets only, a
 }) => {
 	const dialog = await openCategory(page, "Groceries")
 	await expect(dialog.getByLabel("Treatment", { exact: true })).toContainText("Spending")
-	const budget = dialog.getByLabel("Monthly budget", { exact: true })
+	const budget = dialog.getByLabel("Monthly Budget", { exact: true })
 	await expect(budget).toContainText("Daily")
 	await budget.click()
 	await expect(page.getByRole("option", { name: "Daily", exact: true })).toBeVisible()
@@ -77,7 +77,7 @@ test("Category creator: needs a name, icon and colour, and keeps them with its T
 	).toHaveCount(0)
 	await page.keyboard.press("Escape")
 
-	await dialog.getByRole("button", { name: "Create category", exact: true }).click()
+	await dialog.getByRole("button", { name: "Create Category", exact: true }).click()
 	for (const label of ["Name", "Icon", "Colour"])
 		await expect(dialog.getByLabel(label, { exact: true })).toHaveAttribute(
 			"aria-invalid",
@@ -88,9 +88,9 @@ test("Category creator: needs a name, icon and colour, and keeps them with its T
 	await pickOption(page.getByRole("option", { name: "apple", exact: true }))
 	await dialog.getByLabel("Colour", { exact: true }).fill("#123456")
 	await select(page, dialog, "Treatment", "Spending")
-	await select(page, dialog, "Monthly budget", "Daily")
+	await select(page, dialog, "Monthly Budget", "Daily")
 	// A focused submit button submits from the keyboard.
-	await dialog.getByRole("button", { name: "Create category", exact: true }).focus()
+	await dialog.getByRole("button", { name: "Create Category", exact: true }).focus()
 	await page.keyboard.press("Enter")
 	await expect(dialog).toHaveCount(0)
 	await page.reload()
@@ -99,7 +99,7 @@ test("Category creator: needs a name, icon and colour, and keeps them with its T
 	await expect(editor.getByLabel("Name", { exact: true })).toHaveValue(longText)
 	await expect(editor.getByLabel("Colour", { exact: true })).toHaveValue("#123456")
 	await expect(editor.getByLabel("Treatment", { exact: true })).toContainText("Spending")
-	await expect(editor.getByLabel("Monthly budget", { exact: true })).toContainText("Daily")
+	await expect(editor.getByLabel("Monthly Budget", { exact: true })).toContainText("Daily")
 })
 
 test("Category editor: a Category its Records still use says why Delete is unavailable", async ({
@@ -107,7 +107,7 @@ test("Category editor: a Category its Records still use says why Delete is unava
 }) => {
 	const dialog = await openCategory(page, "Groceries")
 	await expect(dialog.getByRole("button", { name: "Delete", exact: true })).toBeDisabled()
-	await expect(dialog.getByText(/still use this category/)).toBeVisible()
+	await expect(dialog.getByText(/still use this Category/)).toBeVisible()
 })
 
 test("Record editor: a long Monthly Budget name can be picked and cleared, and Income Treatment hides the field until Spending brings it back", async ({
@@ -129,7 +129,7 @@ test("Record editor: a long Monthly Budget name can be picked and cleared, and I
 		.getByRole("button", { name: "Edit", exact: true })
 		.click()
 	const dialog = page.getByRole("dialog", { name: "Edit Record", exact: true })
-	const budget = dialog.getByLabel("Monthly budget", { exact: true })
+	const budget = dialog.getByLabel("Monthly Budget", { exact: true })
 	await budget.click()
 	const option = page.getByRole("option", { name, exact: true })
 	await expect(option).toHaveText(name)
@@ -139,7 +139,7 @@ test("Record editor: a long Monthly Budget name can be picked and cleared, and I
 	expect(list.x + list.width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0)
 	await pickOption(option)
 	await expect(budget).toContainText(name)
-	await select(page, dialog, "Monthly budget", "Unbudgeted")
+	await select(page, dialog, "Monthly Budget", "Unbudgeted")
 	await expect(budget).toContainText("Unbudgeted")
 	await select(page, dialog, "Treatment", "Income")
 	await expect(budget).toHaveCount(0)
@@ -296,7 +296,7 @@ test("Categories: grouped lists with full-width subcategory rows, each row showi
 	// A top-level row ends in a plain +: a button painting a plus, with no words.
 	await page.mouse.move(0, 0)
 	for (const name of ["Groceries", "Dining Out", "Income", "Transfer"]) {
-		const add = page.getByRole("button", { name: `Add subcategory to ${name}`, exact: true })
+		const add = page.getByRole("button", { name: `Add Subcategory to ${name}`, exact: true })
 		await expect(add).toBeVisible()
 		expect(["", "+"]).toContain((await add.innerText()).trim())
 		const glyph = await paintsPlus(page, add)
@@ -304,7 +304,7 @@ test("Categories: grouped lists with full-width subcategory rows, each row showi
 	}
 	// A subcategory row has no + of its own.
 	await expect(
-		page.getByRole("button", { name: "Add subcategory to Dessert", exact: true }),
+		page.getByRole("button", { name: "Add Subcategory to Dessert", exact: true }),
 	).toHaveCount(0)
 
 	// Dessert's row spans the whole list: pressing it paints both of the list's edges level with

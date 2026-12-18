@@ -286,7 +286,7 @@ test("previews: information, then Analytics, then allocations, in one column (D-
 	await page.goto(`/records?record=${IDS.records.split}`)
 	const record = recordPreview(page)
 	const headings = record.getByRole("heading", { level: 3 })
-	await expect(headings).toHaveText(["Record information", "Analytics", "Statement allocations"])
+	await expect(headings).toHaveText(["Record information", "Analytics", "Statement Allocations"])
 	const boxes = await Promise.all(
 		(await headings.all()).map(async heading => (await heading.boundingBox()) ?? null),
 	)
@@ -306,7 +306,7 @@ test("previews: information, then Analytics, then allocations, in one column (D-
 	await page.goto(`/statements?statement=${IDS.statements.splitPair[0]}`)
 	const statement = statementPreview(page)
 	const sections = statement.getByRole("heading", { level: 3 })
-	await expect(sections).toHaveText(["Statement information", "Record allocations"])
+	await expect(sections).toHaveText(["Statement information", "Record Allocations"])
 	const [first, second] = await Promise.all(
 		(await sections.all()).map(async heading => (await heading.boundingBox()) ?? null),
 	)

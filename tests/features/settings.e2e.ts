@@ -131,12 +131,10 @@ test("Settings: the default date descriptions name only the screens that use the
 }) => {
 	await page.goto("/settings")
 	await expect(
-		page.getByText("Leave empty to include Records from any earlier date.", { exact: true }),
+		page.getByText("Initial date range for Records and Allocate to Records.", { exact: true }),
 	).toBeVisible()
 	await expect(
-		page.getByText("Choose Today to keep future-dated Records out of the default view.", {
-			exact: true,
-		}),
+		page.getByText("Choose Today to hide future-dated Records by default.", { exact: true }),
 	).toBeVisible()
 })
 
@@ -187,8 +185,8 @@ test("Settings: a new default country and city leave both out of Locations insid
 	// The city suggestions are the cities inside the chosen country.
 	await page.getByLabel("Default city", { exact: true }).fill("Johor")
 	await pickOption(page.getByRole("option", { name: "Johor Bahru", exact: true }))
-	await page.getByRole("button", { name: "Save default location", exact: true }).click()
-	await expect(page.getByText("Default location saved.", { exact: true })).toBeVisible()
+	await page.getByRole("button", { name: "Save default Location", exact: true }).click()
+	await expect(page.getByText("Default Location saved.", { exact: true })).toBeVisible()
 
 	await page.goto("/records")
 	const main = page.getByRole("main")
@@ -216,11 +214,11 @@ test("Settings: Locations get only a default country, then a default city, and n
 	const [countryBox, cityBox] = [await country.boundingBox(), await city.boundingBox()]
 	expect(countryBox && cityBox && cityBox.y > countryBox.y + countryBox.height).toBe(true)
 	// No other control on the page is about Locations: no list heading, no add, edit or delete.
-	await expect(page.getByText("Default location", { exact: true })).toBeVisible()
+	await expect(page.getByText("Default Location", { exact: true })).toBeVisible()
 	await expect(page.getByRole("heading", { name: /locations/i })).toHaveCount(0)
 	await expect(page.getByText(/^Locations$/i)).toHaveCount(0)
 	await expect(page.getByRole("button", { name: /location/i })).toHaveText([
-		"Save default location",
+		"Save default Location",
 	])
 	// None of the populated Locations below the city shows on the page.
 	for (const name of ["Bedok", "Maxwell Food Centre", "Tampines Mall", "Orchard"])

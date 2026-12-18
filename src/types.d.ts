@@ -75,7 +75,7 @@ export type Record = {
 	allocated_amount: number
 	/** Number of allocated statements, so zero-sum allocations stay distinct from empty ones. */
 	allocation_count?: number
-	is_pending: boolean
+	is_incomplete: boolean
 	/** Allocated statements that are still Pending Statements. */
 	pending_statement_count?: number
 	category: Category
@@ -143,11 +143,11 @@ export type AnalyticsSummary = {
 	withdrawals: number
 	surplus: number
 	surplus_rate: number | null
-	pending_income: number
-	pending_spending: number
-	pending_gross_spending: number
-	pending_refunds: number
-	pending_count: number
+	incomplete_income: number
+	incomplete_spending: number
+	incomplete_gross_spending: number
+	incomplete_refunds: number
+	incomplete_count: number
 	unbudgeted_count: number
 	daily: Array<{
 		date: string

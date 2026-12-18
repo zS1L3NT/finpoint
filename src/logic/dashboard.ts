@@ -17,7 +17,7 @@ import { type AnalyticsRecord, contribution, summarize } from "@/logic/analytics
 import { defaultAmountFor } from "@/logic/monthly-budgets"
 import {
 	type AllocationTally,
-	isPendingRecord,
+	isIncompleteRecord,
 	pendingStatementIds,
 	tallyAllocations,
 } from "@/logic/pending"
@@ -89,7 +89,7 @@ function toAnalyticsRecords(
 			datetime: row.datetime,
 			analytics_treatment: row.analytics_treatment,
 			monthly_budget_id: row.monthly_budget_id,
-			is_pending: isPendingRecord(row.amount, entry),
+			is_incomplete: isIncompleteRecord(row.amount, entry),
 			category: {
 				id: category.id,
 				name: category.name,
@@ -461,8 +461,8 @@ function buildDashboard(
 	)
 
 	const review = {
-		pending_records: monthRecords.filter(r =>
-			isPendingRecord(r.amount, tables.allocated.get(r.id)),
+		incomplete_records: monthRecords.filter(r =>
+			isIncompleteRecord(r.amount, tables.allocated.get(r.id)),
 		).length,
 		pending_statements: tables.statements.filter(
 			s => s.is_pending === 1 && inRange(s.datetime, monthStartKey, monthEndKey),
@@ -1107,7 +1107,7 @@ export async function getDashboardView(input: DashboardInput & { scope?: string 
 	const today = DateTime.now().startOf("day")
 	const scope = input.scope && tables.monthlyBudgets.has(input.scope) ? input.scope : "all"
 	const selectedBudget = tables.monthlyBudgets.get(scope)
-	const scopeLabel = scope === "all" ? "All budgets" : (selectedBudget?.name ?? "Monthly budget")
+	const scopeLabel = scope === "all" ? "All budgets" : (selectedBudget?.name ?? "Monthly Budget")
 	const scopeFilters = {
 		monthly_budget_id: selectedBudget?.id,
 	}

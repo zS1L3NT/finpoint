@@ -307,10 +307,10 @@ test("Fix Duplicates: an allocated kept Statement wins, and a Record that held h
 		{ statementId: "a", amount: -5 },
 		{ statementId: "b", amount: -5 },
 	])
-	expect((await getRecord(record)).is_pending).toBe(false)
+	expect((await getRecord(record)).is_incomplete).toBe(false)
 	await fixDuplicates({ keep_id: "a", delete_ids: ["b"] })
 	expect(await allocationsOf(record)).toEqual([["a", -5]])
-	expect((await getRecord(record)).is_pending).toBe(true)
+	expect((await getRecord(record)).is_incomplete).toBe(true)
 })
 
 test("Fix Duplicates: several allocated duplicates need a chosen source, and an invalid one changes nothing", async () => {

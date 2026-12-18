@@ -102,7 +102,7 @@ export default function MonthlyBudgetDialog({
 				setOpen(false)
 				return true
 			} catch (cause) {
-				return failSave(cause, "Unable to save this monthly budget.")
+				return failSave(cause, "Unable to save this Monthly Budget.")
 			}
 		})
 
@@ -119,7 +119,7 @@ export default function MonthlyBudgetDialog({
 				<DialogContent className="md:max-w-xl">
 					<DialogHeader>
 						<DialogTitle>
-							{monthlyBudget ? `Edit ${monthlyBudget.name}` : "Create monthly budget"}
+							{monthlyBudget ? `Edit ${monthlyBudget.name}` : "Create Monthly Budget"}
 						</DialogTitle>
 						<DialogDescription>
 							Name and colour apply to every month. The amount can differ by month.
@@ -298,7 +298,7 @@ export default function MonthlyBudgetDialog({
 									/>
 									<div>
 										<FieldLabel htmlFor="monthly-budget-archived">
-											Archive monthly budget
+											Archive Monthly Budget
 										</FieldLabel>
 										<p className="text-xs text-muted-foreground">
 											Existing Record assignments remain intact.
@@ -327,7 +327,7 @@ export default function MonthlyBudgetDialog({
 										? "Saving…"
 										: monthlyBudget
 											? "Save changes"
-											: "Create monthly budget"}
+											: "Create Monthly Budget"}
 								</Button>
 							</DialogFooter>
 						</form>

@@ -5,7 +5,6 @@ import {
 	Dialog,
 	DialogClose,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -49,7 +48,7 @@ export default function AccountDialog({
 				setIsOpen(false)
 				return true
 			} catch (cause) {
-				return failSave(cause, "Unable to save this account.")
+				return failSave(cause, "Unable to save this Account.")
 			}
 		})
 	}
@@ -60,9 +59,6 @@ export default function AccountDialog({
 			<DialogContent className="md:max-w-md">
 				<DialogHeader>
 					<DialogTitle>Edit Account</DialogTitle>
-					<DialogDescription>
-						Update the account name shown across Finpoint.
-					</DialogDescription>
 				</DialogHeader>
 
 				<form id="account-form" className="flex flex-col gap-4" onSubmit={handleSubmit}>

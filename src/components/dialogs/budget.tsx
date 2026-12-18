@@ -11,7 +11,6 @@ import {
 	Dialog,
 	DialogClose,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -30,21 +29,15 @@ import type { Budget } from "@/types"
 const COPY = {
 	create: {
 		title: "Create Budget",
-		description:
-			"Set a target amount and date window. Records can be auto-attached when they land inside the budget period.",
-		automatic:
-			"Attach records that land inside the date range as soon as the budget is created.",
-		submit: "Create budget",
-		failure: "Unable to create this budget.",
+		automatic: "Automatically attach Records inside this date range.",
+		submit: "Create Budget",
+		failure: "Unable to create this Budget.",
 	},
 	edit: {
 		title: "Edit Budget",
-		description:
-			"Update the target spend or switch between automatic and manual record assignment.",
-		automatic:
-			"When enabled, updates will also pull in records that fall inside the budget date range.",
+		automatic: "Saving also attaches Records inside this date range.",
 		submit: "Save changes",
-		failure: "Unable to save this budget.",
+		failure: "Unable to save this Budget.",
 	},
 }
 
@@ -105,7 +98,7 @@ export default function BudgetDialog({
 				}
 				return true
 			} catch (cause) {
-				toast.error(deleteFailureMessage(cause, "Unable to delete this budget."))
+				toast.error(deleteFailureMessage(cause, "Unable to delete this Budget."))
 				return false
 			}
 		})
@@ -127,7 +120,6 @@ export default function BudgetDialog({
 			<DialogContent className="md:max-w-2xl">
 				<DialogHeader>
 					<DialogTitle>{copy.title}</DialogTitle>
-					<DialogDescription>{copy.description}</DialogDescription>
 				</DialogHeader>
 
 				<form

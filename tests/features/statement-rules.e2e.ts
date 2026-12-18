@@ -1,4 +1,4 @@
-// Statement rules: the rules page (order, search, pause and delete), the rule editor (validation,
+// Statement Rules: the rules page (order, search, pause and delete), the rule editor (validation,
 // preview, actions and suggestions) and how rule cards enter.
 import type { Locator, Page } from "@playwright/test"
 import { fixture } from "../fixtures"
@@ -32,7 +32,7 @@ const operator = (dialog: Locator, row = 0) =>
 		.filter({ hasText: /^(contains|is exactly|matches regex)$/ })
 		.nth(row)
 
-test("Statement rules page: no rules shows an empty state that opens the rule editor", async ({
+test("Statement Rules page: no rules shows an empty state that opens the rule editor", async ({
 	page,
 }) => {
 	await seed(page, fixture("empty"))
@@ -42,7 +42,7 @@ test("Statement rules page: no rules shows an empty state that opens the rule ed
 	await expect(page.getByRole("dialog", { name: "New rule", exact: true })).toBeVisible()
 })
 
-test("Statement rules page: rules list in name order with their conditions, actions and match counts, and paused rules count nothing", async ({
+test("Statement Rules page: rules list in name order with their conditions, actions and match counts, and paused rules count nothing", async ({
 	page,
 }) => {
 	await page.goto("/statement-rules")
@@ -75,12 +75,12 @@ test("Statement rules page: rules list in name order with their conditions, acti
 	await expect(grab.getByText(/matching Statement/)).toHaveCount(0)
 
 	const archived = card(page, "Archived travel")
-	await expect(archived.getByText("Monthly budget", { exact: true })).toBeVisible()
+	await expect(archived.getByText("Monthly Budget", { exact: true })).toBeVisible()
 	await expect(archived.getByText("Travel", { exact: true })).toBeVisible()
 	await expect(archived.getByText("1 matching Statement", { exact: true })).toBeVisible()
 })
 
-test("Statement rules page: the sidebar's Rules link opens it, and pause, resume and delete last after a reload", async ({
+test("Statement Rules page: the sidebar's Rules link opens it, and pause, resume and delete last after a reload", async ({
 	page,
 	isMobile,
 }) => {
@@ -90,7 +90,7 @@ test("Statement rules page: the sidebar's Rules link opens it, and pause, resume
 	await page.getByRole("link", { name: "Rules", exact: true }).filter({ visible: true }).click()
 	await expect(page).toHaveURL(/\/statement-rules$/)
 	await expect(
-		page.getByRole("heading", { level: 1, name: "Statement rules", exact: true }),
+		page.getByRole("heading", { level: 1, name: "Statement Rules", exact: true }),
 	).toBeVisible()
 
 	const starbucks = card(page, "Starbucks coffee")
@@ -112,7 +112,7 @@ test("Statement rules page: the sidebar's Rules link opens it, and pause, resume
 	await expect(page.getByRole("button", { name: "Edit Groceries", exact: true })).toHaveCount(0)
 })
 
-test("Statement rules page: search narrows rules by name, condition text or filled-in value", async ({
+test("Statement Rules page: search narrows rules by name, condition text or filled-in value", async ({
 	page,
 }) => {
 	const base = fixture("populated").stores.statement_rules ?? []
@@ -145,7 +145,7 @@ test("Statement rules page: search narrows rules by name, condition text or fill
 	await expect(cards).toHaveCount(10)
 })
 
-test("Statement rules page: the search lives in the URL, survives a reload and one Back clears it", async ({
+test("Statement Rules page: the search lives in the URL, survives a reload and one Back clears it", async ({
 	page,
 }) => {
 	// The search appears once there are more than five rules.
@@ -177,7 +177,7 @@ test("Statement rule editor: invalid input shows its errors, then a valid rule, 
 	await expect(dialog.getByText("Name this rule.", { exact: true })).toBeVisible()
 	await expect(dialog.getByText("Enter text to look for.", { exact: true })).toBeVisible()
 	await expect(
-		dialog.getByText("Fill in at least one record field.", { exact: true }),
+		dialog.getByText("Fill in at least one Record field.", { exact: true }),
 	).toBeVisible()
 	await operator(dialog).click()
 	await pickOption(page.getByRole("option", { name: "matches regex", exact: true }))
@@ -224,7 +224,7 @@ test("Statement rule editor: the preview lists matching Statements and combines 
 }) => {
 	const dialog = await openNewRule(page)
 	await expect(
-		dialog.getByText("Type some text to look for and matching Statements appear here.", {
+		dialog.getByText("Enter a condition to preview matching Statements.", {
 			exact: true,
 		}),
 	).toBeVisible()
@@ -266,11 +266,11 @@ test("Statement rule editor: the preview lists matching Statements and combines 
 	).toBeVisible()
 })
 
-test("Statement rule editor: Monthly budget offers Not set and Unbudgeted as different choices and hides archived Monthly Budgets", async ({
+test("Statement rule editor: Monthly Budget offers Not set and Unbudgeted as different choices and hides archived Monthly Budgets", async ({
 	page,
 }) => {
 	const dialog = await openNewRule(page)
-	await dialog.getByLabel("Monthly budget", { exact: true }).click()
+	await dialog.getByLabel("Monthly Budget", { exact: true }).click()
 	for (const name of ["Not set", "Unbudgeted", "Daily", "Recurring"])
 		await expect(page.getByRole("option", { name, exact: true })).toBeVisible()
 	// Travel is archived.
@@ -283,24 +283,24 @@ test("Statement rule editor: Monthly budget offers Not set and Unbudgeted as dif
 	await dialog.getByLabel("Text to look for", { exact: true }).fill("grab")
 	await dialog.getByLabel("Title", { exact: true }).fill("Grab expense")
 	await page.keyboard.press("Escape")
-	await select(page, dialog, "Monthly budget", "Unbudgeted")
+	await select(page, dialog, "Monthly Budget", "Unbudgeted")
 	await dialog.getByRole("button", { name: "Create rule", exact: true }).click()
 	await expect(dialog).toHaveCount(0)
 	await page.reload()
 	const created = card(page, "Unbudgeted rule")
-	await expect(created.getByText("Monthly budget", { exact: true })).toBeVisible()
+	await expect(created.getByText("Monthly Budget", { exact: true })).toBeVisible()
 	await expect(created.getByText("Unbudgeted", { exact: true })).toBeVisible()
 	await expect(created.getByText("Grab expense", { exact: true })).toBeVisible()
 
-	// Not set fills in nothing, so the rule no longer names a Monthly budget at all.
+	// Not set fills in nothing, so the rule no longer names a Monthly Budget at all.
 	await page.getByRole("button", { name: "Edit Unbudgeted rule", exact: true }).click()
 	const editor = page.getByRole("dialog", { name: "Edit rule", exact: true })
-	await select(page, editor, "Monthly budget", "Not set")
+	await select(page, editor, "Monthly Budget", "Not set")
 	await editor.getByRole("button", { name: "Save changes", exact: true }).click()
 	await expect(editor).toHaveCount(0)
 	await page.reload()
 	await expect(created.getByText("Grab expense", { exact: true })).toBeVisible()
-	await expect(created.getByText("Monthly budget", { exact: true })).toHaveCount(0)
+	await expect(created.getByText("Monthly Budget", { exact: true })).toHaveCount(0)
 	await expect(created.getByText("Unbudgeted", { exact: true })).toHaveCount(0)
 })
 
@@ -361,7 +361,7 @@ test("Statement rule editor: opens and closes with motion, and without movement 
 	})
 })
 
-test("Statement rules page: rule cards enter as a cascade, and stay still under reduced motion", {
+test("Statement Rules page: rule cards enter as a cascade, and stay still under reduced motion", {
 	tag: "@motion",
 }, async ({ page, isMobile }) => {
 	for (const reducedMotion of ["no-preference", "reduce"] as const) {

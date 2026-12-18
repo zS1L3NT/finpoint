@@ -16,11 +16,11 @@ export async function listMonthlyBudgets() {
 async function createMonthlyBudget(input: { name: string; color: string }) {
 	const v = new Validator()
 	const name = v.text(input.name, "name")
-	const color = v.text(input.color, "color")
+	const color = v.text(input.color, "color", "The Colour field is required.")
 	v.throwIfInvalid()
 
 	if (await db.monthly_budgets.where("name").equals(name).first()) {
-		v.reject("name", "This monthly budget name is already taken.")
+		v.reject("name", "This Monthly Budget name is already taken.")
 		v.throwIfInvalid()
 	}
 	const max = (await db.monthly_budgets.toArray()).reduce(
@@ -45,15 +45,15 @@ async function updateMonthlyBudget(
 ) {
 	const v = new Validator()
 	const name = v.text(input.name, "name")
-	const color = v.text(input.color, "color")
+	const color = v.text(input.color, "color", "The Colour field is required.")
 	v.throwIfInvalid()
 
 	const existing = await db.monthly_budgets.get(id)
-	if (!existing) throw new Error("Monthly budget not found.")
+	if (!existing) throw new Error("Monthly Budget not found.")
 
 	const clash = await db.monthly_budgets.where("name").equals(name).first()
 	if (clash && clash.id !== id) {
-		v.reject("name", "This monthly budget name is already taken.")
+		v.reject("name", "This Monthly Budget name is already taken.")
 		v.throwIfInvalid()
 	}
 
@@ -80,7 +80,7 @@ async function updateMonthlyBudget(
 		archived: !!input.archived,
 	})
 	const saved = await db.monthly_budgets.get(id)
-	if (!saved) throw new Error("Monthly budget not found.")
+	if (!saved) throw new Error("Monthly Budget not found.")
 
 	return saved
 }
@@ -93,7 +93,7 @@ async function setMonthlyBudgetAmount(
 
 	if (!(await db.monthly_budgets.get(monthlyBudgetId))) {
 		const v = new Validator()
-		v.reject("monthly_budget_id", "Monthly budget not found.")
+		v.reject("monthly_budget_id", "Monthly Budget not found.")
 		v.throwIfInvalid()
 	}
 
@@ -158,7 +158,7 @@ export async function upsertMonthlyBudget(input: {
 }) {
 	const v = new Validator()
 	v.text(input.name, "name")
-	v.text(input.color, "color")
+	v.text(input.color, "color", "The Colour field is required.")
 	const { month, amount } = validateAmount(input, v)
 
 	const saved = await db.transaction(

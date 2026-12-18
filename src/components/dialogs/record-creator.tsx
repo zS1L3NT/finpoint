@@ -11,7 +11,6 @@ import {
 	useAppForm,
 } from "@/components/dialogs/record-form-fields"
 import RuleSuggestions, { ruleValueLabel } from "@/components/form/rule-suggestions"
-import { UiIcon as IconifyIcon } from "@/components/icon"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -19,19 +18,17 @@ import {
 	DialogBody,
 	DialogClose,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
 } from "@/components/ui/dialog"
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { canUseMonthlyBudget } from "@/lib/analytics"
-import { COLLAPSE_MOTION, TRANSITION } from "@/lib/motion"
+import { COLLAPSE_MOTION } from "@/lib/motion"
 import { cn, formatCurrency, formatDatetime, pluralize, round2 } from "@/lib/utils"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import { formChoices } from "@/logic/record-choices"
@@ -143,8 +140,8 @@ export default function RecordCreatorDialog({
 			value.slice(0, 10) !== inferredDatetime.value.slice(0, 10)
 				? undefined
 				: inferredDatetime.source === "description"
-					? "Inferred from the statement description."
-					: "Copied from the statement date.",
+					? "Inferred from the Statement description."
+					: "Copied from the Statement date.",
 		// The date and the time are marked apart: a date without a time fills midnight, which
 		// leaves the time unmarked as if the user had not been given one.
 		time:
@@ -152,7 +149,7 @@ export default function RecordCreatorDialog({
 				? undefined
 				: inferredDatetime.source === "description"
 					? "From the description."
-					: "From the statement.",
+					: "From the Statement.",
 	})
 	const categoriesFlat = categories.flatMap(category => [category, ...category.children])
 
@@ -217,7 +214,7 @@ export default function RecordCreatorDialog({
 						setSubmitError(
 							"Unable to create this Record. Refresh the page and try again.",
 						)
-						toast.error("Unable to create this record.")
+						toast.error("Unable to create this Record.")
 					}
 					return false
 				}
@@ -378,7 +375,7 @@ export default function RecordCreatorDialog({
 		suggestions: ruleSuggestions,
 		datetime: statements.length ? datetimeNote : undefined,
 		amount: statements.length
-			? "Autopopulated from the available statement amounts."
+			? "Autopopulated from the available Statement amounts."
 			: undefined,
 	}
 
@@ -403,12 +400,7 @@ export default function RecordCreatorDialog({
 				<DialogContent className={statements.length ? "md:max-w-4xl" : "md:max-w-lg"}>
 					{/* biome-ignore lint/plugin: a header bleeding out of the dialog's px-4 so its border spans the dialog, not a field gap */}
 					<DialogHeader className="-mx-4 border-b px-4 pr-12 pb-4">
-						<DialogTitle>Create New Record</DialogTitle>
-						<DialogDescription>
-							{statements.length
-								? `Allocate ${pluralize(statements.length, "statement")} to a new record.`
-								: "Add the details now; Statements can be allocated to it later."}
-						</DialogDescription>
+						<DialogTitle>Create Record</DialogTitle>
 					</DialogHeader>
 
 					<DialogBody>
@@ -463,7 +455,7 @@ export default function RecordCreatorDialog({
 								)}
 							>
 								<h3 className="text-sm leading-7 font-semibold">
-									Statement allocations
+									Statement Allocations
 								</h3>
 
 								<ScrollArea className="h-fit max-h-200">
@@ -476,39 +468,6 @@ export default function RecordCreatorDialog({
 										}))}
 										api={api}
 									/>
-
-									<AnimatePresence initial={false}>
-										{!statements.length && (
-											<motion.div
-												key="empty"
-												initial={{ opacity: 0, y: 6 }}
-												animate={{
-													opacity: 1,
-													y: 0,
-													transition: TRANSITION.base,
-												}}
-												exit={{
-													opacity: 0,
-													scale: 0.98,
-													transition: TRANSITION.fast,
-												}}
-											>
-												<Empty className="rounded-lg border border-dashed">
-													<EmptyHeader>
-														<EmptyMedia variant="icon">
-															<IconifyIcon icon="lucide:credit-card" />
-														</EmptyMedia>
-														<EmptyTitle>
-															Nothing to allocate yet
-														</EmptyTitle>
-														<EmptyDescription>
-															The Record starts without Statements.
-														</EmptyDescription>
-													</EmptyHeader>
-												</Empty>
-											</motion.div>
-										)}
-									</AnimatePresence>
 								</ScrollArea>
 
 								<AnimatePresence initial={false}>

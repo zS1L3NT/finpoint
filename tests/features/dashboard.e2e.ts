@@ -1,5 +1,5 @@
 // The Dashboard: its summary tiles, charts and cards, the scope picker, the Records sheet its
-// drills open, and the Monthly budgets card. Expected amounts are worked out by hand from the
+// drills open, and the Monthly Budgets card. Expected amounts are worked out by hand from the
 // populated scenario (tests/fixtures/populated.json); each derivation sits beside its number.
 //
 // October 2026, seen on 15 October:
@@ -123,7 +123,7 @@ test("Dashboard drills: every drill opens the Records sheet over the Dashboard f
 		],
 		[
 			"incomplete review link",
-			() => main.getByRole("link", { name: "4 incomplete Records", exact: true }).click(),
+			() => main.getByRole("link", { name: "4 Incomplete Records", exact: true }).click(),
 			{ is_allocated: "false" },
 		],
 		[
@@ -590,10 +590,10 @@ test("Dashboard review links: the links sit under the month subtitle and open wh
 		page.getByText("Through 15 Oct · SGD · Based on Record dates", { exact: true }),
 	)
 	const links = [
-		"4 incomplete Records",
+		"4 Incomplete Records",
 		"1 Pending Statement",
-		"6 unallocated Statements",
-		"4 unbudgeted spending Records",
+		"6 Unallocated Statements",
+		"4 Unbudgeted spending Records",
 	]
 	for (const name of links) {
 		const link = await box(page.getByRole("link", { name, exact: true }))
@@ -602,19 +602,19 @@ test("Dashboard review links: the links sit under the month subtitle and open wh
 		)
 		expect(link.y - (subtitle.y + subtitle.height), `${name}: close under it`).toBeLessThan(80)
 	}
-	await page.getByRole("link", { name: "4 incomplete Records", exact: true }).click()
+	await page.getByRole("link", { name: "4 Incomplete Records", exact: true }).click()
 	await expectSheetOverDashboard(page, { is_allocated: "false" })
 	await expect(sheet(page)).toHaveAccessibleName("Incomplete")
 	// Incomplete Records in October: Kopi Run, Hawker Dinner (partly allocated), Pasar Malam and
 	// Uniqlo Basics have no complete Allocation.
 	await expect(sheet(page)).toContainText("4 Records")
 	await closeSheet(page)
-	await page.getByRole("link", { name: "4 unbudgeted spending Records", exact: true }).click()
+	await page.getByRole("link", { name: "4 Unbudgeted spending Records", exact: true }).click()
 	await expectSheetOverDashboard(page, { show_unbudgeted: "true", effective_spending: "true" })
 	await expect(sheet(page)).toHaveAccessibleName("Unbudgeted")
 })
 
-test("Dashboard review links: one incomplete Record reads 1 incomplete Record and opens the Incomplete Records sheet", async ({
+test("Dashboard review links: one incomplete Record reads 1 Incomplete Record and opens the Incomplete Records sheet", async ({
 	page,
 }) => {
 	// One October Record with no Allocation, so its Statement amounts cannot tally: incomplete.
@@ -651,7 +651,7 @@ test("Dashboard review links: one incomplete Record reads 1 incomplete Record an
 		}),
 	)
 	await page.goto(OVERVIEW)
-	const link = page.getByRole("link", { name: "1 incomplete Record", exact: true })
+	const link = page.getByRole("link", { name: "1 Incomplete Record", exact: true })
 	await expect(link).toBeVisible()
 	await link.click()
 	await expectSheetOverDashboard(page, { is_allocated: "false" })
@@ -671,7 +671,7 @@ test.describe("empty Dashboard", () => {
 		await page.goto(OVERVIEW)
 		await expect(page.getByText("New to Finpoint?", { exact: true })).toBeVisible()
 		await expect(
-			page.getByRole("link", { name: "Import statements", exact: true }),
+			page.getByRole("link", { name: "Import Statements", exact: true }),
 		).toHaveAttribute("href", "/importer")
 		await page.getByRole("button", { name: "Try demo data", exact: true }).click()
 		await expect(page.getByText("Demo workspace loaded.", { exact: true })).toBeVisible()
@@ -697,7 +697,7 @@ test.describe("empty Dashboard", () => {
 			main.getByText("No spending in the available months.", { exact: true }),
 		).toBeVisible()
 		await expect(
-			main.getByText("Not enough history to compare categories yet.", { exact: true }),
+			main.getByText("Not enough history to compare Categories yet.", { exact: true }),
 		).toBeVisible()
 		await expect(main.getByText("0 spending days · $0.00", { exact: true })).toBeVisible()
 		await expect(main).not.toContainText(/NaN|Infinity/)
@@ -705,9 +705,9 @@ test.describe("empty Dashboard", () => {
 })
 
 // ---------------------------------------------------------------------------------------------
-// Monthly budgets card
+// Monthly Budgets card
 
-test("Monthly budgets card: at 1440×900 the donut grows to fill its card until the budget list reaches the bottom (D-028)", async ({
+test("Monthly Budgets card: at 1440×900 the donut grows to fill its card until the budget list reaches the bottom (D-028)", async ({
 	page,
 }) => {
 	// An October plan of 200.00 for Daily, which has spent 192.03 of it: the ring is painted
@@ -725,8 +725,8 @@ test("Monthly budgets card: at 1440×900 the donut grows to fill its card until 
 	)
 	await page.setViewportSize({ width: 1440, height: 900 })
 	await page.goto(OVERVIEW)
-	const budgets = card(page, "Monthly budgets", "Budgeted")
-	await expect(page.getByRole("group", { name: /^Monthly budget usage/ })).toBeVisible()
+	const budgets = card(page, "Monthly Budgets", "Budgeted")
+	await expect(page.getByRole("group", { name: /^Monthly Budget usage/ })).toBeVisible()
 	await budgets.scrollIntoViewIfNeeded()
 	await page.mouse.move(2, 2)
 	await settle(page)
@@ -792,7 +792,7 @@ test("Monthly budgets card: at 1440×900 the donut grows to fill its card until 
 	).toBeLessThanOrEqual(4)
 })
 
-test("Monthly budgets card: rows show their colour dot and a hover colour; hovering never selects, only a click does (D-023)", async ({
+test("Monthly Budgets card: rows show their colour dot and a hover colour; hovering never selects, only a click does (D-023)", async ({
 	browser,
 }) => {
 	for (const [width, height] of [
@@ -866,7 +866,7 @@ async function expectBudgetRows(page: Page, at: string) {
 	)
 }
 
-test("Monthly budgets card: a second click clears the selection, and editing the selected budget keeps it selected", async ({
+test("Monthly Budgets card: a second click clears the selection, and editing the selected budget keeps it selected", async ({
 	page,
 }) => {
 	await page.goto(OVERVIEW)
@@ -903,8 +903,8 @@ test("Spending forecast: under All budgets the combined line is named Total, fir
 }) => {
 	await page.emulateMedia({ colorScheme: "light" })
 	await page.goto(OVERVIEW)
-	const forecast = card(page, "Spending forecast", "Each colour shows")
-	await forecast.getByText("Each colour shows", { exact: false }).scrollIntoViewIfNeeded()
+	const forecast = card(page, "Spending forecast", "Highest-spend day")
+	await forecast.getByText("Highest-spend day", { exact: true }).scrollIntoViewIfNeeded()
 	await settle(page)
 	const names = ["Total", "Daily", "Recurring", "Unbudgeted"]
 	const entries = await Promise.all(
@@ -945,7 +945,7 @@ test("Spending forecast: the forecast rises by scheduled future payments, and th
 	page,
 }) => {
 	const chart = page.getByRole("application", { name: "Cumulative spending by day", exact: true })
-	const forecast = card(page, "Spending forecast", "Each colour shows")
+	const forecast = card(page, "Spending forecast", "Highest-spend day")
 	const legend = forecast.getByText(/^Scheduled( Records?)?$/)
 	/** The Total the forecast reads on 19, 20 and 31 October, in cents. */
 	const totals = async () => {
@@ -1023,7 +1023,7 @@ test("Spending forecast: scope options are All budgets, Daily and Recurring, and
 	await page.goto(OVERVIEW)
 	await page.getByRole("combobox", { name: "Spending scope", exact: true }).click()
 	await page.getByRole("option", { name: "Recurring", exact: true }).click()
-	const forecast = card(page, "Spending forecast", "Each colour shows")
+	const forecast = card(page, "Spending forecast", "Highest-spend day")
 	await expect(forecast.getByText("Recurring budget", { exact: true })).toBeVisible()
 	await expect(forecast.getByText("Total", { exact: true })).toHaveCount(0)
 })
@@ -1361,7 +1361,7 @@ test.describe("dense Dashboard", () => {
 // ---------------------------------------------------------------------------------------------
 // Overview figures
 
-test("Dashboard overview: summary, Monthly budgets, Category mix and Biggest changes reconcile, and a month change updates them", async ({
+test("Dashboard overview: summary, Monthly Budgets, Category mix and Biggest changes reconcile, and a month change updates them", async ({
 	page,
 }) => {
 	await page.goto(OVERVIEW)
@@ -1378,10 +1378,10 @@ test("Dashboard overview: summary, Monthly budgets, Category mix and Biggest cha
 		/^Total surplus rate/,
 	])
 		await expect(main.getByText(label).first(), label.source).toBeVisible()
-	// Monthly budgets: Daily 192.03 used with no plan; Recurring 0.00 of 0.00; Unbudgeted 94.60.
+	// Monthly Budgets: Daily 192.03 used with no plan; Recurring 0.00 of 0.00; Unbudgeted 94.60.
 	await expect(main.getByText("$192.03 used · no plan", { exact: true })).toBeVisible()
 	await expect(main.getByText("$0.00 of $0.00", { exact: true })).toBeVisible()
-	await expect(card(page, "Monthly budgets", /Unbudgeted\s*\$94\.60/)).toBeVisible()
+	await expect(card(page, "Monthly Budgets", /Unbudgeted\s*\$94\.60/)).toBeVisible()
 	// Category mix: gross 306.63; Shopping 100.00 gross with its refund netted to 80.00; income,
 	// transfers and savings are not spending.
 	const mix = page.getByRole("group", { name: "Categories in Oct 2026", exact: true })
@@ -1395,7 +1395,7 @@ test("Dashboard overview: summary, Monthly budgets, Category mix and Biggest cha
 	const housing = main.getByRole("link", { name: /^Housing/ })
 	await expect(housing).toContainText("vs $1,400.00 average")
 	await expect(housing).toContainText("▼ $1,400.00")
-	await expect(main.getByText(/^Against the 1-month average/)).toBeVisible()
+	await expect(main.getByText(/^Compared against the 1-month average/)).toBeVisible()
 	// September: 1,400.00 of rent and no income is a 1,400.00 shortfall with no rate.
 	await page.getByRole("button", { name: "Previous month", exact: true }).click()
 	await expect(page.getByRole("heading", { name: "September 2026", exact: true })).toBeVisible()
@@ -1543,7 +1543,7 @@ test("Biggest changes: saving a Record updates its Category's amount at once", a
 	)
 })
 
-test("Monthly budgets card: a zero plan and no plan stay distinct and never show an invalid percentage", async ({
+test("Monthly Budgets card: a zero plan and no plan stay distinct and never show an invalid percentage", async ({
 	page,
 }) => {
 	await page.goto(OVERVIEW)
@@ -1622,9 +1622,9 @@ test.describe("dense Dashboard on 1 November", () => {
 		await page.goto(OVERVIEW)
 		const list = page.getByRole("group", { name: /^Categories in / })
 		await expect(list.getByRole("link")).toHaveCount(5)
-		const more = page.getByRole("button", { name: /more categories$/ })
+		const more = page.getByRole("button", { name: /more Categories$/ })
 		await expect(more).toHaveAttribute("aria-expanded", "false")
-		const mix = card(page, "Categories this month", "more categories")
+		const mix = card(page, "Categories this month", "more Categories")
 		// The trend card ends with its month labels; its header alone stops at its description.
 		const trend = card(page, "Category trend", "Oct 2026")
 		const sameHeight = async () => {
@@ -1634,7 +1634,7 @@ test.describe("dense Dashboard on 1 November", () => {
 		await expect.poll(sameHeight).toBeLessThan(2)
 		await more.click()
 		expect(await list.getByRole("link").count()).toBeGreaterThan(5)
-		const fewer = page.getByRole("button", { name: "Show fewer categories", exact: true })
+		const fewer = page.getByRole("button", { name: "Show fewer Categories", exact: true })
 		await expect(fewer).toHaveAttribute("aria-expanded", "true")
 		await fewer.click()
 		await expect(list.getByRole("link")).toHaveCount(5)
@@ -1858,7 +1858,7 @@ test("Monthly overview header: the month heading stays put and fully painted whi
 	}
 })
 
-test("Monthly budgets donut: focusing a segment dims the others through in-between frames to 0.4", {
+test("Monthly Budgets donut: focusing a segment dims the others through in-between frames to 0.4", {
 	tag: "@motion",
 }, async ({ page }) => {
 	// October plans for both budgets, so the donut has two segments.

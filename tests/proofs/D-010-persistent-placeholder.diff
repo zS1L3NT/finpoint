@@ -1,8 +1,7 @@
 diff --git a/app/records/page.tsx b/app/records/page.tsx
-index 835d4292..5579ca77 100644
 --- a/app/records/page.tsx
 +++ b/app/records/page.tsx
-@@ -216,10 +216,12 @@ export default function RecordsPage() {
+@@ -176,10 +176,12 @@
  		[paginated],
  	)
  
@@ -14,5 +13,6 @@ index 835d4292..5579ca77 100644
  		<>
 +			<div className="m-4 h-40 rounded-md bg-muted" />
  			<PageContent>
- 				<PageHeader
- 					title="Records"
+ 				<PageHeader title="Records" />
+ 				<PaginatedDataTable
+Only in b/app/records: page.tsx.orig

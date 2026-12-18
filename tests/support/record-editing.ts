@@ -9,7 +9,7 @@ import { expect } from "./browser"
 export async function openRecordCreator(page: Page) {
 	await page.goto("/records")
 	await page.getByRole("button", { name: "Create Record", exact: true }).click()
-	const dialog = page.getByRole("dialog", { name: "Create New Record", exact: true })
+	const dialog = page.getByRole("dialog", { name: "Create Record", exact: true })
 	await expect(dialog).toBeVisible()
 	return dialog
 }
@@ -30,12 +30,12 @@ export async function openRecordEditor(page: Page, id: string) {
 export async function createRecordFor(page: Page, statementIds: string[]) {
 	await page.goto("/allocator?select=1")
 	for (const id of statementIds) {
-		const box = page.getByRole("checkbox", { name: `Select statement ${id}`, exact: true })
+		const box = page.getByRole("checkbox", { name: `Select Statement ${id}`, exact: true })
 		await expect(box).toBeVisible()
 		await box.click()
 	}
 	await page.getByRole("button", { name: "Create Record", exact: true }).click()
-	const dialog = page.getByRole("dialog", { name: "Create New Record", exact: true })
+	const dialog = page.getByRole("dialog", { name: "Create Record", exact: true })
 	await expect(dialog).toBeVisible()
 	return dialog
 }

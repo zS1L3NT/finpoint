@@ -125,7 +125,7 @@ export default function RecordsPage() {
 		() => ({
 			query,
 			onQueryChange: handleQueryChange,
-			searchPlaceholder: "Search title, people, location, description...",
+			searchPlaceholder: "Search title, People, Location, description...",
 			filters: (
 				<RecordFilters
 					categories={categories}
@@ -171,7 +171,7 @@ export default function RecordsPage() {
 	)
 	const tableFooter = useMemo(
 		() => ({
-			summary: `Showing ${paginated.data.length} of ${pluralize(paginated.total, "record")}.`,
+			summary: `Showing ${paginated.data.length} of ${pluralize(paginated.total, "Record")}.`,
 		}),
 		[paginated],
 	)
@@ -181,12 +181,7 @@ export default function RecordsPage() {
 	return (
 		<>
 			<PageContent>
-				<PageHeader
-					title="Records"
-					subtitle="Browse and manage your financial records."
-					description="Ledger view"
-					icon="lucide:receipt-text"
-				/>
+				<PageHeader title="Records" />
 				<PaginatedDataTable
 					paginated={paginated}
 					columns={columns}
@@ -195,7 +190,7 @@ export default function RecordsPage() {
 					mobileRow={mobileRow}
 					groupBy={byDay<Record>("Record")}
 					onRowClick={handleEdit}
-					emptyMessage="No records found."
+					emptyMessage="No Records found."
 					loading={recordsQuery === undefined || pageSize === undefined}
 				/>
 			</PageContent>
@@ -303,7 +298,7 @@ function RecordFilters({
 			/>
 
 			<FilterField
-				name="monthly budget"
+				name="Monthly Budget"
 				active={monthlyBudgetScope !== "all"}
 				onClear={() => changeMonthlyBudgetScope("all")}
 			>
@@ -342,12 +337,12 @@ function RecordFilters({
 			</FilterField>
 
 			<FilterSelect
-				name="treatment"
+				name="Treatment"
 				icon="lucide:chart-no-axes-combined"
 				value={treatment}
 				onValueChange={value => onChange({ treatment: value })}
 			>
-				<SelectItem value="all">Any treatment</SelectItem>
+				<SelectItem value="all">Any Treatment</SelectItem>
 				{TREATMENTS.map(item => (
 					<SelectItem key={item.value} value={item.value}>
 						{item.label}
@@ -477,7 +472,7 @@ function LocationFilter({
 	}
 
 	return (
-		<FilterField name="location" active={!!selected} onClear={() => onChange(null)}>
+		<FilterField name="Location" active={!!selected} onClear={() => onChange(null)}>
 			<Popover
 				open={open}
 				onOpenChange={next => {
@@ -504,7 +499,7 @@ function LocationFilter({
 						className="justify-self-start"
 					/>
 					<span className="truncate text-left" title={selectedNode?.text}>
-						{selectedNode?.name ?? "Any location"}
+						{selectedNode?.name ?? "Any Location"}
 					</span>
 					<IconifyIcon
 						icon="lucide:chevron-down"
@@ -520,7 +515,7 @@ function LocationFilter({
 					<Command shouldFilter={false}>
 						<div className="relative">
 							<CommandInput
-								placeholder="Search locations..."
+								placeholder="Search Locations..."
 								value={search}
 								onValueChange={setSearch}
 								className={selected ? "pr-6" : undefined}
@@ -531,7 +526,7 @@ function LocationFilter({
 									variant="ghost"
 									size="icon-xs"
 									className="absolute top-2.5 right-2.5 z-10"
-									aria-label="Clear location"
+									aria-label="Clear Location"
 									onClick={() => pick(null)}
 								>
 									<IconifyIcon icon="lucide:x" />
@@ -540,7 +535,7 @@ function LocationFilter({
 						</div>
 						<CommandList>
 							{empty ? (
-								<CommandEmpty>No locations found.</CommandEmpty>
+								<CommandEmpty>No Locations found.</CommandEmpty>
 							) : (
 								sectionRows.map(section =>
 									section.rows.length ? (

@@ -8,7 +8,7 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import { canUseMonthlyBudget, treatmentLabel } from "@/lib/analytics"
 import { locationLabel, partsText, shortParts } from "@/lib/locations"
 import { classForCurrency, cn, formatCurrency, parseDatetime } from "@/lib/utils"
-import { pendingBadges } from "@/logic/pending"
+import { incompleteBadges } from "@/logic/pending"
 import { pathRecord } from "@/routes"
 import type { Allocation, Record } from "@/types"
 
@@ -37,8 +37,8 @@ export function formatRowTime(datetime: string, grouped: boolean) {
 	return time === "12:00 AM" ? date.toFormat("d MMM yyyy") : date.toFormat("d MMM, h:mm a")
 }
 
-export function PendingBadge({ record }: { record: Record }) {
-	const badges = pendingBadges(record)
+export function IncompleteBadge({ record }: { record: Record }) {
+	const badges = incompleteBadges(record)
 	const [first] = badges
 	if (!first) return null
 	if (badges.length === 1) {
@@ -187,7 +187,7 @@ export function useRecordColumns<TRecord extends RecordRow>({
 						<div className="min-w-0 flex-1">
 							<p className="flex items-center gap-1.5">
 								<RecordTitle record={row.original} onOpen={onOpen} />
-								<PendingBadge record={row.original} />
+								<IncompleteBadge record={row.original} />
 							</p>
 							<RecordDetails
 								record={row.original}
@@ -210,7 +210,7 @@ export function useRecordColumns<TRecord extends RecordRow>({
 								? (row.original.pivot?.amount ?? 0)
 								: row.original.amount
 						}
-						showAllocated={amount === "amount" && row.original.is_pending}
+						showAllocated={amount === "amount" && row.original.is_incomplete}
 					/>
 				),
 			},
@@ -264,7 +264,7 @@ export function useRecordMobileRow<TRecord extends RecordRow>({
 	return useMemo(
 		() => (row: Row<TRecord>) => {
 			const record = row.original
-			const status = <PendingBadge record={record} />
+			const status = <IncompleteBadge record={record} />
 			const value = amount === "allocated" ? (record.pivot?.amount ?? 0) : record.amount
 
 			// Three cells (main, amount, actions) for the list's shared subgrid.
@@ -293,7 +293,7 @@ export function useRecordMobileRow<TRecord extends RecordRow>({
 					<RecordAmountCell
 						record={record}
 						value={value}
-						showAllocated={amount === "amount" && record.is_pending}
+						showAllocated={amount === "amount" && record.is_incomplete}
 					/>
 					{extraActions ? (
 						<div className="flex justify-end">{extraActions(record)}</div>

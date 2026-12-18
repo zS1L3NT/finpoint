@@ -196,12 +196,7 @@ export default function AllocatorPendingPage() {
 	return (
 		<>
 			<PageContent>
-				<PageHeader
-					title="Workflows"
-					subtitle="Replace pending statements with imported activity."
-					description="Statement replacement"
-					icon="lucide:replace"
-				/>
+				<PageHeader title="Workflows" />
 				<WorkflowTabs active="replace" />
 
 				{selectionMissing ? (
@@ -209,8 +204,7 @@ export default function AllocatorPendingPage() {
 						<IconifyIcon icon="lucide:info" />
 						<AlertTitle>Pending Statement unavailable</AlertTitle>
 						<AlertDescription>
-							It may already have been replaced or deleted. Choose another pending
-							Statement.
+							This Pending Statement was replaced or deleted.
 						</AlertDescription>
 					</Alert>
 				) : null}
@@ -221,7 +215,7 @@ export default function AllocatorPendingPage() {
 							"relative min-w-0 flex-col gap-4",
 							selectedPendingStatement ? "hidden @4xl/page:flex" : "flex",
 						)}
-						aria-label="Pending statements"
+						aria-label="Pending Statements"
 					>
 						<div className="flex flex-col gap-2">
 							<Input
@@ -231,7 +225,7 @@ export default function AllocatorPendingPage() {
 							/>
 							<FilterBar>
 								<FilterSelect
-									name="account"
+									name="Account"
 									icon="lucide:landmark"
 									value={accountId === "all" ? null : accountId}
 									onValueChange={value =>
@@ -294,19 +288,19 @@ export default function AllocatorPendingPage() {
 									<EmptyMedia variant="icon">
 										<IconifyIcon icon="lucide:inbox" />
 									</EmptyMedia>
-									<EmptyTitle>No pending Statements</EmptyTitle>
-									<EmptyDescription>
-										{activeFilterCount
-											? "No pending Statements match these filters."
-											: "Every Statement has been imported or replaced."}
-									</EmptyDescription>
+									<EmptyTitle>No Pending Statements</EmptyTitle>
+									{activeFilterCount ? (
+										<EmptyDescription>
+											No Pending Statements match these filters.
+										</EmptyDescription>
+									) : null}
 								</EmptyHeader>
 							</Empty>
 						)}
 
 						{pendingQuery !== undefined && defaultPageSize !== undefined && (
 							<PaginationFooter
-								summary={`Showing ${pendingStatements.data.length} of ${pluralize(pendingStatements.total, "pending Statement")}.`}
+								summary={`Showing ${pendingStatements.data.length} of ${pluralize(pendingStatements.total, "Pending Statement")}.`}
 								page={pendingStatements.current_page}
 								lastPage={pendingStatements.last_page}
 							/>
@@ -340,7 +334,7 @@ export default function AllocatorPendingPage() {
 											icon="lucide:arrow-left"
 											data-icon="inline-start"
 										/>
-										Back to pending Statements
+										Back to Pending Statements
 									</Button>
 									<div className="flex flex-col gap-2">
 										<div className="grid gap-3 rounded-xl border bg-muted/20 p-3">
@@ -350,7 +344,7 @@ export default function AllocatorPendingPage() {
 													className="size-3.5"
 												/>
 												<Badge variant="secondary">Pending</Badge>
-												<span>Replacing pending Statement</span>
+												<span>Replacing Pending Statement</span>
 											</p>
 											<div className="flex items-start justify-between gap-3">
 												<div className="min-w-0">
@@ -363,13 +357,15 @@ export default function AllocatorPendingPage() {
 															selectedPendingStatement.datetime,
 														)}{" "}
 														·{" "}
-														{selectedPendingStatement.allocation_count}{" "}
-														Allocation
+														{pluralize(
+															selectedPendingStatement.allocation_count,
+															"Allocation",
+														)}{" "}
 														{selectedPendingStatement.allocation_count ===
 														1
-															? ""
-															: "s"}{" "}
-														carry over
+															? "carries"
+															: "carry"}{" "}
+														over
 													</p>
 												</div>
 												<span
@@ -480,10 +476,10 @@ export default function AllocatorPendingPage() {
 											<EmptyMedia variant="icon">
 												<IconifyIcon icon="lucide:replace" />
 											</EmptyMedia>
-											<EmptyTitle>Select a pending Statement</EmptyTitle>
+											<EmptyTitle>Select a Pending Statement</EmptyTitle>
 											<EmptyDescription>
-												Choose a placeholder to see similar imported
-												Statements that can inherit its Allocations.
+												Allocations carry over to the imported Statement you
+												pick.
 											</EmptyDescription>
 										</EmptyHeader>
 									</Empty>
@@ -615,7 +611,7 @@ function CandidateResults({
 						</EmptyTitle>
 						<EmptyDescription>
 							{scope === "suggested"
-								? "Search by description or browse all unallocated imports for this Account."
+								? "Try All unallocated imports."
 								: "No imported Statements match this search."}
 						</EmptyDescription>
 					</EmptyHeader>

@@ -14,7 +14,7 @@ import {
 } from "../support/painted"
 import { box, inRow, openRecord, pageHeading, settle } from "../support/shell"
 
-const RECORD_SEARCH = "Search title, people, location, description..."
+const RECORD_SEARCH = "Search title, People, Location, description..."
 const STATEMENT_SEARCH = "Search descriptions..."
 
 test("list rows: clicking a row's amount, not its title, opens it (D-001)", async ({ page }) => {
@@ -117,7 +117,7 @@ test("filter bar: every filter has the same 9.5rem width on every page, a long d
 				const [r = 0, g = 0, b = 0, a = 0] = context.getImageData(0, 0, 1, 1).data
 				return ((r + g + b) / 3) * (a / 255)
 			})
-	expect(await border(/^Any category$/), "an idle filter").toBeLessThan(120)
+	expect(await border(/^Any Category$/), "an idle filter").toBeLessThan(120)
 	expect(await border(/100/), "the active filter").toBeGreaterThan(200)
 })
 
@@ -126,11 +126,11 @@ test("filter bar: active filters match the Clear count one for one and each rese
 }) => {
 	for (const [url, name] of [
 		["/records?is_allocated=false", "status"],
-		["/records?show_unbudgeted=1", "monthly budget"],
+		["/records?show_unbudgeted=1", "Monthly Budget"],
 		["/records?start_date=2026-10-01&end_date=2026-10-31", "date"],
 		["/records?min_amount=-100", "amount"],
 		["/statements?is_pending=true", "status"],
-		["/statements?is_unallocated=true", "allocation"],
+		["/statements?is_unallocated=true", "Allocation"],
 		["/statements?min_amount=-100", "amount"],
 	] as const) {
 		await page.goto(url)
@@ -181,7 +181,8 @@ test("list amounts: money out paints red, money in paints green and zero neither
 			["Returned Kettle", "$20.00", "green"],
 			["Rounding Adjustment", "$0.00", "neutral"],
 		] as const) {
-			await openRecord(page, title).scrollIntoViewIfNeeded()
+			// Centred, so a row the page leaves on the viewport's last pixel row is not read there.
+			await openRecord(page, title).evaluate(row => row.scrollIntoView({ block: "center" }))
 			await expect
 				.poll(
 					async () => (await inRow(page, openRecord(page, title), amount)).length,
@@ -237,8 +238,8 @@ test("list pagination: search stays in the URL, paging moves the URL, a new sear
 }) => {
 	await seed(page, fixture("dense"))
 	for (const [route, noun, search] of [
-		["/records", "record", RECORD_SEARCH],
-		["/statements", "statement", STATEMENT_SEARCH],
+		["/records", "Record", RECORD_SEARCH],
+		["/statements", "Statement", STATEMENT_SEARCH],
 	] as const) {
 		await page.goto(`${route}?per_page=10`)
 		await expect(page.getByText(new RegExp(`^Showing 10 of \\d+ ${noun}s\\.$`))).toBeVisible()
@@ -263,7 +264,7 @@ test("list pagination: search stays in the URL, paging moves the URL, a new sear
 	}
 	// 60 Records at 10 a page make 6 pages; page 999 shows the sixth.
 	await page.goto("/records?per_page=10&page=999")
-	await expect(page.getByText("Showing 10 of 60 records.", { exact: true })).toBeVisible()
+	await expect(page.getByText("Showing 10 of 60 Records.", { exact: true })).toBeVisible()
 	await expect(page.locator('[aria-current="page"]')).toHaveText("6")
 	await expect(page.getByRole("link", { name: "Go to next page" })).toHaveAttribute(
 		"aria-disabled",
@@ -277,8 +278,8 @@ test("Records table: the Category filter narrows Records and survives a reload",
 	page,
 }) => {
 	await page.goto("/records")
-	await page.getByRole("button", { name: "Any category", exact: true }).click()
-	await page.getByPlaceholder("Search categories...").fill("Groceries")
+	await page.getByRole("button", { name: "Any Category", exact: true }).click()
+	await page.getByPlaceholder("Search Categories...").fill("Groceries")
 	await page.getByRole("option", { name: "Groceries", exact: true }).click()
 	await page.keyboard.press("Escape")
 	await expect(page).toHaveURL(new RegExp(`category_ids=${IDS.categories.groceries}`))
@@ -295,7 +296,7 @@ test("Category filter: opening it by click or by keyboard leaves the page where 
 }) => {
 	await seed(page, fixture("dense"))
 	await page.goto("/records")
-	const trigger = page.getByRole("button", { name: "Any category", exact: true })
+	const trigger = page.getByRole("button", { name: "Any Category", exact: true })
 	const first = page.getByRole("option").first()
 	await expect(trigger).toBeVisible()
 	const scrollY = () => page.evaluate(() => window.scrollY)
@@ -325,15 +326,15 @@ test("Records table: zero and signed amount filters apply, a day subtotals posit
 }) => {
 	await page.goto("/records?min_amount=0&max_amount=0")
 	await expect(openRecord(page, "Rounding Adjustment")).toBeVisible()
-	await expect(page.getByText("Showing 1 of 1 record.", { exact: true })).toBeVisible()
+	await expect(page.getByText("Showing 1 of 1 Record.", { exact: true })).toBeVisible()
 	// Between -100 and -80: FairPrice Run (-84.20) and Uniqlo Basics (-100), not the +20 refund.
 	await page.goto("/records?min_amount=-100&max_amount=-80")
 	await expect(openRecord(page, "FairPrice Run")).toBeVisible()
 	await expect(openRecord(page, "Uniqlo Basics")).toBeVisible()
-	await expect(page.getByText("Showing 2 of 2 records.", { exact: true })).toBeVisible()
+	await expect(page.getByText("Showing 2 of 2 Records.", { exact: true })).toBeVisible()
 	await page.goto("/records?min_amount=20&max_amount=20")
 	await expect(openRecord(page, "Returned Kettle")).toBeVisible()
-	await expect(page.getByText("Showing 1 of 1 record.", { exact: true })).toBeVisible()
+	await expect(page.getByText("Showing 1 of 1 Record.", { exact: true })).toBeVisible()
 	// 3 October holds MRT Fare (-2.10) and Cashback (+3.50): a subtotal of $1.40.
 	await page.goto("/records?start_date=2026-10-03&end_date=2026-10-03")
 	await expect(
@@ -348,7 +349,7 @@ test("Records table: zero and signed amount filters apply, a day subtotals posit
 	await page.getByRole("button", { name: "Apply", exact: true }).click()
 	await expect(page).toHaveURL(/min_amount=0/)
 	await expect(page).toHaveURL(/max_amount=0/)
-	await expect(page.getByText("Showing 1 of 1 record.", { exact: true })).toBeVisible()
+	await expect(page.getByText("Showing 1 of 1 Record.", { exact: true })).toBeVisible()
 	await expect(openRecord(page, "Rounding Adjustment")).toBeVisible()
 })
 
@@ -377,7 +378,7 @@ test("rows per page: Settings sets the default for every list, and per_page stil
 }) => {
 	await seed(page, fixture("dense"))
 	await page.goto("/records")
-	await expect(page.getByText("Showing 25 of 60 records.", { exact: true })).toBeVisible()
+	await expect(page.getByText("Showing 25 of 60 Records.", { exact: true })).toBeVisible()
 	await page.goto("/settings")
 	const input = page.getByLabel("Default rows per page")
 	const save = page.getByRole("button", { name: "Save rows per page" })
@@ -385,15 +386,15 @@ test("rows per page: Settings sets the default for every list, and per_page stil
 	await save.click()
 	await expect(save).toBeDisabled()
 	await page.goto("/records")
-	await expect(page.getByText("Showing 50 of 60 records.", { exact: true })).toBeVisible()
+	await expect(page.getByText("Showing 50 of 60 Records.", { exact: true })).toBeVisible()
 	await page.goto("/settings")
 	await input.fill("7")
 	await save.click()
 	await expect(save).toBeDisabled()
 	await page.goto("/statements")
-	await expect(page.getByText(/^Showing 7 of \d+ statements\.$/)).toBeVisible()
+	await expect(page.getByText(/^Showing 7 of \d+ Statements\.$/)).toBeVisible()
 	await page.goto("/records?per_page=100")
-	await expect(page.getByText("Showing 60 of 60 records.", { exact: true })).toBeVisible()
+	await expect(page.getByText("Showing 60 of 60 Records.", { exact: true })).toBeVisible()
 })
 
 test("Records search: fast typing keeps every keystroke, and one Back undoes the search even after an erased keystroke", async ({
@@ -402,7 +403,7 @@ test("Records search: fast typing keeps every keystroke, and one Back undoes the
 	await seed(page, fixture("dense"))
 	await page.goto("/records")
 	const search = page.getByPlaceholder(RECORD_SEARCH)
-	await expect(page.getByText("Showing 25 of 60 records.", { exact: true })).toBeVisible()
+	await expect(page.getByText("Showing 25 of 60 Records.", { exact: true })).toBeVisible()
 	// Every keystroke lands before the router commits any of them.
 	await search.evaluate((input: HTMLInputElement, text: string) => {
 		const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set
@@ -414,12 +415,12 @@ test("Records search: fast typing keeps every keystroke, and one Back undoes the
 		}
 	}, "Dense Record 12")
 	await expect(page).toHaveURL(/query=Dense(\+|%20)Record(\+|%20)12$/)
-	await expect(page.getByText("Showing 1 of 1 record.", { exact: true })).toBeVisible()
+	await expect(page.getByText("Showing 1 of 1 Record.", { exact: true })).toBeVisible()
 	await expect(search).toHaveValue("Dense Record 12")
 	await page.goBack()
 	await expect(page).not.toHaveURL(/query=/)
 	await expect(search).toHaveValue("")
-	await expect(page.getByText("Showing 25 of 60 records.", { exact: true })).toBeVisible()
+	await expect(page.getByText("Showing 25 of 60 Records.", { exact: true })).toBeVisible()
 
 	await page.goto("/records?query=Dense")
 	await expect(search).toHaveValue("Dense")
@@ -444,7 +445,7 @@ test("Categories page: search lives in the URL, survives a reload and one Back c
 	page,
 }) => {
 	await page.goto("/categories")
-	const search = page.getByRole("searchbox", { name: "Search categories", exact: true })
+	const search = page.getByRole("searchbox", { name: "Search Categories", exact: true })
 	await search.fill("Groceries")
 	await expect(page).toHaveURL(/query=Groceries/)
 	await page.reload()
@@ -541,8 +542,8 @@ test("Locations: rows keep the Place and Area, the preview reads plainly, and th
 	await expect(preview).toContainText("Johor Bahru, Malaysia")
 	await expect(preview.getByRole("link", { name: /Camp5|Johor/ })).toHaveCount(0)
 	await page.keyboard.press("Escape")
-	await page.getByRole("button", { name: "Any location", exact: true }).click()
-	await page.getByPlaceholder("Search locations...").fill("Paradigm")
+	await page.getByRole("button", { name: "Any Location", exact: true }).click()
+	await page.getByPlaceholder("Search Locations...").fill("Paradigm")
 	await page.getByRole("option").filter({ hasText: "Paradigm Mall" }).click()
 	await expect(page).toHaveURL(/location=l-mall/)
 	// The climb is inside the mall and the taxi goes to it.
@@ -556,8 +557,8 @@ test("Location filter: searching a City keeps the tree, with the City under its 
 }) => {
 	await seed(page, locationFixture())
 	await page.goto("/records")
-	await page.getByRole("button", { name: "Any location", exact: true }).click()
-	const search = page.getByPlaceholder("Search locations...")
+	await page.getByRole("button", { name: "Any Location", exact: true }).click()
+	const search = page.getByPlaceholder("Search Locations...")
 	const option = (name: string) => page.getByRole("option").filter({ hasText: name })
 	const left = async (name: string) => {
 		const label = option(name).getByText(name, { exact: true })
@@ -740,7 +741,7 @@ test("Replace pending queue: dense queue rows enter as a cascade, and stay still
 	await tall(page)
 	// Each queue row is the button that picks a Pending Statement.
 	const queue = page
-		.getByRole("region", { name: "Pending statements", exact: true })
+		.getByRole("region", { name: "Pending Statements", exact: true })
 		.getByRole("button", { name: /^Dense pending \d+ / })
 	for (const reducedMotion of ["no-preference", "reduce"] as const) {
 		await page.emulateMedia({ reducedMotion })
@@ -827,7 +828,7 @@ test("list refilter: changed results enter with the row entrance, including from
 		expectVisibleRowCascade(asRowSamples(changed), 2)
 		await page.goto(`${route}?query=no-such-result&per_page=100`)
 		await expect(
-			page.getByText(/^No (records|statements) found\.$/).filter({ visible: true }),
+			page.getByText(/^No (Records|Statements) found\.$/).filter({ visible: true }),
 		).toBeVisible()
 		const fromNothing = await paintedRows(page, rows(page), () =>
 			page.getByPlaceholder(search).fill(""),
@@ -842,7 +843,7 @@ test("list paging: a new page fades in without restarting the rise", { tag: "@mo
 	await tall(page)
 	for (const route of ["/records", "/statements"]) {
 		await page.goto(`${route}?per_page=5`)
-		await expect(page.getByText(/^Showing 5 of \d+ (records|statements)\.$/)).toBeVisible()
+		await expect(page.getByText(/^Showing 5 of \d+ (Records|Statements)\.$/)).toBeVisible()
 		await settle(page)
 		const samples = await paintedRows(
 			page,
@@ -872,7 +873,7 @@ test("list refilter: rows narrowed mid-rise settle back in line", { tag: "@motio
 	expect(resting.length).toBeGreaterThanOrEqual(2)
 
 	await page.goto("/records?query=no-such-result&per_page=100")
-	await expect(page.getByText("No records found.").filter({ visible: true })).toBeVisible()
+	await expect(page.getByText("No Records found.").filter({ visible: true })).toBeVisible()
 	const search = page.getByPlaceholder(RECORD_SEARCH)
 	// Clear the search, and narrow it again on the first frame something is still rising.
 	await search.fill("")

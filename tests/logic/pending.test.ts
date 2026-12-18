@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "bun:test"
 import { db } from "@/data/db"
-import { pendingBadges } from "@/logic/pending"
+import { incompleteBadges } from "@/logic/pending"
 import { getRecord, listRecords } from "@/logic/records"
 import { createPendingStatement } from "@/logic/statements"
 import { workspace } from "../support/database"
@@ -53,7 +53,7 @@ const record = (amount: number, allocations: { statementId: string; amount: numb
 		categoryId: "dining",
 		allocations,
 	})
-const badgesOf = async (id: string) => pendingBadges(await getRecord(id))
+const badgesOf = async (id: string) => incompleteBadges(await getRecord(id))
 
 test("Record status: Mismatch for none, partial or over allocation, Pending for a Pending Statement, and both stack (D-046)", async () => {
 	const big = await confirmed("big", -100)
@@ -66,7 +66,7 @@ test("Record status: Mismatch for none, partial or over allocation, Pending for 
 
 	expect(await badgesOf(tally)).toEqual([])
 	expect(await badgesOf(none)).toEqual([
-		{ label: "Mismatch", reason: "No statements allocated yet" },
+		{ label: "Mismatch", reason: "No Statements allocated yet" },
 	])
 	expect(await badgesOf(partial)).toEqual([
 		{ label: "Mismatch", reason: "-$14.50 of -$60.00 allocated" },
@@ -95,11 +95,11 @@ test("Record status: a $0.00 Record whose Allocations total $0.00 is complete, a
 	])
 	const empty = await record(0)
 
-	expect((await getRecord(netZero)).is_pending).toBe(false)
+	expect((await getRecord(netZero)).is_incomplete).toBe(false)
 	expect(await badgesOf(netZero)).toEqual([])
-	expect((await getRecord(empty)).is_pending).toBe(true)
+	expect((await getRecord(empty)).is_incomplete).toBe(true)
 	expect(await badgesOf(empty)).toEqual([
-		{ label: "Mismatch", reason: "No statements allocated yet" },
+		{ label: "Mismatch", reason: "No Statements allocated yet" },
 	])
 })
 
@@ -115,7 +115,12 @@ test("Record badge: several Pending Statements are counted, and an overshoot rea
 		{ label: "Pending", reason: "Awaiting confirmation of 2 Pending Statements" },
 	])
 	expect(
-		pendingBadges({ amount: 0, allocated_amount: -10, allocation_count: 1, is_pending: true }),
+		incompleteBadges({
+			amount: 0,
+			allocated_amount: -10,
+			allocation_count: 1,
+			is_incomplete: true,
+		}),
 	).toEqual([{ label: "Mismatch", reason: "-$10.00 of $0.00 allocated" }])
 })
 

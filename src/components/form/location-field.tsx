@@ -116,7 +116,7 @@ export default function LocationField({
 					<PlaceInput
 						id={id}
 						placeholder="From"
-						ariaLabel="From location"
+						ariaLabel="From Location"
 						autopopulated={autopopulated}
 						value={value.location}
 						known={known}
@@ -131,7 +131,7 @@ export default function LocationField({
 					<PlaceInput
 						id={`${id}-to`}
 						placeholder="To"
-						ariaLabel="To location"
+						ariaLabel="To Location"
 						value={value.to_location}
 						known={known}
 						types={types}

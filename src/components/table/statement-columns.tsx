@@ -32,7 +32,7 @@ export function StatementBadges({
 				<Badge variant="destructive" asChild>
 					<Link
 						href={pathAllocatorDuplicates({ account_id: statement.account.id })}
-						title="Possible duplicate statement. Review and fix duplicates."
+						title="Possible duplicate Statement"
 					>
 						Duplicate?
 					</Link>

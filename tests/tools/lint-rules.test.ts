@@ -1,4 +1,4 @@
-// Self-tests of the seven lint-guarded decisions (docs/decisions.md): each Biome plugin in lint/
+// Self-tests of the nine lint-guarded decisions (docs/decisions.md): each Biome plugin in lint/
 // must flag the code of a real past mistake, kept verbatim in tests/tools/lint-fixtures/, and
 // stay silent on the file that code came from as it is today.
 //
@@ -72,23 +72,29 @@ const fixtureFile = (name: string) =>
 	readFileSync(join(import.meta.dir, "lint-fixtures", name), "utf8")
 const fixture = (id: string) => fixtureFile(`${id}.tsx`)
 
-/** One rule: the file today that its fixture's code came from. */
-const RULES = [
+/** One rule: the file today that its fixture's code came from, and the fixture when it is not `<id>.tsx`. */
+const RULES: { id: string; file: string; fixture?: string }[] = [
 	{ id: "D-005", file: "src/components/table/filter-bar.tsx" },
 	{ id: "D-013", file: "src/components/layout/app-sidebar.tsx" },
 	{ id: "D-025", file: "app/(month)/page.tsx" },
 	{ id: "D-039", file: "app/(month)/page.tsx" },
 	{ id: "D-061", file: "src/components/form/rule-suggestions.tsx" },
 	{ id: "D-100", file: "app/(month)/page.tsx" },
+	{ id: "D-100", file: "app/settings/page.tsx", fixture: "D-100-en-dash.tsx" },
 	{ id: "D-101", file: "src/components/dialogs/category.tsx" },
+	{ id: "D-102", file: "app/(month)/page.tsx" },
+	{ id: "D-103", file: "src/components/dialogs/record-creator.tsx" },
 ]
 
 describe("lint rules", () => {
-	for (const { id, file } of RULES) {
+	for (const { id, file, fixture: name } of RULES) {
 		test(`${file}: the plugin flags its past mistake and passes today's file (${id})`, () => {
-			const past = lintAt(file, fixture(id))
+			// A past mistake can break two rules at once (the D-039 fixture also writes "monthly
+			// budgets"), so this rule's own diagnostics are the ones that must be there.
+			const past = lintAt(file, name ? fixtureFile(name) : fixture(id)).filter(d =>
+				d.message.endsWith(`(${id})`),
+			)
 			expect(past.length).toBeGreaterThan(0)
-			for (const d of past) expect(d.message.endsWith(`(${id})`)).toBe(true)
 
 			const today = lintAt(file, readFileSync(join(ROOT, file), "utf8"))
 			expect(today.filter(d => d.message.endsWith(`(${id})`))).toEqual([])
@@ -189,7 +195,7 @@ const WRITTEN: {
 				code: `export const a = { title: "Pending Statement", description: "Fine" }`,
 			},
 			{ flagged: false, code: `export const a = { label: "Pending records" }` },
-			{ flagged: false, code: `export const a = { title: "Incomplete records" }` },
+			{ flagged: false, code: `export const a = { title: "Incomplete Records" }` },
 		],
 	},
 	{
@@ -227,6 +233,93 @@ const WRITTEN: {
 				flagged: false,
 				code: `export const a = <Input placeholder={x ? "Pick" : "Search a..."} />`,
 			},
+		],
+	},
+	{
+		id: "D-100",
+		path: "src/components/x.tsx",
+		title: "an en dash standing alone is an empty value written wrong, and one inside a range is not",
+		cases: [
+			{ flagged: true, code: `export const a = "–"` },
+			{ flagged: true, code: `export const a = '–'` },
+			{ flagged: true, code: `export const a = x ? "–" : "-"` },
+			{ flagged: true, code: `export const a = <td>–</td>` },
+			{ flagged: true, code: `export const a = <td> – </td>` },
+			{ flagged: true, code: `export const a = <td>—</td>` },
+			{ flagged: true, code: "export const a = <td>{`–`}</td>" },
+			{ flagged: true, code: "export const a = ` – `" },
+			{ flagged: true, code: "export const a = `${x} — ${y}`" },
+			{ flagged: false, code: `export const a = "-"` },
+			{ flagged: false, code: `export const a = "1–5"` },
+			{ flagged: false, code: `export const a = "Settings – Data"` },
+			{ flagged: false, code: "export const a = `${from} – ${to}`" },
+			{ flagged: false, code: `export const a = <p>days 1–5</p>` },
+		],
+	},
+	{
+		id: "D-102",
+		path: "src/components/x.tsx",
+		title: "a status phrase is caught with either word in lower case, in text, attributes, strings and templates",
+		cases: [
+			{ flagged: true, code: `export const a = <p>1 incomplete Record</p>` },
+			{ flagged: true, code: `export const a = <p>2 Incomplete records</p>` },
+			{ flagged: true, code: `export const a = "No pending Statements"` },
+			{ flagged: true, code: `export const a = "Back to Pending statements"` },
+			{ flagged: true, code: `export const a = <p>6 unallocated Statements</p>` },
+			{ flagged: true, code: `export const a = <p>4 Unbudgeted spending records</p>` },
+			{ flagged: true, code: `export const a = <p>4 unbudgeted spending Records</p>` },
+			{ flagged: true, code: `export const a = <p>4 Unbudgeted Spending Records</p>` },
+			{
+				flagged: true,
+				code: "export const a = `${n} pending Statement${n === 1 ? '' : 's'}`",
+			},
+			{
+				flagged: true,
+				code: `export const a = <Input aria-label="Select pending Statement" />`,
+			},
+			{
+				flagged: true,
+				code: `export const a = toast.error("Pending statement could not be replaced.")`,
+			},
+			{ flagged: false, code: `export const a = <p>1 Incomplete Record</p>` },
+			{ flagged: false, code: `export const a = <p>6 Unallocated Statements</p>` },
+			{ flagged: false, code: `export const a = <p>No Pending Statements</p>` },
+			{ flagged: false, code: `export const a = <p>4 Unbudgeted spending Records</p>` },
+			{ flagged: false, code: `export const a = <Badge>Pending</Badge>` },
+			{
+				flagged: false,
+				code: `export const a = <p>The imported Statement must be fully unallocated.</p>`,
+			},
+			{ flagged: false, code: `export const a = <p>Records that are incomplete</p>` },
+			{ flagged: false, code: `export const a = <p>All unbudgeted spending is shown</p>` },
+			{ flagged: false, code: `// 1 incomplete Record, in a comment` },
+		],
+	},
+	{
+		id: "D-103",
+		path: "src/components/x.tsx",
+		title: "a two-word domain name with a lower-case word is caught, and Create New Record with it",
+		cases: [
+			{ flagged: true, code: `export const a = <p>Monthly budgets</p>` },
+			{ flagged: true, code: `export const a = <p>monthly budget</p>` },
+			{ flagged: true, code: `export const a = "Create monthly budget"` },
+			{ flagged: true, code: `export const a = "Default Monthly budget"` },
+			{ flagged: true, code: "export const a = `Edit monthly budget ${x}`" },
+			{ flagged: true, code: `export const a = <PageHeader title="Statement rules" />` },
+			{ flagged: true, code: `export const a = "Create a statement rule"` },
+			{ flagged: true, code: `export const a = "Statement rule"` },
+			{
+				flagged: true,
+				code: `export const a = <DialogTitle>Create New Record</DialogTitle>`,
+			},
+			{ flagged: false, code: `export const a = <p>Monthly Budgets</p>` },
+			{ flagged: false, code: `export const a = "Create Monthly Budget"` },
+			{ flagged: false, code: `export const a = <PageHeader title="Statement Rules" />` },
+			{ flagged: false, code: `export const a = <p>All budgets</p>` },
+			{ flagged: false, code: `export const a = <DialogTitle>Create Record</DialogTitle>` },
+			{ flagged: false, code: `export const a = <p>Create a new Record</p>` },
+			{ flagged: false, code: `export const a = <Input id="monthly-budget-archived" />` },
+			{ flagged: false, code: `export const a = monthly_budget_id` },
 		],
 	},
 ]
@@ -507,4 +600,58 @@ describe("double cast", () => {
 		for (const path of ["src/logic/x.ts", "src/data/x.ts", "src/lib/x.ts"])
 			expect(lintAt(path, code)).toEqual([])
 	})
+})
+
+describe("allocator name", () => {
+	test("src/components/dialogs/statement.tsx: the plugin flags its past mistake and passes today's file (allocator)", () => {
+		const file = "src/components/dialogs/statement.tsx"
+		const past = lintAt(file, fixtureFile("allocator-statement.tsx"))
+		expect(past.length).toBeGreaterThan(0)
+		for (const d of past) expect(d.message.endsWith("(allocator)")).toBe(true)
+
+		const today = lintAt(file, readFileSync(join(ROOT, file), "utf8"))
+		expect(today.filter(d => d.message.endsWith("(allocator)"))).toEqual([])
+	})
+
+	test("src/components/x.tsx: written case, the internal name Allocator is caught in text and strings, and the page labels pass (allocator)", () => {
+		const list: [boolean, string][] = [
+			[true, `export const a = <p>Allocate from the Allocator.</p>`],
+			[true, `export const a = "the Allocator"`],
+			[true, "export const a = `${n} in the Allocator`"],
+			[false, `export const AllocatorPage = () => null`],
+			[false, `export const a = <p>Allocate to Records, in Workflows</p>`],
+			[false, `export const a = "allocator"`],
+			[false, `export const a = <Link href={pathAllocator()}>Workflows</Link>`],
+		]
+		const found = lintAt("src/components/x.tsx", list.map(([, code]) => code).join("\n") + "\n")
+		for (const d of found) expect(d.message.endsWith("(allocator)")).toBe(true)
+		const want = list.flatMap(([flagged], index) => (flagged ? [index + 1] : []))
+		expect([...new Set(found.map(d => d.location.start.line))].sort((a, b) => a - b)).toEqual(
+			want,
+		)
+	})
+
+	test("src/logic/x.ts: written case, the plugin covers logic messages, app and components, and skips the UI primitives (allocator)", () => {
+		const code = `export const a = "Allocate this Statement from the Allocator."\n`
+		for (const path of ["src/logic/x.ts", "src/components/x.tsx", "app/x/page.tsx"])
+			expect(lintAt(path, code).map(d => d.message.endsWith("(allocator)"))).toEqual([true])
+		for (const path of ["src/components/ui/x.tsx", "tests/x.ts"])
+			expect(lintAt(path, code)).toEqual([])
+	})
+})
+
+describe("copy rule scope", () => {
+	const CODE = {
+		"D-102": `export const a = "Choose a pending Statement to replace."\n`,
+		"D-103": `export const a = "Monthly budget not found."\n`,
+	}
+	for (const [id, code] of Object.entries(CODE))
+		test(`src/logic/x.ts: written case, the plugin covers logic messages, app and components, and skips the UI primitives (${id})`, () => {
+			for (const path of ["src/logic/x.ts", "src/components/x.tsx", "app/x/page.tsx"]) {
+				const found = lintAt(path, code)
+				expect(found.map(d => d.message.endsWith(`(${id})`))).toEqual([true])
+			}
+			for (const path of ["src/components/ui/x.tsx", "tests/x.ts"])
+				expect(lintAt(path, code)).toEqual([])
+		})
 })

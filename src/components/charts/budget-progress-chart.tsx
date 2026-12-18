@@ -41,7 +41,7 @@ export default function BudgetProgressChart({
 				Cumulative spending · SGD{range ? ` · ${range}` : ""}
 			</p>
 			<TrendChart
-				label="Cumulative budget spending by day"
+				label="Cumulative Budget spending by day"
 				className="h-72 w-full sm:h-80"
 				labels={named.map(point => point.label)}
 				ticks={[...new Set([0, Math.round(last / 3), Math.round((last * 2) / 3), last])]

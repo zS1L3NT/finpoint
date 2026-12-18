@@ -11,7 +11,6 @@ import {
 	Dialog,
 	DialogClose,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -95,7 +94,7 @@ export default function CategoryDialog({
 				monthlyBudget => monthlyBudget.id === values.default_monthly_budget_id,
 			)?.name ??
 			category?.default_monthly_budget?.name ??
-			"Default monthly budget")
+			"Default Monthly Budget")
 		: "Unbudgeted"
 
 	const { locked, run } = useSubmitLock(isOpen)
@@ -152,7 +151,7 @@ export default function CategoryDialog({
 				setIsOpen(false)
 				return true
 			} catch (cause) {
-				return failSave(cause, "Unable to save this category.")
+				return failSave(cause, "Unable to save this Category.")
 			}
 		})
 	}
@@ -167,7 +166,7 @@ export default function CategoryDialog({
 				setIsOpen(false)
 				return true
 			} catch (cause) {
-				toast.error(deleteFailureMessage(cause, "Unable to delete this category."))
+				toast.error(deleteFailureMessage(cause, "Unable to delete this Category."))
 				return false
 			}
 		})
@@ -180,11 +179,6 @@ export default function CategoryDialog({
 			<DialogContent className="md:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>{isEditing ? "Edit Category" : "Create Category"}</DialogTitle>
-					<DialogDescription>
-						{isEditing
-							? "Update the category details and parent assignment."
-							: "Create a new top-level category or nest it under an existing one."}
-					</DialogDescription>
 				</DialogHeader>
 
 				<form id="category-form" className="flex flex-col gap-4" onSubmit={handleSubmit}>
@@ -199,16 +193,16 @@ export default function CategoryDialog({
 						{canEditParentCategory ? (
 							<ComboboxField
 								id="parent_category_id"
-								label="Parent category"
+								label="Parent Category"
 								value={
 									parentOptions.find(
 										option => option.id === values.parent_category_id,
 									) ?? null
 								}
 								errors={getApiFieldErrors("parent_category_id")}
-								placeholder="Top-level category"
-								clearLabel="Clear parent category"
-								emptyText="No categories found."
+								placeholder="Top-level Category"
+								clearLabel="Clear parent Category"
+								emptyText="No Categories found."
 								items={parentOptions}
 								getItemId={option => option.id}
 								getItemString={option => option.name}
@@ -288,7 +282,7 @@ export default function CategoryDialog({
 						{monthlyBudgetEligible && (
 							<SelectField
 								id="default_monthly_budget_id"
-								label="Monthly budget"
+								label="Monthly Budget"
 								disabled={!monthlyBudgetEligible}
 								value={values.default_monthly_budget_id || NO_DEFAULT}
 								items={[
@@ -316,8 +310,7 @@ export default function CategoryDialog({
 
 				{isEditing && !category.can_delete ? (
 					<p className="text-xs text-muted-foreground">
-						Records, subcategories or Statement Rules still use this category. Remove
-						them before deleting it.
+						Records, Subcategories or Statement Rules still use this Category.
 					</p>
 				) : null}
 
@@ -341,7 +334,7 @@ export default function CategoryDialog({
 						}
 					/>
 					<Button type="submit" form="category-form" disabled={locked}>
-						{isEditing ? "Save changes" : "Create category"}
+						{isEditing ? "Save changes" : "Create Category"}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

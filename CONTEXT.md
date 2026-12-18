@@ -77,8 +77,8 @@ _Avoid_: Child category
 Developer: "Should this imported row become a transaction?"
 Domain expert: "Call it a statement. A statement is the imported account activity we later allocate to records."
 
-Developer: "Why is this record still pending?"
-Domain expert: "Its allocated statements do not tally with the record amount yet."
+Developer: "Why is this Record still incomplete?"
+Domain expert: "Its allocated Statements do not tally with the Record amount yet."
 
 Developer: "Should dining go under a Budget or Monthly Budget?"
 Domain expert: "Use a Monthly Budget for reusable calendar-month planning. Use a budget when the plan has its own custom period."

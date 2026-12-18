@@ -9,7 +9,7 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 	{
 		heading: "The service",
 		body: [
-			"Finpoint is a free, local-first personal finance tracker: it records imported account activity (statements) and the entries that explain it (records), plus budgets, categories, and monthly budgets. It is provided as-is, for personal, non-commercial use.",
+			"Finpoint is a free, local-first personal finance tracker: it records imported Account activity (Statements) and the entries that explain it (Records), plus Budgets, Categories, and Monthly Budgets. It is provided as-is, for personal, non-commercial use.",
 			"By using Finpoint you agree to these terms. If you do not agree, do not use it.",
 		],
 	},
@@ -31,7 +31,7 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 	{
 		heading: "Not financial advice",
 		body: [
-			"Finpoint organizes numbers you enter or import. It is not a bank, broker, tax advisor, or financial advisor, and nothing it shows is financial, investment, tax, or legal advice. Verify important figures against your own records and consult a qualified professional before acting on them.",
+			"Finpoint organises numbers you enter or import. It is not a bank, broker, tax adviser, or financial adviser, and nothing it shows is financial, investment, tax, or legal advice. Verify important figures against your own records and consult a qualified professional before acting on them.",
 		],
 	},
 	{
@@ -43,7 +43,7 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 	{
 		heading: "Intellectual property",
 		body: [
-			"The app, its design, and its code belong to their respective owners and are protected by applicable intellectual-property laws. You receive a limited, personal, non-transferable, revocable license to use Finpoint for yourself - not to copy, resell, or pass it off as your own.",
+			"The app, its design, and its code belong to their respective owners and are protected by applicable intellectual-property laws. You receive a limited, personal, non-transferable, revocable licence to use Finpoint for yourself - not to copy, resell, or pass it off as your own.",
 		],
 	},
 	{

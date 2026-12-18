@@ -1,0 +1,15 @@
+// Allocator: copy names the page the user sees, never the internal name "Allocator": the sidebar
+// says Workflows and its tab says Allocate to Records.
+// Checks JSX text, JSX attribute strings, string literals and template chunks, so a route path
+// ("/allocator"), an identifier (AllocatorPage) and a comment have no match.
+// Scope: app/** and src/** except src/components/ui/** (biome.json overrides).
+language js
+
+or { JsxText(), JsxString(), JsStringLiteralExpression(), JsTemplateChunkElement() } as $text where {
+	$text <: r"(?s).*\bAllocator\b.*",
+	register_diagnostic(
+		span = $text,
+		message = "Copy names the visible page, never the internal name: write Workflows or Allocate to Records, not Allocator. (allocator)",
+		severity = "error"
+	)
+}

@@ -4,7 +4,7 @@
 import { type AllocationRow, db } from "@/data/db"
 import { formatCurrency, pluralize, round2 } from "@/lib/utils"
 
-type PendingBadgeItem = {
+type IncompleteBadgeItem = {
 	label: "Mismatch" | "Pending"
 	reason: string
 }
@@ -39,11 +39,11 @@ export function tallyAllocations(
 }
 
 /**
- * A Record is pending until imported statements fully explain it: no
+ * A Record is incomplete until confirmed Statements fully explain it: no
  * allocations, allocations that do not tally, or any allocated Pending
  * Statement (its real bank row has not arrived yet).
  */
-export function isPendingRecord(amount: number, tally: AllocationTally | undefined): boolean {
+export function isIncompleteRecord(amount: number, tally: AllocationTally | undefined): boolean {
 	if (!tally || tally.count === 0) return true
 	return tally.sum !== amount || tally.pending > 0
 }
@@ -53,16 +53,16 @@ export function isPendingRecord(amount: number, tally: AllocationTally | undefin
  * not tally with the Record amount, and `Pending` (stacked alongside it when
  * both apply) if any allocated Statement is still a Pending Statement.
  */
-export function pendingBadges(record: {
+export function incompleteBadges(record: {
 	amount: number
 	allocated_amount: number
-	is_pending: boolean
+	is_incomplete: boolean
 	allocation_count?: number
 	pending_statement_count?: number
-}): PendingBadgeItem[] {
-	if (!record.is_pending) return []
+}): IncompleteBadgeItem[] {
+	if (!record.is_incomplete) return []
 
-	const badges: PendingBadgeItem[] = []
+	const badges: IncompleteBadgeItem[] = []
 	const allocated = round2(record.allocated_amount)
 	const amount = round2(record.amount)
 	const pendingStatements = record.pending_statement_count ?? 0
@@ -72,7 +72,7 @@ export function pendingBadges(record: {
 			: allocated === 0 && pendingStatements === 0
 
 	if (hasNoAllocations) {
-		badges.push({ label: "Mismatch", reason: "No statements allocated yet" })
+		badges.push({ label: "Mismatch", reason: "No Statements allocated yet" })
 	} else if (allocated !== amount) {
 		badges.push({
 			label: "Mismatch",

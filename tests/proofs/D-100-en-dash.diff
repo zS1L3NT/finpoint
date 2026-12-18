@@ -1,0 +1,27 @@
+diff --git a/lint/D-100.grit b/lint/D-100.grit
+--- a/lint/D-100.grit
++++ b/lint/D-100.grit
+@@ -7,21 +7,8 @@
+ language js
+ 
+ or { JsStringLiteralExpression(), JsTemplateChunkElement(), JsxText(), JsxString(), JsTemplateExpression() } as $text where {
+-	or {
+-		and {
+-			$text <: not JsTemplateExpression(),
+-			$text <: r"(?s).*\x{2014}.*"
+-		},
+-		and {
+-			$text <: or { JsStringLiteralExpression(), JsxText(), JsxString() },
+-			$text <: r"(?s)^[\"']?\s*\x{2013}\s*[\"']?$"
+-		},
+-		// A template literal that is only an en dash; a range such as `${from} – ${to}` is not.
+-		and {
+-			$text <: JsTemplateExpression(),
+-			$text <: r"(?s)^`\s*\x{2013}\s*`$"
+-		}
+-	},
++	$text <: not JsTemplateExpression(),
++	$text <: r"(?s).*\x{2014}.*",
+ 	register_diagnostic(
+ 		span = $text,
+ 		message = "UI copy uses a plain hyphen, never a long em dash; an empty value shows -. (D-100)",

@@ -109,7 +109,7 @@ function AppearanceSwitch() {
 			<SidebarMenu className="hidden group-data-[collapsible=icon]:flex">
 				<SidebarMenuItem>
 					<SidebarMenuButton
-						tooltip={`Appearance: ${current.label} (switch to ${next.label})`}
+						tooltip={`Appearance: ${current.label}`}
 						onClick={() => updateAppearance(next.value)}
 					>
 						<Current />

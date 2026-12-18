@@ -128,7 +128,7 @@ export default function DashboardPage() {
 							Plan for {dataMonth} {dataYear}
 						</p>
 						<p className="mt-1 text-xs text-muted-foreground">
-							Set your monthly amounts below. Spending results begin on 1 {dataMonth}.
+							Spending results begin on 1 {dataMonth}.
 						</p>
 					</div>
 					<Button variant="outline" size="sm" asChild>
@@ -168,11 +168,11 @@ export default function DashboardPage() {
 							<ScopedCardTitle scope={scopeLabel} color={scopeColor}>
 								Spending forecast
 							</ScopedCardTitle>
-							<CardDescription>
-								{paceProjection.available
-									? "If recorded daily spending continues, plus scheduled spending."
-									: "Recorded spending against the monthly plan."}
-							</CardDescription>
+							{paceProjection.available ? (
+								<CardDescription>
+									If recorded daily spending continues, plus scheduled spending.
+								</CardDescription>
+							) : null}
 						</CardHeader>
 						<CardContent className="flex min-h-0 flex-1 flex-col">
 							<CashflowChart
@@ -202,7 +202,7 @@ export default function DashboardPage() {
 					<CardHeader>
 						<div className="flex items-start justify-between gap-3">
 							<div>
-								<CardTitle>Monthly budgets</CardTitle>
+								<CardTitle>Monthly Budgets</CardTitle>
 								<CardDescription className="mt-1">
 									Segment size = planned share · Fill = amount used
 								</CardDescription>
@@ -278,9 +278,6 @@ export default function DashboardPage() {
 									>
 										Spending calendar
 									</ScopedCardTitle>
-									<CardDescription>
-										Stronger colour means more spending.
-									</CardDescription>
 								</CardHeader>
 								<CardContent>
 									<SpendingCalendar
@@ -318,7 +315,7 @@ export default function DashboardPage() {
 						<Card className="min-w-0">
 							<CardHeader>
 								<ScopedCardTitle scope="All budgets">
-									Surplus / Shortfall
+									Surplus / shortfall
 								</ScopedCardTitle>
 								<CardDescription>
 									Cumulative income minus all personal spending
@@ -341,8 +338,7 @@ export default function DashboardPage() {
 									Spending by day
 								</ScopedCardTitle>
 								<CardDescription>
-									Net daily spending across all monthly budgets, including
-									refunds.
+									Net daily spending across all Monthly Budgets, refunds included.
 								</CardDescription>
 							</CardHeader>
 							<CardContent>
@@ -384,15 +380,14 @@ function DemoOffer() {
 			<div>
 				<p className="text-sm font-semibold">New to Finpoint?</p>
 				<p className="mt-1 text-xs text-muted-foreground">
-					Explore with demo data: 3 accounts and 5 months of Records. Reset it any time
-					from Data.
+					3 Accounts and 5 months of Records. Reset any time from Data.
 				</p>
 			</div>
 			<div className="flex flex-wrap gap-2">
 				<Button variant="outline" size="sm" asChild>
 					<Link href={pathImporter()}>
 						<IconifyIcon icon="lucide:upload" />
-						Import statements
+						Import Statements
 					</Link>
 				</Button>
 				<Button size="sm" disabled={loading} onClick={() => void handleDemo()}>
@@ -552,23 +547,18 @@ function InvestmentRow({ summary }: { summary: AnalyticsSummary }) {
 				<h3 id="investment-title" className="text-sm font-semibold">
 					Saving and investment movements
 				</h3>
-				<p className="text-xs text-muted-foreground">
-					Recorded contributions and withdrawals for this month
-				</p>
 			</div>
 			<MetricGrid>
 				<DashboardMetric
 					icon="lucide:arrow-up-right"
 					label="Contributions"
 					value={formatCurrency(summary.contributions)}
-					detail="Money put into savings and investments"
 					href={sheet.href({ effective_contributions: "true" })}
 				/>
 				<DashboardMetric
 					icon="lucide:arrow-down-left"
 					label="Withdrawals"
 					value={formatCurrency(summary.withdrawals)}
-					detail="Money taken out of savings and investments"
 					href={sheet.href({ effective_withdrawals: "true" })}
 				/>
 				<DashboardMetric
@@ -582,11 +572,7 @@ function InvestmentRow({ summary }: { summary: AnalyticsSummary }) {
 					icon="lucide:percent"
 					label="Net withdrawals / income"
 					value={rate === null ? "-" : `${rate.toFixed(1)}%`}
-					detail={
-						rate === null
-							? "No positive net income"
-							: "Net withdrawals as a share of income"
-					}
+					detail={rate === null ? "No positive net income" : undefined}
 				/>
 			</MetricGrid>
 		</section>
@@ -628,9 +614,7 @@ function PaceSummary({
 					value: budget
 						? `${formatCurrency(budget.usage_pace)} / day`
 						: "No monthly amount",
-					detail: budget
-						? `Projected ${formatCurrency(budget.projected)}`
-						: "Set an amount in Monthly budgets",
+					detail: budget ? `Projected ${formatCurrency(budget.projected)}` : undefined,
 				},
 				{
 					icon: "lucide:chart-no-axes-combined",
@@ -661,20 +645,17 @@ function PaceSummary({
 						icon: "lucide:receipt-text",
 						label: "Spent so far",
 						value: formatCurrency(spending),
-						detail: "Recorded spending in this scope",
 					},
 					{
 						icon: "lucide:clipboard-list",
 						label: "Planned",
 						value: amount === null ? "Not set" : formatCurrency(amount),
-						detail: "Monthly budget amount",
 					},
 					{
 						icon: "lucide:wallet",
 						label: remaining !== null && remaining < 0 ? "Over plan" : "Remaining",
 						value: remaining === null ? "-" : formatCurrency(Math.abs(remaining)),
-						detail:
-							amount === null ? "No planned amount" : "Plan less recorded spending",
+						detail: amount === null ? "No planned amount" : undefined,
 					},
 				]
 			: [
@@ -683,7 +664,6 @@ function PaceSummary({
 						icon: "lucide:receipt-text",
 						label: "Final month spending",
 						value: formatCurrency(completedMonth.spending),
-						detail: "Recorded for the whole month",
 					},
 					{
 						icon: "lucide:circle-check-big",
@@ -696,7 +676,7 @@ function PaceSummary({
 									: `${formatCurrency(Math.abs(result))} ${result > 0 ? "under" : "over"}`,
 						detail:
 							completedMonth.amount == null
-								? "Set a monthly amount to compare"
+								? undefined
 								: `Against ${formatCurrency(completedMonth.amount)} planned`,
 					},
 					{
@@ -727,7 +707,7 @@ function ReviewLinks({ data, month, year }: { data: DashboardData; month: string
 	// Keep the hit area steady: shrinking a pressed link loses clicks near its edges.
 	return (
 		<div className="flex flex-wrap items-center gap-2" aria-label="Review this month">
-			{data.review.pending_records > 0 ? (
+			{data.review.incomplete_records > 0 ? (
 				<Button
 					variant="outline"
 					size="sm"
@@ -736,8 +716,8 @@ function ReviewLinks({ data, month, year }: { data: DashboardData; month: string
 				>
 					<Link href={sheet.href({ is_allocated: "false" })} scroll={false}>
 						<IconifyIcon icon="lucide:circle-dashed" />
-						{data.review.pending_records} incomplete Record
-						{data.review.pending_records === 1 ? "" : "s"}
+						{data.review.incomplete_records} Incomplete Record
+						{data.review.incomplete_records === 1 ? "" : "s"}
 					</Link>
 				</Button>
 			) : null}
@@ -778,7 +758,7 @@ function ReviewLinks({ data, month, year }: { data: DashboardData; month: string
 						})}
 					>
 						<IconifyIcon icon="lucide:inbox" />
-						{data.review.unallocated_statements} unallocated Statement
+						{data.review.unallocated_statements} Unallocated Statement
 						{data.review.unallocated_statements === 1 ? "" : "s"}
 					</Link>
 				</Button>
@@ -795,7 +775,7 @@ function ReviewLinks({ data, month, year }: { data: DashboardData; month: string
 						scroll={false}
 					>
 						<IconifyIcon icon="lucide:wallet" />
-						{data.summary.unbudgeted_count} unbudgeted spending Record
+						{data.summary.unbudgeted_count} Unbudgeted spending Record
 						{data.summary.unbudgeted_count === 1 ? "" : "s"}
 					</Link>
 				</Button>

@@ -333,7 +333,7 @@ test("Statement Rule: names each field it refuses with the message the form show
 		),
 	).toEqual({
 		"conditions.items.0.value": ["Enter text to look for."],
-		actions: ["Fill in at least one record field."],
+		actions: ["Fill in at least one Record field."],
 	})
 	expect(
 		await refused(
@@ -355,10 +355,10 @@ test("Statement Rule: names each field it refuses with the message the form show
 	).toEqual({ "actions.people.value": ["Add at least one person."] })
 	expect(
 		await refused(coffee({ actions: { location: { value: { from: " , ", to: null } } } })),
-	).toEqual({ "actions.location.value": ["Enter a location."] })
+	).toEqual({ "actions.location.value": ["Enter a Location."] })
 	expect(
 		await refused(coffee({ actions: { location: { value: { from: "", to: null } } } })),
-	).toEqual({ "actions.location.value": ["Enter a location."] })
+	).toEqual({ "actions.location.value": ["Enter a Location."] })
 	expect(
 		await refused(coffee({ actions: { location: { value: { from: "Home", to: " , " } } } })),
 	).toEqual({ "actions.location.value": ["Enter where this ended."] })

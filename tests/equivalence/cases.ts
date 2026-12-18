@@ -173,7 +173,10 @@ const ROUTES: Screen[] = [
 		ready: {
 			all: [
 				heading("Importer"),
-				{ role: "button", name: /^Drop bank exports here or click to choose/ },
+				{
+					role: "button",
+					name: /^Drop (bank exports|files) here or (click to choose|browse)/,
+				},
 			],
 		},
 	},
@@ -183,7 +186,7 @@ const ROUTES: Screen[] = [
 		scenarios: ALL,
 		ready: {
 			all: [heading("Workflows"), { role: "link", name: "Allocate to Records" }],
-			empty: [text("No statements found.")],
+			empty: [text(/^(No statements found|No Unallocated Statements)\.$/)],
 			populated: [{ role: "link", name: "STARBUCKS 4455" }],
 			dense: [{ role: "link", name: "DENSE SEPARATE 6612" }],
 		},
@@ -193,8 +196,8 @@ const ROUTES: Screen[] = [
 		path: "/allocator/pending",
 		scenarios: ALL,
 		ready: {
-			all: [heading("Workflows"), { role: "region", name: "Pending statements" }],
-			empty: [text(/^No pending Statements/)],
+			all: [heading("Workflows"), { role: "region", name: /^Pending [Ss]tatements$/ }],
+			empty: [text(/^No [Pp]ending Statements/)],
 			populated: [{ role: "button", name: /^Pasar malam snacks Everyday Savings/ }],
 			dense: [{ role: "button", name: /^Dense pending 52 Dense Account 20/ }],
 		},
@@ -216,7 +219,7 @@ const ROUTES: Screen[] = [
 		scenarios: ALL,
 		ready: {
 			all: [heading("Statements")],
-			empty: [text("No statements found.")],
+			empty: [text(/^No [Ss]tatements found\.$/)],
 			populated: [{ role: "link", name: "STARBUCKS 4455" }],
 			dense: [{ role: "link", name: "Dense Record 27 · SGD 1027" }],
 		},
@@ -226,7 +229,7 @@ const ROUTES: Screen[] = [
 		path: "/statements?statement={statement}",
 		scenarios: ALL,
 		ready: {
-			empty: [heading("Statements"), text("No statements found.")],
+			empty: [heading("Statements"), text(/^No [Ss]tatements found\.$/)],
 			populated: [dialog("Statement"), text(/^Sunday, 11 October 2026\s*8:20 PM$/)],
 			dense: [dialog("Statement"), text(/^Friday, 2 October 2026\s*12:00 PM$/)],
 		},
@@ -242,8 +245,8 @@ const ROUTES: Screen[] = [
 		path: "/accounts",
 		scenarios: ALL,
 		ready: {
-			all: [heading("Accounts"), { role: "searchbox", name: "Search accounts" }],
-			empty: [text("No accounts yet. Import a bank export to create one.")],
+			all: [heading("Accounts"), { role: "searchbox", name: /^Search [Aa]ccounts$/ }],
+			empty: [text(/^No [Aa]ccounts yet\. Import a bank export to create one\.$/)],
 			populated: [heading("Everyday Savings")],
 			dense: [heading("Dense Account 1")],
 		},
@@ -265,7 +268,7 @@ const ROUTES: Screen[] = [
 		scenarios: ALL,
 		ready: {
 			all: [heading("Records"), { role: "button", name: "Create Record" }],
-			empty: [text("No records found.")],
+			empty: [text(/^No [Rr]ecords found\.$/)],
 			populated: [{ role: "link", name: "Open Uniqlo Basics" }],
 			dense: [{ role: "link", name: "Open Dense Record 27" }],
 		},
@@ -275,7 +278,7 @@ const ROUTES: Screen[] = [
 		path: "/records?record={record}",
 		scenarios: ALL,
 		ready: {
-			empty: [heading("Records"), text("No records found.")],
+			empty: [heading("Records"), text(/^No [Rr]ecords found\.$/)],
 			populated: [dialog("Record"), text(/^Monday, 12 October 2026\s*3:05 PM$/)],
 			dense: [dialog("Record"), text(/^Friday, 2 October 2026\s*12:00 PM$/)],
 		},
@@ -298,7 +301,7 @@ const ROUTES: Screen[] = [
 		scenarios: ALL,
 		ready: {
 			all: [heading("Budgets"), { role: "button", name: "New Budget" }],
-			empty: [text("No budgets yet.")],
+			empty: [text(/^No [Bb]udgets yet\.$/)],
 			populated: [heading("October Daily")],
 			dense: [heading("Dense Budget 1")],
 		},
@@ -319,7 +322,7 @@ const ROUTES: Screen[] = [
 		path: "/statement-rules",
 		scenarios: ALL,
 		ready: {
-			all: [heading("Statement rules"), { role: "button", name: "New rule" }],
+			all: [heading(/^Statement [Rr]ules$/), { role: "button", name: "New rule" }],
 			empty: [text("No rules yet")],
 			populated: [{ role: "button", name: "Edit Starbucks coffee" }],
 			dense: [text("No rules yet")],
@@ -331,9 +334,9 @@ const ROUTES: Screen[] = [
 		scenarios: ALL,
 		ready: {
 			all: [heading("Categories"), { role: "button", name: "Create Category" }],
-			empty: [text("No categories yet.")],
+			empty: [text(/^No [Cc]ategories yet\.$/)],
 			populated: [{ role: "button", name: "Edit Groceries" }],
-			dense: [heading(/^Spending 6 categories/)],
+			dense: [heading(/^Spending 6 [Cc]ategories/)],
 		},
 	},
 	{
@@ -448,7 +451,8 @@ const CLICKS: Screen[] = [
 	click("dashboard", P, "biggest-change-drill", { role: "link", name: /^Housing / }, [
 		dialog("Housing"),
 	]),
-	// D-025 renamed this link and its sheet from Pending to incomplete. Either approved copy
+	// D-025 renamed this link and its sheet from Pending to incomplete, and D-102 capitalised the
+	// link. Either approved copy
 	// opens the case, so a base from before the rename still captures, and the rename is the
 	// only difference the case allows. The link's new width moves the links after it, so its
 	// whole row is the masked region, grown past the sheet backdrop's 4px blur.
@@ -456,7 +460,7 @@ const CLICKS: Screen[] = [
 		"dashboard",
 		P,
 		"incomplete-records-link",
-		{ role: "link", name: /^4 (Pending|incomplete) Records$/ },
+		{ role: "link", name: /^4 (Pending|incomplete|Incomplete) Records$/ },
 		[dialog(/^(Pending|Incomplete)$/)],
 		{
 			copy: [
@@ -464,7 +468,7 @@ const CLICKS: Screen[] = [
 					decision: "D-025",
 					role: "link",
 					from: "4 Pending Records",
-					to: "4 incomplete Records",
+					to: "4 Incomplete Records",
 					mask: { label: "Review this month", pad: 16 },
 				},
 				{
@@ -478,16 +482,18 @@ const CLICKS: Screen[] = [
 			],
 		},
 	),
-	click("dashboard", P, "unallocated-link", { role: "link", name: "6 unallocated Statements" }, [
-		heading("Workflows"),
-		{ role: "button", name: "Back to overview" },
-		url(/^\/allocator/),
-	]),
+	click(
+		"dashboard",
+		P,
+		"unallocated-link",
+		{ role: "link", name: /^6 [Uu]nallocated Statements$/ },
+		[heading("Workflows"), { role: "button", name: "Back to overview" }, url(/^\/allocator/)],
+	),
 	click("dashboard", P, "spending-scope", { role: "combobox", name: "Spending scope" }, [
 		listbox,
 	]),
 	click("dashboard", EP, "new-monthly-budget", { role: "button", name: "New" }, [
-		dialog("Create monthly budget"),
+		dialog(/^Create [Mm]onthly [Bb]udget$/),
 	]),
 	click("dashboard", P, "edit-monthly-budget", { role: "button", name: "Edit Daily" }, [
 		dialog("Edit Daily"),
@@ -504,7 +510,7 @@ const CLICKS: Screen[] = [
 		"allocator",
 		P,
 		"select-row",
-		{ role: "checkbox", name: "Select statement t1-s-free-1" },
+		{ role: "checkbox", name: /^Select [Ss]tatement t1-s-free-1$/ },
 		[{ role: "complementary", text: /1 selected/ }],
 	),
 	click("allocator", P, "row", { role: "link", name: "STARBUCKS 4455" }, [dialog("Statement")]),
@@ -513,7 +519,7 @@ const CLICKS: Screen[] = [
 		url(/^\/allocator\/duplicates/),
 	]),
 	click("allocator", P, "pending-tab", { role: "link", name: "Replace Pending" }, [
-		{ role: "region", name: "Pending statements" },
+		{ role: "region", name: /^Pending [Ss]tatements$/ },
 		url(/^\/allocator\/pending/),
 	]),
 	// Workflows: Replace Pending and Fix Duplicates
@@ -540,7 +546,7 @@ const CLICKS: Screen[] = [
 		"allocator-duplicates",
 		P,
 		"account-filter",
-		{ role: "combobox", name: "Filter account" },
+		{ role: "combobox", name: /^Filter [Aa]ccount$/ },
 		[listbox],
 	),
 	click("allocator-duplicates", P, "row", { role: "link", name: "DON DON DONKI PURCHASE 8821" }, [
@@ -575,18 +581,18 @@ const CLICKS: Screen[] = [
 	]),
 	click("account", P, "edit", { role: "button", name: "Edit Account" }, [dialog("Edit Account")]),
 	click("account", P, "back", { role: "button", name: "Back to Accounts" }, [
-		{ role: "searchbox", name: "Search accounts" },
+		{ role: "searchbox", name: /^Search [Aa]ccounts$/ },
 		url(/^\/accounts$/),
 	]),
 	click("account", P, "row", { role: "link", name: "Pasar malam snacks" }, [dialog("Statement")]),
 	// Records and their previews
 	click("records", EP, "create", { role: "button", name: "Create Record" }, [
-		dialog("Create New Record"),
+		dialog(/^Create (New )?Record$/),
 	]),
-	click("records", P, "category-filter", { role: "button", name: "Any category" }, [
+	click("records", P, "category-filter", { role: "button", name: /^Any [Cc]ategory$/ }, [
 		{ role: "listbox", name: "Suggestions" },
 	]),
-	click("records", P, "location-filter", { role: "button", name: "Any location" }, [
+	click("records", P, "location-filter", { role: "button", name: /^Any [Ll]ocation$/ }, [
 		{ role: "listbox", name: "Suggestions" },
 	]),
 	click("records", P, "budget-filter", { role: "combobox", text: "All budgets" }, [listbox]),
@@ -646,7 +652,7 @@ const CLICKS: Screen[] = [
 		"categories",
 		P,
 		"add-subcategory",
-		{ role: "button", name: "Add subcategory to Groceries" },
+		{ role: "button", name: /^Add [Ss]ubcategory to Groceries$/ },
 		[dialog("Create Category")],
 	),
 	// Data and Settings
@@ -664,7 +670,7 @@ const CLICKS: Screen[] = [
 	]),
 	click("settings", P, "country", { role: "combobox", name: "Default country" }, [listbox]),
 	click("settings", P, "measure-accuracy", { role: "button", name: "Measure accuracy" }, [
-		text(/^Replayed on your newest 13 Records/),
+		text(/^(Replayed on|On) your newest 13 Records/),
 	]),
 ]
 

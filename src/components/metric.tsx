@@ -41,7 +41,7 @@ export function Metric({
 	icon: string
 	label: string
 	value: string
-	detail: string
+	detail?: string
 	tone?: "positive" | "negative" | "neutral"
 	delta?: Delta
 	spark?: number[]
@@ -104,7 +104,7 @@ export function Metric({
 					>
 						<ValueSwap value={value} />
 					</p>
-					<p className="mt-1 text-xs text-muted-foreground">{detail}</p>
+					{detail ? <p className="mt-1 text-xs text-muted-foreground">{detail}</p> : null}
 				</div>
 				{spark && spark.length > 1 ? (
 					<Sparkline

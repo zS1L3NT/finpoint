@@ -73,7 +73,7 @@ export function statement(id: string) {
 /** The Replace pending queue's search field. */
 export const queueSearch = (page: Page) =>
 	page
-		.getByRole("region", { name: "Pending statements", exact: true })
+		.getByRole("region", { name: "Pending Statements", exact: true })
 		.getByRole("textbox", { name: "Search descriptions...", exact: true })
 
 /** The toasts on screen. */

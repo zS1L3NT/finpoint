@@ -137,20 +137,13 @@ export default function SettingsPage() {
 
 	return (
 		<PageContent>
-			<PageHeader
-				title="Settings"
-				subtitle="Choose how Finpoint opens your everyday workspaces."
-				description="Preferences"
-				icon="lucide:settings-2"
-			/>
+			<PageHeader title="Settings" />
 
 			<Card className="max-w-3xl overflow-hidden">
 				<CardHeader className="border-b">
 					<CardTitle>Default filters</CardTitle>
 					<CardDescription>
-						Choose the date range used when Records and Allocate to Records open. Leave
-						the start date empty and keep today's end date off to show everything by
-						default.
+						Initial date range for Records and Allocate to Records.
 					</CardDescription>
 				</CardHeader>
 				<CardContent>
@@ -159,7 +152,6 @@ export default function SettingsPage() {
 							<DateField
 								id="default_filter_start_date"
 								label="Default filter start date"
-								description="Leave empty to include Records from any earlier date."
 								value={startDate}
 								placeholder="No default start date"
 								onChange={value =>
@@ -172,7 +164,7 @@ export default function SettingsPage() {
 							<FormField
 								id="default_filter_end_date"
 								label="Default filter end date"
-								description="Choose Today to keep future-dated Records out of the default view."
+								description="Choose Today to hide future-dated Records by default."
 							>
 								<Select
 									value={endDateToday ? "today" : "none"}
@@ -219,16 +211,13 @@ export default function SettingsPage() {
 			<Card className="max-w-3xl overflow-hidden">
 				<CardHeader className="border-b">
 					<CardTitle>Rows per page</CardTitle>
-					<CardDescription>
-						Choose how many rows every list shows per page.
-					</CardDescription>
 				</CardHeader>
 				<CardContent>
 					{settings === undefined ? null : (
 						<FormField
 							id="default_page_size"
 							label="Default rows per page"
-							description={`Pick a preset or enter any whole number up to ${MAX_PAGE_SIZE}.`}
+							description={`Up to ${MAX_PAGE_SIZE}.`}
 							className="max-w-md"
 						>
 							<div className="flex flex-wrap items-center gap-2">
@@ -276,24 +265,23 @@ export default function SettingsPage() {
 				<CardHeader className="border-b">
 					<CardTitle>Suggestion accuracy</CardTitle>
 					<CardDescription>
-						How often the first suggestion in New Record matches what you chose, and
-						what Finpoint has learned about how you record. Everything is learned on
-						this device.
+						How often the first suggestion in Create Record matches your choice. Learned
+						on this device.
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="grid gap-5">
 					{accuracy ? (
 						<>
 							<p className="text-sm text-muted-foreground">
-								Replayed on your newest {pluralize(accuracy.records, "Record")}, the
-								first suggestion was right{" "}
+								On your newest {pluralize(accuracy.records, "Record")}, the first
+								suggestion was right{" "}
 								<span className="font-medium text-foreground tabular-nums">
 									{pluralize(
 										accuracy.fields.reduce((sum, f) => sum + f.hits, 0),
 										"time",
 									)}
 								</span>
-								: that many fields you would not have typed.
+								.
 							</p>
 							<ul className="grid gap-5">
 								{accuracy.fields.map(
@@ -331,7 +319,7 @@ export default function SettingsPage() {
 													<span className="text-sm font-medium tabular-nums">
 														{total
 															? `${Math.round((hits / total) * 100)}%`
-															: "–"}
+															: "-"}
 													</span>
 													<span className="text-xs text-muted-foreground tabular-nums">
 														{hits} of {pluralize(total, "Record")}
@@ -400,22 +388,21 @@ export default function SettingsPage() {
 							</ul>
 							{accuracy.fields.some(f => f.misses.length) ? (
 								<p className="text-xs text-muted-foreground">
-									The same wrong suggestion coming back is a good place for a{" "}
+									Repeated misses can be fixed with a{" "}
 									<Link
 										href={pathStatementRules()}
 										className="underline underline-offset-2"
 									>
-										Statement rule
+										Statement Rule
 									</Link>
-									, which always fills in the same values.
+									.
 								</p>
 							) : null}
 						</>
 					) : (
 						<p className="text-sm text-muted-foreground">
-							Finpoint learns only from your older Records, then replays your newest
-							third one by one from what existed before each, as if you were creating
-							it with its Title and time filled in.
+							Replays your newest third of Records against earlier history to score
+							suggestions.
 						</p>
 					)}
 				</CardContent>
@@ -465,7 +452,7 @@ function DefaultLocationCard() {
 				country: prev.country === country ? undefined : prev.country,
 				city: prev.city === city ? undefined : prev.city,
 			}))
-			toast.success("Default location saved.")
+			toast.success("Default Location saved.")
 		} catch (cause) {
 			if (cause instanceof ValidationError) setApiErrors(cause.errors)
 			else toast.error(cause instanceof Error ? cause.message : "Could not save settings.")
@@ -477,10 +464,10 @@ function DefaultLocationCard() {
 	return (
 		<Card className="max-w-3xl overflow-hidden">
 			<CardHeader className="border-b">
-				<CardTitle>Default location</CardTitle>
+				<CardTitle>Default Location</CardTitle>
 				<CardDescription>
-					Choose your usual country and city. Locations inside them leave both out, so
-					everyday places stay short; type a Location without them and it lands there.
+					Country and city are left out of Locations inside them, and assumed when
+					omitted.
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
@@ -489,7 +476,6 @@ function DefaultLocationCard() {
 						<TextField
 							id="default_location_country"
 							label="Default country"
-							description="Leave empty to show every country."
 							value={country}
 							placeholder="No default country"
 							suggestions={COUNTRY_NAMES()}
@@ -505,7 +491,6 @@ function DefaultLocationCard() {
 						<TextField
 							id="default_location_city"
 							label="Default city"
-							description="A city in the default country, also left out."
 							value={city}
 							placeholder="No default city"
 							disabled={!country.trim()}
@@ -528,7 +513,7 @@ function DefaultLocationCard() {
 					disabled={!changed || saving}
 					onClick={() => void handleSave()}
 				>
-					{saving ? "Saving…" : "Save default location"}
+					{saving ? "Saving…" : "Save default Location"}
 				</Button>
 			</CardFooter>
 		</Card>

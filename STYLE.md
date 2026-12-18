@@ -84,8 +84,15 @@ Project-specific code style rules preserved from the previous guide.
 
 ## Copy
 
-- Use sentence-case labels and British spelling, including “Colour”. Make nouns and verbs count-aware; use `pluralize` for counted nouns.
-- Instructions name the current visible page/tab label; financial labels name the computed quantity. Shared Record copy applies to every treatment.
+- Use sentence-case labels and British spelling, including “Colour”, “organise”, “authorisation”, “licence” and “adviser”. Make nouns and verbs count-aware (1 Allocation carries over, 2 Allocations carry over); use `pluralize` for counted nouns.
+- Capitalise a domain noun wherever it names the thing: Record, Statement, Account, Category, Subcategory, Budget, Monthly Budget, Allocation, Location, Treatment and People, in labels, empty states, toasts, validation messages and aria-labels. “Google account”, a bank's own column names and generic uses of the word keep ordinary case. “All budgets” (D-024) and the tab names “Fix Duplicates” and “Replace Pending” stay as they are.
+- A status phrase is capitalised in running text (D-102): Incomplete Record, Pending Statement, Unallocated Statement, Unbudgeted spending Record. A two-word domain name capitalises both words (D-103): Monthly Budget, Statement Rule. The Records create action is Create Record.
+- Use allocate/Allocation for a Statement and a Record, attach/detach for a Budget and its Records. Confirmed is the opposite of Pending; “imported” says where a Statement came from and may also be Pending.
+- One action has one name: Create Budget, Create Monthly Budget, Create Record in its trigger, dialog title and submit button.
+- Name the page the user sees, never the internal “Allocator”: Workflows, or Allocate to Records. Instructions name the current visible page/tab label; financial labels name the computed quantity. Shared Record copy applies to every treatment.
+- A description earns its place. Leave out a page subtitle, kicker, card, dialog, sheet or field description, and a chart footnote, when the title, label, legend or control already says it, and never tell the user to click, tap, select, hover or choose for a standard control. Keep one only for what the user cannot see: what a figure includes or excludes, how it is computed, a non-obvious scope, or a consequence (what an empty field means, what a delete or restore removes). Put such a fact in the placeholder or a short hint, not a sentence of instruction. Where removing one leaves an empty row or slot, close the gap.
+- An empty value is a plain hyphen, never an en dash. Show a missing value as `-`.
+- A search placeholder keeps its three dots (D-101); a progress label uses `…`; a “Show more” control names its action (“Show 3 more Categories”), with no leading ellipsis.
 - Reserve “unsaved” for unpersisted edits; persisted changes awaiting Drive use “Changes waiting to sync”.
 - Privacy/storage copy distinguishes financial data from auth data and lists the cookies actually used. Import errors name the actual file format.
 
@@ -131,9 +138,13 @@ What fails when a rule is broken. *review* means nothing mechanical checks it, s
 | Records are incomplete, never pending (D-025) | `lint/D-025.grit` | UI text says "pending Record" |
 | Card descriptions are one short line, with no totals or instructions (D-039) | `lint/D-039.grit`; line length and other totals/instructions: *review* | a `CardDescription` holds digits or click, tap, select, hover or hold |
 | One wrapper per field, no negative margins (D-061) | `lint/D-061.grit`; wrapper structure: *review* | a negative margin in `src/components/form` or `dialogs` |
-| No em dash in UI copy (D-100) | `lint/D-100.grit` | U+2014 in a UI string |
 | Search placeholders read `Search <things>...` (D-101) | `lint/D-101.grit` | a `placeholder` starting with "Search" does not end with `...` |
-| Sentence case, British spelling, count-aware nouns, "unsaved" only for unpersisted edits | *review* | nothing: copy is judged by meaning, and a word list would flag the proper nouns and quoted text it must keep |
+| No em dash in UI copy (D-100), and no en dash alone as an empty value | `lint/D-100.grit` | a UI string holds U+2014, or is only U+2013 |
+| Status phrases are capitalised in running text (D-102) | `lint/D-102.grit` | UI text says "incomplete Record", "pending Statement", "unallocated Statement" or "unbudgeted spending Record", or any of them with the second word in lower case |
+| Two-word domain names capitalise both words, and the create action is Create Record (D-103) | `lint/D-103.grit` | UI text says "monthly budget", "Monthly budget", "statement rule", "Statement rule", or "Create New Record" |
+| Copy names the visible page, never "Allocator" | `lint/allocator.grit` | a UI string, JSX text or message holds the word Allocator |
+| Domain nouns are capitalised, British spelling, count-aware nouns and verbs, one name for one action, attach/detach only for Budgets, "unsaved" only for unpersisted edits | *review* | nothing: copy is judged by meaning, and a word list would flag the proper nouns and quoted text it must keep (the phrases above are the ones a pattern can name) |
+| A description earns its place: no instruction for a standard control, no restating the title | *review* | nothing: whether text repeats what the layout says is a judgement a pattern cannot make (D-039 fails on digits and click, tap, select, hover or hold in a `CardDescription`) |
 | Motion: timed UI animations at most 300ms, chart data intros 450ms, `ease-out`, reduced motion, `layout="position"`, `tabular-nums`, the `creative` token | *review*, plus the `@motion` tests of each decision | the decision's guard test fails (the rest: *review*, since a duration lives in a class, a variable or a spring and only a frame sample sees what plays) |
 | Every modal has a `@motion` test (`expectModalMotion`) | `check:tests` `modals` | a `Dialog`, `Sheet` or `AlertDialog` component has none |
 | Every test- or lint-enforced product decision has its guard (`docs/decisions.md`) | `check:tests` `guards`, also `bun run guards` | a guard is missing, doubled, skipped, wrongly placed, or a lint decision has no wired plugin |

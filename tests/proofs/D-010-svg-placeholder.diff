@@ -1,6 +1,7 @@
+diff --git a/app/accounts/page.tsx b/app/accounts/page.tsx
 --- a/app/accounts/page.tsx
 +++ b/app/accounts/page.tsx
-@@ -53,7 +53,11 @@
+@@ -48,7 +48,11 @@
  					/>
  				</div>
  
@@ -12,4 +13,5 @@
 +				) : accounts.length === 0 ? (
  					<p className="rounded-xl border border-dashed p-10 text-center text-xs text-muted-foreground">
  						{query
- 							? "No accounts match your search."
+ 							? "No Accounts match your search."
+Only in b/app/accounts: page.tsx.orig

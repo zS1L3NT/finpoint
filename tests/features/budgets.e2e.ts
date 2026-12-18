@@ -90,7 +90,7 @@ test("Budget creator: rejects a blank name and a missing range, keeps the amount
 	page,
 }) => {
 	const dialog = await openDialog(page, "/budgets", "New Budget", "Create Budget")
-	const create = dialog.getByRole("button", { name: "Create budget", exact: true })
+	const create = dialog.getByRole("button", { name: "Create Budget", exact: true })
 	await create.click()
 	await expect(
 		dialog.getByText("The name field is required.", { exact: true }).first(),
@@ -155,9 +155,9 @@ test("Monthly Budget creator: rejects a blank name, and a zero amount and no amo
 		page,
 		"/?month=October&year=2026",
 		"New",
-		"Create monthly budget",
+		"Create Monthly Budget",
 	)
-	const create = dialog.getByRole("button", { name: "Create monthly budget", exact: true })
+	const create = dialog.getByRole("button", { name: "Create Monthly Budget", exact: true })
 	await create.click()
 	await expect(
 		dialog.getByText("The name field is required.", { exact: true }).first(),
@@ -217,7 +217,7 @@ test("Monthly Budget editor: preset and custom colours persist, and Default is u
 		page,
 		"/?month=October&year=2026",
 		"New",
-		"Create monthly budget",
+		"Create Monthly Budget",
 	)
 	await dialog.getByLabel("Name", { exact: true }).fill("Teal probe")
 	await dialog.getByRole("button", { name: "Teal", exact: true }).click()
@@ -225,7 +225,7 @@ test("Monthly Budget editor: preset and custom colours persist, and Default is u
 		"aria-pressed",
 		"true",
 	)
-	await dialog.getByRole("button", { name: "Create monthly budget", exact: true }).click()
+	await dialog.getByRole("button", { name: "Create Monthly Budget", exact: true }).click()
 	await expect(dialog).toHaveCount(0)
 	await page.reload()
 	await page.getByRole("button", { name: "Edit Teal probe", exact: true }).click()
@@ -261,7 +261,7 @@ test("archived Monthly Budgets: archiving refuses while a Category defaults to i
 }) => {
 	// Groceries defaults to Daily, so Daily cannot be archived yet.
 	const blocked = await openDialog(page, "/?month=October&year=2026", "Edit Daily", "Edit Daily")
-	await blocked.getByRole("checkbox", { name: "Archive monthly budget", exact: true }).check()
+	await blocked.getByRole("checkbox", { name: "Archive Monthly Budget", exact: true }).check()
 	await blocked.getByRole("button", { name: "Save changes", exact: true }).click()
 	await expect(
 		blocked.getByText(/^This Monthly Budget is still used by .*the Category Groceries/),
@@ -292,12 +292,12 @@ test("archived Monthly Budgets: archiving refuses while a Category defaults to i
 		}),
 	)
 	const dialog = await openDialog(page, "/?month=October&year=2026", "Edit Daily", "Edit Daily")
-	await dialog.getByRole("checkbox", { name: "Archive monthly budget", exact: true }).check()
+	await dialog.getByRole("checkbox", { name: "Archive Monthly Budget", exact: true }).check()
 	await dialog.getByRole("button", { name: "Save changes", exact: true }).click()
 	await expect(dialog).toHaveCount(0)
 	await page.goto(`/records?record=${IDS.records.unicode}`)
 	const preview = page.getByRole("dialog", { name: "Record", exact: true })
-	await expect(preview).toContainText(/Monthly budget\s*Daily/)
+	await expect(preview).toContainText(/Monthly Budget\s*Daily/)
 	await preview.getByRole("button", { name: "Edit", exact: true }).click()
 	const editor = page.getByRole("dialog", { name: "Edit Record", exact: true })
 	const choice = editor.getByRole("combobox").filter({ hasText: /^Daily$/ })
@@ -328,10 +328,10 @@ test("archived Monthly Budgets: a Category default, a rule action and a Records 
 		),
 	)
 	const category = await openDialog(page, "/categories", "Edit Groceries", "Edit Category")
-	await expect(category.getByLabel("Monthly budget", { exact: true })).toContainText("Travel")
+	await expect(category.getByLabel("Monthly Budget", { exact: true })).toContainText("Travel")
 	// The "Archived travel" rule's action already names Travel.
 	const rule = await openDialog(page, "/statement-rules", "Edit Archived travel", "Edit rule")
-	await expect(rule.getByLabel("Monthly budget", { exact: true })).toContainText("Travel")
+	await expect(rule.getByLabel("Monthly Budget", { exact: true })).toContainText("Travel")
 	await page.goto(`/records?monthly_budget_id=${IDS.monthlyBudgets.travelArchived}`)
 	await expect(page.getByRole("combobox").filter({ hasText: /^Travel$/ })).toBeVisible()
 })
@@ -347,13 +347,13 @@ test("Attach Records sheet: says when nothing matches, attaches the pick, and cl
 	await trigger.click()
 	const search = attachSheet(page)
 	await expect(option(search, "Hawker Dinner")).toBeVisible()
-	await search.getByLabel("Search records").fill("no such record")
+	await search.getByLabel("Search Records").fill("no such record")
 	await expect(search.getByText(/^No matching Records\./)).toBeVisible()
 	await page.keyboard.press("Escape")
 	await expect(search).toHaveCount(0)
 	// Reopened, it starts afresh.
 	await trigger.click()
-	await expect(search.getByLabel("Search records")).toHaveValue("")
+	await expect(search.getByLabel("Search Records")).toHaveValue("")
 	await option(search, "Kopi Run").click()
 	await search.getByRole("button", { name: "Attach 1 Record", exact: true }).click()
 	await expect(search).toHaveCount(0)
@@ -385,7 +385,7 @@ test("Attach Records sheet: lists the Budget's period first, and All dates widen
 
 	// The toggle beside the search, idle, and the sheet's filled button, for comparison.
 	await expect(async () => {
-		const field = await box(search.getByLabel("Search records"))
+		const field = await box(search.getByLabel("Search Records"))
 		const at = await box(toggle)
 		expect(Math.abs(at.y + at.height / 2 - (field.y + field.height / 2))).toBeLessThan(4)
 		expect(at.x).toBeGreaterThan(field.x + field.width - 1)
@@ -429,7 +429,7 @@ test("Attach Records sheet: lists the Budget's period first, and All dates widen
 	await expect(toggle).toHaveAttribute("aria-pressed", "false")
 	await expect(option(search, "Monthly Rent")).toHaveCount(0)
 	// With nothing in the period matching, the empty list offers all dates too.
-	await search.getByLabel("Search records").fill("Monthly Rent")
+	await search.getByLabel("Search Records").fill("Monthly Rent")
 	await expect(search.getByText(/^No matching Records\./)).toBeVisible()
 	await search.getByRole("button", { name: "Search Records from all dates", exact: true }).click()
 	await expect(option(search, "Monthly Rent")).toBeVisible()
@@ -463,15 +463,15 @@ test("Attach Records sheet: picks stay across searches and attach in one batch",
 	await page.getByRole("button", { name: "Attach Records", exact: true }).click()
 	const search = attachSheet(page)
 	await expect(search.getByRole("button", { name: "Attach Records", exact: true })).toBeDisabled()
-	await search.getByLabel("Search records").fill("Hawker")
+	await search.getByLabel("Search Records").fill("Hawker")
 	await option(search, "Hawker Dinner").click()
 	await expect(search.getByText("1 selected · -$60.00", { exact: true })).toBeVisible()
-	await search.getByLabel("Search records").fill("Uniqlo")
+	await search.getByLabel("Search Records").fill("Uniqlo")
 	await expect(option(search, "Hawker Dinner")).toHaveCount(0)
 	await option(search, "Uniqlo Basics").click()
 	await expect(search.getByText("2 selected · -$160.00", { exact: true })).toBeVisible()
 	// Back to the first search: the first pick is still ticked.
-	await search.getByLabel("Search records").fill("Hawker")
+	await search.getByLabel("Search Records").fill("Hawker")
 	await expect(option(search, "Hawker Dinner")).toHaveAttribute("aria-checked", "true")
 	await search.getByRole("button", { name: "Attach 2 Records", exact: true }).click()
 	await expect(search).toHaveCount(0)
@@ -481,7 +481,7 @@ test("Attach Records sheet: picks stay across searches and attach in one batch",
 	const main = page.getByRole("main")
 	await expect(openRecord(main, "Hawker Dinner")).toBeVisible()
 	await expect(openRecord(main, "Uniqlo Basics")).toBeVisible()
-	await expect(card(main, "Attached Records", "contribute to this budget.")).toContainText(
+	await expect(card(main, "Attached Records", "Attach Records")).toContainText(
 		/Attached Records\s*4/,
 	)
 })
@@ -511,7 +511,7 @@ test("Budget detail: Records attach and detach through leading checkboxes and th
 	).toBeVisible()
 	await expect(
 		main
-			.getByRole("checkbox", { name: "Select all attached records", exact: true })
+			.getByRole("checkbox", { name: "Select all attached Records", exact: true })
 			.filter({ visible: true }),
 	).toBeVisible()
 	// Ticking one shows the shared Selection Bar with its count and sum, and the bar detaches.
@@ -520,7 +520,7 @@ test("Budget detail: Records attach and detach through leading checkboxes and th
 		.filter({ visible: true })
 		.click()
 	await expect(page.getByText("1 selected · -$84.20", { exact: true })).toBeVisible()
-	await page.getByRole("button", { name: "Detach from budget", exact: true }).click()
+	await page.getByRole("button", { name: "Detach from Budget", exact: true }).click()
 	await expect(openRecord(main, "FairPrice Run")).toHaveCount(0)
 	await expect(page.getByText(/^1 selected/)).toHaveCount(0)
 	await expect(metric(page, "Spent", /of \$500\.00$/)).toContainText("$33.33")
@@ -558,7 +558,7 @@ test("Budget detail: detaching a Record persists, and the other row stays on scr
 		.getByRole("checkbox", { name: "Select FairPrice Run", exact: true })
 		.filter({ visible: true })
 		.click()
-	await page.getByRole("button", { name: "Detach from budget", exact: true }).click()
+	await page.getByRole("button", { name: "Detach from Budget", exact: true }).click()
 	await expect(openRecord(main, "FairPrice Run")).toHaveCount(0)
 	await expect
 		.poll(() => page.evaluate(() => (Reflect.get(window, "__t17Kept") as boolean[]).length))
@@ -583,7 +583,7 @@ test("Budget detail: Escape clears the selection, Select all detaches everything
 	await page.goto(MANUAL)
 	const main = page.getByRole("main")
 	const all = main
-		.getByRole("checkbox", { name: "Select all attached records", exact: true })
+		.getByRole("checkbox", { name: "Select all attached Records", exact: true })
 		.filter({ visible: true })
 	await all.click()
 	await expect(page.getByText("2 selected · -$117.53", { exact: true })).toBeVisible()
@@ -594,7 +594,7 @@ test("Budget detail: Escape clears the selection, Select all detaches everything
 	// A row opens its preview, which detaches that Record.
 	await openRecord(main, "FairPrice Run").click()
 	const preview = page.getByRole("dialog", { name: "Record", exact: true })
-	await preview.getByRole("button", { name: "Detach from budget", exact: true }).click()
+	await preview.getByRole("button", { name: "Detach from Budget", exact: true }).click()
 	await expect(preview).toHaveCount(0)
 	await expect(openRecord(main, "FairPrice Run")).toHaveCount(0)
 	await page.reload()
@@ -604,17 +604,17 @@ test("Budget detail: Escape clears the selection, Select all detaches everything
 	// Select all on October Daily detaches its three Records in one action.
 	await page.goto(AUTOMATIC)
 	await main
-		.getByRole("checkbox", { name: "Select all attached records", exact: true })
+		.getByRole("checkbox", { name: "Select all attached Records", exact: true })
 		.filter({ visible: true })
 		.click()
 	await expect(page.getByText("3 selected · -$158.70", { exact: true })).toBeVisible()
-	await page.getByRole("button", { name: "Detach from budget", exact: true }).click()
+	await page.getByRole("button", { name: "Detach from Budget", exact: true }).click()
 	await expect(
-		main.getByText("No records found.", { exact: true }).filter({ visible: true }),
+		main.getByText("No Records attached.", { exact: true }).filter({ visible: true }),
 	).toBeVisible()
 	await page.reload()
 	await expect(
-		main.getByText("No records found.", { exact: true }).filter({ visible: true }),
+		main.getByText("No Records attached.", { exact: true }).filter({ visible: true }),
 	).toBeVisible()
 	await expect(metric(page, "Spent", /of \$900\.00$/)).toContainText("$0.00")
 })
@@ -622,18 +622,18 @@ test("Budget detail: Escape clears the selection, Select all detaches everything
 test("Budget detail: manual and automatic Budgets sum their own Records", async ({ page }) => {
 	await page.goto(MANUAL)
 	const main = page.getByRole("main")
-	await expect(main.getByText("Manual record attachment", { exact: true })).toBeVisible()
+	await expect(main.getByText("Manual Record attachment", { exact: true })).toBeVisible()
 	await expect(metric(page, "Spent", "23.51% of $500.00")).toContainText("$117.53")
 	await expect(metric(page, "Remaining", /left in window$/)).toContainText("$382.47")
-	await expect(card(main, "Attached Records", "contribute to this budget.")).toContainText(
+	await expect(card(main, "Attached Records", "Attach Records")).toContainText(
 		/Attached Records\s*2/,
 	)
 	await page.goto(AUTOMATIC)
-	await expect(main.getByText("Automatic record attachment", { exact: true })).toBeVisible()
+	await expect(main.getByText("Automatic Record attachment", { exact: true })).toBeVisible()
 	// 158.70 / 900 = 17.63%.
 	await expect(metric(page, "Spent", "17.63% of $900.00")).toContainText("$158.70")
 	await expect(metric(page, "Remaining", /left in window$/)).toContainText("$741.30")
-	await expect(card(main, "Attached Records", "contribute to this budget.")).toContainText(
+	await expect(card(main, "Attached Records", "Attach Records")).toContainText(
 		/Attached Records\s*3/,
 	)
 	// The Budgets list agrees.
@@ -662,7 +662,7 @@ test("Budget detail: the usage reading reconciles actual and projected spending,
 			"$117.53",
 		)
 		const chart = main.getByRole("application", {
-			name: "Cumulative budget spending by day",
+			name: "Cumulative Budget spending by day",
 			exact: true,
 		})
 		// Home is 1 October; four steps on is 5 October.
@@ -704,7 +704,7 @@ test("Budget charts: spending before and after the window shows as Before and Af
 	await page.goto("/budgets/t17-b-window")
 	const main = page.getByRole("main")
 	const chart = main.getByRole("application", {
-		name: "Cumulative budget spending by day",
+		name: "Cumulative Budget spending by day",
 		exact: true,
 	})
 	await expect(chart).toBeVisible()
@@ -741,7 +741,7 @@ test("Budget charts: spending before and after the window shows as Before and Af
 	await expect(page).toHaveURL(/day=before/)
 	await page.goBack()
 	await expect(page.getByRole("dialog")).toHaveCount(0)
-	// So does a category in Spending by category.
+	// So does a Category in Spending by Category.
 	await main.getByRole("link", { name: /^Groceries/ }).click()
 	await expect(records.getByRole("heading", { name: "Groceries", exact: true })).toBeVisible()
 	await expect(records).toContainText("Mid September · 1 Record · $84.20")
@@ -752,7 +752,7 @@ test("Budget detail: category and day drills open the Budget's Records in a shee
 }) => {
 	await page.goto(MANUAL)
 	const main = page.getByRole("main")
-	await card(main, "Spending by category", "100%")
+	await card(main, "Spending by Category", "100%")
 		.getByRole("link", { name: /^Groceries/ })
 		.click()
 	await expect(page).toHaveURL(
@@ -780,7 +780,7 @@ test("Budget detail: category and day drills open the Budget's Records in a shee
 
 	// Enter on 5 October in the chart opens that day's Records; Escape closes it.
 	const chart = main.getByRole("application", {
-		name: "Cumulative budget spending by day",
+		name: "Cumulative Budget spending by day",
 		exact: true,
 	})
 	await sweep(chart, "Home", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight", "Enter")
@@ -966,7 +966,7 @@ test("Budgets: a Budget opens from the list without another route request, and i
 				},
 		)
 	try {
-		await card(page.getByRole("main"), "Spending by category", "100%")
+		await card(page.getByRole("main"), "Spending by Category", "100%")
 			.getByRole("link", { name: /^Groceries/ })
 			.click()
 		await expect
@@ -1080,7 +1080,7 @@ test("Budget detail: its Records enter as a cascade, and the row left after a de
 		.filter({ visible: true })
 		.click()
 	const after = await paintedRows(page, recordLinks, async () => {
-		await page.getByRole("button", { name: "Detach from budget", exact: true }).click()
+		await page.getByRole("button", { name: "Detach from Budget", exact: true }).click()
 		await expect(openRecord(main, "FairPrice Run")).toHaveCount(0)
 	})
 	const kept = after.filter(sample => sample.text.startsWith("Open Kōpi"))
@@ -1125,7 +1125,7 @@ test("Budget Records sheet: opens and closes with motion, by Escape and by its c
 	annotation: { type: "modal", description: "src/components/sheets/budget-records-sheet.tsx" },
 }, async ({ page }) => {
 	await page.goto(MANUAL)
-	const category = card(page.getByRole("main"), "Spending by category", "100%").getByRole(
+	const category = card(page.getByRole("main"), "Spending by Category", "100%").getByRole(
 		"link",
 		{ name: /^Groceries/ },
 	)

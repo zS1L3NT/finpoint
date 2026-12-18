@@ -14,7 +14,6 @@ import {
 	DialogBody,
 	DialogClose,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -256,10 +255,6 @@ export default function StatementRuleDialog({
 			<DialogContent className="md:max-w-4xl">
 				<DialogHeader>
 					<DialogTitle>{rule?.id ? "Edit rule" : "New rule"}</DialogTitle>
-					<DialogDescription>
-						Recognise a Statement by its description, then prepare the Record you create
-						from it.
-					</DialogDescription>
 				</DialogHeader>
 
 				<DialogBody>
@@ -393,8 +388,7 @@ export default function StatementRuleDialog({
 								<header>
 									<h3 className="text-sm font-medium">Prepare the Record</h3>
 									<p className="text-xs text-muted-foreground">
-										These fields fill in when the Record creator opens. Past
-										Records still suggest the rest.
+										Autofills new Records; unset fields still get suggestions.
 									</p>
 								</header>
 								<div className="grid gap-3">
@@ -429,17 +423,12 @@ export default function StatementRuleDialog({
 										? pluralize(matches.length, "matching Statement")
 										: "Matching Statements"}
 								</h3>
-								<p className="text-xs text-muted-foreground">
-									Creating a Record from any of these Statements fills in the
-									fields on the left.
-								</p>
 							</header>
 							{/* biome-ignore lint/plugin: -mx-1 cancels px-1, which keeps focus rings inside the scroll area; not a field gap */}
 							<div className="-mx-1 overflow-y-auto px-1">
 								{!ready ? (
 									<p className="py-8 text-center text-xs text-muted-foreground">
-										Type some text to look for and matching Statements appear
-										here.
+										Enter a condition to preview matching Statements.
 									</p>
 								) : matches === undefined ? null : matches.length === 0 ? (
 									<p className="py-8 text-center text-xs text-muted-foreground">

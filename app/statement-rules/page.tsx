@@ -74,8 +74,8 @@ export default function StatementRulesPage() {
 		<>
 			<PageContent>
 				<PageHeader
-					title="Statement rules"
-					subtitle="Recognise recurring Statements by their description and prepare the Records you create from them."
+					title="Statement Rules"
+					subtitle="Autofill new Records when a Statement description matches."
 					description="Record shortcuts"
 					icon="lucide:wand-sparkles"
 					actions={
@@ -99,7 +99,7 @@ export default function StatementRulesPage() {
 							<p className="max-w-sm text-xs text-muted-foreground">
 								For example, when the description contains{" "}
 								<span className="font-mono">SPOTIFY</span>, fill in the title
-								“Spotify” and the Subscriptions category.
+								“Spotify” and the Subscriptions Category.
 							</p>
 						</div>
 						<Button variant="outline" size="sm" onClick={() => setDialogRule("new")}>
@@ -196,8 +196,7 @@ export default function StatementRulesPage() {
 								Suggested rules
 							</h2>
 							<p className="text-xs text-muted-foreground">
-								You have made these choices again and again. Review one to fill them
-								in for you.
+								Learned from repeated choices on past Records.
 							</p>
 						</header>
 						<div className="grid divide-y overflow-hidden rounded-xl border border-dashed">

@@ -132,7 +132,13 @@
 		},
 		{
 			"includes": ["app/**", "src/**", "!src/components/ui/**"],
-			"plugins": ["./lint/D-013.grit", "./lint/D-100.grit"]
+			"plugins": [
+				"./lint/D-013.grit",
+				"./lint/D-100.grit",
+				"./lint/D-102.grit",
+				"./lint/D-103.grit",
+				"./lint/allocator.grit"
+			]
 		},
 		{
 			"includes": ["app/**", "src/components/**", "!src/components/ui/**"],

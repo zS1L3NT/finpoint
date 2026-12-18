@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import Icon, { UiIcon as IconifyIcon } from "@/components/icon"
 import SearchSheetShell from "@/components/sheets/search-sheet-shell"
-import { PendingBadge, RecordDetails } from "@/components/table/record-columns"
+import { IncompleteBadge, RecordDetails } from "@/components/table/record-columns"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
@@ -26,7 +26,6 @@ const WIDEN = {
 
 export default function RecordSearchSheet({
 	title,
-	description,
 	placeholder,
 	filters,
 	target,
@@ -38,7 +37,6 @@ export default function RecordSearchSheet({
 	trigger,
 }: {
 	title: string
-	description?: string
 	placeholder?: string
 	filters?: RecordFilters
 	/** Amount being attached; Records whose remaining amount equals it are surfaced first. */
@@ -100,24 +98,20 @@ export default function RecordSearchSheet({
 		<SearchSheetShell
 			title={title}
 			description={matches =>
-				description ? (
-					description
-				) : target !== undefined ? (
+				target === undefined ? null : (
 					<>
 						Allocating{" "}
 						<span className="font-medium text-foreground tabular-nums">
 							{formatCurrency(target)}
 						</span>
 						{matches
-							? ` · ${pluralize(matches, "Record")} with exactly this amount remaining`
-							: ". Select the Record it belongs to."}
+							? ` · ${matches} exact ${matches === 1 ? "match" : "matches"}`
+							: null}
 					</>
-				) : (
-					"Select the Record to attach."
 				)
 			}
-			searchLabel="Search records"
-			placeholder={placeholder ?? "Search title, people, location..."}
+			searchLabel="Search Records"
+			placeholder={placeholder ?? "Search title, People, Location..."}
 			empty="No matching Records."
 			isOpen={isOpen}
 			setIsOpen={setIsOpen}
@@ -174,11 +168,7 @@ export default function RecordSearchSheet({
 								<span className="font-medium text-foreground">
 									{selected.length} selected · {formatCurrency(selectedAmount)}
 								</span>
-							) : (
-								<span className="text-muted-foreground">
-									Select Records to attach
-								</span>
-							)}
+							) : null}
 						</span>
 						<div className="flex items-center gap-2">
 							{selected.length ? (
@@ -275,7 +265,7 @@ function RecordOption({
 							</Badge>
 						) : null
 					) : (
-						<PendingBadge record={record} />
+						<IncompleteBadge record={record} />
 					)}
 				</span>
 				<RecordDetails
@@ -316,7 +306,7 @@ function RecordOption({
 						) : remaining !== 0 ? (
 							`${formatCurrency(Math.abs(remaining))} left`
 						) : record.pending_statement_count ? (
-							"Awaiting bank statement"
+							"Awaiting Statement confirmation"
 						) : (
 							"Fully allocated"
 						)}

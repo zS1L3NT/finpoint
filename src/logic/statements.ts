@@ -130,7 +130,7 @@ type StatementInput = {
 
 function validateStatement(input: StatementInput) {
 	const v = new Validator()
-	const account_id = v.text(input.account_id, "account_id", "Select an account.")
+	const account_id = v.text(input.account_id, "account_id", "Select an Account.")
 	const datetime = v.datetime(input.datetime, "datetime")
 	const amount = v.amount(input.amount, "amount")
 	if (amount === 0 && v.errors.amount === undefined) {
@@ -145,7 +145,7 @@ export async function createPendingStatement(input: StatementInput) {
 	const dto = validateStatement(input)
 
 	if (!(await db.accounts.get(dto.account_id))) {
-		throw new ValidationError({ account_id: ["Select an account."] })
+		throw new ValidationError({ account_id: ["Select an Account."] })
 	}
 	const row = {
 		id: newId(),
@@ -166,11 +166,11 @@ export async function updatePendingStatement(id: string, input: StatementInput) 
 		const existing = await db.statements.get(id)
 		if (!existing) throw new Error("Statement not found.")
 		if (existing.is_pending !== 1) {
-			throw new ValidationError({ statement: ["Imported statements are read-only."] })
+			throw new ValidationError({ statement: ["Imported Statements are read-only."] })
 		}
 		const dto = validateStatement(input)
 		if (!(await db.accounts.get(dto.account_id))) {
-			throw new ValidationError({ account_id: ["Select an account."] })
+			throw new ValidationError({ account_id: ["Select an Account."] })
 		}
 
 		const allocations = await db.allocations.where("statement_id").equals(id).toArray()
@@ -200,9 +200,9 @@ export async function deletePendingStatement(id: string) {
 			const existing = await db.statements.get(id)
 			if (!existing) throw new Error("Statement not found.")
 			if (existing.is_pending !== 1) {
-				throw new ValidationError({ statement: ["Imported statements are read-only."] })
+				throw new ValidationError({ statement: ["Imported Statements are read-only."] })
 			}
-			// Its Allocations go with it; the Records they belonged to turn Pending.
+			// Its Allocations go with it; the Records they belonged to become Incomplete.
 			await db.allocations.where("statement_id").equals(id).delete()
 			await removeStatementDismissals([id])
 			await db.statements.delete(id)
@@ -216,7 +216,7 @@ function ensureAllocationsFit(amount: number, allocations: number[]) {
 	const wrongSign = amount > 0 ? allocations.some(a => a <= 0) : allocations.some(a => a >= 0)
 	const overallocated = amount > 0 ? allocated > amount : allocated < amount
 	if (wrongSign || overallocated) {
-		throw new ValidationError({ amount: ["The amount would over-allocate this statement."] })
+		throw new ValidationError({ amount: ["The amount would over-allocate this Statement."] })
 	}
 }
 
@@ -353,7 +353,7 @@ async function rankReplacements(
 	const pending = await db.statements.get(pendingId)
 	if (!pending) throw new Error("Statement not found.")
 	if (pending.is_pending !== 1)
-		throw new ValidationError({ pending_statement: ["Choose a pending statement to replace."] })
+		throw new ValidationError({ pending_statement: ["Choose a Pending Statement to replace."] })
 
 	const scope = options.scope ?? "suggested"
 	const pendingAllocations = await db.allocations
@@ -428,7 +428,7 @@ export async function replacementReview(pendingId: string, statementId: string) 
 	const statement = await db.statements.get(statementId)
 	if (!pending || !statement) throw new Error("Statement not found.")
 	if (pending.is_pending !== 1) {
-		throw new ValidationError({ pending_statement: ["Choose a pending statement to replace."] })
+		throw new ValidationError({ pending_statement: ["Choose a Pending Statement to replace."] })
 	}
 	const pendingAllocations = await db.allocations
 		.where("statement_id")

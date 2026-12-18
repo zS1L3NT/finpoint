@@ -115,7 +115,7 @@ export const RecordFields = withFieldGroup<
 			amount: round2(state.values.amount),
 			allocated: round2(state.values.statements.reduce((acc, el) => acc + el.amount, 0)),
 		}))
-		const isPendingAmount = mismatch.allocated !== mismatch.amount
+		const isIncompleteAmount = mismatch.allocated !== mismatch.amount
 		// A field and its suggestions are one group, close together.
 		const grouped = (field: RuleField, input: React.ReactNode) =>
 			autofill ? (
@@ -157,7 +157,7 @@ export const RecordFields = withFieldGroup<
 							<PeopleField
 								id={field.name}
 								label="People"
-								placeholder="Add people"
+								placeholder="Add People"
 								autopopulated={autofill?.note("people")}
 								value={field.state.value}
 								suggestions={completions.people}
@@ -218,7 +218,7 @@ export const RecordFields = withFieldGroup<
 					{field => (
 						<AmountField
 							id={field.name}
-							pending={isPendingAmount}
+							incomplete={isIncompleteAmount}
 							label="Amount"
 							placeholder="0.00"
 							autopopulated={field.state.meta.isDirty ? undefined : autofill?.amount}
@@ -232,7 +232,7 @@ export const RecordFields = withFieldGroup<
 					)}
 				</group.Field>
 				<AnimatePresence initial={false}>
-					{isPendingAmount && (
+					{isIncompleteAmount && (
 						<motion.div className="overflow-hidden" {...FIELD_NOTE_COLLAPSE_MOTION}>
 							<AllocationMismatch
 								allocated={mismatch.allocated}

@@ -61,7 +61,7 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 			<PageContent>
 				<PageHeader
 					title={account.name}
-					subtitle={`${bankMeta(account.bank).label} account · ID ${account.id}`}
+					subtitle={`${bankMeta(account.bank).label} Account · ID ${account.id}`}
 					description="Account details"
 					icon="lucide:landmark"
 					actions={
@@ -99,8 +99,8 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 						value={account.unallocated_count.toLocaleString()}
 						detail={
 							account.pending_count
-								? `${account.pending_count} pending Statement${account.pending_count === 1 ? "" : "s"}`
-								: "No pending Statements"
+								? `${account.pending_count} Pending Statement${account.pending_count === 1 ? "" : "s"}`
+								: "No Pending Statements"
 						}
 						tone={account.unallocated_count ? "negative" : "positive"}
 					/>
@@ -108,7 +108,7 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 						icon="lucide:arrow-down-left"
 						label="Money in · 30 days"
 						value={formatCurrency(account.inflow_30d)}
-						detail="Imported and pending Statements"
+						detail="Imported and Pending Statements"
 					/>
 					<Metric
 						icon="lucide:arrow-up-right"
@@ -123,12 +123,12 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 					columns={columns}
 					loading={statementsQuery === undefined || pageSize === undefined}
 					footer={{
-						summary: `Showing ${paginated.data.length} of ${pluralize(paginated.total, "statement")}.`,
+						summary: `Showing ${paginated.data.length} of ${pluralize(paginated.total, "Statement")}.`,
 					}}
 					mobileRow={mobileRow}
 					groupBy={byDay<Statement>("Statement")}
 					onRowClick={setOpenStatement}
-					emptyMessage="No statements found."
+					emptyMessage="No Statements found."
 				/>
 			</PageContent>
 

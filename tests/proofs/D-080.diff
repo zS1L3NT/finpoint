@@ -1,11 +1,10 @@
 diff --git a/app/allocator/page.tsx b/app/allocator/page.tsx
-index 9f781db8..8c7f741f 100644
 --- a/app/allocator/page.tsx
 +++ b/app/allocator/page.tsx
-@@ -192,9 +192,8 @@ export default function AllocatorPage() {
+@@ -173,9 +173,8 @@
  				toggleStatement(statement, event.shiftKey)
  			}}
- 			aria-label={`Select statement ${statement.id}`}
+ 			aria-label={`Select Statement ${statement.id}`}
 -			// A 44px target (15px past the 14px box inside its border), clear of the row that opens
 -			// the preview.
 -			className="after:-inset-[0.9375rem]"
@@ -14,3 +13,4 @@ index 9f781db8..8c7f741f 100644
  		/>
  	)
  	const pageCheckbox = (
+Only in b/app/allocator: page.tsx.orig

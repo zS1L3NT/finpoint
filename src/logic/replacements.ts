@@ -18,13 +18,13 @@ export function replacementReason(
 	pendingAllocations: ReplacementAllocation[],
 	statementAllocations: ReplacementAllocation[] = [],
 ): string | null {
-	if (statement.is_pending) return "Choose an imported statement as the replacement."
-	if (!pendingStatement.is_pending) return "Choose a pending statement to replace."
+	if (statement.is_pending) return "Choose an imported Statement as the replacement."
+	if (!pendingStatement.is_pending) return "Choose a Pending Statement to replace."
 	if (statement.account_id !== pendingStatement.account_id) {
-		return "The imported and pending statements must belong to the same account."
+		return "The imported and Pending Statements must belong to the same Account."
 	}
 	if (statementAllocations.length > 0) {
-		return "The imported statement must be fully unallocated."
+		return "The imported Statement must be fully unallocated."
 	}
 	if (pendingAllocations.length === 0) return null
 
@@ -32,12 +32,12 @@ export function replacementReason(
 	const allocations = pendingAllocations.map(a => toCents(a.amount))
 	const wrongSign = amount > 0 ? allocations.some(a => a <= 0) : allocations.some(a => a >= 0)
 	if (wrongSign) {
-		return "The pending allocations and imported statement must have the same direction."
+		return "The pending Allocations and imported Statement must have the same direction."
 	}
 
 	const allocated = allocations.reduce((sum, a) => sum + a, 0)
 	if ((amount > 0 && allocated > amount) || (amount < 0 && allocated < amount)) {
-		return "The imported statement does not have enough capacity for the pending allocations."
+		return "The imported Statement does not have enough capacity for the pending Allocations."
 	}
 	return null
 }

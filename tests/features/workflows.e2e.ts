@@ -35,10 +35,10 @@ const [donkiA, donkiB, starbucks, sheng] = IDS.statements.unallocated
 const pendingStatement = statement(IDS.statements.pending)
 
 const checkbox = (page: Page, id: string) =>
-	page.getByRole("checkbox", { name: `Select statement ${id}`, exact: true })
+	page.getByRole("checkbox", { name: `Select Statement ${id}`, exact: true })
 const pageCheckbox = (page: Page) =>
 	page
-		.getByRole("checkbox", { name: "Select all statements on this page", exact: true })
+		.getByRole("checkbox", { name: "Select all Statements on this page", exact: true })
 		.filter({ visible: true })
 const bar = (page: Page) => page.getByRole("complementary")
 const preview = (page: Page) => page.getByRole("dialog", { name: "Statement", exact: true })
@@ -50,7 +50,7 @@ async function expectSelection(page: Page, summary: string | RegExp) {
 
 async function createRecord(page: Page, title: string) {
 	await page.getByRole("button", { name: "Create Record", exact: true }).click()
-	const creator = page.getByRole("dialog", { name: "Create New Record", exact: true })
+	const creator = page.getByRole("dialog", { name: "Create Record", exact: true })
 	await expect(creator).toBeVisible()
 	await creator.getByLabel("Title", { exact: true }).fill(title)
 	await chooseCategory(page, creator)
@@ -85,12 +85,12 @@ test("Allocate to Records: checkboxes pick Statements, a row click previews with
 	// Shift+click picks every row between the last checkbox clicked and this one.
 	await checkbox(page, sheng).click({ modifiers: ["Shift"] })
 	const order = await page
-		.getByRole("checkbox", { name: /^Select statement / })
+		.getByRole("checkbox", { name: /^Select Statement / })
 		.filter({ visible: true })
 		.evaluateAll(boxes => boxes.map(box => box.getAttribute("aria-label") ?? ""))
 	const [from, to] = [
-		order.indexOf(`Select statement ${starbucks}`),
-		order.indexOf(`Select statement ${sheng}`),
+		order.indexOf(`Select Statement ${starbucks}`),
+		order.indexOf(`Select Statement ${sheng}`),
 	]
 	const between = order.slice(Math.min(from, to), Math.max(from, to) + 1)
 	expect(between.length).toBeGreaterThan(2)
@@ -111,7 +111,7 @@ test("Allocate to Records: checkboxes pick Statements, a row click previews with
 	await pageCheckbox(page).click()
 	await expect(bar(page)).toHaveCount(0)
 	const day = page
-		.getByRole("checkbox", { name: /^Select all statements on (?!this page)/ })
+		.getByRole("checkbox", { name: /^Select all Statements on (?!this page)/ })
 		.filter({ visible: true })
 		.first()
 	await day.click()
@@ -125,7 +125,7 @@ test("Allocate to Records: every row shows its checkbox with no Select mode, and
 	await page.goto("/allocator")
 	// The six unallocated Statements, each with its checkbox, before anything is turned on.
 	await expect(
-		page.getByRole("checkbox", { name: /^Select statement / }).filter({ visible: true }),
+		page.getByRole("checkbox", { name: /^Select Statement / }).filter({ visible: true }),
 	).toHaveCount(6)
 	await expect(page.getByRole("button", { name: /^Select( mode)?$/ })).toHaveCount(0)
 	await expect(page.getByRole("switch")).toHaveCount(0)
@@ -144,7 +144,7 @@ test("Allocate to Records: every row always shows a checkbox with a 44px target,
 }) => {
 	await page.goto("/allocator")
 	const boxes = page
-		.getByRole("checkbox", { name: /^Select statement / })
+		.getByRole("checkbox", { name: /^Select Statement / })
 		.filter({ visible: true })
 	// The six unallocated Statements, each with its checkbox, before anything is turned on.
 	await expect(boxes).toHaveCount(6)
@@ -230,7 +230,7 @@ test("Allocate to Records: a press on a row the leaving Selection Bar still cove
 	// Scrolled to the end once the list has settled, STARBUCKS 4455, the last row, sits where the
 	// bar shows. Scrolled any earlier, rows still arriving above it push it off the screen.
 	const last = checkbox(page, starbucks)
-	await expect(page.getByRole("checkbox", { name: /^Select statement / })).toHaveCount(6)
+	await expect(page.getByRole("checkbox", { name: /^Select Statement / })).toHaveCount(6)
 	await settle(page)
 	await last.evaluate(element => element.scrollIntoView({ block: "end" }))
 	const first = checkbox(page, sheng)
@@ -293,7 +293,7 @@ test("Allocate to Records: a selection made by keyboard opens the Record creator
 	await expectSelection(page, /^1 selected · -\$6\.80$/)
 	await page.getByRole("button", { name: "Create Record", exact: true }).focus()
 	await page.keyboard.press("Enter")
-	await expect(page.getByRole("dialog", { name: "Create New Record", exact: true })).toBeVisible()
+	await expect(page.getByRole("dialog", { name: "Create Record", exact: true })).toBeVisible()
 	await page.keyboard.press("Escape")
 	await expect(page.getByRole("dialog")).toHaveCount(0)
 	await expect(box).toBeChecked()
@@ -314,7 +314,7 @@ test("Allocate to Records: two picks keep their total after a cancelled Record c
 	await expectSelection(page, "2 selected · -$59.20")
 	await page.getByRole("button", { name: "Create Record", exact: true }).focus()
 	await page.keyboard.press("Enter")
-	await expect(page.getByRole("dialog", { name: "Create New Record", exact: true })).toBeVisible()
+	await expect(page.getByRole("dialog", { name: "Create Record", exact: true })).toBeVisible()
 	await page.keyboard.press("Escape")
 	await expect(page.getByRole("dialog")).toHaveCount(0)
 	await expect(checkbox(page, starbucks)).toBeChecked()
@@ -348,7 +348,7 @@ test("Allocate to Records: Statements allocated exactly to a new Record leave th
 	await checkbox(page, sheng).click()
 	await expectSelection(page, "2 selected · -$59.20")
 	await expect(
-		page.getByRole("main").getByText("2 selected. Showing 6 of 6 statements."),
+		page.getByRole("main").getByText("2 selected. Showing 6 of 6 Statements."),
 	).toBeVisible()
 	await createRecord(page, "Workflow exact supper")
 	await expect(bar(page)).toHaveCount(0)
@@ -414,8 +414,8 @@ test("Workflows: with no data, Allocate, Replace pending and Fix Duplicates show
 }) => {
 	await seed(page, fixture("empty"))
 	for (const [route, empty] of [
-		["/allocator", "No statements found."],
-		["/allocator/pending", "No pending Statements"],
+		["/allocator", "No Unallocated Statements."],
+		["/allocator/pending", "No Pending Statements"],
 		["/allocator/duplicates", "No duplicates found"],
 	] as const) {
 		await page.goto(route)
@@ -433,7 +433,7 @@ test("Workflows: the tabs move between views by keyboard, and Allocate to Record
 	await page.keyboard.press("Enter")
 	await expect(page).toHaveURL(/\/allocator\/pending$/)
 	await expect(
-		page.getByRole("region", { name: "Pending statements", exact: true }),
+		page.getByRole("region", { name: "Pending Statements", exact: true }),
 	).toBeVisible()
 	await tabs.getByRole("link", { name: "Fix Duplicates", exact: true }).focus()
 	await page.keyboard.press("Enter")
@@ -454,27 +454,28 @@ test("Allocate to Records: an allocated Statement fades out and the rows below s
 		await checkbox(page, sheng).click()
 		await page.getByRole("button", { name: "Allocate to Record", exact: true }).click()
 		const sheet = page.getByRole("dialog", {
-			name: "Allocate to incomplete Record",
+			name: "Allocate to Incomplete Record",
 			exact: true,
 		})
-		await sheet.getByLabel("Search records").fill("StashAway")
+		await sheet.getByLabel("Search Records").fill("StashAway")
 		await sheet.getByRole("button", { name: /StashAway Deposit/ }).click()
 		const editor = page.getByRole("dialog", { name: "Edit Record", exact: true })
 		await expect(editor).toBeVisible()
 		// The rows below SHENG SIONG 9902 in the list.
 		const below = await belowInList(page, "SHENG SIONG 9902")
 		expect(below.length, "a row sits below").toBeGreaterThan(0)
-		// Where the next row starts against the eyebrow, read before the save. A recording skips a
-		// text that is off screen, and on a phone the page is scrolled past the eyebrow until the save
-		// shortens it, so the recording may start after the gap has closed.
+		// Where the next row starts against the Allocate to Records tab, read before the save. A
+		// recording skips a text that is off screen, and on a phone the page is scrolled past the tab
+		// until the save shortens it, so the recording may start after the gap has closed.
+		const main = page.getByRole("main")
 		const startOf = async (text: string) =>
-			(await box(page.getByText(text, { exact: true }).filter({ visible: true }).first())).y
-		const first = (await startOf(below[0] ?? "")) - (await startOf("Allocation workspace"))
-		// The page's eyebrow above the list: tops are read against it, so a scroll moves nothing.
+			(await box(main.getByText(text, { exact: true }).filter({ visible: true }).first())).y
+		const first = (await startOf(below[0] ?? "")) - (await startOf("Allocate to Records"))
+		// The tab above the list: tops are read against it, so a scroll moves nothing.
 		const [anchor, leaving, next] = await paintedTexts(
 			page,
-			page,
-			["Allocation workspace", "SHENG SIONG 9902", below[0] ?? ""],
+			main,
+			["Allocate to Records", "SHENG SIONG 9902", below[0] ?? ""],
 			() => editor.getByRole("button", { name: "Save changes", exact: true }).click(),
 			1500,
 		)
@@ -578,7 +579,7 @@ test("Replace pending review: reconciles what moves, the difference and what is 
 						? [
 								{
 									statement_id: pendingStatement.id,
-									record_id: IDS.records.partialPending,
+									record_id: IDS.records.partiallyAllocated,
 									amount: -1,
 								},
 							]
@@ -592,7 +593,7 @@ test("Replace pending review: reconciles what moves, the difference and what is 
 			await expect(replace).toBeDisabled()
 			await expect(
 				page.getByText(
-					"The imported statement does not have enough capacity for the pending allocations.",
+					"The imported Statement does not have enough capacity for the pending Allocations.",
 					{ exact: true },
 				),
 			).toBeVisible()
@@ -609,7 +610,7 @@ test("Replace pending review: reconciles what moves, the difference and what is 
 		).toBeVisible()
 		await expect(review.getByRole("alert")).toHaveCount(0)
 		await expect(
-			review.getByRole("button", { name: "Replace pending Statement", exact: true }),
+			review.getByRole("button", { name: "Replace Pending Statement", exact: true }),
 		).toBeEnabled()
 		await page.keyboard.press("Escape")
 		await expect(review).toHaveCount(0)
@@ -624,7 +625,7 @@ test("Replace pending review: shows both descriptions, and Cancel returns to the
 	await expect(review).toContainText("Pasar malam snacks")
 	await expect(review).toContainText("SHENG SIONG 9902")
 	await expect(
-		review.getByRole("button", { name: "Replace pending Statement", exact: true }),
+		review.getByRole("button", { name: "Replace Pending Statement", exact: true }),
 	).toBeEnabled()
 	await review.getByRole("button", { name: "Cancel", exact: true }).click()
 	await expect(review).toHaveCount(0)
@@ -637,7 +638,7 @@ async function chooseSheng(page: Page) {
 	await queueSearch(page).fill("Pasar malam")
 	await page.getByRole("button", { name: /Pasar malam/ }).click()
 	await expect(page).toHaveURL(/pending_statement_id=t1-s-pending/)
-	await expect(page.getByText("Replacing pending Statement", { exact: true })).toBeVisible()
+	await expect(page.getByText("Replacing Pending Statement", { exact: true })).toBeVisible()
 	await page
 		.getByRole("combobox")
 		.filter({ hasText: "Suggested replacements", visible: true })
@@ -655,7 +656,7 @@ const candidates = (page: Page) =>
 async function expectReplaced(page: Page) {
 	await expect(page.getByText("Pending Statement replaced.", { exact: true })).toBeVisible()
 	await queueSearch(page).fill("Pasar malam")
-	await expect(page.getByText("No pending Statements", { exact: true })).toBeVisible()
+	await expect(page.getByText("No Pending Statements", { exact: true })).toBeVisible()
 	await page.goto(`/statements?statement=${pendingStatement.id}`)
 	await expect(page.getByText("Unable to open this Statement.", { exact: true })).toBeVisible()
 	await page.goto(`/records?record=${IDS.records.pendingStatement}`)
@@ -681,7 +682,7 @@ test("Replace pending: replacing a Pending Statement moves its Allocations onto 
 	await page.getByRole("button", { name: "Replace", exact: true }).click()
 	const review = page.getByRole("dialog", { name: "Review Statement replacement", exact: true })
 	await expect(review.getByText(/Allocation.*ready to move/)).toBeVisible()
-	await review.getByRole("button", { name: "Replace pending Statement", exact: true }).click()
+	await review.getByRole("button", { name: "Replace Pending Statement", exact: true }).click()
 	await expect(review).toHaveCount(0)
 	await expectReplaced(page)
 })
@@ -691,7 +692,7 @@ test("Replace pending: the whole replacement can be done from the keyboard", asy
 	await queueSearch(page).fill("Pasar malam")
 	await page.getByRole("button", { name: /Pasar malam/ }).focus()
 	await page.keyboard.press("Enter")
-	await expect(page.getByText("Replacing pending Statement", { exact: true })).toBeVisible()
+	await expect(page.getByText("Replacing Pending Statement", { exact: true })).toBeVisible()
 	await page
 		.getByRole("combobox")
 		.filter({ hasText: "Suggested replacements", visible: true })
@@ -705,7 +706,7 @@ test("Replace pending: the whole replacement can be done from the keyboard", asy
 	await page.getByRole("button", { name: "Replace", exact: true }).focus()
 	await page.keyboard.press("Enter")
 	const review = page.getByRole("dialog", { name: "Review Statement replacement", exact: true })
-	await review.getByRole("button", { name: "Replace pending Statement", exact: true }).focus()
+	await review.getByRole("button", { name: "Replace Pending Statement", exact: true }).focus()
 	await page.keyboard.press("Enter")
 	await expect(review).toHaveCount(0)
 	await expectReplaced(page)
@@ -717,7 +718,7 @@ test("Replace pending review: repeated confirms while it saves replace the Pendi
 	const { replace, review } = await openReplacement(page)
 	await replace.click()
 	await expect(review.getByText(/Allocation.*ready to move/)).toBeVisible()
-	const confirm = review.getByRole("button", { name: "Replace pending Statement", exact: true })
+	const confirm = review.getByRole("button", { name: "Replace Pending Statement", exact: true })
 	await holdWrites(page, ["statements", "allocations"])
 	for (let press = 0; press < 5; press++) await confirm.dispatchEvent("click")
 	await releaseWrites(page)
@@ -757,7 +758,7 @@ test("Replace pending review: Replace closes it with motion before it goes, and 
 		const { replace, review } = await openReplacement(page)
 		await expectModalEntrance(page, review, () => replace.click())
 		await expectModalExit(page, review, () =>
-			review.getByRole("button", { name: "Replace pending Statement", exact: true }).click(),
+			review.getByRole("button", { name: "Replace Pending Statement", exact: true }).click(),
 		)
 		await expect(page.getByRole("dialog")).toHaveCount(0)
 	}
@@ -811,7 +812,7 @@ test("Replace pending: picking another Pending Statement animates its candidate 
 		})
 		.toBe(1)
 	if (isMobile) {
-		await page.getByRole("button", { name: "Back to pending Statements", exact: true }).click()
+		await page.getByRole("button", { name: "Back to Pending Statements", exact: true }).click()
 		await expect(page).not.toHaveURL(/pending_statement_id=/)
 		// Let the candidates panel finish leaving before the next pick.
 		await expect
@@ -1081,10 +1082,7 @@ test("Duplicate badge: marks each possible duplicate Statement and links to its 
 		.getByRole("link", { name: "Duplicate?" })
 		.filter({ visible: true })
 	await expect(badge).toHaveCount(2)
-	await expect(badge.first()).toHaveAttribute(
-		"title",
-		"Possible duplicate statement. Review and fix duplicates.",
-	)
+	await expect(badge.first()).toHaveAttribute("title", "Possible duplicate Statement")
 	await badge.first().click()
 	await expect(page).toHaveURL(`/allocator/duplicates?account_id=${IDS.accounts.revolut}`)
 })
@@ -1111,7 +1109,7 @@ test("Fix Duplicates: typing in the search narrows the list, and one Back undoes
 	page,
 }) => {
 	await page.goto("/allocator/duplicates?view=all")
-	const search = page.getByRole("textbox", { name: "Search statement descriptions" })
+	const search = page.getByRole("textbox", { name: "Search Statement descriptions" })
 	await expect(statementLink(page, "GRAB RIDE 7712").first()).toBeVisible()
 	const entries = await page.evaluate(() => history.length)
 	await search.pressSequentially("DONKI", { delay: 40 })
@@ -1237,7 +1235,7 @@ test.describe("Replace pending queue", () => {
 	test.use({ scenario: "dense" })
 
 	const queue = (page: Page) =>
-		page.getByRole("region", { name: "Pending statements", exact: true })
+		page.getByRole("region", { name: "Pending Statements", exact: true })
 	const rows = (page: Page) => queue(page).getByRole("button", { name: /^Dense pending \d+ / })
 	const candidateSearch = (page: Page) =>
 		candidates(page)
@@ -1323,7 +1321,7 @@ test.describe("Replace pending queue", () => {
 		await expect(page).toHaveURL(/pending_statement_id=/)
 		const first = new URL(page.url()).searchParams.get("pending_statement_id")
 		await expect(candidateSearch(page)).toBeVisible()
-		const back = page.getByRole("button", { name: "Back to pending Statements", exact: true })
+		const back = page.getByRole("button", { name: "Back to Pending Statements", exact: true })
 		// Type and change the choice in one task, before the search can commit: on a phone, leaving
 		// the candidates for the queue is that change.
 		await page.evaluate(
@@ -1361,7 +1359,7 @@ test.describe("Replace pending queue", () => {
 		await expect(page).toHaveURL(/pending_statement_id=/)
 		if (isMobile) {
 			await page
-				.getByRole("button", { name: "Back to pending Statements", exact: true })
+				.getByRole("button", { name: "Back to Pending Statements", exact: true })
 				.click()
 			await expect(page).not.toHaveURL(/pending_statement_id=/)
 		}
@@ -1397,7 +1395,7 @@ test.describe("Replace pending queue", () => {
 	}) => {
 		test.skip(
 			isMobile,
-			"Phones hide the queue, and its page links, while a pending Statement is chosen.",
+			"Phones hide the queue, and its page links, while a Pending Statement is chosen.",
 		)
 		// The empty panel's exit ending while the page link's navigation renders left the candidate
 		// panel on its children from before that page. Animations held until the link is followed,
@@ -1574,7 +1572,7 @@ test.describe("Replace pending queue", () => {
 			}).observe(document, { childList: true, subtree: true, characterData: true })
 		})
 		await page.goto("/allocator/pending?pending_statement_id=t1-d-s-0013")
-		await expect(page.getByText("Replacing pending Statement", { exact: true })).toBeVisible()
+		await expect(page.getByText("Replacing Pending Statement", { exact: true })).toBeVisible()
 		await page.waitForTimeout(500)
 		expect(await page.evaluate(() => Reflect.get(window, "__sawUnavailable"))).toBe(false)
 	})
@@ -1639,7 +1637,7 @@ test.describe("Replace pending queue", () => {
 		})
 		if (isMobile)
 			await page
-				.getByRole("button", { name: "Back to pending Statements", exact: true })
+				.getByRole("button", { name: "Back to Pending Statements", exact: true })
 				.click()
 		const second = rows(page).nth(1)
 		const chosen = new URL(page.url()).searchParams.get("pending_statement_id")

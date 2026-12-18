@@ -263,15 +263,11 @@ export default function AmountFilter({
 					<p id={`${id}-error`} role="alert" className="text-xs text-destructive">
 						The second amount must be at least the first.
 					</p>
-				) : (
+				) : both || upperBound(draft) === 0 ? (
 					<p className="text-xs text-muted-foreground">
-						{both
-							? "This range includes payments and receipts. Leave either amount blank for no limit."
-							: upperBound(draft) === 0
-								? "Shows only $0.00 amounts."
-								: `Show money ${draft.direction === "paid" ? "paid out" : "received"}. ${range ? "Both amounts are included." : "Use 0 to find $0.00 amounts."}`}
+						{both ? "Leave either blank for no limit." : "Shows only $0.00 amounts."}
 					</p>
-				)}
+				) : null}
 			</FieldGroup>
 			<Separator />
 			<div className="flex items-center justify-between gap-2 px-3 py-2">

@@ -39,7 +39,7 @@ test("app modals: show a backdrop, return focus to the trigger after Escape and 
 		await expect(page.getByRole("dialog")).toHaveCount(0)
 		await expect(trigger).toBeFocused()
 	}
-	await page.goto(`/records?record=${IDS.records.partialPending}`)
+	await page.goto(`/records?record=${IDS.records.partiallyAllocated}`)
 	const preview = page.getByRole("dialog", { name: "Record", exact: true })
 	await expect(preview).toBeVisible()
 	expect(await backdropAlpha(page)).toBeGreaterThan(0.3)
@@ -135,10 +135,10 @@ test("Record creator: a tall form scrolls its body between a pinned header and f
 	await page.setViewportSize({ width: 390, height: 600 })
 	await page.goto("/records")
 	await page.getByRole("button", { name: "Create Record", exact: true }).click()
-	const dialog = page.getByRole("dialog", { name: "Create New Record" })
+	const dialog = page.getByRole("dialog", { name: "Create Record" })
 	await expect(dialog).toBeVisible()
 	await settle(page)
-	const heading = dialog.getByRole("heading", { name: "Create New Record" })
+	const heading = dialog.getByRole("heading", { name: "Create Record" })
 	const cancel = dialog.getByRole("button", { name: "Cancel", exact: true })
 	const save = dialog.getByRole("button", { name: "Create Record", exact: true })
 	const title = dialog.getByLabel("Title", { exact: true })
@@ -160,7 +160,7 @@ test("Records filters: selects keep the page scrollbar while open and return foc
 }) => {
 	await seed(page, fixture("dense"))
 	await page.goto("/records?per_page=100")
-	for (const label of ["All budgets", "Any treatment", "Any status"]) {
+	for (const label of ["All budgets", "Any Treatment", "Any status"]) {
 		const filter = page.getByRole("combobox").filter({ hasText: new RegExp(`^${label}$`) })
 		await expect(filter).toBeVisible()
 		await expectOpenKeepsScroll(page, filter)
@@ -184,9 +184,9 @@ test("form pickers: the date range, Treatment and Monthly Budget pickers keep pa
 		await expect(page.getByRole("listbox")).toHaveCount(0)
 	}
 	await page.getByRole("button", { name: "Create Record", exact: true }).click()
-	const editor = page.getByRole("dialog", { name: "Create New Record" })
+	const editor = page.getByRole("dialog", { name: "Create Record" })
 	await expect(editor).toBeVisible()
-	for (const label of ["Treatment", "Monthly budget"]) {
+	for (const label of ["Treatment", "Monthly Budget"]) {
 		const select = editor.getByRole("combobox", { name: label })
 		await select.scrollIntoViewIfNeeded()
 		const top = Math.round(await page.evaluate(() => scrollY))
@@ -221,7 +221,7 @@ test("shell chrome: month navigation, Create Record and the sidebar trigger work
 	await expect(create).toHaveCSS("cursor", "pointer")
 	await create.focus()
 	await page.keyboard.press("Space")
-	await expect(page.getByRole("dialog", { name: "Create New Record" })).toBeVisible()
+	await expect(page.getByRole("dialog", { name: "Create Record" })).toBeVisible()
 	await page.keyboard.press("Escape")
 	await expect(page.getByRole("dialog")).toHaveCount(0)
 	const toggle = toggleSidebar(page)
@@ -545,7 +545,7 @@ test("browser traversal: the same detail entered from two filtered origins retur
 	await atDetail()
 	await back.click()
 	await expect(page).toHaveURL(first)
-	await page.getByPlaceholder("Search accounts...").fill("Everyday")
+	await page.getByPlaceholder("Search Accounts...").fill("Everyday")
 	await expect(page).toHaveURL(/query=Everyday/)
 	const second = page.url()
 	await open()
@@ -976,7 +976,7 @@ const TITLES = {
 	"/importer": "Importer",
 	"/settings": "Settings",
 	"/sync": "Data",
-	"/statement-rules": "Statement rules",
+	"/statement-rules": "Statement Rules",
 	"/privacy": "Privacy Policy",
 	"/terms": "Terms of Service",
 	[`/accounts/${IDS.accounts.dbs}`]: "Account",
@@ -1044,18 +1044,20 @@ test("every page: fits the viewport, titles its header and document, and every e
 const PREMATURE = [
 	"Loading",
 	"Please wait",
-	"No records found.",
+	"No Records found.",
+	"No Records attached.",
 	"No matching Records",
-	"No statements found.",
+	"No Statements found.",
+	"No Unallocated Statements.",
 	"No Statements",
-	"No pending Statements",
+	"No Pending Statements",
 	"No unallocated imports",
-	"No accounts yet.",
-	"No categories yet.",
-	"No categories found.",
-	"No budgets yet.",
+	"No Accounts yet.",
+	"No Categories yet.",
+	"No Categories found.",
+	"No Budgets yet.",
 	"No Allocations",
-	"No statements allocated yet",
+	"No Statements allocated yet",
 	"Account not found.",
 	"Budget not found.",
 	"Page not found",
@@ -1108,12 +1110,8 @@ function heldChrome(page: Page) {
 			name: /^(Workflows|Accounts|Categories|Budgets|October 2026)$/,
 		}),
 		// The page kicker (with its icon) and description: fixed route copy.
-		main.getByText(
-			/^(Allocation workspace|Statement replacement|Account directory|Category map|Budget planner|Monthly overview)$/,
-		),
-		main.getByText(
-			/^(Allocate statements to records|Replace pending statements with|Bank accounts whose activity|Categories give Records meaning|Track fixed spending windows|Through 15 Oct · SGD)/,
-		),
+		main.getByText(/^Monthly overview$/),
+		main.getByText(/^(Created automatically by the Importer|Through 15 Oct · SGD)/),
 		// The Workflows tabs: navigation between routes.
 		main.getByRole("navigation", { name: "Workflow views" }),
 		// Search and filter controls: the user's input, not the data.
@@ -1124,17 +1122,17 @@ function heldChrome(page: Page) {
 			name: /^(Any date|Any amount|Clear|Create Category|New Budget)$/,
 		}),
 		// The Allocate table's column headers: the shape of the list, with no rows.
-		main.getByRole("row", { name: /^Select all statements on this page/ }),
+		main.getByRole("row", { name: /^Select all Statements on this page/ }),
 		// On a phone the same headers are the select-all checkbox and a Statement label.
-		main.getByRole("checkbox", { name: "Select all statements on this page" }),
+		main.getByRole("checkbox", { name: "Select all Statements on this page" }),
 		main.getByText("Statement", { exact: true }),
 		// Paging controls: the page number comes from the URL.
 		main.getByRole("navigation", { name: "pagination" }),
 		// The Dashboard's month controls: the month comes from the URL.
 		main.getByRole("button", { name: /^(Previous month|Oct 2026|Next month)$/ }),
-		// The pending queue's "Select a pending Statement" pane: it asks for a choice, and
+		// The pending queue's "Select a Pending Statement" pane: it asks for a choice, and
 		// shows before and after the data alike.
-		main.getByRole("region").filter({ hasText: /^Select a pending Statement/ }),
+		main.getByRole("region").filter({ hasText: /^Select a Pending Statement/ }),
 		// An open dialog's title and close button.
 		page.getByRole("dialog").getByRole("heading"),
 		page.getByRole("dialog").getByRole("button", { name: "Close" }),
@@ -1411,11 +1409,11 @@ test("empty pages: Records, Statements, Accounts, Categories, Budgets and the Re
 }) => {
 	await seed(page, fixture("empty"))
 	for (const [route, empty] of [
-		["/records", "No records found."],
-		["/statements", "No statements found."],
-		["/accounts", "No accounts yet. Import a bank export to create one."],
-		["/categories", "No categories yet."],
-		["/budgets", "No budgets yet."],
+		["/records", "No Records found."],
+		["/statements", "No Statements found."],
+		["/accounts", "No Accounts yet. Import a bank export to create one."],
+		["/categories", "No Categories yet."],
+		["/budgets", "No Budgets yet."],
 		["/?month=October&year=2026&records=1", "No matching Records"],
 	] as const) {
 		await page.goto(route)
@@ -1491,12 +1489,12 @@ test("monthly headers: hydrate without errors when the browser date differs from
 test("narrow desktop: pages stack by width and popups keep 8px side margins", async ({ page }) => {
 	await page.setViewportSize({ width: 900, height: 800 })
 	await page.goto("/allocator/pending")
-	const queue = page.getByRole("region", { name: "Pending statements", exact: true })
+	const queue = page.getByRole("region", { name: "Pending Statements", exact: true })
 	await expect(queue).toBeVisible()
 	await page.getByRole("button", { name: /^Pasar malam snacks/ }).click()
 	await expect(queue).toBeHidden()
 	await expect(
-		page.getByRole("button", { name: "Back to pending Statements", exact: true }),
+		page.getByRole("button", { name: "Back to Pending Statements", exact: true }),
 	).toBeVisible()
 	for (const route of ["/accounts", "/budgets", "/categories", "/statement-rules"]) {
 		await page.goto(route)
@@ -1511,7 +1509,7 @@ test("narrow desktop: pages stack by width and popups keep 8px side margins", as
 	await page.setViewportSize({ width: 800, height: 800 })
 	await page.goto("/records")
 	await page.getByRole("button", { name: "Create Record", exact: true }).click()
-	const creator = await box(page.getByRole("dialog", { name: "Create New Record" }))
+	const creator = await box(page.getByRole("dialog", { name: "Create Record" }))
 	expect(creator.x).toBeGreaterThanOrEqual(8)
 	expect(creator.x + creator.width).toBeLessThanOrEqual(800 - 8)
 })

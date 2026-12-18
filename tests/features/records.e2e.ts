@@ -141,7 +141,7 @@ test("Record preview: each kind of Record shows its amount, Category, Treatment,
 			facts: {
 				Category: "Income",
 				Treatment: "Income",
-				"Monthly budget": "Not counted",
+				"Monthly Budget": "Not counted",
 				Description: "Payroll credit",
 			},
 			statements: ["Monthly Salary · FAST Transfer 5123"],
@@ -153,18 +153,18 @@ test("Record preview: each kind of Record shows its amount, Category, Treatment,
 			facts: {
 				Category: "Transfer",
 				Treatment: "Transfer / excluded",
-				"Monthly budget": "Not counted",
+				"Monthly Budget": "Not counted",
 			},
 			statements: ["Transfer to Vault · FAST 7788"],
 		},
 		{
-			id: IDS.records.partialPending,
+			id: IDS.records.partiallyAllocated,
 			title: "Hawker Dinner",
 			amount: "-$60.00",
 			facts: {
 				Category: "Dining Out",
 				Treatment: "Spending",
-				"Monthly budget": "Daily",
+				"Monthly Budget": "Daily",
 				Description: "-",
 			},
 			statements: ["Hawker Dinner · UOB ONE 3344"],
@@ -177,7 +177,7 @@ test("Record preview: each kind of Record shows its amount, Category, Treatment,
 			facts: {
 				Category: "Untyped",
 				Treatment: "Spending",
-				"Monthly budget": "Unbudgeted",
+				"Monthly Budget": "Unbudgeted",
 				Description: "-",
 			},
 			statements: [],
@@ -189,7 +189,7 @@ test("Record preview: each kind of Record shows its amount, Category, Treatment,
 			facts: {
 				Category: "Untyped",
 				Treatment: "Spending",
-				"Monthly budget": "Unbudgeted",
+				"Monthly Budget": "Unbudgeted",
 				People: "-",
 			},
 			statements: ["Kopi Uncle · SGD 1092"],
@@ -198,14 +198,14 @@ test("Record preview: each kind of Record shows its amount, Category, Treatment,
 			id: IDS.records.split,
 			title: "Uniqlo Basics",
 			amount: "-$100.00",
-			facts: { Category: "Shopping", Treatment: "Spending", "Monthly budget": "Unbudgeted" },
+			facts: { Category: "Shopping", Treatment: "Spending", "Monthly Budget": "Unbudgeted" },
 			statements: ["Uniqlo Basics · Contactless 1001", "Uniqlo Basics · Contactless 1002"],
 		},
 		{
 			id: IDS.records.priorMonth,
 			title: "Monthly Rent",
 			amount: "-$1,400.00",
-			facts: { Category: "Housing", Treatment: "Spending", "Monthly budget": "Recurring" },
+			facts: { Category: "Housing", Treatment: "Spending", "Monthly Budget": "Recurring" },
 			statements: ["Monthly Rent · PayNow Transfer 2201"],
 		},
 	]
@@ -223,12 +223,9 @@ test("Record preview: each kind of Record shows its amount, Category, Treatment,
 				expect(shown[term], `${record.title}: ${term}`).toContain(value)
 			if (record.statements.length === 0)
 				await expect(
-					preview.getByText(
-						"No Statements allocated. Edit the Record to allocate a Statement.",
-						{
-							exact: true,
-						},
-					),
+					preview.getByText("No Statements allocated.", {
+						exact: true,
+					}),
 				).toBeVisible()
 			for (const statement of record.statements)
 				await expect(

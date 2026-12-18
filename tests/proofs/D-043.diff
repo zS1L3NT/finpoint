@@ -6,10 +6,10 @@ index a9698c5e..56f1cc4e 100644
  						<div className="min-w-0 flex-1">
  							<p className="flex items-center gap-1.5">
  								<RecordTitle record={row.original} onOpen={onOpen} />
--								<PendingBadge record={row.original} />
+-								<IncompleteBadge record={row.original} />
  							</p>
  							<RecordDetails
-+								status={<PendingBadge record={row.original} />}
++								status={<IncompleteBadge record={row.original} />}
  								record={row.original}
  								details={row.original.subtitle}
  								className="text-xs"

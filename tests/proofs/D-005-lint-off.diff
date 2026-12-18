@@ -1,15 +1,15 @@
 diff --git a/biome.json b/biome.json
-index 665d3b71..84d20b86 100644
 --- a/biome.json
 +++ b/biome.json
-@@ -121,10 +121,6 @@
- 		}
+@@ -127,10 +127,6 @@
  	},
  	"overrides": [
--		{
+ 		{
 -			"includes": ["src/components/table/filter-bar.tsx"],
 -			"plugins": ["./lint/D-005.grit"]
 -		},
- 		{
+-		{
  			"includes": ["app/**", "src/**", "!src/components/ui/**"],
- 			"plugins": ["./lint/D-013.grit", "./lint/D-100.grit"]
+ 			"plugins": [
+ 				"./lint/D-013.grit",
+Only in b: biome.json.orig

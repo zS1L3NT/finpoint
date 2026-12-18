@@ -16,13 +16,13 @@ export function ruleValueLabel(
 ) {
 	return field === "category_id"
 		? (categories.flatMap(c => [c, ...c.children]).find(c => c.id === value)?.name ??
-				"Unknown category")
+				"Unknown Category")
 		: field === "analytics_treatment"
 			? treatmentLabel(value as AnalyticsTreatment)
 			: field === "monthly_budget_id"
 				? value === null
 					? "Unbudgeted"
-					: (monthlyBudgets?.find(b => b.id === value)?.name ?? "Unknown monthly budget")
+					: (monthlyBudgets?.find(b => b.id === value)?.name ?? "Unknown Monthly Budget")
 				: Array.isArray(value)
 					? value.join(", ")
 					: typeof value === "object" && value !== null

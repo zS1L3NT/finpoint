@@ -11,7 +11,7 @@ export const RULE_FIELDS: { value: RuleField; label: string }[] = [
 	{ value: "location", label: "Location" },
 	{ value: "category_id", label: "Category" },
 	{ value: "analytics_treatment", label: "Treatment" },
-	{ value: "monthly_budget_id", label: "Monthly budget" },
+	{ value: "monthly_budget_id", label: "Monthly Budget" },
 ]
 export const RULE_OPERATORS: { value: RuleCondition["operator"]; label: string }[] = [
 	{ value: "contains", label: "contains" },
@@ -87,7 +87,7 @@ export async function saveStatementRule(input: RuleInput, id?: string) {
 			v.reject(`conditions.items.${i}.value`, "Enter a valid regular expression.")
 	}
 	if (!Object.keys(input.actions ?? {}).length)
-		v.reject("actions", "Fill in at least one record field.")
+		v.reject("actions", "Fill in at least one Record field.")
 	for (const [field, action] of Object.entries(input.actions ?? {})) {
 		v.oneOf(
 			field,
@@ -100,9 +100,9 @@ export async function saveStatementRule(input: RuleInput, id?: string) {
 				v.reject(`actions.${field}.value`, "Add at least one person.")
 		} else if (field === "location") {
 			const place = value as Partial<LocationValue> | null
-			const from = v.text(place?.from, `actions.${field}.value`, "Enter a location.")
+			const from = v.text(place?.from, `actions.${field}.value`, "Enter a Location.")
 			if (from && !normalizeLocation(from))
-				v.reject(`actions.${field}.value`, "Enter a location.")
+				v.reject(`actions.${field}.value`, "Enter a Location.")
 			if (place?.to !== null && place?.to !== undefined) {
 				const to = v.text(place.to, `actions.${field}.value`, "Enter where this ended.")
 				if (to && !normalizeLocation(to))
@@ -123,7 +123,7 @@ export async function saveStatementRule(input: RuleInput, id?: string) {
 				input.actions.category_id &&
 				!(await db.categories.get(input.actions.category_id.value))
 			)
-				v.reject("actions.category_id.value", "Select an existing category.")
+				v.reject("actions.category_id.value", "Select an existing Category.")
 			if (input.actions.monthly_budget_id?.value) {
 				const budget = await db.monthly_budgets.get(input.actions.monthly_budget_id.value)
 				if (!budget || budget.archived)

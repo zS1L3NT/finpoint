@@ -32,7 +32,7 @@ export default function CategoryFilter({
 		)
 
 	return (
-		<FilterField name="category" active={!!selectedIds.length} onClear={() => onChange([])}>
+		<FilterField name="Category" active={!!selectedIds.length} onClear={() => onChange([])}>
 			<Popover>
 				<PopoverTrigger
 					render={
@@ -50,7 +50,7 @@ export default function CategoryFilter({
 					<span className="truncate text-left">
 						{selectedIds.length
 							? `${selectedIds.length} categor${selectedIds.length === 1 ? "y" : "ies"}`
-							: "Any category"}
+							: "Any Category"}
 					</span>
 					<IconifyIcon
 						icon="lucide:chevron-down"
@@ -73,7 +73,7 @@ export default function CategoryFilter({
 					>
 						<div className="relative">
 							<CommandInput
-								placeholder="Search categories..."
+								placeholder="Search Categories..."
 								className={selectedIds.length ? "pr-6" : undefined}
 							/>
 							{selectedIds.length ? (
@@ -82,7 +82,7 @@ export default function CategoryFilter({
 									variant="ghost"
 									size="icon-xs"
 									className="absolute top-2.5 right-2.5 z-10"
-									aria-label="Clear categories"
+									aria-label="Clear Categories"
 									onClick={() => onChange([])}
 								>
 									<IconifyIcon icon="lucide:x" />
@@ -90,7 +90,7 @@ export default function CategoryFilter({
 							) : null}
 						</div>
 						<CommandList>
-							<CommandEmpty>No categories found.</CommandEmpty>
+							<CommandEmpty>No Categories found.</CommandEmpty>
 							<CommandGroup>
 								{categoriesFlat.map(category => (
 									<CategoryFilterItem

@@ -30,7 +30,7 @@ import { writeRace } from "../support/write-race"
 
 workspace("populated")
 
-test("pending Statement: changing its amount leaves its Records' amounts unchanged (D-064)", async () => {
+test("Pending Statement: changing its amount leaves its Records' amounts unchanged (D-064)", async () => {
 	const pending = await createPendingStatement({
 		account_id: IDS.accounts.dbs,
 		datetime: "2026-10-14T19:00",
@@ -246,7 +246,7 @@ test("Pending Statement: deleting it takes its Allocations with it and leaves th
 		title: "Coffee",
 		amount: -40,
 		allocated_amount: 0,
-		is_pending: true,
+		is_incomplete: true,
 	})
 	expect(left.statements).toEqual([])
 	await expect(getStatement(p)).rejects.toThrow("Statement not found.")
@@ -443,14 +443,14 @@ test("Replace Pending: moves the placeholder's Allocations onto the import and r
 	await record(-5, [{ statementId: "taken", amount: -5 }])
 	const reasons = async (id: string) => (await replacementReview(p, id)).disabled_reason
 	expect(await reasons("small")).toBe(
-		"The imported statement does not have enough capacity for the pending allocations.",
+		"The imported Statement does not have enough capacity for the pending Allocations.",
 	)
 	expect(await reasons("refund")).toBe(
-		"The pending allocations and imported statement must have the same direction.",
+		"The pending Allocations and imported Statement must have the same direction.",
 	)
-	expect(await reasons("taken")).toBe("The imported statement must be fully unallocated.")
+	expect(await reasons("taken")).toBe("The imported Statement must be fully unallocated.")
 	expect(await reasons("elsewhere")).toBe(
-		"The imported and pending statements must belong to the same account.",
+		"The imported and Pending Statements must belong to the same Account.",
 	)
 	await expect(replacePendingStatement("small", p)).rejects.toThrow("enough capacity")
 	expect(await replacementReview(p, "bank")).toMatchObject({

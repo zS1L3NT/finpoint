@@ -172,7 +172,7 @@ export default function AllocatorPage() {
 				event.preventDefault()
 				toggleStatement(statement, event.shiftKey)
 			}}
-			aria-label={`Select statement ${statement.id}`}
+			aria-label={`Select Statement ${statement.id}`}
 			// A 44px target (15px past the 14px box inside its border), clear of the row that opens
 			// the preview.
 			className="after:-inset-[0.9375rem]"
@@ -184,7 +184,7 @@ export default function AllocatorPage() {
 			checked={pageState}
 			disabled={!pageIds.length}
 			onCheckedChange={() => setIds(pageIds, pageState !== true)}
-			aria-label="Select all statements on this page"
+			aria-label="Select all Statements on this page"
 			className="after:-inset-[0.9375rem]"
 		/>
 	)
@@ -218,7 +218,7 @@ export default function AllocatorPage() {
 				<Checkbox
 					checked={state}
 					onCheckedChange={() => setIds(ids, state !== true)}
-					aria-label={`Select all statements on ${dayLabel(key)}`}
+					aria-label={`Select all Statements on ${dayLabel(key)}`}
 				/>
 			</span>
 		)
@@ -227,12 +227,7 @@ export default function AllocatorPage() {
 	return (
 		<>
 			<PageContent>
-				<PageHeader
-					title="Workflows"
-					subtitle="Allocate statements to records and replace pending statements."
-					description="Allocation workspace"
-					icon="lucide:link"
-				/>
+				<PageHeader title="Workflows" />
 
 				<WorkflowTabs active="allocate" />
 
@@ -246,7 +241,7 @@ export default function AllocatorPage() {
 						filters: (
 							<FilterBar>
 								<FilterSelect
-									name="account"
+									name="Account"
 									icon="lucide:landmark"
 									value={accountId === "all" ? null : accountId}
 									onValueChange={value => updateFilters({ account_id: value })}
@@ -266,7 +261,7 @@ export default function AllocatorPage() {
 								>
 									<SelectItem value="all">Any status</SelectItem>
 									<SelectItem value="true">Pending</SelectItem>
-									<SelectItem value="false">Imported</SelectItem>
+									<SelectItem value="false">Confirmed</SelectItem>
 								</FilterSelect>
 								<FilterField
 									name="date"
@@ -307,7 +302,7 @@ export default function AllocatorPage() {
 						className: "gap-2",
 					}}
 					footer={{
-						summary: `${selectedStatements.length ? `${selectedStatements.length} selected. ` : ""}Showing ${paginated.data.length} of ${pluralize(paginated.total, "statement")}.`,
+						summary: `${selectedStatements.length ? `${selectedStatements.length} selected. ` : ""}Showing ${paginated.data.length} of ${pluralize(paginated.total, "Statement")}.`,
 					}}
 					selectedIds={selectedIds}
 					mobileRow={statementMobileRow}
@@ -319,7 +314,7 @@ export default function AllocatorPage() {
 					}
 					groupBy={dayGroups}
 					onRowClick={setOpenStatement}
-					emptyMessage="No statements found."
+					emptyMessage="No Unallocated Statements."
 					loading={statementsQuery === undefined || pageSize === undefined}
 				/>
 			</PageContent>
@@ -342,8 +337,8 @@ export default function AllocatorPage() {
 					clear={() => setSelectedIds([])}
 				/>
 				<RecordSearchSheet
-					title="Allocate to incomplete Record"
-					placeholder="Search incomplete Records..."
+					title="Allocate to Incomplete Record"
+					placeholder="Search Incomplete Records..."
 					target={selectedAmount}
 					filters={{
 						start_date: defaultFilterStartDate ?? undefined,

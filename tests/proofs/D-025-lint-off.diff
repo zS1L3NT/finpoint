@@ -1,8 +1,7 @@
 diff --git a/biome.json b/biome.json
-index 665d3b71..352f4663 100644
 --- a/biome.json
 +++ b/biome.json
-@@ -131,7 +131,7 @@
+@@ -142,7 +142,7 @@
  		},
  		{
  			"includes": ["app/**", "src/components/**", "!src/components/ui/**"],
@@ -11,3 +10,4 @@ index 665d3b71..352f4663 100644
  		},
  		{
  			"includes": ["src/components/form/**", "src/components/dialogs/**"],
+Only in b: biome.json.orig

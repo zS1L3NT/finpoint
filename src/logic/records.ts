@@ -15,7 +15,7 @@ import { compareRecords, contribution } from "@/logic/analytics"
 import { duplicateStatementIds } from "@/logic/duplicates"
 import { defineFilters, type ParamSource, parseFilters } from "@/logic/filter-params"
 import { loadLocations, placeLocation, pruneLocations } from "@/logic/locations"
-import { isPendingRecord, pendingStatementIds, tallyAllocations } from "@/logic/pending"
+import { isIncompleteRecord, pendingStatementIds, tallyAllocations } from "@/logic/pending"
 import { resolveRecordChoices } from "@/logic/record-choices"
 import { inferRecordDatetime } from "@/logic/record-defaults"
 import { inputToStored, newId, TREATMENT_VALUES } from "@/logic/shared"
@@ -182,7 +182,7 @@ function hydrateRecords(rows: ReturnType<typeof resolveRecords>, context: Record
 			allocated_amount: entry?.sum ?? 0,
 			allocation_count: entry?.count ?? 0,
 			pending_statement_count: entry?.pending ?? 0,
-			is_pending: isPendingRecord(row.amount, entry),
+			is_incomplete: isIncompleteRecord(row.amount, entry),
 			location: index.text(row.location_id),
 			to_location: index.text(row.to_location_id),
 			location_parts: index.parts(row.location_id),
@@ -278,8 +278,8 @@ export async function listRecords(filters: RecordFilters = {}) {
 
 	let enriched = hydrateRecords(rows, context)
 
-	if (filters.is_allocated === true) enriched = enriched.filter(r => !r.is_pending)
-	if (filters.is_allocated === false) enriched = enriched.filter(r => r.is_pending)
+	if (filters.is_allocated === true) enriched = enriched.filter(r => !r.is_incomplete)
+	if (filters.is_allocated === false) enriched = enriched.filter(r => r.is_incomplete)
 
 	enriched.sort(compareRecords)
 
@@ -343,13 +343,13 @@ function validateRecordDraft(draft: RecordDraft) {
 	const title = v.text(draft.title, "title")
 	const datetime = v.datetime(draft.datetime, "datetime")
 	const amount = v.amount(draft.amount, "amount")
-	const category_id = v.text(draft.category_id, "category_id", "Select a category.")
+	const category_id = v.text(draft.category_id, "category_id", "Select a Category.")
 	if (draft.treatment.kind === "explicit")
 		v.oneOf(
 			draft.treatment.value,
 			"analytics_treatment",
 			TREATMENT_VALUES,
-			"Invalid treatment.",
+			"Invalid Treatment.",
 		)
 	const people = [...new Set(draft.people.map(p => p.trim()).filter(Boolean))]
 	// Going somewhere needs both ends; a single place stays optional.
@@ -404,11 +404,14 @@ async function validateAllocations(
 	statements.forEach((item, index) => {
 		const statement = byId.get(item.id)
 		if (ids.indexOf(item.id) !== index) {
-			v.reject(`statements.${index}.id`, "This Statement is already attached.")
+			v.reject(
+				`statements.${index}.id`,
+				"This Statement is already allocated to this Record.",
+			)
 			return
 		}
 		if (!statement) {
-			v.reject(`statements.${index}.id`, "Invalid statement.")
+			v.reject(`statements.${index}.id`, "Invalid Statement.")
 			return
 		}
 		const amount = round2(Number(item.amount))
@@ -458,7 +461,7 @@ export async function createRecord(draft: RecordDraft) {
 		],
 		async () => {
 			const category = await db.categories.get(dto.category_id)
-			if (!category) throw new ValidationError({ category_id: ["Select a category."] })
+			if (!category) throw new ValidationError({ category_id: ["Select a Category."] })
 			await checkMonthlyBudget(dto)
 			await validateAllocations(statements)
 			const index = await loadLocations()
@@ -572,7 +575,7 @@ export async function updateRecord(id: string, draft: RecordDraft, revision: num
 				throw new ConflictError("This Record changed while you were editing it.")
 			}
 			const category = await db.categories.get(dto.category_id)
-			if (!category) throw new ValidationError({ category_id: ["Select a category."] })
+			if (!category) throw new ValidationError({ category_id: ["Select a Category."] })
 			const currentAllocations = await db.allocations.where("record_id").equals(id).toArray()
 			const prior = new Map(currentAllocations.map(a => [a.statement_id, a.amount]))
 			await checkMonthlyBudget(dto, existing)

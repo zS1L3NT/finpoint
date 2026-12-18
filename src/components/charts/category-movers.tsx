@@ -37,7 +37,7 @@ export default function CategoryMovers({
 	if (!comparisonCount || !movers.length) {
 		return (
 			<p className="py-6 text-center text-xs text-muted-foreground">
-				Not enough history to compare categories yet.
+				Not enough history to compare Categories yet.
 			</p>
 		)
 	}
@@ -108,8 +108,7 @@ export default function CategoryMovers({
 				)
 			})}
 			<p className="px-2 pt-1 text-[0.6875rem] leading-relaxed text-muted-foreground">
-				Against the {comparisonCount}-month average over the same period, marked by the
-				centre tick: red bars grow right for more, green bars grow left for less.
+				Compared against the {comparisonCount}-month average over the same period.
 			</p>
 		</div>
 	)

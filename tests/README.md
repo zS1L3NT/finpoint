@@ -165,7 +165,7 @@ test("Account editor: opens and closes with motion, and without movement under r
 
 ## Guards
 
-`docs/decisions.md` is the operator's register: 101 decisions, each with an id and an enforcement kind.
+`docs/decisions.md` is the operator's register: 103 decisions, each with an id and an enforcement kind.
 Each `browser test` decision needs one guard in `tests/features/*.e2e.ts`. Each `domain test` decision
 needs one guard in `tests/logic/*.test.ts`. A guard is the test whose title ends with the id. Each
 `lint rule` decision needs one plugin (see [Lint rules](#lint-rules)); `review` decisions have no check.
@@ -225,8 +225,8 @@ header comment of each plugin names the decision, the spellings it catches and i
 Rules that are not decisions follow the same proof. They are Biome's `noRestrictedImports` (the layer
 rule: `app/**` and `src/**` outside `src/logic`, `src/data` and `app/providers.tsx` import no `@/data/*`,
 and `src/data` imports no logic, component, hook or `app/` path), `useImportType`,
-`useFilenamingConvention` (kebab-case), `lint/routes.grit` (no typed route paths) and
-`lint/double-cast.grit` (no `as unknown as` in UI). Each has past-mistake
+`useFilenamingConvention` (kebab-case), `lint/routes.grit` (no typed route paths),
+`lint/double-cast.grit` (no `as unknown as` in UI) and `lint/allocator.grit` (no "Allocator" in visible copy). Each has past-mistake
 fixtures or written cases in `tests/tools/lint-rules.test.ts` and a `tests/proofs/behaviour-*-off.diff` that
 turns it off; the `pages` check has its cases in `tests/tools/check-tests.test.ts`.
 

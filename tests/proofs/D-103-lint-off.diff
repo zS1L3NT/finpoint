@@ -1,0 +1,11 @@
+diff --git a/biome.json b/biome.json
+--- a/biome.json
++++ b/biome.json
+@@ -136,7 +136,6 @@
+ 				"./lint/D-013.grit",
+ 				"./lint/D-100.grit",
+ 				"./lint/D-102.grit",
+-				"./lint/D-103.grit",
+ 				"./lint/allocator.grit"
+ 			]
+ 		},

@@ -110,13 +110,13 @@ export default function RecordAnalyticsFields({
 						>
 							<SelectField
 								id="monthly_budget_id"
-								label="Monthly budget"
+								label="Monthly Budget"
 								autopopulated={monthlyBudgetAutopopulated}
 								hint={monthlyBudgetValue === CATEGORY_DEFAULT ? setBy : undefined}
 								disabled={!monthlyBudgetEligible}
 								value={monthlyBudgets === undefined ? "" : monthlyBudgetValue}
 								placeholder={
-									monthlyBudgets === undefined ? "Monthly budget" : "Unbudgeted"
+									monthlyBudgets === undefined ? "Monthly Budget" : "Unbudgeted"
 								}
 								items={[
 									{ value: UNBUDGETED, label: "Unbudgeted" },
@@ -124,11 +124,11 @@ export default function RecordAnalyticsFields({
 										? [
 												{
 													value: CATEGORY_DEFAULT,
-													label: `Category default · ${categoryMonthlyBudget?.name ?? (categoryBudgetId ? "Default monthly budget" : "Unbudgeted")}`,
+													label: `Category default · ${categoryMonthlyBudget?.name ?? (categoryBudgetId ? "Default Monthly Budget" : "Unbudgeted")}`,
 													short:
 														categoryMonthlyBudget?.name ??
 														(categoryBudgetId
-															? "Default monthly budget"
+															? "Default Monthly Budget"
 															: "Unbudgeted"),
 												},
 											]

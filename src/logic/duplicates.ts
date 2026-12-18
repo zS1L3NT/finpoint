@@ -171,7 +171,7 @@ export async function dismissDuplicatePair(first: string, second: string) {
 		if (!left || !right || !eligible(left, right))
 			v.reject(
 				"statements",
-				"Choose two imported statements with the same account, day, and signed amount.",
+				"Choose two imported Statements with the same Account, day, and signed amount.",
 			)
 		v.throwIfInvalid()
 		const [statement_id, other_statement_id] = pairIds(a, b)
@@ -243,7 +243,7 @@ export async function fixDuplicates(input: FixDuplicatesInput) {
 	)
 		v.reject(
 			"delete_ids",
-			"Select distinct duplicate statements to delete, excluding the kept statement.",
+			"Select distinct duplicate Statements to delete, excluding the kept Statement.",
 		)
 	const sourceId =
 		input.allocation_source_id === undefined
@@ -260,7 +260,7 @@ export async function fixDuplicates(input: FixDuplicatesInput) {
 			if (!kept || deleted.some(s => !s || !eligible(kept, s))) {
 				v.reject(
 					"statements",
-					"Statements changed. Choose imported statements with the same account, day, and signed amount.",
+					"Statements changed. Choose imported Statements with the same Account, day, and signed amount.",
 				)
 				return v.throwIfInvalid()
 			}
@@ -276,12 +276,12 @@ export async function fixDuplicates(input: FixDuplicatesInput) {
 			if (sourceId && (keptAllocated ? sourceId !== keepId : !sources.includes(sourceId)))
 				v.reject(
 					"allocation_source_id",
-					"Choose an allocated statement from this selection.",
+					"Choose an allocated Statement from this selection.",
 				)
 			if (mustChoose && !sourceId)
 				v.reject(
 					"allocation_source_id",
-					"Choose which statement's allocations to preserve.",
+					"Choose which Statement's Allocations to preserve.",
 				)
 			const moved =
 				source && source !== keepId
@@ -299,7 +299,7 @@ export async function fixDuplicates(input: FixDuplicatesInput) {
 			)
 				v.reject(
 					"allocation_source_id",
-					"The selected allocations have an invalid direction or exceed the kept statement's capacity.",
+					"The selected Allocations have an invalid direction or exceed the kept Statement's capacity.",
 				)
 			v.throwIfInvalid()
 			await db.allocations.where("statement_id").anyOf(deletedIds).delete()
