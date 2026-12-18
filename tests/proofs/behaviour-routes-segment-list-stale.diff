@@ -1,0 +1,12 @@
+diff --git a/lint/routes.grit b/lint/routes.grit
+--- a/lint/routes.grit
++++ b/lint/routes.grit
+@@ -26,7 +26,7 @@ or { JsxString(), JsStringLiteralExpression(), JsTemplateExpression() } as $path
+ 		$path <: within JsCallExpression() as $call where {
+ 			$call <: r"(?s)^(?:router\.(?:push|replace|prefetch)|(?:permanent)?[rR]edirect|pathname\.startsWith)\s*\(\s*(?:[^()]*\?\s*)?[\"'`]/.*"
+ 		},
+-		$path <: r"(?s)^[\"'`]/(?:importer|allocator|statements|accounts|records|budgets|statement-rules|categories|sync|settings|privacy|terms)(?:[/?#\"'`]|$).*"
++		$path <: r"(?s)^[\"'`]/(?:importer|allocator|statements|accounts|records|budgets|statement-rules|categories|sync|settings|privacy)(?:[/?#\"'`]|$).*"
+ 	},
+ 	register_diagnostic(
+ 		span = $path,

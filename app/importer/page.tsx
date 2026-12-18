@@ -160,8 +160,7 @@ export default function ImporterPage() {
 								</span>
 								<div>
 									<p className="text-sm font-semibold">
-										{result.imported} new Statement
-										{result.imported === 1 ? "" : "s"} imported
+										{pluralize(result.imported, "new Statement")} imported
 									</p>
 									<p className="text-xs text-muted-foreground">
 										{result.reindexed} re-indexed · {result.skipped} already
@@ -479,7 +478,7 @@ export default function ImporterPage() {
 								{submitting
 									? "Importing…"
 									: files.length
-										? `Import ${files.length} file${files.length === 1 ? "" : "s"}`
+										? `Import ${pluralize(files.length, "file")}`
 										: "Import"}
 							</Button>
 						</CardFooter>

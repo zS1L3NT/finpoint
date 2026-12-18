@@ -1,0 +1,41 @@
+// Spelling: visible copy uses British spelling (STYLE.md Copy): organise, authorisation, Colour,
+// licence, centre, favourite, behaviour, adviser. Flags an American form in JSX text, JSX attribute
+// strings, string literals and template chunks, so an identifier, an object key and a comment never
+// match. A word counts only as a whole word with no "-" or "_" beside it, so a class (text-center,
+// capitalize), a CSS property (scroll-behavior) and an OAuth value (authorization_code) have no
+// match.
+// Three kinds of word:
+//   - A word with no other use (organize, favorite, behavior, advisor, ...) is flagged in any string.
+//   - authorization is also an HTTP header, so it is flagged only in a string of several words that
+//     does not start with "Authorization:".
+//   - color, center and gray are also CSS values and persisted keys (a bare "center" is an align
+//     prop), so they are flagged only in JSX text or in a string that starts with a capital letter,
+//     which is a sentence or a label. license is flagged after an article or a possessive, which is
+//     the noun ("a license"; the verb "to license" is also British).
+// Scope: app/** and src/** except src/components/ui/** and the generated src/lib/city-list.ts
+// (biome.json overrides).
+language js
+
+or { JsxText(), JsxString(), JsStringLiteralExpression(), JsTemplateChunkElement() } as $text where {
+	or {
+		$text <: r"(?is).*(?:^|[^\w\-])(?:(?:organi|recogni|summari|categori|customi|normali|initiali|synchroni|minimi|maximi|finali|utili|prioriti|personali|visuali|reali|emphasi|standardi|analy)z(?:e|es|ed|ing|ation|ations|er|ers)|authoriz(?:e|es|ed|ing)|favorites?|behaviors?|advisors?|catalogs?|neighbors?|canceled|labeled|defense)(?:$|[^\w\-]).*",
+		and {
+			$text <: r"(?is).*(?:^|[^\w\-])authorizations?(?:$|[^\w\-]).*",
+			$text <: r"(?s).*\s.*",
+			not $text <: r"(?s)^[\"'`]?\s*Authorization:.*"
+		},
+		and {
+			or {
+				$text <: JsxText(),
+				$text <: r"(?s)^[\"'`]?\s*[A-Z].*"
+			},
+			$text <: r"(?s).*(?:^|[^\w\-])(?:[Cc]olors?|[Cc]olored|[Cc]enters?|[Cc]entered|[Cc]entering|[Gg]rays?)(?:$|[^\w\-]).*"
+		},
+		$text <: r"(?is).*(?:^|[^\w\-])(?:a|an|the|this|that|your|our|their|its|any|no|revocable|limited|valid|personal)\s+licenses?(?:$|[^\w\-]).*"
+	},
+	register_diagnostic(
+		span = $text,
+		message = "Visible copy uses British spelling: write organise, authorisation, Colour, centre, favourite, behaviour, adviser, licence. (spelling)",
+		severity = "error"
+	)
+}

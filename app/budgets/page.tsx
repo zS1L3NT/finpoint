@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button"
 import { useHistory } from "@/history"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { cardEnter } from "@/lib/motion"
-import { cn, formatCurrency, parseDate } from "@/lib/utils"
+import { cn, formatCurrency, parseDate, pluralize } from "@/lib/utils"
 import { listBudgets } from "@/logic/budgets"
 import { pathBudget } from "@/routes"
 import type { Budget } from "@/types"
@@ -239,7 +239,7 @@ function BudgetCard({ budget, onEdit }: { budget: Budget; onEdit: () => void }) 
 					</span>
 					<Badge variant={state === "active" ? "default" : "secondary"}>
 						{state === "active"
-							? `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`
+							? `${pluralize(daysLeft, "day")} left`
 							: state === "upcoming"
 								? `Starts ${start.toFormat("d MMM")}`
 								: "Ended"}

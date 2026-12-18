@@ -210,6 +210,21 @@ test("Monthly Budget amount: the default in force is the latest one on or before
 	expect(defaultAmountFor(defaults, "b", "2026-06-01")).toBeNull()
 })
 
+test("Monthly Budget: a missing colour is refused as Colour, the name on screen, not as the stored key", async () => {
+	const errors = await upsertMonthlyBudget({
+		name: "Holiday",
+		color: " ",
+		month: "2026-10-01",
+		amount: 1,
+		scope: "month",
+	}).then(
+		() => ({}),
+		(error: unknown) =>
+			error instanceof ValidationError ? error.errors : { thrown: [String(error)] },
+	)
+	expect(errors).toEqual({ color: ["The Colour field is required."] })
+})
+
 test("Monthly Budget amount: needs the first day of a real month, a known scope and an amount of zero or more", async () => {
 	expect(await refused(() => plan("2026-10-15", 10, "month"))).toEqual(["month"])
 	expect(await refused(() => plan("2026-13-01", 10, "month"))).toEqual(["month"])

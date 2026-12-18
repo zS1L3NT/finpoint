@@ -604,7 +604,7 @@ function PaceSummary({
 			? DateTime.fromISO(highestSpendingDay.date).toFormat("d MMMM")
 			: "No spending yet",
 	}
-	const daysLeft = `${projection.remaining_days} day${projection.remaining_days === 1 ? "" : "s"} left`
+	const daysLeft = `${pluralize(projection.remaining_days, "day")} left`
 	const stats = projection.available
 		? [
 				highest,
@@ -716,8 +716,7 @@ function ReviewLinks({ data, month, year }: { data: DashboardData; month: string
 				>
 					<Link href={sheet.href({ is_allocated: "false" })} scroll={false}>
 						<IconifyIcon icon="lucide:circle-dashed" />
-						{data.review.incomplete_records} Incomplete Record
-						{data.review.incomplete_records === 1 ? "" : "s"}
+						{pluralize(data.review.incomplete_records, "Incomplete Record")}
 					</Link>
 				</Button>
 			) : null}
@@ -738,8 +737,7 @@ function ReviewLinks({ data, month, year }: { data: DashboardData; month: string
 						})}
 					>
 						<IconifyIcon icon="lucide:circle-dashed" />
-						{data.review.pending_statements} Pending Statement
-						{data.review.pending_statements === 1 ? "" : "s"}
+						{pluralize(data.review.pending_statements, "Pending Statement")}
 					</Link>
 				</Button>
 			) : null}
@@ -758,8 +756,7 @@ function ReviewLinks({ data, month, year }: { data: DashboardData; month: string
 						})}
 					>
 						<IconifyIcon icon="lucide:inbox" />
-						{data.review.unallocated_statements} Unallocated Statement
-						{data.review.unallocated_statements === 1 ? "" : "s"}
+						{pluralize(data.review.unallocated_statements, "Unallocated Statement")}
 					</Link>
 				</Button>
 			) : null}
@@ -775,8 +772,7 @@ function ReviewLinks({ data, month, year }: { data: DashboardData; month: string
 						scroll={false}
 					>
 						<IconifyIcon icon="lucide:wallet" />
-						{data.summary.unbudgeted_count} Unbudgeted spending Record
-						{data.summary.unbudgeted_count === 1 ? "" : "s"}
+						{pluralize(data.summary.unbudgeted_count, "Unbudgeted spending Record")}
 					</Link>
 				</Button>
 			) : null}

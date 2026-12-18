@@ -141,6 +141,27 @@
 			]
 		},
 		{
+			"includes": ["app/**", "src/**", "!src/components/ui/**"],
+			"plugins": [
+				"./lint/motion.grit",
+				"./lint/react-types.grit",
+				"./lint/sync-state.grit",
+				"./lint/type-scale.grit"
+			]
+		},
+		{
+			"includes": ["app/**", "src/**", "!src/components/ui/**", "!src/lib/city-list.ts"],
+			"plugins": ["./lint/spelling.grit"]
+		},
+		{
+			"includes": ["app/**", "src/**", "!src/components/ui/**", "!src/lib/utils.ts"],
+			"plugins": ["./lint/plural.grit"]
+		},
+		{
+			"includes": ["src/logic/**", "!src/logic/validate.ts"],
+			"plugins": ["./lint/validation-error.grit"]
+		},
+		{
 			"includes": ["app/**", "src/components/**", "!src/components/ui/**"],
 			"plugins": ["./lint/D-025.grit", "./lint/D-039.grit", "./lint/D-101.grit"]
 		},

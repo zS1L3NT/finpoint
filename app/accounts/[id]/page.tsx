@@ -99,7 +99,7 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 						value={account.unallocated_count.toLocaleString()}
 						detail={
 							account.pending_count
-								? `${account.pending_count} Pending Statement${account.pending_count === 1 ? "" : "s"}`
+								? pluralize(account.pending_count, "Pending Statement")
 								: "No Pending Statements"
 						}
 						tone={account.unallocated_count ? "negative" : "positive"}

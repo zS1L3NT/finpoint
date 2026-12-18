@@ -16,7 +16,7 @@ export async function listMonthlyBudgets() {
 async function createMonthlyBudget(input: { name: string; color: string }) {
 	const v = new Validator()
 	const name = v.text(input.name, "name")
-	const color = v.text(input.color, "color", "The Colour field is required.")
+	const color = v.text(input.color, "color")
 	v.throwIfInvalid()
 
 	if (await db.monthly_budgets.where("name").equals(name).first()) {
@@ -45,7 +45,7 @@ async function updateMonthlyBudget(
 ) {
 	const v = new Validator()
 	const name = v.text(input.name, "name")
-	const color = v.text(input.color, "color", "The Colour field is required.")
+	const color = v.text(input.color, "color")
 	v.throwIfInvalid()
 
 	const existing = await db.monthly_budgets.get(id)
@@ -158,7 +158,7 @@ export async function upsertMonthlyBudget(input: {
 }) {
 	const v = new Validator()
 	v.text(input.name, "name")
-	v.text(input.color, "color", "The Colour field is required.")
+	v.text(input.color, "color")
 	const { month, amount } = validateAmount(input, v)
 
 	const saved = await db.transaction(

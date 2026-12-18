@@ -1,0 +1,18 @@
+// ValidationError: a failure that spans several fields is collected through Validator
+// (v.text(...), v.throwIfInvalid()), never built by hand. A single-field failure after a read may
+// throw `new ValidationError({ field: [message] })` directly, and that is the only literal this
+// allows: one key (a name, a quoted name or a computed key), one array of messages. A map with
+// two keys, a spread or an errors variable is flagged. The Validator itself (src/logic/validate.ts)
+// is out of scope.
+// Scope: src/logic/** except src/logic/validate.ts (biome.json overrides).
+language js
+
+JsNewExpression() as $error where {
+	$error <: r"(?s)^new\s+ValidationError\b.*",
+	not $error <: r"(?s)^new\s+ValidationError\(\s*\{\s*(?:\[[^\]]*\]|\"[^\"]*\"|'[^']*'|\w+)\s*:\s*(?:\[[^\[\]]*\]|[^,{}]*)\s*,?\s*\}\s*\)$",
+	register_diagnostic(
+		span = $error,
+		message = "Collect field errors through Validator (v.text, v.throwIfInvalid); throw ValidationError by hand only for one field: { field: [message] }. (validation error)",
+		severity = "error"
+	)
+}

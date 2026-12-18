@@ -1,13 +1,20 @@
 // D-101: search fields share one placeholder pattern: Search <things>...
-// A placeholder that starts with "Search" must end with "...". The attribute name and the
-// string are read as nodes, so spacing and braces do not matter: placeholder="x",
-// placeholder={"x"}, placeholder={ `x` } and each branch of a ternary.
+// A placeholder that starts with "Search" must end with "...". The name and the string are read
+// as nodes, so spacing and braces do not matter: placeholder="x", placeholder={"x"},
+// placeholder={ `x` } and each branch of a ternary. The name is placeholder or searchPlaceholder
+// (the prop that hands a list's search field its placeholder), as a JSX attribute or as a key of
+// an object, such as a table's header config: searchPlaceholder: "Search descriptions...".
 // Scope: app/** and src/components/** (biome.json overrides).
 language js
 
 or { JsxString(), JsStringLiteralExpression(), JsTemplateExpression() } as $value where {
-	$value <: within JsxAttribute() as $attribute where {
-		$attribute <: r"(?s)^placeholder\s*=.*"
+	or {
+		$value <: within JsxAttribute() as $attribute where {
+			$attribute <: r"(?s)^(?:search)?[Pp]laceholder\s*=.*"
+		},
+		$value <: within JsPropertyObjectMember() as $member where {
+			$member <: r"(?s)^[\"']?(?:search)?[Pp]laceholder[\"']?\s*:.*"
+		}
 	},
 	$value <: r"(?s)^[\"'`]\s*Search\b.*",
 	$value <: not r"(?s).*\.\.\.[\"'`]$",

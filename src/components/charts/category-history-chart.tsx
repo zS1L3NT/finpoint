@@ -2,7 +2,7 @@
 
 import { DateTime } from "luxon"
 import Link from "next/link"
-import { type ComponentProps, useState } from "react"
+import { useState } from "react"
 import BarChart from "@/components/charts/bar-chart"
 import CategorySpendingMix from "@/components/charts/category-spending-mix"
 import { UiIcon } from "@/components/icon"
@@ -31,7 +31,7 @@ export default function CategoryHistoryChart({
 	badge,
 }: {
 	months: SpendingHistoryMonth[]
-	categories: ComponentProps<typeof CategorySpendingMix>["categories"]
+	categories: React.ComponentProps<typeof CategorySpendingMix>["categories"]
 	through: string | null
 	monthlyBudgetIds: string[] | null
 	recordHref: (ids: string, at: DateTime) => string

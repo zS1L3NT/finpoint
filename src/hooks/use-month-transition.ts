@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { DURATION, EASE_OUT } from "@/lib/motion"
 
 let pendingDirection: -1 | 0 | 1 = 0
@@ -25,7 +25,7 @@ function takeMonthDirection(): -1 | 0 | 1 {
  * armed by month navigation.
  */
 export function useMonthTransition(
-	ref: RefObject<HTMLElement | null>,
+	ref: React.RefObject<HTMLElement | null>,
 	dataKey: string | null,
 ): void {
 	const previous = useRef(dataKey)

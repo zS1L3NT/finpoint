@@ -2,7 +2,7 @@
 
 import { DateTime } from "luxon"
 import { useState } from "react"
-import { cn, formatCurrency } from "@/lib/utils"
+import { cn, formatCurrency, pluralize } from "@/lib/utils"
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 const STEPS = 5
@@ -109,7 +109,7 @@ export default function SpendingCalendar({
 					const level = future ? 0 : step(spending)
 					const label = future
 						? `${date.toFormat("d MMMM")}: upcoming`
-						: `${date.toFormat("d MMMM")}: ${formatCurrency(spending)} spent${entry?.records ? ` across ${entry.records} Record${entry.records === 1 ? "" : "s"}` : ""}`
+						: `${date.toFormat("d MMMM")}: ${formatCurrency(spending)} spent${entry?.records ? ` across ${pluralize(entry.records, "Record")}` : ""}`
 					return (
 						<button
 							// Keyed by day number so a month change fades the heat colour in place.
@@ -151,14 +151,13 @@ export default function SpendingCalendar({
 								{formatCurrency(Math.max(shownEntry?.spending ?? 0, 0))}
 							</span>
 							{shownEntry?.records
-								? ` · ${shownEntry.records} Record${shownEntry.records === 1 ? "" : "s"}`
+								? ` · ${pluralize(shownEntry.records, "Record")}`
 								: ""}
 						</span>
 					</span>
 				) : (
 					<span className="flex min-h-8 items-center">
-						{spendDays} spending day{spendDays === 1 ? "" : "s"} ·{" "}
-						{formatCurrency(total)}
+						{pluralize(spendDays, "spending day")} · {formatCurrency(total)}
 					</span>
 				)}
 				<span className="flex items-center gap-1.5">

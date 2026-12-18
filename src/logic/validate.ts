@@ -23,6 +23,9 @@ export class ValidationError extends Error {
 	}
 }
 
+/** What the user calls a persisted field when the key reads differently: "color" shows as Colour. */
+const FIELD_LABELS: Record<string, string> = { color: "Colour" }
+
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const DATETIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
 
@@ -44,7 +47,8 @@ export class Validator {
 	/** Required trimmed text; "" when missing. */
 	text(value: unknown, field: string, message?: string): string {
 		const out = typeof value === "string" ? value.trim() : ""
-		if (!out) this.reject(field, message ?? `The ${field} field is required.`)
+		if (!out)
+			this.reject(field, message ?? `The ${FIELD_LABELS[field] ?? field} field is required.`)
 		return out
 	}
 

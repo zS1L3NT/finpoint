@@ -303,5 +303,5 @@ function Amount({ label, amount }: { label: string; amount: number }) {
 
 export function dateDifferenceLabel(days: number) {
 	if (days === 0) return "Same day"
-	return `${Math.abs(days)} day${Math.abs(days) === 1 ? "" : "s"} ${days < 0 ? "earlier" : "later"}`
+	return `${pluralize(Math.abs(days), "day")} ${days < 0 ? "earlier" : "later"}`
 }

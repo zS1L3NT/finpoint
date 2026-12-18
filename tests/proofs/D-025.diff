@@ -1,19 +1,19 @@
 diff --git a/app/(month)/page.tsx b/app/(month)/page.tsx
 --- a/app/(month)/page.tsx
 +++ b/app/(month)/page.tsx
-@@ -716,7 +716,7 @@
+@@ -716,7 +716,7 @@ function ReviewLinks({ data, month, year }: { data: DashboardData; month: string
  				>
  					<Link href={sheet.href({ is_allocated: "false" })} scroll={false}>
  						<IconifyIcon icon="lucide:circle-dashed" />
--						{data.review.incomplete_records} Incomplete Record
-+						{data.review.incomplete_records} Pending Record
- 						{data.review.incomplete_records === 1 ? "" : "s"}
+-						{pluralize(data.review.incomplete_records, "Incomplete Record")}
++						{pluralize(data.review.incomplete_records, "Pending Record")}
  					</Link>
  				</Button>
+ 			) : null}
 diff --git a/src/components/sheets/records-sheet.tsx b/src/components/sheets/records-sheet.tsx
 --- a/src/components/sheets/records-sheet.tsx
 +++ b/src/components/sheets/records-sheet.tsx
-@@ -89,7 +89,7 @@
+@@ -89,7 +89,7 @@ export default function RecordsSheet() {
  			shown?.effective_income === "true" ? "Income" : null,
  			shown?.effective_contributions === "true" ? "Contributions" : null,
  			shown?.effective_withdrawals === "true" ? "Withdrawals" : null,

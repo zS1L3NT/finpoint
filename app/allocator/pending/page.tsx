@@ -548,8 +548,8 @@ function PendingCard({
 			</span>
 			<span className="col-span-2 flex flex-wrap gap-1.5 text-[0.6875rem] text-muted-foreground">
 				<span>
-					{statement.allocation_count} Allocation
-					{statement.allocation_count === 1 ? "" : "s"} · {formatCurrency(allocated)}
+					{pluralize(statement.allocation_count, "Allocation")} ·{" "}
+					{formatCurrency(allocated)}
 				</span>
 				<span aria-hidden>·</span>
 				<span

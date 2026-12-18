@@ -19,7 +19,7 @@ function cleanInput(input: CategoryInput) {
 	const dto = {
 		name: v.text(input.name, "name"),
 		icon: v.text(input.icon, "icon"),
-		color: v.text(input.color, "color", "The Colour field is required."),
+		color: v.text(input.color, "color"),
 		parent_category_id: input.parent_category_id ?? null,
 		analytics_treatment:
 			v.oneOf(

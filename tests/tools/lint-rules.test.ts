@@ -271,7 +271,7 @@ const WRITTEN: {
 			{ flagged: true, code: `export const a = <p>4 Unbudgeted Spending Records</p>` },
 			{
 				flagged: true,
-				code: "export const a = `${n} pending Statement${n === 1 ? '' : 's'}`",
+				code: "export const a = `${n} pending Statements`",
 			},
 			{
 				flagged: true,
@@ -320,6 +320,253 @@ const WRITTEN: {
 			{ flagged: false, code: `export const a = <p>Create a new Record</p>` },
 			{ flagged: false, code: `export const a = <Input id="monthly-budget-archived" />` },
 			{ flagged: false, code: `export const a = monthly_budget_id` },
+		],
+	},
+	{
+		id: "D-101",
+		path: "src/components/x.tsx",
+		title: "searchPlaceholder, as a prop or an object key, is judged like placeholder",
+		cases: [
+			{
+				flagged: true,
+				code: `export const a = <Table searchPlaceholder="Search records" />`,
+			},
+			{
+				flagged: true,
+				code: `export const a = <Table searchPlaceholder={"Search records"} />`,
+			},
+			{
+				flagged: true,
+				code: `export const a = { searchPlaceholder: "Search descriptions" }`,
+			},
+			{
+				flagged: true,
+				code: `export const a = { "searchPlaceholder": 'Search descriptions' }`,
+			},
+			{ flagged: true, code: "export const a = { placeholder: `Search ${thing}` }" },
+			{
+				flagged: true,
+				code: `export const a = { searchPlaceholder: x ? "Search a..." : "Search b" }`,
+			},
+			{
+				flagged: false,
+				code: `export const a = <Table searchPlaceholder="Search records..." />`,
+			},
+			{
+				flagged: false,
+				code: `export const a = { searchPlaceholder: "Search descriptions..." }`,
+			},
+			{ flagged: false, code: `export const a = { searchPlaceholder: "Pick a category" }` },
+			{ flagged: false, code: `export const a = { title: "Search descriptions" }` },
+			{ flagged: false, code: `export const a = <Table searchLabel="Search records" />` },
+		],
+	},
+	{
+		id: "spelling",
+		path: "src/components/x.tsx",
+		title: "an American spelling is caught in text, attributes, strings and templates, and the British spelling, classes and keys pass",
+		cases: [
+			{ flagged: true, code: `export const a = <p>Organize your Records</p>` },
+			{ flagged: true, code: `export const a = "Authorize the Drive connection."` },
+			{ flagged: true, code: `export const a = "Google rejected the authorization."` },
+			{ flagged: true, code: `export const a = <Input aria-label="Choose a color" />` },
+			{ flagged: true, code: `export const a = <p>Pick a color.</p>` },
+			{ flagged: true, code: `export const a = "The color field is required."` },
+			{ flagged: true, code: "export const a = `Your favorite ${thing}`" },
+			{ flagged: true, code: `export const a = "Center the chart"` },
+			{ flagged: true, code: `export const a = "This license ends at once"` },
+			{ flagged: true, code: `export const a = <p>Behavior</p>` },
+			{ flagged: true, code: `export const a = <p>Your tax advisor</p>` },
+			{ flagged: true, code: `export const a = "Analyze the Statements"` },
+			{ flagged: false, code: `export const a = "Organise your Records"` },
+			{ flagged: false, code: `export const a = "Authorise the Drive connection."` },
+			{ flagged: false, code: `export const a = <p>Pick a colour.</p>` },
+			{ flagged: false, code: `export const a = "The Colour field is required."` },
+			{ flagged: false, code: `export const a = "a revocable licence"` },
+			{ flagged: false, code: `export const a = "Centre the chart"` },
+			{ flagged: false, code: `export const a = "to license the data"` },
+			{
+				flagged: false,
+				code: `export const a = "flex items-center text-center gap-2 capitalize"`,
+			},
+			{ flagged: false, code: `export const a = "text-gray-500 scroll-behavior"` },
+			{ flagged: false, code: `export const a = <Popover align="center" />` },
+			{ flagged: false, code: `export const a = "authorization_code"` },
+			{ flagged: false, code: `export const a = "Authorization"` },
+			{ flagged: false, code: "export const a = `Authorization: Bearer ${token}`" },
+			{ flagged: false, code: `export const a = "color"` },
+			{ flagged: false, code: `export const a = "var(--color-emerald-500)"` },
+			{ flagged: false, code: `export const a = { color: "red", center: 1 }` },
+			{ flagged: false, code: `export const a = x.favorite // The favorite color` },
+		],
+	},
+	{
+		id: "plural",
+		path: "src/components/x.tsx",
+		title: "a hand-built s suffix is caught in templates, text and strings, and pluralize and irregular plurals pass",
+		cases: [
+			{ flagged: true, code: 'export const a = `${n} day${n === 1 ? "" : "s"} left`' },
+			{ flagged: true, code: `export const a = <p>{n} Record{n === 1 ? "" : "s"}</p>` },
+			{ flagged: true, code: `export const a = n !== 1 ? "s" : ""` },
+			{ flagged: true, code: `export const a = n === 1 ? '' : 's'` },
+			{ flagged: true, code: "export const a = n === 1 ? `` : `s`" },
+			{ flagged: true, code: `export const a = x ? (n === 1 ? "" : "s") : "t"` },
+			{ flagged: false, code: `export const a = pluralize(n, "Record")` },
+			{ flagged: false, code: `export const a = n === 1 ? "match" : "matches"` },
+			{ flagged: false, code: `export const a = n === 1 ? "" : "es"` },
+			{ flagged: false, code: `export const a = n === 1 ? "y" : "ies"` },
+			{ flagged: false, code: `export const a = x ? "" : "sx"` },
+			{ flagged: false, code: `export const a = x ? "a" : "s"` },
+			{ flagged: false, code: `export const a = x ? "s" : "t"` },
+		],
+	},
+	{
+		id: "sync state",
+		path: "src/components/x.tsx",
+		title: "an alias of Changes waiting to sync is caught, and the phrase itself and other sync copy pass",
+		cases: [
+			{ flagged: true, code: `export const a = "Unsynced changes"` },
+			{ flagged: true, code: `export const a = <p>You have pending changes.</p>` },
+			{ flagged: true, code: `export const a = <p>Changes pending</p>` },
+			{ flagged: true, code: `export const a = "Local edits are not on Drive yet."` },
+			{ flagged: true, code: `export const a = "Changes not yet synced"` },
+			{ flagged: true, code: "export const a = `${n} queued changes`" },
+			{ flagged: true, code: `export const a = "Pending sync"` },
+			{ flagged: true, code: `export const a = "Waiting for sync"` },
+			{ flagged: false, code: `export const a = "Changes waiting to sync"` },
+			{ flagged: false, code: `export const a = "Nothing waiting to sync."` },
+			{
+				flagged: false,
+				code: `export const a = "Your changes will sync when you're back online."`,
+			},
+			{
+				flagged: false,
+				code: `export const a = <DialogTitle>Edit Pending Statement</DialogTitle>`,
+			},
+			{
+				flagged: false,
+				code: `export const a = "Changes that exist only in Drive will be lost."`,
+			},
+			{ flagged: false, code: `export const a = "Last Drive change"` },
+			{ flagged: false, code: `export const a = "unsaved changes"` },
+		],
+	},
+	{
+		id: "react types",
+		path: "src/components/x.tsx",
+		title: "a React type imported by name is caught, and value imports and other packages pass",
+		cases: [
+			{ flagged: true, code: `import type { ReactNode } from "react"` },
+			{ flagged: true, code: `import { type ComponentProps, useState } from "react"` },
+			{ flagged: true, code: `import { useState, type RefObject } from 'react'` },
+			{ flagged: true, code: `import React, { type FC } from "react"` },
+			{ flagged: false, code: `import { useState } from "react"` },
+			{ flagged: false, code: `import { Suspense, memo } from "react"` },
+			{ flagged: false, code: `import React from "react"` },
+			{ flagged: false, code: `import type { Foo } from "foo"` },
+			{ flagged: false, code: `import { type Bar } from "bar"` },
+			{ flagged: false, code: `import type { DayPickerProps } from "react-day-picker"` },
+			{ flagged: false, code: `import { type Baz } from "react-hook-form"` },
+		],
+	},
+	{
+		id: "validation error",
+		path: "src/logic/x.ts",
+		title: "a hand-built error map is caught, and a single field's message passes",
+		cases: [
+			{
+				flagged: true,
+				code: `export const a = new ValidationError({ name: ["x"], email: ["y"] })`,
+			},
+			{ flagged: true, code: `export const a = new ValidationError(errors)` },
+			{ flagged: true, code: `export const a = new ValidationError({ ...errors })` },
+			{ flagged: true, code: `export const a = new ValidationError({ a, b })` },
+			{ flagged: false, code: `export const a = new ValidationError({ name: ["x"] })` },
+			{ flagged: false, code: `export const a = new ValidationError({ name: ["x", "y"] })` },
+			{ flagged: false, code: `export const a = new ValidationError({ "a b": ["x"] })` },
+			{ flagged: false, code: `export const a = new ValidationError({ [field]: [result] })` },
+			{
+				flagged: false,
+				code: 'export const a = new ValidationError({ a: [`x ${y.length > 1 ? "them" : "it"}`] })',
+			},
+			{ flagged: false, code: `export const a = new Error("x")` },
+		],
+	},
+	{
+		id: "motion",
+		path: "src/components/x.tsx",
+		title: "a duration class over 300ms and a non-ease-out class are caught, and the allowed ones pass",
+		cases: [
+			{
+				flagged: true,
+				code: `export const a = <div className="transition duration-500 ease-out" />`,
+			},
+			{ flagged: true, code: `export const a = <div className="duration-1000" />` },
+			{ flagged: true, code: `export const a = <div className="hover:duration-700" />` },
+			{
+				flagged: true,
+				code: `export const a = <div className="duration-[450ms] ease-out" />`,
+			},
+			{
+				flagged: true,
+				code: `export const a = <div className="transition duration-150 ease-in-out" />`,
+			},
+			{
+				flagged: true,
+				code: "export const a = <div className={`transition ease-in ${x}`} />",
+			},
+			{
+				flagged: false,
+				code: `export const a = <div className="transition duration-300 ease-out" />`,
+			},
+			{ flagged: false, code: `export const a = <div className="duration-150 ease-out" />` },
+			{ flagged: false, code: `export const a = <div className="duration-75" />` },
+			{ flagged: false, code: `export const a = <div className="duration-[250ms]" />` },
+			{
+				flagged: false,
+				code: `export const a = <div className="motion-reduce:transition-none" />`,
+			},
+			{ flagged: false, code: `export const a = { duration: 0.45 }` },
+			{ flagged: false, code: `export const a = "duration"` },
+		],
+	},
+	{
+		id: "type scale",
+		path: "src/components/x.tsx",
+		title: "tracking-tight on small text and 11px text are caught, and large text and rem micro text pass",
+		cases: [
+			{ flagged: true, code: `export const a = <p className="text-xs tracking-tight" />` },
+			{
+				flagged: true,
+				code: `export const a = <p className="text-sm font-medium tracking-tight" />`,
+			},
+			{
+				flagged: true,
+				code: `export const a = <p className="text-[0.6875rem] tracking-tight" />`,
+			},
+			{
+				flagged: true,
+				code: `export const a = <p className="text-base tracking-tight md:text-xl" />`,
+			},
+			{
+				flagged: true,
+				code: `export const a = <p className="text-[11px] text-muted-foreground" />`,
+			},
+			{
+				flagged: false,
+				code: `export const a = <p className="text-lg font-semibold tracking-tight" />`,
+			},
+			{
+				flagged: false,
+				code: `export const a = <p className="text-xl tracking-tight md:text-2xl" />`,
+			},
+			{ flagged: false, code: `export const a = <p className="tracking-tight" />` },
+			{
+				flagged: false,
+				code: `export const a = <p className="text-xs text-muted-foreground" />`,
+			},
+			{ flagged: false, code: `export const a = <p className="text-[0.6875rem]" />` },
+			{ flagged: false, code: `export const a = <p className="text-[12px]" />` },
 		],
 	},
 ]
@@ -544,6 +791,17 @@ describe("route strings", () => {
 			[false, `export const a = <Link href="//cdn.example.com/x" />`],
 			[false, `export const a = () => redirect("//example.com")`],
 			[true, `export const a = <Link href="/apiary" />`],
+			[true, `export const a = { href: "/accounts" }`],
+			[true, `export const a = "/budgets/" + id`],
+			[true, "export const a = `/allocator/pending?x=${y}`"],
+			[true, `export const a = ["/records", pathStatements()]`],
+			[true, `export const a = <Link href={href}>{x ? "/statement-rules" : "-"}</Link>`],
+			[false, `export const a = "/accountsX"`],
+			[false, `export const a = "/api/accounts"`],
+			[false, `export const a = "/favicon.svg"`],
+			[false, `export const a = "text/accounts"`],
+			[false, `export const a = "/"`],
+			[false, `export const a = pathAccounts()`],
 		]
 		const found = lintAt("src/components/x.tsx", list.map(([, code]) => code).join("\n") + "\n")
 		for (const d of found) expect(d.message.endsWith("(routes)")).toBe(true)
@@ -553,12 +811,22 @@ describe("route strings", () => {
 		)
 	})
 
+	test("lint/routes.grit: the segments the plugin flags anywhere are the first segments of src/routes.ts (routes)", () => {
+		const table = readFileSync(join(ROOT, "src/routes.ts"), "utf8")
+		const inTable = new Set([...table.matchAll(/"\/([a-z-]+)/g)].map(match => match[1]))
+		const plugin = readFileSync(join(ROOT, "lint/routes.grit"), "utf8")
+		const listed = plugin.match(/\^\[\\"'`\]\/\(\?:([a-z|-]+)\)\(\?:/)?.[1]?.split("|")
+		expect(listed).toBeDefined()
+		expect([...new Set(listed)].sort()).toEqual([...inTable].sort())
+	})
+
 	test("src/routes.ts: written case, the route table and non-UI code are out of the plugin's scope (routes)", () => {
 		const code = `export const pathImporter = () => "/importer"\nexport const a = pathname === "/x"\n`
 		expect(lintAt("src/routes.ts", code)).toEqual([])
 		expect(lintAt("src/lib/x.ts", code)).toEqual([])
-		expect(lintAt("src/components/x.tsx", code).length).toBe(1)
-		expect(lintAt("app/x/page.tsx", code).length).toBe(1)
+		// The typed "/importer" and the compared "/x" are two diagnostics.
+		expect(lintAt("src/components/x.tsx", code).length).toBe(2)
+		expect(lintAt("app/x/page.tsx", code).length).toBe(2)
 	})
 })
 
@@ -653,5 +921,67 @@ describe("copy rule scope", () => {
 			}
 			for (const path of ["src/components/ui/x.tsx", "tests/x.ts"])
 				expect(lintAt(path, code)).toEqual([])
+		})
+})
+
+describe("rule scope", () => {
+	const APP = ["src/logic/x.ts", "src/components/x.tsx", "src/hooks/x.ts", "app/x/page.tsx"]
+	const SKIPPED = ["src/components/ui/x.tsx", "tests/x.tsx"]
+	const SCOPES: { tag: string; code: string; inside: string[]; outside: string[] }[] = [
+		{
+			tag: "spelling",
+			code: `export const a = "Organize your Records"\n`,
+			inside: APP,
+			outside: [...SKIPPED, "src/lib/city-list.ts"],
+		},
+		{
+			tag: "plural",
+			code: 'export const a = `${n} day${n === 1 ? "" : "s"}`\n',
+			inside: APP,
+			outside: [...SKIPPED, "src/lib/utils.ts"],
+		},
+		{
+			tag: "sync state",
+			code: `export const a = "Unsynced changes"\n`,
+			inside: APP,
+			outside: SKIPPED,
+		},
+		{
+			tag: "react types",
+			code: `import type { ReactNode } from "react"\n`,
+			inside: APP,
+			outside: SKIPPED,
+		},
+		{
+			tag: "motion",
+			code: `export const a = <div className="duration-500" />\n`,
+			inside: ["src/components/x.tsx", "app/x/page.tsx"],
+			outside: SKIPPED,
+		},
+		{
+			tag: "type scale",
+			code: `export const a = <div className="text-xs tracking-tight" />\n`,
+			inside: ["src/components/x.tsx", "app/x/page.tsx"],
+			outside: SKIPPED,
+		},
+		{
+			tag: "validation error",
+			code: `export const a = new ValidationError(errors)\n`,
+			inside: ["src/logic/x.ts"],
+			outside: [
+				"src/logic/validate.ts",
+				"src/components/x.tsx",
+				"src/data/x.ts",
+				"tests/x.ts",
+			],
+		},
+	]
+	for (const { tag, code, inside, outside } of SCOPES)
+		test(`src/x: written case, the plugin covers its paths and skips the rest (${tag})`, () => {
+			for (const path of inside)
+				expect([path, lintAt(path, code).map(d => d.message.endsWith(`(${tag})`))]).toEqual(
+					[path, [true]],
+				)
+			for (const path of outside) expect([path, lintAt(path, code)]).toEqual([path, []])
 		})
 })

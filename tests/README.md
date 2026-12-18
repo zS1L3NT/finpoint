@@ -226,9 +226,13 @@ Rules that are not decisions follow the same proof. They are Biome's `noRestrict
 rule: `app/**` and `src/**` outside `src/logic`, `src/data` and `app/providers.tsx` import no `@/data/*`,
 and `src/data` imports no logic, component, hook or `app/` path), `useImportType`,
 `useFilenamingConvention` (kebab-case), `lint/routes.grit` (no typed route paths),
-`lint/double-cast.grit` (no `as unknown as` in UI) and `lint/allocator.grit` (no "Allocator" in visible copy). Each has past-mistake
-fixtures or written cases in `tests/tools/lint-rules.test.ts` and a `tests/proofs/behaviour-*-off.diff` that
-turns it off; the `pages` check has its cases in `tests/tools/check-tests.test.ts`.
+`lint/double-cast.grit` (no `as unknown as` in UI), `lint/allocator.grit` (no "Allocator" in visible copy),
+`lint/spelling.grit` (British spelling), `lint/plural.grit` (counted nouns through `pluralize`),
+`lint/sync-state.grit` (one name for the sync state), `lint/react-types.grit` (`React.X` types),
+`lint/validation-error.grit` (no hand-built error maps), `lint/motion.grit` (duration and easing classes)
+and `lint/type-scale.grit` (`tracking-tight` and 11px text). Each has past-mistake fixtures or written cases
+in `tests/tools/lint-rules.test.ts` and a `tests/proofs/behaviour-*-off.diff` that turns it off; the `pages`
+check has its cases in `tests/tools/check-tests.test.ts`.
 
 ## Baselines from git
 

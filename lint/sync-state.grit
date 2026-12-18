@@ -1,0 +1,18 @@
+// Sync state: changes saved in the browser that Drive has not received yet are called "Changes
+// waiting to sync" everywhere (STYLE.md Copy). Flags the aliases of that phrase in JSX text, JSX
+// attribute strings, string literals and template chunks: unsynced, pending, queued, unsent, local,
+// offline or outstanding changes/edits; the plural changes/edits pending, queued, awaiting Drive,
+// not synced (yet), to sync, to upload, to push ("Edit Pending Statement" is a title, not an alias); waiting for sync / to be synced / to be uploaded; pending
+// sync. "Changes waiting to sync", "Nothing waiting to sync." and "Your changes will sync when
+// you're back online." have no match. Comments are exempt.
+// Scope: app/** and src/** except src/components/ui/** (biome.json overrides).
+language js
+
+or { JsxText(), JsxString(), JsStringLiteralExpression(), JsTemplateChunkElement() } as $text where {
+	$text <: r"(?is).*(?:\b(?:unsynced|un-synced|pending|queued|unsent|local|offline|outstanding|uncommitted)\s+(?:changes?|edits?)\b|\b(?:changes|edits)\s+(?:pending|queued|awaiting|not\s+(?:yet\s+)?(?:synced|uploaded|pushed|sent)|to\s+(?:sync|upload|push))\b|\bwaiting\s+(?:for\s+(?:a\s+)?sync|to\s+be\s+(?:synced|uploaded|pushed))\b|\bpending\s+sync\b|\bnot\s+(?:yet\s+)?synced\b).*",
+	register_diagnostic(
+		span = $text,
+		message = "The sync state has one name: write Changes waiting to sync. (sync state)",
+		severity = "error"
+	)
+}
