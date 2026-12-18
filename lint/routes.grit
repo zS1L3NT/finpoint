@@ -8,7 +8,8 @@
 // holds the two together. The Dashboard path "/" has no segment, so it is judged by context only.
 // Strings are read as nodes, so quotes, braces, template literals and a ternary's first branch are
 // covered; a path typed only in a later branch of a ternary inside a call is not.
-// External URLs ("https://...", "//host/...") , "#anchors" and API paths ("/api/...") are not flagged.
+// External URLs ("https://...", "//host/...") , "#anchors", API paths ("/api/...") and static assets
+// ("/accounts/logo.svg") are not flagged.
 // Scope: app/** and src/components/** except src/components/ui/** (biome.json overrides).
 language js
 
@@ -16,6 +17,8 @@ or { JsxString(), JsStringLiteralExpression(), JsTemplateExpression() } as $path
 	$path <: r"(?s)^[\"'`]/.*",
 	// API Route Handlers (/api/...) and protocol-relative external URLs (//host) are not app routes.
 	not $path <: r"(?s)^[\"'`](?://|/api(?:[/?#\"'`]|$)).*",
+	// A static asset (/accounts/logo.svg) is a file under public/, not a route.
+	not $path <: r"(?s)^[\"'`]/[^\"'`?#]*\.(?:svg|png|jpe?g|webp|avif|gif|ico|json|txt|xml|webmanifest|css|js|woff2?|pdf)(?:[?#][^\"'`]*)?[\"'`]$",
 	or {
 		$path <: within JsxAttribute() as $attribute where {
 			$attribute <: r"(?s)^(?:href|to)\s*=\s*\{?\s*(?:[^()]*\?\s*)?[\"'`]/.*"

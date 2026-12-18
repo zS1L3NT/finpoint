@@ -378,6 +378,9 @@ const WRITTEN: {
 			{ flagged: true, code: `export const a = <p>Behavior</p>` },
 			{ flagged: true, code: `export const a = <p>Your tax advisor</p>` },
 			{ flagged: true, code: `export const a = "Analyze the Statements"` },
+			{ flagged: true, code: "export const a = () => toast.error(`${name}: pick a color`)" },
+			{ flagged: true, code: `export const a = () => toast.error("pick a color")` },
+			{ flagged: true, code: `export const a = <Input placeholder="pick a color" />` },
 			{ flagged: false, code: `export const a = "Organise your Records"` },
 			{ flagged: false, code: `export const a = "Authorise the Drive connection."` },
 			{ flagged: false, code: `export const a = <p>Pick a colour.</p>` },
@@ -398,6 +401,10 @@ const WRITTEN: {
 			{ flagged: false, code: `export const a = "var(--color-emerald-500)"` },
 			{ flagged: false, code: `export const a = { color: "red", center: 1 }` },
 			{ flagged: false, code: `export const a = x.favorite // The favorite color` },
+			{ flagged: false, code: `export const a = fetch("https://example.com/organize")` },
+			{ flagged: false, code: `export const a = <div data-state="canceled" />` },
+			{ flagged: false, code: `export const a = status === "canceled"` },
+			{ flagged: false, code: `export const a = <Input className="Center" title="color" />` },
 		],
 	},
 	{
@@ -411,6 +418,7 @@ const WRITTEN: {
 			{ flagged: true, code: `export const a = n === 1 ? '' : 's'` },
 			{ flagged: true, code: "export const a = n === 1 ? `` : `s`" },
 			{ flagged: true, code: `export const a = x ? (n === 1 ? "" : "s") : "t"` },
+			{ flagged: true, code: `export const a = n > 1 ? "s" : ""` },
 			{ flagged: false, code: `export const a = pluralize(n, "Record")` },
 			{ flagged: false, code: `export const a = n === 1 ? "match" : "matches"` },
 			{ flagged: false, code: `export const a = n === 1 ? "" : "es"` },
@@ -418,6 +426,7 @@ const WRITTEN: {
 			{ flagged: false, code: `export const a = x ? "" : "sx"` },
 			{ flagged: false, code: `export const a = x ? "a" : "s"` },
 			{ flagged: false, code: `export const a = x ? "s" : "t"` },
+			{ flagged: false, code: `export const a = "http" + (secure ? "s" : "")` },
 		],
 	},
 	{
@@ -487,6 +496,10 @@ const WRITTEN: {
 			{ flagged: false, code: `export const a = new ValidationError({ [field]: [result] })` },
 			{
 				flagged: false,
+				code: `export const a = new ValidationError({ field: [one, nested[0]] })`,
+			},
+			{
+				flagged: false,
 				code: 'export const a = new ValidationError({ a: [`x ${y.length > 1 ? "them" : "it"}`] })',
 			},
 			{ flagged: false, code: `export const a = new Error("x")` },
@@ -515,6 +528,9 @@ const WRITTEN: {
 				flagged: true,
 				code: "export const a = <div className={`transition ease-in ${x}`} />",
 			},
+			{ flagged: true, code: `export const a = <div className="duration-[0.5s]" />` },
+			{ flagged: true, code: `export const a = <div className="duration-[500.5ms]" />` },
+			{ flagged: true, code: `export const a = <div className="md:duration-[1s]" />` },
 			{
 				flagged: false,
 				code: `export const a = <div className="transition duration-300 ease-out" />`,
@@ -522,6 +538,8 @@ const WRITTEN: {
 			{ flagged: false, code: `export const a = <div className="duration-150 ease-out" />` },
 			{ flagged: false, code: `export const a = <div className="duration-75" />` },
 			{ flagged: false, code: `export const a = <div className="duration-[250ms]" />` },
+			{ flagged: false, code: `export const a = <div className="duration-[0.3s]" />` },
+			{ flagged: false, code: `export const a = <div className="duration-[300ms]" />` },
 			{
 				flagged: false,
 				code: `export const a = <div className="motion-reduce:transition-none" />`,
@@ -552,6 +570,15 @@ const WRITTEN: {
 				flagged: true,
 				code: `export const a = <p className="text-[11px] text-muted-foreground" />`,
 			},
+			{ flagged: true, code: `export const a = <p className="md:text-[11px]" />` },
+			{
+				flagged: true,
+				code: `export const a = <p className="text-[1rem] tracking-tight" />`,
+			},
+			{
+				flagged: true,
+				code: `export const a = <p className="text-[14px] tracking-tight" />`,
+			},
 			{
 				flagged: false,
 				code: `export const a = <p className="text-lg font-semibold tracking-tight" />`,
@@ -567,6 +594,18 @@ const WRITTEN: {
 			},
 			{ flagged: false, code: `export const a = <p className="text-[0.6875rem]" />` },
 			{ flagged: false, code: `export const a = <p className="text-[12px]" />` },
+			{
+				flagged: false,
+				code: `export const a = <p className="text-[2rem] tracking-tight" />`,
+			},
+			{
+				flagged: false,
+				code: `export const a = <p className="text-[1.125rem] tracking-tight" />`,
+			},
+			{
+				flagged: false,
+				code: `export const a = <p className="text-[24px] tracking-tight" />`,
+			},
 		],
 	},
 ]
@@ -799,6 +838,8 @@ describe("route strings", () => {
 			[false, `export const a = "/accountsX"`],
 			[false, `export const a = "/api/accounts"`],
 			[false, `export const a = "/favicon.svg"`],
+			[false, `export const a = <img src="/accounts/logo.svg" alt="" />`],
+			[false, `export const a = "/budgets/chart.png?v=2"`],
 			[false, `export const a = "text/accounts"`],
 			[false, `export const a = "/"`],
 			[false, `export const a = pathAccounts()`],

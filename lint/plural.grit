@@ -1,7 +1,7 @@
 // Plural: a counted noun goes through pluralize(count, "Noun") from src/lib/utils.ts, which also
 // writes the count: `${pluralize(n, "day")} left`, {pluralize(n, "Incomplete Record")}. Flags the
 // hand-built s suffix, a ternary whose branches are "" and "s", whichever way the condition reads
-// (n === 1 ? "" : "s", n !== 1 ? "s" : ""), in JSX, templates and strings. A plural that is not
+// (n === 1 ? "" : "s", n !== 1 ? "s" : "", n > 1 ? "s" : "") when its condition compares a count with 1 or 2, in JSX, templates and strings. A plural that is not
 // a plain s (Category/Categories, match/matches, carries/carry) cannot go through pluralize and is
 // not flagged: those stay a review matter.
 // Scope: app/** and src/** except src/components/ui/** and src/lib/utils.ts (the home of
@@ -9,6 +9,9 @@
 language js
 
 JsConditionalExpression() as $ternary where {
+	// The condition compares a count with 1 (or 2), so a technical suffix such as
+	// "http" + (secure ? "s" : "") is not a counted noun.
+	$ternary <: r"(?s)^[^?]*(?:[!=]==?\s*1\b|\b1\s*[!=]==?|[<>]=?\s*[12]\b)[^?]*\?.*",
 	or {
 		$ternary <: r"(?s).*\?\s*(?:\"\"|''|``)\s*:\s*(?:\"s\"|'s'|`s`)",
 		$ternary <: r"(?s).*\?\s*(?:\"s\"|'s'|`s`)\s*:\s*(?:\"\"|''|``)"

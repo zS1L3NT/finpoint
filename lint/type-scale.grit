@@ -1,6 +1,6 @@
 // Type scale: tracking-tight only at text-lg and larger, and 11px micro text is written
-// text-[0.6875rem] (STYLE.md Motion and polish). Flags text-[11px], and a class string that holds
-// tracking-tight with a small base size (text-xs, text-sm, text-base or a rem size) and no
+// text-[0.6875rem] (STYLE.md Motion and polish). Flags text-[11px] (also behind a variant such as md:), and a class string that holds
+// tracking-tight with a small base size (text-xs, text-sm, text-base, or an arbitrary rem or px size below text-lg's 1.125rem) and no
 // text-lg or larger base size; a size set only behind a breakpoint (md:text-2xl) does not count as
 // the base size. Checks JSX attribute strings, string literals and template chunks.
 // Scope: app/** and src/** except src/components/ui/** (biome.json overrides).
@@ -8,11 +8,11 @@ language js
 
 or { JsxString(), JsStringLiteralExpression(), JsTemplateChunkElement() } as $classes where {
 	or {
-		$classes <: r"(?s).*(?:^|[\s\"'`])text-\[11px\](?:$|[\s\"'`]).*",
+		$classes <: r"(?s).*(?:^|[\s\"'`:])text-\[11px\](?:$|[\s\"'`]).*",
 		and {
 			$classes <: r"(?s).*(?:^|[\s\"'`])tracking-tight(?:$|[\s\"'`]).*",
-			$classes <: r"(?s).*(?:^|[\s\"'`])text-(?:xs|sm|base|\[[0-9.]+rem\])(?:$|[\s\"'`]).*",
-			not $classes <: r"(?s).*(?:^|[\s\"'`])text-(?:lg|xl|[2-9]xl)(?:$|[\s\"'`]).*"
+			$classes <: r"(?s).*(?:^|[\s\"'`])text-(?:xs|sm|base|\[(?:0?\.\d+|1(?:\.0\d*|\.1(?:[01]\d*|2(?:[0-4]\d*)?)?)?)rem\]|\[(?:\d|1[0-7])(?:\.\d+)?px\])(?:$|[\s\"'`]).*",
+			not $classes <: r"(?s).*(?:^|[\s\"'`])text-(?:lg|xl|[2-9]xl|\[(?:1\.(?:1[3-9]|12[5-9]|[2-9])\d*|[2-9](?:\.\d+)?|\d{2,}(?:\.\d+)?)rem\]|\[(?:1[89]|[2-9]\d|\d{3,})(?:\.\d+)?px\])(?:$|[\s\"'`]).*"
 		}
 	},
 	register_diagnostic(
