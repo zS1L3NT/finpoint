@@ -11,7 +11,8 @@ import { pickOption, select } from "../support/record-editing"
 /** The populated scenario's rules, by name. */
 const RULES = ["Archived travel", "Grab rides", "Groceries", "Raffles coffee", "Starbucks coffee"]
 
-const rules = (page: Page) => page.getByRole("region", { name: "Your rules", exact: true })
+const rules = (page: Page) =>
+	page.getByRole("region", { name: "Your Statement Rules", exact: true })
 const card = (page: Page, name: string) =>
 	rules(page)
 		.getByRole("article")
@@ -37,7 +38,7 @@ test("Statement Rules page: no rules shows an empty state that opens the rule ed
 }) => {
 	await seed(page, fixture("empty"))
 	await page.goto("/statement-rules")
-	await expect(page.getByText("No rules yet", { exact: true })).toBeVisible()
+	await expect(page.getByText("No Statement Rules yet", { exact: true })).toBeVisible()
 	// The header and the empty state each carry Create Statement Rule; the empty state's comes last.
 	await page.getByRole("button", { name: "Create Statement Rule", exact: true }).last().click()
 	await expect(
@@ -138,7 +139,7 @@ test("Statement Rules page: search narrows rules by name, condition text or fill
 	await page.goto("/statement-rules")
 	const cards = rules(page).getByRole("article")
 	await expect(cards).toHaveCount(10)
-	const search = page.getByRole("searchbox", { name: "Search rules", exact: true })
+	const search = page.getByRole("searchbox", { name: "Search Statement Rules", exact: true })
 	// "fairprice" is a condition of Groceries and its copy only.
 	await search.fill("fairprice")
 	await expect(cards).toHaveCount(2)
@@ -146,7 +147,9 @@ test("Statement Rules page: search narrows rules by name, condition text or fill
 	await search.fill("morning coffee")
 	await expect(cards).toHaveCount(2)
 	await search.fill("no such rule")
-	await expect(page.getByText("No rules match your search.", { exact: true })).toBeVisible()
+	await expect(
+		page.getByText("No Statement Rules match your search.", { exact: true }),
+	).toBeVisible()
 	await search.fill("")
 	await expect(cards).toHaveCount(10)
 })
@@ -163,7 +166,7 @@ test("Statement Rules page: the search lives in the URL, survives a reload and o
 		}),
 	)
 	await page.goto("/statement-rules")
-	const search = page.getByRole("searchbox", { name: "Search rules", exact: true })
+	const search = page.getByRole("searchbox", { name: "Search Statement Rules", exact: true })
 	await search.fill("fairprice")
 	await expect(page).toHaveURL(/query=fairprice/)
 	await page.reload()
@@ -180,7 +183,7 @@ test("Statement rule editor: invalid input shows its errors, then a valid rule, 
 }) => {
 	const dialog = await openNewRule(page)
 	await dialog.getByRole("button", { name: "Create Statement Rule", exact: true }).click()
-	await expect(dialog.getByText("Name this rule.", { exact: true })).toBeVisible()
+	await expect(dialog.getByText("Name this Statement Rule.", { exact: true })).toBeVisible()
 	await expect(dialog.getByText("Enter text to look for.", { exact: true })).toBeVisible()
 	await expect(
 		dialog.getByText("Fill in at least one Record field.", { exact: true }),

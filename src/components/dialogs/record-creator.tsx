@@ -340,7 +340,9 @@ export default function RecordCreatorDialog({
 		})
 	}
 	const autofillNote = (field: RuleField) =>
-		autofilledBy[field] ? `Autofilled by the “${autofilledBy[field]}” rule.` : undefined
+		autofilledBy[field]
+			? `Autofilled by the “${autofilledBy[field]}” Statement Rule.`
+			: undefined
 	const ruleSuggestions = (field: RuleField) => (
 		<RuleSuggestions
 			field={field}

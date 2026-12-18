@@ -7,6 +7,8 @@ or {
 	`<CardDescription $props>$children</CardDescription>`
 } as $card where {
 	$children <: contains or { JsxText(), JsxString(), JsStringLiteralExpression(), JsTemplateChunkElement() } as $text where {
+		// A child element's attribute (className="mt-1", icon="lucide:...") is not the description's text.
+		not $text <: within JsxAttribute(),
 		$text <: r"(?is).*(?:\d|\b(?:click|tap|select|hover|hold)\b).*"
 	},
 	register_diagnostic(

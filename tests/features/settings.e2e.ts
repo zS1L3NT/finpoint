@@ -134,7 +134,7 @@ test("Settings: the default date descriptions name only the screens that use the
 		page.getByText("Initial date range for Records and Allocate to Records.", { exact: true }),
 	).toBeVisible()
 	await expect(
-		page.getByText("Choose Today to hide future-dated Records by default.", { exact: true }),
+		page.getByText("Today hides future-dated Records by default.", { exact: true }),
 	).toBeVisible()
 })
 

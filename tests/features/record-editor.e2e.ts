@@ -265,7 +265,7 @@ test("Record creator: rule autofill gives filled fields a green border and a scr
 }) => {
 	await seed(page, populatedWith({}, { statement_rules: [starbucksRule] }))
 	const dialog = await createRecordFor(page, ["t1-s-free-1"])
-	const note = "Autofilled by the “Starbucks coffee” rule."
+	const note = "Autofilled by the “Starbucks coffee” Statement Rule."
 	const title = dialog.getByLabel("Title", { exact: true })
 	const category = dialog.getByLabel("Category", { exact: true })
 	await expect(title).toHaveValue("Morning coffee")
@@ -290,7 +290,7 @@ test("Record creator: editing an autofilled field drops its rule note and keeps 
 	await title.press("Escape")
 	await expect(title).toHaveAccessibleDescription("")
 	await expect(dialog.getByLabel("Category", { exact: true })).toHaveAccessibleDescription(
-		"Autofilled by the “Starbucks coffee” rule.",
+		"Autofilled by the “Starbucks coffee” Statement Rule.",
 	)
 	await dialog.getByRole("button", { name: "Create Record", exact: true }).click()
 	await expect(dialog).toHaveCount(0)
@@ -348,7 +348,7 @@ test("Record creator: rule autofill of Treatment and Monthly Budget follows the 
 		)
 		return createRecordFor(page, ["t1-s-free-1"])
 	}
-	const note = "Autofilled by the “Coffee analytics” rule."
+	const note = "Autofilled by the “Coffee analytics” Statement Rule."
 
 	await test.step("an autofilled Category brings its default Monthly Budget, with no budget note", async () => {
 		const dialog = await open({ category_id: { value: IDS.categories.dining } })

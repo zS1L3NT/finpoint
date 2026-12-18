@@ -286,7 +286,7 @@ test("Records table: the Category filter narrows Records and survives a reload",
 	await expect(openRecord(page, "FairPrice Run")).toBeVisible()
 	await expect(openRecord(page, "Monthly Salary")).toHaveCount(0)
 	await page.reload()
-	await expect(page.getByRole("button", { name: "1 category", exact: true })).toBeVisible()
+	await expect(page.getByRole("button", { name: "1 Category", exact: true })).toBeVisible()
 	await expect(openRecord(page, "FairPrice Run")).toBeVisible()
 	await expect(openRecord(page, "Monthly Salary")).toHaveCount(0)
 })

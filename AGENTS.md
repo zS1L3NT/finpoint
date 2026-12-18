@@ -26,7 +26,7 @@ Reuse these before inventing a shape. Each is one file to copy from.
 - **FilterSpec:** a list names its URL params once in a `FilterSpec` (`src/logic/filter-params.ts`); its parse, Clear set and active count derive from it. Never write them by hand.
 - **Operation table:** a page with many busy/try/toast handlers lists them as `op({ busy, run, done, fail })` rows that one `perform` runs (`app/sync/page.tsx`).
 - **Baseline from git:** a refactor that must keep old answers records them with `tests/support/*-baseline.ts` (`--rev <sha>` reads the old sources from git, `--check` fails when the committed `tests/logic/*.base.json` differs), and a domain test holds the new code to the recording.
-- **Lint plugin:** a decision guarded by a *lint rule* gets `lint/D-NNN.grit`, wired in `biome.json`, with a message ending in `(D-NNN)`. `bun run guards` demands one; proof lives in `tests/tools/lint-rules.test.ts`. The layer rule, the route-string and double-cast plugins and the page checks are enforced the same way without a decision id (STYLE.md table).
+- **Lint plugin:** a decision guarded by a *lint rule* gets `lint/D-NNN.grit`, wired in `biome.json`, with a message ending in `(D-NNN)`. `bun run guards` demands one; proof lives in `tests/tools/lint-rules.test.ts`. The layer rule, the page checks and the other `lint/*.grit` plugins (routes, double-cast, spelling and the rest) are enforced the same way without a decision id (STYLE.md table).
 
 ## Commands
 - Use `bun install` for a fresh clone.

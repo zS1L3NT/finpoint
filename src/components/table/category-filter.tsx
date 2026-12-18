@@ -49,7 +49,7 @@ export default function CategoryFilter({
 					<IconifyIcon icon="lucide:tags" className="justify-self-start" />
 					<span className="truncate text-left">
 						{selectedIds.length
-							? `${selectedIds.length} categor${selectedIds.length === 1 ? "y" : "ies"}`
+							? `${selectedIds.length} ${selectedIds.length === 1 ? "Category" : "Categories"}`
 							: "Any Category"}
 					</span>
 					<IconifyIcon

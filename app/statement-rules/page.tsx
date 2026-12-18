@@ -65,7 +65,7 @@ export default function StatementRulesPage() {
 			try {
 				await setStatementRuleEnabled(rule.id, !rule.enabled)
 			} catch {
-				toast.error("Unable to update this rule.")
+				toast.error("Unable to update this Statement Rule.")
 			}
 			return false
 		})
@@ -95,7 +95,7 @@ export default function StatementRulesPage() {
 							className="size-5 text-muted-foreground"
 						/>
 						<div className="grid gap-1">
-							<p className="text-sm font-medium">No rules yet</p>
+							<p className="text-sm font-medium">No Statement Rules yet</p>
 							<p className="max-w-sm text-xs text-muted-foreground">
 								For example, when the description contains{" "}
 								<span className="font-mono">SPOTIFY</span>, fill in the title
@@ -107,7 +107,7 @@ export default function StatementRulesPage() {
 						</Button>
 					</motion.div>
 				) : (
-					<section className="grid gap-2" aria-label="Your rules">
+					<section className="grid gap-2" aria-label="Your Statement Rules">
 						{rules.length > 5 ? (
 							<div className="relative max-w-sm">
 								<UiIcon
@@ -116,8 +116,8 @@ export default function StatementRulesPage() {
 								/>
 								<Input
 									type="search"
-									aria-label="Search rules"
-									placeholder="Search rules..."
+									aria-label="Search Statement Rules"
+									placeholder="Search Statement Rules..."
 									className="pl-8"
 									value={query}
 									onChange={event => handleQueryChange(event.target.value)}
@@ -126,7 +126,7 @@ export default function StatementRulesPage() {
 						) : null}
 						{visible.length === 0 ? (
 							<p className="rounded-xl border border-dashed p-10 text-center text-xs text-muted-foreground">
-								No rules match your search.
+								No Statement Rules match your search.
 							</p>
 						) : (
 							<div className="grid divide-y overflow-hidden rounded-xl border bg-card">
@@ -193,7 +193,7 @@ export default function StatementRulesPage() {
 					<section className="grid gap-2" aria-labelledby="suggested-rules">
 						<header>
 							<h2 id="suggested-rules" className="text-sm font-medium">
-								Suggested rules
+								Suggested Statement Rules
 							</h2>
 							<p className="text-xs text-muted-foreground">
 								Learned from repeated choices on past Records.

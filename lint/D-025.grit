@@ -2,7 +2,7 @@
 // Checks JSX text, JSX attribute strings (quoted or in braces), strings in {braces} as a child, string arguments of toast
 // calls, and the values of title/description properties however many other members the
 // object has. Comments are exempt.
-// Scope: app/** and src/components/** (biome.json overrides).
+// Scope: app/** and src/** except src/components/ui/** (biome.json overrides), so logic messages count too.
 language js
 
 or { JsxText(), JsxString(), JsStringLiteralExpression(), JsTemplateChunkElement() } as $text where {
@@ -18,7 +18,7 @@ or { JsxText(), JsxString(), JsStringLiteralExpression(), JsTemplateChunkElement
 	},
 	register_diagnostic(
 		span = $text,
-		message = "The app calls Records incomplete, never pending: write \"incomplete Record\" instead of \"pending Record\". (D-025)",
+		message = "The app calls Records incomplete, never pending: write \"Incomplete Record\" instead of \"pending Record\". (D-025)",
 		severity = "error"
 	)
 }

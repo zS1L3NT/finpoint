@@ -32,7 +32,7 @@ export const BANKS = [
 		label: "Revolut",
 		short: "R",
 		color: "#191c1f",
-		formats: "CSV · one account",
+		formats: "CSV · one Account",
 		single: true,
 	},
 ] as const

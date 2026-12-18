@@ -326,9 +326,9 @@ const ROUTES: Screen[] = [
 				heading(/^Statement [Rr]ules$/),
 				{ role: "button", name: /^(New rule|Create Statement Rule)$/ },
 			],
-			empty: [text("No rules yet")],
+			empty: [text(/^No (rules|Statement Rules) yet$/)],
 			populated: [{ role: "button", name: "Edit Starbucks coffee" }],
-			dense: [text("No rules yet")],
+			dense: [text(/^No (rules|Statement Rules) yet$/)],
 		},
 	},
 	{

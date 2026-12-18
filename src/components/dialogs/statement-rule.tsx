@@ -143,7 +143,7 @@ export default function StatementRuleDialog({
 				setIsOpen(false)
 				return true
 			} catch (cause) {
-				return failSave(cause, "Unable to save this rule.")
+				return failSave(cause, "Unable to save this Statement Rule.")
 			}
 		})
 	}
@@ -156,7 +156,7 @@ export default function StatementRuleDialog({
 				setIsOpen(false)
 				return true
 			} catch (cause) {
-				toast.error(deleteFailureMessage(cause, "Unable to delete this rule."))
+				toast.error(deleteFailureMessage(cause, "Unable to delete this Statement Rule."))
 				return false
 			}
 		})

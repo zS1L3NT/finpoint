@@ -199,6 +199,33 @@ const WRITTEN: {
 		],
 	},
 	{
+		id: "D-039",
+		path: "src/components/x.tsx",
+		title: "digits and instructions in a card description's text are caught, and a child element's attributes pass",
+		cases: [
+			{
+				flagged: true,
+				code: `export const a = <CardDescription>Spending over 30 days</CardDescription>`,
+			},
+			{
+				flagged: true,
+				code: `export const a = <CardDescription>Click a bar to drill in</CardDescription>`,
+			},
+			{
+				flagged: true,
+				code: `export const a = <CardDescription><Icon className="mt-1" />Hover for 2 totals</CardDescription>`,
+			},
+			{
+				flagged: false,
+				code: `export const a = <CardDescription>Net spending</CardDescription>`,
+			},
+			{
+				flagged: false,
+				code: `export const a = <CardDescription><Icon className="mt-1 size-4" />Net spending</CardDescription>`,
+			},
+		],
+	},
+	{
 		id: "D-061",
 		path: "src/components/form/x.tsx",
 		title: "a negative margin is caught at the start of a template chunk",
@@ -278,6 +305,11 @@ const WRITTEN: {
 			{ flagged: true, code: `export const a = <Button>Create a rule</Button>` },
 			{ flagged: true, code: `export const a = isEditing ? "Edit rule" : "Create rule"` },
 			{ flagged: true, code: `export const a = <DialogTitle>Create a Budget</DialogTitle>` },
+			{ flagged: true, code: `export const a = <Button>New Record</Button>` },
+			{ flagged: true, code: `export const a = <Button>Create record</Button>` },
+			{ flagged: true, code: `export const a = <DialogTitle>Edit Rule</DialogTitle>` },
+			{ flagged: true, code: `export const a = "Create a Category"` },
+			{ flagged: true, code: `export const a = "New Pending Statement"` },
 			{ flagged: false, code: `export const a = <Button>Create Budget</Button>` },
 			{ flagged: false, code: `export const a = <Button>Create Monthly Budget</Button>` },
 			{ flagged: false, code: `export const a = "Create Statement Rule"` },
@@ -290,6 +322,9 @@ const WRITTEN: {
 				code: `export const a = <p>Autofill new Records when a rule matches.</p>`,
 			},
 			{ flagged: false, code: `export const a = <p>No rules yet</p>` },
+			{ flagged: false, code: `export const a = <Button>Create Record</Button>` },
+			{ flagged: false, code: `export const a = "Create Category"` },
+			{ flagged: false, code: `export const a = "Create Pending Statement"` },
 		],
 	},
 	{
@@ -662,6 +697,14 @@ const WRITTEN: {
 				flagged: false,
 				code: `export const a = <p className="text-[24px] tracking-tight" />`,
 			},
+			{
+				flagged: true,
+				code: `export const a = <p className="text-sm/relaxed tracking-tight" />`,
+			},
+			{
+				flagged: false,
+				code: `export const a = <p className="text-2xl/tight tracking-tight" />`,
+			},
 		],
 	},
 ]
@@ -1009,6 +1052,7 @@ describe("copy rule scope", () => {
 	const CODE = {
 		"D-102": `export const a = "Choose a pending Statement to replace."\n`,
 		"D-103": `export const a = "Monthly budget not found."\n`,
+		"D-025": `export const a = { title: "Pending records" }\n`,
 	}
 	for (const [id, code] of Object.entries(CODE))
 		test(`src/logic/x.ts: written case, the plugin covers logic messages, app and components, and skips the UI primitives (${id})`, () => {

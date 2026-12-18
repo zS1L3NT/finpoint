@@ -364,7 +364,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 						icon="lucide:gauge"
 						label={progress.remainingDays ? "Recommended pace" : "Daily pace"}
 						value={`${formatCurrency(progress.remainingDays ? round2(Math.max(limit - spent, 0) / progress.remainingDays) : progress.pace)} / day`}
-						detail={`Now ${formatCurrency(progress.pace)} / day · Budget amount ${formatCurrency(round2(limit / progress.dayCount))}`}
+						detail={`Now ${formatCurrency(progress.pace)} / day · planned ${formatCurrency(round2(limit / progress.dayCount))} / day`}
 					/>
 				</MetricGrid>
 
@@ -400,7 +400,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 					<Card>
 						<CardHeader>
 							<CardTitle>Spending by Category</CardTitle>
-							<CardDescription>Outgoing spending; refunds excluded.</CardDescription>
+							<CardDescription>Net spending, refunds included.</CardDescription>
 						</CardHeader>
 						<CardContent>
 							{categoryData.length ? (

@@ -265,6 +265,10 @@
 		{
 			"includes": ["app/**", "src/components/**", "src/hooks/**", "!src/components/ui/**"],
 			"plugins": ["./lint/double-cast.grit"]
+		},
+		{
+			"includes": ["src/logic/**"],
+			"plugins": ["./lint/D-025.grit"]
 		}
 	]
 }

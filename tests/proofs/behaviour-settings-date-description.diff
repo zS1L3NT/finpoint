@@ -14,7 +14,7 @@ diff --git a/app/settings/page.tsx b/app/settings/page.tsx
  							<FormField
  								id="default_filter_end_date"
  								label="Default filter end date"
--								description="Choose Today to hide future-dated Records by default."
+-								description="Today hides future-dated Records by default."
 +								description="Choose a date."
  							>
  								<Select

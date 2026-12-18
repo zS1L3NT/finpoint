@@ -164,7 +164,7 @@ export default function SettingsPage() {
 							<FormField
 								id="default_filter_end_date"
 								label="Default filter end date"
-								description="Choose Today to hide future-dated Records by default."
+								description="Today hides future-dated Records by default."
 							>
 								<Select
 									value={endDateToday ? "today" : "none"}

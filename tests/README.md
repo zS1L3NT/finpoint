@@ -43,7 +43,7 @@ between two builds (see [Equivalence](#equivalence-did-anything-visible-change))
 | `tests/support/` | `browser.ts` and `database.ts` (the seeders), the adapters, the frame samplers (`painted.ts`, `painted-series.ts`, `motion.ts`, `modal-motion.ts`) and the helpers shared by one feature's files | both |
 | `tests/proofs/<id>.diff` | Sabotage patches that prove a guard red, and controls it must survive (see [Proof names](#proof-names)) | prove-red |
 | `tests/tools/*.test.ts` | Self-tests of `check-tests`, `prove-red`, the mutation map, the equivalence lock, the test servers and the lint plugins: each planted spoof and the failure it must produce. `tests/tools/lint-fixtures/` holds the code of each lint rule's real past mistake (`<id>.tsx` per decision; `layer-*`, `routes-*` and `double-cast-*` for the other rules) | `bun test` |
-| `lint/D-NNN.grit`, `lint/routes.grit`, `lint/double-cast.grit` | One Biome plugin per decision guarded by a *lint rule*, and the route-string and double-cast plugins (see [Lint rules](#lint-rules)) | `bun lint:check` |
+| `lint/*.grit` | One Biome plugin per decision guarded by a *lint rule* (`D-NNN.grit`), and the plugins for STYLE rules without a decision id: routes, double-cast, allocator, spelling and the rest of STYLE.md's table (see [Lint rules](#lint-rules)) | `bun lint:check` |
 
 A file exists only when it has tests.
 

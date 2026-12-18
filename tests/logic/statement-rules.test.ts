@@ -319,8 +319,8 @@ test("Statement Rule: names each field it refuses with the message the form show
 			conditions: { mode: "some" as "all", items: [] },
 		}),
 	).toEqual({
-		name: ["Name this rule."],
-		enabled: ["Choose whether this rule is on."],
+		name: ["Name this Statement Rule."],
+		enabled: ["Choose whether this Statement Rule is on."],
 		"conditions.mode": expect.any(Array),
 		conditions: ["Add at least one condition."],
 	})
@@ -429,7 +429,7 @@ test("Statement Rule: editing keeps its id and creation time, and an edit of a d
 
 	await deleteStatementRule(rule.id)
 	expect(await errorsOf(saveStatementRule(coffee(), rule.id))).toEqual({
-		name: ["This rule no longer exists."],
+		name: ["This Statement Rule no longer exists."],
 	})
 	expect(await listStatementRules()).toEqual([])
 })

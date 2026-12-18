@@ -9,4 +9,3 @@ diff --git a/src/logic/statements.ts b/src/logic/statements.ts
  			await removeStatementDismissals([id])
  			await db.statements.delete(id)
  		},
-Only in b/src/logic: statements.ts.orig

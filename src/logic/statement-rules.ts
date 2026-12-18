@@ -68,8 +68,9 @@ export async function listStatementRules() {
 export type RuleInput = Omit<StatementRule, "id" | "created_at" | "updated_at">
 export async function saveStatementRule(input: RuleInput, id?: string) {
 	const v = new Validator()
-	const name = v.text(input.name, "name", "Name this rule.")
-	if (typeof input.enabled !== "boolean") v.reject("enabled", "Choose whether this rule is on.")
+	const name = v.text(input.name, "name", "Name this Statement Rule.")
+	if (typeof input.enabled !== "boolean")
+		v.reject("enabled", "Choose whether this Statement Rule is on.")
 	v.oneOf(input.conditions?.mode, "conditions.mode", ["all", "any"])
 	if (!Array.isArray(input.conditions?.items) || !input.conditions.items.length)
 		v.reject("conditions", "Add at least one condition.")
@@ -132,7 +133,7 @@ export async function saveStatementRule(input: RuleInput, id?: string) {
 			v.throwIfInvalid()
 			const existing = id ? await db.statement_rules.get(id) : undefined
 			if (id && !existing)
-				throw new ValidationError({ name: ["This rule no longer exists."] })
+				throw new ValidationError({ name: ["This Statement Rule no longer exists."] })
 			const rule: StatementRule = {
 				id: id ?? newId(),
 				name,

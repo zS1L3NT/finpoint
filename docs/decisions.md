@@ -43,12 +43,12 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 - **D-024** The combined scope is called All budgets: it leads the Dashboard scope picker and the Records Monthly Budget filter, and Unbudgeted ends that filter. *holds; browser test.*
 - **D-025** The Dashboard calls Records incomplete, never pending: the review link reads Incomplete Records (D-102), and the Records sheet title and the Workflows allocate sheet say incomplete too. Guard: `lint/D-025.grit`. *holds; lint rule.*
 - **D-026** An empty Dashboard offers demo data. *holds; browser test.*
-- **D-027** The Dashboard header dropdowns (scope and month) sit close together. *holds in code review, to be confirmed by its guard; review.*
+- **D-027** The Dashboard header dropdowns (scope and month) sit close together. *holds; review.*
 - **D-028** The Monthly budgets donut grows to fill its card until the budget list touches the bottom. *holds; browser test.*
-- **D-029** Dashboard card spacing is even, with no oversized gap between neighbouring sections. *holds in code review, to be confirmed by its guard; review.*
+- **D-029** Dashboard card spacing is even, with no oversized gap between neighbouring sections. *holds; review.*
 - **D-030** Dashboard and Budget cards have no header divider; every card shares one header treatment. *holds; review.*
-- **D-031** Categories this month, Biggest changes and Budget Spending by category share one row and hover style but show visibly distinct data. *holds in code review, to be confirmed by its guard; review.*
-- **D-032** The allocation modal animates smoothly even with many unallocated Records. *holds in code review, to be confirmed by its guard; review.*
+- **D-031** Categories this month, Biggest changes and Budget Spending by category share one row and hover style but show visibly distinct data. *holds; review.*
+- **D-032** The allocation modal animates smoothly even with many unallocated Records. *holds; review.*
 
 ## Charts
 
@@ -79,9 +79,9 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 - **D-051** Preview headers do not repeat date & time, Category, Account or Description; those live in the details. *holds; browser test.*
 - **D-052** Each preview fact label carries a small icon, with no box behind the icon. *holds; browser test.*
 - **D-053** Allocation lists in previews are lightly tinted so they read as clickable. *holds; browser test.*
-- **D-054** Record allocation rows inside a Statement look like Records list rows, and Statement allocation rows look like Statement rows; their badges wrap under a long title and show a still-pending Statement allocation. *holds in code review, to be confirmed by its guard; review.*
+- **D-054** Record allocation rows inside a Statement look like Records list rows, and Statement allocation rows look like Statement rows; their badges wrap under a long title and show a still-pending Statement allocation. *holds; review.*
 - **D-055** In the preview, Location is plain non-clickable text showing the full Location, flush with Description; an empty Location shows -. *holds; browser test.*
-- **D-056** Analytics is a divider section, not a card, in previews and editors, with Treatment and Monthly Budget side by side and Set by X on its own line under the value. *holds in code review, to be confirmed by its guard; review.*
+- **D-056** Analytics is a divider section, not a card, in previews and editors, with Treatment and Monthly Budget side by side and Set by X on its own line under the value. *holds; review.*
 - **D-057** The date fact is labelled Date & time. *holds; browser test.*
 
 ## Record editor
@@ -121,7 +121,7 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 - **D-081** The Workflows selection card has no Replace pending button, on phones or desktop. *holds; browser test.*
 - **D-082** Fix Duplicates and Replace Pending rank candidates with the Statement similarity model, extending its earlier checks. *holds; domain test.*
 - **D-083** An unconfirmed (Pending) Statement can be deleted, and its Allocations go with it. *holds; domain test.*
-- **D-084** The Replace pending empty state uses the same bordered, centred box at a similar height as Fix Duplicates; the Duplicates hint stays on one line. *holds in code review, to be confirmed by its guard; review.*
+- **D-084** The Replace pending empty state uses the same bordered, centred box at a similar height as Fix Duplicates; the Duplicates hint stays on one line. *holds; review.*
 - **D-085** Picking a Replace pending item animates its card in once, never twice. *holds; browser test.*
 
 ## Budgets and Monthly Budgets
