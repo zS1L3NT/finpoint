@@ -304,8 +304,10 @@ test("Statement list: filters by dates, amounts, Pending, allocation and exclusi
 	expect(await inCard({ min_amount: -30, max_amount: -0.5 })).toEqual(["nov", p, "sep"])
 	expect(await inCard({ is_pending: true })).toEqual([p])
 	expect(await inCard({ is_pending: false })).toEqual(["nov", "oct-31", "oct-1", "sep"])
-	expect(await inCard({ is_unallocated: true })).toEqual(["nov", "oct-31", p])
-	expect(await inCard({ is_unallocated: false })).toEqual(["oct-1", "sep"])
+	// A partly allocated Statement still has an amount left, so it is Unallocated (CONTEXT.md).
+	expect(await inCard({ is_unallocated: true })).toEqual(["nov", "oct-31", p, "oct-1"])
+	expect(await inCard({ is_unallocated: false })).toEqual(["sep"])
+	expect((await getStatement("oct-1")).is_unallocated).toBe(true)
 	expect(await inCard({ is_allocable: false })).toEqual(["sep"])
 	expect(await inCard({ exclude_ids: ["nov", p] })).toEqual(["oct-31", "oct-1", "sep"])
 	expect((await getStatement("oct-1")).allocable_amount).toBe(-30)

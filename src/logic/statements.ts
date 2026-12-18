@@ -115,8 +115,8 @@ export async function listStatements(filters: StatementFilters = {}) {
 
 	if (filters.is_allocable === true) enriched = enriched.filter(s => s.allocable_amount !== 0)
 	if (filters.is_allocable === false) enriched = enriched.filter(s => s.allocable_amount === 0)
-	if (filters.is_unallocated === true) enriched = enriched.filter(s => s.allocation_count === 0)
-	if (filters.is_unallocated === false) enriched = enriched.filter(s => s.allocation_count !== 0)
+	if (filters.is_unallocated === true) enriched = enriched.filter(s => s.is_unallocated)
+	if (filters.is_unallocated === false) enriched = enriched.filter(s => !s.is_unallocated)
 
 	return enriched.sort(compareStatements)
 }

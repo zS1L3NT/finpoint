@@ -9,5 +9,5 @@ index d3b9ec11..41be9e8b 100644
 -		description: maskDescription(statement.description),
 +		description: statement.description,
  		amount: statement.amount,
- 		allocable_amount: round2(statement.amount - entry.sum),
+ 		allocable_amount: allocable,
  		allocation_count: entry.count,

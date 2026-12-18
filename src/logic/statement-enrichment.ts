@@ -30,16 +30,18 @@ export function enrichStatement(
 	accounts: Map<string, AccountRow>,
 ) {
 	const entry = totals.get(statement.id) ?? { sum: 0, count: 0 }
+	const allocable = round2(statement.amount - entry.sum)
 	return {
 		id: statement.id,
 		datetime: statement.datetime,
 		index: statement.index,
 		description: maskDescription(statement.description),
 		amount: statement.amount,
-		allocable_amount: round2(statement.amount - entry.sum),
+		allocable_amount: allocable,
 		allocation_count: entry.count,
 		is_pending: statement.is_pending === 1,
-		is_unallocated: entry.count === 0,
+		// CONTEXT.md: Unallocated means an amount is left to allocate, whether none or only part is.
+		is_unallocated: allocable !== 0,
 		is_duplicate: duplicates.has(statement.id),
 		account: accounts.get(statement.account_id) ?? {
 			id: statement.account_id,

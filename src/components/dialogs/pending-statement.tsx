@@ -185,7 +185,7 @@ export function PendingStatementForm({
 					<IconifyIcon icon="lucide:trash-2" data-icon="inline-start" />
 					{armed ? "Yes, delete Pending Statement" : "Delete"}
 				</Button>
-				{statement.is_unallocated ? null : (
+				{statement.allocation_count === 0 ? null : (
 					<p className="text-xs text-muted-foreground">
 						Deleting also removes it from its Records.
 					</p>
