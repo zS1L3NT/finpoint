@@ -464,6 +464,12 @@ test("Allocate to Records: an allocated Statement fades out and the rows below s
 		// The rows below SHENG SIONG 9902 in the list.
 		const below = await belowInList(page, "SHENG SIONG 9902")
 		expect(below.length, "a row sits below").toBeGreaterThan(0)
+		// Where the next row starts against the eyebrow, read before the save. A recording skips a
+		// text that is off screen, and on a phone the page is scrolled past the eyebrow until the save
+		// shortens it, so the recording may start after the gap has closed.
+		const startOf = async (text: string) =>
+			(await box(page.getByText(text, { exact: true }).filter({ visible: true }).first())).y
+		const first = (await startOf(below[0] ?? "")) - (await startOf("Allocation workspace"))
 		// The page's eyebrow above the list: tops are read against it, so a scroll moves nothing.
 		const [anchor, leaving, next] = await paintedTexts(
 			page,
@@ -475,10 +481,10 @@ test("Allocate to Records: an allocated Statement fades out and the rows below s
 		await expect(statementLink(page, "SHENG SIONG 9902")).toHaveCount(0)
 		const anchorAt = new Map(anchor?.frames.map(frame => [frame.time, frame.y]))
 		const tops = (next?.frames ?? []).flatMap(frame => {
-			const top = anchorAt.get(frame.time)
-			return top === undefined ? [] : [frame.y - top]
+			const at = anchorAt.get(frame.time)
+			return at === undefined ? [] : [frame.y - at]
 		})
-		const [first, last] = [tops[0] ?? 0, tops.at(-1) ?? 0]
+		const last = tops.at(-1) ?? 0
 		expect(last, "the rows below close the gap").toBeLessThan(first - 10)
 		const sliding = tops.filter(top => top < first - 1 && top > last + 1)
 		if (reducedMotion === "reduce") {

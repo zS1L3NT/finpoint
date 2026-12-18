@@ -891,7 +891,8 @@ test("Monthly budgets card: a second click clears the selection, and editing the
 	await expect(page.getByRole("combobox", { name: "Spending scope", exact: true })).toHaveText(
 		"All budgets",
 	)
-	expect(new URL(page.url()).searchParams.get("scope")).toBeNull()
+	// The shown scope moves the moment it is requested; the URL commits a navigation later.
+	await expect(page).toHaveURL(url => new URL(url).searchParams.get("scope") === null)
 })
 
 // ---------------------------------------------------------------------------------------------

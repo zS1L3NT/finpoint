@@ -100,7 +100,7 @@ export default function DateRange({
 						</Button>
 					}
 				/>
-				<PopoverContent className="w-auto p-0" align="start">
+				<PopoverContent className="w-auto p-0" align="start" positionMethod="fixed">
 					<Calendar
 						mode="range"
 						defaultMonth={
