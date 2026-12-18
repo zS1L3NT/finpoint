@@ -265,6 +265,52 @@ export async function paintedRegion(page: Page, region: Clip) {
 	)
 }
 
+/**
+ * How many pixels of a viewport region differ from its commonest colour (its background) by over
+ * `by`. The count is taken in the page, so the answer is one number: a large region read through
+ * `paintedRegion` returns hundreds of thousands of pixels over the protocol, which a loaded
+ * machine takes minutes to serialise.
+ */
+export async function markedPixels(page: Page, region: Clip, by = 6) {
+	const clip = {
+		x: Math.max(0, Math.round(region.x)),
+		y: Math.max(0, Math.round(region.y)),
+		width: Math.max(1, Math.round(region.width)),
+		height: Math.max(1, Math.round(region.height)),
+	}
+	const png = await page.screenshot({ clip, animations: "disabled" })
+	return page.evaluate(
+		async ({ base64, width, height, by }) => {
+			const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0))
+			const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }))
+			const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+			const context = canvas.getContext("2d")
+			if (!context) throw new Error("No 2D canvas")
+			context.drawImage(bitmap, 0, 0)
+			// Device pixels may outnumber CSS pixels; read one per CSS pixel.
+			const data = context.getImageData(0, 0, bitmap.width, bitmap.height).data
+			const sx = bitmap.width / width
+			const sy = bitmap.height / height
+			const colours: number[][] = []
+			const counts = new Map<string, number>()
+			for (let y = 0; y < height; y++)
+				for (let x = 0; x < width; x++) {
+					const i = (Math.floor(y * sy) * bitmap.width + Math.floor(x * sx)) * 4
+					const pixel = [data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0]
+					colours.push(pixel)
+					const key = pixel.join(",")
+					counts.set(key, (counts.get(key) ?? 0) + 1)
+				}
+			const [key = "0,0,0"] = [...counts].sort((a, b) => b[1] - a[1])[0] ?? []
+			const surface = key.split(",").map(Number)
+			return colours.filter(pixel =>
+				pixel.some((value, channel) => Math.abs(value - (surface[channel] ?? 0)) > by),
+			).length
+		},
+		{ base64: png.toString("base64"), width: clip.width, height: clip.height, by },
+	)
+}
+
 /** The largest channel difference between two painted colours. */
 export function colourDistance(a: readonly number[], b: readonly number[]) {
 	return Math.max(...[0, 1, 2].map(i => Math.abs((a[i] ?? 0) - (b[i] ?? 0))))

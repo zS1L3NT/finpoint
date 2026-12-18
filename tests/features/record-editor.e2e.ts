@@ -8,16 +8,14 @@ import {
 	borderPixels,
 	chooseCategory,
 	colour,
-	colourDistance,
-	commonestColour,
 	computed,
 	createRecordFor,
 	expectHeldRead,
 	holdReads,
 	holdWrites,
+	markedPixels,
 	openRecordCreator,
 	openRecordEditor,
-	paintedRegion,
 	pickOption,
 	populatedWith,
 	releaseReads,
@@ -940,15 +938,13 @@ async function expectBlankResults(page: Page, sheet: Locator) {
 	if (!search || !frame) throw new Error("The sheet and its search need boxes")
 	// Below the search bar and its bottom border.
 	const top = search.y + search.height + 20
-	const region = await paintedRegion(page, {
+	const marked = await markedPixels(page, {
 		x: frame.x + 8,
 		y: top,
 		width: frame.width - 16,
 		height: Math.min(frame.y + frame.height, page.viewportSize()?.height ?? 0) - top - 8,
 	})
-	const surface = commonestColour(region)
-	const marked = region.flat().filter(pixel => colourDistance(pixel, surface) > 6)
-	expect(marked.length, "nothing paints in the results region").toBe(0)
+	expect(marked, "nothing paints in the results region").toBe(0)
 }
 
 test("Statement search sheet: shows nothing while its query is held, then its results", async ({
