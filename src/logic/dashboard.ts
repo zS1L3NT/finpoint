@@ -504,7 +504,10 @@ function buildDashboard(
 	}
 }
 
-export function getPaceView(
+/** The Cashflow chart's forecast for the scoped month. */
+export type PaceForecast = Awaited<ReturnType<typeof getPaceView>>["forecast"]
+
+function getPaceView(
 	date: DateTime,
 	today: DateTime,
 	tables: LoadedTables,

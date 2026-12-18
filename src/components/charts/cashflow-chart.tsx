@@ -5,7 +5,7 @@ import { useRecordsSheet } from "@/hooks/use-records-sheet"
 import { dayTicks } from "@/lib/chart-days"
 import { themeColor } from "@/lib/palette"
 import { formatCurrency } from "@/lib/utils"
-import type { getPaceView } from "@/logic/dashboard"
+import type { PaceForecast } from "@/logic/dashboard"
 
 type CashflowPoint = {
 	day: number
@@ -28,7 +28,7 @@ export default function CashflowChart({
 	recordFilters,
 }: {
 	data: CashflowPoint[]
-	forecast: Awaited<ReturnType<typeof getPaceView>>["forecast"]
+	forecast: PaceForecast
 	month: string
 	year: number
 	recordFilters?: Record<string, string | undefined>
