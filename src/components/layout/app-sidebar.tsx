@@ -207,7 +207,7 @@ export default function AppSidebar(props: React.ComponentProps<typeof Sidebar>) 
 				{
 					to: pathStatementRules(),
 					icon: "lucide:wand-sparkles",
-					label: "Rules",
+					label: "Statement Rules",
 					active: pathname.startsWith(pathStatementRules()),
 				},
 			],

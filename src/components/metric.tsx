@@ -46,7 +46,7 @@ export function Metric({
 	delta?: Delta
 	spark?: number[]
 	sparkColor?: string
-	/** What each sparkline point covers, when not the whole month (e.g. "days 1–8"). */
+	/** What each sparkline point covers, when not the whole month (e.g. "days 1-8"). */
 	sparkPeriod?: string
 	/** Makes the whole tile a link, e.g. to the Records behind its value. */
 	href?: string

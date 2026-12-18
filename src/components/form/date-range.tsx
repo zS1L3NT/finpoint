@@ -140,9 +140,9 @@ function formatRange(range: CalendarRange): string {
 	const from = DateTime.fromJSDate(range.from as Date)
 	const to = range.to ? DateTime.fromJSDate(range.to) : from
 	if (from.hasSame(to, "day")) return from.toFormat("d MMM yyyy")
-	if (from.hasSame(to, "month")) return `${from.toFormat("d")}–${to.toFormat("d MMM yyyy")}`
+	if (from.hasSame(to, "month")) return `${from.toFormat("d")}-${to.toFormat("d MMM yyyy")}`
 	if (from.hasSame(to, "year")) {
-		return `${from.toFormat("d MMM")} – ${to.toFormat("d MMM yyyy")}`
+		return `${from.toFormat("d MMM")} - ${to.toFormat("d MMM yyyy")}`
 	}
-	return `${from.toFormat("d MMM yyyy")} – ${to.toFormat("d MMM yyyy")}`
+	return `${from.toFormat("d MMM yyyy")} - ${to.toFormat("d MMM yyyy")}`
 }

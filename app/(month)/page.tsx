@@ -212,7 +212,7 @@ export default function DashboardPage() {
 								year={dataYear}
 								trigger={
 									<Button variant="outline" size="sm">
-										<IconifyIcon icon="lucide:plus" /> New
+										<IconifyIcon icon="lucide:plus" /> Create Monthly Budget
 									</Button>
 								}
 							/>
@@ -479,7 +479,7 @@ function SummaryBand({
 	through: string | null
 }) {
 	const sheet = useRecordsSheet()
-	const sparkPeriod = through ? `days 1–${DateTime.fromISO(through).day}` : undefined
+	const sparkPeriod = through ? `days 1-${DateTime.fromISO(through).day}` : undefined
 	const surplusLabel =
 		summary.surplus > 0 ? "Surplus" : summary.surplus < 0 ? "Shortfall" : "Balance"
 	const tone = summary.surplus > 0 ? "positive" : summary.surplus < 0 ? "negative" : "neutral"

@@ -355,7 +355,7 @@ export default function AllocatorPage() {
 					}}
 					trigger={
 						<Button className="w-full sm:w-auto">
-							<IconifyIcon icon="lucide:link-2" /> Allocate to Record
+							<IconifyIcon icon="lucide:link-2" /> Allocate to Incomplete Record
 						</Button>
 					}
 				/>

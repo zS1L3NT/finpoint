@@ -65,7 +65,7 @@ test("rows per page: must be a whole number from 1 to 250, and a bad value leave
 	for (const size of [0, 251, 2.5, Number.NaN])
 		expect(await fieldErrors(updateSettings({ ...defaults, default_page_size: size }))).toEqual(
 			{
-				default_page_size: ["Enter a whole number from 1 to 250."],
+				default_page_size: ["Enter a whole number, 1-250."],
 			},
 		)
 	expect((await getSettings()).default_page_size).toBe(25)

@@ -79,16 +79,21 @@ test("editors: a double submit creates one Pending Statement, Statement rule, Bu
 	await expect(pending).toHaveCount(0)
 	await expect.poll(() => count(page, "statements", "description", "Double submit probe")).toBe(1)
 
-	const rule = await openFrom(page, "/statement-rules", "New rule", "New rule")
+	const rule = await openFrom(
+		page,
+		"/statement-rules",
+		"Create Statement Rule",
+		"Create Statement Rule",
+	)
 	await rule.getByLabel("Name", { exact: true }).fill("Double submit rule")
 	await rule.getByLabel("Text to look for", { exact: true }).fill("probe")
 	await rule.getByLabel("Title", { exact: true }).fill("Probe")
 	await rule.getByLabel("Title", { exact: true }).press("Escape")
-	await doubleClick(rule.getByRole("button", { name: "Create rule", exact: true }))
+	await doubleClick(rule.getByRole("button", { name: "Create Statement Rule", exact: true }))
 	await expect(rule).toHaveCount(0)
 	await expect.poll(() => count(page, "statement_rules", "name", "Double submit rule")).toBe(1)
 
-	const budget = await openFrom(page, "/budgets", "New Budget", "Create Budget")
+	const budget = await openFrom(page, "/budgets", "Create Budget", "Create Budget")
 	await budget.getByLabel("Name", { exact: true }).fill("Double submit budget")
 	await chooseRange(page, budget)
 	await doubleClick(budget.getByRole("button", { name: "Create Budget", exact: true }))
@@ -109,7 +114,7 @@ test("editors: a double submit creates one Pending Statement, Statement rule, Bu
 })
 
 test("editors: a submit while the dialog is closing creates nothing more", async ({ page }) => {
-	const budget = await openFrom(page, "/budgets", "New Budget", "Create Budget")
+	const budget = await openFrom(page, "/budgets", "Create Budget", "Create Budget")
 	await budget.getByLabel("Name", { exact: true }).fill("Closing submit budget")
 	await chooseRange(page, budget)
 	await clickWhileClosing(budget.getByRole("button", { name: "Create Budget", exact: true }))
@@ -320,10 +325,10 @@ test("editor popups: each shows its backdrop and values, has pointer buttons, fi
 	test.setTimeout(120_000)
 	const editors = [
 		["/accounts", "Rename Everyday Savings", "Edit Account", "Name", "Everyday Savings"],
-		["/budgets", "New Budget", "Create Budget", "Name", ""],
+		["/budgets", "Create Budget", "Create Budget", "Name", ""],
 		["/categories", "Create Category", "Create Category", "Name", ""],
 		["/categories", "Edit Groceries", "Edit Category", "Name", "Groceries"],
-		["/?month=October&year=2026", "New", "Create Monthly Budget", "Name", ""],
+		["/?month=October&year=2026", "Create Monthly Budget", "Create Monthly Budget", "Name", ""],
 		["/?month=October&year=2026", "Edit Daily", "Edit Daily", "Name", "Daily"],
 		["/statements", "Create Pending Statement", "Create Pending Statement", "Description", ""],
 		["/records", "Create Record", "Create Record", "Title", ""],
@@ -369,11 +374,11 @@ test("long editor content: Unicode text keeps creators readable, with Cancel and
 	page,
 }) => {
 	const creators = [
-		["/budgets", "New Budget", "Create Budget", "Name"],
+		["/budgets", "Create Budget", "Create Budget", "Name"],
 		["/categories", "Create Category", "Create Category", "Name"],
-		["/?month=October&year=2026", "New", "Create Monthly Budget", "Name"],
+		["/?month=October&year=2026", "Create Monthly Budget", "Create Monthly Budget", "Name"],
 		["/statements", "Create Pending Statement", "Create Pending Statement", "Description"],
-		["/statement-rules", "New rule", "New rule", "Name"],
+		["/statement-rules", "Create Statement Rule", "Create Statement Rule", "Name"],
 	] as const
 	for (const [route, trigger, title, field] of creators) {
 		const dialog = await openFrom(page, route, trigger, title)
@@ -600,7 +605,12 @@ test("Location fields: a labelled two-option toggle splits the Location into Fro
 	await expect(record.getByLabel("From Location", { exact: true })).toBeVisible()
 	await expect(record.getByLabel("To Location", { exact: true })).toBeVisible()
 
-	const rule = await openFrom(page, "/statement-rules", "New rule", "New rule")
+	const rule = await openFrom(
+		page,
+		"/statement-rules",
+		"Create Statement Rule",
+		"Create Statement Rule",
+	)
 	const ruleFormat = rule.getByRole("group", { name: "Location format" })
 	await expect(ruleFormat.getByRole("radio")).toHaveCount(2)
 	await expect(ruleFormat.getByRole("radio", { name: "One place" })).toBeChecked()
@@ -621,7 +631,16 @@ test("Location fields: the two-option toggle sits on its Location label's line, 
 		await page.setViewportSize({ width, height: 900 })
 		for (const [name, open] of [
 			["Record editor", () => openRecordEditor(page, IDS.records.groceries)],
-			["rule editor", () => openFrom(page, "/statement-rules", "New rule", "New rule")],
+			[
+				"rule editor",
+				() =>
+					openFrom(
+						page,
+						"/statement-rules",
+						"Create Statement Rule",
+						"Create Statement Rule",
+					),
+			],
 		] as const) {
 			const dialog = await open()
 			const toggle = await box(dialog.getByRole("group", { name: "Location format" }))

@@ -150,6 +150,10 @@
 			]
 		},
 		{
+			"includes": ["app/**", "src/**", "!src/components/ui/**"],
+			"plugins": ["./lint/budget-amount.grit", "./lint/create-action.grit"]
+		},
+		{
 			"includes": ["app/**", "src/**", "!src/components/ui/**", "!src/lib/city-list.ts"],
 			"plugins": ["./lint/spelling.grit"]
 		},

@@ -1,27 +1,40 @@
 diff --git a/lint/D-100.grit b/lint/D-100.grit
 --- a/lint/D-100.grit
 +++ b/lint/D-100.grit
-@@ -7,21 +7,8 @@
+@@ -1,14 +1,30 @@
+-// D-100: UI copy uses a plain hyphen, never a long em dash (U+2014) or an en dash (U+2013),
+-// including in a range ("days 1-14", "1 Dec - 5 Dec", "$10 - $50"); an empty value shows -.
+-// Checks string literals, template chunks and JSX text for either dash. Comments are exempt.
++// D-100: UI copy uses a plain hyphen, never a long em dash (U+2014); an empty value shows -.
++// Checks string literals, template literals and JSX text for the em dash. A string or JSX text
++// that is only an en dash (U+2013) is an empty value written the wrong way, so it is flagged
++// too, as is a template literal holding only one; an en dash inside a range or a sentence is not (the range separator is not decided).
++// Comments are exempt.
+ // Scope: app/** and src/** except src/components/ui/** (biome.json overrides).
  language js
  
- or { JsStringLiteralExpression(), JsTemplateChunkElement(), JsxText(), JsxString(), JsTemplateExpression() } as $text where {
--	or {
--		and {
--			$text <: not JsTemplateExpression(),
--			$text <: r"(?s).*\x{2014}.*"
--		},
--		and {
--			$text <: or { JsStringLiteralExpression(), JsxText(), JsxString() },
--			$text <: r"(?s)^[\"']?\s*\x{2013}\s*[\"']?$"
--		},
--		// A template literal that is only an en dash; a range such as `${from} – ${to}` is not.
--		and {
--			$text <: JsTemplateExpression(),
--			$text <: r"(?s)^`\s*\x{2013}\s*`$"
--		}
--	},
-+	$text <: not JsTemplateExpression(),
-+	$text <: r"(?s).*\x{2014}.*",
+-or { JsStringLiteralExpression(), JsTemplateChunkElement(), JsxText(), JsxString() } as $text where {
+-	$text <: r"(?s).*[\x{2013}\x{2014}].*",
++or { JsStringLiteralExpression(), JsTemplateChunkElement(), JsxText(), JsxString(), JsTemplateExpression() } as $text where {
++	or {
++		and {
++			$text <: not JsTemplateExpression(),
++			$text <: r"(?s).*\x{2014}.*"
++		},
++		and {
++			$text <: or { JsStringLiteralExpression(), JsxText(), JsxString() },
++			$text <: r"(?s)^[\"']?\s*\x{2013}\s*[\"']?$"
++		},
++		// A template literal that is only an en dash; a range such as `${from} – ${to}` is not.
++		and {
++			$text <: JsTemplateExpression(),
++			$text <: r"(?s)^`\s*\x{2013}\s*`$"
++		}
++	},
  	register_diagnostic(
  		span = $text,
- 		message = "UI copy uses a plain hyphen, never a long em dash; an empty value shows -. (D-100)",
+-		message = "UI copy uses a plain hyphen, never an em or en dash, including ranges; an empty value shows -. (D-100)",
++		message = "UI copy uses a plain hyphen, never a long em dash; an empty value shows -. (D-100)",
+ 		severity = "error"
+ 	)
+ }

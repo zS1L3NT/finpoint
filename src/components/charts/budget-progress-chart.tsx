@@ -30,7 +30,7 @@ export default function BudgetProgressChart({
 	const [start, end] = [days[0], days.at(-1)]
 	const range =
 		start && end
-			? `${DateTime.fromISO(start.key).toFormat("d MMM")} – ${DateTime.fromISO(end.key).toFormat("d MMM yyyy")}`
+			? `${DateTime.fromISO(start.key).toFormat("d MMM")} - ${DateTime.fromISO(end.key).toFormat("d MMM yyyy")}`
 			: null
 	// Before the window starts, money already spent is a single usage point with no line.
 	const reached = points.flatMap((point, index) => (point.usage === null ? [] : [index]))
@@ -48,7 +48,7 @@ export default function BudgetProgressChart({
 					.filter(index => index >= 0)
 					.map(index => ({ index, label: named[index]?.tick ?? "" }))}
 				split={limit}
-				reference={{ value: limit, label: "Budget limit" }}
+				reference={{ value: limit, label: "Budget amount" }}
 				onSelect={
 					onSelect
 						? index => {

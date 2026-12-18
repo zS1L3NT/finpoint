@@ -19,8 +19,8 @@ const card = (page: Page, name: string) =>
 
 async function openNewRule(page: Page) {
 	await page.goto("/statement-rules")
-	await page.getByRole("button", { name: "New rule", exact: true }).click()
-	const dialog = page.getByRole("dialog", { name: "New rule", exact: true })
+	await page.getByRole("button", { name: "Create Statement Rule", exact: true }).click()
+	const dialog = page.getByRole("dialog", { name: "Create Statement Rule", exact: true })
 	await expect(dialog).toBeVisible()
 	return dialog
 }
@@ -38,8 +38,11 @@ test("Statement Rules page: no rules shows an empty state that opens the rule ed
 	await seed(page, fixture("empty"))
 	await page.goto("/statement-rules")
 	await expect(page.getByText("No rules yet", { exact: true })).toBeVisible()
-	await page.getByRole("button", { name: "Create a rule", exact: true }).click()
-	await expect(page.getByRole("dialog", { name: "New rule", exact: true })).toBeVisible()
+	// The header and the empty state each carry Create Statement Rule; the empty state's comes last.
+	await page.getByRole("button", { name: "Create Statement Rule", exact: true }).last().click()
+	await expect(
+		page.getByRole("dialog", { name: "Create Statement Rule", exact: true }),
+	).toBeVisible()
 })
 
 test("Statement Rules page: rules list in name order with their conditions, actions and match counts, and paused rules count nothing", async ({
@@ -87,7 +90,10 @@ test("Statement Rules page: the sidebar's Rules link opens it, and pause, resume
 	await page.goto("/records")
 	if (isMobile)
 		await page.getByRole("button", { name: "Toggle Sidebar", exact: true }).first().click()
-	await page.getByRole("link", { name: "Rules", exact: true }).filter({ visible: true }).click()
+	await page
+		.getByRole("link", { name: "Statement Rules", exact: true })
+		.filter({ visible: true })
+		.click()
 	await expect(page).toHaveURL(/\/statement-rules$/)
 	await expect(
 		page.getByRole("heading", { level: 1, name: "Statement Rules", exact: true }),
@@ -104,7 +110,7 @@ test("Statement Rules page: the sidebar's Rules link opens it, and pause, resume
 	await expect(starbucks.getByText("1 matching Statement", { exact: true })).toBeVisible()
 
 	await page.getByRole("button", { name: "Edit Groceries", exact: true }).click()
-	const dialog = page.getByRole("dialog", { name: "Edit rule", exact: true })
+	const dialog = page.getByRole("dialog", { name: "Edit Statement Rule", exact: true })
 	await dialog.getByRole("button", { name: "Delete", exact: true }).click()
 	await expect(dialog).toHaveCount(0)
 	await page.reload()
@@ -173,7 +179,7 @@ test("Statement rule editor: invalid input shows its errors, then a valid rule, 
 	page,
 }) => {
 	const dialog = await openNewRule(page)
-	await dialog.getByRole("button", { name: "Create rule", exact: true }).click()
+	await dialog.getByRole("button", { name: "Create Statement Rule", exact: true }).click()
 	await expect(dialog.getByText("Name this rule.", { exact: true })).toBeVisible()
 	await expect(dialog.getByText("Enter text to look for.", { exact: true })).toBeVisible()
 	await expect(
@@ -185,7 +191,7 @@ test("Statement rule editor: invalid input shows its errors, then a valid rule, 
 	await text.fill("(")
 	await expect(text).toHaveAttribute("aria-invalid", "true")
 	await dialog.getByLabel("Name", { exact: true }).fill("Coffee rule")
-	await dialog.getByRole("button", { name: "Create rule", exact: true }).click()
+	await dialog.getByRole("button", { name: "Create Statement Rule", exact: true }).click()
 	await expect(
 		dialog.getByText("Enter a valid regular expression.", { exact: true }),
 	).toBeVisible()
@@ -193,7 +199,7 @@ test("Statement rule editor: invalid input shows its errors, then a valid rule, 
 	await dialog.getByLabel("Title", { exact: true }).fill("Coffee")
 	// Close the Title suggestions before submitting.
 	await page.keyboard.press("Escape")
-	await dialog.getByRole("button", { name: "Create rule", exact: true }).click()
+	await dialog.getByRole("button", { name: "Create Statement Rule", exact: true }).click()
 	await expect(dialog).toHaveCount(0)
 	await page.reload()
 	const created = card(page, "Coffee rule")
@@ -201,7 +207,7 @@ test("Statement rule editor: invalid input shows its errors, then a valid rule, 
 	await expect(created.getByText("Coffee", { exact: true })).toBeVisible()
 
 	await page.getByRole("button", { name: "Edit Coffee rule", exact: true }).click()
-	const editor = page.getByRole("dialog", { name: "Edit rule", exact: true })
+	const editor = page.getByRole("dialog", { name: "Edit Statement Rule", exact: true })
 	await editor.getByLabel("Name", { exact: true }).fill("Coffee rules")
 	await editor.getByRole("button", { name: "Save changes", exact: true }).click()
 	await expect(editor).toHaveCount(0)
@@ -284,7 +290,7 @@ test("Statement rule editor: Monthly Budget offers Not set and Unbudgeted as dif
 	await dialog.getByLabel("Title", { exact: true }).fill("Grab expense")
 	await page.keyboard.press("Escape")
 	await select(page, dialog, "Monthly Budget", "Unbudgeted")
-	await dialog.getByRole("button", { name: "Create rule", exact: true }).click()
+	await dialog.getByRole("button", { name: "Create Statement Rule", exact: true }).click()
 	await expect(dialog).toHaveCount(0)
 	await page.reload()
 	const created = card(page, "Unbudgeted rule")
@@ -294,7 +300,7 @@ test("Statement rule editor: Monthly Budget offers Not set and Unbudgeted as dif
 
 	// Not set fills in nothing, so the rule no longer names a Monthly Budget at all.
 	await page.getByRole("button", { name: "Edit Unbudgeted rule", exact: true }).click()
-	const editor = page.getByRole("dialog", { name: "Edit rule", exact: true })
+	const editor = page.getByRole("dialog", { name: "Edit Statement Rule", exact: true })
 	await select(page, editor, "Monthly Budget", "Not set")
 	await editor.getByRole("button", { name: "Save changes", exact: true }).click()
 	await expect(editor).toHaveCount(0)
@@ -353,12 +359,16 @@ test("Statement rule editor: opens and closes with motion, and without movement 
 	annotation: { type: "modal", description: "src/components/dialogs/statement-rule.tsx" },
 }, async ({ page }) => {
 	await page.goto("/statement-rules")
-	const open = page.getByRole("button", { name: "New rule", exact: true })
+	const open = page.getByRole("button", { name: "Create Statement Rule", exact: true })
 	await expect(open).toBeVisible()
-	await expectModalMotion(page, page.getByRole("dialog", { name: "New rule", exact: true }), {
-		open: () => open.click(),
-		close: () => page.keyboard.press("Escape"),
-	})
+	await expectModalMotion(
+		page,
+		page.getByRole("dialog", { name: "Create Statement Rule", exact: true }),
+		{
+			open: () => open.click(),
+			close: () => page.keyboard.press("Escape"),
+		},
+	)
 })
 
 test("Statement Rules page: rule cards enter as a cascade, and stay still under reduced motion", {
@@ -373,7 +383,7 @@ test("Statement Rules page: rule cards enter as a cascade, and stay still under 
 		if (isMobile)
 			await page.getByRole("button", { name: "Toggle Sidebar", exact: true }).first().click()
 		const rulesLink = page
-			.getByRole("link", { name: "Rules", exact: true })
+			.getByRole("link", { name: "Statement Rules", exact: true })
 			.filter({ visible: true })
 		const samples = await paintedRows(page, page.getByRole("article"), () => rulesLink.click())
 		if (reducedMotion === "reduce") expectPaintedStill(samples, 2)

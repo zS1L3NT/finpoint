@@ -363,7 +363,7 @@ test("Dashboard summary tiles: income, spending and surplus each keep a sparklin
 	await page.goto(OVERVIEW)
 	for (const label of ["Total income", "Total spending", "Total surplus"]) {
 		const spark = page.getByRole("img", {
-			name: new RegExp(`^${label}, days 1–15 of each of the last 3 months$`),
+			name: new RegExp(`^${label}, days 1-15 of each of the last 3 months$`),
 		})
 		await expect(spark, label).toBeVisible()
 		await settle(page)
@@ -381,7 +381,7 @@ test("Dashboard sparklines: each ends on a finite point that follows this month'
 }) => {
 	await page.setViewportSize({ width: 1440, height: 900 })
 	await page.goto(OVERVIEW)
-	const spark = page.getByRole("img", { name: /^Total spending, days 1–15/ })
+	const spark = page.getByRole("img", { name: /^Total spending, days 1-15/ })
 	await expect(spark).toBeVisible()
 	await settle(page)
 	/**
@@ -732,7 +732,9 @@ test("Monthly Budgets card: at 1440×900 the donut grows to fill its card until 
 	await settle(page)
 	const cardBox = await box(budgets)
 	const description = await box(budgets.getByText(/^Segment size = planned share/))
-	const newButton = await box(budgets.getByRole("button", { name: "New", exact: true }))
+	const newButton = await box(
+		budgets.getByRole("button", { name: "Create Monthly Budget", exact: true }),
+	)
 	const firstRow = await box(budgets.getByRole("button", { name: "Daily", exact: true }))
 	// The last line of the last budget row, Recurring's "$0.00 left".
 	const lastLine = await box(budgets.getByText("$0.00 left", { exact: true }))

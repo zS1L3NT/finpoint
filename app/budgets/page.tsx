@@ -45,7 +45,7 @@ export default function BudgetsPage() {
 							setIsOpen={setIsCreatingBudget}
 							trigger={
 								<Button className="w-full sm:w-auto">
-									<IconifyIcon icon="lucide:plus" /> New Budget
+									<IconifyIcon icon="lucide:plus" /> Create Budget
 								</Button>
 							}
 						/>
@@ -107,7 +107,7 @@ function formatBudgetDateWindow(budget: Budget) {
 	const end = parseDate(budget.end_date)
 
 	return start.isValid && end.isValid
-		? `${start.toFormat("d MMM yyyy")} to ${end.toFormat("d MMM yyyy")}`
+		? `${start.toFormat("d MMM yyyy")} - ${end.toFormat("d MMM yyyy")}`
 		: "No time range set"
 }
 

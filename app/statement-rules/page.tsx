@@ -80,7 +80,7 @@ export default function StatementRulesPage() {
 					icon="lucide:wand-sparkles"
 					actions={
 						<Button className="w-full sm:w-auto" onClick={() => setDialogRule("new")}>
-							<UiIcon icon="lucide:plus" /> New rule
+							<UiIcon icon="lucide:plus" /> Create Statement Rule
 						</Button>
 					}
 				/>
@@ -103,7 +103,7 @@ export default function StatementRulesPage() {
 							</p>
 						</div>
 						<Button variant="outline" size="sm" onClick={() => setDialogRule("new")}>
-							Create a rule
+							Create Statement Rule
 						</Button>
 					</motion.div>
 				) : (

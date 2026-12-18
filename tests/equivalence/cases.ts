@@ -300,7 +300,7 @@ const ROUTES: Screen[] = [
 		path: "/budgets",
 		scenarios: ALL,
 		ready: {
-			all: [heading("Budgets"), { role: "button", name: "New Budget" }],
+			all: [heading("Budgets"), { role: "button", name: /^(New|Create) Budget$/ }],
 			empty: [text(/^No [Bb]udgets yet\.$/)],
 			populated: [heading("October Daily")],
 			dense: [heading("Dense Budget 1")],
@@ -322,7 +322,10 @@ const ROUTES: Screen[] = [
 		path: "/statement-rules",
 		scenarios: ALL,
 		ready: {
-			all: [heading(/^Statement [Rr]ules$/), { role: "button", name: "New rule" }],
+			all: [
+				heading(/^Statement [Rr]ules$/),
+				{ role: "button", name: /^(New rule|Create Statement Rule)$/ },
+			],
 			empty: [text("No rules yet")],
 			populated: [{ role: "button", name: "Edit Starbucks coffee" }],
 			dense: [text("No rules yet")],
@@ -492,9 +495,13 @@ const CLICKS: Screen[] = [
 	click("dashboard", P, "spending-scope", { role: "combobox", name: "Spending scope" }, [
 		listbox,
 	]),
-	click("dashboard", EP, "new-monthly-budget", { role: "button", name: "New" }, [
-		dialog(/^Create [Mm]onthly [Bb]udget$/),
-	]),
+	click(
+		"dashboard",
+		EP,
+		"new-monthly-budget",
+		{ role: "button", name: /^(New|Create Monthly Budget)$/ },
+		[dialog(/^Create [Mm]onthly [Bb]udget$/)],
+	),
 	click("dashboard", P, "edit-monthly-budget", { role: "button", name: "Edit Daily" }, [
 		dialog("Edit Daily"),
 	]),
@@ -610,7 +617,7 @@ const CLICKS: Screen[] = [
 		dialog("Statement"),
 	]),
 	// Budgets
-	click("budgets", EP, "create", { role: "button", name: "New Budget" }, [
+	click("budgets", EP, "create", { role: "button", name: /^(New|Create) Budget$/ }, [
 		dialog("Create Budget"),
 	]),
 	click("budgets", P, "edit", { role: "button", name: "Edit October Daily" }, [
@@ -633,11 +640,15 @@ const CLICKS: Screen[] = [
 		dialog("Groceries"),
 	]),
 	// Statement rules and Categories
-	click("statement-rules", EP, "create", { role: "button", name: "New rule" }, [
-		dialog("New rule"),
-	]),
+	click(
+		"statement-rules",
+		EP,
+		"create",
+		{ role: "button", name: /^(New rule|Create Statement Rule)$/ },
+		[dialog(/^(New rule|Create Statement Rule)$/)],
+	),
 	click("statement-rules", P, "edit", { role: "button", name: "Edit Starbucks coffee" }, [
-		dialog("Edit rule"),
+		dialog(/^Edit (rule|Statement Rule)$/),
 	]),
 	click("statement-rules", P, "pause", { role: "button", name: "Pause Groceries" }, [
 		{ role: "button", name: "Resume Groceries" },

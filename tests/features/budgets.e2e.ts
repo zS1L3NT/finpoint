@@ -89,7 +89,7 @@ async function mousePage(
 test("Budget creator: rejects a blank name and a missing range, keeps the amount at zero or more, and saves zero over a single day", async ({
 	page,
 }) => {
-	const dialog = await openDialog(page, "/budgets", "New Budget", "Create Budget")
+	const dialog = await openDialog(page, "/budgets", "Create Budget", "Create Budget")
 	const create = dialog.getByRole("button", { name: "Create Budget", exact: true })
 	await create.click()
 	await expect(
@@ -109,7 +109,7 @@ test("Budget creator: rejects a blank name and a missing range, keeps the amount
 	await expect(dialog).toHaveCount(0)
 	await page.reload()
 	const created = page.getByRole("article").filter({ hasText: "Single Day" })
-	await expect(created).toContainText("1 Oct 2026 to 1 Oct 2026")
+	await expect(created).toContainText("1 Oct 2026 - 1 Oct 2026")
 	await expect(created).toContainText("$0.00 of $0.00")
 	// Automatic attach is on by default, so 1 October's Record (Monthly Salary) joined it.
 	await created.getByRole("link", { name: "Single Day", exact: true }).click()
@@ -154,7 +154,7 @@ test("Monthly Budget creator: rejects a blank name, and a zero amount and no amo
 	const dialog = await openDialog(
 		page,
 		"/?month=October&year=2026",
-		"New",
+		"Create Monthly Budget",
 		"Create Monthly Budget",
 	)
 	const create = dialog.getByRole("button", { name: "Create Monthly Budget", exact: true })
@@ -216,7 +216,7 @@ test("Monthly Budget editor: preset and custom colours persist, and Default is u
 	const dialog = await openDialog(
 		page,
 		"/?month=October&year=2026",
-		"New",
+		"Create Monthly Budget",
 		"Create Monthly Budget",
 	)
 	await dialog.getByLabel("Name", { exact: true }).fill("Teal probe")
@@ -330,7 +330,12 @@ test("archived Monthly Budgets: a Category default, a rule action and a Records 
 	const category = await openDialog(page, "/categories", "Edit Groceries", "Edit Category")
 	await expect(category.getByLabel("Monthly Budget", { exact: true })).toContainText("Travel")
 	// The "Archived travel" rule's action already names Travel.
-	const rule = await openDialog(page, "/statement-rules", "Edit Archived travel", "Edit rule")
+	const rule = await openDialog(
+		page,
+		"/statement-rules",
+		"Edit Archived travel",
+		"Edit Statement Rule",
+	)
 	await expect(rule.getByLabel("Monthly Budget", { exact: true })).toContainText("Travel")
 	await page.goto(`/records?monthly_budget_id=${IDS.monthlyBudgets.travelArchived}`)
 	await expect(page.getByRole("combobox").filter({ hasText: /^Travel$/ })).toBeVisible()
@@ -672,7 +677,7 @@ test("Budget detail: the usage reading reconciles actual and projected spending,
 		await expect(readout(page, "10 Oct 2026")).toContainText(/Usage\s*\$117\.53/)
 		await sweep(chart, "End")
 		await expect(readout(page, "31 Oct 2026")).toContainText(/Usage \(projection\)\s*\$242\.90/)
-		await expect(metric(page, "Projected", /limit$/)).toContainText("$242.90")
+		await expect(metric(page, "Projected", /Budget amount$/)).toContainText("$242.90")
 		await expect(main).not.toContainText(/NaN|Infinity/)
 	}
 })
@@ -1099,7 +1104,7 @@ test("Budget creator: opens and closes with motion, and without movement under r
 	annotation: { type: "modal", description: "src/components/dialogs/budget.tsx" },
 }, async ({ page }) => {
 	await page.goto("/budgets")
-	const trigger = page.getByRole("button", { name: "New Budget", exact: true })
+	const trigger = page.getByRole("button", { name: "Create Budget", exact: true })
 	await expect(trigger).toBeVisible()
 	await expectModalMotion(page, page.getByRole("dialog"), {
 		open: () => trigger.click(),

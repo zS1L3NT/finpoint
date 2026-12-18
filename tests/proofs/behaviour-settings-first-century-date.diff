@@ -19,4 +19,4 @@ index 760cd771..c457a680 100644
 -	}
  	const pageSize = settings.default_page_size
  	if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
- 		v.reject("default_page_size", `Enter a whole number from 1 to ${MAX_PAGE_SIZE}.`)
+ 		v.reject("default_page_size", `Enter a whole number, 1-${MAX_PAGE_SIZE}.`)

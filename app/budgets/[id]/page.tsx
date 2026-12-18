@@ -349,7 +349,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 						icon="lucide:chart-no-axes-combined"
 						label="Projected"
 						value={formatCurrency(progress.projected)}
-						detail={`${formatCurrency(Math.abs(limit - progress.projected))} ${progress.projected > limit ? "over" : "under"} limit`}
+						detail={`${formatCurrency(Math.abs(limit - progress.projected))} ${progress.projected > limit ? "over" : "under"} Budget amount`}
 						tone={progress.projected > limit ? "negative" : "neutral"}
 						delta={
 							progress.remainingDays
@@ -364,7 +364,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 						icon="lucide:gauge"
 						label={progress.remainingDays ? "Recommended pace" : "Daily pace"}
 						value={`${formatCurrency(progress.remainingDays ? round2(Math.max(limit - spent, 0) / progress.remainingDays) : progress.pace)} / day`}
-						detail={`Now ${formatCurrency(progress.pace)} / day · target ${formatCurrency(round2(limit / progress.dayCount))}`}
+						detail={`Now ${formatCurrency(progress.pace)} / day · Budget amount ${formatCurrency(round2(limit / progress.dayCount))}`}
 					/>
 				</MetricGrid>
 

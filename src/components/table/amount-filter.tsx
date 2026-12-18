@@ -79,7 +79,7 @@ function describe(draft: Draft) {
 		return `Paid${draft.from ? ` ≤ ${from}` : ""} · Received${draft.to ? ` ≤ ${to}` : ""}`
 	}
 	const direction = draft.direction === "paid" ? "Paid" : "Received"
-	return `${direction} ${draft.comparison === "between" ? `${from} – ${to}` : `${{ least: "≥", most: "≤", exact: "=" }[draft.comparison]} ${from}`}`
+	return `${direction} ${draft.comparison === "between" ? `${from} - ${to}` : `${{ least: "≥", most: "≤", exact: "=" }[draft.comparison]} ${from}`}`
 }
 
 export default function AmountFilter({

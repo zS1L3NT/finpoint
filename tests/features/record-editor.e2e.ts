@@ -667,7 +667,7 @@ test("amount fields: refuse text and a third decimal, flip the sign, and hide th
 
 	// A Budget's amount never goes below zero, so it has no sign to flip.
 	await page.goto("/budgets")
-	await page.getByRole("button", { name: "New Budget", exact: true }).click()
+	await page.getByRole("button", { name: "Create Budget", exact: true }).click()
 	const budget = page.getByRole("dialog", { name: "Create Budget", exact: true })
 	await expect(budget.getByLabel("Amount", { exact: true })).toBeVisible()
 	await expect(budget.getByRole("button", { name: /^Make amount/ })).toHaveCount(0)
@@ -905,7 +905,7 @@ test("Record search sheet: selected Statements allocate to an Incomplete Record"
 }) => {
 	await page.goto("/allocator?select=1")
 	await page.getByRole("checkbox", { name: "Select Statement t1-s-free-2", exact: true }).click()
-	await page.getByRole("button", { name: "Allocate to Record", exact: true }).click()
+	await page.getByRole("button", { name: "Allocate to Incomplete Record", exact: true }).click()
 	const sheet = page.getByRole("dialog", { name: "Allocate to Incomplete Record" })
 	await sheet.getByLabel("Search Records").fill("StashAway")
 	await sheet.getByRole("button", { name: /StashAway Deposit/ }).click()
@@ -1199,7 +1199,7 @@ test("allocator Record editor: saving animates the editor out over its backdrop"
 }, async ({ page }) => {
 	await page.goto("/allocator?select=1")
 	await page.getByRole("checkbox", { name: "Select Statement t1-s-free-2", exact: true }).click()
-	await page.getByRole("button", { name: "Allocate to Record", exact: true }).click()
+	await page.getByRole("button", { name: "Allocate to Incomplete Record", exact: true }).click()
 	const sheet = page.getByRole("dialog", { name: "Allocate to Incomplete Record" })
 	await sheet.getByLabel("Search Records").fill("StashAway")
 	await sheet.getByRole("button", { name: /StashAway Deposit/ }).click()

@@ -270,14 +270,14 @@ test("sidebar: on a phone it opens as a sheet showing the brand and returns focu
 	await expect(toggle).toBeFocused()
 })
 
-test("sidebar: Categories, Rules and Data keep their own sidebar routes, with no top-bar navigation or Settings tabs (D-011)", async ({
+test("sidebar: Categories, Statement Rules and Data keep their own sidebar routes, with no top-bar navigation or Settings tabs (D-011)", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 1440, height: 900 })
 	await page.goto("/records")
 	for (const [name, path] of [
 		["Categories", "/categories"],
-		["Rules", "/statement-rules"],
+		["Statement Rules", "/statement-rules"],
 		["Data", "/sync"],
 		["Settings", "/settings"],
 	] as const) {
@@ -1119,7 +1119,7 @@ function heldChrome(page: Page) {
 		main.getByRole("textbox", { name: /^Search/ }),
 		main.getByRole("combobox").filter({ hasText: /^(All Accounts|Any status)$/ }),
 		main.getByRole("button", {
-			name: /^(Any date|Any amount|Clear|Create Category|New Budget)$/,
+			name: /^(Any date|Any amount|Clear|Create Category|Create Budget)$/,
 		}),
 		// The Allocate table's column headers: the shape of the list, with no rows.
 		main.getByRole("row", { name: /^Select all Statements on this page/ }),

@@ -152,7 +152,7 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 
 ## Copy
 
-- **D-100** UI copy uses a plain hyphen, never a long em dash; an empty value shows -. Guard: `lint/D-100.grit`. *holds; lint rule.*
+- **D-100** UI copy uses a plain hyphen, never an em or en dash, including ranges; an empty value shows -. Guard: `lint/D-100.grit`. *holds; lint rule.*
 - **D-101** Search fields share one placeholder pattern: Search <things>... Guard: `lint/D-101.grit`. *holds; lint rule.*
 - **D-102** A status phrase is capitalised in running text, as a named state: 4 Incomplete Records · 1 Pending Statement · 6 Unallocated Statements · 4 Unbudgeted spending Records. It holds in chips, headings, empty states, toasts, validation messages and aria-labels. A Record is Incomplete, never Pending (D-025). Standalone badges and filter values keep their own wording. Guard: `lint/D-102.grit`. *holds; lint rule.*
 - **D-103** A two-word domain name capitalises both words everywhere: Monthly Budget(s), Statement Rule(s), Pending Statement(s). The Records create action is Create Record, never Create New Record. Exceptions: All budgets (D-024), and the Workflows tabs Fix Duplicates and Replace Pending. Guard: `lint/D-103.grit`. *holds; lint rule.*

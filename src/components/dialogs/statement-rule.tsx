@@ -254,7 +254,9 @@ export default function StatementRuleDialog({
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogContent className="md:max-w-4xl">
 				<DialogHeader>
-					<DialogTitle>{rule?.id ? "Edit rule" : "New rule"}</DialogTitle>
+					<DialogTitle>
+						{rule?.id ? "Edit Statement Rule" : "Create Statement Rule"}
+					</DialogTitle>
 				</DialogHeader>
 
 				<DialogBody>
@@ -489,7 +491,7 @@ export default function StatementRuleDialog({
 						}
 					/>
 					<Button type="submit" form="statement-rule-form" disabled={locked}>
-						{rule?.id ? "Save changes" : "Create rule"}
+						{rule?.id ? "Save changes" : "Create Statement Rule"}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

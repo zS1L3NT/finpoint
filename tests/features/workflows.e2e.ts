@@ -452,7 +452,9 @@ test("Allocate to Records: an allocated Statement fades out and the rows below s
 		await seed(page, fixture("populated"))
 		await page.goto("/allocator")
 		await checkbox(page, sheng).click()
-		await page.getByRole("button", { name: "Allocate to Record", exact: true }).click()
+		await page
+			.getByRole("button", { name: "Allocate to Incomplete Record", exact: true })
+			.click()
 		const sheet = page.getByRole("dialog", {
 			name: "Allocate to Incomplete Record",
 			exact: true,
