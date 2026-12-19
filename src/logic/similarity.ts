@@ -9,7 +9,7 @@ export const SAME_ACTIVITY = 0.8
 const WORD_CHUNK = /[\p{L}\p{M}\p{N}]+/gu
 const LETTERS_WITH_EDGE_DIGITS = /^\p{N}*([\p{L}\p{M}]+)\p{N}*$/u
 const UNSPACED_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
-const BLANK_DESCRIPTION = ["∅"]
+const BLANK_DESCRIPTION_TOKEN = "∅"
 
 const characterPairs = (letters: string) => {
 	const chars = [...letters]
@@ -40,7 +40,7 @@ export function descriptionSimilarity(statements: { id: string; description: str
 	const tokensOf = new Map<string, string[]>()
 	for (const statement of statements) {
 		const words = descriptionTokens(statement.description)
-		const tokens = words.length ? words : BLANK_DESCRIPTION
+		const tokens = words.length ? words : [BLANK_DESCRIPTION_TOKEN]
 		tokensOf.set(statement.id, tokens)
 		for (const token of tokens) frequency.set(token, (frequency.get(token) ?? 0) + 1)
 	}
