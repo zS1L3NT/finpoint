@@ -97,6 +97,10 @@ export default function RecordEditorDialog({
 	// The preview follows saves, from this form or another tab, as they land.
 	const live = useLiveQuery(() => getRecord(record.id).catch(() => null), [record.id])
 	const current = live ?? { ...record, statements }
+	const seed =
+		initialMode === "edit"
+			? { record, statements }
+			: { record: current, statements: current.statements }
 	const [openStatement, setOpenStatement] = useState<Statement | null>(null)
 
 	const edit = () => {
@@ -137,10 +141,8 @@ export default function RecordEditorDialog({
 						/>
 					) : (
 						<RecordEditForm
-							// Straight to the form, the props are the seed: the allocator adds the
-							// Statements it is allocating. After the preview, the live Record is.
-							record={initialMode === "edit" ? record : current}
-							statements={initialMode === "edit" ? statements : current.statements}
+							record={seed.record}
+							statements={seed.statements}
 							categories={categories}
 							monthlyBudgets={monthlyBudgets}
 							locked={locked}
@@ -202,7 +204,6 @@ function RecordEditForm({
 		people: [],
 		locationTree: undefined,
 	}
-	// Statements attached in this form that the `statements` prop does not hold (yet).
 	const [attached, setAttached] = useState(statements)
 	const [isAttachingStatement, setIsAttachingStatement] = useState(false)
 	const [submitError, setSubmitError] = useState("")
@@ -310,10 +311,10 @@ function RecordEditForm({
 		allocated: round2(state.values.statements.reduce((acc, el) => acc + el.amount, 0)),
 	}))
 	const formStatements = useStore(form.store, state => state.values.statements)
+	const known = new Map([...attached, ...statements].map(statement => [statement.id, statement]))
 	const rows = formStatements.map(({ id }) => {
-		const statement =
-			// biome-ignore lint/style/noNonNullAssertion: Every form Statement is in the prop or was attached here
-			(statements.find(s => s.id === id) ?? attached.find(s => s.id === id))!
+		// biome-ignore lint/style/noNonNullAssertion: Every form Statement is in the prop or was attached here
+		const statement = known.get(id)!
 
 		return {
 			statement,
