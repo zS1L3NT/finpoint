@@ -74,3 +74,22 @@ test("Snapshot hash: a Location, a changed page size or a changed default Locati
 		await digests({ settings: { ...base, default_filter_start_date: "2026-01-01" }, tables }),
 	).toEqual(HASHES.filterStart)
 })
+
+test("Snapshot hash: rows and keys are put in order, so the digest ignores the order a table was read in", async () => {
+	const unsorted = {
+		statements: [
+			{ id: "s2", description: "B", amount: -2, datetime: "2026-01-02 10:00" },
+			{ id: "s1", description: "A", amount: -1, datetime: "2026-01-01 10:00" },
+			{ amount: -3, id: "s3", datetime: "2026-01-03 10:00", description: "C" },
+		],
+		accounts: [
+			{ name: "UOB", id: "b", bank: "UOB", balance: 5 },
+			{ id: "a", name: "DBS", balance: 0, bank: "DBS" },
+		],
+	}
+
+	expect(await digests({ settings: base, tables: unsorted })).toEqual([
+		"d5b10ded6582946e19fd46c477b1a5b1d4f0eaa281513877e53686318aaa7032",
+		"b3df9e2874f7f62776e5ea0a58417f7006bc1adfab0c5868f1494b94efe4eb3a",
+	])
+})
