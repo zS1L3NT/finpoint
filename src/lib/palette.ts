@@ -5,6 +5,12 @@ const DARK_TONE = 60
 const HEX = /^#(?:[0-9a-f]{3}){1,2}$/i
 const cache = new Map<string, string>()
 
+/**
+ * A user-picked colour as Material You would show it: the hue and chroma stay,
+ * and the tone is set per theme, so every Category, Monthly Budget and Bank
+ * colour sits at the same lightness. Returns a `light-dark()` CSS colour; values
+ * that are not hex pass through.
+ */
 export function themeColor(color: string): string
 export function themeColor(color: string | null | undefined): string | undefined
 export function themeColor(color: string | null | undefined) {

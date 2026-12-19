@@ -131,6 +131,7 @@ export function migrateRecordLocations(
 		return (legacy.place ? node(legacy.place, "place", parent) : parent)?.id ?? null
 	}
 	const records = rows.map(({ location, to_location, ...row }) => {
+		// Rows already holding Location ids pass through unchanged.
 		if (location === undefined && "location_id" in row) return row
 		const location_id = place(location)
 		return {

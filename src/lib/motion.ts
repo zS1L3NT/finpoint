@@ -64,6 +64,12 @@ export const rowEnter = (index: number, entrance: RowEntrance) => {
 	}
 }
 
+/**
+ * Motion props for rows of a selectable table: a selected row that leaves the list (it was
+ * allocated, replaced or turned into a Record) fades out, then the rows below slide up into its
+ * place. Unselected rows leave instantly, so search and filtering stay quick. Layout stays on
+ * without a selection too: the selection clears as the leaving row goes, before the rest move.
+ */
 export const rowLeave = (selected: boolean) =>
 	({
 		layout: "position",
@@ -76,6 +82,10 @@ export const cardEnter = (index: number) => ({
 	transition: { ...TRANSITION.base, delay: cascadeDelay(index) },
 })
 
+/**
+ * Motion props for a block that collapses to nothing: height and margin close together. It
+ * clips only while moving, so focus rings of the fields inside stay whole once it is open.
+ */
 export const COLLAPSE_MOTION = {
 	initial: { opacity: 0, height: 0, marginTop: -16, overflow: "hidden" },
 	animate: {

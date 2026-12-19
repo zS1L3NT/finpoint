@@ -13,6 +13,7 @@ const GENERIC = new Set(
 	"fast payment othr debit purchase via to paynow uen mobile qx qxvia nets qr xx s".split(" "),
 )
 
+// Some exports drop the space in "(QX via PayNow"; split it so both spellings share their words.
 function spaced(description: string) {
 	return description.replace(/\(\s*qxvia(?=\s+paynow[-\s]+(?:mobile|uen)\b)/gi, "(qx via")
 }

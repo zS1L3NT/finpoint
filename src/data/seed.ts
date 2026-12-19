@@ -9,6 +9,10 @@ import { exportData, tableCounts } from "@/data/export-import"
 import { hashSnapshot } from "@/data/snapshot-hash"
 import { slugify } from "@/lib/utils"
 
+// Hash of the starter rows as first seeded into an empty workspace. Drive sync
+// treats a workspace still matching it as untouched, so it never overrides a
+// Drive copy. Migrations that rewrite starter rows leave it stale, which only
+// falls back to counting the workspace as changed.
 export const SEED_HASH_KEY = "seed_hash"
 
 const STARTER_SEEDED_KEY = "seeded_v2"

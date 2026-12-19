@@ -315,6 +315,10 @@ export async function getRecord(id: string): Promise<RecordDetail> {
 
 export type RecordStatementInput = { id: string; amount: number }
 
+/**
+ * What a Record write takes. The choices are already resolved: the editor builds them from its
+ * form, so the logic never reads a form's source flags.
+ */
 export type RecordDraft = {
 	title: string
 	people: string[]

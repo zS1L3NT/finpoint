@@ -199,6 +199,7 @@ function validateBackupEnvelope(parsed: Partial<FinpointExport>): asserts parsed
 }
 
 function upgradeRecordRows(parsed: Backup, originalVersion: number): void {
+	// Keep only current Monthly Budget fields from backups and hand-edited files.
 	parsed.tables.monthly_budgets = (
 		parsed.tables.monthly_budgets as Record<string, unknown>[]
 	).map(monthlyBudgetFields)
@@ -241,6 +242,7 @@ function validateRecordAndLocationRows(tables: FinpointExport["tables"]): void {
 				row.to_location_id == null ||
 				(isText(row.to_location_id) && row.location_id != null)
 			) ||
+			// Location text belongs to older backups, which were converted above.
 			row.location != null ||
 			row.to_location != null
 		)
@@ -253,6 +255,7 @@ function validateRecordAndLocationRows(tables: FinpointExport["tables"]): void {
 		const parentType = row.parent_id == null ? null : locationTypes.get(row.parent_id)
 		if (
 			!isText(row.id) ||
+			// Only a Place may hold commas: old text the upgrade could not split stays in one.
 			!(
 				isText(row.name) &&
 				(row.name as string).trim() &&
@@ -340,6 +343,7 @@ function normalizeDismissals(tables: FinpointExport["tables"]) {
 		const { statement_id: a, other_statement_id: b } = row
 		if (typeof a !== "string" || typeof b !== "string" || a === b) continue
 		if (!statementIds.has(a) || !statementIds.has(b)) continue
+		// Dismissals are keyed by the ordered pair, so restore that order for hand-edited backups.
 		const [statement_id, other_statement_id] = a < b ? [a, b] : [b, a]
 		dismissals.set(JSON.stringify([statement_id, other_statement_id]), {
 			statement_id,

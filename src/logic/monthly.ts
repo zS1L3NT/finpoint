@@ -11,6 +11,11 @@ import { listRecords, type RecordFilters } from "@/logic/records"
 
 type MonthlyFilters = Omit<RecordFilters, "exclude_budget_id">
 
+/**
+ * The Records sheet's URL filters. `is_allocated` reads as the Records list does, so a link
+ * using `1`/`0` keeps its meaning; the other flags take `"true"` only. The sheet's own `records`
+ * param goes with them when it closes.
+ */
 export const MONTHLY_FILTERS = defineFilters({
 	params: {
 		category_ids: "list",

@@ -14,6 +14,7 @@ export type FinpointSettings = {
 	default_location_city: string | null
 }
 
+/** Records made before Locations had defaults left Singapore out. */
 export const DEFAULT_LOCATION = { country: "Singapore", city: "Singapore" }
 
 export const DEFAULT_SETTINGS: FinpointSettings = {
@@ -58,6 +59,7 @@ export async function readSettings(): Promise<FinpointSettings> {
 		db.settings.get(DEFAULT_LOCATION_COUNTRY_KEY),
 		db.settings.get(DEFAULT_LOCATION_CITY_KEY),
 	])
+	// A stored null means the user cleared the default, unlike a missing row.
 	return {
 		default_filter_start_date: startDate?.value ?? null,
 		default_filter_end_date_today: endDateToday?.value === "true",
