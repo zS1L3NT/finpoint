@@ -13,7 +13,6 @@ export function maskDescription(description: string): string {
 	return description.replace(CARD_NUMBER, "XXXX-XXXX-XXXX-$1")
 }
 
-/** A description edited from its masked form gets the stored card number back. */
 export function unmaskDescription(edited: string, stored: string): string {
 	const card = stored.match(CARD_NUMBER)
 	return card ? edited.replace(`XXXX-XXXX-XXXX-${card[1]}`, card[0]) : edited
@@ -32,7 +31,6 @@ export function tallyStatementAllocations(allocations: AllocationRow[]): Stateme
 	return totals
 }
 
-/** Whether a Statement still has an amount left to allocate: the Allocator's rule. */
 export function hasAllocable(statement: StatementRow, totals: StatementTotals) {
 	return round2(statement.amount - (totals.get(statement.id)?.sum ?? 0)) !== 0
 }
@@ -54,7 +52,6 @@ export function enrichStatement(
 		allocable_amount: allocable,
 		allocation_count: entry.count,
 		is_pending: statement.is_pending === 1,
-		// CONTEXT.md: Unallocated means an amount is left to allocate, whether none or only part is.
 		is_unallocated: allocable !== 0,
 		is_duplicate: duplicates.has(statement.id),
 		account: accounts.get(statement.account_id) ?? {

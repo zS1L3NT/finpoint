@@ -33,8 +33,6 @@ export type SuggestionAccuracy = {
 	}[]
 }
 
-/** The workspace as it stood before `before`: earlier Records and their Allocations, and the
- * Statements imported by `through`. */
 function asOf(tables: SuggestionTables, before: string, through = before): SuggestionTables {
 	const records = tables.records.filter(r => r.datetime < before)
 	const ids = new Set(records.map(r => r.id))
@@ -46,12 +44,6 @@ function asOf(tables: SuggestionTables, before: string, through = before): Sugge
 	}
 }
 
-/**
- * Measures the chips the creator would have shown. Weights are learned only from Records before
- * the newest third; that third is then predicted in steps, each from a model of only what
- * existed before it (word rarity included), as if each Record were being created with its
- * title and time filled in. Chips offered for a field the user left empty count against it.
- */
 export async function suggestionAccuracy(): Promise<SuggestionAccuracy> {
 	const tables = await loadSuggestionTables()
 	const allocated = allocatedStatements(tables)
@@ -102,7 +94,6 @@ export async function suggestionAccuracy(): Promise<SuggestionAccuracy> {
 				entry.total++
 				if (offered && actual.includes(offered)) entry.hits++
 				else if (offered) {
-					// Misses read as the user wrote them; a group of people lists them all.
 					const miss = {
 						offered: keyLabel(entry.field, offered),
 						actual: actual.map(value => keyLabel(entry.field, value)).join(", "),

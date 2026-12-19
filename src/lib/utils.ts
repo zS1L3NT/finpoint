@@ -36,8 +36,6 @@ export const formatDatetime = (value: string) => {
 	}
 }
 
-// Constructing an Intl.NumberFormat is far costlier than formatting with one;
-// tables and chart axes call this thousands of times per render.
 const currencyFormat = new Intl.NumberFormat("en-SG", { style: "currency", currency: "SGD" })
 
 export const formatCurrency = (amount: number) => {
@@ -51,7 +49,6 @@ export const classForCurrency = (amount: number) => {
 	return amount < 0 ? "text-destructive" : amount > 0 ? "text-creative" : "text-foreground"
 }
 
-/** Active Monthly Budgets plus the archived one that is the current value, so a select can still show it. */
 export const selectableMonthlyBudgets = <T extends { id: string; archived: boolean }>(
 	monthlyBudgets: T[],
 	currentId?: string | null,

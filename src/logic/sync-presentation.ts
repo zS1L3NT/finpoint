@@ -15,7 +15,6 @@ export type SyncPresentation = {
 	banner: { tone: SyncTone; icon: string; title: string; detail: string }
 }
 
-/** The sidebar dot; `null` until Drive is set up. */
 export function syncSidebar(sync: SyncSnapshot): SyncPresentation["sidebar"] {
 	if (!sync.configured) return null
 	const busy = sync.activity != null
@@ -83,8 +82,6 @@ export function syncPresentation(sync: SyncSnapshot, now: number): SyncPresentat
 			: sync.activity === "pushing"
 				? "Writing to Drive"
 				: "Reading from Drive"
-	// The line between the two copies: what is moving, or what stops them matching. Waiting
-	// changes share the banner's and the sidebar's blue.
 	const link: SyncPresentation["link"] = sync.activity
 		? { tone: "busy", icon: "lucide:refresh-cw", label: activityLabel }
 		: sync.kind === "conflict"

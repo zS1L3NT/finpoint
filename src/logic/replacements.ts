@@ -140,11 +140,6 @@ type ReplacementOptions = {
 	per_page?: number
 }
 
-/**
- * How alike each imported Statement is to a Pending Statement: to its handwritten description,
- * or to the bank text behind past Records titled like the Records it is allocated to, since a
- * placeholder written as "Lunch" rarely reads like the bank's own wording.
- */
 async function replacementSimilarity() {
 	const [statements, allocations, records] = await Promise.all([
 		db.statements.toArray(),
@@ -154,7 +149,6 @@ async function replacementSimilarity() {
 	const similarity = descriptionSimilarity(statements)
 	const titles = new Map(records.map(r => [r.id, r.title.toLowerCase()]))
 	const pendingIds = new Set(statements.filter(s => s.is_pending === 1).map(s => s.id))
-	// Imported Statements by the titles of the Records they were allocated to.
 	const byTitle = new Map<string, string[]>()
 	for (const a of allocations) {
 		const title = titles.get(a.record_id)
@@ -180,12 +174,10 @@ export async function replacementCandidates(pendingId: string, options: Replacem
 	return rankReplacements(pendingId, options, await replacementSimilarity())
 }
 
-/** Suggested replacement count per pending Statement, using the same rules as `replacementCandidates`. */
 export async function suggestedReplacementCounts(pendingIds: string[]) {
 	const counts: Record<string, number> = {}
 	const similarity = await replacementSimilarity()
 	for (const id of pendingIds) {
-		// A pending Statement replaced mid-query is gone or no longer pending; skip it.
 		const pending = await db.statements.get(id)
 		if (pending?.is_pending !== 1) continue
 		counts[id] = (
@@ -195,8 +187,6 @@ export async function suggestedReplacementCounts(pendingIds: string[]) {
 	return counts
 }
 
-// Suggestions follow the description, never a date window or amount tolerance: an import alike
-// enough to the placeholder, or one for the very same amount, may replace it whenever it posts.
 async function rankReplacements(
 	pendingId: string,
 	options: ReplacementOptions,

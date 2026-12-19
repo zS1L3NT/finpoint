@@ -37,7 +37,6 @@ export async function updateSettings(settings: FinpointSettings): Promise<void> 
 	if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
 		v.reject("default_page_size", `Enter a whole number, 1-${MAX_PAGE_SIZE}.`)
 	}
-	// Callers that leave the default location out keep the saved one.
 	const saved = await readSettings()
 	const country =
 		(settings.default_location_country === undefined
@@ -65,7 +64,5 @@ export async function updateSettings(settings: FinpointSettings): Promise<void> 
 		default_location_city: city,
 	}
 	await replaceSettings(next)
-	// Statement Rules keep Location text, which leaves out the defaults; keep it naming the same
-	// Locations under the new ones.
 	await rewriteRulesForDefaults(before, locationDefaults(next))
 }

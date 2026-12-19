@@ -34,7 +34,6 @@ export function inferRecordDatetime(
 						locale: "en",
 					})
 			if (!date.isValid) return []
-			// Only a date without a year needs the previous-year inference.
 			if (!numeric && date > statementDate.endOf("day")) {
 				date = DateTime.fromObject({
 					year: date.year - 1,
@@ -67,7 +66,6 @@ export function inferRecordDatetime(
 					{
 						date: statementDate,
 						source: "statement" as const,
-						// Indexed statements preserve date-only bank order; index zero keeps explicit times.
 						hasTime: statement.index === 0,
 					},
 				]

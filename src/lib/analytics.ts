@@ -8,7 +8,6 @@ export function canUseMonthlyBudget(treatment: AnalyticsTreatment, amount: numbe
 	return treatment === "spending" || (treatment === "automatic" && amount < 0)
 }
 
-/** The one set of treatment names every form, filter, and list shows. */
 export const TREATMENTS: { value: AnalyticsTreatment; label: string }[] = [
 	{ value: "income", label: "Income" },
 	{ value: "spending", label: "Spending" },

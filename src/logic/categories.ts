@@ -49,7 +49,6 @@ export async function listCategories(): Promise<CategoryWithChildren[]> {
 	await db.records.each(record => {
 		counts.set(record.category_id, (counts.get(record.category_id) ?? 0) + 1)
 	})
-	// A Statement Rule that fills a Category keeps it in use, as a Record does.
 	const ruleCategories = new Set(
 		(await db.statement_rules.toArray()).map(rule => rule.actions.category_id?.value),
 	)
@@ -125,7 +124,6 @@ export async function updateCategory(currentId: string, input: CategoryInput) {
 		if (id !== currentId && (await db.categories.get(id))) {
 			throw new ValidationError({ name: ["A Category with a similar name already exists."] })
 		}
-		// Top-level categories keep their position.
 		const parent_category_id =
 			current.parent_category_id === null ? null : dto.parent_category_id
 		await checkReferences(
@@ -155,7 +153,6 @@ export async function updateCategory(currentId: string, input: CategoryInput) {
 	})
 }
 
-/** Runs inside the write's transaction, so what it checks cannot change before the write. */
 async function checkReferences(
 	parentId: string | null,
 	monthlyBudgetId: string | null,
@@ -171,7 +168,6 @@ async function checkReferences(
 		const budget = await db.monthly_budgets.get(monthlyBudgetId)
 		if (!budget)
 			throw new ValidationError({ default_monthly_budget_id: ["Monthly Budget not found."] })
-		// A default that is already stored stays, even once archived.
 		if (budget.archived && monthlyBudgetId !== currentMonthlyBudgetId)
 			throw new ValidationError({
 				default_monthly_budget_id: ["Select an active Monthly Budget."],

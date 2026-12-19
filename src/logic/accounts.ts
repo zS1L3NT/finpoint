@@ -19,7 +19,6 @@ export type AccountActivity = {
 	outflow_30d: number
 }
 
-/** Per-account activity, in one pass over statements and allocations. */
 async function accountActivity(accountId?: string): Promise<Map<string, AccountActivity>> {
 	const statements = accountId
 		? await db.statements.where("account_id").equals(accountId).toArray()

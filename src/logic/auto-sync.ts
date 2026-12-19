@@ -46,7 +46,6 @@ export type SyncSnapshot = {
 	remoteModifiedTime: string | null
 	lastCheckAt: string | null
 	localDirty: boolean
-	/** Background sync is paused in this browser; changes wait until it is resumed. */
 	paused: boolean
 	conflictAt: string | null
 	error: string | null
@@ -115,7 +114,6 @@ export function startAutoSync(): () => Promise<void> {
 		page.removeEventListener("visibilitychange", visible)
 		tab.removeEventListener("pagehide", flushOnHide)
 		clearTimeout(boot)
-		// Work can arm the debounce as it settles, so the timer is cleared once nothing runs.
 		while (work.size) await Promise.allSettled([...work])
 		if (pushTimer) clearTimeout(pushTimer)
 		pushTimer = null
@@ -180,7 +178,6 @@ export function subscribeSyncEvents(listener: (event: SyncEvent) => void): () =>
 }
 
 let started = false
-/** Set while the engine stops: no new background work is admitted in that lifetime. */
 let stopping = false
 let running = false
 let pendingPush = false
@@ -203,7 +200,6 @@ function markDirty(): void {
 	writeSeq++
 	armPushTimer()
 	if (snapshot.configured && !snapshot.localDirty) {
-		// Only a settled display changes kind: states that need the user stay put.
 		set({
 			localDirty: true,
 			...(snapshot.kind === "up-to-date" && {
@@ -221,20 +217,8 @@ type Locks = {
 	) => Promise<R>
 }
 
-/**
- * A background transfer's admission: asked at the transfer itself, after every network wait,
- * so a Pause that lands while a check is waiting on Drive (here or in another tab) still stops
- * it. Manual operations never ask, so they work while paused.
- */
 const unpaused = async () => !(await driveSyncPaused().catch(() => snapshot.paused))
 
-/**
- * The one way Drive work runs: under the cross-tab lock and this tab's `running` flag, so
- * two pieces of work never write the Drive keys together. Resolves "skipped" when work is
- * already running in this tab, or in another tab unless `wait` is set. Work that succeeds
- * settles the pending push: only a write made after it started still needs one. Work that
- * stood aside for a pause ("paused") moved nothing, so the pending push stays.
- */
 async function exclusive<R>(wait: boolean, work: () => Promise<R>): Promise<R | "skipped"> {
 	const guarded = async () => {
 		if (running) return "skipped" as const
@@ -278,7 +262,6 @@ async function refreshTimes(): Promise<{
 	}
 }
 
-/** Cheap local-only refresh: no network, safe to call after any write burst. */
 async function refreshSyncDisplay(): Promise<void> {
 	if (!isDriveConfigured()) {
 		set({
@@ -296,7 +279,6 @@ async function refreshSyncDisplay(): Promise<void> {
 		driveLocalDirty().catch(() => snapshot.localDirty),
 		driveSyncPaused().catch(() => snapshot.paused),
 	])
-	// A write or a pause in this tab that landed while these were read is newer than them.
 	const dirty = writeSeq === seen.writes ? storedDirty : snapshot.localDirty
 	const paused = pauseSeq === seen.pauses ? storedPaused : snapshot.paused
 	const kind =
@@ -324,7 +306,6 @@ async function finishCycle(outcome: DriveSyncResult, announced: boolean): Promis
 	await markDriveChecked().catch(() => undefined)
 	const times = await refreshTimes()
 	if (outcome.outcome === "pushed" || outcome.outcome === "pulled") {
-		// A write made while the transfer ran is not in it, so ask instead of assuming.
 		const dirty = await driveLocalDirty().catch(() => false)
 		set({
 			kind: dirty ? "local-changes" : "up-to-date",
@@ -395,7 +376,6 @@ export async function runManualDrive(
 	return result
 }
 
-/** Forget Drive state on this device (after disconnect). */
 export async function resetSyncDisplay(): Promise<void> {
 	pendingPush = false
 	set({
@@ -414,7 +394,6 @@ export async function setSyncPaused(paused: boolean): Promise<void> {
 	if (!paused) await background("boot")
 }
 
-/** An early return must not clear the activity of a cycle that is still running. */
 const idle = () => (running ? {} : { activity: null })
 
 async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<void> {
@@ -427,7 +406,6 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
 		return
 	}
 	if (typeof document !== "undefined" && document.hidden && reason !== "boot") return
-	// Read each time, so a pause set in another tab holds here too. Pending writes stay pending.
 	if (await driveSyncPaused().catch(() => snapshot.paused)) {
 		await refreshSyncDisplay()
 		return
@@ -453,7 +431,6 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
 		if (localDirty && remoteDirty)
 			return { outcome: "conflict", remoteModifiedTime: remote.modifiedTime }
 		if (remoteDirty) {
-			// The restore's own writes count as writes here, so one more check follows.
 			set({ activity: "pulling" })
 			return (await pullDrive(unpaused))
 				? { outcome: "pulled", remoteModifiedTime: remote.modifiedTime }
@@ -464,8 +441,6 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
 	}
 	let outcome: DriveSyncResult | "paused" | "skipped"
 	try {
-		// Settling stays inside the lock: a later operation must not start, and have its
-		// activity cleared, while this one is still writing its result.
 		outcome = await exclusive(false, async () => {
 			const result = await check()
 			if (result !== "paused") await finishCycle(result, true)
@@ -515,9 +490,6 @@ function flushOnHide(): void {
 		!isDriveConfigured()
 	)
 		return
-	// Best effort: the pending flag survives for the next visit. Skipped when another tab is
-	// syncing, so two uploads cannot overwrite each other, and when the stored flag says sync
-	// was paused, here or in another tab, after this display last read it.
 	track(
 		exclusive(false, async () => ((await pushDrive(unpaused)) ? undefined : "paused")).catch(
 			() => undefined,
@@ -525,19 +497,12 @@ function flushOnHide(): void {
 	)
 }
 
-/** Engine work in flight (cycles and hide flushes), so stopping can wait for all of it. */
 const work = new Set<Promise<unknown>>()
 function track(promise: Promise<unknown>): void {
 	work.add(promise)
 	void promise.finally(() => work.delete(promise))
 }
 
-/**
- * Every background cycle starts here, whatever started it (an event, a timer, the debounce or
- * Resume). A running engine tracks it, so stopping waits for it, and admits none once it is
- * stopping. With no engine running, Resume's cycle belongs to its caller, who awaits it. Manual
- * operations are not background work either.
- */
 function background(reason: "boot" | "dirty" | "focus" | "online"): Promise<void> {
 	if (stopping) return Promise.resolve()
 	const run = cycle(reason)

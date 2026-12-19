@@ -14,7 +14,6 @@ export function useDialogCloseAnimation(isOpen: boolean, onOpenChange: (open: bo
 		},
 		onOpenChangeComplete: (open: boolean) => {
 			if (!open) {
-				// Parents may unmount the editor when the selection is cleared.
 				onOpenChange(false)
 			}
 		},

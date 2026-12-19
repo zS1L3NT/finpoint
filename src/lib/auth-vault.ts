@@ -54,7 +54,6 @@ export function clientIp(request: Request): string {
 	return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown"
 }
 
-/** The code exchange is same-origin by construction; reject anything else. */
 export function sameOrigin(request: Request): boolean {
 	const origin = request.headers.get("origin")
 	if (!origin) return true

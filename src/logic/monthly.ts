@@ -11,11 +11,6 @@ import { listRecords, type RecordFilters } from "@/logic/records"
 
 type MonthlyFilters = Omit<RecordFilters, "exclude_budget_id">
 
-/**
- * The Records sheet's URL filters. `is_allocated` reads as the Records list does, so a link
- * using `1`/`0` keeps its meaning; the other flags take `"true"` only. The sheet's own `records`
- * param goes with them when it closes.
- */
 export const MONTHLY_FILTERS = defineFilters({
 	params: {
 		category_ids: "list",
@@ -64,7 +59,6 @@ export async function getMonthlyRecords(month: string, year: number, filters: Mo
 
 	const actualRecords = isFuture ? [] : records.filter(r => r.datetime.slice(0, 10) <= actualEnd)
 	const futureRecords = records.filter(r => !actualRecords.includes(r))
-	// Archived too: an old drill can still name its Monthly Budget.
 	const monthlyBudget = filters.monthly_budget_id
 		? ((await db.monthly_budgets.get(filters.monthly_budget_id)) ?? null)
 		: null

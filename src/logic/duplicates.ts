@@ -13,7 +13,6 @@ const GENERIC = new Set(
 	"fast payment othr debit purchase via to paynow uen mobile qx qxvia nets qr xx s".split(" "),
 )
 
-// Some exports drop the space in "(QX via PayNow"; split it so both spellings share their words.
 function spaced(description: string) {
 	return description.replace(/\(\s*qxvia(?=\s+paynow[-\s]+(?:mobile|uen)\b)/gi, "(qx via")
 }
@@ -30,9 +29,6 @@ function descriptionAnchors(description: string) {
 		.join("|")}`
 }
 
-// Reworded or reordered bank text matches through the shared similarity model. It drops
-// numbers and reference codes, so those must agree exactly and in order, and wording made only
-// of payment-method words matches nothing.
 function strongMatch(
 	a: StatementRow,
 	b: StatementRow,
@@ -70,7 +66,6 @@ export function pairKey(a: string, b: string) {
 
 export type DuplicateStatement = StatementRow
 
-/** What these readers return is shown, so it carries the same mask as the Statement list. */
 const masked = (statement: StatementRow): StatementRow => ({
 	...statement,
 	description: maskDescription(statement.description),
@@ -204,8 +199,6 @@ export type FixDuplicatesInput = {
 	allocation_source_id?: string
 }
 
-// The kept Statement's own Allocations win; otherwise a lone allocated duplicate moves,
-// and several allocated duplicates need the user's chosen source.
 export function allocationOutcome(
 	keepId: string,
 	allocations: { statement_id: string }[],

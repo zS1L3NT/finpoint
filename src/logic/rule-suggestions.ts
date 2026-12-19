@@ -14,7 +14,6 @@ import {
 import { loadSuggestionTables } from "@/logic/suggestion-tables"
 import type { RuleActions, RuleField, StatementRule } from "@/types"
 
-/** A suggested rule needs this many agreeing Statements and this share of its matches. */
 const RULE_SUPPORT = 3
 
 const RULE_PURITY = 0.9
@@ -28,11 +27,6 @@ type RuleSuggestion = {
 	agreeing: number
 }
 
-/**
- * Proposes autofill rules from repeated decisions: a phrase from the bank descriptions
- * qualifies when enough labelled Statements contain it and nearly all went to one Category.
- * Each proposal carries its own dry run (matches and agreeing Statements) as evidence.
- */
 export async function suggestedStatementRules(): Promise<RuleSuggestion[]> {
 	const tables = await loadSuggestionTables()
 	const model = createModel(tables)
@@ -40,8 +34,6 @@ export async function suggestedStatementRules(): Promise<RuleSuggestion[]> {
 	const labelled = new Map<string, LearnedRecord>()
 	for (const example of model.examples) labelled.set(example.statement.id, example.record)
 
-	// Bank boilerplate (card and payment-method prefixes) spreads across many Categories;
-	// a phrase containing it would miss the same merchant paid by another card.
 	const spread = new Map<string, Set<string>>()
 	for (const example of model.examples)
 		for (const token of example.tokens)
@@ -56,20 +48,17 @@ export async function suggestedStatementRules(): Promise<RuleSuggestion[]> {
 			token => model.shared(token) && (spread.get(token)?.size ?? 0) < crowded,
 		)
 		for (const [i, token] of tokens.entries()) {
-			// Short words also match inside longer ones ("din" in "dinner").
 			if (token.length >= 4) phrases.add(token)
 			const next = tokens[i + 1]
 			if (next) phrases.add(`${token} ${next}`)
 		}
 	}
 
-	// Same test as a case-insensitive "contains" condition, without a RegExp per Statement.
 	const descriptions = tables.statements.map(s => s.description.toLowerCase())
 	const candidates = [...phrases].flatMap(phrase => {
 		const matched = tables.statements.filter((_, i) => descriptions[i]?.includes(phrase))
 		const records = matched.flatMap(s => labelled.get(s.id) ?? [])
 		if (records.length < RULE_SUPPORT) return []
-		// Every value nearly all the Records agree on: one at most, except for People.
 		const consensus = (field: RuleField) => {
 			const counts = new Map<string, number>()
 			for (const record of records)
@@ -85,7 +74,6 @@ export async function suggestedStatementRules(): Promise<RuleSuggestion[]> {
 		return [{ phrase, matched, category, consensus }]
 	})
 
-	// A longer phrase that keeps nearly all of a word's agreeing Statements is the clearer rule.
 	const specific = candidates.filter(
 		candidate =>
 			!candidates.some(
@@ -99,10 +87,7 @@ export async function suggestedStatementRules(): Promise<RuleSuggestion[]> {
 	const covered = new Set<string>()
 	const suggestions: RuleSuggestion[] = []
 	for (const candidate of specific.sort(
-		(a, b) =>
-			b.category.count - a.category.count ||
-			// Prefer the more specific phrase when two cover the same Statements.
-			b.phrase.length - a.phrase.length,
+		(a, b) => b.category.count - a.category.count || b.phrase.length - a.phrase.length,
 	)) {
 		const ids = candidate.matched.map(s => s.id)
 		if (ids.filter(id => covered.has(id)).length * 2 >= ids.length) continue

@@ -34,10 +34,6 @@ export const BREAKDOWN_MONTHS = 4
 
 type DashboardInput = { month: string; year: number }
 
-/**
- * Everything the Overview tab renders, read from one table load. The page used
- * to run three live queries that each scanned every table on every change.
- */
 export async function getDashboardView(input: DashboardInput & { scope?: string }) {
 	const tables = await loadDashboardTables()
 	const date = monthStart(input.month, input.year)
@@ -81,7 +77,6 @@ export type SpendingHistoryMonth = {
 		color: string
 		spending: number
 		monthly_budget_spending: Record<string, number>
-		/** Records behind the spending, in all and per Monthly Budget like the spending. */
 		records: number
 		monthly_budget_records: Record<string, number>
 	}[]
@@ -254,7 +249,6 @@ function buildDashboard(
 					? "Future month"
 					: "Full month",
 		},
-		// The badge opens the Records sheet, which lists actual and later Records together.
 		summary: {
 			...summary,
 			unbudgeted_count: summary.unbudgeted_count + futureSummary.unbudgeted_count,
@@ -384,12 +378,6 @@ export type TrendMonth = {
 	partial: boolean
 }
 
-/**
- * Income vs spending for the selected month and the two months before it (the same
- * window the comparison text averages over). While the
- * selected month is still running, every month is cut at the same day of the month, so the
- * sparkline compares like with like (as the comparison text does) instead of ending in a cliff.
- */
 function buildTrend(date: DateTime, today: DateTime, tables: LoadedTables) {
 	const byMonth = new Map<string, ReturnType<typeof resolveRecordChoices>[]>()
 	for (const record of tables.records) {
@@ -427,7 +415,6 @@ function buildTrend(date: DateTime, today: DateTime, tables: LoadedTables) {
 			partial,
 		})
 	}
-	// Months before the first Record are not "zero" months, just untracked.
 	const first = months.findIndex(month => byMonth.has(month.key))
 	return first === -1 ? [] : months.slice(first)
 }

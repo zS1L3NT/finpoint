@@ -94,7 +94,6 @@ export function downloadExport(data: FinpointExport): void {
 	URL.revokeObjectURL(url)
 }
 
-/** A backup after the envelope check: `tables` is present and every table is an array. */
 type Backup = Partial<FinpointExport> & Pick<FinpointExport, "tables">
 
 const isText = (value: unknown) => typeof value === "string"
@@ -131,7 +130,6 @@ export function parseImportFile(text: string): FinpointExport {
 	}
 }
 
-/** Brings a backup written by version 1 to 9 up to `EXPORT_VERSION`, for the tables that changed. */
 function upgradeLegacyBackup(parsed: Partial<FinpointExport>, originalVersion: number): void {
 	if (parsed && [1, 2, 3].includes(parsed.version ?? 0) && parsed.tables) {
 		parsed.tables.duplicate_dismissals ??= []
@@ -200,9 +198,7 @@ function validateBackupEnvelope(parsed: Partial<FinpointExport>): asserts parsed
 	}
 }
 
-/** Upgrades the Record, Statement Rule and Location rows of a backup older than `EXPORT_VERSION`. */
 function upgradeRecordRows(parsed: Backup, originalVersion: number): void {
-	// Keep only current Monthly Budget fields from backups and hand-edited files.
 	parsed.tables.monthly_budgets = (
 		parsed.tables.monthly_budgets as Record<string, unknown>[]
 	).map(monthlyBudgetFields)
@@ -235,7 +231,6 @@ function upgradeRecordRows(parsed: Backup, originalVersion: number): void {
 	}
 }
 
-/** Checks each Record's People, Location and choices, and each Location's name, type and parent. */
 function validateRecordAndLocationRows(tables: FinpointExport["tables"]): void {
 	for (const row of tables.records as Record<string, unknown>[]) {
 		if (
@@ -246,7 +241,6 @@ function validateRecordAndLocationRows(tables: FinpointExport["tables"]): void {
 				row.to_location_id == null ||
 				(isText(row.to_location_id) && row.location_id != null)
 			) ||
-			// Location text belongs to older backups, which were converted above.
 			row.location != null ||
 			row.to_location != null
 		)
@@ -259,7 +253,6 @@ function validateRecordAndLocationRows(tables: FinpointExport["tables"]): void {
 		const parentType = row.parent_id == null ? null : locationTypes.get(row.parent_id)
 		if (
 			!isText(row.id) ||
-			// Only a Place may hold commas: old text the upgrade could not split stays in one.
 			!(
 				isText(row.name) &&
 				(row.name as string).trim() &&
@@ -309,7 +302,6 @@ function validateRecordAndLocationRows(tables: FinpointExport["tables"]): void {
 	}
 }
 
-/** Validates the settings a backup carries; one it lacks falls back to its default. */
 function parseBackupSettings(settings: Partial<FinpointSettings> | undefined): FinpointSettings {
 	const startDate = settings?.default_filter_start_date
 	if (startDate != null && !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
@@ -341,7 +333,6 @@ function parseBackupSettings(settings: Partial<FinpointSettings> | undefined): F
 	}
 }
 
-/** Keeps each Separate pair whose Statements are both in the backup, ordered and listed once. */
 function normalizeDismissals(tables: FinpointExport["tables"]) {
 	const statementIds = new Set((tables.statements as { id?: unknown }[]).map(s => s.id))
 	const dismissals = new Map<string, { statement_id: string; other_statement_id: string }>()
@@ -349,7 +340,6 @@ function normalizeDismissals(tables: FinpointExport["tables"]) {
 		const { statement_id: a, other_statement_id: b } = row
 		if (typeof a !== "string" || typeof b !== "string" || a === b) continue
 		if (!statementIds.has(a) || !statementIds.has(b)) continue
-		// Dismissals are keyed by the ordered pair, so restore that order for hand-edited backups.
 		const [statement_id, other_statement_id] = a < b ? [a, b] : [b, a]
 		dismissals.set(JSON.stringify([statement_id, other_statement_id]), {
 			statement_id,
@@ -359,7 +349,6 @@ function normalizeDismissals(tables: FinpointExport["tables"]) {
 	return [...dismissals.values()]
 }
 
-/** Each stored id a row points at that no row in the backup has, as readable lines. */
 function brokenReferences(tables: Record<TableName, unknown[]>): string[] {
 	const rows = (table: TableName) => tables[table] as Record<string, unknown>[]
 	const ids = (table: TableName) => new Set(rows(table).map(row => row.id))

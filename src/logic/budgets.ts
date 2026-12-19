@@ -24,8 +24,6 @@ export function budgetSpent(records: Pick<AppRecord, "amount" | "analytics_treat
 
 type SpendingRecord = Pick<AppRecord, "amount" | "analytics_treatment" | "category">
 
-/** A Record counts for a top-level Category when it moves spending and sits in that Category
- * or one of its Subcategories. */
 export function inBudgetCategory(record: SpendingRecord, categoryId: string) {
 	return (
 		budgetSpent([record]) !== 0 &&
@@ -95,7 +93,6 @@ export async function getBudget(id: string): Promise<BudgetDetail> {
 				.anyOf(links.map(l => l.record_id))
 				.toArray()
 		: []
-	// Same read model as the Records list, so incomplete state and subtitles match.
 	const enriched = (await enrichRecords(records)).sort(compareRecords)
 
 	return { ...budget, used_amount: budgetSpent(enriched), records: enriched }
@@ -251,7 +248,6 @@ export function budgetProgress(
 	const pace = elapsedDays ? inWindow / elapsedDays : 0
 	const scheduledTotal = round2([...scheduled.values()].reduce((sum, value) => sum + value, 0))
 
-	// The projection starts on the last reached point, or on the first one before any is.
 	const from = Math.max(
 		usage.findLastIndex(value => value !== null),
 		0,

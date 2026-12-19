@@ -48,7 +48,6 @@ export type CategoryRow = {
 	default_monthly_budget_id: string | null
 }
 
-/** One level of the Location tree; a parent is always a more outer type. */
 type LocationRow = LocationNode
 
 export type RecordRow = {
@@ -79,9 +78,7 @@ type BudgetRow = {
 	id: string
 	name: string
 	amount: number
-	/** "yyyy-MM-dd" */
 	start_date: string
-	/** "yyyy-MM-dd" */
 	end_date: string
 	automatic: boolean
 }
@@ -154,8 +151,6 @@ class FinpointDB extends Dexie {
 	constructor() {
 		super(DB_NAME)
 
-		// v1 squashes the final state of the Laravel migrations
-		// (0001-0020, incl. the quota -> bucket conversion) into one baseline.
 		this.version(1).stores({
 			accounts: "id, name, bank",
 			statements:
@@ -209,7 +204,6 @@ class FinpointDB extends Dexie {
 							?.value === "true",
 				}
 				const lastHash = await transaction.table("meta").get("drive_last_hash")
-				// Convert only a clean baseline: unsynced edits must still trigger conflicts.
 				const clean =
 					lastHash &&
 					lastHash.value ===
@@ -274,7 +268,6 @@ class FinpointDB extends Dexie {
 			})
 			.upgrade(async transaction => {
 				const tables: Record<string, unknown[]> = {}
-				// Frozen v4 snapshot shape: later TABLES additions must not change this hash.
 				for (const name of [
 					"accounts",
 					"statements",
@@ -298,7 +291,6 @@ class FinpointDB extends Dexie {
 							?.value === "true",
 				}
 				const lastHash = await transaction.table("meta").get("drive_last_hash")
-				// Adding an empty table must not turn a clean Drive baseline into unsynced edits.
 				if (lastHash?.value === (await Dexie.waitFor(hashSnapshot({ settings, tables })))) {
 					tables.duplicate_dismissals = []
 					await transaction.table("meta").put({
@@ -374,7 +366,6 @@ class FinpointDB extends Dexie {
 				const lastHash = await transaction.table("meta").get("drive_last_hash")
 				const clean =
 					lastHash?.value === (await Dexie.waitFor(hashSnapshot({ settings, tables })))
-				// Suggest-mode rule actions become autofill: learned suggestions now offer the chips.
 				await transaction
 					.table("statement_rules")
 					.toCollection()
@@ -420,7 +411,6 @@ class FinpointDB extends Dexie {
 				const lastHash = await transaction.table("meta").get("drive_last_hash")
 				const clean =
 					lastHash?.value === (await Dexie.waitFor(hashSnapshot({ settings, tables })))
-				// Normalize both Categories and Record choices in the same upgrade.
 				await transaction
 					.table("categories")
 					.toCollection()
@@ -643,7 +633,6 @@ class FinpointDB extends Dexie {
 
 export const db = new FinpointDB()
 
-/** Strips the retired suggest/autofill mode from stored or backed-up rule actions. */
 export function withoutActionModes(actions: Record<string, { value: unknown }>) {
 	return Object.fromEntries(
 		Object.entries(actions ?? {}).map(([field, action]) => [field, { value: action?.value }]),

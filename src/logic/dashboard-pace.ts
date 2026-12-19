@@ -22,7 +22,6 @@ export type CashflowHistoryMonth = {
 	surplus: number[]
 }
 
-/** The Cashflow chart's forecast for the scoped month. */
 export type PaceForecast = Awaited<ReturnType<typeof buildPaceView>>["forecast"]
 
 export function buildPaceView(
@@ -145,7 +144,6 @@ export function buildPaceView(
 	}
 }
 
-/** The Monthly Budgets the forecast draws a line for, in display order. */
 function forecastBudgets(
 	tables: LoadedTables,
 	month: ScopedMonth,
@@ -189,7 +187,6 @@ function forecastBudgets(
 	return budgets
 }
 
-/** Each budget's own series and previous month: its actual and scheduled spending, projected. */
 function budgetForecasts(
 	date: DateTime,
 	today: DateTime,
@@ -297,7 +294,6 @@ export function buildCashflowHistory(
 	tables: LoadedTables,
 	scopeIds: string[] | null,
 ): CashflowHistoryMonth[] {
-	// Full calendar months, ordered oldest first, independent of the comparison-average window.
 	return comparisonSummaries(date, today, false, tables, scopeIds)
 		.flatMap((month, index) => {
 			if (!month.included) return []

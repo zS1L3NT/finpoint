@@ -47,7 +47,6 @@ export const STATEMENT_FILTERS = defineFilters({
 		min_amount: "number",
 		max_amount: "number",
 	},
-	// Every slot counts the raw value, so `is_pending=1` counts though it filters nothing.
 	count: [
 		["query"],
 		["account_id"],
@@ -73,14 +72,12 @@ export function parseStatementFilters(params: ParamSource): StatementFilters {
 const enrich = (statements: StatementRow[]) => enrichStatements(statements, duplicateStatementIds)
 
 export async function listStatements(filters: StatementFilters = {}) {
-	// An empty `ids` names nothing to narrow to, so it lists every Statement.
 	let rows = filters.ids?.length
 		? (await db.statements.bulkGet(filters.ids)).filter(s => !!s)
 		: await db.statements.toArray()
 
 	const q = (filters.query ?? "").trim().toLowerCase()
 	if (q) {
-		// Search what the list shows, so hidden card digits cannot be found by guessing.
 		rows = rows.filter(statement =>
 			maskDescription(statement.description).toLowerCase().includes(q),
 		)
@@ -169,7 +166,6 @@ export async function updatePendingStatement(id: string, input: StatementInput) 
 		await db.statements.update(id, {
 			account_id: dto.account_id,
 			datetime: inputToStored(dto.datetime),
-			// The editor is filled from the masked description.
 			description: unmaskDescription(dto.description, existing.description),
 			amount: dto.amount,
 		})
@@ -190,7 +186,6 @@ export async function deletePendingStatement(id: string) {
 			if (existing.is_pending !== 1) {
 				throw new ValidationError({ statement: ["Imported Statements are read-only."] })
 			}
-			// Its Allocations go with it; the Records they belonged to become Incomplete.
 			await db.allocations.where("statement_id").equals(id).delete()
 			await removeStatementDismissals([id])
 			await db.statements.delete(id)

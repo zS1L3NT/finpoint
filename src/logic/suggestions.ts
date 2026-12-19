@@ -18,7 +18,6 @@ import {
 } from "@/logic/suggestion-engine"
 import { loadSuggestionTables } from "@/logic/suggestion-tables"
 
-/** Learns this workspace's weights ahead of time, so the Record creator opens without the wait. */
 export async function prepareSuggestions() {
 	const tables = await loadSuggestionTables()
 	workspaceWeights(createModel(tables), tables)
@@ -41,7 +40,6 @@ export async function recordSuggestions(input: {
 	})
 }
 
-/** Other allocable Statements that look like the same activity as the selection. */
 export async function similarStatements(statementIds: string[]) {
 	if (!statementIds.length) return []
 	const tables = await loadSuggestionTables()
@@ -61,13 +59,11 @@ export async function similarStatements(statementIds: string[]) {
 			.map(s => s.id),
 	)
 	if (!ids.size) return []
-	// A Duplicate Statement repeats activity that already has its own Record.
 	return (await listStatements({ is_allocable: true }))
 		.filter(s => ids.has(s.id) && !s.is_duplicate)
 		.slice(0, 20)
 }
 
-// Learning replays a few hundred Records, so the result is kept until the workspace changes.
 let cachedWeights: { key: string; weights: LearnedWeights } | undefined
 
 function workspaceWeights(model: Model, tables: SuggestionTables) {

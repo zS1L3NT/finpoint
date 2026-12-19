@@ -84,8 +84,6 @@ export const RECORD_FILTERS = defineFilters({
 		effective_withdrawals: "looseFlag",
 		treatment: "text",
 	},
-	// `query`, `is_allocated` and `treatment` count by their raw value; Categories and the four
-	// effective flags count when they parse to something set.
 	count: [
 		["query"],
 		["location"],
@@ -113,7 +111,6 @@ export class ConflictError extends Error {
 	}
 }
 
-/** A list row shows each end's Place and Area, or its City and Country when it has neither. */
 function subtitle(
 	row: Pick<RecordRow, "people" | "location_id" | "to_location_id">,
 	index: LocationIndex,
@@ -127,10 +124,6 @@ function subtitle(
 	)
 }
 
-/**
- * People ordered by how many Records name them across the whole workspace, the most common
- * first; ties read alphabetically.
- */
 function byFrequency(records: Pick<RecordRow, "people">[]) {
 	const counts = new Map<string, number>()
 	for (const record of records)
@@ -141,7 +134,6 @@ function byFrequency(records: Pick<RecordRow, "people">[]) {
 		)
 }
 
-/** Everything the Record read model joins in, loaded once for a whole read. */
 async function loadRecordContext() {
 	const index = await loadLocations()
 	const categories = new Map((await db.categories.toArray()).map(c => [c.id, c]))
@@ -153,7 +145,6 @@ async function loadRecordContext() {
 
 type RecordContext = Awaited<ReturnType<typeof loadRecordContext>>
 
-/** A Record whose Category row is gone still lists, under its id. */
 function missingCategory(id: string) {
 	return {
 		id,
@@ -260,7 +251,6 @@ export async function listRecords(filters: RecordFilters = {}) {
 				canUseMonthlyBudget(r.analytics_treatment, r.amount) &&
 				r.monthly_budget_id === null,
 		)
-	// Each `effective_*` flag keeps the Records that count towards that Dashboard total.
 	const totals = (["income", "spending", "contributions", "withdrawals"] as const).filter(
 		total => filters[`effective_${total}`],
 	)
@@ -325,10 +315,6 @@ export async function getRecord(id: string): Promise<RecordDetail> {
 
 export type RecordStatementInput = { id: string; amount: number }
 
-/**
- * What a Record write takes. The choices are already resolved: the editor builds them from its
- * form, so the logic never reads a form's source flags.
- */
 export type RecordDraft = {
 	title: string
 	people: string[]
@@ -358,7 +344,6 @@ function validateRecordDraft(draft: RecordDraft) {
 			"Invalid Treatment.",
 		)
 	const people = [...new Set(draft.people.map(p => p.trim()).filter(Boolean))]
-	// Going somewhere needs both ends; a single place stays optional.
 	const split = typeof draft.to_location === "string"
 	const rawLocation = split
 		? v.text(draft.location, "location", "Enter where this started.")
@@ -374,10 +359,6 @@ function validateRecordDraft(draft: RecordDraft) {
 	return { ...draft, title, people, location, to_location, datetime, amount, category_id }
 }
 
-/**
- * An explicit Monthly Budget must exist and be active; a Record that already has an archived
- * one keeps it, so its history stays editable.
- */
 async function checkMonthlyBudget({ monthly_budget: choice }: RecordDraft, existing?: RecordRow) {
 	if (choice.kind !== "explicit") return
 	const budget = await db.monthly_budgets.get(choice.id)
@@ -643,13 +624,11 @@ export async function recordCompletions() {
 
 	return {
 		titles: unique(records.map(r => r.title)),
-		/** Every Location as typed, with its parts so suggestions can show each one's type. */
 		locations: [...index.byId.keys()]
 			.map(id => ({ text: index.text(id) ?? "", parts: index.parts(id) }))
 			.filter(option => option.text)
 			.sort((a, b) => a.text.localeCompare(b.text)),
 		people: byFrequency(records)(new Set(records.flatMap(r => r.people))),
-		/** Every Location and the defaults, so a Location field can show where text would land. */
 		locationTree: { rows: [...index.byId.values()], defaults: index.defaults },
 	}
 }

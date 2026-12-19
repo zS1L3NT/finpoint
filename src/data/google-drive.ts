@@ -218,7 +218,6 @@ async function requestDriveCode(): Promise<string> {
 	const oauth2 = window.google?.accounts?.oauth2
 	if (!oauth2) throw new Error("Could not load Google sign-in.")
 
-	// One popup at a time: concurrent callers share it instead of stacking windows.
 	if (codeFlow) return codeFlow
 	codeFlow = new Promise<string>((resolve, reject) => {
 		const timer = window.setTimeout(
@@ -273,8 +272,6 @@ async function exchangeDriveCode(code: string, mode: "popup" | "redirect"): Prom
 		throw new Error(parsed?.message ?? parsed?.error ?? "Could not connect Google Drive.")
 	}
 	const token = cacheToken(parsed.access_token, parsed.expires_in ?? 3600)
-	// Prove the vault round-trips right now, while the user is watching —
-	// otherwise a dead grant surfaces hours later as a mystery relogin.
 	if (typeof navigator !== "undefined" && navigator.onLine) {
 		const probe = await fetch("/api/auth/token", { method: "POST" }).catch(() => null)
 		vaultProven = !!probe?.ok
@@ -294,8 +291,6 @@ export async function ensureDriveToken(action: DriveAction = "sync"): Promise<st
 	if (hasFreshDriveToken() && cachedToken) return cachedToken.token
 	vaultProven = null
 
-	// Prefer the invisible refresh first: interactive sign-in is only warranted when
-	// the grant itself is gone (first connect, revoked access).
 	if (typeof navigator !== "undefined" && !navigator.onLine) {
 		throw new Error("You're offline - reconnect to sync with Google Drive.")
 	}

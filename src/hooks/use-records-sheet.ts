@@ -9,10 +9,6 @@ export type RecordsSheetFilters = Partial<Record<keyof typeof MONTHLY_FILTERS.pa
 
 const cleared = clearParams(MONTHLY_FILTERS)
 
-/**
- * The Dashboard's Records sheet lives in its URL (`records=1` plus the filters), next to the
- * Dashboard's own `month`, `year` and `scope`, so a drill survives a reload and Back closes it.
- */
 export function useRecordsSheet() {
 	const { params, setParams } = useUrlParams()
 

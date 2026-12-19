@@ -60,7 +60,6 @@ export async function listStatementRules() {
 		db.statement_rules.toArray(),
 		db.statements.toArray(),
 	])
-	// Listed by name so a long list reads like an index; matching still follows creation order.
 	return rules
 		.sort((a, b) => NAME_ORDER.compare(a.name, b.name) || byCreation(a, b))
 		.map(rule => ({
@@ -142,7 +141,6 @@ export async function saveStatementRule(input: RuleInput, id?: string) {
 				id: id ?? newId(),
 				name,
 				enabled: input.enabled,
-				// Stored as the Record form would store the same text: trimmed.
 				conditions: {
 					...input.conditions,
 					items: input.conditions.items.map(item => ({
@@ -193,7 +191,6 @@ export async function previewStatementRule(rule: Pick<StatementRule, "conditions
 type RuleRecommendation = {
 	[F in RuleField]: { rule_id: string; rule_name: string; field: F; value: RuleValue<F> }
 }[RuleField]
-/** Earlier rules win autofill conflicts. */
 export async function statementRecommendations(
 	statementIds: string[],
 ): Promise<RuleRecommendation[]> {

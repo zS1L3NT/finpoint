@@ -37,7 +37,6 @@ export async function importStatements(input: ImportInput): Promise<ImportResult
 		})
 	}
 
-	// Read files before opening IndexedDB's transaction; file I/O can outlive it.
 	const exports = await Promise.all(
 		(single ? input.files.slice(0, 1) : input.files).map(readFile),
 	)
@@ -183,7 +182,6 @@ function descriptionKey(description: string | null | undefined): string {
 	return trimmed === "-" ? "" : trimmed
 }
 
-// Older DBS imports kept "-" in individual references before joining them.
 function dbsDescriptionKey(description: string | null | undefined): string {
 	return (description ?? "").split(", ").map(descriptionKey).filter(Boolean).join(", ")
 }
@@ -247,7 +245,6 @@ async function upsertIndexed(
 					s.is_pending === (data.is_pending ?? 0),
 			)
 			.toArray()
-		// Without an index, the nth identical row in the file matches the nth stored one.
 		const seenKey = `${meta.unique_key}\n${data.is_pending ?? 0}`
 		const seen = seenInFile.get(seenKey) ?? 0
 		seenInFile.set(seenKey, seen + 1)
@@ -312,10 +309,8 @@ async function upsertIndexed(
 }
 
 type Parser = {
-	/** Whether the bank's rows carry a position within their day, which also numbers repeats. */
 	indexed: boolean
 	normalize: (description: string | null | undefined) => string
-	// A method, so a bank can narrow `input` to its own shape.
 	parse(data: Row[], input: ImportInput): Promise<{ rows: Parsed[]; skipped?: number }>
 }
 
@@ -330,7 +325,6 @@ const parsers = {
 					files: ["Account details are missing from this export."],
 				})
 			}
-			// ePOSB Kids exports name the account in several words and split references into Ref1-3.
 			const kids = data.some(row => row.includes("Transaction Ref1"))
 			const info = (details[1] ?? "").split(" ")
 			const accountId = (kids ? info.at(-1) : info[1])?.replace(/-/g, "")

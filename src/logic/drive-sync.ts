@@ -63,7 +63,6 @@ export async function driveStatus(): Promise<DriveStatus> {
 	return { configured: isDriveConfigured(), fileId, lastSyncAt, remoteModifiedTime, lastCheckAt }
 }
 
-/** Whether background sync is paused in this browser. Manual operations still run. */
 export async function driveSyncPaused(): Promise<boolean> {
 	return (await metaGet(PAUSED_KEY)) === "1"
 }
@@ -73,12 +72,10 @@ export async function setDriveSyncPaused(paused: boolean): Promise<void> {
 	else await db.meta.delete(PAUSED_KEY)
 }
 
-/** Stamp a completed Drive round trip (data moved or not). */
 export async function markDriveChecked(): Promise<void> {
 	await db.meta.put({ key: LAST_CHECK_KEY, value: new Date().toISOString() })
 }
 
-/** The hash local changes are measured from: the last sync, else the untouched starter rows. */
 async function baselineHash(): Promise<string | null> {
 	return (await metaGet(LAST_HASH_KEY)) ?? (await metaGet(SEED_HASH_KEY))
 }
@@ -186,8 +183,6 @@ export async function pullDrive(admit?: () => Promise<boolean>): Promise<boolean
 	if (admit && !(await admit())) return false
 
 	const text = await downloadBackupFile(token, fileId)
-	// Hash what the restore stored, not a later read: an edit made while the rest of this
-	// function runs must still differ from the baseline and be pushed.
 	const localHash = await hashSnapshot(await importData(parseImportFile(text)))
 	const meta = await getFileMeta(token, fileId).catch(() => null)
 	const now = new Date().toISOString()

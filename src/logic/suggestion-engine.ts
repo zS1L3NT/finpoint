@@ -13,7 +13,6 @@ import type { LocationValue, RuleField } from "@/types"
 
 const MIN_CHIP_SHARE = 0.25
 
-/** A Record as the learner reads it: its Locations as the text a person types. */
 export type LearnedRecord = ReturnType<typeof resolveRecordChoices> & {
 	location: string | null
 	to_location: string | null

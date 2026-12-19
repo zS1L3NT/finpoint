@@ -169,7 +169,6 @@ export function comparisonSummaries(
 			tables.categories,
 			tables.monthlyBudgets,
 		)
-		// Coverage is a fact about the month, so it looks at every Record, not the scoped ones.
 		const hasActivity =
 			toAnalyticsRecords(
 				tables.records.filter(r => inRange(r.datetime, startKey, endKey)),
@@ -201,10 +200,6 @@ export function comparisonSummaries(
 	return out
 }
 
-/**
- * One month of Records narrowed to a scope ("all" or a Monthly Budget id): split at today into
- * actual and later Records, with their summaries and the comparison months that count.
- */
 export function scopeMonth(date: DateTime, today: DateTime, tables: LoadedTables, scope: string) {
 	const scopeIds = scope === "all" ? null : [scope]
 	const isCurrent = date.hasSame(today, "month")

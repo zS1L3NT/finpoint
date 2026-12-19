@@ -6,7 +6,6 @@ import type { CategoryRow, RecordRow } from "@/data/db"
 import { canUseDefaultMonthlyBudget, canUseMonthlyBudget } from "@/lib/analytics"
 import type { AnalyticsTreatment, MonthlyBudgetChoice, TreatmentChoice } from "@/types"
 
-/** Resolved fields are read models only; choices remain the sole persisted truth. */
 export function resolveRecordChoices(row: RecordRow, category?: CategoryRow) {
 	const analytics_treatment =
 		row.treatment_choice.kind === "explicit"

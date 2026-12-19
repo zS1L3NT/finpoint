@@ -1,12 +1,5 @@
 import { CITY_LIST } from "@/lib/city-list"
 
-/**
- * Locations form one tree of typed places: a Place (shop or venue) inside an Area (branch, mall or
- * park), inside a City, inside a Country. Any level can be skipped. Text reads inner to outer
- * ("Camp5, Paradigm Mall, Johor Bahru, Malaysia") and leaves out the default country and city,
- * so everyday places stay short ("McDonald's, East Coast Park").
- */
-
 export type LocationType = "place" | "area" | "city" | "country"
 
 export type LocationNode = {
@@ -16,7 +9,6 @@ export type LocationNode = {
 	parent_id: string | null
 }
 
-/** A part of a Location as shown, inner to outer. */
 export type LocationPart = { id: string; name: string; type: LocationType }
 
 export type LocationDefaults = { country: string | null; city: string | null }
@@ -40,7 +32,6 @@ export const LOCATION_TYPE_ICONS: Record<LocationType, string> = {
 
 const rank = (type: LocationType) => LOCATION_TYPES.indexOf(type)
 
-/** Whether a Location of `type` may sit directly inside one of `parent` (or at the top). */
 export const fitsInside = (type: LocationType, parent: LocationType | null) =>
 	parent === null || rank(type) < rank(parent)
 
@@ -80,13 +71,11 @@ export function headlineParts(parts: LocationPart[]): LocationPart[] {
 
 export const partsText = (parts: LocationPart[]) => parts.map(part => part.name).join(", ") || null
 
-// ISO 3166-1 alpha-2 regions, named by the browser so nothing needs downloading.
 const REGION_CODES =
 	"AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM IN IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW"
 
 let countryNames: Map<string, string> | undefined
 
-/** Every country name the browser knows, keyed by its lower-case form. */
 function countries() {
 	if (countryNames) return countryNames
 	const names = new Intl.DisplayNames(["en"], { type: "region" })
@@ -100,14 +89,12 @@ function countries() {
 
 export const COUNTRY_NAMES = () => [...countries().values()].sort((a, b) => a.localeCompare(b))
 
-/** The country's usual spelling when `name` is one, ignoring case. */
 export const countryName = (name: string) => countries().get(name.trim().toLowerCase()) ?? null
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
 let cityCountries: Map<string, string[]> | undefined
 
-/** The countries a city of this name is in, by the bundled GeoNames list (see city-list.ts). */
 export function cityCountriesOf(name: string): string[] {
 	if (!cityCountries) {
 		cityCountries = new Map()
@@ -126,11 +113,9 @@ export function cityCountriesOf(name: string): string[] {
 	return cityCountries.get(name.trim().toLowerCase()) ?? []
 }
 
-/** Whether the city list puts a city of this name in `country`. */
 const isCityOf = (name: string, country: string) =>
 	cityCountriesOf(name).some(other => same(other, country))
 
-/** Where a level of some text would land: its name, and whether it is new or a hidden default. */
 type LevelPreview = { name: string; isNew: boolean; hidden: boolean }
 
 /**
@@ -155,7 +140,6 @@ export class LocationIndex {
 		else this.children.set(row.parent_id, [row])
 	}
 
-	/** Undoes `add` for rows a failed placement created. */
 	private forget(rows: LocationNode[]) {
 		for (const row of rows) {
 			this.byId.delete(row.id)
@@ -172,7 +156,6 @@ export class LocationIndex {
 		return this.childrenOf(parent).find(row => same(row.name, name))
 	}
 
-	/** The default country and city that exist, outer first. */
 	get home(): { country?: LocationNode; city?: LocationNode } {
 		const { country: countryName, city: cityName } = this.defaults
 		const country = countryName
@@ -189,7 +172,6 @@ export class LocationIndex {
 		return { country, city }
 	}
 
-	/** Shown nowhere: the default country and city, and a city named like its country. */
 	isHidden(row: LocationNode) {
 		const { country, city } = this.home
 		if (row.id === country?.id || row.id === city?.id) return true
@@ -197,7 +179,6 @@ export class LocationIndex {
 		return row.type === "city" && parent?.type === "country" && same(row.name, parent.name)
 	}
 
-	/** The Location and its parents, inner to outer. */
 	chain(id: string | null): LocationNode[] {
 		const result: LocationNode[] = []
 		for (let row = id ? this.byId.get(id) : undefined; row; ) {
@@ -222,7 +203,6 @@ export class LocationIndex {
 		return partsText(this.parts(id))
 	}
 
-	/** Whether `id` is `scope` or sits inside it. */
 	within(id: string | null, scope: string) {
 		return this.chain(id).some(row => row.id === scope)
 	}
@@ -248,8 +228,6 @@ export class LocationIndex {
 			return row
 		}
 
-		// A name may hold commas itself (an upgraded Place keeps its old text whole), so each step
-		// tries the longest run of the parts left before a single one.
 		const match = (parentId: string | null, from: number) => {
 			for (let end = outer.length; end > from; end--) {
 				const row = this.child(parentId, outer.slice(from, end).reverse().join(", "))
@@ -267,8 +245,6 @@ export class LocationIndex {
 			return null
 		}
 
-		// Where the text starts: a top-level Location, a country, a place inside the defaults,
-		// or a single Location elsewhere with that name.
 		const [first = ""] = outer
 		let parent: LocationNode | null = null
 		let index = 0
@@ -295,7 +271,6 @@ export class LocationIndex {
 				(homeCity && match(homeCity.id, 0)) ?? (homeCountry && match(homeCountry.id, 0))
 			const elsewhere = nearby ? null : anywhere()
 			const found = nearby || elsewhere
-			// A city the list places in one country starts there; the city itself follows below.
 			const cities = cityCountriesOf(first)
 			const cityCountry = cities.length === 1 ? cities[0] : undefined
 			if (found) {
@@ -313,8 +288,6 @@ export class LocationIndex {
 
 		while (index < outer.length) {
 			let found = match(parent?.id ?? null, index)
-			// A country's places sit in its city when the text skips the city: the default city,
-			// or a city named like its country (Singapore, Singapore).
 			if (
 				!found &&
 				parent?.type === "country" &&
@@ -344,7 +317,6 @@ export class LocationIndex {
 		const rest = outer.slice(index)
 		if (!rest.length) return { id: parent?.id ?? null, created, changed }
 		if (!create) return { id: null, created, changed }
-		// A place something sits inside becomes an Area.
 		const grand = parent?.parent_id ? this.byId.get(parent.parent_id) : undefined
 		const parentType =
 			parent?.type === "place" && fitsInside("area", grand?.type ?? null)
@@ -365,7 +337,6 @@ export class LocationIndex {
 		return { id: parent?.id ?? null, created, changed }
 	}
 
-	/** Where some text would land, outer level first, without storing anything. */
 	preview(text: string): { levels: Partial<Record<LocationType, LevelPreview>> } | string {
 		const copy = new LocationIndex(
 			[...this.byId.values()].map(row => ({ ...row })),
@@ -388,12 +359,6 @@ export class LocationIndex {
 
 const TOO_DEEP = "Use at most four parts: Place, Area, City and Country."
 
-/**
- * The types for new parts, outer to inner, inside a parent of `parent` type. Above a city, a part
- * the city list knows is the City and the parts inside it its Area and Place. Otherwise the
- * innermost part is a Place and the one outside it an Area; a third part under a country is
- * its City.
- */
 function typesFor(
 	parent: LocationType | null,
 	parts: string[],
@@ -489,7 +454,6 @@ export function locationInputSuggestions(input: string, known: string[]): string
 	const prefixSet = new Set(prefixLower)
 	const nextStarts = (part: string | undefined) => !tail || matchesWordStart(part ?? "", tail)
 
-	// 1. Known places that already continue what is typed.
 	for (const place of known) {
 		const parts = locationParts(place).map(part => part.toLowerCase())
 		if (parts.length <= prefixLower.length) continue
@@ -497,8 +461,6 @@ export function locationInputSuggestions(input: string, known: string[]): string
 		if (nextStarts(parts[prefixLower.length])) add(place)
 	}
 
-	// 2. Outer places of a known place named like the last typed part ("Din Tai Fung, Paradigm
-	//    Mall, " → "…, Johor Bahru, Malaysia").
 	const last = prefixLower.at(-1)
 	for (const place of known) {
 		const parts = locationParts(place)
@@ -508,8 +470,6 @@ export function locationInputSuggestions(input: string, known: string[]): string
 		if (nextStarts(outer[0])) add(`${prefix}, ${outer.join(", ")}`)
 	}
 
-	// 3. Known places appended after the typed inner part, matching on their first part, with
-	//    places that contain others ahead of the rest.
 	const parents = new Set(
 		known.flatMap(place => {
 			const parts = locationParts(place)

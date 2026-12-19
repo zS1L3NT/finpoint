@@ -11,7 +11,6 @@ import { ValidationError } from "@/logic/validate"
 
 export type LocationTreeNode = LocationPart & {
 	parent_id: string | null
-	/** Records here or inside, each counted once. */
 	count: number
 	/** The default country or city, or a city named like its country: shown nowhere else. */
 	hidden: boolean
@@ -37,7 +36,6 @@ export async function placeLocation(index: LocationIndex, text: string | null, f
 	return result.id
 }
 
-/** Removes Locations no Record uses and nothing sits inside. */
 export async function pruneLocations() {
 	const [rows, records] = await Promise.all([db.locations.toArray(), db.records.toArray()])
 	const used = new Set(records.flatMap(r => [r.location_id, r.to_location_id]))
@@ -91,10 +89,6 @@ export async function listLocationTree() {
 	return { nodes, home: { country: country?.id ?? null, city: city?.id ?? null } }
 }
 
-/**
- * Keeps Statement Rule text naming the same Locations when the default location changes: each
- * rule's text is read with the old defaults, then written out again with the new ones.
- */
 export async function rewriteRulesForDefaults(before: LocationDefaults, after: LocationDefaults) {
 	await db.transaction(
 		"rw",

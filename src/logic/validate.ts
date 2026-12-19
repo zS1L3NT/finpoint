@@ -21,13 +21,11 @@ export class ValidationError extends Error {
 	}
 }
 
-/** What the user calls a persisted field when the key reads differently: "color" shows as Colour. */
 const FIELD_LABELS: Record<string, string> = { color: "Colour" }
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const DATETIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
 
-/** Whether "yyyy-MM-ddTHH:mm" names a real moment: the patterns alone accept 31 February. */
 function onCalendar(value: string): boolean {
 	const date = new Date(`${value}:00Z`)
 	return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 16) === value

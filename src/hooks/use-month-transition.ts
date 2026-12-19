@@ -18,12 +18,6 @@ function takeMonthDirection(): -1 | 0 | 1 {
 	return direction
 }
 
-/**
- * Nudges the content in the direction of travel once the new month's data is on screen, so
- * stepping forward/back reads as time moving. `dataKey` identifies the month the rendered data
- * belongs to (null before the first load). Skips the first data and any change that was not
- * armed by month navigation.
- */
 export function useMonthTransition(
 	ref: React.RefObject<HTMLElement | null>,
 	dataKey: string | null,
@@ -53,15 +47,8 @@ export function useMonthTransition(
 	}, [ref, dataKey])
 }
 
-/** Classes for month content that still shows the previous month's data and is dimmed. */
 export const STALE_MONTH_CLASS = "opacity-50 transition-opacity duration-200 ease-out"
 
-/**
- * Whether stale month content should be dimmed: only once it has stayed stale for 150ms, so quick
- * loads swap straight in and slow ones read as loading, not as wrong numbers. The wait is a timer,
- * not a transition delay: a CSS transition that began for a quick load kept running after the
- * dim class was removed, and dipped the whole page to half opacity just after the month's fade-in.
- */
 export function useStaleDim(stale: boolean): boolean {
 	const [waited, setWaited] = useState(false)
 

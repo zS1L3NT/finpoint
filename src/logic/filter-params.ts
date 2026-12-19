@@ -6,12 +6,10 @@
 /** URLSearchParams, or any map of the same params. */
 export type ParamSource = { get(name: string): string | null | undefined }
 
-/** `"true"` is true, `"false"` is false, anything else is no filter. */
 function flagParam(value: string | null | undefined): boolean | undefined {
 	return value === "true" ? true : value === "false" ? false : undefined
 }
 
-/** As `flagParam`, also reading `"1"` as true and `"0"` as false. */
 function looseFlagParam(value: string | null | undefined): boolean | undefined {
 	return value === "true" || value === "1"
 		? true
@@ -20,25 +18,21 @@ function looseFlagParam(value: string | null | undefined): boolean | undefined {
 			: undefined
 }
 
-/** A comma-joined id list; absent when nothing is named. */
 function listParam(value: string | null | undefined): string[] | undefined {
 	const ids = (value ?? "").split(",").filter(Boolean)
 	return ids.length ? ids : undefined
 }
 
-/** A finite number; absent when empty or not numeric. */
 function numberParam(value: string | null | undefined): number | undefined {
 	if (!value) return undefined
 	const number = Number(value)
 	return Number.isFinite(number) ? number : undefined
 }
 
-/** Text; absent when empty. */
 function textParam(value: string | null | undefined): string | undefined {
 	return value || undefined
 }
 
-/** Text where `all` names nothing: the Statements list's Account. */
 function accountParam(value: string | null | undefined): string | undefined {
 	return value === "all" ? undefined : textParam(value)
 }
@@ -55,10 +49,6 @@ const RULES = {
 type Rule = keyof typeof RULES
 type Params = Record<string, Rule>
 
-/**
- * Where one active-filter slot reads from: a string is a param's raw value (an `account` of `all`
- * reads as none), `{ parsed }` is true when the param parses to something set.
- */
 type Source = string | { parsed: string }
 
 /**
@@ -92,7 +82,6 @@ export function parseFilters<P extends Params>(
 	) as { [K in Names<P>]: ReturnType<(typeof RULES)[P[K]]> }
 }
 
-/** Each param as the URL holds it, `null` when absent. */
 export function rawParams<P extends Params>(
 	spec: FilterSpec<P>,
 	source: ParamSource,
@@ -102,7 +91,6 @@ export function rawParams<P extends Params>(
 	) as { [K in Names<P>]: string | null }
 }
 
-/** The params the URL holds with a value. */
 export function presentParams<P extends Params>(
 	spec: FilterSpec<P>,
 	source: ParamSource,
