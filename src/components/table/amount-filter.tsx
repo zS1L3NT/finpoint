@@ -65,7 +65,6 @@ function readRange(value: AmountRange): Draft {
 	}
 }
 
-/** Upper bound of a one-direction draft; 0 means "only $0.00 amounts". */
 function upperBound(draft: Draft) {
 	if (draft.comparison === "least") return null
 	return Number(draft.comparison === "between" ? draft.to : draft.from)
@@ -121,7 +120,6 @@ export default function AmountFilter({
 				max: draft.to ? `${Number(draft.to)}` : null,
 			})
 		} else if (upperBound(draft) === 0) {
-			// Zero is neither paid nor received, so it ignores the direction.
 			onChange({ min: "0", max: "0" })
 		} else {
 			const from = `${Math.max(0.01, Number(draft.from))}`

@@ -17,14 +17,8 @@ import type { LocationTreeNode, listLocationTree } from "@/logic/locations"
 
 export type LocationTree = Awaited<ReturnType<typeof listLocationTree>>
 
-/** A row of the Location filter, as browsed or searched. */
 type LocationRow = { node: LocationTreeNode; depth: number; branch: boolean; dim: boolean }
 
-/**
- * Locations as one tree, every row shaped alike: the default country's places first (its name and
- * default city are hidden, as everywhere), then everywhere else. Searching keeps each match under
- * its parents and lists everything inside it; searching the default's own name lists its places.
- */
 export default function LocationFilter({
 	tree,
 	selected,
@@ -40,7 +34,6 @@ export default function LocationFilter({
 	const needle = search.trim().toLowerCase()
 	const selectedNode = tree.nodes.find(node => node.id === selected)
 
-	// Hidden levels lift their children into their place.
 	const byParent = new Map<string | null, LocationTreeNode[]>()
 	for (const node of tree.nodes)
 		byParent.set(node.parent_id, [...(byParent.get(node.parent_id) ?? []), node])
@@ -63,7 +56,6 @@ export default function LocationFilter({
 	const matches = (node: LocationTreeNode) => node.name.toLowerCase().includes(needle)
 	const hasMatch = (node: LocationTreeNode): boolean =>
 		matches(node) || shownChildren(node.id).some(hasMatch)
-	// Inside a match, every row shows: filtering by a place includes everything in it.
 	const rowsOf = (roots: LocationTreeNode[], depth: number, within = false): LocationRow[] =>
 		roots.flatMap(node => {
 			const children = shownChildren(node.id)
@@ -76,7 +68,6 @@ export default function LocationFilter({
 			]
 		})
 	const sectionRows = sections.map(section => {
-		// The default's own name finds it, with all of its places beneath.
 		if (needle && section.home && matches(section.home))
 			return {
 				...section,
@@ -205,7 +196,6 @@ function LocationFilterRow({
 	row: LocationRow
 	checked: boolean
 	collapsed: boolean
-	/** Unset while searching, when every branch with a match stays open. */
 	onToggle?: (id: string) => void
 	onSelect: () => void
 }) {

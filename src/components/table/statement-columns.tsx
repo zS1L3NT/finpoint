@@ -13,9 +13,7 @@ type StatementRow = Statement & { pivot?: Allocation }
 type StatementTableOptions = {
 	amount?: "amount" | "allocable" | "allocated"
 	showAccount?: boolean
-	/** Opens the Statement. Pass the same handler as the table's `onRowClick`, so the whole row opens it. */
 	onOpen?: (statement: Statement) => void
-	/** Rows sit under day headers, so only the time is shown. */
 	grouped?: boolean
 }
 
@@ -82,9 +80,6 @@ function StatementAmount({
 	)
 }
 
-/**
- * The Statement's description. With `onOpen` it opens the Statement in place.
- */
 function StatementTitle({
 	statement,
 	onOpen,
@@ -92,7 +87,6 @@ function StatementTitle({
 	statement: Statement
 	onOpen?: (statement: Statement) => void
 }) {
-	// A real link, so a modified click still opens the Statement over its list in a new tab.
 	return (
 		<Link
 			href={pathStatement(statement.id)}
@@ -120,7 +114,6 @@ export function useStatementColumns<TStatement extends StatementRow>({
 		(): ColumnDef<TStatement>[] => [
 			{
 				header: "Statement",
-				// Sized to match Record lists, so Amount, then Time, sit beside the title.
 				meta: { width: "w-2/5" },
 				cell: ({ row }) => (
 					<div className="min-w-0">
@@ -148,7 +141,6 @@ export function useStatementColumns<TStatement extends StatementRow>({
 			},
 			{
 				header: grouped ? "Time" : "Date",
-				// Padded off the right-aligned Amount before it; the last column, so it takes the rest.
 				meta: { width: "pl-8" },
 				cell: ({ row }) => (
 					<span className="text-muted-foreground tabular-nums">
@@ -174,7 +166,6 @@ export function useStatementMobileRow<TStatement extends StatementRow>({
 		() => (row: Row<TStatement>) => {
 			const statement = row.original
 			const time = formatRowTime(statement.datetime, grouped)
-			// Three cells (main, amount, actions) for the list's shared subgrid.
 			return (
 				<>
 					<div className="flex min-w-0 items-center gap-3">
@@ -183,7 +174,6 @@ export function useStatementMobileRow<TStatement extends StatementRow>({
 							<p className="flex">
 								<StatementTitle statement={statement} onOpen={onOpen} />
 							</p>
-							{/* Badges share the second line so the title keeps the full width. */}
 							<p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
 								<StatementBadges
 									statement={statement}

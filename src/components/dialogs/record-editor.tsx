@@ -58,10 +58,6 @@ import type { Allocation, CategoryWithChildren, Record, Statement } from "@/type
 
 type RecordStatement = Statement & { pivot?: Allocation }
 
-/**
- * A Record in a modal. Rows open it as a read-only preview, and Edit swaps the same modal to the
- * form; `initialMode="edit"` skips the preview for callers that are already showing the Record.
- */
 export default function RecordEditorDialog({
 	record,
 	statements,
@@ -79,22 +75,16 @@ export default function RecordEditorDialog({
 	isOpen: boolean
 	setIsOpen: (isOpen: boolean) => void
 	trigger?: React.ReactElement
-	/** Where the dialog mounts: the sheet it was opened from, when there is one. */
 	container?: HTMLElement | null
 	initialMode?: "view" | "edit"
-	/** Extra footer action in preview mode, such as detaching the Record from the open Budget. */
 	previewAction?: React.ReactNode
 }) {
 	const { open, setIsOpen, onOpenChangeComplete } = useDialogCloseAnimation(isOpen, onOpenChange)
 	const [mode, setMode] = useState(initialMode)
-	// Whether this opening has been to the form, so the preview hands focus back to Edit.
 	const [hasEdited, setHasEdited] = useState(false)
 	const editButton = useRef<HTMLButtonElement>(null)
 	const { locked, run } = useSubmitLock(isOpen && mode === "edit")
-	// Resolve the Monthly Budget lookup before the popup mounts so the
-	// Analytics select keeps its laid-out label from the first frame.
 	const monthlyBudgets = useLiveQuery(() => listMonthlyBudgets(), [])
-	// The preview follows saves, from this form or another tab, as they land.
 	const live = useLiveQuery(() => getRecord(record.id).catch(() => null), [record.id])
 	const current = live ?? { ...record, statements }
 	const seed =
@@ -125,7 +115,6 @@ export default function RecordEditorDialog({
 			{monthlyBudgets === undefined || live === undefined ? null : (
 				<DialogContent
 					container={container}
-					// The preview opens on Edit, so Enter goes straight to the form.
 					initialFocus={mode === "view" ? editButton : undefined}
 					className={mode === "view" ? "md:max-w-2xl" : "md:max-w-4xl"}
 				>
@@ -186,10 +175,8 @@ function RecordEditForm({
 	monthlyBudgets: Awaited<ReturnType<typeof listMonthlyBudgets>>
 	locked: boolean
 	run: (operation: () => Promise<boolean>) => Promise<void>
-	/** Opened from the preview: the form takes focus from the Edit button it replaced. */
 	focusFirstField: boolean
 	close: () => void
-	/** Saved or cancelled: back to the preview, or closed when there was none. */
 	onDone: () => void
 }) {
 	const defaultFilterStartDate = useDefaultFilterStartDate()
@@ -207,7 +194,6 @@ function RecordEditForm({
 	const [attached, setAttached] = useState(statements)
 	const [isAttachingStatement, setIsAttachingStatement] = useState(false)
 	const [submitError, setSubmitError] = useState("")
-	// The first Delete click arms; the second deletes. Closing the dialog disarms.
 	const [armed, setArmed] = useState(false)
 
 	const api = useApiFormErrors()
@@ -379,7 +365,6 @@ function RecordEditForm({
 	return (
 		<>
 			<RecordDialogHeader record={record} label="Edit Record" compact>
-				{/* Narrow screens stack the allocations under the form, so a jump leads to them. */}
 				<div className="flex gap-2 lg:hidden">
 					<Button
 						type="button"
@@ -399,8 +384,6 @@ function RecordEditForm({
 				<form
 					id="record-editor-form"
 					ref={formElement}
-					// From the preview, the form fades in where the preview was; a popup opening straight
-					// to the form enters as a whole.
 					className={cn(
 						"grid gap-6 lg:grid-cols-[2fr_3fr] lg:gap-8",
 						focusFirstField && "fade-in animate-in duration-150 ease-out",
@@ -425,7 +408,6 @@ function RecordEditForm({
 							/>
 						</PreviewSection>
 
-						{/* Analytics follows the details; the allocations take the other column. */}
 						<RecordAnalytics
 							form={form}
 							fields={RECORD_FIELDS}
@@ -479,13 +461,11 @@ function RecordEditForm({
 						</PreviewSection>
 					</div>
 
-					{/* Phones end the form with Delete, so the footer is just Cancel and Save. */}
 					{deleteButton("w-full sm:hidden")}
 				</form>
 			</DialogBody>
 
 			<DialogFooter className="sm:items-center">
-				{/* Phones keep Delete in the form, so this holds only an error there. */}
 				<div
 					className={cn(
 						"mr-auto flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center",
@@ -513,7 +493,6 @@ function RecordEditForm({
 	)
 }
 
-/** The Record's icon, title and status, with its amount across from them, above either mode. */
 function RecordDialogHeader({
 	record,
 	label,
@@ -541,7 +520,6 @@ function RecordDialogHeader({
 	)
 }
 
-/** What a row opens: the Record laid out like its form, read-only, with Edit to change it. */
 function RecordPreview({
 	record,
 	categories,
@@ -554,7 +532,6 @@ function RecordPreview({
 	record: Record & { statements: RecordStatement[] }
 	categories: CategoryWithChildren[]
 	editButton: React.RefObject<HTMLButtonElement | null>
-	/** Back from the form: Edit takes focus again, where the Save or Cancel press left off. */
 	focusEdit: boolean
 	onEdit: () => void
 	onOpenStatement?: (statement: RecordStatement) => void
@@ -567,7 +544,6 @@ function RecordPreview({
 	const usesMonthlyBudget = canUseMonthlyBudget(record.analytics_treatment, record.amount)
 	const parentCategory = categories.find(c => c.id === record.category.parent_category_id)
 	const when = parseDatetime(record.datetime)
-	// Midnight means "no time recorded".
 	const time =
 		when.isValid && when.toFormat("h:mm a") !== "12:00 AM" ? when.toFormat("h:mm a") : null
 
@@ -576,8 +552,6 @@ function RecordPreview({
 			<RecordDialogHeader record={record} label="Record" />
 
 			<DialogBody>
-				{/* One column, top to bottom: the facts, then Analytics, then the Allocations. */}
-				{/* Back from the form, the preview fades in where it was; opening, the popup enters whole. */}
 				<PreviewSections
 					className={cn(focusEdit && "fade-in animate-in duration-150 ease-out")}
 				>
@@ -723,7 +697,6 @@ function RecordPreview({
 				</PreviewSections>
 			</DialogBody>
 
-			{/* The corner X and Escape close. */}
 			<DialogFooter>
 				{previewAction}
 				<Button ref={editButton} type="button" onClick={onEdit}>

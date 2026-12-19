@@ -19,7 +19,6 @@ import { formatCurrency, round2 } from "@/lib/utils"
 import type { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import type { CategoryWithChildren, RuleField, Statement } from "@/types"
 
-/** What the Record creator and the Record editor have in common; the editor's form adds its revision. */
 type RecordFormValues = {
 	title: string
 	people: string[]
@@ -42,12 +41,10 @@ type Completions = {
 	locationTree?: React.ComponentProps<typeof LocationField>["tree"]
 }
 
-/** The creator's rule autofill: its notes, the touch that drops a note, and the learned chips. */
 type Autofill = {
 	note: (field: RuleField) => string | undefined
 	touch: (field: RuleField) => void
 	suggestions: (field: RuleField) => React.ReactNode
-	/** Set only with Statements to infer from. */
 	datetime?: (value: string) => { date?: string; time?: string }
 	amount?: string
 }
@@ -84,7 +81,6 @@ export const { useAppForm, withFieldGroup } = createFormHook({
 	formComponents: {},
 })
 
-/** Title to Description, with the Mismatch note under Amount. */
 export const RecordFields = withFieldGroup<
 	RecordFormValues,
 	unknown,
@@ -116,7 +112,6 @@ export const RecordFields = withFieldGroup<
 			allocated: round2(state.values.statements.reduce((acc, el) => acc + el.amount, 0)),
 		}))
 		const isIncompleteAmount = mismatch.allocated !== mismatch.amount
-		// A field and its suggestions are one group, close together.
 		const grouped = (field: RuleField, input: React.ReactNode) =>
 			autofill ? (
 				<div className="grid gap-2">
@@ -292,7 +287,6 @@ export const RecordFields = withFieldGroup<
 	},
 })
 
-/** The Analytics section: Treatment and Monthly budget, beside the Category it follows. */
 export const RecordAnalytics = withFieldGroup<
 	RecordFormValues,
 	unknown,
@@ -344,16 +338,12 @@ export const RecordAnalytics = withFieldGroup<
 	},
 })
 
-/** One Statement a Record allocates, in the order of the form's `statements`. */
 type AllocationRow = {
 	statement: Statement
-	/** What the Statement has left to allocate, shown beside the amount. */
 	allocable: number
-	/** Present when the form may drop the Allocation. */
 	onRemove?: () => void
 }
 
-/** The Allocation cards, one amount field each. */
 export const RecordAllocations = withFieldGroup<
 	RecordFormValues,
 	unknown,

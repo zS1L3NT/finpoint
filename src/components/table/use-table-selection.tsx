@@ -13,14 +13,12 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { TABLE_WIDTH_CLASSNAMES } from "@/lib/table-width-classnames"
 
 type Options<T> = {
-	/** The rows in display order: Shift+click ranges and select-all cover exactly these. */
 	rows: T[]
 	selectedIds: string[]
 	setSelectedIds: React.Dispatch<React.SetStateAction<string[]>>
 	rowLabel: (row: T) => string
 	allLabel: string
 	groupLabel: (dayKey: string) => string
-	/** Widens the row and select-all checkboxes' click target past the box, clear of the row. */
 	targetClassName: string
 }
 
@@ -33,7 +31,6 @@ export function useTableSelection<T extends { id: string }>({
 	groupLabel,
 	targetClassName,
 }: Options<T>) {
-	// Shift+click ticks or unticks every row between the last checkbox clicked and this one.
 	const anchorId = useRef<string | null>(null)
 	const setIds = (ids: string[], pick: boolean) =>
 		setSelectedIds(prev =>
@@ -61,13 +58,11 @@ export function useTableSelection<T extends { id: string }>({
 	const allState = groupState(allIds)
 	const clearSelection = () => {
 		setSelectedIds([])
-		// The bar holding Clear goes away, so focus lands on the visible select-all checkbox.
 		const box = [...document.querySelectorAll<HTMLElement>("[data-select-all]")].find(
 			element => element.offsetParent,
 		)
 		box?.focus()
 	}
-	// Escape clears the selection unless it is closing something else first.
 	const hasSelection = selectedIds.length > 0
 	useEffect(() => {
 		if (!hasSelection) return
@@ -107,14 +102,12 @@ export function useTableSelection<T extends { id: string }>({
 	)
 	const selectColumn: ColumnDef<T> = {
 		id: "select",
-		// No side padding on the header or the cells, so every checkbox shares one centred rail.
 		meta: { width: `${TABLE_WIDTH_CLASSNAMES.CHECKBOX} px-0` },
 		header: () => <div className="flex justify-center">{allCheckbox}</div>,
 		cell: ({ row }) => (
 			<div className="flex items-center justify-center">{rowCheckbox(row.original)}</div>
 		),
 	}
-	/** The leading cell of a day group: ticks or unticks every row of that day. */
 	const groupLeading = (key: string, dayRows: T[]) => {
 		const ids = dayRows.map(row => row.id)
 		const state = groupState(ids)

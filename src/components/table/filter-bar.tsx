@@ -13,7 +13,6 @@ import { cn } from "@/lib/utils"
 export const FILTER_CONTROL_CLASS =
 	"border-border bg-input/20 text-foreground hover:bg-muted dark:bg-input/30 dark:hover:bg-muted"
 
-// A filter away from its default also gets weight and a clear button, so it is not colour-only.
 const ACTIVE_FILTER_CLASS =
 	"border-primary bg-primary/10 font-medium hover:bg-primary/15 dark:bg-primary/15 dark:hover:bg-primary/20"
 
@@ -62,10 +61,6 @@ export function FilterBar({
 	return (
 		<div
 			className={cn(
-				// Every filter is 9.5rem wide from sm up, on every page and whatever its value, so a long
-				// value such as a date range truncates inside its control instead of resizing it. View
-				// pickers (data-filter-view) keep their whole label; Clear (data-filter-clear) only
-				// needs its content.
 				"grid w-full grid-cols-2 gap-2 *:w-full *:min-w-0 sm:flex sm:flex-wrap sm:*:w-38 sm:*:data-filter-view:w-auto sm:*:data-filter-view:min-w-38 sm:*:data-filter-clear:w-auto",
 				className,
 			)}
@@ -89,7 +84,6 @@ export function ClearFiltersButton({
 			type="button"
 			variant="ghost"
 			data-filter-clear
-			// A quiet ghost action: it only resets the filters beside it.
 			className={cn(
 				"w-full text-muted-foreground hover:text-foreground sm:justify-start",
 				className,
@@ -103,7 +97,6 @@ export function ClearFiltersButton({
 	)
 }
 
-// A Select whose default is "all": `value` is null at the default, so null means inactive.
 export function FilterSelect({
 	name,
 	icon,

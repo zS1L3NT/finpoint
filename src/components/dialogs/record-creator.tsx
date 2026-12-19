@@ -75,8 +75,6 @@ export default function RecordCreatorDialog({
 		people: [],
 		locationTree: undefined,
 	}
-	// Resolve the Monthly Budget lookup before the popup mounts so the
-	// Analytics select keeps its laid-out label from the first frame.
 	const monthlyBudgets = useLiveQuery(() => listMonthlyBudgets(), [])
 
 	// Rules, learned chips and similar Statements read the whole workspace, so they wait for the
@@ -102,7 +100,6 @@ export default function RecordCreatorDialog({
 		return () => clearTimeout(id)
 	}, [isOpen])
 	const statementKey = statements.map(s => s.id).join(",")
-	// Other allocable Statements of the same kind can take this Record's details in one go.
 	const similar = useLiveQuery(
 		() => (ready ? similarStatements(statementKey.split(",").filter(Boolean)) : []),
 		[ready, statementKey],
@@ -111,10 +108,7 @@ export default function RecordCreatorDialog({
 	const ruleSession = useRef("")
 	const appliedAutofill = useRef(false)
 	const touchedFields = useRef(new Set<RuleField>())
-	// Rule name per autofilled field; editing the field drops its mark.
 	const [autofilledBy, setAutofilledBy] = useState<Partial<Record<RuleField, string>>>({})
-	// Learned chips wait for rule autofill, so a chip for the value a rule is about to fill never
-	// flashes in and out.
 	const [autofillSettled, setAutofillSettled] = useState(false)
 
 	const [submitError, setSubmitError] = useState("")
@@ -123,7 +117,6 @@ export default function RecordCreatorDialog({
 	const { locked, run } = useSubmitLock(isOpen)
 
 	const inferredDatetime = inferRecordDatetime(statements)
-	// The date and the time are filled in, and edited away, independently.
 	const datetimeNote = (value: string) => ({
 		date:
 			value.slice(0, 10) !== inferredDatetime.value.slice(0, 10)
@@ -131,8 +124,6 @@ export default function RecordCreatorDialog({
 				: inferredDatetime.source === "description"
 					? "Inferred from the Statement description."
 					: "Copied from the Statement date.",
-		// The date and the time are marked apart: a date without a time fills midnight, which
-		// leaves the time unmarked as if the user had not been given one.
 		time:
 			value.slice(11) !== inferredDatetime.value.slice(11) || !inferredDatetime.hasTime
 				? undefined
@@ -221,8 +212,6 @@ export default function RecordCreatorDialog({
 	const analyticsCategory = categoriesFlat.find(category => category.id === analytics.categoryId)
 
 	const current = useStore(form.store, state => state.values)
-	// A typed title and an entered time join the evidence; how much each counts is learned from
-	// this workspace.
 	const learned = useLiveQuery(
 		() =>
 			ready
@@ -235,7 +224,6 @@ export default function RecordCreatorDialog({
 				: undefined,
 		[ready, statementKey, current.title, current.datetime, current.people.join("\n")],
 	)
-	// A rule names everyone and a chip adds one person; either way a place comes whole.
 	const applyRecommendation = (item: RecordSuggestion | RuleRecommendation) => {
 		if (item.field === "people")
 			form.setFieldValue(
@@ -435,7 +423,6 @@ export default function RecordCreatorDialog({
 								/>
 							</div>
 
-							{/* With none to allocate, the form is the whole dialog. */}
 							<div
 								className={cn(
 									"flex flex-col gap-4",

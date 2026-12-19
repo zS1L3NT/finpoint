@@ -41,7 +41,6 @@ const COPY = {
 	},
 }
 
-/** Creates a budget, or edits `budget`; an edit latches its close and can delete the budget. */
 export default function BudgetDialog({
 	budget,
 	isOpen,

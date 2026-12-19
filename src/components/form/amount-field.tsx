@@ -10,19 +10,16 @@ import { Input } from "@/components/ui/input"
 import { cn, round2 } from "@/lib/utils"
 
 type Props = FormFieldProps & {
-	/** Names the input when `label` is left out, as in a card whose title already says what it is. */
 	ariaLabel?: string
 	value: number
 	placeholder?: string
 	min?: number
 	max?: number
 	suffix?: React.ReactNode
-	/** Marks an amount that does not match its Allocations yet. */
 	incomplete?: boolean
 	onChange: (value: number) => void
 }
 
-/** Two decimals once the value has cents, so -14.5 reads as -14.50 like the header above it. */
 // An exiting card can still render once with its value gone, so a missing one stays plain text.
 const format = (value: number) =>
 	typeof value === "number" && !Number.isInteger(value) ? value.toFixed(2) : `${value}`

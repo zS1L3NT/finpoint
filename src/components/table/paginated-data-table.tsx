@@ -26,7 +26,6 @@ function PaginatedDataTable<TData extends { id: string }, TValue>({
 	selectedIds?: string[]
 	emptyMessage?: string
 	mobileRow?: (row: Row<TData>) => React.ReactNode
-	/** Heads the narrow-screen list, which otherwise has no header row. */
 	listHeader?: React.ReactNode
 	loading?: boolean
 	groupBy?: RowGroup<TData>

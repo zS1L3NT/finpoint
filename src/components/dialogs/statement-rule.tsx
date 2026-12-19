@@ -52,7 +52,6 @@ import type {
 	RuleValue,
 } from "@/types"
 
-/** A saved rule to edit, or a suggested draft (no id) to review before creating it. */
 type Rule = RuleInput & { id?: string }
 
 const UNSET = "unset"
@@ -88,7 +87,6 @@ export default function StatementRuleDialog({
 
 	const { locked, run } = useSubmitLock(isOpen)
 
-	// Seeds on open and for a different rule, not for a background write to the same one.
 	useSeed(isOpen ? (rule ? (rule.id ?? "draft") : "new") : null, () => {
 		setName(rule?.name ?? "")
 		setMode(rule?.conditions.mode ?? "all")
@@ -239,7 +237,6 @@ export default function StatementRuleDialog({
 				tree={completions?.locationTree}
 				suggestions={completions?.locations.map(option => option.text) ?? []}
 				errors={{ location: getApiFieldErrors(`actions.${field}.value`), to_location: [] }}
-				// On phones the row's grid places the toggle beside the label and the input under both.
 				className="max-sm:contents max-sm:*:last:col-span-2"
 				onChange={next =>
 					setAction(
@@ -414,7 +411,6 @@ export default function StatementRuleDialog({
 											key={field}
 											className={cn(
 												"grid grid-cols-1 items-start gap-x-3 gap-y-1.5 sm:grid-cols-[7rem_minmax(0,1fr)]",
-												// The Location toggle sits on its label's line, as in the Record editor.
 												field === "location" &&
 													"max-sm:grid-cols-[minmax(0,1fr)_auto]",
 											)}
@@ -514,7 +510,6 @@ export default function StatementRuleDialog({
 	)
 }
 
-/** Marks every stretch of text a condition matched. */
 function highlight(text: string, patterns: RegExp[]) {
 	const marked = new Array<boolean>(text.length).fill(false)
 	for (const pattern of patterns)

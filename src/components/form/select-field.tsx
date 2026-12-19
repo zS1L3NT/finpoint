@@ -15,7 +15,6 @@ type Props = FormFieldProps & {
 	placeholder?: string
 	/** `short` is what the trigger shows when that item is chosen, for long menu labels. */
 	items: { value: string; label: string; short?: string; disabled?: boolean }[]
-	/** A muted line under the control, such as where the chosen value comes from. */
 	hint?: React.ReactNode
 	onChange: (value: string) => void
 }
@@ -71,7 +70,6 @@ export default function SelectField({
 			className={className}
 		>
 			{hint ? (
-				// The control and its hint share one wrapper with a small gap, like a field and its suggestions.
 				<div className="flex flex-col gap-1">
 					{control}
 					<FieldDescription>{hint}</FieldDescription>

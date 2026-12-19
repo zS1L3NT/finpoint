@@ -13,7 +13,6 @@ import {
 type Props<T> = FormFieldProps & {
 	value: T | null
 	placeholder?: string
-	/** Names the clear button for assistive technology, such as "Clear Category". */
 	clearLabel: string
 	emptyText?: string
 	limit?: number

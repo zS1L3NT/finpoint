@@ -49,10 +49,8 @@ function DataTable<TData extends { id: string }, TValue>({
 	selectedIds?: string[]
 	emptyMessage?: string
 	mobileRow?: (row: Row<TData>) => React.ReactNode
-	/** Heads the narrow-screen list, which otherwise has no header row. */
 	listHeader?: React.ReactNode
 	loading?: boolean
-	/** Names the page the rows came from, so a page change fades them instead of refiltering. */
 	pageKey?: string
 	groupBy?: RowGroup<TData>
 	onRowClick?: (row: TData) => void
@@ -83,7 +81,6 @@ function DataTable<TData extends { id: string }, TValue>({
 	const clickRow = (row: TData) => (event: React.MouseEvent) => {
 		if (onRowClick && !isInteractiveTarget(event.target)) onRowClick(row)
 	}
-	// Only selectable tables animate rows leaving; elsewhere removals stay immediate.
 	const Leaving = selectedIds ? LeavingRows : Fragment
 	const leave = (ids: string[]) =>
 		selectedIds ? rowLeave(ids.every(id => selectedIds.includes(id))) : undefined

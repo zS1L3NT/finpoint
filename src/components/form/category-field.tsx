@@ -4,7 +4,6 @@ import Icon from "@/components/icon"
 import { cn } from "@/lib/utils"
 import type { Category, CategoryWithChildren } from "@/types"
 
-/** Category picker shared by record forms and statement rules; subcategories sit indented under their parent. */
 export default function CategoryField({
 	value,
 	categories,

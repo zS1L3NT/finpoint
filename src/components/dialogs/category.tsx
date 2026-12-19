@@ -67,7 +67,6 @@ export default function CategoryDialog({
 	isOpen: boolean
 	mode: "create" | "edit"
 	category: Category | CategoryWithChildren | null
-	/** A new subcategory starts under this Category with its treatment and monthly budget. */
 	parent?: Category | CategoryWithChildren | null
 	categories: (Category | CategoryWithChildren)[]
 	setIsOpen: (isOpen: boolean) => void
@@ -100,7 +99,6 @@ export default function CategoryDialog({
 
 	const { locked, run } = useSubmitLock(isOpen)
 
-	// Seeds on open and for a different Category, not for a background write to the same one.
 	useSeed(isOpen ? (category?.id ?? `new:${parent?.id ?? ""}`) : null, () => {
 		setValues(
 			category

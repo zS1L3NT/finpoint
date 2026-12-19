@@ -6,8 +6,6 @@ import { headlineParts, type LocationPart, partsText } from "@/lib/locations"
 import { themeColor } from "@/lib/palette"
 import { classForCurrency, cn, formatCurrency, pluralize, round2 } from "@/lib/utils"
 
-// The parts a Record and a Statement modal share, so both read as one design in either mode.
-
 /**
  * Scrolls a dialog's body to a section. Only the body moves: scrollIntoView would also shift the
  * popup itself, pulling its header off screen.
@@ -26,7 +24,6 @@ export function scrollToSection(section: HTMLElement | null) {
 	})
 }
 
-/** An account's bank mark, so Statement cards from different banks stop reading as one grey block. */
 export function BankMark({ bank }: { bank: string }) {
 	const meta = bankMeta(bank)
 	return (
@@ -40,15 +37,8 @@ export function BankMark({ bank }: { bank: string }) {
 	)
 }
 
-/** What an empty fact shows. */
 const EMPTY = <span className="text-muted-foreground">-</span>
 
-/**
- * The item's media, name, status and amount. Phones centre them like a receipt, the amount under
- * the title; wider screens set them in one row with the amount at its end, so the header spends
- * little height. `compact` keeps that one row on phones too, for an editor whose fields below
- * need the height. Everything else sits in the body. Sits above either mode.
- */
 export function PreviewHeader({
 	media,
 	label,
@@ -59,11 +49,9 @@ export function PreviewHeader({
 	children,
 }: {
 	media: React.ReactNode
-	/** Names the dialog, as a small label over the item's own title. */
 	label: string
 	title: string
 	badge?: React.ReactNode
-	/** The headline figure, under the title. */
 	amount: React.ReactNode
 	compact?: boolean
 	children?: React.ReactNode
@@ -126,10 +114,6 @@ export function PreviewHeader({
 	)
 }
 
-/**
- * A section of a preview or form: its title, with an optional muted line under it and an action
- * beside it. A preview stacks its sections in one column, split by hairlines (`PreviewSections`).
- */
 export function PreviewSection({
 	title,
 	description,
@@ -161,7 +145,6 @@ export function PreviewSection({
 	)
 }
 
-/** A preview's sections, one under another and split by hairlines, so it reads top to bottom. */
 export function PreviewSections({
 	className,
 	children,
@@ -181,7 +164,6 @@ export function PreviewSections({
 	)
 }
 
-/** An Allocation's share of a whole as a percentage that never rounds to 0% or 100%. */
 function sharePercent(share: number) {
 	const percent = Math.max(share, 0) * 100
 	if (percent > 0 && percent < 0.1) return "<0.1%"
@@ -189,12 +171,6 @@ function sharePercent(share: number) {
 	return `${Math.round(percent * 10) / 10}%`
 }
 
-/**
- * What sits under a preview's allocations heading. A whole allocation needs no words, since the
- * header has no Pending badge, so it is only read out to screen readers. An incomplete one names
- * the allocated amount against the total and, in a pill, what is left or over. There is no bar:
- * a bar reads as work in progress, and a split is a normal state, not an unfinished one.
- */
 export function allocatedOf(allocated: number, amount: number, count: number, noun: string) {
 	const total = Math.abs(amount)
 	const done = Math.abs(allocated)
@@ -216,11 +192,6 @@ export function allocatedOf(allocated: number, amount: number, count: number, no
 	)
 }
 
-/**
- * One fact about the item: a small muted icon and its label in a fixed column, and its value
- * beside it, like a receipt. Every fact has this one shape, so they read as one list. The label
- * lines up with the value's first line, and further lines (a time, a wrapped place) hang below.
- */
 export function PreviewItem({
 	icon,
 	label,
@@ -248,16 +219,9 @@ export function PreviewItem({
 	)
 }
 
-/**
- * Where the item happened, as the Location fact's value: nothing when empty (the fact shows a
- * dash), one place, or for a move a start ring and an end pin joined by a dotted line that runs
- * the full height of the first place, however it wraps. Each place reads as its Place and Area,
- * with its City and Country muted on a line below.
- */
 export function PreviewRoute({ from, to }: { from: LocationPart[]; to: LocationPart[] }) {
 	const stops = to.length ? [from, to] : from.length ? [from] : []
 	if (!stops.length) return null
-	// One place is plain text: the label's pin already says it is a place.
 	if (stops.length === 1) return <PreviewStop parts={stops[0] ?? []} />
 	return (
 		<span className="grid min-w-0 gap-y-2.5">
@@ -281,7 +245,6 @@ export function PreviewRoute({ from, to }: { from: LocationPart[]; to: LocationP
 								<span className="size-2.5 rounded-full border-2 border-muted-foreground" />
 							)}
 						</span>
-						{/* From under the start ring down to just above the next stop's pin. */}
 						{last ? null : (
 							<span
 								aria-hidden="true"
@@ -314,13 +277,6 @@ function PreviewStop({ parts }: { parts: LocationPart[] }) {
 	)
 }
 
-/**
- * The other side of each Allocation, as one lightly tinted list split by hairlines, so its rows
- * read as things to open: a row per item,
- * drawn like that item's row in its own list, opening it when `onOpen` is given. The amount ends
- * each row, with plain words under it for its share of the item: no bar, which would read as
- * unfinished, and no pill, which would read as a status.
- */
 export function AllocationList<TItem extends { id: string }>({
 	items,
 	noun,
@@ -329,16 +285,12 @@ export function AllocationList<TItem extends { id: string }>({
 	onOpen,
 }: {
 	items: TItem[]
-	/** What each item is, for its share line: "Full statement", "60% of -$100.00". */
 	noun: string
 	empty: string
 	render: (item: TItem) => {
-		/** Leads the row, as the item's icon does in its list. */
 		media?: React.ReactNode
 		title: string
-		/** Status beside the title, as in the item's list. */
 		badge?: React.ReactNode
-		/** The muted line under the title. */
 		details: React.ReactNode
 		allocated: number
 		amount: number
@@ -409,10 +361,6 @@ export function AllocationList<TItem extends { id: string }>({
 	)
 }
 
-/**
- * One Allocation being edited: a card with its Statement's title, the amount field under it and
- * a remove action. A card past its Statement's allocable amount takes a red border.
- */
 export function AllocationEditCard({
 	media,
 	title,
@@ -425,14 +373,11 @@ export function AllocationEditCard({
 }: {
 	media?: React.ReactNode
 	title: string
-	/** Status beside the title, as in the preview's Allocation list. */
 	badge?: React.ReactNode
-	/** The muted line under the title. */
 	details: React.ReactNode
 	invalid?: boolean
 	removeLabel?: string
 	onRemove?: () => void
-	/** The amount field. */
 	children: React.ReactNode
 }) {
 	return (
@@ -443,7 +388,6 @@ export function AllocationEditCard({
 				invalid && "border-destructive/50",
 			)}
 		>
-			{/* The remove action sits in the top-right corner, however the title wraps. */}
 			<div className="flex min-w-0 items-start gap-3">
 				{media}
 				<div className="grid min-w-0 flex-1 gap-0.5">

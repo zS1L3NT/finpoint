@@ -7,7 +7,6 @@ import type { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import type { RecordSuggestion } from "@/logic/suggestion-engine"
 import type { CategoryWithChildren, RuleField, RuleValue } from "@/types"
 
-/** Display text for a rule value: names for ids, labels for treatments, people and places as written. */
 export function ruleValueLabel(
 	field: RuleField,
 	value: RuleValue | null,
@@ -30,7 +29,6 @@ export function ruleValueLabel(
 						: (value ?? "")
 }
 
-/** One-click chips learned from past Records; the field's current value never repeats as a chip. */
 export default function RuleSuggestions({
 	field,
 	value,
@@ -49,7 +47,6 @@ export default function RuleSuggestions({
 	const suggestions = all.filter(
 		item =>
 			item.field === field &&
-			// People already chosen and the place already entered never repeat as chips.
 			!(Array.isArray(value)
 				? value.includes(item.value as string)
 				: item.field === "location" && typeof value === "object" && value !== null
@@ -59,7 +56,6 @@ export default function RuleSuggestions({
 	if (!suggestions.length) return null
 	return (
 		<div className="flex flex-wrap gap-1.5" aria-label="Suggestions from past Records">
-			{/* Suggestions resolve after the creator opens, so the chips rise in one by one. */}
 			{suggestions.map((item, index) => (
 				<motion.button
 					key={label(item.value)}

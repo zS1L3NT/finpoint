@@ -18,7 +18,6 @@ type RecordTableOptions<TRecord extends RecordRow> = {
 	/** Opens the Record. Pass the same handler as the table's `onRowClick`, so the whole row opens it. */
 	onOpen?: (record: TRecord) => void | Promise<unknown>
 	extraActions?: (record: TRecord) => React.ReactNode
-	/** Rows sit under day headers, so only the time is shown. */
 	grouped?: boolean
 }
 
@@ -60,10 +59,6 @@ export function IncompleteBadge({ record }: { record: Record }) {
 	)
 }
 
-/**
- * A Record's secondary line in every Record list: its Monthly Budget (or treatment) as an
- * inline badge, then the given details.
- */
 export function RecordDetails({
 	record,
 	details,
@@ -72,11 +67,9 @@ export function RecordDetails({
 }: {
 	record: Record
 	details: React.ReactNode
-	/** Leads the line, for rows too narrow to show the status beside the title. */
 	status?: React.ReactNode
 	className?: string
 }) {
-	// The row shows each end's Place and Area; hovering reads the whole Location.
 	const full = locationLabel(record.location, record.to_location)
 	const fullPlace =
 		full !==
@@ -99,7 +92,6 @@ export function RecordDetails({
 	)
 }
 
-/** `inline` drops the pill so the badge fits a line of muted row text. */
 function RecordMonthlyBudget({ record, inline = false }: { record: Record; inline?: boolean }) {
 	const className = inline ? "border-0 bg-transparent p-0" : undefined
 	if (record.monthly_budget)
@@ -138,7 +130,6 @@ function RecordAmountCell({
 	)
 }
 
-/** The Record's title. With `onOpen` it is the row's keyboard and screen reader way to open the Record. */
 function RecordTitle<TRecord extends RecordRow>({
 	record,
 	onOpen,
@@ -147,7 +138,6 @@ function RecordTitle<TRecord extends RecordRow>({
 	onOpen?: (record: TRecord) => void | Promise<unknown>
 }) {
 	if (!onOpen) return <span className="min-w-0 truncate font-medium">{record.title}</span>
-	// A real link, so a modified click still opens the Record's own page in a new tab.
 	return (
 		<Link
 			href={pathRecord(record.id)}
@@ -175,7 +165,6 @@ export function useRecordColumns<TRecord extends RecordRow>({
 		(): ColumnDef<TRecord>[] => [
 			{
 				header: "Record",
-				// Sized so Amount, then Time, sit beside the title and Description takes the rest.
 				meta: { width: "w-2/5" },
 				cell: ({ row }) => (
 					<div className="flex items-center gap-3">
@@ -212,7 +201,6 @@ export function useRecordColumns<TRecord extends RecordRow>({
 			},
 			{
 				header: grouped ? "Time" : "Date",
-				// Padded off the right-aligned Amount before it.
 				meta: { width: grouped ? "w-28 pl-8" : "w-42 pl-8" },
 				cell: ({ row }) => (
 					<span className="text-muted-foreground tabular-nums">
@@ -263,15 +251,12 @@ export function useRecordMobileRow<TRecord extends RecordRow>({
 			const status = <IncompleteBadge record={record} />
 			const value = amount === "allocated" ? (record.pivot?.amount ?? 0) : record.amount
 
-			// Three cells (main, amount, actions) for the list's shared subgrid.
 			return (
 				<>
 					<div className="flex min-w-0 items-center gap-3">
 						{leading?.(record)}
 						<Icon {...record.category} size={14} />
 						<div className="min-w-0 flex-1">
-							{/* Wide rows set the status beside the title, as every other Record list does;
-							    phone rows move it to the second line so the title keeps the full width. */}
 							<p className="flex min-w-0 items-center gap-1.5">
 								<RecordTitle record={record} onOpen={onOpen} />
 								{isMobile ? null : status}

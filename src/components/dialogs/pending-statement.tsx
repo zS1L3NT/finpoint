@@ -32,7 +32,6 @@ import {
 import { deleteFailureMessage } from "@/logic/validate"
 import type { Account, Statement } from "@/types"
 
-/** Creates a Pending Statement; an existing one is edited from its Statement preview. */
 export default function PendingStatementDialog({
 	accounts,
 	isOpen,
@@ -57,7 +56,6 @@ export default function PendingStatementDialog({
 						Replaced when the matching imported Statement arrives.
 					</DialogDescription>
 				</DialogHeader>
-				{/* Remounts per opening, so each one starts from a blank form. */}
 				{isOpen ? (
 					<PendingStatementForm
 						accounts={accounts}
@@ -71,7 +69,6 @@ export default function PendingStatementDialog({
 	)
 }
 
-/** The Pending Statement fields and actions: blank to create one, seeded to edit `statement`. */
 export function PendingStatementForm({
 	statement,
 	accounts,
@@ -86,12 +83,9 @@ export function PendingStatementForm({
 	accounts: Account[]
 	locked: boolean
 	run: (operation: () => Promise<boolean>) => Promise<void>
-	/** Opened from the preview: the form takes focus from the Edit button it replaced. */
 	focusFirstField?: boolean
-	/** Saved or cancelled. */
 	onDone: () => void
 	onDeleted?: () => void
-	/** Sits beside the fields on wide screens, where the preview shows it, so Edit keeps it in place. */
 	aside?: React.ReactNode
 }) {
 	const [values, setValues] = useState(() =>
@@ -109,7 +103,6 @@ export function PendingStatementForm({
 					description: "",
 				},
 	)
-	// The first Delete click arms; the second deletes, as in the Record editor.
 	const [armed, setArmed] = useState(false)
 	const { getApiFieldErrors, clearApiError, failSave } = useApiFormErrors()
 	const formElement = useRef<HTMLFormElement>(null)
@@ -120,7 +113,6 @@ export function PendingStatementForm({
 		}
 	}, [focusFirstField])
 
-	// Accounts can arrive after a new Statement form opened.
 	const defaultAccountId = accounts[0]?.id
 	if (!statement && !values.account_id && defaultAccountId) {
 		setValues(current => ({ ...current, account_id: defaultAccountId }))
@@ -169,7 +161,6 @@ export function PendingStatementForm({
 		})
 	}
 
-	// Phones end the form with Delete, as the Record editor does; wider screens keep it in the footer.
 	const deletion = (className: string) =>
 		statement ? (
 			<div
@@ -244,7 +235,6 @@ export function PendingStatementForm({
 				<div
 					className={cn(
 						"grid gap-6 lg:gap-8",
-						// From the preview, the form fades in where the preview did.
 						aside && "fade-in animate-in duration-150 ease-out lg:grid-cols-[2fr_3fr]",
 					)}
 				>

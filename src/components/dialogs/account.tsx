@@ -34,7 +34,6 @@ export default function AccountDialog({
 
 	const { locked, run } = useSubmitLock(isOpen)
 
-	// Seeds on open and for a different Account, not for a background write to the same one.
 	useSeed(isOpen ? account.id : null, () => {
 		setName(account.name)
 		resetApiErrors()

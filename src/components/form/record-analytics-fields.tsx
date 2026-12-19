@@ -33,13 +33,11 @@ export default function RecordAnalyticsFields({
 }: {
 	treatment: string
 	categoryTreatment: AnalyticsTreatment | null | undefined
-	/** Names the Category under a field that follows its default, as the preview does. */
 	categoryName?: string
 	amount: number
 	monthlyBudgetId: string
 	monthlyBudgetSource: "category" | "manual"
 	categoryMonthlyBudgetId: string | null | undefined
-	/** Prepared Monthly Budget lookup from the opening dialog; falls back to its own live query. */
 	monthlyBudgets?: Awaited<ReturnType<typeof listMonthlyBudgets>>
 	treatmentSuggestions?: React.ReactNode
 	monthlyBudgetSuggestions?: React.ReactNode
@@ -71,7 +69,6 @@ export default function RecordAnalyticsFields({
 	const setBy = categoryName ? `Set by ${categoryName}` : "Category default"
 
 	return (
-		// A section like the preview's, under a hairline, with Treatment and Monthly budget side by side.
 		<section className="grid gap-4 border-t pt-4">
 			<h3 className="text-sm leading-7 font-semibold">Analytics</h3>
 			<div className="grid items-start gap-4 sm:grid-cols-2">
