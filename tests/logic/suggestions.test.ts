@@ -277,6 +277,20 @@ test("Suggestions: a place is only suggested whole, one Location or a trip's two
 	expect(ranked.location).toEqual(["Home", "Office"])
 })
 
+test("Suggestions: a place whose typed text holds a control character is still suggested whole", async () => {
+	for (const day of ["01", "02", "03"])
+		await decided(
+			"KOPITIAM",
+			{ title: "Kopi", location: "Stall\u0000 12" },
+			`2026-10-${day} 09:00`,
+		)
+	const next = await arrives("KOPITIAM", { datetime: "2026-10-05 09:00" })
+
+	const { chips } = await recordSuggestions({ statementIds: [next] })
+
+	expect(chip(chips, "location")).toEqual([{ from: "Stall\u0000 12", to: null }])
+})
+
 test("Suggestions: people usually recorded together are offered once one of them is chosen", async () => {
 	for (const day of ["01", "02", "03"])
 		await decided(

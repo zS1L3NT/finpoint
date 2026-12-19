@@ -62,18 +62,18 @@ export const FIELD_VALUES: Record<RuleField, (record: LearnedRecord) => string[]
 				: [],
 }
 
-// Typed text never holds this character, so it safely joins the two ends of a place.
-export const placeKey = ({ from, to }: LocationValue) => (to === null ? from : `${from}\u0000${to}`)
+export const placeKey = ({ from, to }: LocationValue) => JSON.stringify([from, to])
 
 export const fromPlaceKey = (key: string): LocationValue => {
-	const [from = "", to = null] = key.split("\u0000")
+	const [from, to] = JSON.parse(key) as [string, string | null]
 	return { from, to }
 }
 
 /** A value key as the user reads it. */
 export const keyLabel = (field: RuleField, key: string) => {
+	if (field !== "location") return key
 	const { from, to } = fromPlaceKey(key)
-	return field === "location" ? (locationLabel(from, to) ?? key) : key
+	return locationLabel(from, to) ?? key
 }
 
 const CHIP_LIMIT: Record<RuleField, number> = {
