@@ -21,6 +21,7 @@ import { FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
+import { useRetainedWhileClosing } from "@/hooks/use-retained-while-closing"
 import { useSeed } from "@/hooks/use-seed"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { TREATMENT_VALUES, TREATMENTS } from "@/lib/analytics"
@@ -73,10 +74,7 @@ export default function StatementRuleDialog({
 }) {
 	const completions = useLiveQuery(() => recordCompletions(), [])
 
-	// Keep the last open rule so the title and fields hold still during the exit animation.
-	const [snapshot, setSnapshot] = useState(ruleProp)
-	if (isOpen && snapshot !== ruleProp) setSnapshot(ruleProp)
-	const rule = isOpen ? ruleProp : snapshot
+	const rule = useRetainedWhileClosing(ruleProp, isOpen)
 
 	const [name, setName] = useState("")
 	const [mode, setMode] = useState<"all" | "any">("all")

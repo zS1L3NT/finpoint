@@ -26,6 +26,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
+import { useRetainedWhileClosing } from "@/hooks/use-retained-while-closing"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { type AnalyticsTreatment, canUseMonthlyBudget } from "@/lib/analytics"
 import { COLLAPSE_MOTION } from "@/lib/motion"
@@ -63,11 +64,7 @@ export default function RecordCreatorDialog({
 			clear?.()
 		}
 	})
-	// Keep the last open list if the parent changes its selection while closing, so
-	// the attached statements don't vanish while the dialog fades out.
-	const [openStatements, setOpenStatements] = useState(statementsProp)
-	if (isOpen && openStatements !== statementsProp) setOpenStatements(statementsProp)
-	const statements = isOpen ? statementsProp : openStatements
+	const statements = useRetainedWhileClosing(statementsProp, isOpen)
 
 	const completions = useLiveQuery(() => recordCompletions(), []) ?? {
 		titles: [],

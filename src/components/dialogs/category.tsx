@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog"
 import { FieldGroup } from "@/components/ui/field"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
+import { useRetainedWhileClosing } from "@/hooks/use-retained-while-closing"
 import { useSeed } from "@/hooks/use-seed"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import {
@@ -71,13 +72,8 @@ export default function CategoryDialog({
 	categories: (Category | CategoryWithChildren)[]
 	setIsOpen: (isOpen: boolean) => void
 }) {
-	// Parents clear mode/category the moment the dialog closes; keep the last open content
-	// so the title and fields don't flip while the exit animation plays.
-	const [snapshot, setSnapshot] = useState({ mode: modeProp, category: categoryProp })
-	if (isOpen && (snapshot.mode !== modeProp || snapshot.category !== categoryProp)) {
-		setSnapshot({ mode: modeProp, category: categoryProp })
-	}
-	const { mode, category } = isOpen ? { mode: modeProp, category: categoryProp } : snapshot
+	const mode = useRetainedWhileClosing(modeProp, isOpen)
+	const category = useRetainedWhileClosing(categoryProp, isOpen)
 	const isEditing = mode === "edit" && category !== null
 	const monthlyBudgets = useLiveQuery(() => listMonthlyBudgets(), [])
 	const canEditParentCategory = !isEditing || category?.parent_category_id !== null
