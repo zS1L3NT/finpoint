@@ -813,6 +813,68 @@ describe("Suggestion weights: follow each user's own habits", () => {
 		expect(merchantLed("category_id").weights?.title).toBeLessThanOrEqual(1)
 		expect(merchantLed("category_id").rate).toBeGreaterThan(0.9)
 	})
+
+	test("Suggestion weights: weights and first-chip hits stay as measured for habits led by the title, the bank text, or both", {
+		timeout: 30_000,
+	}, async () => {
+		const summary = async (persona: Parameters<typeof live>[0]) => {
+			const field = await live(persona)
+			return ["title", "category_id"].map(name => {
+				const { hits, total, weights } = field(name)
+				return { name, hits, total, weights }
+			})
+		}
+		const reasons = [
+			["Rent", "groceries", "FUNDS TRANSFER"],
+			["Lunch", "dining", "FUNDS TRANSFER"],
+			["Bus fare", "transport", "FUNDS TRANSFER"],
+		] as const
+		const titleLed = await summary((_, random) => {
+			const [title, category_id, description] =
+				reasons[Math.floor(random() * reasons.length)] ?? reasons[0]
+			return { description, amount: -20, title, category_id }
+		})
+		const merchants = [
+			["CORNER GROCER", "groceries"],
+			["NOODLE HOUSE", "dining"],
+			["TRAIN TICKETS", "transport"],
+		] as const
+		const merchantLed = await summary((_, random) => {
+			const [description, category_id] =
+				merchants[Math.floor(random() * merchants.length)] ?? merchants[0]
+			return {
+				description,
+				amount: -12,
+				title: random() < 0.5 ? "Stuff" : "Misc",
+				category_id,
+			}
+		})
+		const noisy = await summary((_, random) => {
+			const [description, category_id] =
+				merchants[Math.floor(random() * merchants.length)] ?? merchants[0]
+			return {
+				description,
+				amount: -12 - Math.floor(random() * 3),
+				title: random() < 0.6 ? "Lunch" : "Dinner",
+				category_id: random() < 0.75 ? category_id : "subscriptions",
+				hour: random() < 0.5 ? 12 : 19,
+			}
+		})
+		const neutral = { halfLife: 180, price: 1, hour: 1, title: 1, threshold: 0.5, shape: 0 }
+		const row = (name: string, hits: number, weights = neutral) => ({
+			name,
+			hits,
+			total: 80,
+			weights,
+		})
+
+		expect(titleLed).toEqual([row("title", 21), row("category_id", 80)])
+		expect(merchantLed).toEqual([
+			row("title", 46, { ...neutral, halfLife: 14 }),
+			row("category_id", 80),
+		])
+		expect(noisy).toEqual([row("title", 48), row("category_id", 61, { ...neutral, price: 8 })])
+	})
 })
 
 test("Location suggestions: list only the Locations the typed text matches", () => {
