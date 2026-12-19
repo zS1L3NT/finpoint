@@ -26,6 +26,7 @@ import { resolveRecordChoices } from "@/logic/record-choices"
 import { inferRecordDatetime } from "@/logic/record-defaults"
 import { inPeriod, inputToStored, newId } from "@/logic/shared"
 import {
+	allocableAmount,
 	compareStatements,
 	enrichStatement,
 	tallyStatementAllocations,
@@ -403,13 +404,9 @@ async function validateAllocations(statements: RecordStatementInput[], recordId?
 	const ids = statements.map(s => s.id)
 	const rows = ids.length ? await db.statements.where("id").anyOf(ids).toArray() : []
 	const byId = new Map(rows.map(r => [r.id, r]))
-	const sums = new Map<string, number>()
-	for (const allocation of await db.allocations.where("statement_id").anyOf(ids).toArray()) {
-		sums.set(
-			allocation.statement_id,
-			round2((sums.get(allocation.statement_id) ?? 0) + allocation.amount),
-		)
-	}
+	const totals = tallyStatementAllocations(
+		await db.allocations.where("statement_id").anyOf(ids).toArray(),
+	)
 	statements.forEach((item, index) => {
 		const statement = byId.get(item.id)
 		if (ids.indexOf(item.id) !== index) {
@@ -429,7 +426,7 @@ async function validateAllocations(statements: RecordStatementInput[], recordId?
 			return
 		}
 		const prior = existing.get(item.id) ?? 0
-		const allocable = round2(statement.amount - (sums.get(item.id) ?? 0) + prior)
+		const allocable = round2(allocableAmount(statement, totals) + prior)
 		if (statement.amount > 0) {
 			if (amount <= 0) v.reject(`statements.${index}.amount`, "The amount must be positive.")
 			else if (round2(allocable - amount) < 0) {

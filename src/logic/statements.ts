@@ -98,10 +98,10 @@ export async function listStatements(filters: StatementFilters = {}) {
 
 	let enriched = await enrich(rows)
 
-	if (filters.is_allocable === true) enriched = enriched.filter(s => s.allocable_amount !== 0)
-	if (filters.is_allocable === false) enriched = enriched.filter(s => s.allocable_amount === 0)
-	if (filters.is_unallocated === true) enriched = enriched.filter(s => s.is_unallocated)
-	if (filters.is_unallocated === false) enriched = enriched.filter(s => !s.is_unallocated)
+	for (const unallocated of [filters.is_allocable, filters.is_unallocated]) {
+		if (unallocated !== undefined)
+			enriched = enriched.filter(s => s.is_unallocated === unallocated)
+	}
 
 	return enriched.sort(compareStatements)
 }

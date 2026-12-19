@@ -34,9 +34,12 @@ export function tallyStatementAllocations(allocations: AllocationRow[]): Stateme
 	return totals
 }
 
-/** Whether a Statement still has an amount left to allocate: the Allocator's rule. */
+export function allocableAmount(statement: StatementRow, totals: StatementTotals) {
+	return round2(statement.amount - (totals.get(statement.id)?.sum ?? 0))
+}
+
 export function hasAllocable(statement: StatementRow, totals: StatementTotals) {
-	return round2(statement.amount - (totals.get(statement.id)?.sum ?? 0)) !== 0
+	return allocableAmount(statement, totals) !== 0
 }
 
 export function enrichStatement(
@@ -46,7 +49,7 @@ export function enrichStatement(
 	accounts: Map<string, AccountRow>,
 ) {
 	const entry = totals.get(statement.id) ?? { sum: 0, count: 0 }
-	const allocable = round2(statement.amount - entry.sum)
+	const allocable = allocableAmount(statement, totals)
 	return {
 		id: statement.id,
 		datetime: statement.datetime,
