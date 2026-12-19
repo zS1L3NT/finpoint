@@ -16,7 +16,7 @@ export const DEFAULT_CATEGORIES: {
 	icon: string
 	color: string
 	treatment: AnalyticsTreatment
-	monthly_budget: string | null
+	monthly_budget: (typeof DEFAULT_MONTHLY_BUDGETS)[number]["name"] | null
 }[] = [
 	{
 		name: "Housing",
