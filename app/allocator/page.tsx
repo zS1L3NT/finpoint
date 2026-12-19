@@ -122,6 +122,9 @@ export default function AllocatorPage() {
 			rowLabel: statement => `Select Statement ${statement.id}`,
 			allLabel: "Select all Statements on this page",
 			groupLabel: key => `Select all Statements on ${dayLabel(key)}`,
+			// A 44px target (15px past the 14px box inside its border), clear of the row that opens
+			// the preview (D-080).
+			targetClassName: "after:-inset-[0.9375rem]",
 		})
 	const statementMobileRow = useStatementMobileRow<Statement>({
 		amount: "allocable",

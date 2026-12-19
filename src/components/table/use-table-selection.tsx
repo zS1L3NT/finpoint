@@ -2,8 +2,10 @@
 // Records: Shift+click ranges, a select-all checkbox, the day-group checkboxes, the select column,
 // Clear with focus return, and Escape to clear.
 // Invariants: the page owns `selectedIds` (and prunes it, which differs per page); the hook only
-// adds and removes ids. Every checkbox here has a 44px target clear of the row that opens a
-// preview, and the select-all checkbox carries `data-select-all` so Clear can return focus to it.
+// adds and removes ids. The row and select-all checkboxes take the page's `targetClassName` (the
+// Workflows one is a 44px target, D-080) so a click near one never opens the row's preview; the
+// day-group checkboxes keep the primitive's own target. The select-all checkbox carries
+// `data-select-all` so Clear can return focus to it.
 
 import type { ColumnDef } from "@tanstack/react-table"
 import { useEffect, useRef } from "react"
@@ -18,6 +20,8 @@ type Options<T> = {
 	rowLabel: (row: T) => string
 	allLabel: string
 	groupLabel: (dayKey: string) => string
+	/** Widens the row and select-all checkboxes' click target past the box, clear of the row. */
+	targetClassName: string
 }
 
 export function useTableSelection<T extends { id: string }>({
@@ -27,6 +31,7 @@ export function useTableSelection<T extends { id: string }>({
 	rowLabel,
 	allLabel,
 	groupLabel,
+	targetClassName,
 }: Options<T>) {
 	// Shift+click ticks or unticks every row between the last checkbox clicked and this one.
 	const anchorId = useRef<string | null>(null)
@@ -87,9 +92,7 @@ export function useTableSelection<T extends { id: string }>({
 				toggleRow(row, event.shiftKey)
 			}}
 			aria-label={rowLabel(row)}
-			// A 44px target (15px past the 14px box inside its border), clear of the row that opens
-			// the preview.
-			className="after:-inset-[0.9375rem]"
+			className={targetClassName}
 		/>
 	)
 	const allCheckbox = (
@@ -99,7 +102,7 @@ export function useTableSelection<T extends { id: string }>({
 			disabled={!allIds.length}
 			onCheckedChange={() => setIds(allIds, allState !== true)}
 			aria-label={allLabel}
-			className="after:-inset-[0.9375rem]"
+			className={targetClassName}
 		/>
 	)
 	const selectColumn: ColumnDef<T> = {

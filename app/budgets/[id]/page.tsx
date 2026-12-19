@@ -80,6 +80,8 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 			rowLabel: record => `Select ${record.title}`,
 			allLabel: "Select all attached Records",
 			groupLabel: key => `Select all Records on ${dayLabel(key)}`,
+			// A 42px target (14px past the 14px box), clear of the row that opens the preview.
+			targetClassName: "after:-inset-3.5",
 		})
 	const today = DateTime.now().toFormat("yyyy-MM-dd")
 	const progress = useMemo(
