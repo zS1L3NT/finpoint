@@ -1,9 +1,7 @@
 // Owns: learned Record suggestions for callers: Record chips, similar Statements and the cached
-// learned weights. Nothing is stored: the model is rebuilt from IndexedDB on each read, and only
-// the weights are kept until the workspace changes. The model is suggestion-engine.ts.
-// Entry points: prepareSuggestions, recordSuggestions, similarStatements; it also re-exports
-// suggestedStatementRules, suggestionAccuracy, DEFAULT_WEIGHTS and their types.
-// Invariants: every name callers and tests import from @/logic/suggestions is still exported here.
+// learned weights.
+// Invariants: nothing is stored; the model is rebuilt from IndexedDB on each read, and only the
+// weights are kept until the workspace changes.
 
 import { SAME_ACTIVITY } from "@/logic/similarity"
 import { listStatements } from "@/logic/statements"
@@ -19,10 +17,6 @@ import {
 	suggest,
 } from "@/logic/suggestion-engine"
 import { loadSuggestionTables } from "@/logic/suggestion-tables"
-
-export { suggestedStatementRules } from "@/logic/rule-suggestions"
-export { type SuggestionAccuracy, suggestionAccuracy } from "@/logic/suggestion-accuracy"
-export { DEFAULT_WEIGHTS, type RecordSuggestion, type Weights } from "@/logic/suggestion-engine"
 
 /** Learns this workspace's weights ahead of time, so the Record creator opens without the wait. */
 export async function prepareSuggestions() {

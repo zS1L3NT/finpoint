@@ -35,12 +35,8 @@ import { formChoices } from "@/logic/record-choices"
 import { inferRecordDatetime } from "@/logic/record-defaults"
 import { createMatchingRecords, createRecord, recordCompletions } from "@/logic/records"
 import { recommendationAutofill, statementRecommendations } from "@/logic/statement-rules"
-import {
-	prepareSuggestions,
-	type RecordSuggestion,
-	recordSuggestions,
-	similarStatements,
-} from "@/logic/suggestions"
+import type { RecordSuggestion } from "@/logic/suggestion-engine"
+import { prepareSuggestions, recordSuggestions, similarStatements } from "@/logic/suggestions"
 import { ValidationError } from "@/logic/validate"
 import type {
 	AnalyticsTreatment,

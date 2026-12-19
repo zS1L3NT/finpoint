@@ -40,12 +40,8 @@ import { listLocationTree } from "@/logic/locations"
 import { MAX_PAGE_SIZE, PAGE_SIZES } from "@/logic/pagination"
 import { updateSettings } from "@/logic/settings"
 import { RULE_FIELDS } from "@/logic/statement-rules"
-import {
-	DEFAULT_WEIGHTS,
-	type SuggestionAccuracy,
-	suggestionAccuracy,
-	type Weights,
-} from "@/logic/suggestions"
+import { type SuggestionAccuracy, suggestionAccuracy } from "@/logic/suggestion-accuracy"
+import { DEFAULT_WEIGHTS, type Weights } from "@/logic/suggestion-engine"
 import { ValidationError } from "@/logic/validate"
 import { pathStatementRules } from "@/routes"
 import type { RuleField } from "@/types"

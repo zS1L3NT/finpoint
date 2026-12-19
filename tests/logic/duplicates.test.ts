@@ -10,13 +10,8 @@ import {
 	restoreDuplicatePair,
 } from "@/logic/duplicates"
 import { getRecord } from "@/logic/records"
-import {
-	deletePendingStatement,
-	getStatement,
-	listStatements,
-	replacementCandidates,
-	replacePendingStatement,
-} from "@/logic/statements"
+import { replacementCandidates, replacePendingStatement } from "@/logic/replacements"
+import { deletePendingStatement, getStatement, listStatements } from "@/logic/statements"
 import { ValidationError } from "@/logic/validate"
 import { workspace } from "../support/database"
 import { createRecord } from "../support/record-writes"

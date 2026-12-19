@@ -12,15 +12,17 @@ import {
 } from "@/logic/duplicates"
 import { getRecord, listRecords } from "@/logic/records"
 import {
+	replacementCandidates,
+	replacementReview,
+	replacePendingStatement,
+	suggestedReplacementCounts,
+} from "@/logic/replacements"
+import {
 	createPendingStatement,
 	deletePendingStatement,
 	getStatement,
 	listStatements,
 	parseStatementFilters,
-	replacementCandidates,
-	replacementReview,
-	replacePendingStatement,
-	suggestedReplacementCounts,
 	updatePendingStatement,
 } from "@/logic/statements"
 import { ValidationError } from "@/logic/validate"

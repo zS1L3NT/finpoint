@@ -17,6 +17,7 @@ import { cardEnter } from "@/lib/motion"
 import { cn, pluralize } from "@/lib/utils"
 import { listCategories } from "@/logic/categories"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
+import { suggestedStatementRules } from "@/logic/rule-suggestions"
 import {
 	listStatementRules,
 	RULE_FIELDS,
@@ -24,7 +25,6 @@ import {
 	type RuleInput,
 	setStatementRuleEnabled,
 } from "@/logic/statement-rules"
-import { suggestedStatementRules } from "@/logic/suggestions"
 import type { CategoryWithChildren } from "@/types"
 
 type Rule = Awaited<ReturnType<typeof listStatementRules>>[number]

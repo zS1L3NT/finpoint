@@ -14,7 +14,7 @@ import {
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { classForCurrency, cn, formatCurrency, formatDatetime, pluralize } from "@/lib/utils"
 import { getRecord } from "@/logic/records"
-import { replacementReview, replacePendingStatement } from "@/logic/statements"
+import { replacementReview, replacePendingStatement } from "@/logic/replacements"
 import { ValidationError } from "@/logic/validate"
 import type { Statement } from "@/types"
 

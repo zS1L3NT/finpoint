@@ -3,14 +3,11 @@ import { DateTime } from "luxon"
 import { type AllocationRow, db, type RecordRow, type StatementRow } from "@/data/db"
 import { locationInputSuggestions } from "@/lib/locations"
 import { listRecords } from "@/logic/records"
+import { suggestedStatementRules } from "@/logic/rule-suggestions"
 import { descriptionTokens } from "@/logic/similarity"
 import { saveStatementRule } from "@/logic/statement-rules"
-import {
-	recordSuggestions,
-	similarStatements,
-	suggestedStatementRules,
-	suggestionAccuracy,
-} from "@/logic/suggestions"
+import { suggestionAccuracy } from "@/logic/suggestion-accuracy"
+import { recordSuggestions, similarStatements } from "@/logic/suggestions"
 import { loadDemoWorkspace } from "@/logic/workspace"
 import { workspace } from "../support/database"
 import { createMatchingRecords } from "../support/record-writes"

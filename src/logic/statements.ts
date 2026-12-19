@@ -1,7 +1,4 @@
 // Owns: Statement reads, filters and ordering, and Pending Statement writes.
-// Entry points: listStatements, getStatement, parseStatementFilters, createPendingStatement,
-// updatePendingStatement, deletePendingStatement; the Replace Pending functions live in
-// replacements.ts and are re-exported here, so callers import them from this module.
 // Invariants: only Pending Statements change; editing one leaves Record amounts alone (D-064) and
 // deleting one takes its Allocations with it (D-083); search reads the masked text (D-009).
 
@@ -20,13 +17,6 @@ import {
 } from "@/logic/statement-enrichment"
 import { ValidationError, Validator } from "@/logic/validate"
 import type { Allocation, Record as AppRecord, Statement } from "@/types"
-
-export {
-	replacementCandidates,
-	replacementReview,
-	replacePendingStatement,
-	suggestedReplacementCounts,
-} from "@/logic/replacements"
 
 export type StatementDetail = Statement & {
 	records: Array<AppRecord & { pivot: Allocation }>

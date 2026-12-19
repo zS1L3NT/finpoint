@@ -45,12 +45,9 @@ import {
 } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
 import { paginateItems, parsePage, parsePageSize } from "@/logic/pagination"
+import { replacementCandidates, suggestedReplacementCounts } from "@/logic/replacements"
 import { SAME_ACTIVITY } from "@/logic/similarity"
-import {
-	listStatements,
-	replacementCandidates,
-	suggestedReplacementCounts,
-} from "@/logic/statements"
+import { listStatements } from "@/logic/statements"
 import type {
 	Paginated,
 	PendingReplacementStatement,

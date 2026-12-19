@@ -4,7 +4,7 @@ import { treatmentLabel } from "@/lib/analytics"
 import { locationLabel } from "@/lib/locations"
 import { TRANSITION } from "@/lib/motion"
 import type { listMonthlyBudgets } from "@/logic/monthly-budgets"
-import type { RecordSuggestion } from "@/logic/suggestions"
+import type { RecordSuggestion } from "@/logic/suggestion-engine"
 import type { AnalyticsTreatment, CategoryWithChildren, RuleField, RuleValue } from "@/types"
 
 /** Display text for a rule value: names for ids, labels for treatments, people and places as written. */
