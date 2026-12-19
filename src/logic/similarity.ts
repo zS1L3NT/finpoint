@@ -6,23 +6,24 @@
 /** Statements this alike are the same kind of activity. */
 export const SAME_ACTIVITY = 0.8
 
+const WORD_CHUNK = /[\p{L}\p{M}\p{N}]+/gu
+const LETTERS_WITH_EDGE_DIGITS = /^\p{N}*([\p{L}\p{M}]+)\p{N}*$/u
+const UNSPACED_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
+const BLANK_DESCRIPTION = ["∅"]
+
+const characterPairs = (letters: string) => {
+	const chars = [...letters]
+	return chars.length === 1 ? chars : chars.slice(1).map((char, i) => `${chars[i]}${char}`)
+}
+
 export function descriptionTokens(description: string): string[] {
 	const tokens = description
 		.toLowerCase()
-		.match(/[\p{L}\p{M}\p{N}]+/gu)
+		.match(WORD_CHUNK)
 		?.flatMap(chunk => {
-			const letters = chunk.match(/^\p{N}*([\p{L}\p{M}]+)\p{N}*$/u)?.[1]
+			const letters = chunk.match(LETTERS_WITH_EDGE_DIGITS)?.[1]
 			if (!letters) return []
-			if (
-				/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(
-					letters,
-				)
-			) {
-				const chars = [...letters]
-				return chars.length === 1
-					? chars
-					: chars.slice(1).map((char, i) => `${chars[i]}${char}`)
-			}
+			if (UNSPACED_SCRIPT.test(letters)) return characterPairs(letters)
 			return letters.length > 1 ? [letters] : []
 		})
 	return [...new Set(tokens)]
@@ -33,7 +34,7 @@ export function descriptionSimilarity(statements: { id: string; description: str
 	const tokensOf = new Map<string, string[]>()
 	for (const statement of statements) {
 		const words = descriptionTokens(statement.description)
-		const tokens = words.length ? words : ["∅"]
+		const tokens = words.length ? words : BLANK_DESCRIPTION
 		tokensOf.set(statement.id, tokens)
 		for (const token of tokens) frequency.set(token, (frequency.get(token) ?? 0) + 1)
 	}

@@ -183,13 +183,13 @@ export async function pullDrive(admit?: () => Promise<boolean>): Promise<boolean
 	if (admit && !(await admit())) return false
 
 	const text = await downloadBackupFile(token, fileId)
-	const localHash = await hashSnapshot(await importData(parseImportFile(text)))
+	const storedHash = await hashSnapshot(await importData(parseImportFile(text)))
 	const meta = await getFileMeta(token, fileId).catch(() => null)
 	const now = new Date().toISOString()
 	await Promise.all([
 		db.meta.put({ key: FILE_ID_KEY, value: fileId }),
 		db.meta.put({ key: LAST_SYNC_KEY, value: now }),
-		db.meta.put({ key: LAST_HASH_KEY, value: localHash }),
+		db.meta.put({ key: LAST_HASH_KEY, value: storedHash }),
 		db.meta.put({ key: REMOTE_TIME_KEY, value: meta?.modifiedTime ?? now }),
 	])
 	return true
