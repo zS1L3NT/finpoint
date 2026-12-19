@@ -1,13 +1,5 @@
 // Owns: shared pure helpers for the logic layer: ids, money in integer cents, datetime shapes.
 
-export const TREATMENT_VALUES = [
-	"income",
-	"spending",
-	"saving_investment",
-	"neutral",
-	"automatic",
-] as const
-
 export function toCents(value: number | string): number {
 	const raw = String(value).trim()
 	const negative = raw.startsWith("-")

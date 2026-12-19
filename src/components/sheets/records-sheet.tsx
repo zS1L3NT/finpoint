@@ -22,12 +22,12 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import { useMonthParams } from "@/hooks/use-month-params"
 import { useRecordEditor } from "@/hooks/use-record-editor"
 import { type RecordsSheetFilters, useRecordsSheet } from "@/hooks/use-records-sheet"
-import { treatmentLabel } from "@/lib/analytics"
+import { type AnalyticsTreatment, treatmentLabel } from "@/lib/analytics"
 import { pluralize } from "@/lib/utils"
 import { listCategories } from "@/logic/categories"
 import { getMonthlyRecords, parseMonthlyFilters } from "@/logic/monthly"
 import { pathRecords } from "@/routes"
-import type { AnalyticsTreatment, Record } from "@/types"
+import type { Record } from "@/types"
 
 const byRecordDay = byDay<Record>("Record")
 

@@ -27,7 +27,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
-import { canUseMonthlyBudget } from "@/lib/analytics"
+import { type AnalyticsTreatment, canUseMonthlyBudget } from "@/lib/analytics"
 import { COLLAPSE_MOTION } from "@/lib/motion"
 import { cn, formatCurrency, formatDatetime, pluralize, round2 } from "@/lib/utils"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
@@ -38,14 +38,7 @@ import { recommendationAutofill, statementRecommendations } from "@/logic/statem
 import type { RecordSuggestion } from "@/logic/suggestion-engine"
 import { prepareSuggestions, recordSuggestions, similarStatements } from "@/logic/suggestions"
 import { ValidationError } from "@/logic/validate"
-import type {
-	AnalyticsTreatment,
-	CategoryWithChildren,
-	LocationValue,
-	RuleField,
-	RuleValue,
-	Statement,
-} from "@/types"
+import type { CategoryWithChildren, LocationValue, RuleField, RuleValue, Statement } from "@/types"
 
 export default function RecordCreatorDialog({
 	statements: statementsProp,

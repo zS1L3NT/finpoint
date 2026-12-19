@@ -1,5 +1,7 @@
 // The one place tests write Records (ruling D3). Tests describe a Record the way the Record
 // editor does; this file turns that into the RecordDraft the logic takes.
+
+import type { AnalyticsTreatment } from "@/lib/analytics"
 import {
 	createRecord as create,
 	createMatchingRecords as createMatching,
@@ -7,7 +9,7 @@ import {
 	type RecordDraft,
 	updateRecord as update,
 } from "@/logic/records"
-import type { AnalyticsTreatment, Record as AppRecord } from "@/types"
+import type { Record as AppRecord } from "@/types"
 
 export type TestRecord = {
 	title: string

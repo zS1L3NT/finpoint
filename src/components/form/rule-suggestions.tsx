@@ -1,11 +1,11 @@
 import { motion } from "framer-motion"
 import { UiIcon } from "@/components/icon"
-import { treatmentLabel } from "@/lib/analytics"
+import { type AnalyticsTreatment, treatmentLabel } from "@/lib/analytics"
 import { locationLabel } from "@/lib/locations"
 import { TRANSITION } from "@/lib/motion"
 import type { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import type { RecordSuggestion } from "@/logic/suggestion-engine"
-import type { AnalyticsTreatment, CategoryWithChildren, RuleField, RuleValue } from "@/types"
+import type { CategoryWithChildren, RuleField, RuleValue } from "@/types"
 
 /** Display text for a rule value: names for ids, labels for treatments, people and places as written. */
 export function ruleValueLabel(

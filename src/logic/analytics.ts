@@ -1,9 +1,9 @@
+import type { AnalyticsTreatment } from "@/lib/analytics"
 // Owns: the Treatment maths behind the Dashboard, Budgets and the Records sheet, on plain
 // enriched Records, in integer cents.
 // Invariants: a refund subtracts from spending.
 
 import { fromCents, toCents } from "@/logic/shared"
-import type { AnalyticsTreatment } from "@/types"
 
 export type AnalyticsRecord = {
 	id: string

@@ -1,3 +1,4 @@
+import type { AnalyticsTreatment } from "@/lib/analytics"
 import type { LocationPart } from "@/lib/locations"
 
 export type Paginated<T> = {
@@ -84,13 +85,6 @@ export type Record = {
 	monthly_budget_id: string | null
 	monthly_budget?: MonthlyBudget | null
 }
-
-export type AnalyticsTreatment =
-	| "income"
-	| "spending"
-	| "saving_investment"
-	| "neutral"
-	| "automatic"
 
 export type Category = {
 	id: string

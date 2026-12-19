@@ -2,6 +2,7 @@ import { useLiveQuery } from "dexie-react-hooks"
 import { AnimatePresence, motion } from "framer-motion"
 import SelectField from "@/components/form/select-field"
 import {
+	type AnalyticsTreatment,
 	canUseDefaultMonthlyBudget,
 	canUseMonthlyBudget,
 	TREATMENTS,
@@ -10,7 +11,6 @@ import {
 import { COLLAPSE_MOTION } from "@/lib/motion"
 import { selectableMonthlyBudgets } from "@/lib/utils"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
-import type { AnalyticsTreatment } from "@/types"
 
 const CATEGORY_DEFAULT = "category_default"
 const UNBUDGETED = "unbudgeted"

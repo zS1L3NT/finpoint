@@ -19,12 +19,17 @@ import { FieldGroup } from "@/components/ui/field"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { useSeed } from "@/hooks/use-seed"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
-import { canUseDefaultMonthlyBudget, TREATMENTS, treatmentLabel } from "@/lib/analytics"
+import {
+	type AnalyticsTreatment,
+	canUseDefaultMonthlyBudget,
+	TREATMENTS,
+	treatmentLabel,
+} from "@/lib/analytics"
 import { cn, selectableMonthlyBudgets } from "@/lib/utils"
 import { createCategory, deleteCategory, updateCategory } from "@/logic/categories"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import { deleteFailureMessage } from "@/logic/validate"
-import type { AnalyticsTreatment, Category, CategoryWithChildren } from "@/types"
+import type { Category, CategoryWithChildren } from "@/types"
 
 type CategoryFormValues = {
 	name: string

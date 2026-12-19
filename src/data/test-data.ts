@@ -1,3 +1,4 @@
+import type { AnalyticsTreatment } from "@/lib/analytics"
 // Owns: the deterministic demo workspace for new users: Accounts, Statements, Records, Allocations
 // and budgets.
 // Invariants: dates are relative to today so the Dashboard looks alive; the RNG is seeded so every
@@ -10,7 +11,6 @@ import { migrateRecordChoices } from "@/data/record-choices"
 import { migrateRecordLocations } from "@/data/record-places"
 import { DEFAULT_LOCATION, DEFAULT_SETTINGS } from "@/data/settings"
 import { slugify } from "@/lib/utils"
-import type { AnalyticsTreatment } from "@/types"
 
 function mulberry32(seed: number) {
 	let state = seed

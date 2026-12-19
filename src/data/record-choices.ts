@@ -1,6 +1,7 @@
 // Owns: converting old Record Treatment and Monthly Budget fields into stored choices.
 
-import type { AnalyticsTreatment, MonthlyBudgetChoice, TreatmentChoice } from "@/types"
+import type { AnalyticsTreatment } from "@/lib/analytics"
+import type { MonthlyBudgetChoice, TreatmentChoice } from "@/types"
 
 export function migrateRecordChoices(row: Record<string, unknown>, categoryExists: boolean) {
 	const {

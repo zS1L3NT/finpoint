@@ -4,7 +4,7 @@
 // Record keeps an archived one; People list by frequency (D-079).
 
 import { db, type RecordRow } from "@/data/db"
-import { canUseMonthlyBudget } from "@/lib/analytics"
+import { canUseMonthlyBudget, TREATMENT_VALUES } from "@/lib/analytics"
 import {
 	type LocationIndex,
 	locationLabel,
@@ -24,7 +24,7 @@ import {
 import { loadLocations, placeLocation, pruneLocations } from "@/logic/locations"
 import { resolveRecordChoices } from "@/logic/record-choices"
 import { inferRecordDatetime } from "@/logic/record-defaults"
-import { inPeriod, inputToStored, newId, TREATMENT_VALUES } from "@/logic/shared"
+import { inPeriod, inputToStored, newId } from "@/logic/shared"
 import {
 	compareStatements,
 	enrichStatement,

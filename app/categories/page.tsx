@@ -11,11 +11,15 @@ import MonthlyBudgetBadge from "@/components/monthly-budget-badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
-import { canUseDefaultMonthlyBudget, treatmentLabel } from "@/lib/analytics"
+import {
+	type AnalyticsTreatment,
+	canUseDefaultMonthlyBudget,
+	treatmentLabel,
+} from "@/lib/analytics"
 import { cardEnter } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 import { listCategories } from "@/logic/categories"
-import type { AnalyticsTreatment, Category, CategoryWithChildren } from "@/types"
+import type { Category, CategoryWithChildren } from "@/types"
 
 type CategoryDialogState =
 	| { mode: "create"; parent?: CategoryWithChildren }

@@ -3,8 +3,9 @@
 // wins a conflict; a missing Category or an archived Monthly Budget is skipped.
 
 import { db, type StatementRow } from "@/data/db"
+import { TREATMENT_VALUES } from "@/lib/analytics"
 import { normalizeLocation } from "@/lib/locations"
-import { newId, TREATMENT_VALUES } from "@/logic/shared"
+import { newId } from "@/logic/shared"
 import { listStatements } from "@/logic/statements"
 import { ValidationError, Validator } from "@/logic/validate"
 import type { LocationValue, RuleCondition, RuleField, RuleValue, StatementRule } from "@/types"

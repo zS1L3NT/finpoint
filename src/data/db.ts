@@ -9,13 +9,9 @@ import {
 } from "@/data/record-places"
 import { DEFAULT_LOCATION, DEFAULT_SETTINGS } from "@/data/settings"
 import { hashLegacySnapshot, hashSnapshot } from "@/data/snapshot-hash"
+import type { AnalyticsTreatment } from "@/lib/analytics"
 import type { LocationNode } from "@/lib/locations"
-import type {
-	AnalyticsTreatment,
-	MonthlyBudgetChoice,
-	StatementRule,
-	TreatmentChoice,
-} from "@/types"
+import type { MonthlyBudgetChoice, StatementRule, TreatmentChoice } from "@/types"
 
 export type AccountRow = {
 	id: string

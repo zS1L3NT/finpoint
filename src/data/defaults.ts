@@ -1,6 +1,5 @@
+import type { AnalyticsTreatment } from "@/lib/analytics"
 // Owns: the starter Monthly Budgets and Categories a fresh workspace gets.
-
-import type { AnalyticsTreatment } from "@/types"
 
 export const DEFAULT_MONTHLY_BUDGETS = [
 	{ name: "Daily", color: "#43a047", display_order: 10 },

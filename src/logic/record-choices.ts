@@ -3,8 +3,12 @@
 // read models and are never written back.
 
 import type { CategoryRow, RecordRow } from "@/data/db"
-import { canUseDefaultMonthlyBudget, canUseMonthlyBudget } from "@/lib/analytics"
-import type { AnalyticsTreatment, MonthlyBudgetChoice, TreatmentChoice } from "@/types"
+import {
+	type AnalyticsTreatment,
+	canUseDefaultMonthlyBudget,
+	canUseMonthlyBudget,
+} from "@/lib/analytics"
+import type { MonthlyBudgetChoice, TreatmentChoice } from "@/types"
 
 export function resolveRecordChoices(row: RecordRow, category?: CategoryRow) {
 	const analytics_treatment =

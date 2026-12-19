@@ -3,7 +3,7 @@
 // or Statement Rules cannot be deleted; a stored default Monthly Budget stays once archived.
 
 import { db } from "@/data/db"
-import { TREATMENT_VALUES } from "@/logic/shared"
+import { TREATMENT_VALUES } from "@/lib/analytics"
 import { ValidationError, Validator } from "@/logic/validate"
 import type { CategoryWithChildren } from "@/types"
 

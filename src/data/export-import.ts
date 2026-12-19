@@ -23,6 +23,7 @@ import {
 	replaceSettings,
 } from "@/data/settings"
 import { hashSnapshot } from "@/data/snapshot-hash"
+import { TREATMENT_VALUES } from "@/lib/analytics"
 import { fitsInside, LOCATION_TYPES, type LocationType } from "@/lib/locations"
 import type { RuleField } from "@/types"
 
@@ -399,9 +400,7 @@ function validateRecordAndLocationRows(tables: FinpointExport["tables"]): void {
 				(treatment.kind === "explicit" &&
 					Object.keys(treatment).length === 2 &&
 					typeof treatment.value === "string" &&
-					["automatic", "income", "spending", "saving_investment", "neutral"].includes(
-						treatment.value,
-					)))
+					(TREATMENT_VALUES as readonly string[]).includes(treatment.value)))
 		const validBudget =
 			budget &&
 			(((budget.kind === "category" || budget.kind === "unbudgeted") &&
