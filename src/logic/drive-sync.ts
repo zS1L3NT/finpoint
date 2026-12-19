@@ -63,6 +63,7 @@ export async function driveStatus(): Promise<DriveStatus> {
 	return { configured: isDriveConfigured(), fileId, lastSyncAt, remoteModifiedTime, lastCheckAt }
 }
 
+/** Whether background sync is paused in this browser. Manual operations still run. */
 export async function driveSyncPaused(): Promise<boolean> {
 	return (await metaGet(PAUSED_KEY)) === "1"
 }
@@ -72,6 +73,7 @@ export async function setDriveSyncPaused(paused: boolean): Promise<void> {
 	else await db.meta.delete(PAUSED_KEY)
 }
 
+/** Stamp a completed Drive round trip (data moved or not). */
 export async function markDriveChecked(): Promise<void> {
 	await db.meta.put({ key: LAST_CHECK_KEY, value: new Date().toISOString() })
 }

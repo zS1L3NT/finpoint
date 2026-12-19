@@ -191,6 +191,7 @@ export async function previewStatementRule(rule: Pick<StatementRule, "conditions
 type RuleRecommendation = {
 	[F in RuleField]: { rule_id: string; rule_name: string; field: F; value: RuleValue<F> }
 }[RuleField]
+/** Earlier rules win autofill conflicts. */
 export async function statementRecommendations(
 	statementIds: string[],
 ): Promise<RuleRecommendation[]> {

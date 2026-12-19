@@ -11,6 +11,7 @@ export function useStagedMount(stages: number, ready = true): number {
 	useEffect(() => {
 		if (!ready || mounted >= stages) return
 		let timeout: ReturnType<typeof setTimeout> | undefined
+		// rAF then a task: the step lands after the current frame has painted.
 		const frame = requestAnimationFrame(() => {
 			timeout = setTimeout(() => setMounted(count => count + 1))
 		})

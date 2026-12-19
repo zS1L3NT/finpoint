@@ -46,6 +46,7 @@ export type SyncSnapshot = {
 	remoteModifiedTime: string | null
 	lastCheckAt: string | null
 	localDirty: boolean
+	/** Background sync is paused in this browser; changes wait until it is resumed. */
 	paused: boolean
 	conflictAt: string | null
 	error: string | null
@@ -376,6 +377,7 @@ export async function runManualDrive(
 	return result
 }
 
+/** Forget Drive state on this device (after disconnect). */
 export async function resetSyncDisplay(): Promise<void> {
 	pendingPush = false
 	set({

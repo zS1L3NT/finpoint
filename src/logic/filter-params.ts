@@ -82,6 +82,7 @@ export function parseFilters<P extends Params>(
 	) as { [K in Names<P>]: ReturnType<(typeof RULES)[P[K]]> }
 }
 
+/** Each param as the URL holds it, `null` when absent. */
 export function rawParams<P extends Params>(
 	spec: FilterSpec<P>,
 	source: ParamSource,
@@ -91,6 +92,7 @@ export function rawParams<P extends Params>(
 	) as { [K in Names<P>]: string | null }
 }
 
+/** The params the URL holds with a value. */
 export function presentParams<P extends Params>(
 	spec: FilterSpec<P>,
 	source: ParamSource,

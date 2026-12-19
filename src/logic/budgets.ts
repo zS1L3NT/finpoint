@@ -24,6 +24,8 @@ export function budgetSpent(records: Pick<AppRecord, "amount" | "analytics_treat
 
 type SpendingRecord = Pick<AppRecord, "amount" | "analytics_treatment" | "category">
 
+/** A Record counts for a top-level Category when it moves spending and sits in that Category
+ * or one of its Subcategories. */
 export function inBudgetCategory(record: SpendingRecord, categoryId: string) {
 	return (
 		budgetSpent([record]) !== 0 &&

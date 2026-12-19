@@ -44,6 +44,12 @@ function asOf(tables: SuggestionTables, before: string, through = before): Sugge
 	}
 }
 
+/**
+ * Measures the chips the creator would have shown. Weights are learned only from Records before
+ * the newest third; that third is then predicted in steps, each from a model of only what
+ * existed before it (word rarity included), as if each Record were being created with its
+ * title and time filled in. Chips offered for a field the user left empty count against it.
+ */
 export async function suggestionAccuracy(): Promise<SuggestionAccuracy> {
 	const tables = await loadSuggestionTables()
 	const allocated = allocatedStatements(tables)

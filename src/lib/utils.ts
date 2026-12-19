@@ -36,6 +36,8 @@ export const formatDatetime = (value: string) => {
 	}
 }
 
+// Constructing an Intl.NumberFormat is far costlier than formatting with one;
+// tables and chart axes call this thousands of times per render.
 const currencyFormat = new Intl.NumberFormat("en-SG", { style: "currency", currency: "SGD" })
 
 export const formatCurrency = (amount: number) => {

@@ -3,6 +3,7 @@
 import { DateTime } from "luxon"
 import { useUrlParams } from "@/hooks/use-url-params"
 
+/** Month/year from the URL, falling back to the current month when absent. */
 export function useMonthParams() {
 	const { params } = useUrlParams()
 	const now = DateTime.now()

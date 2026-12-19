@@ -13,6 +13,11 @@ import {
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
+/**
+ * Shared by IndexedDB upgrades and legacy backup conversion: People became a list, kept whole
+ * because users separate names in their own ways, and a Location may now go somewhere. Rows
+ * already in the new shape pass through unchanged.
+ */
 export function migrateRecordPlaces(row: Record<string, unknown>) {
 	return {
 		...row,
@@ -21,6 +26,7 @@ export function migrateRecordPlaces(row: Record<string, unknown>) {
 	}
 }
 
+/** The same change for Statement Rule actions, keeping their order. */
 export function migrateRuleActionPlaces(actions: Record<string, { value: unknown }>) {
 	return Object.fromEntries(
 		Object.entries(actions ?? {}).map(([field, action]) => [
@@ -34,8 +40,15 @@ export function migrateRuleActionPlaces(actions: Record<string, { value: unknown
 	)
 }
 
+/** Separators people use between parts of a place, most likely first. */
 const SEPARATORS = [",", ";", "|", " - ", " / "]
 
+/**
+ * Splits old Location text into what is plainly a Country (the country list) or City (the default
+ * city, or the city list) and the rest. Only the ends
+ * are checked, so text written inner to outer ("Bedok, Singapore") or outer to inner
+ * ("Singapore, Bedok") both work; whatever is left stays exactly as typed, separators and all.
+ */
 function legacyLocation(
 	text: string,
 	defaults: LocationDefaults,

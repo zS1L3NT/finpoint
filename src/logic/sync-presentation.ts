@@ -15,6 +15,7 @@ export type SyncPresentation = {
 	banner: { tone: SyncTone; icon: string; title: string; detail: string }
 }
 
+/** The sidebar dot; `null` until Drive is set up. */
 export function syncSidebar(sync: SyncSnapshot): SyncPresentation["sidebar"] {
 	if (!sync.configured) return null
 	const busy = sync.activity != null

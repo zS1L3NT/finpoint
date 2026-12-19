@@ -18,6 +18,7 @@ import {
 } from "@/logic/suggestion-engine"
 import { loadSuggestionTables } from "@/logic/suggestion-tables"
 
+/** Learns this workspace's weights ahead of time, so the Record creator opens without the wait. */
 export async function prepareSuggestions() {
 	const tables = await loadSuggestionTables()
 	workspaceWeights(createModel(tables), tables)
@@ -40,6 +41,7 @@ export async function recordSuggestions(input: {
 	})
 }
 
+/** Other allocable Statements that look like the same activity as the selection. */
 export async function similarStatements(statementIds: string[]) {
 	if (!statementIds.length) return []
 	const tables = await loadSuggestionTables()

@@ -16,6 +16,7 @@ const characterPairs = (letters: string) => {
 	return chars.length === 1 ? chars : chars.slice(1).map((char, i) => `${chars[i]}${char}`)
 }
 
+/** Lower-case words of a bank description in any script; numbers and reference codes drop out. */
 export function descriptionTokens(description: string): string[] {
 	const tokens = description
 		.toLowerCase()
@@ -29,6 +30,11 @@ export function descriptionTokens(description: string): string[] {
 	return [...new Set(tokens)]
 }
 
+/**
+ * Words weigh by how rare they are across every Statement (inverse document frequency), so
+ * bank boilerplate shared by many merchants ("SGD", "Contactless", "Singapore") counts for
+ * little while merchant names decide.
+ */
 export function descriptionSimilarity(statements: { id: string; description: string }[]) {
 	const frequency = new Map<string, number>()
 	const tokensOf = new Map<string, string[]>()
@@ -55,8 +61,10 @@ export function descriptionSimilarity(statements: { id: string; description: str
 	return {
 		tokensOf,
 		weight,
+		/** Whether a word appears in more than one Statement, so it can match anything. */
 		shared: (token: string) => (frequency.get(token) ?? 0) > 1,
 		similarity,
+		/** How alike two of the given Statements are, by id. */
 		compare: (a: string, b: string) => similarity(tokensOf.get(a) ?? [], tokensOf.get(b) ?? []),
 	}
 }

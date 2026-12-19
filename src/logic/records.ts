@@ -628,11 +628,13 @@ export async function recordCompletions() {
 
 	return {
 		titles: unique(records.map(r => r.title)),
+		/** Every Location as typed, with its parts so suggestions can show each one's type. */
 		locations: [...index.byId.keys()]
 			.map(id => ({ text: index.text(id) ?? "", parts: index.parts(id) }))
 			.filter(option => option.text)
 			.sort((a, b) => a.text.localeCompare(b.text)),
 		people: byFrequency(records)(new Set(records.flatMap(r => r.people))),
+		/** Every Location and the defaults, so a Location field can show where text would land. */
 		locationTree: { rows: [...index.byId.values()], defaults: index.defaults },
 	}
 }

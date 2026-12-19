@@ -27,6 +27,11 @@ type RuleSuggestion = {
 	agreeing: number
 }
 
+/**
+ * Proposes autofill rules from repeated decisions: a phrase from the bank descriptions
+ * qualifies when enough labelled Statements contain it and nearly all went to one Category.
+ * Each proposal carries its own dry run (matches and agreeing Statements) as evidence.
+ */
 export async function suggestedStatementRules(): Promise<RuleSuggestion[]> {
 	const tables = await loadSuggestionTables()
 	const model = createModel(tables)

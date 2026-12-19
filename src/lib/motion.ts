@@ -1,7 +1,9 @@
 import type { Transition } from "framer-motion"
 
+/** Strong ease-out: enters, exits and anything reacting to input. */
 export const EASE_OUT = [0.23, 1, 0.32, 1] as const
 
+/** Strong ease-in-out: things already on screen moving to a new place. */
 const EASE_IN_OUT = [0.77, 0, 0.175, 1] as const
 
 /** Durations in seconds. UI motion stays under 300ms; frequent actions sit at the low end. */
@@ -21,9 +23,11 @@ export const TRANSITION = {
 	move: { duration: DURATION.slow, ease: EASE_IN_OUT },
 } satisfies Record<string, Transition>
 
+/** Critically damped springs: no overshoot, interruptible, for layout and indicators. */
 export const SPRING = {
 	snappy: { type: "spring", duration: 0.3, bounce: 0 },
 	smooth: { type: "spring", duration: 0.45, bounce: 0 },
+	/** A touch of bounce for celebratory or tactile moments only. */
 	lively: { type: "spring", duration: 0.4, bounce: 0.15 },
 } satisfies Record<string, Transition>
 
@@ -36,13 +40,16 @@ export const SPRING = {
  */
 export type RowEntrance = "cascade" | "refilter" | "fade"
 
+/** Per-row timings of the table entrance, in seconds. */
 const ROW_FADE_DURATION = 0.18
 const ROW_REFILTER_DURATION = 0.24
 const ROW_CASCADE_DURATION = 0.28
+/** Compress the stagger smoothly so every item enters, even in very long lists. */
 const cascadeDelay = (index: number) => (0.45 * index) / (index + 15)
 const ROW_REFILTER_RISE = 6
 const ROW_CASCADE_RISE = 10
 
+/** Motion props for every table row (or its group header), with a bounded stagger. */
 export const rowEnter = (index: number, entrance: RowEntrance) => {
 	if (entrance === "fade") {
 		return {
@@ -76,6 +83,7 @@ export const rowLeave = (selected: boolean) =>
 		exit: selected ? { opacity: 0, transition: TRANSITION.fast } : undefined,
 	}) as const
 
+/** Motion props for a card in a grid: a short rise with the same bounded cascade as rows. */
 export const cardEnter = (index: number) => ({
 	initial: { opacity: 0, y: 6 },
 	animate: { opacity: 1, y: 0 },
@@ -108,6 +116,10 @@ export const COLLAPSE_MOTION = {
 	},
 } as const
 
+/**
+ * COLLAPSE_MOTION for a note that belongs to the field above it. It opens 8px under that field,
+ * where the field's own notes sit, instead of a whole 16px gap between fields.
+ */
 export const FIELD_NOTE_COLLAPSE_MOTION = {
 	...COLLAPSE_MOTION,
 	animate: { ...COLLAPSE_MOTION.animate, marginTop: -8 },

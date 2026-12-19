@@ -116,6 +116,7 @@ export function parseImportFile(text: string): FinpointExport {
 	}
 }
 
+/** Brings a backup written by version 1 to 9 up to `EXPORT_VERSION`, for the tables that changed. */
 function upgradeLegacyBackup(parsed: Partial<FinpointExport>, originalVersion: number): void {
 	if (parsed && [1, 2, 3].includes(parsed.version ?? 0) && parsed.tables) {
 		parsed.tables.duplicate_dismissals ??= []
@@ -184,6 +185,7 @@ function validateBackupEnvelope(parsed: Partial<FinpointExport>): asserts parsed
 	}
 }
 
+/** Upgrades the Record, Statement Rule and Location rows of a backup older than `EXPORT_VERSION`. */
 function upgradeRecordRows(parsed: Backup, originalVersion: number): void {
 	// Keep only current Monthly Budget fields from backups and hand-edited files.
 	parsed.tables.monthly_budgets = (
@@ -291,6 +293,7 @@ function validateRecordAndLocationRows(tables: FinpointExport["tables"]): void {
 	}
 }
 
+/** Validates the settings a backup carries; one it lacks falls back to its default. */
 function parseBackupSettings(settings: Partial<FinpointSettings> | undefined): FinpointSettings {
 	const startDate = settings?.default_filter_start_date
 	if (startDate != null && !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {

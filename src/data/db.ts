@@ -48,6 +48,7 @@ export type CategoryRow = {
 	default_monthly_budget_id: string | null
 }
 
+/** One level of the Location tree; a parent is always a more outer type. */
 type LocationRow = LocationNode
 
 export type RecordRow = {

@@ -200,6 +200,10 @@ export function comparisonSummaries(
 	return out
 }
 
+/**
+ * One month of Records narrowed to a scope ("all" or a Monthly Budget id): split at today into
+ * actual and later Records, with their summaries and the comparison months that count.
+ */
 export function scopeMonth(date: DateTime, today: DateTime, tables: LoadedTables, scope: string) {
 	const scopeIds = scope === "all" ? null : [scope]
 	const isCurrent = date.hasSame(today, "month")

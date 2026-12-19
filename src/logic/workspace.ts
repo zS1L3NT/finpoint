@@ -18,6 +18,7 @@ export async function countWorkspaceRows() {
 	return tableCounts()
 }
 
+/** False until the user has accounts, Statements, or Records: the Overview then offers demo data. */
 export async function hasWorkspaceActivity() {
 	const counts = await Promise.all([
 		db.accounts.count(),

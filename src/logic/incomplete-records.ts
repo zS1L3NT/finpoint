@@ -13,11 +13,15 @@ type IncompleteBadgeItem = {
 }
 
 export type AllocationTally = {
+	/** Sum of allocated amounts. */
 	sum: number
+	/** Number of allocated statements. */
 	count: number
+	/** How many of those statements are Pending Statements. */
 	pending: number
 }
 
+/** Ids of Pending Statements (handwritten placeholders not yet in a bank feed). */
 export async function pendingStatementIds(): Promise<Set<string>> {
 	return new Set((await db.statements.where("is_pending").equals(1).primaryKeys()) as string[])
 }
@@ -37,11 +41,21 @@ export function tallyAllocations(
 	return map
 }
 
+/**
+ * A Record is incomplete until confirmed Statements fully explain it: no
+ * allocations, allocations that do not tally, or any allocated Pending
+ * Statement (its real bank row has not arrived yet).
+ */
 export function isIncompleteRecord(amount: number, tally: AllocationTally | undefined): boolean {
 	if (!tally || tally.count === 0) return true
 	return tally.sum !== amount || tally.pending > 0
 }
 
+/**
+ * Specific reasons a Record is not Complete: `Mismatch` when its allocations do
+ * not tally with the Record amount, and `Pending` (stacked alongside it when
+ * both apply) if any allocated Statement is still a Pending Statement.
+ */
 export function incompleteBadges(record: {
 	amount: number
 	allocated_amount: number

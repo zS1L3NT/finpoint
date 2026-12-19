@@ -34,6 +34,10 @@ export const BREAKDOWN_MONTHS = 4
 
 type DashboardInput = { month: string; year: number }
 
+/**
+ * Everything the Overview tab renders, read from one table load. The page used
+ * to run three live queries that each scanned every table on every change.
+ */
 export async function getDashboardView(input: DashboardInput & { scope?: string }) {
 	const tables = await loadDashboardTables()
 	const date = monthStart(input.month, input.year)
@@ -77,6 +81,7 @@ export type SpendingHistoryMonth = {
 		color: string
 		spending: number
 		monthly_budget_spending: Record<string, number>
+		/** Records behind the spending, in all and per Monthly Budget like the spending. */
 		records: number
 		monthly_budget_records: Record<string, number>
 	}[]

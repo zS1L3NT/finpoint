@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react"
 import { toast } from "sonner"
 import { subscribeSyncEvents } from "@/logic/auto-sync"
 
+/** Toasts background sync events; manual actions keep their own toasts. */
 export function useSyncToasts(): void {
 	const lastKey = useRef<string | null>(null)
 	useEffect(

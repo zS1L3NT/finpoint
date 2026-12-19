@@ -30,6 +30,7 @@ export const locationDefaults = (settings: FinpointSettings) => ({
 	city: settings.default_location_country ? settings.default_location_city : null,
 })
 
+/** Whether any setting differs from its default, so backups and sync must carry it. */
 export function hasCustomSettings(settings: Partial<FinpointSettings>): boolean {
 	return (
 		!!settings.default_filter_start_date ||
@@ -40,6 +41,7 @@ export function hasCustomSettings(settings: Partial<FinpointSettings>): boolean 
 	)
 }
 
+/** Whether the default location differs, so backups and sync must carry it. */
 export const customLocation = (settings: Partial<FinpointSettings>) =>
 	(["default_location_country", "default_location_city"] as const).some(
 		key => settings[key] !== undefined && settings[key] !== DEFAULT_SETTINGS[key],

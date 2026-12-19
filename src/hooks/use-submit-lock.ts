@@ -1,5 +1,9 @@
 "use client"
 
+// A dialog saves or deletes once per opening: the lock is taken when an operation starts,
+// kept after it succeeds (the dialog is closing) and released on failure or when the dialog
+// opens again. An operation still running when the dialog reopens keeps the lock until it
+// ends. The refs block a second call in the same tick; `locked` drives the buttons.
 import { useCallback, useEffect, useRef, useState } from "react"
 
 export function useSubmitLock(isOpen: boolean) {

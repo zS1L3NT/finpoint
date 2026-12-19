@@ -1,5 +1,11 @@
 import { CITY_LIST } from "@/lib/city-list"
 
+/**
+ * Locations form one tree of typed places: a Place (shop or venue) inside an Area (branch, mall or
+ * park), inside a City, inside a Country. Any level can be skipped. Text reads inner to outer
+ * ("Camp5, Paradigm Mall, Johor Bahru, Malaysia") and leaves out the default country and city,
+ * so everyday places stay short ("McDonald's, East Coast Park").
+ */
 export type LocationType = "place" | "area" | "city" | "country"
 
 export type LocationNode = {
@@ -32,6 +38,7 @@ export const LOCATION_TYPE_ICONS: Record<LocationType, string> = {
 
 const rank = (type: LocationType) => LOCATION_TYPES.indexOf(type)
 
+/** Whether a Location of `type` may sit directly inside one of `parent` (or at the top). */
 export const fitsInside = (type: LocationType, parent: LocationType | null) =>
 	parent === null || rank(type) < rank(parent)
 
@@ -77,6 +84,7 @@ const REGION_CODES =
 
 let countryNames: Map<string, string> | undefined
 
+/** Every country name the browser knows, keyed by its lower-case form. */
 function countries() {
 	if (countryNames) return countryNames
 	const names = new Intl.DisplayNames(["en"], { type: "region" })
@@ -90,12 +98,14 @@ function countries() {
 
 export const COUNTRY_NAMES = () => [...countries().values()].sort((a, b) => a.localeCompare(b))
 
+/** The country's usual spelling when `name` is one, ignoring case. */
 export const countryName = (name: string) => countries().get(name.trim().toLowerCase()) ?? null
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
 let cityCountries: Map<string, string[]> | undefined
 
+/** The countries a city of this name is in, by the bundled GeoNames list (see city-list.ts). */
 export function cityCountriesOf(name: string): string[] {
 	if (!cityCountries) {
 		cityCountries = new Map()
@@ -114,6 +124,7 @@ export function cityCountriesOf(name: string): string[] {
 	return cityCountries.get(name.trim().toLowerCase()) ?? []
 }
 
+/** Whether the city list puts a city of this name in `country`. */
 const isCityOf = (name: string, country: string) =>
 	cityCountriesOf(name).some(other => same(other, country))
 
@@ -340,6 +351,7 @@ export class LocationIndex {
 		return { id: parent?.id ?? null, created, changed }
 	}
 
+	/** Where some text would land, outer level first, without storing anything. */
 	preview(text: string): { levels: Partial<Record<LocationType, LevelPreview>> } | string {
 		const copy = new LocationIndex(
 			[...this.byId.values()].map(row => ({ ...row })),
