@@ -509,6 +509,106 @@ test("Suggestion accuracy: reports a mix-up that keeps coming back", async () =>
 	expect(category?.misses[0]?.count).toBeGreaterThan(1)
 })
 
+test("Suggestion accuracy: a workspace with no Records to replay scores nothing", async () => {
+	expect(await suggestionAccuracy()).toMatchObject({ records: 0 })
+	await db.records.add(record())
+	expect((await suggestionAccuracy()).records).toBe(0)
+})
+
+test("Suggestion accuracy: a Record never learns from itself, and one with no Statement is not scored", async () => {
+	await decided("GRAB SINGAPORE", {}, "2026-10-01 08:00")
+	await db.records.add(record({ datetime: "2026-10-02 08:00" }))
+
+	const accuracy = await suggestionAccuracy()
+
+	expect(accuracy.records).toBe(1)
+	expect(accuracy.fields.find(f => f.field === "category_id")).toMatchObject({
+		hits: 0,
+		total: 1,
+	})
+})
+
+test("Suggestion accuracy: the newest third is scored once there are enough Records, and every Record before that", async () => {
+	const scored = async (count: number) => {
+		await db.statements.clear()
+		await db.records.clear()
+		await db.allocations.clear()
+		for (let i = 0; i < count; i++)
+			await decided(
+				"GRAB SINGAPORE",
+				{},
+				`2026-08-${String((i % 28) + 1).padStart(2, "0")} 0${i % 9}:00`,
+			)
+		return (await suggestionAccuracy()).records
+	}
+
+	expect(await scored(10)).toBe(10)
+	expect(await scored(59)).toBe(59)
+	expect(await scored(60)).toBe(20)
+})
+
+test("Suggestion accuracy: a chip for a field the Record left empty counts against it", async () => {
+	for (const day of ["01", "02", "03"])
+		await decided("GRAB SINGAPORE", { location: "Orchard" }, `2026-10-${day} 08:00`)
+	await decided("GRAB SINGAPORE", {}, "2026-10-04 08:00")
+
+	const location = (await suggestionAccuracy()).fields.find(f => f.field === "location")
+
+	expect(location).toMatchObject({ total: 3, unwanted: 1 })
+})
+
+test("Suggestion accuracy: mix-ups are grouped by what was offered and what was chosen, and only the two most common repeated ones show", async () => {
+	for (let day = 1; day <= 20; day++)
+		await decided("GRAB SINGAPORE", {}, `2026-09-${String(day).padStart(2, "0")} 08:00`)
+	const chosen = [
+		"bills",
+		"groceries",
+		"dining",
+		"bills",
+		"groceries",
+		"dining",
+		"groceries",
+		"dining",
+		"dining",
+	]
+	for (const [index, category_id] of chosen.entries())
+		await decided("GRAB SINGAPORE", { category_id }, `2026-10-${10 + index} 08:00`)
+
+	const category = (await suggestionAccuracy()).fields.find(f => f.field === "category_id")
+
+	// Bills went wrong twice, first; Dining and Groceries more often, so they lead and Bills drops.
+	expect(category?.misses).toEqual([
+		{ offered: "transport", actual: "dining", count: 4 },
+		{ offered: "transport", actual: "groceries", count: 3 },
+	])
+})
+
+test("Suggestion accuracy: a mix-up that happened once is not shown", async () => {
+	for (const day of ["01", "02", "03", "04", "05", "06", "07", "08"])
+		await decided("GRAB SINGAPORE", {}, `2026-10-${day} 08:00`)
+	for (const [index, category_id] of ["dining", "dining", "dining", "bills"].entries())
+		await decided("GRAB SINGAPORE", { category_id }, `2026-10-${10 + index} 08:00`)
+
+	const category = (await suggestionAccuracy()).fields.find(f => f.field === "category_id")
+
+	expect(category?.misses).toEqual([{ offered: "transport", actual: "dining", count: 3 }])
+})
+
+test("Suggestion accuracy: a mix-up over a group of people lists every person chosen", async () => {
+	for (const day of ["01", "02", "03", "04", "05", "06"])
+		await decided("HAWKER CENTRE", { people: ["Alex"] }, `2026-10-${day} 19:00`)
+	for (const day of ["10", "11", "12"])
+		await decided("HAWKER CENTRE", { people: ["Bo", "Cy"] }, `2026-10-${day} 19:00`)
+
+	const people = (await suggestionAccuracy()).fields.find(f => f.field === "people")
+
+	expect(people).toMatchObject({
+		hits: 5,
+		total: 9,
+		misses: [{ offered: "Alex", actual: "Bo, Cy", count: 3 }],
+	})
+})
+
 test("Suggestion accuracy: on the demo workspace the first title and Category chip is right more than 80% of the time", {
 	timeout: 30_000,
 }, async () => {
@@ -745,6 +845,48 @@ test("Suggestions: a proposed rule fills every field its Records agree on, and t
 			agreeing: 10,
 		},
 	])
+})
+
+test("Suggestions: a Treatment is suggested from the Records' own exceptions, never from Category defaults", async () => {
+	for (let n = 1; n <= 5; n++) {
+		await decided(
+			`INVESTCO ${n}`,
+			{
+				title: "Invest",
+				category_id: "bills",
+				treatment_choice: { kind: "explicit", value: "saving_investment" },
+			},
+			`2026-09-${String(n).padStart(2, "0")} 12:00`,
+		)
+		await decided(
+			`PLAINCO ${n}`,
+			{ title: "Plain", category_id: "bills" },
+			`2026-09-${String(n).padStart(2, "0")} 13:00`,
+		)
+	}
+	const invest = await arrives("INVESTCO 6")
+	const plain = await arrives("PLAINCO 6")
+
+	expect(
+		chip((await recordSuggestions({ statementIds: [invest] })).chips, "analytics_treatment"),
+	).toEqual(["saving_investment"])
+	expect(
+		chip((await recordSuggestions({ statementIds: [plain] })).chips, "analytics_treatment"),
+	).toEqual([])
+})
+
+test("Suggestions: someone usually with the chosen people leads the People chips once, not again among the learned guesses", async () => {
+	for (const day of ["01", "02", "03"])
+		await decided(
+			`HAWKER ${day}`,
+			{ title: "Dinner", people: ["Sam", "Alex"] },
+			`2026-10-${day} 19:00`,
+		)
+	const next = await arrives("HAWKER 04")
+
+	const { chips } = await recordSuggestions({ statementIds: [next], people: ["Sam"] })
+
+	expect(chip(chips, "people")).toEqual(["Alex", "Sam"])
 })
 
 test("Suggestions: a rule is proposed when nine in ten matching Records agree and at least three do, and an Unbudgeted habit fills no budget", async () => {
