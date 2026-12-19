@@ -574,7 +574,7 @@ export function generateTestData(): FinpointExport {
 		-14.5,
 	)
 
-	// Budgets: one manual trip budget, one automatic monthly budget
+	// Budgets: one manual trip Budget, one automatic Budget over a past calendar month
 	const tripStart = trip.toFormat("yyyy-MM-dd")
 	tables.budgets.push({
 		id: "demo-budget-trip",
