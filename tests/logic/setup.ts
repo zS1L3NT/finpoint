@@ -5,9 +5,12 @@
 // database is deleted fails with DatabaseClosedError, but one it makes after the next test
 // reopens the database lands there. The timeout has already failed the run, so this can only
 // blur which later test looks broken, never turn a run green.
-import { beforeEach } from "bun:test"
+import { beforeEach, mock } from "bun:test"
 import Dexie from "dexie"
 import { IDBKeyRange, indexedDB } from "fake-indexeddb"
+
+// Next resolves `server-only` to an empty module on the server; Bun would load the one that throws.
+mock.module("server-only", () => ({}))
 
 // Before `db` is built, which captures the IndexedDB it runs on.
 Dexie.dependencies.indexedDB = indexedDB
