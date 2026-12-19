@@ -18,11 +18,14 @@ type Snapshot = {
 	tables: Record<string, unknown[]>
 }
 
+// Hashes taken before the Locations table existed must still match, so an empty one is left out.
 const withoutEmptyLocations = (tables: Snapshot["tables"]) => {
 	const { locations, ...rest } = tables
 	return locations?.length ? tables : rest
 }
 
+// Later settings (page size, default Location) join only once they differ from their default,
+// so hashes taken before they existed stay valid.
 function customSettingsRow(settings: Snapshot["settings"]) {
 	const { default_page_size, default_location_country, default_location_city, ...rest } = settings
 	return {
@@ -35,7 +38,7 @@ function customSettingsRow(settings: Snapshot["settings"]) {
 	}
 }
 
-function legacyCompatibleProjection({ settings, tables }: Snapshot): Record<string, unknown[]> {
+function hashableTables({ settings, tables }: Snapshot): Record<string, unknown[]> {
 	const projected = withoutEmptyLocations(tables)
 	return hasCustomSettings(settings)
 		? { ...projected, __settings__: [customSettingsRow(settings)] }
@@ -46,7 +49,7 @@ export async function hashSnapshot(snapshot: Snapshot): Promise<string> {
 	// Sort rows so the hash survives an export -> import -> export round trip
 	// (IndexedDB returns rows in key order, not insertion order).
 	const normalized: Record<string, unknown[]> = {}
-	const projection = legacyCompatibleProjection(snapshot)
+	const projection = hashableTables(snapshot)
 	for (const [key, rows] of Object.entries(projection).sort(([a], [b]) => a.localeCompare(b))) {
 		normalized[key] = rows
 			.map(row =>
@@ -61,9 +64,10 @@ export async function hashSnapshot(snapshot: Snapshot): Promise<string> {
 	return digestSnapshot(normalized)
 }
 
+// Keeps the table and property ordering of the pre-upgrade baseline.
 export async function hashLegacySnapshot(snapshot: Snapshot): Promise<string> {
 	const normalized: Record<string, unknown[]> = {}
-	const projection = legacyCompatibleProjection(snapshot)
+	const projection = hashableTables(snapshot)
 	for (const [key, rows] of Object.entries(projection)) {
 		normalized[key] = [...rows].sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1))
 	}
