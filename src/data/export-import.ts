@@ -24,6 +24,7 @@ import {
 } from "@/data/settings"
 import { hashSnapshot } from "@/data/snapshot-hash"
 import { fitsInside, LOCATION_TYPES, type LocationType } from "@/lib/locations"
+import type { RuleField } from "@/types"
 
 export const EXPORT_VERSION = 10
 
@@ -90,6 +91,8 @@ export function downloadExport(data: FinpointExport): void {
 type Backup = Partial<FinpointExport> & Pick<FinpointExport, "tables">
 
 const isText = (value: unknown) => typeof value === "string"
+const isRow = (value: unknown): value is Record<string, unknown> =>
+	typeof value === "object" && value !== null
 
 const FIELD_KINDS = {
 	text: isText,
@@ -100,9 +103,48 @@ const FIELD_KINDS = {
 		value == null || (typeof value === "number" && Number.isFinite(value)),
 }
 
+const ACTION_VALUES: Record<RuleField, (value: unknown) => boolean> = {
+	title: FIELD_KINDS.text,
+	people: value => Array.isArray(value) && value.every(isText),
+	location: value => isRow(value) && isText(value.from) && FIELD_KINDS["text or null"](value.to),
+	category_id: FIELD_KINDS.text,
+	analytics_treatment: FIELD_KINDS.text,
+	monthly_budget_id: FIELD_KINDS["text or null"],
+}
+
+const hasRuleShape = ({ conditions, actions }: Record<string, unknown>) =>
+	isRow(conditions) &&
+	isText(conditions.mode) &&
+	Array.isArray(conditions.items) &&
+	conditions.items.every(item => isRow(item) && isText(item.operator) && isText(item.value)) &&
+	isRow(actions) &&
+	Object.entries(actions).every(
+		([field, action]) =>
+			!(field in ACTION_VALUES) ||
+			(isRow(action) && ACTION_VALUES[field as RuleField](action.value)),
+	)
+
 const ROW_FIELDS: Partial<
-	Record<TableName, { label: string; fields: Record<string, keyof typeof FIELD_KINDS> }>
+	Record<
+		TableName,
+		{
+			label: string
+			fields: Record<string, keyof typeof FIELD_KINDS>
+			shape?: (row: Record<string, unknown>) => boolean
+		}
+	>
 > = {
+	statement_rules: {
+		label: "Statement Rule",
+		fields: {
+			id: "text",
+			name: "text",
+			enabled: "flag",
+			created_at: "text",
+			updated_at: "text",
+		},
+		shape: hasRuleShape,
+	},
 	accounts: {
 		label: "Account",
 		fields: { id: "text", name: "text", balance: "number", bank: "text" },
@@ -383,12 +425,12 @@ function validateRecordAndLocationRows(tables: FinpointExport["tables"]): void {
 }
 
 function validateRowFields(tables: FinpointExport["tables"]): void {
-	for (const [table, { label, fields }] of Object.entries(ROW_FIELDS))
-		for (const row of tables[table as TableName] as Record<string, unknown>[])
+	for (const [table, { label, fields, shape }] of Object.entries(ROW_FIELDS))
+		for (const row of tables[table as TableName])
 			if (
-				typeof row !== "object" ||
-				row === null ||
-				Object.entries(fields).some(([field, kind]) => !FIELD_KINDS[kind](row[field]))
+				!isRow(row) ||
+				Object.entries(fields).some(([field, kind]) => !FIELD_KINDS[kind](row[field])) ||
+				(shape && !shape(row))
 			)
 				throw new Error(`This backup contains an invalid ${label}.`)
 }

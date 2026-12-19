@@ -183,6 +183,30 @@ test("Backup: a backup with a wrongly typed field is refused and leaves the curr
 	}
 })
 
+test("Backup: a backup with a malformed Statement Rule is refused and leaves the current data in place", async () => {
+	const before = await stored()
+	type Rule = Row & { conditions: { items: Row[] | string }; actions: Row }
+	const breaks: [string, (rule: Rule) => void][] = [
+		["numeric name", rule => (rule.name = 7)],
+		["text enabled", rule => (rule.enabled = "yes")],
+		["no conditions", rule => delete rule.conditions],
+		["numeric condition value", rule => ((rule.conditions.items as Row[])[0].value = 7)],
+		["no condition list", rule => (rule.conditions.items = "starbucks")],
+		["numeric title action", rule => (rule.actions = { title: { value: 7 } })],
+		["text People action", rule => (rule.actions = { people: { value: "Mum" } })],
+		["Location action without from", rule => (rule.actions = { location: { value: {} } })],
+	]
+	for (const [name, change] of breaks) {
+		const backup = await download()
+		change(backup.tables.statement_rules[0] as Rule)
+		expect({ name, answer: await outcome(backup) }).toEqual({
+			name,
+			answer: "This backup contains an invalid Statement Rule.",
+		})
+		expect(await stored()).toEqual(before)
+	}
+})
+
 test("Backup: a backup missing a required reference is refused and leaves the current data in place", async () => {
 	const before = await stored()
 	const breaks: [keyof Backup["tables"], string, unknown, string][] = [
