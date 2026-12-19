@@ -32,6 +32,11 @@ export function inputToStored(input: string): string {
 	return input.replace("T", " ")
 }
 
+export function inPeriod(datetime: string, period: { start_date: string; end_date: string }) {
+	const day = datetime.slice(0, 10)
+	return period.start_date <= day && day <= period.end_date
+}
+
 /** True when the Drive copy postdates the last sync. skewMs corrects a wrong
  * device clock using server-observed time (see getClockSkewMs): positive when
  * this device runs ahead. */

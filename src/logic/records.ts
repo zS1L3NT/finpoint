@@ -24,7 +24,7 @@ import {
 import { loadLocations, placeLocation, pruneLocations } from "@/logic/locations"
 import { resolveRecordChoices } from "@/logic/record-choices"
 import { inferRecordDatetime } from "@/logic/record-defaults"
-import { inputToStored, newId, TREATMENT_VALUES } from "@/logic/shared"
+import { inPeriod, inputToStored, newId, TREATMENT_VALUES } from "@/logic/shared"
 import {
 	compareStatements,
 	enrichStatement,
@@ -453,11 +453,6 @@ async function checkAgainstStorage(dto: ValidDraft, existing?: RecordRow) {
 	return category
 }
 
-function budgetCovers(budget: { start_date: string; end_date: string }, datetime: string): boolean {
-	const day = datetime.slice(0, 10)
-	return budget.start_date <= day && day <= budget.end_date
-}
-
 const recordWriteTables = () => [
 	db.records,
 	db.allocations,
@@ -507,7 +502,7 @@ export async function createRecord(draft: RecordDraft) {
 		await db.records.add(stored)
 		await writeAllocations(stored.id, dto.statements)
 		for (const budget of await db.budgets.toArray()) {
-			if (budget.automatic && budgetCovers(budget, stored.datetime)) {
+			if (budget.automatic && inPeriod(stored.datetime, budget)) {
 				await db.budget_records.put({ budget_id: budget.id, record_id: stored.id })
 			}
 		}

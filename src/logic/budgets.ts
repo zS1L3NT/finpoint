@@ -7,7 +7,7 @@ import { db } from "@/data/db"
 import { round2 } from "@/lib/utils"
 import { compareRecords, contribution } from "@/logic/analytics"
 import { enrichRecords } from "@/logic/records"
-import { fromCents, newId } from "@/logic/shared"
+import { fromCents, inPeriod, newId } from "@/logic/shared"
 import { Validator } from "@/logic/validate"
 import type { Record as AppRecord, Budget, CategoryWithChildren } from "@/types"
 
@@ -132,13 +132,10 @@ export async function createBudget(input: {
 		const id = newId()
 		await db.budgets.add({ id, ...dto, automatic })
 		if (automatic) {
-			const records = (await db.records.toArray()).filter(
-				r =>
-					dto.start_date <= r.datetime.slice(0, 10) &&
-					r.datetime.slice(0, 10) <= dto.end_date,
-			)
-			for (const record of records) {
-				await db.budget_records.put({ budget_id: id, record_id: record.id })
+			for (const record of await db.records.toArray()) {
+				if (inPeriod(record.datetime, dto)) {
+					await db.budget_records.put({ budget_id: id, record_id: record.id })
+				}
 			}
 		}
 		const created = await db.budgets.get(id)
