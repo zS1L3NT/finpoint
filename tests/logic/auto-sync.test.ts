@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeEach, expect, setSystemTime, test } from "bun:test"
 import { db } from "@/data/db"
+import { exportData } from "@/data/export-import"
 import { disconnectDrive } from "@/data/google-drive"
 import {
 	getSyncSnapshot,
@@ -12,7 +13,7 @@ import {
 	subscribeSync,
 	subscribeSyncEvents,
 } from "@/logic/auto-sync"
-import { createCategory, deleteCategory, updateCategory } from "@/logic/categories"
+import { createCategory, deleteCategory, listCategories, updateCategory } from "@/logic/categories"
 import { disconnectDriveSync, driveStatus, pullDrive, pushDrive } from "@/logic/drive-sync"
 import { fakeDrive } from "../support/fake-drive"
 
@@ -636,6 +637,54 @@ test("Auto sync: a restore and a conflict are announced with keys of their own, 
 		activity: null,
 	})
 	expect(events).toHaveLength(2)
+})
+
+/**
+ * Drive holds a newer backup with one Category this browser lacks, and this browser has nothing
+ * unsynced. `request` is the Drive request the check is waiting on when a write lands.
+ */
+const writeWhileRestoring = async (request: string) => {
+	await pushDrive()
+	const theirs = await write()
+	const backup = JSON.stringify(await exportData())
+	await deleteCategory(theirs.id)
+	const uploads = drive.uploads
+	if (drive.file)
+		drive.file = {
+			...drive.file,
+			modifiedTime: new Date(Date.now() + 300_000).toISOString(),
+			text: backup,
+		}
+
+	let mine: Awaited<ReturnType<typeof write>> | undefined
+	drive.onRequest = async path => {
+		if (!mine && path.includes(request)) mine = await write()
+	}
+	await setSyncPaused(false)
+	if (!mine) throw new Error(`The check never asked Drive for ${request}.`)
+	return { mine, theirs, uploads }
+}
+
+test("Auto sync: a write made while the check reads the backup's details is kept, and the restore waits for the user", {
+	timeout: 30_000,
+}, async () => {
+	const { mine, theirs, uploads } = await writeWhileRestoring("fields=id")
+
+	expect(ids(await listCategories())).toContain(mine.id)
+	expect(ids(await listCategories())).not.toContain(theirs.id)
+	expect(snapshot()).toMatchObject({ kind: "conflict", localDirty: true, activity: null })
+	expect(drive.uploads).toBe(uploads)
+})
+
+test("Auto sync: a write made while the backup downloads is kept, and the restore waits for the user", {
+	timeout: 30_000,
+}, async () => {
+	const { mine, theirs, uploads } = await writeWhileRestoring("alt=media")
+
+	expect(ids(await listCategories())).toContain(mine.id)
+	expect(ids(await listCategories())).not.toContain(theirs.id)
+	expect(snapshot()).toMatchObject({ kind: "conflict", localDirty: true, activity: null })
+	expect(drive.uploads).toBe(uploads)
 })
 
 test("Auto sync: a failure that is not an error reads as a failed sync, and forgetting Drive clears it", {

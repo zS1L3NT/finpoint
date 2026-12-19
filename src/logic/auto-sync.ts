@@ -433,9 +433,12 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
 			return { outcome: "conflict", remoteModifiedTime: remote.modifiedTime }
 		if (remoteDirty) {
 			set({ activity: "pulling" })
-			return (await pullDrive(unpaused))
-				? { outcome: "pulled", remoteModifiedTime: remote.modifiedTime }
-				: "paused"
+			const pulled = await pullDrive(unpaused, true)
+			if (pulled === "paused") return "paused"
+			return {
+				outcome: pulled === "pulled" ? "pulled" : "conflict",
+				remoteModifiedTime: remote.modifiedTime,
+			}
 		}
 		set({ activity: "pushing" })
 		return (await pushDrive(unpaused)) ? { outcome: "pushed" } : "paused"

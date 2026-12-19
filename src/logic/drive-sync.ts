@@ -2,10 +2,17 @@
 // user's own Google Drive appDataFolder, and the stored baseline (file id, hash, times, pause).
 // Invariants: dirty means the snapshot hash differs from the last synced hash; a pull hashes what
 // the restore stored, so an edit made during it still pushes; admit() lets auto-sync stop a push
-// or pull before anything is sent.
+// or pull before anything is sent; a restore that keeps local changes decides inside the replacing
+// transaction, so an edit made while it waited is never overwritten.
 
 import { db } from "@/data/db"
-import { exportData, importData, parseImportFile } from "@/data/export-import"
+import {
+	exportData,
+	type FinpointExport,
+	importData,
+	LocalChangedError,
+	parseImportFile,
+} from "@/data/export-import"
 import {
 	AuthRedirectError,
 	completeDriveRedirect,
@@ -81,16 +88,19 @@ async function baselineHash(): Promise<string | null> {
 	return (await metaGet(LAST_HASH_KEY)) ?? (await metaGet(SEED_HASH_KEY))
 }
 
-export async function driveLocalDirty(): Promise<boolean> {
-	const snapshot = await exportData()
-	const baseline = await baselineHash()
+function changedSince(baseline: string | null, snapshot: FinpointExport, hash: string): boolean {
 	if (!baseline) {
 		return (
 			hasCustomSettings(snapshot.settings) ||
 			Object.values(snapshot.tables).some(rows => Array.isArray(rows) && rows.length > 0)
 		)
 	}
-	return (await hashSnapshot(snapshot)) !== baseline
+	return hash !== baseline
+}
+
+export async function driveLocalDirty(): Promise<boolean> {
+	const snapshot = await exportData()
+	return changedSince(await baselineHash(), snapshot, await hashSnapshot(snapshot))
 }
 
 export async function syncDrive(): Promise<DriveSyncResult> {
@@ -138,8 +148,9 @@ export async function syncDrive(): Promise<DriveSyncResult> {
 		return { outcome: "conflict", remoteModifiedTime: remoteMeta.modifiedTime }
 	}
 	if (remoteDirty) {
-		await pullDrive()
-		return { outcome: "pulled", remoteModifiedTime: remoteMeta.modifiedTime }
+		return (await pullDrive(undefined, true)) === "changed"
+			? { outcome: "conflict", remoteModifiedTime: remoteMeta.modifiedTime }
+			: { outcome: "pulled", remoteModifiedTime: remoteMeta.modifiedTime }
 	}
 
 	await pushDrive()
@@ -173,18 +184,35 @@ export async function pushDrive(admit?: () => Promise<boolean>): Promise<boolean
 	return true
 }
 
-/** Restore from Drive; `admit` works as for `pushDrive`, asked before the download. */
-export async function pullDrive(admit?: () => Promise<boolean>): Promise<boolean> {
+/**
+ * Restore from Drive; `admit` works as for `pushDrive`, asked before the download. With
+ * `keepLocalChanges`, a change made in this browser since the last sync, even one made while the
+ * download ran, stops the restore before it replaces anything: the result is "changed".
+ */
+export async function pullDrive(
+	admit?: () => Promise<boolean>,
+	keepLocalChanges = false,
+): Promise<"pulled" | "paused" | "changed"> {
 	if (!isDriveConfigured()) throw new Error("Google Drive is not set up yet (missing client ID).")
 
 	const token = await ensureDriveToken("pull")
 	const storedFileId = await metaGet(FILE_ID_KEY)
 	const fileId = storedFileId ?? (await findBackupFile(token))?.id
 	if (!fileId) throw new Error("No backup found in Google Drive yet.")
-	if (admit && !(await admit())) return false
+	if (admit && !(await admit())) return "paused"
 
 	const text = await downloadBackupFile(token, fileId)
-	const storedHash = await hashSnapshot(await importData(parseImportFile(text)))
+	const stored = await importData(
+		parseImportFile(text),
+		keepLocalChanges
+			? async (current, hash) => !changedSince(await baselineHash(), current, hash)
+			: undefined,
+	).catch(cause => {
+		if (cause instanceof LocalChangedError) return null
+		throw cause
+	})
+	if (!stored) return "changed"
+	const storedHash = await hashSnapshot(stored)
 	const meta = await getFileMeta(token, fileId).catch(() => null)
 	const now = new Date().toISOString()
 	await Promise.all([
@@ -193,7 +221,7 @@ export async function pullDrive(admit?: () => Promise<boolean>): Promise<boolean
 		db.meta.put({ key: LAST_HASH_KEY, value: storedHash }),
 		db.meta.put({ key: REMOTE_TIME_KEY, value: meta?.modifiedTime ?? now }),
 	])
-	return true
+	return "pulled"
 }
 
 /** Whether `cause` is this page leaving for Google sign-in, which the return from Google resumes. */

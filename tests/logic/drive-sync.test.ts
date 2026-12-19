@@ -191,6 +191,24 @@ test("Drive: sync restores a backup saved after the last sync, and reports a con
 	expect(await categoryNames()).toContain("Changed here")
 })
 
+test("Drive: sync keeps an edit made while it downloads a newer backup, and reports a conflict", async () => {
+	await clearWorkspace()
+	await pushDrive()
+	drive.file = {
+		id: "backup",
+		modifiedTime: minutes(1),
+		text: await renamedElsewhere("Newer on Drive"),
+	}
+	drive.onRequest = async path => {
+		if (path.includes("alt=media")) await rename("Edited during the download")
+	}
+
+	expect(await syncDrive()).toEqual({ outcome: "conflict", remoteModifiedTime: minutes(1) })
+	expect(await categoryNames()).toContain("Edited during the download")
+	expect(await categoryNames()).not.toContain("Newer on Drive")
+	expect(await localChanges()).toBe(true)
+})
+
 test("Drive: a device clock running ahead still sees a backup saved after the last sync", async () => {
 	// Google's clock is 10 minutes behind this device's.
 	drive.serverTime = minutes(-10)

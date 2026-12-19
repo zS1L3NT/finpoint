@@ -1,8 +1,10 @@
 // Owns: the versioned JSON backup: export, validated import, clear, and the legacy upgrades.
 // Invariants: parseImportFile validates the whole file before importData clears a table, so a bad
 // backup replaces nothing; rows pointing at missing rows are rejected, never repaired; a Monthly
-// Budget keeps only id, name, colour, order and archived, with no groups (D-091).
+// Budget keeps only id, name, colour, order and archived, with no groups (D-091); a restore given a
+// guard asks it inside the replacing transaction and, when refused, replaces nothing.
 
+import Dexie from "dexie"
 import { DateTime } from "luxon"
 import { db, withoutActionModes } from "@/data/db"
 import { migrateRecordChoices } from "@/data/record-choices"
@@ -18,6 +20,7 @@ import {
 	readSettings,
 	replaceSettings,
 } from "@/data/settings"
+import { hashSnapshot } from "@/data/snapshot-hash"
 import { fitsInside, LOCATION_TYPES, type LocationType } from "@/lib/locations"
 
 export const EXPORT_VERSION = 10
@@ -408,16 +411,32 @@ function brokenReferences(tables: Record<TableName, unknown[]>): string[] {
 	return lines
 }
 
+export class LocalChangedError extends Error {
+	constructor() {
+		super("This browser changed while the backup was being restored. Nothing was replaced.")
+	}
+}
+
 /**
  * Replaces the whole database. Returns it as stored, read in the same transaction, so a
- * caller can fingerprint exactly what it wrote and nothing written after.
+ * caller can fingerprint exactly what it wrote and nothing written after. `canReplace` sees the
+ * data and its hash as that transaction finds them; when it answers false nothing is replaced
+ * and this throws `LocalChangedError`.
  */
-export async function importData(data: FinpointExport): Promise<FinpointExport> {
+export async function importData(
+	data: FinpointExport,
+	canReplace?: (current: FinpointExport, hash: string) => Promise<boolean>,
+): Promise<FinpointExport> {
 	data = parseImportFile(JSON.stringify(data))
 	return db.transaction(
 		"rw",
 		[...TABLES.map(table => db.table(table)), db.settings, db.meta],
 		async () => {
+			if (canReplace) {
+				const current = await exportData()
+				if (!(await canReplace(current, await Dexie.waitFor(hashSnapshot(current)))))
+					throw new LocalChangedError()
+			}
 			for (const table of TABLES) {
 				await db.table(table).clear()
 				const rows = data.tables[table]
