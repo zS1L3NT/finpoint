@@ -20,7 +20,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { cn, formatCurrency } from "@/lib/utils"
 
-export type AmountRange = { min: string | null; max: string | null }
+type AmountRange = { min: string | null; max: string | null }
 type Draft = {
 	direction: "paid" | "received" | "both"
 	comparison: "least" | "most" | "exact" | "between"
@@ -79,7 +79,7 @@ function describe(draft: Draft) {
 		return `Paid${draft.from ? ` ≤ ${from}` : ""} · Received${draft.to ? ` ≤ ${to}` : ""}`
 	}
 	const direction = draft.direction === "paid" ? "Paid" : "Received"
-	return `${direction} ${draft.comparison === "between" ? `${from} – ${to}` : `${{ least: "≥", most: "≤", exact: "=" }[draft.comparison]} ${from}`}`
+	return `${direction} ${draft.comparison === "between" ? `${from} - ${to}` : `${{ least: "≥", most: "≤", exact: "=" }[draft.comparison]} ${from}`}`
 }
 
 export default function AmountFilter({
@@ -263,15 +263,11 @@ export default function AmountFilter({
 					<p id={`${id}-error`} role="alert" className="text-xs text-destructive">
 						The second amount must be at least the first.
 					</p>
-				) : (
+				) : both || upperBound(draft) === 0 ? (
 					<p className="text-xs text-muted-foreground">
-						{both
-							? "This range includes payments and receipts. Leave either amount blank for no limit."
-							: upperBound(draft) === 0
-								? "Shows only $0.00 amounts."
-								: `Show money ${draft.direction === "paid" ? "paid out" : "received"}. ${range ? "Both amounts are included." : "Use 0 to find $0.00 amounts."}`}
+						{both ? "Leave either blank for no limit." : "Shows only $0.00 amounts."}
 					</p>
-				)}
+				) : null}
 			</FieldGroup>
 			<Separator />
 			<div className="flex items-center justify-between gap-2 px-3 py-2">

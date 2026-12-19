@@ -3,7 +3,7 @@ import {
 	AUTOPOPULATED_BORDER,
 	FormField,
 	type FormFieldProps,
-	PENDING_BORDER,
+	INCOMPLETE_BORDER,
 } from "@/components/form/field"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -18,7 +18,7 @@ type Props = FormFieldProps & {
 	max?: number
 	suffix?: React.ReactNode
 	/** Marks an amount that does not match its Allocations yet. */
-	pending?: boolean
+	incomplete?: boolean
 	onChange: (value: number) => void
 }
 
@@ -41,7 +41,7 @@ export default function AmountField({
 	min,
 	max,
 	suffix,
-	pending,
+	incomplete,
 	onChange,
 }: Props) {
 	const [text, setText] = useState(() => format(value))
@@ -146,8 +146,8 @@ export default function AmountField({
 							canBeNegative ? "pr-10" : null,
 							invalid
 								? "border-destructive"
-								: pending
-									? PENDING_BORDER
+								: incomplete
+									? INCOMPLETE_BORDER
 									: autopopulatedHint
 										? AUTOPOPULATED_BORDER
 										: null,

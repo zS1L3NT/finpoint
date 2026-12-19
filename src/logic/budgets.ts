@@ -1,22 +1,62 @@
-// Mirrors `Api\BudgetController` + `Api\BudgetRecordController` + `Budget::appQuery`.
+// Owns: Budget reads and writes, attaching and detaching Records, and a Budget's spending maths.
+// Entry points: listBudgets, getBudget, createBudget, updateBudget, deleteBudget,
+// attachBudgetRecords, detachBudgetRecords, budgetSpent, budgetCategorySpending, budgetProgress.
+// Invariants: spent sums the attached Records by the Dashboard Treatment rule (D-090); the list is
+// newest start date first (D-089); Records outside the window are Before and After points (D-038).
 
 import { DateTime } from "luxon"
 import { db } from "@/data/db"
+import { round2 } from "@/lib/utils"
 import { compareRecords, contribution } from "@/logic/analytics"
 import { enrichRecords } from "@/logic/records"
-import { fromCents, newId, round2 } from "@/logic/shared"
+import { fromCents, newId } from "@/logic/shared"
 import { Validator } from "@/logic/validate"
-import type { Record as AppRecord, Budget } from "@/types"
+import type { Record as AppRecord, Budget, CategoryWithChildren } from "@/types"
 
-export type BudgetDetail = Budget & { records: AppRecord[] }
+type BudgetDetail = Budget & { records: AppRecord[] }
 
-export type BudgetFilters = { query?: string | null }
+type BudgetFilters = { query?: string | null }
 
 /** A Budget's spent: the Dashboard's rule (Treatment-aware, refunds subtract, no clamp at zero). */
 export function budgetSpent(records: Pick<AppRecord, "amount" | "analytics_treatment">[]) {
 	return fromCents(
 		records.reduce((sum, r) => sum + contribution(r.analytics_treatment, r.amount).spending, 0),
 	)
+}
+
+type SpendingRecord = Pick<AppRecord, "amount" | "analytics_treatment" | "category">
+
+/** A Record counts for a top-level Category when it moves spending and sits in that Category
+ * or one of its Subcategories. */
+export function inBudgetCategory(record: SpendingRecord, categoryId: string) {
+	return (
+		budgetSpent([record]) !== 0 &&
+		(record.category.id === categoryId || record.category.parent_category_id === categoryId)
+	)
+}
+
+/** A Budget's spending per top-level Category, in the Categories' order. A Category none of
+ * whose Records moves spending is left out; one whose refunds cancel its spending stays. */
+export function budgetCategorySpending(
+	records: SpendingRecord[],
+	categories: CategoryWithChildren[],
+) {
+	return categories
+		.map(category => {
+			const matching = records.filter(record => inBudgetCategory(record, category.id))
+			const amount = budgetSpent(matching)
+			return {
+				id: category.id,
+				name: category.name,
+				icon: category.icon,
+				color: category.color,
+				spending: amount,
+				outflow: amount,
+				refunds: 0,
+				records: matching.length,
+			}
+		})
+		.filter(category => category.records > 0)
 }
 
 export async function listBudgets(filters: BudgetFilters = {}) {
@@ -57,7 +97,7 @@ export async function getBudget(id: string): Promise<BudgetDetail> {
 				.anyOf(links.map(l => l.record_id))
 				.toArray()
 		: []
-	// Same read model as the Records list, so pending state and subtitles match.
+	// Same read model as the Records list, so incomplete state and subtitles match.
 	const enriched = (await enrichRecords(records)).sort(compareRecords)
 
 	return { ...budget, used_amount: budgetSpent(enriched), records: enriched }
@@ -150,10 +190,6 @@ export async function attachBudgetRecords(budgetId: string, recordIds: string[])
 	})
 }
 
-export async function attachBudgetRecord(budgetId: string, recordId: string) {
-	await attachBudgetRecords(budgetId, [recordId])
-}
-
 export async function detachBudgetRecords(budgetId: string, recordIds: string[]) {
 	const ids = [...new Set(recordIds)]
 	if (!ids.length) return
@@ -161,10 +197,6 @@ export async function detachBudgetRecords(budgetId: string, recordIds: string[])
 	await db.budget_records.bulkDelete(
 		ids.map(recordId => [budgetId, recordId] as [string, string]),
 	)
-}
-
-export async function detachBudgetRecord(budgetId: string, recordId: string) {
-	await detachBudgetRecords(budgetId, [recordId])
 }
 
 export type BudgetProgressPoint = {

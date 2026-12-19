@@ -1,0 +1,11 @@
+--- a/src/components/charts/chart-frame.tsx
++++ b/src/components/charts/chart-frame.tsx
+@@ -253,7 +253,7 @@
+ 						/>
+ 						{row.label}
+ 					</span>
+-					<span className="font-medium tabular-nums">{row.value}</span>
++					<span className="font-medium tabular-nums opacity-0 pointer-fine:opacity-100">{row.value}</span>
+ 				</span>
+ 			))}
+ 		</>

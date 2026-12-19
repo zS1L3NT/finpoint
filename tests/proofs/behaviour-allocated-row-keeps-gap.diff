@@ -1,0 +1,13 @@
+diff --git a/src/lib/motion.ts b/src/lib/motion.ts
+index 1621a956..cb1f61d8 100644
+--- a/src/lib/motion.ts
++++ b/src/lib/motion.ts
+@@ -85,7 +85,7 @@ export const rowEnter = (index: number, entrance: RowEntrance) => {
+ export const rowLeave = (selected: boolean) =>
+ 	({
+ 		layout: "position",
+-		exit: selected ? { opacity: 0, transition: TRANSITION.fast } : undefined,
++		exit: selected ? { opacity: 0, visibility: "hidden", transition: { duration: 5 } } : undefined,
+ 	}) as const
+ 
+ /** Motion props for a card in a grid: a short rise with the same bounded cascade as rows. */

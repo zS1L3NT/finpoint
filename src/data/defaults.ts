@@ -1,3 +1,7 @@
+// Owns: the starter Monthly Budgets and Categories a fresh workspace gets.
+// Entry points: DEFAULT_MONTHLY_BUDGETS, DEFAULT_CATEGORIES (read by seed.ts).
+// Invariants: a default Category names its Monthly Budget by name, so keep the two lists in step.
+
 import type { AnalyticsTreatment } from "@/types"
 
 export const DEFAULT_MONTHLY_BUDGETS = [

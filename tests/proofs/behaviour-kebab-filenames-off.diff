@@ -1,0 +1,15 @@
+diff --git a/biome.json b/biome.json
+index 4b1171fb..7b68c21f 100644
+--- a/biome.json
++++ b/biome.json
+@@ -67,10 +67,6 @@
+ 				"noNonNullAssertion": "warn",
+ 				"useAsConstAssertion": "error",
+ 				"useImportType": "error",
+-				"useFilenamingConvention": {
+-					"level": "error",
+-					"options": { "strictCase": false, "filenameCases": ["kebab-case"] }
+-				},
+ 				"useBlockStatements": "off",
+ 				"useArrayLiterals": "off"
+ 			},

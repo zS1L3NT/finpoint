@@ -2,7 +2,7 @@ import { AnimatePresence, LayoutGroup, motion } from "framer-motion"
 import { DateTime } from "luxon"
 import { TableCell, TableRow } from "@/components/ui/table"
 import { type RowEntrance, rowEnter } from "@/lib/motion"
-import { classForCurrency, cn, formatCurrency } from "@/lib/utils"
+import { classForCurrency, cn, formatCurrency, pluralize } from "@/lib/utils"
 
 export type RowGroup<TData> = {
 	key: (row: TData) => string
@@ -23,7 +23,7 @@ export type RowGroup<TData> = {
  */
 export const MOBILE_LIST_CLASS = "grid grid-cols-[minmax(0,1fr)_auto_auto]"
 // Cells space themselves, so a row with no actions leaves no trailing gap after its amount.
-export const MOBILE_ROW_CLASS =
+const MOBILE_ROW_CLASS =
 	"col-span-full grid grid-cols-subgrid items-center [&>*:first-child]:pr-3 [&>*:nth-child(3):not(:empty)]:pl-3"
 
 /** Index of each group's first row → that group's key and members, in display order. */
@@ -213,8 +213,7 @@ export function byDay<TData extends { datetime: string; amount: number }>(
 			<span className="flex items-baseline gap-2 text-xs">
 				<span className="font-semibold text-foreground">{dayLabel(key)}</span>
 				<span className="text-muted-foreground tabular-nums">
-					{rows.length} {noun}
-					{rows.length === 1 ? "" : "s"}
+					{pluralize(rows.length, noun)}
 				</span>
 			</span>
 		),

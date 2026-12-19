@@ -5,9 +5,9 @@ import { useRecordsSheet } from "@/hooks/use-records-sheet"
 import { dayTicks } from "@/lib/chart-days"
 import { themeColor } from "@/lib/palette"
 import { formatCurrency } from "@/lib/utils"
-import type { getPaceView } from "@/logic/dashboard"
+import type { PaceForecast } from "@/logic/dashboard"
 
-export type CashflowPoint = {
+type CashflowPoint = {
 	day: number
 	income: number | null
 	spending: number | null
@@ -28,7 +28,7 @@ export default function CashflowChart({
 	recordFilters,
 }: {
 	data: CashflowPoint[]
-	forecast: Awaited<ReturnType<typeof getPaceView>>["forecast"]
+	forecast: PaceForecast
 	month: string
 	year: number
 	recordFilters?: Record<string, string | undefined>
@@ -141,12 +141,11 @@ export default function CashflowChart({
 					</span>
 				) : null}
 			</div>
-			<p className="text-xs text-muted-foreground">
-				Each colour shows a Monthly Budget's cumulative spending.
-				{showProjection
-					? " Dashed lines extend each budget's gross spending pace and step up, at a ring, on days with scheduled Records."
-					: ""}
-			</p>
+			{showProjection ? (
+				<p className="text-xs text-muted-foreground">
+					Dashed lines extend gross pace; rings mark scheduled Records.
+				</p>
+			) : null}
 		</div>
 	)
 }

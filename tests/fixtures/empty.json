@@ -1,0 +1,30 @@
+{
+	"database": "finpoint",
+	"stores": {
+		"accounts": [],
+		"statements": [],
+		"duplicate_dismissals": [],
+		"categories": [],
+		"locations": [],
+		"records": [],
+		"allocations": [],
+		"budgets": [],
+		"budget_records": [],
+		"monthly_budgets": [],
+		"monthly_budget_defaults": [],
+		"monthly_budget_amounts": [],
+		"analytics_months": [],
+		"statement_rules": [],
+		"settings": [],
+		"meta": [
+			{
+				"key": "seeded_v1",
+				"value": "1"
+			},
+			{
+				"key": "seeded_v2",
+				"value": "1"
+			}
+		]
+	}
+}

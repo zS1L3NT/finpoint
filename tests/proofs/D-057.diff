@@ -1,0 +1,26 @@
+diff --git a/src/components/dialogs/record-editor.tsx b/src/components/dialogs/record-editor.tsx
+index 92c4a425..7b04fc66 100644
+--- a/src/components/dialogs/record-editor.tsx
++++ b/src/components/dialogs/record-editor.tsx
+@@ -855,7 +855,7 @@ function RecordPreview({
+ 				>
+ 					<PreviewSection title="Record information">
+ 						<dl className="grid gap-3">
+-							<PreviewItem icon="lucide:calendar-clock" label="Date & time">
++							<PreviewItem icon="lucide:calendar-clock" label="Date">
+ 								{when.isValid ? (
+ 									<span className="grid gap-0.5">
+ 										{when.toFormat("cccc, d MMMM y")}
+diff --git a/src/components/dialogs/statement.tsx b/src/components/dialogs/statement.tsx
+index 67e4f575..5b6c7136 100644
+--- a/src/components/dialogs/statement.tsx
++++ b/src/components/dialogs/statement.tsx
+@@ -199,7 +199,7 @@ function StatementPreview({
+ 				>
+ 					<PreviewSection title="Statement information">
+ 						<dl className="grid gap-3">
+-							<PreviewItem icon="lucide:calendar-clock" label="Date & time">
++							<PreviewItem icon="lucide:calendar-clock" label="Date">
+ 								{when.isValid ? (
+ 									<span className="grid gap-0.5">
+ 										{when.toFormat("cccc, d MMMM y")}

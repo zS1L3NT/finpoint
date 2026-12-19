@@ -1,0 +1,11 @@
+diff --git a/src/logic/filter-params.ts b/src/logic/filter-params.ts
+index 7d0c61c7..ac9330cc 100644
+--- a/src/logic/filter-params.ts
++++ b/src/logic/filter-params.ts
+@@ -125,5 +125,5 @@ export function countFilters(spec: FilterSpec, source: ParamSource): number {
+ 		const value = source.get(from) ?? null
+ 		return spec.params[from] === "account" && value === "all" ? null : value
+ 	}
+-	return spec.count.filter(slot => slot.map(read).find(value => value != null)).length
++	return spec.count.filter(slot => slot.map(read).find(Boolean)).length
+ }

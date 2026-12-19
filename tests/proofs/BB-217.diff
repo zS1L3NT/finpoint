@@ -1,0 +1,13 @@
+diff --git a/src/lib/motion.ts b/src/lib/motion.ts
+index 6665ea30..7cb0deee 100644
+--- a/src/lib/motion.ts
++++ b/src/lib/motion.ts
+@@ -59,7 +59,7 @@ export const rowEnter = (index: number, entrance: RowEntrance) => {
+ 	if (entrance === "fade") {
+ 		return {
+ 			initial: { opacity: 0 },
+-			animate: { opacity: 1, y: 0 },
++			animate: { opacity: 1 },
+ 			transition: { duration: ROW_FADE_DURATION, ease: EASE_OUT, layout: SPRING.snappy },
+ 		}
+ 	}

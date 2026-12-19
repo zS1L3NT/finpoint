@@ -38,6 +38,28 @@ export default function SelectField({
 	const short = items.find(item => item.value === value)?.short
 	const hinted = !!autopopulated && !invalid
 
+	const control = (
+		<Select value={value} onValueChange={onChange} disabled={disabled}>
+			<SelectTrigger
+				className={cn("w-full text-sm md:text-xs/relaxed", hinted && AUTOPOPULATED_BORDER)}
+				id={id}
+				aria-invalid={invalid}
+				aria-describedby={hinted ? `${id}-autopopulated` : undefined}
+			>
+				<SelectValue placeholder={placeholder}>{short}</SelectValue>
+			</SelectTrigger>
+			<SelectContent>
+				<SelectGroup>
+					{items.map(item => (
+						<SelectItem key={item.value} value={item.value} disabled={item.disabled}>
+							{item.label}
+						</SelectItem>
+					))}
+				</SelectGroup>
+			</SelectContent>
+		</Select>
+	)
+
 	return (
 		<FormField
 			id={id}
@@ -48,33 +70,15 @@ export default function SelectField({
 			disabled={disabled}
 			className={className}
 		>
-			<Select value={value} onValueChange={onChange} disabled={disabled}>
-				<SelectTrigger
-					className={cn(
-						"w-full text-sm md:text-xs/relaxed",
-						hinted && AUTOPOPULATED_BORDER,
-					)}
-					id={id}
-					aria-invalid={invalid}
-					aria-describedby={hinted ? `${id}-autopopulated` : undefined}
-				>
-					<SelectValue placeholder={placeholder}>{short}</SelectValue>
-				</SelectTrigger>
-				<SelectContent>
-					<SelectGroup>
-						{items.map(item => (
-							<SelectItem
-								key={item.value}
-								value={item.value}
-								disabled={item.disabled}
-							>
-								{item.label}
-							</SelectItem>
-						))}
-					</SelectGroup>
-				</SelectContent>
-			</Select>
-			{hint ? <FieldDescription className="-mt-1 last:-mt-1">{hint}</FieldDescription> : null}
+			{hint ? (
+				// The control and its hint share one wrapper with a small gap, like a field and its suggestions.
+				<div className="flex flex-col gap-1">
+					{control}
+					<FieldDescription>{hint}</FieldDescription>
+				</div>
+			) : (
+				control
+			)}
 		</FormField>
 	)
 }

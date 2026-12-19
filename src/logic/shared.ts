@@ -1,18 +1,7 @@
-// Shared pure helpers for the logic layer: ids, money math, datetime shapes.
-// Validation lives in `@/logic/validate` — import ValidationError from there.
-
-import { round2 } from "@/lib/utils"
-
-export { round2 }
-
-export function slugify(value: string): string {
-	return value
-		.toLowerCase()
-		.normalize("NFKD")
-		.replace(/[\u0300-\u036f]/g, "")
-		.replace(/[^a-z0-9]+/g, "-")
-		.replace(/^-+|-+$/g, "")
-}
+// Owns: shared pure helpers for the logic layer: ids, money in integer cents, datetime shapes.
+// Entry points: toCents, fromCents, newId, inputToStored, isRemoteNewer, formatRelativeTime,
+// TREATMENT_VALUES.
+// Invariants: ValidationError lives in validate.ts, not here.
 
 export const TREATMENT_VALUES = [
 	"income",

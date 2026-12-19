@@ -1,0 +1,10 @@
+--- a/src/components/dialogs/item-preview.tsx
++++ b/src/components/dialogs/item-preview.tsx
+@@ -437,6 +437,7 @@
+ 	return (
+ 		<div
+ 			data-slot="card"
++			style={{ height: 190, alignContent: "start", marginTop: invalid ? 24 : 0, marginBottom: invalid ? 40 : 0 }}
+ 			className={cn(
+ 				"grid gap-3 rounded-lg border bg-muted/40 px-3 py-2.5",
+ 				invalid && "border-destructive/50",

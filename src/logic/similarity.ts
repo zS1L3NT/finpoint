@@ -1,6 +1,8 @@
-// Statement description similarity, shared by learned Record suggestions, Duplicate Statements
-// and Pending Statement replacement, so every workflow agrees on when two bank descriptions
-// describe the same activity.
+// Owns: Statement description similarity, shared by learned Record suggestions, Duplicate
+// Statements and Pending Statement replacement, so every workflow agrees on the same activity.
+// Entry points: descriptionSimilarity, descriptionTokens, SAME_ACTIVITY.
+// Invariants: numbers and reference codes drop out of the tokens; a change here changes all three
+// workflows at once (D-082).
 
 /** Statements this alike are the same kind of activity. */
 export const SAME_ACTIVITY = 0.8

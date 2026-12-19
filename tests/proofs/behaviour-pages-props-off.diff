@@ -1,0 +1,13 @@
+diff --git a/scripts/check-tests.ts b/scripts/check-tests.ts
+index 37f505cb..068d37b7 100644
+--- a/scripts/check-tests.ts
++++ b/scripts/check-tests.ts
+@@ -1022,7 +1022,7 @@ const checks: Record<string, () => void> = {
+ 				first.name.elements.length === 1 &&
+ 				!first.name.elements[0]?.dotDotDotToken &&
+ 				(first.name.elements[0]?.propertyName ?? first.name.elements[0]?.name)?.getText(source) === "params"
+-			if (first && !onlyParams)
++			if (false && first && !onlyParams)
+ 				report(file, "a page takes no props except a dynamic route's `{ params }`; read filters and pagination from the URL search params", line)
+ 		}
+ 	},

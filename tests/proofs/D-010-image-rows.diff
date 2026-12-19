@@ -1,0 +1,12 @@
+--- a/app/accounts/page.tsx
++++ b/app/accounts/page.tsx
+@@ -51,6 +51,9 @@
+ 						value={query}
+ 						onChange={event => handleQueryChange(event.target.value)}
+ 					/>
++					{accounts === undefined ? (
++						<img alt="" width="320" height="24" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='24'%3E%3Crect y='2' width='320' height='6' rx='3' fill='%23888'/%3E%3Crect y='16' width='240' height='6' rx='3' fill='%23888'/%3E%3C/svg%3E" />
++					) : null}
+ 				</div>
+ 
+ 				{accounts === undefined ? null : accounts.length === 0 ? (

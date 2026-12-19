@@ -1,0 +1,15 @@
+// React types: a React type is written React.X (React.ReactNode, React.ComponentProps<...>), never
+// imported by name from "react" (STYLE.md). Flags `import type { X } from "react"` and
+// `import { type X, useState } from "react"`. A value import (useState, memo, Suspense) has no
+// match.
+// Scope: app/** and src/** except src/components/ui/** (biome.json overrides).
+language js
+
+JsImport() as $import where {
+	$import <: r"(?s)^import\s+type\b.*\bfrom\s*[\"']react[\"'].*|^import\s*(?:\w+\s*,\s*)?\{[^}]*\btype\s+\w+[^}]*\}\s*from\s*[\"']react[\"'].*",
+	register_diagnostic(
+		span = $import,
+		message = "Write a React type as React.X (React.ComponentProps, React.RefObject) instead of importing it by name from react. (react types)",
+		severity = "error"
+	)
+}

@@ -1,9 +1,26 @@
-// The enriched Statement shape shared by the Statement list and a Record's attached
-// Statements. Imports neither `records.ts` nor `statements.ts`, so both can use it.
+// Owns: the enriched Statement shape shared by the Statement list and a Record's attached
+// Statements.
+// Entry points: enrichStatement, enrichStatements, tallyStatementAllocations, hasAllocable,
+// compareStatements, maskDescription, unmaskDescription.
+// Invariants: imports neither records.ts, statements.ts nor duplicates.ts, so all can use it; a
+// Statement with an amount left is Unallocated, whether none or part is allocated; a card number
+// shows as XXXX-XXXX-XXXX-1234 wherever a description is shown or searched (D-009); the order is
+// newest first (D-044).
 
-import type { AccountRow, AllocationRow, StatementRow } from "@/data/db"
-import { maskDescription } from "@/logic/replacements"
-import { round2 } from "@/logic/shared"
+import { type AccountRow, type AllocationRow, db, type StatementRow } from "@/data/db"
+import { round2 } from "@/lib/utils"
+
+const CARD_NUMBER = /\b\d{4}-\d{4}-\d{4}-(\d{4})\b/
+
+export function maskDescription(description: string): string {
+	return description.replace(CARD_NUMBER, "XXXX-XXXX-XXXX-$1")
+}
+
+/** A description edited from its masked form gets the stored card number back. */
+export function unmaskDescription(edited: string, stored: string): string {
+	const card = stored.match(CARD_NUMBER)
+	return card ? edited.replace(`XXXX-XXXX-XXXX-${card[1]}`, card[0]) : edited
+}
 
 export type StatementTotals = Map<string, { sum: number; count: number }>
 
@@ -30,16 +47,18 @@ export function enrichStatement(
 	accounts: Map<string, AccountRow>,
 ) {
 	const entry = totals.get(statement.id) ?? { sum: 0, count: 0 }
+	const allocable = round2(statement.amount - entry.sum)
 	return {
 		id: statement.id,
 		datetime: statement.datetime,
 		index: statement.index,
 		description: maskDescription(statement.description),
 		amount: statement.amount,
-		allocable_amount: round2(statement.amount - entry.sum),
+		allocable_amount: allocable,
 		allocation_count: entry.count,
 		is_pending: statement.is_pending === 1,
-		is_unallocated: entry.count === 0,
+		// CONTEXT.md: Unallocated means an amount is left to allocate, whether none or only part is.
+		is_unallocated: allocable !== 0,
 		is_duplicate: duplicates.has(statement.id),
 		account: accounts.get(statement.account_id) ?? {
 			id: statement.account_id,
@@ -48,6 +67,22 @@ export function enrichStatement(
 			bank: "",
 		},
 	}
+}
+
+/**
+ * Enriches Statements from the database. `duplicateIds` is `duplicateStatementIds`, passed in
+ * because duplicates.ts imports this module. Keep the read order (Accounts, Allocations, then
+ * duplicates): with duplicates read first, a live list stopped refreshing when an Allocation
+ * was created.
+ */
+export async function enrichStatements(
+	statements: StatementRow[],
+	duplicateIds: () => Promise<Set<string>>,
+) {
+	const accounts = new Map((await db.accounts.toArray()).map(a => [a.id, a]))
+	const totals = tallyStatementAllocations(await db.allocations.toArray())
+	const duplicates = await duplicateIds()
+	return statements.map(statement => enrichStatement(statement, totals, duplicates, accounts))
 }
 
 export function compareStatements(

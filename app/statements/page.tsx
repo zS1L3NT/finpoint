@@ -27,24 +27,31 @@ import { useHistory } from "@/history"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { pluralize } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
-import { paginateItems, parsePage, parsePageSize } from "@/logic/pagination"
-import { getStatement, listStatements, parseStatementFilters } from "@/logic/statements"
+import { clearParams, countFilters, rawParams } from "@/logic/filter-params"
+import {
+	getStatement,
+	listStatements,
+	parseStatementFilters,
+	STATEMENT_FILTERS,
+} from "@/logic/statements"
 import type { Statement } from "@/types"
 
 export default function StatementsPage() {
 	const { latest } = useHistory()
 	const [isCreatingStatement, setIsCreatingStatement] = useState(false)
 	const searchParams = useSearchParams()
-	const accountId = searchParams.get("account_id") ?? "all"
-	const isPending = searchParams.get("is_pending")
-	const isUnallocated = searchParams.get("is_unallocated")
-	const startDate = searchParams.get("start_date")
-	const endDate = searchParams.get("end_date")
-	const minAmount = searchParams.get("min_amount")
-	const maxAmount = searchParams.get("max_amount")
+	const {
+		account_id,
+		is_pending: isPending,
+		is_unallocated: isUnallocated,
+		start_date: startDate,
+		end_date: endDate,
+		min_amount: minAmount,
+		max_amount: maxAmount,
+	} = rawParams(STATEMENT_FILTERS, searchParams)
+	const accountId = account_id ?? "all"
 
-	const { query, page, pageSize, handleQueryChange, handlePageSizeChange, setParams } =
-		usePaginatedTableState()
+	const { query, pageSize, paginate, handleQueryChange, setParams } = usePaginatedTableState()
 
 	// `?statement=` opens one over the list: the links that once led to a Statement's own page.
 	const [openStatement, setOpenStatement] = useState<Statement | null>(null)
@@ -69,26 +76,8 @@ export default function StatementsPage() {
 	const updateFilters = (changes: { [key: string]: string | null }) => {
 		setParams({ ...changes, page: null })
 	}
-	const activeFilterCount = [
-		searchParams.get("query"),
-		accountId === "all" ? "" : accountId,
-		isPending,
-		isUnallocated,
-		startDate ?? endDate,
-		minAmount ?? maxAmount,
-	].filter(Boolean).length
-	const clearFilters = () =>
-		setParams({
-			query: null,
-			account_id: null,
-			is_pending: null,
-			is_unallocated: null,
-			start_date: null,
-			end_date: null,
-			min_amount: null,
-			max_amount: null,
-			page: null,
-		})
+	const activeFilterCount = countFilters(STATEMENT_FILTERS, searchParams)
+	const clearFilters = () => setParams(clearParams(STATEMENT_FILTERS))
 
 	const accounts = useLiveQuery(() => listAccounts(), [])
 	const statementsQuery = useLiveQuery(
@@ -96,10 +85,7 @@ export default function StatementsPage() {
 		[query, accountId, isPending, isUnallocated, startDate, endDate, minAmount, maxAmount],
 	)
 	const statements = statementsQuery ?? []
-	const paginated = useMemo(
-		() => paginateItems(statements, parsePage(page), parsePageSize(pageSize ?? null)),
-		[statements, page, pageSize],
-	)
+	const paginated = useMemo(() => paginate(statements), [paginate, statements])
 	const columns = useStatementColumns<Statement>({
 		onOpen: setOpenStatement,
 		grouped: true,
@@ -115,13 +101,7 @@ export default function StatementsPage() {
 	return (
 		<>
 			<PageContent>
-				<PageHeader
-					title="Statements"
-					subtitle="Review imported and pending statements with their allocated records."
-					description="Account activity"
-					icon="lucide:credit-card"
-					back={latest ?? undefined}
-				/>
+				<PageHeader title="Statements" back={latest ?? undefined} />
 
 				<PaginatedDataTable
 					paginated={paginated}
@@ -129,13 +109,11 @@ export default function StatementsPage() {
 					header={{
 						query,
 						onQueryChange: handleQueryChange,
-						pageSize,
-						onPageSizeChange: handlePageSizeChange,
 						searchPlaceholder: "Search descriptions...",
 						filters: (
 							<FilterBar>
 								<FilterSelect
-									name="account"
+									name="Account"
 									icon="lucide:landmark"
 									value={accountId === "all" ? null : accountId}
 									onValueChange={value => updateFilters({ account_id: value })}
@@ -158,7 +136,7 @@ export default function StatementsPage() {
 									<SelectItem value="false">Confirmed</SelectItem>
 								</FilterSelect>
 								<FilterSelect
-									name="allocation"
+									name="Allocation"
 									icon="lucide:circle-check-big"
 									value={isUnallocated}
 									onValueChange={value =>
@@ -219,12 +197,12 @@ export default function StatementsPage() {
 						),
 					}}
 					footer={{
-						summary: `Showing ${paginated.data.length} of ${pluralize(paginated.total, "statement")}.`,
+						summary: `Showing ${paginated.data.length} of ${pluralize(paginated.total, "Statement")}.`,
 					}}
 					mobileRow={mobileRow}
 					groupBy={byDay<Statement>("Statement")}
 					onRowClick={setOpenStatement}
-					emptyMessage="No statements found."
+					emptyMessage="No Statements found."
 					loading={statementsQuery === undefined || pageSize === undefined}
 				/>
 			</PageContent>

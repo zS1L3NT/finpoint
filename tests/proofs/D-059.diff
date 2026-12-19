@@ -1,0 +1,13 @@
+diff --git a/src/components/form/field.tsx b/src/components/form/field.tsx
+--- a/src/components/form/field.tsx
++++ b/src/components/form/field.tsx
+@@ -2,7 +2,7 @@
+ import type { FieldErrorItem } from "@/hooks/use-api-form-errors"
+ 
+ /** Border for an input whose value was filled in for the user: the only visible mark. */
+-export const AUTOPOPULATED_BORDER = "border-emerald-600 dark:border-emerald-400"
++export const AUTOPOPULATED_BORDER = ""
+ 
+ /** Border for an amount that does not match its Allocations yet, so the Record stays Incomplete. */
+ export const INCOMPLETE_BORDER = "border-amber-600 dark:border-amber-400"
+Only in b/src/components/form: field.tsx.orig

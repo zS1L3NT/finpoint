@@ -1,4 +1,9 @@
-// Mirrors `Api\MonthlyBudgetController` + monthly_budget amount/default handling.
+// Owns: Monthly Budget reads and writes, and its amount rules (Default, Override one month,
+// Override default).
+// Entry points: listMonthlyBudgets, upsertMonthlyBudget, getMonthlyBudgetAmountSource,
+// defaultAmountFor.
+// Invariants: a month has one rule; an empty amount means none and zero is valid; a Default month
+// looks back to the latest earlier Override default; names are unique.
 
 import { DateTime } from "luxon"
 import { db, type MonthlyBudgetDefaultRow } from "@/data/db"
@@ -20,7 +25,7 @@ async function createMonthlyBudget(input: { name: string; color: string }) {
 	v.throwIfInvalid()
 
 	if (await db.monthly_budgets.where("name").equals(name).first()) {
-		v.reject("name", "This monthly budget name is already taken.")
+		v.reject("name", "This Monthly Budget name is already taken.")
 		v.throwIfInvalid()
 	}
 	const max = (await db.monthly_budgets.toArray()).reduce(
@@ -49,11 +54,11 @@ async function updateMonthlyBudget(
 	v.throwIfInvalid()
 
 	const existing = await db.monthly_budgets.get(id)
-	if (!existing) throw new Error("Monthly budget not found.")
+	if (!existing) throw new Error("Monthly Budget not found.")
 
 	const clash = await db.monthly_budgets.where("name").equals(name).first()
 	if (clash && clash.id !== id) {
-		v.reject("name", "This monthly budget name is already taken.")
+		v.reject("name", "This Monthly Budget name is already taken.")
 		v.throwIfInvalid()
 	}
 
@@ -80,7 +85,7 @@ async function updateMonthlyBudget(
 		archived: !!input.archived,
 	})
 	const saved = await db.monthly_budgets.get(id)
-	if (!saved) throw new Error("Monthly budget not found.")
+	if (!saved) throw new Error("Monthly Budget not found.")
 
 	return saved
 }
@@ -93,7 +98,7 @@ async function setMonthlyBudgetAmount(
 
 	if (!(await db.monthly_budgets.get(monthlyBudgetId))) {
 		const v = new Validator()
-		v.reject("monthly_budget_id", "Monthly budget not found.")
+		v.reject("monthly_budget_id", "Monthly Budget not found.")
 		v.throwIfInvalid()
 	}
 
@@ -136,7 +141,7 @@ export async function getMonthlyBudgetAmountSource(monthlyBudgetId: string, mont
 	}
 }
 
-export async function amountFor(monthlyBudgetId: string, month: string): Promise<number | null> {
+async function amountFor(monthlyBudgetId: string, month: string): Promise<number | null> {
 	const override = await db.monthly_budget_amounts.get([monthlyBudgetId, month])
 	if (override) return override.amount
 

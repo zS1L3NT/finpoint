@@ -1,16 +1,16 @@
-import { migrateRecordChoices } from "@/data/record-choices"
-import { migrateRecordLocations } from "@/data/record-places"
-// Abundant deterministic demo workspace for new users.
-// Generates ~4-5 months of accounts, statements, records, allocations,
-// budgets, Monthly Budgets, and amounts, then loads via importData (replaces all).
-// Dates are relative to today so dashboards and comparisons look alive;
-// the RNG is seeded so every load produces the same workspace.
+// Owns: the deterministic demo workspace for new users: Accounts, Statements, Records, Allocations
+// and budgets.
+// Entry points: generateTestData (loaded through loadDemoWorkspace in logic/workspace.ts).
+// Invariants: dates are relative to today so the Dashboard looks alive; the RNG is seeded so every
+// load builds the same workspace.
 
 import { DateTime } from "luxon"
 import { DEFAULT_CATEGORIES, DEFAULT_MONTHLY_BUDGETS } from "@/data/defaults"
 import { EXPORT_VERSION, type FinpointExport } from "@/data/export-import"
+import { migrateRecordChoices } from "@/data/record-choices"
+import { migrateRecordLocations } from "@/data/record-places"
 import { DEFAULT_LOCATION, DEFAULT_SETTINGS } from "@/data/settings"
-import { slugify } from "@/logic/shared"
+import { slugify } from "@/lib/utils"
 import type { AnalyticsTreatment } from "@/types"
 
 function mulberry32(seed: number) {
@@ -554,7 +554,7 @@ export function generateTestData(): FinpointExport {
 		-14.5,
 		true,
 	)
-	const pendingRecord = addRecord({
+	const incompleteRecord = addRecord({
 		title: "Pasar Malam",
 		people: "Jia Le",
 		location: "Bedok",
@@ -566,7 +566,7 @@ export function generateTestData(): FinpointExport {
 		allocate: "none",
 		account: "demo-dbs-savings",
 	})
-	tables.allocations.push({ statement_id: pendingId, record_id: pendingRecord, amount: -14.5 })
+	tables.allocations.push({ statement_id: pendingId, record_id: incompleteRecord, amount: -14.5 })
 	addStatement(
 		"demo-dbs-savings",
 		pendingDay.plus({ days: 1 }),

@@ -16,7 +16,6 @@ import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { bankMeta } from "@/lib/banks"
 import { formatCurrency, formatDatetime, pluralize } from "@/lib/utils"
 import { getAccount } from "@/logic/accounts"
-import { paginateItems, parsePage, parsePageSize } from "@/logic/pagination"
 import { listStatements } from "@/logic/statements"
 import { pathAccounts } from "@/routes"
 import type { Statement } from "@/types"
@@ -26,15 +25,12 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 	const [isEditingAccount, setIsEditingAccount] = useState(false)
 	const [openStatement, setOpenStatement] = useState<Statement | null>(null)
 
-	const { page, pageSize } = usePaginatedTableState()
+	const { pageSize, paginate } = usePaginatedTableState()
 
 	const account = useLiveQuery(() => (id ? getAccount(id).catch(() => null) : null), [id])
 	const statementsQuery = useLiveQuery(() => listStatements({ account_id: id ?? null }), [id])
 	const statements = statementsQuery ?? []
-	const paginated = useMemo(
-		() => paginateItems(statements, parsePage(page), parsePageSize(pageSize ?? null)),
-		[statements, page, pageSize],
-	)
+	const paginated = useMemo(() => paginate(statements), [paginate, statements])
 
 	const columns = useStatementColumns<Statement>({
 		showAccount: false,
@@ -65,7 +61,7 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 			<PageContent>
 				<PageHeader
 					title={account.name}
-					subtitle={`${bankMeta(account.bank).label} account · ID ${account.id}`}
+					subtitle={`${bankMeta(account.bank).label} Account · ID ${account.id}`}
 					description="Account details"
 					icon="lucide:landmark"
 					actions={
@@ -103,8 +99,8 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 						value={account.unallocated_count.toLocaleString()}
 						detail={
 							account.pending_count
-								? `${account.pending_count} pending Statement${account.pending_count === 1 ? "" : "s"}`
-								: "No pending Statements"
+								? pluralize(account.pending_count, "Pending Statement")
+								: "No Pending Statements"
 						}
 						tone={account.unallocated_count ? "negative" : "positive"}
 					/>
@@ -112,7 +108,7 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 						icon="lucide:arrow-down-left"
 						label="Money in · 30 days"
 						value={formatCurrency(account.inflow_30d)}
-						detail="Imported and pending Statements"
+						detail="Imported and Pending Statements"
 					/>
 					<Metric
 						icon="lucide:arrow-up-right"
@@ -127,12 +123,12 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 					columns={columns}
 					loading={statementsQuery === undefined || pageSize === undefined}
 					footer={{
-						summary: `Showing ${paginated.data.length} of ${pluralize(paginated.total, "statement")}.`,
+						summary: `Showing ${paginated.data.length} of ${pluralize(paginated.total, "Statement")}.`,
 					}}
 					mobileRow={mobileRow}
 					groupBy={byDay<Statement>("Statement")}
 					onRowClick={setOpenStatement}
-					emptyMessage="No statements found."
+					emptyMessage="No Statements found."
 				/>
 			</PageContent>
 

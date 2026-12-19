@@ -7,7 +7,6 @@ import {
 	Dialog,
 	DialogClose,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -137,10 +136,6 @@ export default function StatementReplacementReviewDialog({
 				<DialogContent className="md:max-w-xl">
 					<DialogHeader className="gap-1">
 						<DialogTitle>Review Statement replacement</DialogTitle>
-						<DialogDescription>
-							Confirm which imported Statement will inherit the pending Statement’s
-							Allocations.
-						</DialogDescription>
 					</DialogHeader>
 
 					{error ? (
@@ -264,7 +259,7 @@ export default function StatementReplacementReviewDialog({
 								className={locked ? "animate-spin" : undefined}
 								data-icon="inline-start"
 							/>
-							Replace pending Statement
+							Replace Pending Statement
 						</Button>
 					</DialogFooter>
 				</DialogContent>
@@ -308,5 +303,5 @@ function Amount({ label, amount }: { label: string; amount: number }) {
 
 export function dateDifferenceLabel(days: number) {
 	if (days === 0) return "Same day"
-	return `${Math.abs(days)} day${Math.abs(days) === 1 ? "" : "s"} ${days < 0 ? "earlier" : "later"}`
+	return `${pluralize(Math.abs(days), "day")} ${days < 0 ? "earlier" : "later"}`
 }

@@ -1,0 +1,13 @@
+diff --git a/src/data/record-places.ts b/src/data/record-places.ts
+index 4322b0bf..d14b334b 100644
+--- a/src/data/record-places.ts
++++ b/src/data/record-places.ts
+@@ -100,7 +100,7 @@ export function legacyLocation(
+ 	const head = parts[0]
+ 	const tail = parts.at(-1)
+ 	return {
+-		place: head && tail ? value.slice(head.start, tail.end) : null,
++		place: head ? head.name : null,
+ 		city,
+ 		country: country ?? cityCountry,
+ 	}

@@ -1,0 +1,14 @@
+// Double cast: UI never launders a type through `as unknown as X`; make the logic function return
+// the real type instead (STYLE.md). Matches a cast whose operand is itself cast to `unknown`, so
+// `a as unknown as B`, `(a as unknown) as B`, a cast of a call and a cast inside a call are caught.
+// Scope: app/**, src/components/** and src/hooks/** except src/components/ui/** (biome.json overrides).
+language js
+
+TsAsExpression() as $cast where {
+	$cast <: r"(?s).*\bas\s+unknown\s*\)?\s*as\b.*",
+	register_diagnostic(
+		span = $cast,
+		message = "Do not launder a type with `as unknown as`: make the logic function return the real type. (double cast)",
+		severity = "error"
+	)
+}

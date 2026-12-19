@@ -1,0 +1,13 @@
+diff --git a/src/components/charts/cashflow-chart.tsx b/src/components/charts/cashflow-chart.tsx
+index d7c6ae6e..b6233c76 100644
+--- a/src/components/charts/cashflow-chart.tsx
++++ b/src/components/charts/cashflow-chart.tsx
+@@ -137,7 +137,7 @@ export default function CashflowChart({
+ 				{showProjection && data.some(point => point.scheduled_spending) ? (
+ 					<span className="flex items-center gap-1.5 px-1.5 text-xs text-muted-foreground">
+ 						<span className="size-2 rounded-full border-[1.5px] border-current" />
+-						Scheduled Record
++						Upcoming Record
+ 					</span>
+ 				) : null}
+ 			</div>

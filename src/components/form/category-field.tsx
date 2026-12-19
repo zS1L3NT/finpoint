@@ -8,7 +8,7 @@ import type { Category, CategoryWithChildren } from "@/types"
 export default function CategoryField({
 	value,
 	categories,
-	placeholder = "Select category",
+	placeholder = "Select Category",
 	onChange,
 	...props
 }: FormFieldProps & {
@@ -23,7 +23,8 @@ export default function CategoryField({
 			{...props}
 			value={categoriesFlat.find(category => category.id === value) ?? null}
 			placeholder={placeholder}
-			emptyText="No categories found."
+			clearLabel="Clear Category"
+			emptyText="No Categories found."
 			items={categoriesFlat}
 			getItemId={category => category.id}
 			getItemString={category => category.name}

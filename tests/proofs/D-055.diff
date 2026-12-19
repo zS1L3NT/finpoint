@@ -1,0 +1,17 @@
+diff --git a/src/components/dialogs/record-editor.tsx b/src/components/dialogs/record-editor.tsx
+index 92c4a425..ac7851b0 100644
+--- a/src/components/dialogs/record-editor.tsx
++++ b/src/components/dialogs/record-editor.tsx
+@@ -905,10 +905,10 @@ function RecordPreview({
+ 							</PreviewItem>
+ 							<PreviewItem icon="lucide:map-pin" label="Location">
+ 								{record.location || record.to_location ? (
+-									<PreviewRoute
++									<button type="button"><PreviewRoute
+ 										from={record.location_parts}
+ 										to={record.to_location_parts}
+-									/>
++									/></button>
+ 								) : null}
+ 							</PreviewItem>
+ 							<PreviewItem icon="lucide:text" label="Description">

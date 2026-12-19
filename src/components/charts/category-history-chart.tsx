@@ -2,7 +2,7 @@
 
 import { DateTime } from "luxon"
 import Link from "next/link"
-import { type ComponentProps, useState } from "react"
+import { useState } from "react"
 import BarChart from "@/components/charts/bar-chart"
 import CategorySpendingMix from "@/components/charts/category-spending-mix"
 import { UiIcon } from "@/components/icon"
@@ -31,7 +31,7 @@ export default function CategoryHistoryChart({
 	badge,
 }: {
 	months: SpendingHistoryMonth[]
-	categories: ComponentProps<typeof CategorySpendingMix>["categories"]
+	categories: React.ComponentProps<typeof CategorySpendingMix>["categories"]
 	through: string | null
 	monthlyBudgetIds: string[] | null
 	recordHref: (ids: string, at: DateTime) => string
@@ -100,11 +100,6 @@ export default function CategoryHistoryChart({
 							: `Categories in ${shown?.month ?? "this month"}`}
 						{badge}
 					</CardTitle>
-					<CardDescription>
-						{shown?.current
-							? "Where this month’s spending went."
-							: `Where ${shown?.month ?? "the month"}’s spending went.`}
-					</CardDescription>
 				</CardHeader>
 				<CardContent className="min-h-0 overflow-y-auto">
 					{shown?.current ? (
@@ -151,8 +146,8 @@ export default function CategoryHistoryChart({
 							className="mt-2 px-2 text-xs text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 						>
 							{limit === undefined
-								? "Show fewer categories"
-								: `… ${categoryCount - visibleCategoryLimit} more categories`}
+								? "Show fewer Categories"
+								: `Show ${categoryCount - visibleCategoryLimit} more ${categoryCount - visibleCategoryLimit === 1 ? "Category" : "Categories"}`}
 						</button>
 					)}
 				</CardContent>
@@ -167,7 +162,7 @@ export default function CategoryHistoryChart({
 						Share of gross spending vs previous {BREAKDOWN_MONTHS} months · refunds
 						excluded
 						{through &&
-							` · selected days 1–${Number(through.slice(-2))}; prior months in full`}
+							` · selected days through ${Number(through.slice(-2))}; prior months in full`}
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="flex min-h-0 flex-1 flex-col gap-3">

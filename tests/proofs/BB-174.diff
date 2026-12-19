@@ -1,0 +1,13 @@
+diff --git a/src/components/charts/trend-chart.tsx b/src/components/charts/trend-chart.tsx
+index 7d8cf492..503d1bc5 100644
+--- a/src/components/charts/trend-chart.tsx
++++ b/src/components/charts/trend-chart.tsx
+@@ -235,7 +235,7 @@ export default function TrendChart({
+ 									data-series={s.key}
+ 									d={path(s.values, x, y, true)}
+ 									fill={`url(#${id}-${s.key})`}
+-									fillOpacity={s.fill}
++									fillOpacity={0}
+ 									mask={`url(#${id}-mask)`}
+ 								/>
+ 							) : null,

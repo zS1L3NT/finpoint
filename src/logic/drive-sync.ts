@@ -1,9 +1,14 @@
-// Plaintext snapshot sync to the user's own Google Drive appDataFolder. Manual JSON
-// backup/restore stays untouched.
+// Owns: the Drive operations behind the Data page and auto-sync: plaintext snapshot sync to the
+// user's own Google Drive appDataFolder, and the stored baseline (file id, hash, times, pause).
+// Entry points: syncDrive, pushDrive, pullDrive, driveStatus, driveLocalDirty, disconnectDriveSync.
+// Invariants: dirty means the snapshot hash differs from the last synced hash; a pull hashes what
+// the restore stored, so an edit made during it still pushes; admit() lets auto-sync stop a push
+// or pull before anything is sent. Manual JSON backup is separate (workspace.ts).
 
 import { db } from "@/data/db"
 import { exportData, importData, parseImportFile } from "@/data/export-import"
 import {
+	AuthRedirectError,
 	completeDriveRedirect,
 	type DriveAction,
 	disconnectDrive,
@@ -13,19 +18,15 @@ import {
 	getClockSkewMs,
 	getFileMeta,
 	isDriveConfigured,
+	takeDriveRedirectCallback,
 	uploadBackupFile,
+	wasVaultProven,
 } from "@/data/google-drive"
 import { SEED_HASH_KEY } from "@/data/seed"
 import { hasCustomSettings } from "@/data/settings"
 import { hashSnapshot } from "@/data/snapshot-hash"
+import type { SyncActivity } from "@/logic/auto-sync"
 import { isRemoteNewer } from "@/logic/shared"
-
-export {
-	AuthRedirectError,
-	type DriveAction,
-	takeDriveRedirectCallback,
-	wasVaultProven,
-} from "@/data/google-drive"
 
 const FILE_ID_KEY = "drive_file_id"
 const LAST_SYNC_KEY = "drive_last_sync_at"
@@ -41,7 +42,7 @@ export type DriveSyncResult = {
 	remoteModifiedTime?: string | null
 }
 
-export type DriveStatus = {
+type DriveStatus = {
 	configured: boolean
 	fileId: string | null
 	lastSyncAt: string | null
@@ -148,7 +149,11 @@ export async function syncDrive(): Promise<DriveSyncResult> {
 	return { outcome: "pushed" }
 }
 
-export async function pushDrive(): Promise<void> {
+/**
+ * Upload this browser's data. `admit`, when given, is asked once everything before the upload
+ * has answered; false stops before anything is sent, and the result is false.
+ */
+export async function pushDrive(admit?: () => Promise<boolean>): Promise<boolean> {
 	if (!isDriveConfigured()) throw new Error("Google Drive is not set up yet (missing client ID).")
 
 	const token = await ensureDriveToken("push")
@@ -158,6 +163,7 @@ export async function pushDrive(): Promise<void> {
 	const storedFileId = await metaGet(FILE_ID_KEY)
 	let fileId = storedFileId
 	if (!fileId) fileId = (await findBackupFile(token))?.id ?? null
+	if (admit && !(await admit())) return false
 	const uploaded = await uploadBackupFile(token, JSON.stringify(snapshot), fileId)
 	const meta = await getFileMeta(token, uploaded.id).catch(() => null)
 	const now = new Date().toISOString()
@@ -167,15 +173,18 @@ export async function pushDrive(): Promise<void> {
 		db.meta.put({ key: LAST_HASH_KEY, value: localHash }),
 		db.meta.put({ key: REMOTE_TIME_KEY, value: meta?.modifiedTime ?? now }),
 	])
+	return true
 }
 
-export async function pullDrive(): Promise<void> {
+/** Restore from Drive; `admit` works as for `pushDrive`, asked before the download. */
+export async function pullDrive(admit?: () => Promise<boolean>): Promise<boolean> {
 	if (!isDriveConfigured()) throw new Error("Google Drive is not set up yet (missing client ID).")
 
 	const token = await ensureDriveToken("pull")
 	const storedFileId = await metaGet(FILE_ID_KEY)
 	const fileId = storedFileId ?? (await findBackupFile(token))?.id
 	if (!fileId) throw new Error("No backup found in Google Drive yet.")
+	if (admit && !(await admit())) return false
 
 	const text = await downloadBackupFile(token, fileId)
 	// Hash what the restore stored, not a later read: an edit made while the rest of this
@@ -189,12 +198,26 @@ export async function pullDrive(): Promise<void> {
 		db.meta.put({ key: LAST_HASH_KEY, value: localHash }),
 		db.meta.put({ key: REMOTE_TIME_KEY, value: meta?.modifiedTime ?? now }),
 	])
+	return true
 }
 
-export async function resumeDriveRedirect(
-	code: string,
-	action: DriveAction,
-): Promise<DriveSyncResult> {
+/** Whether `cause` is this page leaving for Google sign-in, which the return from Google resumes. */
+export function isAuthRedirect(cause: unknown): boolean {
+	return cause instanceof AuthRedirectError
+}
+
+/** Whether the last manual connect proved sign-in lasts. Only an explicit false means it did not. */
+export function driveVaultProven(): boolean | null {
+	return wasVaultProven()
+}
+
+const REDIRECT_ACTIVITY = {
+	sync: "checking",
+	push: "pushing",
+	pull: "pulling",
+} as const satisfies Record<DriveAction, Exclude<SyncActivity, null>>
+
+async function resumeDriveRedirect(code: string, action: DriveAction): Promise<DriveSyncResult> {
 	await completeDriveRedirect(code)
 	if (action === "push") {
 		await pushDrive()
@@ -205,6 +228,27 @@ export async function resumeDriveRedirect(
 		return { outcome: "pulled" }
 	}
 	return syncDrive()
+}
+
+export type PendingDriveRedirect =
+	| { error: string }
+	| { activity: Exclude<SyncActivity, null>; resume: () => Promise<DriveSyncResult> }
+
+/**
+ * Takes the Google sign-in return this page was opened by (an installed app or a blocked popup
+ * signs in by redirect), or null when it was not. `resume` finishes the sign-in and runs the
+ * action that asked for it; the caller runs it under `runManualDrive` with `activity`.
+ */
+export function takePendingDriveRedirect(): PendingDriveRedirect | null {
+	const pending = takeDriveRedirectCallback()
+	if (!pending) return null
+	if (pending.error) return { error: pending.error }
+	const { action, code } = pending
+	if (!code) return null
+	return {
+		activity: REDIRECT_ACTIVITY[action],
+		resume: () => resumeDriveRedirect(code, action),
+	}
 }
 
 export async function disconnectDriveSync(): Promise<void> {

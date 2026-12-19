@@ -1,0 +1,12 @@
+diff --git a/biome.json b/biome.json
+--- a/biome.json
++++ b/biome.json
+@@ -151,7 +151,7 @@
+ 		},
+ 		{
+ 			"includes": ["app/**", "src/**", "!src/components/ui/**"],
+-			"plugins": ["./lint/budget-amount.grit", "./lint/create-action.grit"]
++			"plugins": ["./lint/budget-amount.grit"]
+ 		},
+ 		{
+ 			"includes": ["app/**", "src/**", "!src/components/ui/**", "!src/lib/city-list.ts"],

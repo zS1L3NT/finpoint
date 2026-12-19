@@ -1,0 +1,21 @@
+diff --git a/src/components/dialogs/record-editor.tsx b/src/components/dialogs/record-editor.tsx
+index 92c4a425..57434521 100644
+--- a/src/components/dialogs/record-editor.tsx
++++ b/src/components/dialogs/record-editor.tsx
+@@ -304,7 +304,7 @@ function RecordEditForm({
+ 			setArmed(true)
+ 			return
+ 		}
+-		await run(async () => {
++		await (async (operation: () => Promise<boolean>) => operation())(async () => {
+ 			try {
+ 				await deleteRecord(record.id)
+ 				close()
+@@ -341,7 +341,6 @@ function RecordEditForm({
+ 		<Button
+ 			type="button"
+ 			variant="destructive"
+-			disabled={locked}
+ 			onClick={handleDelete}
+ 			className={className}
+ 		>

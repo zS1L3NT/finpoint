@@ -6,8 +6,6 @@ import { cn } from "@/lib/utils"
 export default function PaginationHeader({
 	query,
 	onQueryChange,
-	pageSize,
-	onPageSizeChange,
 	searchPlaceholder,
 	filters,
 	actions,
@@ -15,8 +13,6 @@ export default function PaginationHeader({
 }: {
 	query: string
 	onQueryChange: (value: string) => void
-	pageSize?: string
-	onPageSizeChange: (value: string) => void
 	searchPlaceholder: string
 	filters?: React.ReactNode
 	actions?: React.ReactNode

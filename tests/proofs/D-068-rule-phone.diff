@@ -1,0 +1,13 @@
+diff --git a/src/components/dialogs/statement-rule.tsx b/src/components/dialogs/statement-rule.tsx
+index 1483c36f..3eb94eff 100644
+--- a/src/components/dialogs/statement-rule.tsx
++++ b/src/components/dialogs/statement-rule.tsx
+@@ -227,8 +227,6 @@ export default function StatementRuleDialog({
+ 				tree={completions?.locationTree}
+ 				suggestions={completions?.locations.map(option => option.text) ?? []}
+ 				errors={{ location: getApiFieldErrors(`actions.${field}.value`), to_location: [] }}
+-				// On phones the row's grid places the toggle beside the label and the input under both.
+-				className="max-sm:contents max-sm:*:last:col-span-2"
+ 				onChange={next =>
+ 					setAction(
+ 						field,

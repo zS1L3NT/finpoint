@@ -122,6 +122,8 @@ https://github.com/user-attachments/assets/…
 ## Finpoint Additions
 
 - **Assignee:** assign every pull request to its owner, `zS1L3NT`, when opening it (`gh pr create --assignee zS1L3NT`).
+- **Find the PR before you branch.** When work is tied to a PR the operator already opened, find it by the head commit (`gh pr list --state open --search <HEAD sha>`), not only by the current branch name, and push only to its head branch. Never open another PR for it.
+- **CI after every push.** GitHub does not run the `ci` workflow on a pull request that conflicts with `main`, so a PR can look green with no `ci` run at all. After each push, run `gh pr view <n> --json mergeable` and `gh run list --branch <branch>`, and call the PR green only when the `ci` run for the head SHA passed.
 
 ### PR Evidence
 

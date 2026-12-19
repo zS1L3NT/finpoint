@@ -89,7 +89,7 @@ export default function RecordsSheet() {
 			shown?.effective_income === "true" ? "Income" : null,
 			shown?.effective_contributions === "true" ? "Contributions" : null,
 			shown?.effective_withdrawals === "true" ? "Withdrawals" : null,
-			shown?.is_allocated === "false" ? "Pending" : null,
+			shown?.is_allocated === "false" ? "Incomplete" : null,
 		]
 			.filter(Boolean)
 			.join(" · ") || "Records"
@@ -99,7 +99,7 @@ export default function RecordsSheet() {
 		!(start.day === 1 && end.hasSame(end.endOf("month"), "day"))
 			? start.hasSame(end, "day")
 				? start.toFormat("cccc, d MMMM yyyy")
-				: `${start.toFormat("d MMM")} – ${end.toFormat("d MMM yyyy")}`
+				: `${start.toFormat("d MMM")} - ${end.toFormat("d MMM yyyy")}`
 			: at.toFormat("MMMM yyyy")
 	const records = data?.records ?? []
 	const later = data?.future_records ?? []

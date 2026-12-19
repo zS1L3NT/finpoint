@@ -1,0 +1,17 @@
+diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
+index 3380580b..6558b574 100644
+--- a/src/logic/auto-sync.ts
++++ b/src/logic/auto-sync.ts
+@@ -404,9 +404,9 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
+ 		if (remoteDirty) {
+ 			// The restore's own writes count as writes here, so one more check follows.
+ 			set({ activity: "pulling" })
+-			return (await pullDrive(unpaused))
+-				? { outcome: "pulled", remoteModifiedTime: remote.modifiedTime }
+-				: "paused"
++			if (!(await pullDrive(unpaused))) return "paused"
++			await pushDrive(unpaused)
++			return { outcome: "pulled", remoteModifiedTime: remote.modifiedTime }
+ 		}
+ 		set({ activity: "pushing" })
+ 		return (await pushDrive(unpaused)) ? { outcome: "pushed" } : "paused"

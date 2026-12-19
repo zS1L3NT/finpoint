@@ -1,0 +1,11 @@
+diff --git a/biome.json b/biome.json
+--- a/biome.json
++++ b/biome.json
+@@ -145,7 +145,6 @@
+ 			"plugins": [
+ 				"./lint/motion.grit",
+ 				"./lint/react-types.grit",
+-				"./lint/sync-state.grit",
+ 				"./lint/type-scale.grit"
+ 			]
+ 		},

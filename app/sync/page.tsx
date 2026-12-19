@@ -21,19 +21,24 @@ import {
 import { Input } from "@/components/ui/input"
 import { useSyncStatus } from "@/hooks/use-sync-status"
 import { cn } from "@/lib/utils"
-import { resetSyncDisplay, runManualDrive, setSyncPaused } from "@/logic/auto-sync"
 import {
-	AuthRedirectError,
+	resetSyncDisplay,
+	runManualDrive,
+	type SyncActivity,
+	setSyncPaused,
+} from "@/logic/auto-sync"
+import {
 	type DriveSyncResult,
 	disconnectDriveSync,
+	driveVaultProven,
+	isAuthRedirect,
 	pullDrive,
 	pushDrive,
-	resumeDriveRedirect,
 	syncDrive,
-	takeDriveRedirectCallback,
-	wasVaultProven,
+	takePendingDriveRedirect,
 } from "@/logic/drive-sync"
 import { formatRelativeTime } from "@/logic/shared"
+import { type SyncTone, syncPresentation } from "@/logic/sync-presentation"
 import {
 	clearWorkspace,
 	countWorkspaceRows,
@@ -49,17 +54,65 @@ const COUNT_ROWS = [
 	["records", "Records", "lucide:receipt-text"],
 	["categories", "Categories", "lucide:tag"],
 	["budgets", "Budgets", "lucide:piggy-bank"],
-	["monthly_budgets", "Monthly budgets", "lucide:wallet-cards"],
+	["monthly_budgets", "Monthly Budgets", "lucide:wallet-cards"],
 ] as const
 
-type StatusTone = {
-	tone: keyof typeof STATUS_TONES
-	icon: string
-	title: string
-	detail: string
+type BusyKey =
+	| "export"
+	| "import"
+	| "clear"
+	| "demo"
+	| "drive"
+	| "drive-push"
+	| "drive-pull"
+	| "drive-pause"
+	| "drive-disconnect"
+
+/** One operation of this page: its work, and what the page shows around it. */
+type Op<T = void> = {
+	busy: BusyKey
+	run: () => Promise<T>
+	done: (result: T) => void
+	fail: string
+	/** Show the error's own message, with `fail` for an error that has none. */
+	cause?: boolean
+	/** A first click arms it; it stays armed while it runs and is disarmed when it ends. */
+	confirm?: boolean
 }
 
-const STATUS_TONES = {
+const op = <T = void>(row: Op<T>) => row
+
+type DriveActivity = Exclude<SyncActivity, null>
+
+const DRIVE_BUSY = {
+	checking: "drive",
+	pushing: "drive-push",
+	pulling: "drive-pull",
+} as const satisfies Record<DriveActivity, BusyKey>
+
+function warnIfVaultUnproven() {
+	if (driveVaultProven() === false) {
+		toast.warning("Connected for now, but lasting sign-in didn't stick.", {
+			description:
+				"Background sync will stop within the hour. Check cookies for this site, then reconnect.",
+		})
+	}
+}
+
+function toastSyncResult(result: DriveSyncResult) {
+	if (result.outcome === "up-to-date") toast.success("Already in sync with Google Drive.")
+	else if (result.outcome === "pushed") {
+		toast.success("Saved data to your Drive.")
+		warnIfVaultUnproven()
+	} else if (result.outcome === "pulled") {
+		toast.success("Restored data from your Drive.")
+		warnIfVaultUnproven()
+	} else if (result.outcome === "conflict") {
+		toast.warning("Both sides changed - choose which to keep.")
+	} else toast.info("Nothing to sync yet.")
+}
+
+const STATUS_TONES: Record<SyncTone, { tile: string; ring: string }> = {
 	good: {
 		tile: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
 		ring: "border-emerald-500/30",
@@ -104,10 +157,8 @@ function MethodHeader({
 	)
 }
 
-type LinkTone = "good" | "busy" | "warning" | "danger" | "neutral"
-
 // Chip tints are background images, so the badge keeps its opaque card colour over the line.
-const LINK_TONES: Record<LinkTone, { chip: string; line: string; dot: string }> = {
+const LINK_TONES: Record<SyncTone, { chip: string; line: string; dot: string }> = {
 	good: {
 		chip: "border-emerald-500/40 bg-linear-to-r from-emerald-500/10 to-emerald-500/10 text-emerald-600 dark:text-emerald-400",
 		line: "border-emerald-500/40",
@@ -143,7 +194,7 @@ function SyncEndpoint({
 }: {
 	icon: string
 	label: string
-	tone: LinkTone
+	tone: SyncTone
 	value: string
 }) {
 	return (
@@ -202,9 +253,9 @@ function WorkspaceRow({
 }
 
 export default function DataSettingsPage() {
-	const [busy, setBusy] = useState<string | null>(null)
+	const [busy, setBusy] = useState<BusyKey | null>(null)
 	const [importFile, setImportFile] = useState<File | null>(null)
-	const [armed, setArmed] = useState<"clear" | "demo" | "pull" | null>(null)
+	const [armed, setArmed] = useState<BusyKey | null>(null)
 	const [confirmingPush, setConfirmingPush] = useState(false)
 	const [now, setNow] = useState(() => Date.now())
 	const [dragging, setDragging] = useState(false)
@@ -219,75 +270,9 @@ export default function DataSettingsPage() {
 		return () => window.clearInterval(timer)
 	}, [])
 
-	// Starting any operation disarms the confirmations except its own.
-	const begin = (own?: "clear" | "demo" | "pull") => setArmed(a => (a === own ? a : null))
-
-	const handleExport = async () => {
-		begin()
-		setBusy("export")
-		try {
-			await exportWorkspace()
-			toast.success("Backup file downloaded.")
-		} catch {
-			toast.error("Couldn't save backup file.")
-		} finally {
-			setBusy(null)
-		}
-	}
-
-	const handleImport = async () => {
-		if (!importFile) {
-			toast.error("Choose a backup file first.")
-			return
-		}
-		begin()
-		setBusy("import")
-		try {
-			await importWorkspace(await importFile.text())
-			toast.success("Backup file restored.")
-			setImportFile(null)
-			if (fileInputRef.current) fileInputRef.current.value = ""
-		} catch (cause) {
-			toast.error(cause instanceof Error ? cause.message : "Import failed.")
-		} finally {
-			setBusy(null)
-		}
-	}
-
-	const handleClear = async () => {
-		if (armed !== "clear") {
-			setArmed("clear")
-			return
-		}
-		begin("clear")
-		setBusy("clear")
-		try {
-			await clearWorkspace()
-			toast.success("Workspace cleared.")
-		} catch {
-			toast.error("Could not clear data.")
-		} finally {
-			setArmed(null)
-			setBusy(null)
-		}
-	}
-
-	const handleDemo = async () => {
-		if (armed !== "demo") {
-			setArmed("demo")
-			return
-		}
-		begin("demo")
-		setBusy("demo")
-		try {
-			await loadDemoWorkspace()
-			toast.success("Demo workspace loaded.")
-		} catch {
-			toast.error("Could not load demo data.")
-		} finally {
-			setArmed(null)
-			setBusy(null)
-		}
+	const clearImportFile = () => {
+		setImportFile(null)
+		if (fileInputRef.current) fileInputRef.current.value = ""
 	}
 
 	const clearDrivePrompts = () => {
@@ -295,287 +280,134 @@ export default function DataSettingsPage() {
 		setArmed(null)
 	}
 
-	const warnIfVaultUnproven = () => {
-		if (wasVaultProven() === false) {
-			toast.warning("Connected for now, but lasting sign-in didn't stick.", {
-				description:
-					"Background sync will stop within the hour. Check cookies for this site, then reconnect.",
-			})
+	const driveOp = (activity: DriveActivity, work: () => Promise<DriveSyncResult>, fail: string) =>
+		op({
+			busy: DRIVE_BUSY[activity],
+			run: () => runManualDrive(activity, work),
+			done: result => {
+				clearDrivePrompts()
+				toastSyncResult(result)
+			},
+			fail,
+			cause: true,
+		})
+
+	const ops = {
+		export: op({
+			busy: "export",
+			run: exportWorkspace,
+			done: () => toast.success("Backup file downloaded."),
+			fail: "Couldn't save backup file.",
+		}),
+		restore: (file: File) =>
+			op({
+				busy: "import",
+				run: async () => importWorkspace(await file.text()),
+				done: () => {
+					toast.success("Backup file restored.")
+					clearImportFile()
+				},
+				fail: "Import failed.",
+				cause: true,
+			}),
+		clear: op({
+			busy: "clear",
+			run: clearWorkspace,
+			done: () => toast.success("Workspace cleared."),
+			fail: "Could not clear data.",
+			confirm: true,
+		}),
+		demo: op({
+			busy: "demo",
+			run: loadDemoWorkspace,
+			done: () => toast.success("Demo workspace loaded."),
+			fail: "Could not load demo data.",
+			confirm: true,
+		}),
+		sync: driveOp("checking", syncDrive, "Drive sync failed."),
+		push: driveOp(
+			"pushing",
+			async () => {
+				await pushDrive()
+				return { outcome: "pushed" }
+			},
+			"Could not write to Drive.",
+		),
+		pull: {
+			...driveOp(
+				"pulling",
+				async () => {
+					await pullDrive()
+					return { outcome: "pulled" }
+				},
+				"Could not read from Drive.",
+			),
+			confirm: true,
+		},
+		pause: op({
+			busy: "drive-pause",
+			run: () => setSyncPaused(true),
+			done: () => toast.success("Sync paused in this browser."),
+			fail: "Could not pause sync.",
+		}),
+		resume: op({
+			busy: "drive-pause",
+			run: () => setSyncPaused(false),
+			done: () => toast.success("Sync resumed."),
+			fail: "Could not resume sync.",
+		}),
+		disconnect: op({
+			busy: "drive-disconnect",
+			run: async () => {
+				await disconnectDriveSync()
+				await resetSyncDisplay()
+			},
+			done: () => {
+				clearDrivePrompts()
+				toast.success("Google Drive disconnected on this device.")
+			},
+			fail: "Could not disconnect.",
+		}),
+	}
+
+	// Starting any operation disarms the confirmations except its own.
+	const perform = async <T,>(row: Op<T>) => {
+		setArmed(a => (row.confirm && a === row.busy ? a : null))
+		setBusy(row.busy)
+		try {
+			row.done(await row.run())
+		} catch (cause) {
+			if (isAuthRedirect(cause)) return
+			toast.error(row.cause && cause instanceof Error ? cause.message : row.fail)
+		} finally {
+			if (row.confirm) setArmed(null)
+			setBusy(null)
 		}
 	}
 
-	const toastSyncResult = (result: DriveSyncResult) => {
-		if (result.outcome === "up-to-date") toast.success("Already in sync with Google Drive.")
-		else if (result.outcome === "pushed") {
-			toast.success("Saved data to your Drive.")
-			warnIfVaultUnproven()
-		} else if (result.outcome === "pulled") {
-			toast.success("Restored data from your Drive.")
-			warnIfVaultUnproven()
-		} else if (result.outcome === "conflict") {
-			toast.warning("Both sides changed — choose which to keep.")
-		} else toast.info("Nothing to sync yet.")
-	}
+	// The first click arms a confirming operation; the next one runs it.
+	const arm = <T,>(row: Op<T>) => (armed === row.busy ? perform(row) : setArmed(row.busy))
 
 	// Resume a same-window OAuth redirect (installed PWAs and popup-blocked browsers).
 	useEffect(() => {
-		const pending = takeDriveRedirectCallback()
+		const pending = takePendingDriveRedirect()
 		if (!pending) return
-		if (pending.error) {
-			toast.error(pending.error)
-			return
-		}
-		if (!pending.code) return
-		const code = pending.code
-		const activity =
-			pending.action === "push"
-				? "pushing"
-				: pending.action === "pull"
-					? "pulling"
-					: "checking"
-		const busyKey =
-			pending.action === "push"
-				? "drive-push"
-				: pending.action === "pull"
-					? "drive-pull"
-					: "drive"
-		setBusy(busyKey)
-		void runManualDrive(activity, () => resumeDriveRedirect(code, pending.action))
-			.then(result => {
-				clearDrivePrompts()
-				toastSyncResult(result)
-			})
-			.catch(cause => {
-				if (cause instanceof AuthRedirectError) return
-				toast.error(cause instanceof Error ? cause.message : "Drive sync failed.")
-			})
-			.finally(() => {
-				setBusy(null)
-			})
+		if ("error" in pending) toast.error(pending.error)
+		else void perform(driveOp(pending.activity, pending.resume, "Drive sync failed."))
 	}, [])
-
-	const handleDriveSync = async () => {
-		begin()
-		setBusy("drive")
-		try {
-			const result = await runManualDrive("checking", syncDrive)
-			clearDrivePrompts()
-			toastSyncResult(result)
-		} catch (cause) {
-			if (cause instanceof AuthRedirectError) return
-			toast.error(cause instanceof Error ? cause.message : "Drive sync failed.")
-		} finally {
-			setBusy(null)
-		}
-	}
-
-	const resolveDrivePush = async () => {
-		begin()
-		setBusy("drive-push")
-		try {
-			await runManualDrive("pushing", async () => {
-				await pushDrive()
-				return { outcome: "pushed" }
-			})
-			clearDrivePrompts()
-			toast.success("Saved data to your Drive.")
-			warnIfVaultUnproven()
-		} catch (cause) {
-			if (cause instanceof AuthRedirectError) return
-			toast.error(cause instanceof Error ? cause.message : "Could not write to Drive.")
-		} finally {
-			setBusy(null)
-		}
-	}
-
-	const resolveDrivePull = async () => {
-		begin("pull")
-		setBusy("drive-pull")
-		try {
-			await runManualDrive("pulling", async () => {
-				await pullDrive()
-				return { outcome: "pulled" }
-			})
-			clearDrivePrompts()
-			toast.success("Restored data from your Drive.")
-			warnIfVaultUnproven()
-		} catch (cause) {
-			if (cause instanceof AuthRedirectError) return
-			toast.error(cause instanceof Error ? cause.message : "Could not read from Drive.")
-		} finally {
-			setArmed(null)
-			setBusy(null)
-		}
-	}
-
-	const handleDrivePull = () => {
-		if (armed !== "pull") {
-			setArmed("pull")
-			return
-		}
-		void resolveDrivePull()
-	}
-
-	const handlePause = async (paused: boolean) => {
-		begin()
-		setBusy("drive-pause")
-		try {
-			await setSyncPaused(paused)
-			toast.success(paused ? "Sync paused in this browser." : "Sync resumed.")
-		} catch {
-			toast.error(paused ? "Could not pause sync." : "Could not resume sync.")
-		} finally {
-			setBusy(null)
-		}
-	}
-
-	const handleDriveDisconnect = async () => {
-		begin()
-		setBusy("drive-disconnect")
-		try {
-			await disconnectDriveSync()
-			await resetSyncDisplay()
-			clearDrivePrompts()
-			toast.success("Google Drive disconnected on this device.")
-		} catch {
-			toast.error("Could not disconnect.")
-		} finally {
-			setBusy(null)
-		}
-	}
 
 	const driveUnconfigured = !sync.configured
 	const driveConnected = sync.lastSyncAt != null
 	const driveTeaser = sync.configured && sync.kind === "never-synced"
 	const syncConflict = sync.kind === "conflict"
-	const driveState: { tone: LinkTone; label: string } =
-		sync.kind === "conflict"
-			? { tone: "warning", label: "Needs your decision" }
-			: sync.paused
-				? { tone: "neutral", label: "Paused" }
-				: sync.kind === "needs-auth"
-					? { tone: "danger", label: "Reconnect needed" }
-					: sync.kind === "offline"
-						? { tone: "neutral", label: "Offline" }
-						: sync.kind === "error"
-							? { tone: "danger", label: "Sync failed" }
-							: !sync.remoteModifiedTime
-								? { tone: "neutral", label: "No copy yet" }
-								: sync.localDirty
-									? { tone: "neutral", label: "Behind this browser" }
-									: { tone: "good", label: "Up to date" }
-	const activityLabel =
-		sync.activity === "checking"
-			? "Checking Drive"
-			: sync.activity === "pushing"
-				? "Writing to Drive"
-				: "Reading from Drive"
-	// The line between the two copies: what is moving, or what stops them matching. Waiting
-	// changes share the banner's and the sidebar's blue.
-	const link: { tone: LinkTone; icon: string; label: string } = sync.activity
-		? { tone: "busy", icon: "lucide:refresh-cw", label: activityLabel }
-		: sync.kind === "conflict"
-			? { tone: "warning", icon: "lucide:git-compare-arrows", label: "Both sides changed" }
-			: sync.paused
-				? { tone: "neutral", icon: "lucide:pause", label: "Sync paused" }
-				: sync.kind === "needs-auth"
-					? { tone: "danger", icon: "lucide:unlink", label: "Sign-in expired" }
-					: sync.kind === "error"
-						? { tone: "danger", icon: "lucide:triangle-alert", label: "Sync failed" }
-						: sync.kind === "offline"
-							? { tone: "neutral", icon: "lucide:wifi-off", label: "Offline" }
-							: sync.localDirty
-								? {
-										tone: "busy",
-										icon: "lucide:arrow-right",
-										label: "Changes waiting to sync",
-									}
-								: { tone: "good", icon: "lucide:check", label: "In sync" }
-	const status: StatusTone = driveUnconfigured
-		? {
-				tone: "neutral",
-				icon: "lucide:hard-drive",
-				title: "Saved in this browser only",
-				detail: "Download a backup file below to keep a copy somewhere safe.",
-			}
-		: sync.activity
-			? {
-					tone: "busy",
-					icon: "lucide:refresh-cw",
-					title: `${activityLabel}…`,
-					detail:
-						sync.activityStartedAt != null
-							? `Started ${Math.max(0, Math.round((now - sync.activityStartedAt) / 1000))}s ago`
-							: "Just started",
-				}
-			: driveTeaser
-				? {
-						tone: "neutral",
-						icon: "lucide:cloud-off",
-						title: "Not backed up yet",
-						detail: "Connect your own Google Drive to keep every device in sync.",
-					}
-				: syncConflict
-					? {
-							tone: "warning",
-							icon: "lucide:git-compare-arrows",
-							title: "Needs your decision",
-							detail: `This browser and Google Drive both changed${sync.conflictAt ? ` (Drive copy from ${new Date(sync.conflictAt).toLocaleString()})` : ""}. Keep one; the other is replaced.`,
-						}
-					: sync.paused
-						? {
-								tone: "neutral",
-								icon: "lucide:circle-pause",
-								title: "Sync paused",
-								detail: sync.localDirty
-									? "Changes stay in this browser until you resume."
-									: "Nothing leaves or reaches this browser until you resume.",
-							}
-						: sync.kind === "needs-auth"
-							? {
-									tone: "danger",
-									icon: "lucide:key-round",
-									title: "Reconnect Google Drive",
-									detail: "Sign-in expired, so background sync has paused.",
-								}
-							: sync.kind === "error"
-								? {
-										tone: "danger",
-										icon: "lucide:triangle-alert",
-										title: "Sync failed",
-										detail: sync.error ?? "Try again in a moment.",
-									}
-								: sync.kind === "offline"
-									? {
-											tone: "neutral",
-											icon: "lucide:wifi-off",
-											title: "Offline",
-											detail: sync.localDirty
-												? "Your changes will sync when you're back online."
-												: "Nothing waiting to sync.",
-										}
-									: sync.localDirty
-										? {
-												tone: "busy",
-												icon: "lucide:cloud-upload",
-												title: "Changes waiting to sync",
-												detail: "They're saved here and will reach Drive shortly.",
-											}
-										: {
-												tone: "good",
-												icon: "lucide:cloud-check",
-												title: "In sync with Google Drive",
-												detail: sync.lastSyncAt
-													? `Last synced ${formatRelativeTime(sync.lastSyncAt, now)}`
-													: "Everything is backed up.",
-											}
+	const { driveCopy, link, banner } = syncPresentation(sync, now)
 
 	return (
 		<>
 			<PageContent>
 				<PageHeader
 					title="Data"
-					subtitle="Your data lives in this browser. Back it up automatically to your own Google Drive, or to a file you keep."
+					subtitle="Stored in this browser. Back up to Google Drive or a file."
 					description="Backup & sync"
 					icon="lucide:database"
 				/>
@@ -585,18 +417,18 @@ export default function DataSettingsPage() {
 						aria-live="polite"
 						className={cn(
 							"grid gap-5 rounded-xl border bg-card p-5 transition-colors duration-200 ease-out md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:p-6",
-							STATUS_TONES[status.tone].ring,
+							STATUS_TONES[banner.tone].ring,
 						)}
 					>
 						<div className="flex items-start gap-4">
 							<span
 								className={cn(
 									"grid size-12 shrink-0 place-items-center rounded-xl transition-colors duration-200 ease-out",
-									STATUS_TONES[status.tone].tile,
+									STATUS_TONES[banner.tone].tile,
 								)}
 							>
 								<IconifyIcon
-									icon={status.icon}
+									icon={banner.icon}
 									className={cn(
 										"size-6",
 										sync.activity &&
@@ -605,12 +437,12 @@ export default function DataSettingsPage() {
 								/>
 							</span>
 							<div
-								key={status.title}
+								key={banner.title}
 								className="min-w-0 animate-in duration-200 ease-out fade-in-0 slide-in-from-bottom-1"
 							>
-								<h3 className="text-sm font-semibold">{status.title}</h3>
+								<h3 className="text-sm font-semibold">{banner.title}</h3>
 								<p className="mt-0.5 text-xs text-muted-foreground">
-									{status.detail}
+									{banner.detail}
 								</p>
 							</div>
 						</div>
@@ -622,7 +454,7 @@ export default function DataSettingsPage() {
 											type="button"
 											variant="outline"
 											disabled={busy !== null || sync.activity !== null}
-											onClick={() => void resolveDrivePull()}
+											onClick={() => void perform(ops.pull)}
 										>
 											<IconifyIcon icon="lucide:cloud-download" />
 											{busy === "drive-pull" ? "Reading…" : "Keep Drive copy"}
@@ -648,7 +480,11 @@ export default function DataSettingsPage() {
 												variant={sync.paused ? "default" : "outline"}
 												size="lg"
 												disabled={busy !== null || sync.activity !== null}
-												onClick={() => void handlePause(!sync.paused)}
+												onClick={() =>
+													void perform(
+														sync.paused ? ops.resume : ops.pause,
+													)
+												}
 											>
 												<IconifyIcon
 													icon={
@@ -663,7 +499,7 @@ export default function DataSettingsPage() {
 											variant={sync.paused ? "outline" : "default"}
 											size="lg"
 											disabled={busy !== null || sync.activity !== null}
-											onClick={() => void handleDriveSync()}
+											onClick={() => void perform(ops.sync)}
 										>
 											<IconifyIcon
 												icon={
@@ -716,7 +552,7 @@ export default function DataSettingsPage() {
 							<MethodHeader
 								icon="lucide:cloud"
 								title="Google Drive"
-								description="Automatic. Stored in a hidden app folder in your own Drive. Your financial data never passes through Finpoint's server."
+								description="Stored in a hidden app folder in your Drive. Financial data never touches Finpoint's server."
 								badge={
 									driveUnconfigured
 										? "Not available"
@@ -726,107 +562,110 @@ export default function DataSettingsPage() {
 								}
 								active={!driveUnconfigured && !driveTeaser}
 							/>
-							<CardContent className="grid flex-1 content-start gap-3 py-4 text-xs">
-								{driveUnconfigured ? (
-									process.env.NODE_ENV === "development" ? (
-										<ol className="grid list-decimal gap-2 pl-5 text-muted-foreground">
-											<li>
-												Create a Web OAuth client in Google Cloud Console.
-											</li>
-											<li>
-												Add this site as an authorised JavaScript origin,
-												and <code>/sync</code> on it as an authorised
-												redirect URI.
-											</li>
-											<li>
-												Set <code>NEXT_PUBLIC_GOOGLE_CLIENT_ID</code> in{" "}
-												<code>.env</code> and restart.
-											</li>
-										</ol>
+							{driveTeaser ? null : (
+								<CardContent className="grid flex-1 content-start gap-3 py-4 text-xs">
+									{driveUnconfigured ? (
+										process.env.NODE_ENV === "development" ? (
+											<ol className="grid list-decimal gap-2 pl-5 text-muted-foreground">
+												<li>
+													Create a Web OAuth client in Google Cloud
+													Console.
+												</li>
+												<li>
+													Add this site as an authorised JavaScript
+													origin, and <code>/sync</code> on it as an
+													authorised redirect URI.
+												</li>
+												<li>
+													Set <code>NEXT_PUBLIC_GOOGLE_CLIENT_ID</code> in{" "}
+													<code>.env</code> and restart.
+												</li>
+											</ol>
+										) : (
+											<p className="text-muted-foreground">
+												Drive sync isn't enabled on this deployment. Backup
+												files work regardless.
+											</p>
+										)
 									) : (
-										<p className="text-muted-foreground">
-											Drive sync isn't enabled on this deployment. Backup
-											files work regardless.
-										</p>
-									)
-								) : driveTeaser ? (
-									<p className="text-muted-foreground">
-										Connect once and Finpoint keeps this browser and your other
-										devices in step in the background.
-									</p>
-								) : (
-									<div className="grid gap-4">
-										<dl className="grid grid-cols-[minmax(6.5rem,auto)_minmax(2.5rem,1fr)_minmax(6.5rem,auto)] items-start gap-2 px-2 pt-1 sm:px-6">
-											<SyncEndpoint
-												icon="lucide:monitor"
-												label="This browser"
-												tone={sync.localDirty ? "busy" : "good"}
-												value={
-													sync.localDirty
-														? "Changes waiting"
-														: "Saved locally"
-												}
-											/>
-											<div
-												className="relative flex h-10 items-center"
-												title={link.label}
-											>
-												<span
-													className={cn(
-														"w-full border-t transition-colors duration-200 ease-out",
-														LINK_TONES[link.tone].line,
-													)}
+										<div className="grid gap-4">
+											<dl className="grid grid-cols-[minmax(6.5rem,auto)_minmax(2.5rem,1fr)_minmax(6.5rem,auto)] items-start gap-2 px-2 pt-1 sm:px-6">
+												<SyncEndpoint
+													icon="lucide:monitor"
+													label="This browser"
+													tone={sync.localDirty ? "busy" : "good"}
+													value={
+														sync.localDirty
+															? "Changes waiting to sync"
+															: "Saved locally"
+													}
 												/>
-												<span
-													className={cn(
-														"absolute inset-0 m-auto grid size-6 place-items-center rounded-full border bg-card transition-colors duration-200 ease-out",
-														LINK_TONES[link.tone].chip,
-													)}
+												<div
+													className="relative flex h-10 items-center"
+													title={link.label}
 												>
-													<IconifyIcon
-														icon={link.icon}
-														aria-label={link.label}
+													<span
 														className={cn(
-															"size-3.5",
-															sync.activity &&
-																"animate-spin [animation-duration:2s] motion-reduce:animate-none",
+															"w-full border-t transition-colors duration-200 ease-out",
+															LINK_TONES[link.tone].line,
 														)}
 													/>
-												</span>
-											</div>
-											<SyncEndpoint
-												icon="lucide:cloud"
-												label="Google Drive"
-												tone={driveState.tone}
-												value={driveState.label}
-											/>
-										</dl>
-										{/* When the two copies last matched, and when the Drive copy last changed. */}
-										<dl className="grid grid-cols-2 divide-x rounded-lg border bg-background/60 text-center">
-											{[
-												["Last synced", sync.lastSyncAt],
-												["Last Drive change", sync.remoteModifiedTime],
-											].map(([label, at]) => (
-												<div key={label} className="grid gap-0.5 px-2 py-2">
-													<dt className="text-[0.6875rem] text-muted-foreground">
-														{label}
-													</dt>
-													<dd
-														className="font-medium tabular-nums"
-														title={
-															at
-																? new Date(at).toLocaleString()
-																: undefined
-														}
+													<span
+														className={cn(
+															"absolute inset-0 m-auto grid size-6 place-items-center rounded-full border bg-card transition-colors duration-200 ease-out",
+															LINK_TONES[link.tone].chip,
+														)}
 													>
-														{at ? formatRelativeTime(at, now) : "Never"}
-													</dd>
+														<IconifyIcon
+															icon={link.icon}
+															aria-label={link.label}
+															className={cn(
+																"size-3.5",
+																sync.activity &&
+																	"animate-spin [animation-duration:2s] motion-reduce:animate-none",
+															)}
+														/>
+													</span>
 												</div>
-											))}
-										</dl>
-									</div>
-								)}
-							</CardContent>
+												<SyncEndpoint
+													icon="lucide:cloud"
+													label="Google Drive"
+													tone={driveCopy.tone}
+													value={driveCopy.label}
+												/>
+											</dl>
+											{/* When the two copies last matched, and when the Drive copy last changed. */}
+											<dl className="grid grid-cols-2 divide-x rounded-lg border bg-background/60 text-center">
+												{[
+													["Last synced", sync.lastSyncAt],
+													["Last Drive change", sync.remoteModifiedTime],
+												].map(([label, at]) => (
+													<div
+														key={label}
+														className="grid gap-0.5 px-2 py-2"
+													>
+														<dt className="text-[0.6875rem] text-muted-foreground">
+															{label}
+														</dt>
+														<dd
+															className="font-medium tabular-nums"
+															title={
+																at
+																	? new Date(at).toLocaleString()
+																	: undefined
+															}
+														>
+															{at
+																? formatRelativeTime(at, now)
+																: "Never"}
+														</dd>
+													</div>
+												))}
+											</dl>
+										</div>
+									)}
+								</CardContent>
+							)}
 							{driveUnconfigured || driveTeaser ? null : (
 								<CardFooter className="flex flex-wrap gap-2 border-t py-3">
 									<Button
@@ -852,12 +691,12 @@ export default function DataSettingsPage() {
 											sync.activity !== null ||
 											!driveConnected
 										}
-										onClick={() => handleDrivePull()}
+										onClick={() => void arm(ops.pull)}
 									>
 										<IconifyIcon icon="lucide:cloud-download" />
 										{busy === "drive-pull"
 											? "Reading…"
-											: armed === "pull"
+											: armed === "drive-pull"
 												? "Click again to replace this browser"
 												: "Restore from Drive"}
 									</Button>
@@ -871,7 +710,7 @@ export default function DataSettingsPage() {
 											sync.activity !== null ||
 											!driveConnected
 										}
-										onClick={() => void handleDriveDisconnect()}
+										onClick={() => void perform(ops.disconnect)}
 									>
 										{busy === "drive-disconnect"
 											? "Disconnecting…"
@@ -885,14 +724,14 @@ export default function DataSettingsPage() {
 							<MethodHeader
 								icon="lucide:file-json"
 								title="Backup file"
-								description="Manual. Download one file you keep, and restore it here or on another device."
+								description="Plain JSON backup you keep and restore on any device."
 							/>
 							<CardContent className="flex flex-1 flex-col gap-4 py-4">
 								<Button
 									type="button"
 									className="w-full"
 									disabled={busy !== null || total === 0}
-									onClick={() => void handleExport()}
+									onClick={() => void perform(ops.export)}
 								>
 									<IconifyIcon icon="lucide:download" />
 									{busy === "export" ? "Downloading…" : "Download backup"}
@@ -950,7 +789,7 @@ export default function DataSettingsPage() {
 												Restore from a backup file
 											</span>
 											<span className="text-xs text-muted-foreground">
-												Drop it here or click to choose
+												Drop a JSON file or browse
 											</span>
 										</>
 									)}
@@ -963,11 +802,7 @@ export default function DataSettingsPage() {
 												type="button"
 												variant="ghost"
 												size="sm"
-												onClick={() => {
-													setImportFile(null)
-													if (fileInputRef.current)
-														fileInputRef.current.value = ""
-												}}
+												onClick={clearImportFile}
 											>
 												Cancel
 											</Button>
@@ -975,7 +810,9 @@ export default function DataSettingsPage() {
 												type="button"
 												size="sm"
 												disabled={busy !== null}
-												onClick={() => void handleImport()}
+												onClick={() =>
+													void perform(ops.restore(importFile))
+												}
 											>
 												{busy === "import" ? "Restoring…" : "Restore"}
 											</Button>
@@ -993,7 +830,7 @@ export default function DataSettingsPage() {
 						<WorkspaceRow
 							icon="lucide:sparkles"
 							title="Try demo data"
-							description="3 accounts, 5 months of Records, 470+ Statements (40+ waiting to be allocated), 2 budgets and monthly budgets. Replaces everything in this browser."
+							description="Replaces everything in this browser with 5 months of sample Accounts, Statements, Records, Budgets and Monthly Budgets."
 						>
 							{armed === "demo" && busy !== "demo" ? (
 								<Button
@@ -1009,9 +846,7 @@ export default function DataSettingsPage() {
 								type="button"
 								variant={armed === "demo" ? "default" : "outline"}
 								disabled={busy !== null}
-								onClick={() => {
-									void handleDemo()
-								}}
+								onClick={() => void arm(ops.demo)}
 							>
 								{busy === "demo"
 									? "Loading…"
@@ -1023,7 +858,7 @@ export default function DataSettingsPage() {
 						<WorkspaceRow
 							icon="lucide:trash-2"
 							title="Clear all data"
-							description="Delete everything in this browser, then restore the default categories and monthly budgets. Settings are kept."
+							description="Deletes everything in this browser and restores default Categories and Monthly Budgets. Settings are kept."
 							destructive
 						>
 							{armed === "clear" && busy !== "clear" ? (
@@ -1040,9 +875,7 @@ export default function DataSettingsPage() {
 								type="button"
 								variant="destructive"
 								disabled={busy !== null}
-								onClick={() => {
-									void handleClear()
-								}}
+								onClick={() => void arm(ops.clear)}
 							>
 								{busy === "clear"
 									? "Clearing…"
@@ -1068,7 +901,7 @@ export default function DataSettingsPage() {
 			<DriveOverwriteConfirmation
 				isOpen={confirmingPush}
 				setIsOpen={setConfirmingPush}
-				onConfirm={() => void resolveDrivePush()}
+				onConfirm={() => void perform(ops.push)}
 			/>
 		</>
 	)

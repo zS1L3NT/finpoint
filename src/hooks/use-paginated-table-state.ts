@@ -5,8 +5,10 @@
 // Without a `per_page` param the page size follows the Settings default, so it stays
 // undefined until the settings load.
 
+import { useCallback } from "react"
 import { useDefaultPageSize } from "@/hooks/use-settings"
 import { useUrlParams } from "@/hooks/use-url-params"
+import { paginateItems, parsePage, parsePageSize } from "@/logic/pagination"
 
 export function usePaginatedTableState() {
 	const { params, setParams } = useUrlParams()
@@ -20,6 +22,12 @@ export function usePaginatedTableState() {
 		params.get("per_page") ??
 		(defaultPageSize === undefined ? undefined : String(defaultPageSize))
 
+	// Stable until the page or size moves, so a page can memoize its slice on it.
+	const paginate = useCallback(
+		<T>(items: T[]) => paginateItems(items, parsePage(page), parsePageSize(pageSize ?? null)),
+		[page, pageSize],
+	)
+
 	// The first keystroke starts a search (one Back undoes it); refining it replaces that
 	// entry. Keystrokes before the first commit keep pushing: the router lets the latest
 	// supersede the pending push, so a burst still adds one entry, whereas a replace would
@@ -27,18 +35,5 @@ export function usePaginatedTableState() {
 	const handleQueryChange = (value: string) =>
 		setParams({ query: value || null, page: null }, { replace: url => !!url.get("query") })
 
-	const handlePageSizeChange = (value: string) => setParams({ per_page: value, page: null })
-
-	const handlePageChange = (nextPage: number) =>
-		setParams({ page: nextPage <= 1 ? null : String(nextPage) })
-
-	return {
-		query,
-		page,
-		pageSize,
-		handleQueryChange,
-		handlePageSizeChange,
-		handlePageChange,
-		setParams,
-	}
+	return { query, pageSize, paginate, handleQueryChange, setParams }
 }

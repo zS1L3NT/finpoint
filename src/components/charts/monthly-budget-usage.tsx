@@ -5,7 +5,7 @@ import { formatChartCurrency } from "@/lib/chart-currency"
 import { themeColor } from "@/lib/palette"
 import { cn, formatCurrency } from "@/lib/utils"
 
-export type MonthlyBudgetUsageItem = {
+type MonthlyBudgetUsageItem = {
 	id: string
 	name: string
 	color: string
@@ -70,7 +70,7 @@ export default function MonthlyBudgetUsage({
 						<svg
 							viewBox="0 0 240 240"
 							className="size-full overflow-visible"
-							aria-label="Monthly budget usage: segment sizes show planned shares; fill shows spending"
+							aria-label="Monthly Budget usage: segment sizes show planned shares; fill shows spending"
 							role="group"
 						>
 							<defs>
@@ -181,7 +181,7 @@ export default function MonthlyBudgetUsage({
 								}
 							>
 								{item?.amount === null
-									? "—"
+									? "-"
 									: centerCurrency(item?.amount ?? planned)}
 							</p>
 							<p className="mt-1 text-[0.6875rem] text-muted-foreground @[28rem]:text-xs">
@@ -255,9 +255,7 @@ export default function MonthlyBudgetUsage({
 						</div>
 					))}
 					{!budgets.length ? (
-						<p className="text-xs text-muted-foreground">
-							Create a monthly budget to plan your spending.
-						</p>
+						<p className="text-xs text-muted-foreground">No Monthly Budgets yet.</p>
 					) : null}
 				</div>
 			</div>

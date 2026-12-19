@@ -1,14 +1,8 @@
-// Persistence layer (IndexedDB via Dexie).
-//
-// UI code must NOT touch Dexie directly. Import from `@/logic/*` instead —
-// those modules mirror the old Laravel `Api/*Controller` surface so domain
-// knowledge transfers 1:1 (PHP -> TypeScript).
-//
-// Schema migrations live here. To change the schema:
-//  1. Bump `DB_VERSION`.
-//  2. Add a new `db.version(N).stores({...}).upgrade(...)` block describing
-//     only the delta, mirroring how Laravel migrations each described a delta.
-//  3. Keep old version blocks untouched so existing browsers upgrade cleanly.
+// Owns: the IndexedDB schema (Dexie): row types, the `db` instance and every versioned migration.
+// Entry points: db, the *Row types, asPending, withoutActionModes.
+// Invariants: UI never touches Dexie; it imports @/logic/* instead. To change the schema, add a
+// new `db.version(N).stores({...}).upgrade(...)` block describing only the delta, never edit an
+// old block, and add the new store to each tests/fixtures snapshot.
 
 import Dexie, { type Table } from "dexie"
 import { migrateRecordChoices } from "@/data/record-choices"
@@ -46,7 +40,7 @@ export type StatementRow = {
 	is_pending: number
 }
 
-export type DuplicateDismissalRow = { statement_id: string; other_statement_id: string }
+type DuplicateDismissalRow = { statement_id: string; other_statement_id: string }
 
 export type CategoryRow = {
 	id: string
@@ -59,7 +53,7 @@ export type CategoryRow = {
 }
 
 /** One level of the Location tree; a parent is always a more outer type. */
-export type LocationRow = LocationNode
+type LocationRow = LocationNode
 
 export type RecordRow = {
 	id: string
@@ -85,7 +79,7 @@ export type AllocationRow = {
 	amount: number
 }
 
-export type BudgetRow = {
+type BudgetRow = {
 	id: string
 	name: string
 	amount: number
@@ -96,7 +90,7 @@ export type BudgetRow = {
 	automatic: boolean
 }
 
-export type BudgetRecordRow = {
+type BudgetRecordRow = {
 	budget_id: string
 	record_id: string
 }
@@ -131,18 +125,17 @@ export type AnalyticsMonthRow = {
 	excluded_from_comparisons: boolean
 }
 
-export type MetaRow = {
+type MetaRow = {
 	key: string
 	value: string
 }
 
-export type SettingsRow = {
+type SettingsRow = {
 	key: string
 	value: string | null
 }
 
-export const DB_NAME = "finpoint"
-export const DB_VERSION = 12
+const DB_NAME = "finpoint"
 
 class FinpointDB extends Dexie {
 	statement_rules!: Table<StatementRule, string>

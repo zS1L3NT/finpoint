@@ -1,0 +1,13 @@
+diff --git a/src/components/form/text-field.tsx b/src/components/form/text-field.tsx
+index de097a14..a47341bf 100644
+--- a/src/components/form/text-field.tsx
++++ b/src/components/form/text-field.tsx
+@@ -173,7 +173,7 @@ function SuggestedInput({
+ 						>
+ 							<span className="truncate">
+ 								{activeIsNew && suggestion === activeQuery
+-									? `Use “${suggestion}”`
++									? `Create “${suggestion}”`
+ 									: suggestion}
+ 							</span>
+ 						</ComboboxItem>

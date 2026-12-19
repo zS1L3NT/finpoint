@@ -45,9 +45,6 @@ export default function CategoriesPage() {
 			<PageContent>
 				<PageHeader
 					title="Categories"
-					subtitle="Categories give Records meaning and supply their default treatment and monthly budget."
-					description="Category map"
-					icon="lucide:tag"
 					actions={
 						<Button
 							type="button"
@@ -66,8 +63,8 @@ export default function CategoriesPage() {
 					/>
 					<Input
 						type="search"
-						aria-label="Search categories"
-						placeholder="Search categories..."
+						aria-label="Search Categories"
+						placeholder="Search Categories..."
 						className="pl-8"
 						value={query}
 						onChange={event => handleQueryChange(event.target.value)}
@@ -76,7 +73,7 @@ export default function CategoriesPage() {
 
 				{categoriesQuery === undefined ? null : visible.length === 0 ? (
 					<p className="rounded-xl border border-dashed p-10 text-center text-xs text-muted-foreground">
-						{query ? "No categories match your search." : "No categories yet."}
+						{query ? "No Categories match your search." : "No Categories yet."}
 					</p>
 				) : (
 					SECTIONS.map((section, sectionIndex) => {
@@ -99,9 +96,9 @@ export default function CategoriesPage() {
 									{section.label}
 									<span className="text-xs font-normal text-muted-foreground">
 										{items.length}{" "}
-										{items.length === 1 ? "category" : "categories"}
+										{items.length === 1 ? "Category" : "Categories"}
 										{subcategories
-											? ` · ${subcategories} ${subcategories === 1 ? "subcategory" : "subcategories"}`
+											? ` · ${subcategories} ${subcategories === 1 ? "Subcategory" : "Subcategories"}`
 											: ""}
 									</span>
 								</h3>
@@ -177,8 +174,8 @@ function CategoryGroup({
 						type="button"
 						variant="ghost"
 						size="icon-sm"
-						title="Add subcategory"
-						aria-label={`Add subcategory to ${category.name}`}
+						title="Add Subcategory"
+						aria-label={`Add Subcategory to ${category.name}`}
 						className="text-muted-foreground hover:text-foreground"
 						onClick={onAddSubcategory}
 					>
@@ -259,7 +256,7 @@ function DefaultMonthlyBudget({ category }: { category: Category | CategoryWithC
 		<MonthlyBudgetBadge
 			name={<span className="min-w-0 truncate">{monthlyBudget.name}</span>}
 			color={monthlyBudget.color}
-			title="Default monthly budget"
+			title="Default Monthly Budget"
 			className="max-w-full"
 		/>
 	) : (

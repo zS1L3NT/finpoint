@@ -1,0 +1,17 @@
+// D-102: a status phrase is capitalised in running text, as a named state: Incomplete Record,
+// Pending Statement, Unallocated Statement, Unbudgeted spending Record (and their plurals).
+// Flags either word in lower case, in JSX text, JSX attribute strings, string literals and
+// template chunks. A standalone badge or filter value ("Pending", "Incomplete") has no second
+// word, and a bare adjective ("fully unallocated") is not a phrase, so neither is flagged.
+// Comments are exempt.
+// Scope: app/** and src/** except src/components/ui/** (biome.json overrides).
+language js
+
+or { JsxText(), JsxString(), JsStringLiteralExpression(), JsTemplateChunkElement() } as $text where {
+	$text <: r"(?s).*(?:\bincomplete\s+[Rr]ecords?\b|\bIncomplete\s+records?\b|\bpending\s+[Ss]tatements?\b|\bPending\s+statements?\b|\bunallocated\s+[Ss]tatements?\b|\bUnallocated\s+statements?\b|\bunbudgeted\s+spending\s+[Rr]ecords?\b|\bUnbudgeted\s+spending\s+records?\b|\b[Uu]nbudgeted\s+Spending\s+[Rr]ecords?\b).*",
+	register_diagnostic(
+		span = $text,
+		message = "A status phrase is capitalised in running text: write Incomplete Record, Pending Statement, Unallocated Statement, Unbudgeted spending Record. (D-102)",
+		severity = "error"
+	)
+}

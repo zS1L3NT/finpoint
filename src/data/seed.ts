@@ -1,11 +1,14 @@
-// Starter data for fresh workspaces, plus a one-time repair for workspaces
-// where the original seed skipped both lists after finding either one populated.
+// Owns: starter data for fresh workspaces, plus a one-time repair for workspaces where the
+// original seed skipped both lists after finding either one populated.
+// Entry points: seedIfEmpty, SEED_HASH_KEY.
+// Invariants: the seeded_v2 marker makes the repair one-time, so removed starter lists stay
+// removed; SEED_HASH_KEY lets Drive sync treat a workspace still on its starter rows as untouched.
 
 import { db } from "@/data/db"
 import { DEFAULT_CATEGORIES, DEFAULT_MONTHLY_BUDGETS } from "@/data/defaults"
 import { exportData, tableCounts } from "@/data/export-import"
 import { hashSnapshot } from "@/data/snapshot-hash"
-import { slugify } from "@/logic/shared"
+import { slugify } from "@/lib/utils"
 
 // Hash of the starter rows as first seeded into an empty workspace. Drive sync
 // treats a workspace still matching it as untouched, so it never overrides a

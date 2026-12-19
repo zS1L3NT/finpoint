@@ -1,0 +1,24 @@
+diff --git a/app/settings/page.tsx b/app/settings/page.tsx
+index 25fb3f29..74f00988 100644
+--- a/app/settings/page.tsx
++++ b/app/settings/page.tsx
+@@ -521,6 +521,19 @@ function DefaultLocationCard() {
+ 						/>
+ 					</div>
+ 				)}
++				<section className="mt-6 grid gap-2">
++					<h3 className="text-sm font-medium">Locations</h3>
++					<ul className="grid gap-1 text-sm">
++						{tree?.nodes.map(node => (
++							<li key={node.id} className="flex justify-between">
++								{node.name}
++								<Button type="button" variant="ghost" size="sm">
++									Edit location
++								</Button>
++							</li>
++						))}
++					</ul>
++				</section>
+ 			</CardContent>
+ 			<CardFooter className="justify-end border-t bg-muted/20">
+ 				<Button

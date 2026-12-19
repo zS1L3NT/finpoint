@@ -1,0 +1,13 @@
+diff --git a/src/logic/records.ts b/src/logic/records.ts
+index eb0946ad..27078777 100644
+--- a/src/logic/records.ts
++++ b/src/logic/records.ts
+@@ -629,7 +629,7 @@ export async function recordCompletions() {
+ 			.map(id => ({ text: index.text(id) ?? "", parts: index.parts(id) }))
+ 			.filter(option => option.text)
+ 			.sort((a, b) => a.text.localeCompare(b.text)),
+-		people: byFrequency(records)(new Set(records.flatMap(r => r.people))),
++		people: [...new Set(records.flatMap(r => r.people))],
+ 		/** Every Location and the defaults, so a Location field can show where text would land. */
+ 		locationTree: { rows: [...index.byId.values()], defaults: index.defaults },
+ 	}

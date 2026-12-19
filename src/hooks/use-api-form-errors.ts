@@ -1,5 +1,8 @@
 import { useCallback, useState } from "react"
-import type { FieldErrorItem } from "@/components/form/field"
+import { toast } from "sonner"
+import { ValidationError } from "@/logic/validate"
+
+export type FieldErrorItem = { message?: string }
 
 const toDotPath = (path: string) => path.replace(/\[(\d+)\]/g, ".$1")
 
@@ -35,6 +38,13 @@ export function useApiFormErrors() {
 
 	const resetApiErrors = useCallback(() => setApiErrors({}), [])
 
+	/** Shows a save failure: a ValidationError fills the field errors, anything else toasts `message`. */
+	const failSave = useCallback((cause: unknown, message: string): false => {
+		if (cause instanceof ValidationError) setApiErrors(cause.errors)
+		else toast.error(message)
+		return false
+	}, [])
+
 	return {
 		apiErrors,
 		setApiErrors,
@@ -42,5 +52,6 @@ export function useApiFormErrors() {
 		mergeErrors,
 		clearApiError,
 		resetApiErrors,
+		failSave,
 	}
 }

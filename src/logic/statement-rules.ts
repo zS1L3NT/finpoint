@@ -1,3 +1,10 @@
+// Owns: Statement Rules: matching a Statement's description and autofilling Record fields.
+// Entry points: listStatementRules, saveStatementRule, setStatementRuleEnabled,
+// deleteStatementRule, previewStatementRule, statementRecommendations, recommendationAutofill,
+// matchesStatement.
+// Invariants: a rule matches the description only and only autofills (D-094); an earlier rule
+// wins a conflict; a missing Category or an archived Monthly Budget is skipped.
+
 import { db, type StatementRow } from "@/data/db"
 import { normalizeLocation } from "@/lib/locations"
 import { newId, TREATMENT_VALUES } from "@/logic/shared"
@@ -11,7 +18,7 @@ export const RULE_FIELDS: { value: RuleField; label: string }[] = [
 	{ value: "location", label: "Location" },
 	{ value: "category_id", label: "Category" },
 	{ value: "analytics_treatment", label: "Treatment" },
-	{ value: "monthly_budget_id", label: "Monthly budget" },
+	{ value: "monthly_budget_id", label: "Monthly Budget" },
 ]
 export const RULE_OPERATORS: { value: RuleCondition["operator"]; label: string }[] = [
 	{ value: "contains", label: "contains" },
@@ -68,8 +75,9 @@ export async function listStatementRules() {
 export type RuleInput = Omit<StatementRule, "id" | "created_at" | "updated_at">
 export async function saveStatementRule(input: RuleInput, id?: string) {
 	const v = new Validator()
-	const name = v.text(input.name, "name", "Name this rule.")
-	if (typeof input.enabled !== "boolean") v.reject("enabled", "Choose whether this rule is on.")
+	const name = v.text(input.name, "name", "Name this Statement Rule.")
+	if (typeof input.enabled !== "boolean")
+		v.reject("enabled", "Choose whether this Statement Rule is on.")
 	v.oneOf(input.conditions?.mode, "conditions.mode", ["all", "any"])
 	if (!Array.isArray(input.conditions?.items) || !input.conditions.items.length)
 		v.reject("conditions", "Add at least one condition.")
@@ -87,7 +95,7 @@ export async function saveStatementRule(input: RuleInput, id?: string) {
 			v.reject(`conditions.items.${i}.value`, "Enter a valid regular expression.")
 	}
 	if (!Object.keys(input.actions ?? {}).length)
-		v.reject("actions", "Fill in at least one record field.")
+		v.reject("actions", "Fill in at least one Record field.")
 	for (const [field, action] of Object.entries(input.actions ?? {})) {
 		v.oneOf(
 			field,
@@ -100,9 +108,9 @@ export async function saveStatementRule(input: RuleInput, id?: string) {
 				v.reject(`actions.${field}.value`, "Add at least one person.")
 		} else if (field === "location") {
 			const place = value as Partial<LocationValue> | null
-			const from = v.text(place?.from, `actions.${field}.value`, "Enter a location.")
+			const from = v.text(place?.from, `actions.${field}.value`, "Enter a Location.")
 			if (from && !normalizeLocation(from))
-				v.reject(`actions.${field}.value`, "Enter a location.")
+				v.reject(`actions.${field}.value`, "Enter a Location.")
 			if (place?.to !== null && place?.to !== undefined) {
 				const to = v.text(place.to, `actions.${field}.value`, "Enter where this ended.")
 				if (to && !normalizeLocation(to))
@@ -123,7 +131,7 @@ export async function saveStatementRule(input: RuleInput, id?: string) {
 				input.actions.category_id &&
 				!(await db.categories.get(input.actions.category_id.value))
 			)
-				v.reject("actions.category_id.value", "Select an existing category.")
+				v.reject("actions.category_id.value", "Select an existing Category.")
 			if (input.actions.monthly_budget_id?.value) {
 				const budget = await db.monthly_budgets.get(input.actions.monthly_budget_id.value)
 				if (!budget || budget.archived)
@@ -132,7 +140,7 @@ export async function saveStatementRule(input: RuleInput, id?: string) {
 			v.throwIfInvalid()
 			const existing = id ? await db.statement_rules.get(id) : undefined
 			if (id && !existing)
-				throw new ValidationError({ name: ["This rule no longer exists."] })
+				throw new ValidationError({ name: ["This Statement Rule no longer exists."] })
 			const rule: StatementRule = {
 				id: id ?? newId(),
 				name,
@@ -185,7 +193,7 @@ export async function previewStatementRule(rule: Pick<StatementRule, "conditions
 	return (await listStatements()).filter(s => ids.has(s.id))
 }
 
-export type RuleRecommendation = {
+type RuleRecommendation = {
 	[F in RuleField]: { rule_id: string; rule_name: string; field: F; value: RuleValue<F> }
 }[RuleField]
 /** Earlier rules win autofill conflicts. */

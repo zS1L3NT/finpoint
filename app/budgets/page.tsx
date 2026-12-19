@@ -6,8 +6,7 @@ import { DateTime } from "luxon"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
-import BudgetCreatorDialog from "@/components/dialogs/budget-creator"
-import BudgetEditorDialog from "@/components/dialogs/budget-editor"
+import BudgetDialog from "@/components/dialogs/budget"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
@@ -18,7 +17,7 @@ import { Button } from "@/components/ui/button"
 import { useHistory } from "@/history"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { cardEnter } from "@/lib/motion"
-import { cn, formatCurrency, parseDate } from "@/lib/utils"
+import { cn, formatCurrency, parseDate, pluralize } from "@/lib/utils"
 import { listBudgets } from "@/logic/budgets"
 import { pathBudget } from "@/routes"
 import type { Budget } from "@/types"
@@ -27,33 +26,26 @@ export default function BudgetsPage() {
 	const [isCreatingBudget, setIsCreatingBudget] = useState(false)
 	const [editingBudget, setEditingBudget] = useState<Budget | null>(null)
 
-	const { query, pageSize, handleQueryChange, handlePageSizeChange } = usePaginatedTableState()
+	const { query, handleQueryChange } = usePaginatedTableState()
 
 	const budgets = useLiveQuery(() => listBudgets({ query: query || null }), [query])
 
 	return (
 		<>
 			<PageContent>
-				<PageHeader
-					title="Budgets"
-					subtitle="Track fixed spending windows, monitor how much has already been consumed, and jump straight into the records inside each budget."
-					description="Budget planner"
-					icon="lucide:piggy-bank"
-				/>
+				<PageHeader title="Budgets" />
 
 				<PaginationHeader
 					query={query}
 					onQueryChange={handleQueryChange}
-					pageSize={pageSize}
-					onPageSizeChange={handlePageSizeChange}
-					searchPlaceholder="Search all budgets..."
+					searchPlaceholder="Search all Budgets..."
 					actions={
-						<BudgetCreatorDialog
+						<BudgetDialog
 							isOpen={isCreatingBudget}
 							setIsOpen={setIsCreatingBudget}
 							trigger={
 								<Button className="w-full sm:w-auto">
-									<IconifyIcon icon="lucide:plus" /> New Budget
+									<IconifyIcon icon="lucide:plus" /> Create Budget
 								</Button>
 							}
 						/>
@@ -62,7 +54,7 @@ export default function BudgetsPage() {
 
 				{budgets === undefined ? null : budgets.length === 0 ? (
 					<p className="rounded-xl border border-dashed p-10 text-center text-xs text-muted-foreground">
-						{query ? "No budgets match your search." : "No budgets yet."}
+						{query ? "No Budgets match your search." : "No Budgets yet."}
 					</p>
 				) : (
 					BUDGET_STATES.map((state, stateIndex) => {
@@ -98,7 +90,7 @@ export default function BudgetsPage() {
 			</PageContent>
 
 			{editingBudget ? (
-				<BudgetEditorDialog
+				<BudgetDialog
 					budget={editingBudget}
 					isOpen
 					setIsOpen={open => {
@@ -115,7 +107,7 @@ function formatBudgetDateWindow(budget: Budget) {
 	const end = parseDate(budget.end_date)
 
 	return start.isValid && end.isValid
-		? `${start.toFormat("d MMM yyyy")} to ${end.toFormat("d MMM yyyy")}`
+		? `${start.toFormat("d MMM yyyy")} - ${end.toFormat("d MMM yyyy")}`
 		: "No time range set"
 }
 
@@ -247,7 +239,7 @@ function BudgetCard({ budget, onEdit }: { budget: Budget; onEdit: () => void }) 
 					</span>
 					<Badge variant={state === "active" ? "default" : "secondary"}>
 						{state === "active"
-							? `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`
+							? `${pluralize(daysLeft, "day")} left`
 							: state === "upcoming"
 								? `Starts ${start.toFormat("d MMM")}`
 								: "Ended"}

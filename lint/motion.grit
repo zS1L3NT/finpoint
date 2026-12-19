@@ -1,0 +1,16 @@
+// Motion: a timed UI animation lasts at most 300ms and eases out (STYLE.md Motion). Flags a
+// Tailwind duration class above 300 (duration-500, duration-1000, duration-[450ms], duration-[500.5ms], duration-[0.5s], also behind a variant such as hover:) and an ease-in, ease-in-out or
+// ease-linear class, in JSX attribute strings, string literals and template chunks. The chart
+// data intro (450ms) runs in script, not in a class, and a spring has no class, so neither is
+// flagged; a duration set in script, a variable or a spring, and a transition with no explicit duration class, stay a review matter.
+// Scope: app/** and src/** except src/components/ui/** (biome.json overrides).
+language js
+
+or { JsxString(), JsStringLiteralExpression(), JsTemplateChunkElement() } as $classes where {
+	$classes <: r"(?s).*(?:^|[\s\"'`:])(?:duration-(?:30[1-9]|3[1-9]\d|[4-9]\d\d|\d{4,}|\[(?:(?:30[1-9]|3[1-9]\d|[4-9]\d\d|\d{4,})(?:\.\d+)?|300\.\d*[1-9]\d*)ms\]|\[(?:0?\.(?:3\d*[1-9]\d*|[4-9]\d*)|[1-9]\d*(?:\.\d+)?)s\])|ease-(?:in|in-out|linear))(?:$|[\s\"'`]).*",
+	register_diagnostic(
+		span = $classes,
+		message = "Timed UI motion lasts at most 300ms and eases out: use duration-300 or less with ease-out. (motion)",
+		severity = "error"
+	)
+}

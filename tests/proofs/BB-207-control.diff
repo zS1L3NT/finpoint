@@ -1,0 +1,13 @@
+diff --git a/src/components/form/rule-suggestions.tsx b/src/components/form/rule-suggestions.tsx
+index 5f96def4..34cff6db 100644
+--- a/src/components/form/rule-suggestions.tsx
++++ b/src/components/form/rule-suggestions.tsx
+@@ -65,7 +65,7 @@ export default function RuleSuggestions({
+ 					key={label(item.value)}
+ 					initial={{ opacity: 0, y: 4 }}
+ 					animate={{ opacity: 1, y: 0 }}
+-					transition={{ ...TRANSITION.fast, delay: index * 0.03 }}
++					transition={{ ...TRANSITION.fast, delay: index * 0.05 }}
+ 					type="button"
+ 					title={item.reason}
+ 					disabled={disabled}

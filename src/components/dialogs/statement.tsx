@@ -11,7 +11,7 @@ import {
 import { PendingStatementForm } from "@/components/dialogs/pending-statement"
 import RecordEditorDialog from "@/components/dialogs/record-editor"
 import Icon, { UiIcon as IconifyIcon } from "@/components/icon"
-import { formatRowTime, PendingBadge, RecordDetails } from "@/components/table/record-columns"
+import { formatRowTime, IncompleteBadge, RecordDetails } from "@/components/table/record-columns"
 import { StatementBadges } from "@/components/table/statement-columns"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog"
@@ -266,7 +266,7 @@ function StatementAllocations({
 }) {
 	return (
 		<PreviewSection
-			title="Record allocations"
+			title="Record Allocations"
 			description={allocatedOf(
 				round2(statement.amount - statement.allocable_amount),
 				statement.amount,
@@ -276,12 +276,12 @@ function StatementAllocations({
 		>
 			<AllocationList
 				items={statement.records}
-				noun="record"
-				empty="No Records allocated. Allocate this Statement from a Record or the Allocator."
+				noun="Record"
+				empty="No Records allocated."
 				render={record => ({
 					media: <Icon {...record.category} size={14} />,
 					title: record.title,
-					badge: <PendingBadge record={record} />,
+					badge: <IncompleteBadge record={record} />,
 					// The Records list's line: Monthly Budget, who and where, then when.
 					details: (
 						<RecordDetails

@@ -9,7 +9,7 @@ import type { Transition } from "framer-motion"
 export const EASE_OUT = [0.23, 1, 0.32, 1] as const
 
 /** Strong ease-in-out: things already on screen moving to a new place. */
-export const EASE_IN_OUT = [0.77, 0, 0.175, 1] as const
+const EASE_IN_OUT = [0.77, 0, 0.175, 1] as const
 
 /** Durations in seconds. UI motion stays under 300ms; frequent actions sit at the low end. */
 export const DURATION = {

@@ -11,7 +11,6 @@ import {
 	Dialog,
 	DialogClose,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -24,7 +23,7 @@ import { canUseDefaultMonthlyBudget, TREATMENTS, treatmentLabel } from "@/lib/an
 import { cn, selectableMonthlyBudgets } from "@/lib/utils"
 import { createCategory, deleteCategory, updateCategory } from "@/logic/categories"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
-import { deleteFailureMessage, ValidationError } from "@/logic/validate"
+import { deleteFailureMessage } from "@/logic/validate"
 import type { AnalyticsTreatment, Category, CategoryWithChildren } from "@/types"
 
 type CategoryFormValues = {
@@ -83,7 +82,7 @@ export default function CategoryDialog({
 	const monthlyBudgets = useLiveQuery(() => listMonthlyBudgets(), [])
 	const canEditParentCategory = !isEditing || isChildCategory(category)
 	const [values, setValues] = useState<CategoryFormValues>(EMPTY_FORM_VALUES)
-	const { getApiFieldErrors, clearApiError, resetApiErrors, setApiErrors } = useApiFormErrors()
+	const { getApiFieldErrors, clearApiError, resetApiErrors, failSave } = useApiFormErrors()
 	const parentOptions = categories.filter(option => option.id !== category?.id)
 	const iconOptions =
 		values.icon && !ICON_NAMES.includes(values.icon as (typeof ICON_NAMES)[number])
@@ -95,7 +94,7 @@ export default function CategoryDialog({
 				monthlyBudget => monthlyBudget.id === values.default_monthly_budget_id,
 			)?.name ??
 			category?.default_monthly_budget?.name ??
-			"Default monthly budget")
+			"Default Monthly Budget")
 		: "Unbudgeted"
 
 	const { locked, run } = useSubmitLock(isOpen)
@@ -152,9 +151,7 @@ export default function CategoryDialog({
 				setIsOpen(false)
 				return true
 			} catch (cause) {
-				if (cause instanceof ValidationError) setApiErrors(cause.errors)
-				else toast.error("Unable to save this category.")
-				return false
+				return failSave(cause, "Unable to save this Category.")
 			}
 		})
 	}
@@ -169,7 +166,7 @@ export default function CategoryDialog({
 				setIsOpen(false)
 				return true
 			} catch (cause) {
-				toast.error(deleteFailureMessage(cause, "Unable to delete this category."))
+				toast.error(deleteFailureMessage(cause, "Unable to delete this Category."))
 				return false
 			}
 		})
@@ -182,11 +179,6 @@ export default function CategoryDialog({
 			<DialogContent className="md:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>{isEditing ? "Edit Category" : "Create Category"}</DialogTitle>
-					<DialogDescription>
-						{isEditing
-							? "Update the category details and parent assignment."
-							: "Create a new top-level category or nest it under an existing one."}
-					</DialogDescription>
 				</DialogHeader>
 
 				<form id="category-form" className="flex flex-col gap-4" onSubmit={handleSubmit}>
@@ -201,15 +193,16 @@ export default function CategoryDialog({
 						{canEditParentCategory ? (
 							<ComboboxField
 								id="parent_category_id"
-								label="Parent category"
+								label="Parent Category"
 								value={
 									parentOptions.find(
 										option => option.id === values.parent_category_id,
 									) ?? null
 								}
 								errors={getApiFieldErrors("parent_category_id")}
-								placeholder="Top-level category"
-								emptyText="No categories found."
+								placeholder="Top-level Category"
+								clearLabel="Clear parent Category"
+								emptyText="No Categories found."
 								items={parentOptions}
 								getItemId={option => option.id}
 								getItemString={option => option.name}
@@ -227,7 +220,8 @@ export default function CategoryDialog({
 							label="Icon"
 							value={iconOptions.find(icon => icon === values.icon) ?? null}
 							errors={getApiFieldErrors("icon")}
-							placeholder="Search Lucide icons"
+							placeholder="Search Lucide icons..."
+							clearLabel="Clear icon"
 							emptyText="No icons found."
 							limit={ICON_OPTION_LIMIT}
 							items={iconOptions}
@@ -288,7 +282,7 @@ export default function CategoryDialog({
 						{monthlyBudgetEligible && (
 							<SelectField
 								id="default_monthly_budget_id"
-								label="Monthly budget"
+								label="Monthly Budget"
 								disabled={!monthlyBudgetEligible}
 								value={values.default_monthly_budget_id || NO_DEFAULT}
 								items={[
@@ -316,8 +310,7 @@ export default function CategoryDialog({
 
 				{isEditing && !category.can_delete ? (
 					<p className="text-xs text-muted-foreground">
-						Records, subcategories or Statement Rules still use this category. Remove
-						them before deleting it.
+						Records, Subcategories or Statement Rules still use this Category.
 					</p>
 				) : null}
 
@@ -341,7 +334,7 @@ export default function CategoryDialog({
 						}
 					/>
 					<Button type="submit" form="category-form" disabled={locked}>
-						{isEditing ? "Save changes" : "Create category"}
+						{isEditing ? "Save changes" : "Create Category"}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

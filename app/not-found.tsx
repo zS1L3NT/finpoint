@@ -18,8 +18,7 @@ export default function NotFound() {
 						Page not found
 					</h2>
 					<p className="text-xs text-muted-foreground">
-						This link doesn't lead anywhere in Finpoint. It may be mistyped or out of
-						date. Your data is untouched; it stays in this browser.
+						This link does not match any page. Your local data is untouched.
 					</p>
 				</div>
 				<div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">

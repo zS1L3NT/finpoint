@@ -1,15 +1,12 @@
-import { useForm, useStore } from "@tanstack/react-form"
+import { useStore } from "@tanstack/react-form"
 import { useLiveQuery } from "dexie-react-hooks"
 import { AnimatePresence, motion } from "framer-motion"
 import { DateTime } from "luxon"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
-import { AllocationMismatch } from "@/components/allocate-bar"
 import {
-	AllocationEditCard,
 	AllocationList,
 	allocatedOf,
-	BankMark,
 	PreviewHeader,
 	PreviewItem,
 	PreviewRoute,
@@ -17,20 +14,19 @@ import {
 	PreviewSections,
 	scrollToSection,
 } from "@/components/dialogs/item-preview"
+import {
+	RECORD_FIELDS,
+	RecordAllocations,
+	RecordAnalytics,
+	RecordFields,
+	useAppForm,
+} from "@/components/dialogs/record-form-fields"
 import StatementDialog from "@/components/dialogs/statement"
-import AmountField from "@/components/form/amount-field"
-import CategoryField from "@/components/form/category-field"
-import DatetimeField from "@/components/form/datetime-field"
-import LocationField from "@/components/form/location-field"
-import PeopleField from "@/components/form/people-field"
-import RecordAnalyticsFields from "@/components/form/record-analytics-fields"
-import TextField from "@/components/form/text-field"
-import TextareaField from "@/components/form/textarea-field"
 import Icon, { UiIcon as IconifyIcon } from "@/components/icon"
 import MonthlyBudgetBadge from "@/components/monthly-budget-badge"
 import RecordAmount from "@/components/record-amount"
 import StatementSearchSheet from "@/components/sheets/statement-search"
-import { formatRowTime, PendingBadge } from "@/components/table/record-columns"
+import { formatRowTime, IncompleteBadge } from "@/components/table/record-columns"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -40,23 +36,16 @@ import {
 	DialogFooter,
 	DialogTrigger,
 } from "@/components/ui/dialog"
-import {
-	Empty,
-	EmptyContent,
-	EmptyDescription,
-	EmptyHeader,
-	EmptyMedia,
-	EmptyTitle,
-} from "@/components/ui/empty"
-import { FieldGroup } from "@/components/ui/field"
+import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useDefaultFilterEndDateToday, useDefaultFilterStartDate } from "@/hooks/use-settings"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { canUseMonthlyBudget, treatmentLabel } from "@/lib/analytics"
-import { FIELD_NOTE_COLLAPSE_MOTION, SPRING, TRANSITION } from "@/lib/motion"
-import { cn, formatCurrency, parseDatetime, round2 } from "@/lib/utils"
+import { TRANSITION } from "@/lib/motion"
+import { cn, parseDatetime, round2 } from "@/lib/utils"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
+import { formChoices } from "@/logic/record-choices"
 import {
 	ConflictError,
 	deleteRecord,
@@ -220,7 +209,7 @@ function RecordEditForm({
 	// The first Delete click arms; the second deletes. Closing the dialog disarms.
 	const [armed, setArmed] = useState(false)
 
-	const { getApiFieldErrors, mergeErrors, clearApiError, setApiErrors } = useApiFormErrors()
+	const api = useApiFormErrors()
 	const formElement = useRef<HTMLFormElement>(null)
 	useEffect(() => {
 		// Fine pointers only: on touch screens a focused field would raise the keyboard unasked.
@@ -229,9 +218,7 @@ function RecordEditForm({
 		}
 	}, [focusFirstField])
 
-	const categoriesFlat = categories.flatMap(category => [category, ...category.children])
-
-	const form = useForm({
+	const form = useAppForm({
 		defaultValues: {
 			title: record.title,
 			people: record.people,
@@ -263,26 +250,27 @@ function RecordEditForm({
 			run(async () => {
 				setSubmitError("")
 				try {
-					await updateRecord(record.id, {
-						title: value.title,
-						people: value.people,
-						location: value.location,
-						to_location: value.split_location ? value.to_location : null,
-						description: value.description,
-						datetime: value.datetime,
-						amount: value.amount,
-						category_id: value.category_id,
-						analytics_treatment: value.analytics_treatment || null,
-						monthly_budget_id: value.monthly_budget_id || null,
-						monthly_budget_source: value.monthly_budget_source,
-						revision: value.revision,
-						statements: value.statements,
-					})
+					await updateRecord(
+						record.id,
+						{
+							title: value.title,
+							people: value.people,
+							location: value.location,
+							to_location: value.split_location ? value.to_location : null,
+							description: value.description,
+							datetime: value.datetime,
+							amount: value.amount,
+							category_id: value.category_id,
+							...formChoices(value),
+							statements: value.statements,
+						},
+						value.revision,
+					)
 					onDone()
 					return true
 				} catch (cause) {
 					if (cause instanceof ValidationError) {
-						setApiErrors(cause.errors)
+						api.setApiErrors(cause.errors)
 						setSubmitError("Correct the highlighted fields, then save again.")
 					} else if (cause instanceof ConflictError) {
 						setSubmitError(cause.message)
@@ -321,21 +309,22 @@ function RecordEditForm({
 		amount: round2(state.values.amount),
 		allocated: round2(state.values.statements.reduce((acc, el) => acc + el.amount, 0)),
 	}))
-	const isPendingAmount = mismatch.allocated !== mismatch.amount
-	const analytics = useStore(form.store, state => ({
-		treatment: state.values.analytics_treatment,
-		categoryId: state.values.category_id,
-		amount: state.values.amount,
-		monthlyBudgetId: state.values.monthly_budget_id,
-		monthlyBudgetSource: state.values.monthly_budget_source,
-	}))
-	const analyticsCategory = categoriesFlat.find(category => category.id === analytics.categoryId)
-	const place = useStore(form.store, state => ({
-		location: state.values.location,
-		to_location: state.values.to_location,
-		split_location: state.values.split_location,
-	}))
 	const formStatements = useStore(form.store, state => state.values.statements)
+	const rows = formStatements.map(({ id }) => {
+		const statement =
+			// biome-ignore lint/style/noNonNullAssertion: Every form Statement is in the prop or was attached here
+			(statements.find(s => s.id === id) ?? attached.find(s => s.id === id))!
+
+		return {
+			statement,
+			allocable: round2(statement.allocable_amount + (statement.pivot?.amount ?? 0)),
+			onRemove: () =>
+				form.setFieldValue(
+					"statements",
+					form.getFieldValue("statements").filter(s => s.id !== id),
+				),
+		}
+	})
 
 	const deleteButton = (className: string) => (
 		<Button
@@ -380,7 +369,7 @@ function RecordEditForm({
 			trigger={
 				<Button variant="outline" className="w-fit">
 					<IconifyIcon icon="lucide:link-2" data-icon="inline-start" />
-					Allocate statement
+					Allocate Statement
 				</Button>
 			}
 		/>
@@ -422,299 +411,40 @@ function RecordEditForm({
 				>
 					<div className="flex min-w-0 flex-col gap-5">
 						<PreviewSection title="Record information">
-							<FieldGroup>
-								<form.Field name="title">
-									{field => (
-										<TextField
-											id={field.name}
-											label="Title"
-											placeholder="What was this for?"
-											value={field.state.value}
-											suggestions={completions?.titles ?? []}
-											errors={mergeErrors(
-												field.state.meta.errors,
-												field.name,
-											)}
-											onChange={value => {
-												field.handleChange(value)
-												clearApiError(field.name)
-											}}
-										/>
-									)}
-								</form.Field>
-								<form.Field name="people">
-									{field => (
-										<PeopleField
-											id={field.name}
-											label="People"
-											placeholder="Add people"
-											value={field.state.value}
-											suggestions={completions.people}
-											errors={mergeErrors(
-												field.state.meta.errors,
-												field.name,
-											)}
-											onChange={value => {
-												field.handleChange(value)
-												clearApiError(field.name)
-											}}
-										/>
-									)}
-								</form.Field>
-								<LocationField
-									id="location"
-									label="Location"
-									placeholder="e.g. Shop, Area, City"
-									value={place}
-									places={completions.locations}
-									tree={completions.locationTree}
-									suggestions={completions.locations.map(option => option.text)}
-									errors={{
-										location: getApiFieldErrors("location"),
-										to_location: getApiFieldErrors("to_location"),
-									}}
-									onChange={next => {
-										form.setFieldValue("location", next.location)
-										form.setFieldValue("to_location", next.to_location)
-										form.setFieldValue("split_location", next.split_location)
-										clearApiError("location")
-										clearApiError("to_location")
-									}}
-								/>
-								<form.Field name="datetime">
-									{field => (
-										<DatetimeField
-											id={field.name}
-											value={field.state.value}
-											errors={mergeErrors(
-												field.state.meta.errors,
-												field.name,
-											)}
-											onChange={value => {
-												field.handleChange(value)
-												clearApiError(field.name)
-											}}
-										/>
-									)}
-								</form.Field>
-								<form.Field name="amount">
-									{field => (
-										<AmountField
-											id={field.name}
-											pending={isPendingAmount}
-											label="Amount"
-											placeholder="0.00"
-											value={field.state.value}
-											errors={mergeErrors(
-												field.state.meta.errors,
-												field.name,
-											)}
-											onChange={value => {
-												field.handleChange(value)
-												clearApiError(field.name)
-											}}
-										/>
-									)}
-								</form.Field>
-								<AnimatePresence initial={false}>
-									{isPendingAmount && (
-										<motion.div
-											className="overflow-hidden"
-											{...FIELD_NOTE_COLLAPSE_MOTION}
-										>
-											<AllocationMismatch
-												allocated={mismatch.allocated}
-												onUseAllocated={() => {
-													form.setFieldValue("amount", mismatch.allocated)
-													clearApiError("amount")
-												}}
-											/>
-										</motion.div>
-									)}
-								</AnimatePresence>
-								<form.Field name="category_id">
-									{field => (
-										<CategoryField
-											id={field.name}
-											label="Category"
-											value={field.state.value}
-											categories={categories}
-											errors={mergeErrors(
-												field.state.meta.errors,
-												field.name,
-											)}
-											onChange={value => {
-												field.handleChange(value?.id ?? "")
-												if (
-													form.getFieldValue("monthly_budget_source") ===
-													"category"
-												) {
-													form.setFieldValue(
-														"monthly_budget_id",
-														value?.default_monthly_budget_id ?? "",
-													)
-												}
-												clearApiError(field.name)
-											}}
-										/>
-									)}
-								</form.Field>
-								<form.Field name="description">
-									{field => (
-										<TextareaField
-											id={field.name}
-											label="Description"
-											placeholder="Optional notes"
-											value={field.state.value}
-											errors={mergeErrors(
-												field.state.meta.errors,
-												field.name,
-											)}
-											onChange={value => {
-												field.handleChange(value)
-												clearApiError(field.name)
-											}}
-										/>
-									)}
-								</form.Field>
-							</FieldGroup>
+							<RecordFields
+								form={form}
+								fields={RECORD_FIELDS}
+								categories={categories}
+								completions={completions}
+								titleSuggestions={completions.titles}
+								locationSuggestions={completions.locations.map(
+									option => option.text,
+								)}
+								api={api}
+							/>
 						</PreviewSection>
 
 						{/* Analytics follows the details; the allocations take the other column. */}
-						<div>
-							<RecordAnalyticsFields
-								treatment={analytics.treatment}
-								categoryTreatment={analyticsCategory?.analytics_treatment}
-								categoryName={analyticsCategory?.name}
-								amount={analytics.amount}
-								monthlyBudgetId={analytics.monthlyBudgetId}
-								monthlyBudgetSource={analytics.monthlyBudgetSource}
-								categoryMonthlyBudgetId={
-									analyticsCategory?.default_monthly_budget_id
-								}
-								monthlyBudgets={monthlyBudgets}
-								onTreatmentChange={value =>
-									form.setFieldValue("analytics_treatment", value)
-								}
-								onMonthlyBudgetChange={(value, source) => {
-									form.setFieldValue("monthly_budget_id", value)
-									form.setFieldValue("monthly_budget_source", source)
-								}}
-							/>
-						</div>
+						<RecordAnalytics
+							form={form}
+							fields={RECORD_FIELDS}
+							categories={categories}
+							monthlyBudgets={monthlyBudgets}
+						/>
 					</div>
 
 					<div ref={allocationsSection} className="min-w-0">
 						<PreviewSection
-							title="Statement allocations"
+							title="Statement Allocations"
 							action={!!formStatements.length && attachStatementsSheet}
 						>
 							<div className="flex flex-col gap-2">
-								<div className="relative flex flex-col gap-2">
-									<AnimatePresence initial={false} mode="popLayout">
-										{formStatements.map(({ id }, index) => (
-											<motion.div
-												key={id}
-												layout="position"
-												initial={{ opacity: 0, y: 6 }}
-												animate={{
-													opacity: 1,
-													y: 0,
-													transition: TRANSITION.base,
-												}}
-												exit={{
-													opacity: 0,
-													scale: 0.98,
-													transition: TRANSITION.fast,
-												}}
-												transition={{ layout: SPRING.snappy }}
-											>
-												<form.Field
-													name={`statements[${index}].amount` as const}
-												>
-													{field => {
-														const statement =
-															// biome-ignore lint/style/noNonNullAssertion: Every form Statement is in the prop or was attached here
-															(statements.find(s => s.id === id) ??
-																attached.find(s => s.id === id))!
-
-														const errors = mergeErrors(
-															field.state.meta.errors,
-															field.name,
-														)
-														const allocable = round2(
-															statement.allocable_amount +
-																(statement.pivot?.amount ?? 0),
-														)
-
-														return (
-															<AllocationEditCard
-																title={
-																	statement.description ||
-																	"No description"
-																}
-																badge={
-																	statement.is_pending ? (
-																		<Badge
-																			variant="warning"
-																			className="shrink-0"
-																		>
-																			Pending
-																		</Badge>
-																	) : null
-																}
-																media={
-																	<BankMark
-																		bank={
-																			statement.account.bank
-																		}
-																	/>
-																}
-																details={
-																	<>
-																		{statement.account.name} ·{" "}
-																		<span className="whitespace-nowrap">
-																			{formatRowTime(
-																				statement.datetime,
-																				false,
-																			)}
-																		</span>
-																	</>
-																}
-																invalid={!!errors.length}
-																removeLabel={`Remove ${statement.description || "No description"}`}
-																onRemove={() =>
-																	form.setFieldValue(
-																		"statements",
-																		form
-																			.getFieldValue(
-																				"statements",
-																			)
-																			.filter(
-																				s => s.id !== id,
-																			),
-																	)
-																}
-															>
-																<AmountField
-																	id={field.name}
-																	ariaLabel="Amount"
-																	value={field.state.value}
-																	errors={errors}
-																	suffix={`of ${formatCurrency(allocable)}`}
-																	onChange={value => {
-																		field.handleChange(value)
-																		clearApiError(field.name)
-																	}}
-																/>
-															</AllocationEditCard>
-														)
-													}}
-												</form.Field>
-											</motion.div>
-										))}
-									</AnimatePresence>
-								</div>
+								<RecordAllocations
+									form={form}
+									fields={RECORD_FIELDS}
+									rows={rows}
+									api={api}
+								/>
 
 								<AnimatePresence initial={false}>
 									{!formStatements.length && (
@@ -738,9 +468,6 @@ function RecordEditForm({
 														<IconifyIcon icon="lucide:credit-card" />
 													</EmptyMedia>
 													<EmptyTitle>No Statements</EmptyTitle>
-													<EmptyDescription>
-														No Statements selected for allocation.
-													</EmptyDescription>
 												</EmptyHeader>
 												<EmptyContent>{attachStatementsSheet}</EmptyContent>
 											</Empty>
@@ -802,7 +529,7 @@ function RecordDialogHeader({
 			media={<Icon {...record.category} size={22} className="rounded-md" />}
 			label={label}
 			title={record.title}
-			badge={<PendingBadge record={record} />}
+			badge={<IncompleteBadge record={record} />}
 			amount={
 				<RecordAmount record={record} showAccumulated={false} className="normal-nums" />
 			}
@@ -927,13 +654,13 @@ function RecordPreview({
 								<span className="grid gap-0.5">
 									{treatmentLabel(record.analytics_treatment)}
 									<span className="text-xs text-muted-foreground">
-										{record.analytics_treatment_source === "category"
+										{record.treatment_choice.kind === "category"
 											? `Set by ${record.category.name}`
 											: "Set manually"}
 									</span>
 								</span>
 							</PreviewItem>
-							<PreviewItem icon="lucide:wallet" label="Monthly budget">
+							<PreviewItem icon="lucide:wallet" label="Monthly Budget">
 								{usesMonthlyBudget ? (
 									<span className="grid justify-items-start gap-0.5">
 										<MonthlyBudgetBadge
@@ -958,7 +685,7 @@ function RecordPreview({
 					</PreviewSection>
 
 					<PreviewSection
-						title="Statement allocations"
+						title="Statement Allocations"
 						description={allocatedOf(
 							record.allocated_amount,
 							record.amount,
@@ -968,8 +695,8 @@ function RecordPreview({
 					>
 						<AllocationList
 							items={record.statements}
-							noun="statement"
-							empty="No Statements allocated. Edit the Record to allocate a Statement."
+							noun="Statement"
+							empty="No Statements allocated."
 							render={statement => ({
 								title: statement.description || "No description",
 								// Only Pending: the Statements list's Duplicate? badge is a link, and the row is a button.

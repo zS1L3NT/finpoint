@@ -1,0 +1,22 @@
+diff --git a/app/allocator/pending/page.tsx b/app/allocator/pending/page.tsx
+index 58d4c122..476f3d5d 100644
+--- a/app/allocator/pending/page.tsx
++++ b/app/allocator/pending/page.tsx
+@@ -265,7 +265,7 @@ export default function AllocatorPendingPage() {
+ 										<motion.div
+ 											layout="position"
+ 											key={statement.id}
+-											{...cardEnter(index)}
++											{...cardEnter(index + 1)}
+ 											data-slot="pending-queue-item"
+ 											exit={{
+ 												opacity: 0,
+@@ -273,7 +273,7 @@ export default function AllocatorPendingPage() {
+ 												transition: TRANSITION.fast,
+ 											}}
+ 											transition={{
+-												...cardEnter(index).transition,
++												...cardEnter(index + 1).transition,
+ 												layout: SPRING.snappy,
+ 											}}
+ 										>

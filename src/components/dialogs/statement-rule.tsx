@@ -14,7 +14,6 @@ import {
 	DialogBody,
 	DialogClose,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -44,7 +43,7 @@ import {
 	type RuleInput,
 	saveStatementRule,
 } from "@/logic/statement-rules"
-import { deleteFailureMessage, ValidationError } from "@/logic/validate"
+import { deleteFailureMessage } from "@/logic/validate"
 import type {
 	CategoryWithChildren,
 	RuleActions,
@@ -84,7 +83,7 @@ export default function StatementRuleDialog({
 	const [mode, setMode] = useState<"all" | "any">("all")
 	const [conditions, setConditions] = useState<(RuleCondition & { key: string })[]>([])
 	const [actions, setActions] = useState<RuleActions>({})
-	const { apiErrors, getApiFieldErrors, clearApiError, resetApiErrors, setApiErrors } =
+	const { apiErrors, getApiFieldErrors, clearApiError, resetApiErrors, failSave } =
 		useApiFormErrors()
 
 	const { locked, run } = useSubmitLock(isOpen)
@@ -144,9 +143,7 @@ export default function StatementRuleDialog({
 				setIsOpen(false)
 				return true
 			} catch (cause) {
-				if (cause instanceof ValidationError) setApiErrors(cause.errors)
-				else toast.error("Unable to save this rule.")
-				return false
+				return failSave(cause, "Unable to save this Statement Rule.")
 			}
 		})
 	}
@@ -159,7 +156,7 @@ export default function StatementRuleDialog({
 				setIsOpen(false)
 				return true
 			} catch (cause) {
-				toast.error(deleteFailureMessage(cause, "Unable to delete this rule."))
+				toast.error(deleteFailureMessage(cause, "Unable to delete this Statement Rule."))
 				return false
 			}
 		})
@@ -227,6 +224,8 @@ export default function StatementRuleDialog({
 				tree={completions?.locationTree}
 				suggestions={completions?.locations.map(option => option.text) ?? []}
 				errors={{ location: getApiFieldErrors(`actions.${field}.value`), to_location: [] }}
+				// On phones the row's grid places the toggle beside the label and the input under both.
+				className="max-sm:contents max-sm:*:last:col-span-2"
 				onChange={next =>
 					setAction(
 						field,
@@ -255,11 +254,9 @@ export default function StatementRuleDialog({
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogContent className="md:max-w-4xl">
 				<DialogHeader>
-					<DialogTitle>{rule?.id ? "Edit rule" : "New rule"}</DialogTitle>
-					<DialogDescription>
-						Recognise a Statement by its description, then prepare the Record you create
-						from it.
-					</DialogDescription>
+					<DialogTitle>
+						{rule?.id ? "Edit Statement Rule" : "Create Statement Rule"}
+					</DialogTitle>
 				</DialogHeader>
 
 				<DialogBody>
@@ -393,15 +390,19 @@ export default function StatementRuleDialog({
 								<header>
 									<h3 className="text-sm font-medium">Prepare the Record</h3>
 									<p className="text-xs text-muted-foreground">
-										These fields fill in when the Record creator opens. Past
-										Records still suggest the rest.
+										Autofills new Records; unset fields still get suggestions.
 									</p>
 								</header>
 								<div className="grid gap-3">
 									{RULE_FIELDS.map(({ value: field, label }) => (
 										<div
 											key={field}
-											className="grid grid-cols-1 items-start gap-x-3 gap-y-1.5 sm:grid-cols-[7rem_minmax(0,1fr)]"
+											className={cn(
+												"grid grid-cols-1 items-start gap-x-3 gap-y-1.5 sm:grid-cols-[7rem_minmax(0,1fr)]",
+												// The Location toggle sits on its label's line, as in the Record editor.
+												field === "location" &&
+													"max-sm:grid-cols-[minmax(0,1fr)_auto]",
+											)}
 										>
 											<label
 												htmlFor={`rule-${field}`}
@@ -424,16 +425,12 @@ export default function StatementRuleDialog({
 										? pluralize(matches.length, "matching Statement")
 										: "Matching Statements"}
 								</h3>
-								<p className="text-xs text-muted-foreground">
-									Creating a Record from any of these Statements fills in the
-									fields on the left.
-								</p>
 							</header>
+							{/* biome-ignore lint/plugin: -mx-1 cancels px-1, which keeps focus rings inside the scroll area; not a field gap */}
 							<div className="-mx-1 overflow-y-auto px-1">
 								{!ready ? (
 									<p className="py-8 text-center text-xs text-muted-foreground">
-										Type some text to look for and matching Statements appear
-										here.
+										Enter a condition to preview matching Statements.
 									</p>
 								) : matches === undefined ? null : matches.length === 0 ? (
 									<p className="py-8 text-center text-xs text-muted-foreground">
@@ -494,7 +491,7 @@ export default function StatementRuleDialog({
 						}
 					/>
 					<Button type="submit" form="statement-rule-form" disabled={locked}>
-						{rule?.id ? "Save changes" : "Create rule"}
+						{rule?.id ? "Save changes" : "Create Statement Rule"}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

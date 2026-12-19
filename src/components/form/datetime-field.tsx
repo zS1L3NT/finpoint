@@ -125,7 +125,7 @@ export default function DatetimeField({
 							</Button>
 						}
 					/>
-					<PopoverContent className="w-auto p-0" align="start">
+					<PopoverContent className="w-auto p-0" align="start" positionMethod="fixed">
 						<Calendar
 							mode="single"
 							defaultMonth={selected?.toJSDate()}

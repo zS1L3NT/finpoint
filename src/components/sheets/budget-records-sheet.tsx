@@ -129,7 +129,7 @@ export default function BudgetRecordsSheet({
 										icon="lucide:link-2-off"
 										data-icon="inline-start"
 									/>
-									Detach from budget
+									Detach from Budget
 								</Button>
 							) : undefined
 						}

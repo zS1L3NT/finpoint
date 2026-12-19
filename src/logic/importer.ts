@@ -1,15 +1,24 @@
-// Mirrors `Api\ImporterController` (dbs/ocbc/uob/revolut) in TypeScript.
-// CSV via PapaParse, XLSX via SheetJS — replaces `maatwebsite/excel`.
+// Owns: reading bank export files (CSV via PapaParse, XLSX via SheetJS) into Statements.
+// Entry points: importStatements (one parser per bank in the `parsers` table).
+// Invariants: files are read before the IndexedDB transaction opens; a row matches a stored one by
+// Account, time, description and amount (indexed banks also by position in the day), and any bad
+// row rejects the whole import; Revolut skips REVERTED and imports PENDING as Pending (D-096).
 
 import { DateTime } from "luxon"
 import Papa from "papaparse"
 import * as XLSX from "xlsx"
 import { db } from "@/data/db"
+import { type BankId, bankMeta } from "@/lib/banks"
+import { round2 } from "@/lib/utils"
 import { ensureAccount } from "@/logic/accounts"
-import { newId, round2 } from "@/logic/shared"
+import { newId } from "@/logic/shared"
 import { ValidationError, Validator } from "@/logic/validate"
 
 export type ImportResult = { imported: number; reindexed: number; skipped: number }
+
+export type ImportInput =
+	| { bank: "dbs" | "uob" | "ocbc"; files: File[] }
+	| { bank: "revolut"; files: File[]; accountId: string; accountName?: string }
 
 type Row = (string | null)[]
 type Parsed = {
@@ -18,6 +27,41 @@ type Parsed = {
 	description: string
 	amount: number
 	is_pending?: number
+}
+
+export async function importStatements(input: ImportInput): Promise<ImportResult> {
+	const parser: Parser = parsers[input.bank]
+	const { single } = bankMeta(input.bank)
+	if (!input.files.length) {
+		throw new ValidationError({
+			files: [single ? "Select a file." : "Select at least one file."],
+		})
+	}
+
+	// Read files before opening IndexedDB's transaction; file I/O can outlive it.
+	const exports = await Promise.all(
+		(single ? input.files.slice(0, 1) : input.files).map(readFile),
+	)
+	return db.transaction("rw", db.accounts, db.statements, async () => {
+		const totals = { imported: 0, reindexed: 0, skipped: 0 }
+		for (const data of exports) {
+			const { rows, skipped = 0 } = await parser.parse(data, input)
+			const validator = new Validator()
+			for (const row of rows) {
+				validator.text(row.account_id, "files", "A Statement Account is missing.")
+				validator.amount(row.amount, "files", "A Statement amount is invalid.")
+				if (!DateTime.fromFormat(row.datetime, "yyyy-MM-dd HH:mm").isValid) {
+					validator.reject("files", "A Statement date is invalid.")
+				}
+			}
+			validator.throwIfInvalid()
+			const result = await upsertIndexed(rows, parser.indexed, parser.normalize)
+			totals.imported += result.imported
+			totals.reindexed += result.reindexed
+			totals.skipped += result.skipped + skipped
+		}
+		return totals
+	})
 }
 
 async function readFile(file: File): Promise<Row[]> {
@@ -47,7 +91,7 @@ async function readFile(file: File): Promise<Row[]> {
 			const date = XLSX.SSF.parse_date_code(cell.v, {
 				date1904: workbook.Workbook?.WBProps?.date1904,
 			})
-			if (!date) throw new ValidationError({ files: ["A statement date is invalid."] })
+			if (!date) throw new ValidationError({ files: ["A Statement date is invalid."] })
 			sheet[address] = {
 				...cell,
 				t: "s",
@@ -74,7 +118,7 @@ async function readFile(file: File): Promise<Row[]> {
 }
 
 function parseStatementDate(value: string | null | undefined): string {
-	if (!value) throw new ValidationError({ files: ["A statement date is missing."] })
+	if (!value) throw new ValidationError({ files: ["A Statement date is missing."] })
 	const normalized = value
 		.trim()
 		.replace(/^(\d{1,2}\/\d{1,2}\/)(\d{2})$/, (_, date, year) => `${date}20${year}`)
@@ -82,24 +126,24 @@ function parseStatementDate(value: string | null | undefined): string {
 		const date = DateTime.fromFormat(normalized, format, { locale: "en" })
 		if (date.isValid) return date.toFormat("yyyy-MM-dd 00:00")
 	}
-	throw new ValidationError({ files: ["A statement date is invalid."] })
+	throw new ValidationError({ files: ["A Statement date is invalid."] })
 }
 
 async function selectedAccount(accountId: string, accountName: string | undefined, bank: string) {
 	const id = accountId.trim()
 	if (!id) {
 		throw new ValidationError({
-			[accountName === undefined ? "account_select" : "account_id"]: ["Select an account."],
+			[accountName === undefined ? "account_select" : "account_id"]: ["Select an Account."],
 		})
 	}
 
 	if (accountName !== undefined) {
 		if (!accountName.trim()) {
-			throw new ValidationError({ account_name: ["Enter an account name."] })
+			throw new ValidationError({ account_name: ["Enter an Account name."] })
 		}
 		await ensureAccount(id, accountName.trim(), bank)
 	} else if (!(await db.accounts.get(id))) {
-		throw new ValidationError({ account_select: ["Select an account."] })
+		throw new ValidationError({ account_select: ["Select an Account."] })
 	}
 
 	return id
@@ -124,7 +168,7 @@ function statementRows(data: Row[], columns: string[]) {
 function parseAmount(value: string | null | undefined): number {
 	const amount = Number((value ?? "0").replace(/,/g, ""))
 	if (!Number.isFinite(amount)) {
-		throw new ValidationError({ files: ["A statement amount is invalid."] })
+		throw new ValidationError({ files: ["A Statement amount is invalid."] })
 	}
 	return amount
 }
@@ -268,42 +312,19 @@ async function upsertIndexed(
 	return { imported, reindexed, skipped }
 }
 
-async function importFiles(
-	files: File[],
-	parse: (data: Row[]) => Promise<{ rows: Parsed[]; skipped?: number }>,
-	withIndex = true,
-	normalizeDescription = descriptionKey,
-): Promise<ImportResult> {
-	if (!files.length) throw new ValidationError({ files: ["Select at least one file."] })
-
-	// Read files before opening IndexedDB's transaction; file I/O can outlive it.
-	const exports = await Promise.all(files.map(readFile))
-	return db.transaction("rw", db.accounts, db.statements, async () => {
-		const totals = { imported: 0, reindexed: 0, skipped: 0 }
-		for (const data of exports) {
-			const { rows, skipped = 0 } = await parse(data)
-			const validator = new Validator()
-			for (const row of rows) {
-				validator.text(row.account_id, "files", "A statement account is missing.")
-				validator.amount(row.amount, "files", "A statement amount is invalid.")
-				if (!DateTime.fromFormat(row.datetime, "yyyy-MM-dd HH:mm").isValid) {
-					validator.reject("files", "A statement date is invalid.")
-				}
-			}
-			validator.throwIfInvalid()
-			const result = await upsertIndexed(rows, withIndex, normalizeDescription)
-			totals.imported += result.imported
-			totals.reindexed += result.reindexed
-			totals.skipped += result.skipped + skipped
-		}
-		return totals
-	})
+type Parser = {
+	/** Whether the bank's rows carry a position within their day, which also numbers repeats. */
+	indexed: boolean
+	normalize: (description: string | null | undefined) => string
+	// A method, so a bank can narrow `input` to its own shape.
+	parse(data: Row[], input: ImportInput): Promise<{ rows: Parsed[]; skipped?: number }>
 }
 
-export async function importDbs(files: File[]): Promise<ImportResult> {
-	return importFiles(
-		files,
-		async data => {
+const parsers = {
+	dbs: {
+		indexed: true,
+		normalize: dbsDescriptionKey,
+		async parse(data) {
 			const details = data.shift()
 			if (!details || details[0] !== "Account Details For:") {
 				throw new ValidationError({
@@ -337,7 +358,7 @@ export async function importDbs(files: File[]): Promise<ImportResult> {
 			])) {
 				if (statement.Status !== "Settled") {
 					throw new ValidationError({
-						files: ["This export contains an unsettled statement."],
+						files: ["This export contains an unsettled Statement."],
 					})
 				}
 				const datetime = parseStatementDate(statement["Transaction Date"])
@@ -358,26 +379,22 @@ export async function importDbs(files: File[]): Promise<ImportResult> {
 			}
 			return { rows }
 		},
-		true,
-		dbsDescriptionKey,
-	)
-}
-
-export async function importUob(files: File[]): Promise<ImportResult> {
-	return importFiles(
-		files,
-		async data => {
+	},
+	uob: {
+		indexed: true,
+		normalize: descriptionKey,
+		async parse(data) {
 			const numberRow = data.find(row => row[0] === "Account Number:")
 			const accountId = (numberRow?.[1] ?? "").trim()
 			if (!accountId) {
 				throw new ValidationError({
-					files: ["The account number is missing from this export."],
+					files: ["The Account number is missing from this export."],
 				})
 			}
 			const typeRow = data.find(row => row[0] === "Account Type:")
 			if (!typeRow) {
 				throw new ValidationError({
-					files: ["The account type is missing from this export."],
+					files: ["The Account type is missing from this export."],
 				})
 			}
 			await ensureAccount(accountId, typeRow[1] ?? accountId, "UOB")
@@ -399,20 +416,16 @@ export async function importUob(files: File[]): Promise<ImportResult> {
 			}
 			return { rows }
 		},
-		true,
-		descriptionKey,
-	)
-}
-
-export async function importOcbc(files: File[]): Promise<ImportResult> {
-	return importFiles(
-		files,
-		async data => {
+	},
+	ocbc: {
+		indexed: true,
+		normalize: descriptionKey,
+		async parse(data) {
 			const details = data.shift()
 			const account = /^OCBC\s+(.+?)\s+(\d[\d-]*)$/.exec(details?.[1]?.trim() ?? "")
 			if (details?.[0] !== "Account details for:" || !account) {
 				throw new ValidationError({
-					files: ["OCBC account details are missing from this export."],
+					files: ["OCBC Account details are missing from this export."],
 				})
 			}
 			const accountId = account[2]?.replace(/-/g, "") ?? ""
@@ -442,21 +455,12 @@ export async function importOcbc(files: File[]): Promise<ImportResult> {
 			await ensureAccount(accountId, accountName, "OCBC")
 			return { rows }
 		},
-		true,
-		descriptionKey,
-	)
-}
-
-export async function importRevolut(
-	file: File | null,
-	accountId: string,
-	accountName?: string,
-): Promise<ImportResult> {
-	if (!file) throw new ValidationError({ files: ["Select a file."] })
-	return importFiles(
-		[file],
-		async data => {
-			const id = await selectedAccount(accountId, accountName, "Revolut")
+	},
+	revolut: {
+		indexed: false,
+		normalize: descriptionKey,
+		async parse(data, input: Extract<ImportInput, { bank: "revolut" }>) {
+			const id = await selectedAccount(input.accountId, input.accountName, "Revolut")
 			const rows: Parsed[] = []
 			let skipped = 0
 			for (const statement of statementRows(data, [
@@ -472,7 +476,7 @@ export async function importRevolut(
 				}
 				if (statement.State !== "COMPLETED" && statement.State !== "PENDING") {
 					throw new ValidationError({
-						files: ["This export contains a statement with an unsupported status."],
+						files: ["This export contains a Statement with an unsupported status."],
 					})
 				}
 				rows.push({
@@ -485,6 +489,5 @@ export async function importRevolut(
 			}
 			return { rows, skipped }
 		},
-		false,
-	)
-}
+	},
+} satisfies Record<BankId, Parser>

@@ -1,3 +1,8 @@
+// Owns: reading and validating Settings: default filter dates, page size and default Location.
+// Entry points: getSettings, updateSettings.
+// Invariants: the page size is a whole number up to MAX_PAGE_SIZE; changing the default Location
+// rewrites the Statement Rules that named one (rewriteRulesForDefaults).
+
 import {
 	type FinpointSettings,
 	locationDefaults,
@@ -31,7 +36,7 @@ export async function updateSettings(settings: FinpointSettings): Promise<void> 
 	}
 	const pageSize = settings.default_page_size
 	if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
-		v.reject("default_page_size", `Enter a whole number from 1 to ${MAX_PAGE_SIZE}.`)
+		v.reject("default_page_size", `Enter a whole number, 1-${MAX_PAGE_SIZE}.`)
 	}
 	// Callers that leave the default location out keep the saved one.
 	const saved = await readSettings()

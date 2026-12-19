@@ -1,0 +1,31 @@
+diff --git a/biome.json b/biome.json
+index 4b1171fb..703de06e 100644
+--- a/biome.json
++++ b/biome.json
+@@ -176,26 +176,6 @@
+ 				}
+ 			}
+ 		},
+-		{
+-			"includes": ["app/**", "src/**", "!src/logic/**", "!src/data/**", "!app/providers.tsx"],
+-			"linter": {
+-				"rules": {
+-					"style": {
+-						"noRestrictedImports": {
+-							"level": "error",
+-							"options": {
+-								"patterns": [
+-									{
+-										"group": ["@/data", "@/data/**", "**/data", "**/data/**"],
+-										"message": "Only src/logic reads or writes persistence: import a function from @/logic/* instead of @/data/*. app/providers.tsx alone boots and seeds the database. (layer rule)"
+-									}
+-								]
+-							}
+-						}
+-					}
+-				}
+-			}
+-		},
+ 		{
+ 			"includes": ["src/data/**"],
+ 			"linter": {

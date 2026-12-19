@@ -1,0 +1,13 @@
+diff --git a/src/components/selection-bar.tsx b/src/components/selection-bar.tsx
+index ccb08f87..43937cb5 100644
+--- a/src/components/selection-bar.tsx
++++ b/src/components/selection-bar.tsx
+@@ -46,7 +46,7 @@ export default function SelectionBar({
+ 	// top comes from layout, which its entrance transform leaves alone.
+ 	useLayoutEffect(() => {
+ 		const node = bar.current
+-		const control = clicked.current
++		const control = document.activeElement === document.body ? null : document.activeElement
+ 		if (!open || !node) return
+ 		if (node.offsetHeight !== height) {
+ 			setHeight(node.offsetHeight)

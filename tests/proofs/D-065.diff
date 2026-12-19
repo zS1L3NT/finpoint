@@ -1,0 +1,13 @@
+diff --git a/src/components/dialogs/item-preview.tsx b/src/components/dialogs/item-preview.tsx
+index 0c745fd3..91fd19f3 100644
+--- a/src/components/dialogs/item-preview.tsx
++++ b/src/components/dialogs/item-preview.tsx
+@@ -456,7 +456,7 @@ export function AllocationEditCard({
+ 				</div>
+ 				{onRemove ? (
+ 					<Button
+-						type="button"
++						type="submit"
+ 						variant="ghost"
+ 						size="icon-sm"
+ 						aria-label={removeLabel}

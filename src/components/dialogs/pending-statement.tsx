@@ -29,7 +29,7 @@ import {
 	deletePendingStatement,
 	updatePendingStatement,
 } from "@/logic/statements"
-import { deleteFailureMessage, ValidationError } from "@/logic/validate"
+import { deleteFailureMessage } from "@/logic/validate"
 import type { Account, Statement } from "@/types"
 
 /** Creates a Pending Statement; an existing one is edited from its Statement preview. */
@@ -54,8 +54,7 @@ export default function PendingStatementDialog({
 				<DialogHeader>
 					<DialogTitle>Create Pending Statement</DialogTitle>
 					<DialogDescription>
-						Add handwritten account activity now and replace it when the imported
-						Statement arrives.
+						Replaced when the matching imported Statement arrives.
 					</DialogDescription>
 				</DialogHeader>
 				{/* Remounts per opening, so each one starts from a blank form. */}
@@ -112,7 +111,7 @@ export function PendingStatementForm({
 	)
 	// The first Delete click arms; the second deletes, as in the Record editor.
 	const [armed, setArmed] = useState(false)
-	const { getApiFieldErrors, clearApiError, setApiErrors } = useApiFormErrors()
+	const { getApiFieldErrors, clearApiError, failSave } = useApiFormErrors()
 	const formElement = useRef<HTMLFormElement>(null)
 	useEffect(() => {
 		// Fine pointers only: on touch screens a focused field would raise the keyboard unasked.
@@ -145,9 +144,7 @@ export function PendingStatementForm({
 				onDone()
 				return true
 			} catch (cause) {
-				if (cause instanceof ValidationError) setApiErrors(cause.errors)
-				else toast.error("Unable to save this Statement.")
-				return false
+				return failSave(cause, "Unable to save this Statement.")
 			}
 		})
 	}
@@ -188,7 +185,7 @@ export function PendingStatementForm({
 					<IconifyIcon icon="lucide:trash-2" data-icon="inline-start" />
 					{armed ? "Yes, delete Pending Statement" : "Delete"}
 				</Button>
-				{statement.is_unallocated ? null : (
+				{statement.allocation_count === 0 ? null : (
 					<p className="text-xs text-muted-foreground">
 						Deleting also removes it from its Records.
 					</p>
@@ -209,7 +206,7 @@ export function PendingStatementForm({
 					label="Account"
 					value={values.account_id}
 					errors={getApiFieldErrors("account_id")}
-					placeholder="Select an account"
+					placeholder="Select an Account"
 					items={accounts.map(account => ({
 						value: account.id,
 						label: `${account.name} · ${bankMeta(account.bank).label}`,
@@ -267,7 +264,7 @@ export function PendingStatementForm({
 					Cancel
 				</Button>
 				<Button type="submit" form="pending-statement-form" disabled={locked}>
-					{statement ? "Save changes" : "Create statement"}
+					{statement ? "Save changes" : "Create Pending Statement"}
 				</Button>
 			</DialogFooter>
 		</>

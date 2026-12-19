@@ -2,11 +2,11 @@
 
 import { useLiveQuery } from "dexie-react-hooks"
 import { DateTime } from "luxon"
-import { use, useEffect, useMemo, useRef, useState } from "react"
+import { use, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import BudgetProgressChart from "@/components/charts/budget-progress-chart"
 import CategorySpendingMix from "@/components/charts/category-spending-mix"
-import BudgetEditorDialog from "@/components/dialogs/budget-editor"
+import BudgetDialog from "@/components/dialogs/budget"
 import RecordEditorDialog from "@/components/dialogs/record-editor"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
@@ -18,6 +18,7 @@ import RecordSearchSheet from "@/components/sheets/record-search"
 import DataTable from "@/components/table/data-table"
 import { useRecordColumns, useRecordMobileRow } from "@/components/table/record-columns"
 import { byDay, dayLabel } from "@/components/table/row-groups"
+import { useTableSelection } from "@/components/table/use-table-selection"
 import { Button } from "@/components/ui/button"
 import {
 	Card,
@@ -27,22 +28,22 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card"
-import { Checkbox } from "@/components/ui/checkbox"
 import { useRecordEditor } from "@/hooks/use-record-editor"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { useUrlParams } from "@/hooks/use-url-params"
-import { TABLE_WIDTH_CLASSNAMES } from "@/lib/table-width-classnames"
 import { formatCurrency, parseDate, pluralize, round2 } from "@/lib/utils"
 import {
 	attachBudgetRecords,
+	budgetCategorySpending,
 	budgetProgress,
 	budgetSpent,
 	detachBudgetRecords,
 	getBudget,
+	inBudgetCategory,
 } from "@/logic/budgets"
 import { listCategories } from "@/logic/categories"
 import { pathBudget, pathBudgets } from "@/routes"
-import type { Budget, CategoryWithChildren, Record } from "@/types"
+import type { Budget, Record } from "@/types"
 
 export default function BudgetPage({ params }: { params: Promise<{ id: string }> }) {
 	const { id } = use(params)
@@ -71,55 +72,17 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 
 	const selectedRecords = records.filter(record => selectedIds.includes(record.id))
 	const selectedAmount = round2(selectedRecords.reduce((sum, record) => sum + record.amount, 0))
-	// Shift+click ticks or unticks every row between the last checkbox clicked and this one.
-	const anchorId = useRef<string | null>(null)
-	const setIds = (ids: string[], pick: boolean) =>
-		setSelectedIds(prev =>
-			pick
-				? [...prev, ...ids.filter(recordId => !prev.includes(recordId))]
-				: prev.filter(recordId => !ids.includes(recordId)),
-		)
-	const toggleRecord = (record: Record, range: boolean) => {
-		const pick = !selectedIds.includes(record.id)
-		const order = records.map(row => row.id)
-		const from = anchorId.current ? order.indexOf(anchorId.current) : -1
-		const to = order.indexOf(record.id)
-		const ids =
-			range && from >= 0 && to >= 0
-				? order.slice(Math.min(from, to), Math.max(from, to) + 1)
-				: [record.id]
-		anchorId.current = record.id
-		setIds(ids, pick)
-	}
-	const groupState = (ids: string[]) => {
-		const picked = ids.filter(recordId => selectedIds.includes(recordId)).length
-		return picked === 0 ? false : picked === ids.length ? true : ("indeterminate" as const)
-	}
-	const allIds = records.map(row => row.id)
-	const allState = groupState(allIds)
-	const clearSelection = () => {
-		setSelectedIds([])
-		// The bar holding Clear goes away, so focus lands on the visible Select all checkbox.
-		const box = [...document.querySelectorAll<HTMLElement>("[data-select-all]")].find(
-			element => element.offsetParent,
-		)
-		box?.focus()
-	}
-	// Escape clears the selection unless it is closing something else first.
-	const hasSelection = selectedIds.length > 0
-	useEffect(() => {
-		if (!hasSelection) return
-		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key !== "Escape" || event.defaultPrevented) return
-			if (event.target instanceof Element && event.target.closest("input, textarea, select"))
-				return
-			if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="listbox"]'))
-				return
-			setSelectedIds([])
-		}
-		window.addEventListener("keydown", onKeyDown)
-		return () => window.removeEventListener("keydown", onKeyDown)
-	}, [hasSelection])
+	const { selectColumn, allCheckbox, rowCheckbox, groupLeading, clearSelection } =
+		useTableSelection<Record>({
+			rows: records,
+			selectedIds,
+			setSelectedIds,
+			rowLabel: record => `Select ${record.title}`,
+			allLabel: "Select all attached Records",
+			groupLabel: key => `Select all Records on ${dayLabel(key)}`,
+			// A 42px target (14px past the 14px box), clear of the row that opens the preview.
+			targetClassName: "after:-inset-3.5",
+		})
 	const today = DateTime.now().toFormat("yyyy-MM-dd")
 	const progress = useMemo(
 		() =>
@@ -136,7 +99,10 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 	const startsIn = Math.ceil(
 		parseDate(budget?.start_date ?? today).diff(parseDate(today), "days").days,
 	)
-	const categoryData = useMemo(() => getCategoryData(records, categories), [records, categories])
+	const categoryData = useMemo(
+		() => budgetCategorySpending(records, categories),
+		[records, categories],
+	)
 
 	// Like the Dashboard, a clicked category or chart day opens its Records in a sheet whose
 	// state lives in the URL (`records=1` plus `category` or `day`), so Back closes it.
@@ -153,15 +119,11 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 				.flatMap(category => [category, ...category.children])
 				.find(category => category.id === drill.category)
 		: null
+	const drillCategoryId = drill?.category
 	const drillRecords = !drill
 		? []
-		: drill.category
-			? records.filter(
-					record =>
-						budgetSpent([record]) !== 0 &&
-						(record.category.id === drill.category ||
-							record.category.parent_category_id === drill.category),
-				)
+		: drillCategoryId
+			? records.filter(record => inBudgetCategory(record, drillCategoryId))
 			: records.filter(
 					record =>
 						outsideKey(
@@ -214,38 +176,6 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 			return false
 		})
 
-	const rowCheckbox = (record: Record) => (
-		<Checkbox
-			checked={selectedIds.includes(record.id)}
-			// The checkbox handles its own click, so Shift is known and the row never opens.
-			onClick={event => {
-				event.preventDefault()
-				toggleRecord(record, event.shiftKey)
-			}}
-			aria-label={`Select ${record.title}`}
-			// A 44px target, kept clear of the row that opens the preview.
-			className="after:-inset-3.5"
-		/>
-	)
-	const allCheckbox = (
-		<Checkbox
-			data-select-all
-			checked={allState}
-			disabled={!allIds.length}
-			onCheckedChange={() => setIds(allIds, allState !== true)}
-			aria-label="Select all attached records"
-			className="after:-inset-3.5"
-		/>
-	)
-	const selectColumn = {
-		id: "select",
-		// No side padding on the header or the cells, so every checkbox shares one centred rail.
-		meta: { width: `${TABLE_WIDTH_CLASSNAMES.CHECKBOX} px-0` },
-		header: () => <div className="flex justify-center">{allCheckbox}</div>,
-		cell: ({ row }: { row: { original: Record } }) => (
-			<div className="flex items-center justify-center">{rowCheckbox(row.original)}</div>
-		),
-	}
 	const recordColumns = useRecordColumns<Record>({
 		grouped: true,
 		onOpen: handleEdit,
@@ -258,19 +188,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 		),
 	})
 	const dayGroups = byDay<Record>("Record")
-	dayGroups.leading = (key, rows) => {
-		const ids = rows.map(row => row.id)
-		const state = groupState(ids)
-		return (
-			<span className="flex w-6 shrink-0 justify-center">
-				<Checkbox
-					checked={state}
-					onCheckedChange={() => setIds(ids, state !== true)}
-					aria-label={`Select all records on ${dayLabel(key)}`}
-				/>
-			</span>
-		)
-	}
+	dayGroups.leading = groupLeading
 
 	// undefined means the live query is still resolving; only null is genuinely missing.
 	if (data === undefined) return null
@@ -297,14 +215,14 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 								className="size-4"
 							/>
 							<span>
-								{budget.automatic ? "Automatic" : "Manual"} record attachment
+								{budget.automatic ? "Automatic" : "Manual"} Record attachment
 							</span>
 						</div>
 					}
 					description="Budget details"
 					icon="lucide:piggy-bank"
 					actions={
-						<BudgetEditorDialog
+						<BudgetDialog
 							budget={budget}
 							isOpen={isEditingBudget}
 							setIsOpen={setIsEditingBudget}
@@ -348,7 +266,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 						icon="lucide:chart-no-axes-combined"
 						label="Projected"
 						value={formatCurrency(progress.projected)}
-						detail={`${formatCurrency(Math.abs(limit - progress.projected))} ${progress.projected > limit ? "over" : "under"} limit`}
+						detail={`${formatCurrency(Math.abs(limit - progress.projected))} ${progress.projected > limit ? "over" : "under"} Budget amount`}
 						tone={progress.projected > limit ? "negative" : "neutral"}
 						delta={
 							progress.remainingDays
@@ -363,7 +281,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 						icon="lucide:gauge"
 						label={progress.remainingDays ? "Recommended pace" : "Daily pace"}
 						value={`${formatCurrency(progress.remainingDays ? round2(Math.max(limit - spent, 0) / progress.remainingDays) : progress.pace)} / day`}
-						detail={`Now ${formatCurrency(progress.pace)} / day · target ${formatCurrency(round2(limit / progress.dayCount))}`}
+						detail={`Now ${formatCurrency(progress.pace)} / day · planned ${formatCurrency(round2(limit / progress.dayCount))} / day`}
 					/>
 				</MetricGrid>
 
@@ -372,8 +290,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 						<CardHeader>
 							<CardTitle>Spending over time</CardTitle>
 							<CardDescription>
-								Cumulative usage against the budget limit. The projection extends
-								the current pace and steps up on days with scheduled Records.
+								Projection extends current pace and includes scheduled Records.
 							</CardDescription>
 						</CardHeader>
 						<CardContent>
@@ -399,10 +316,8 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 
 					<Card>
 						<CardHeader>
-							<CardTitle>Spending by category</CardTitle>
-							<CardDescription>
-								Where this Budget’s outgoing spending went.
-							</CardDescription>
+							<CardTitle>Spending by Category</CardTitle>
+							<CardDescription>Net spending, refunds included.</CardDescription>
 						</CardHeader>
 						<CardContent>
 							{categoryData.length ? (
@@ -416,7 +331,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 								/>
 							) : (
 								<p className="py-10 text-center text-xs text-muted-foreground">
-									No outgoing Records in this budget.
+									No outgoing Records in this Budget.
 								</p>
 							)}
 						</CardContent>
@@ -431,14 +346,10 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 								{records.length}
 							</span>
 						</CardTitle>
-						<CardDescription>
-							Records that currently contribute to this budget.
-						</CardDescription>
 						<CardAction>
 							<RecordSearchSheet
 								title="Attach Records to Budget"
-								description="Select one or more Records to attach to this Budget."
-								placeholder="Search unattached records..."
+								placeholder="Search unattached Records..."
 								filters={{
 									exclude_budget_id: budget.id,
 									start_date: budget.start_date,
@@ -472,7 +383,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 							}
 							groupBy={dayGroups}
 							onRowClick={handleEdit}
-							emptyMessage="No records found."
+							emptyMessage="No Records attached."
 						/>
 					</CardContent>
 				</Card>
@@ -491,7 +402,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 					onClick={() => void detachIds(selectedIds)}
 				>
 					<IconifyIcon icon="lucide:link-2-off" />
-					Detach from budget
+					Detach from Budget
 				</Button>
 			</SelectionBar>
 
@@ -527,7 +438,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 							}
 						>
 							<IconifyIcon icon="lucide:link-2-off" data-icon="inline-start" />
-							Detach from budget
+							Detach from Budget
 						</Button>
 					}
 				/>
@@ -547,28 +458,4 @@ function Legend({ color, label }: { color: string; label: string }) {
 			{label}
 		</span>
 	)
-}
-
-function getCategoryData(records: Record[], categories: CategoryWithChildren[]) {
-	return categories
-		.map(category => {
-			const matching = records.filter(
-				record =>
-					budgetSpent([record]) !== 0 &&
-					(record.category.id === category.id ||
-						record.category.parent_category_id === category.id),
-			)
-			const amount = budgetSpent(matching)
-			return {
-				id: category.id,
-				name: category.name,
-				icon: category.icon,
-				color: category.color,
-				spending: amount,
-				outflow: amount,
-				refunds: 0,
-				records: matching.length,
-			}
-		})
-		.filter(category => category.records > 0)
 }

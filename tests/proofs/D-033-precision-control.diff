@@ -1,0 +1,13 @@
+diff --git a/src/logic/dashboard-pace.ts b/src/logic/dashboard-pace.ts
+index 5796453a..5b3a43a6 100644
+--- a/src/logic/dashboard-pace.ts
++++ b/src/logic/dashboard-pace.ts
+@@ -420,7 +420,7 @@ export function buildProjection(
+ 		: 0
+ 	return {
+ 		available: true,
+-		daily_spending: Math.round(dailySpending * 100) / 100,
++		daily_spending: dailySpending,
+ 		projected_spending:
+ 			Math.round(
+ 				(summary.spending + futureSummary.spending + dailySpending * remainingDays) * 100,

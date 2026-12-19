@@ -1,3 +1,9 @@
+// Owns: converting old Record, Statement Rule and Location text into today's shapes.
+// Entry points: migrateRecordPlaces, migrateRuleActionPlaces, migrateRecordLocations.
+// Invariants: shared by IndexedDB upgrades and legacy backup conversion; an old People string
+// becomes the first item of the list (D-079); a Location whose structure cannot be determined is
+// stored whole as the Place (D-075).
+
 import {
 	cityCountriesOf,
 	countryName,
@@ -44,7 +50,7 @@ const SEPARATORS = [",", ";", "|", " - ", " / "]
  * are checked, so text written inner to outer ("Bedok, Singapore") or outer to inner
  * ("Singapore, Bedok") both work; whatever is left stays exactly as typed, separators and all.
  */
-export function legacyLocation(
+function legacyLocation(
 	text: string,
 	defaults: LocationDefaults,
 ): { place: string | null; city: string | null; country: string | null } {

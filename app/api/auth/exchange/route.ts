@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
 	if (!exchange.ok) {
 		console.error(`Google code exchange failed: ${exchange.status}.`)
 		return NextResponse.json(
-			{ error: "Google rejected the authorization. Try connecting again." },
+			{ error: "Google rejected the authorisation. Try connecting again." },
 			{ status: 502 },
 		)
 	}

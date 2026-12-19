@@ -1,0 +1,11 @@
+diff --git a/src/logic/statements.ts b/src/logic/statements.ts
+--- a/src/logic/statements.ts
++++ b/src/logic/statements.ts
+@@ -203,7 +203,6 @@
+ 				throw new ValidationError({ statement: ["Imported Statements are read-only."] })
+ 			}
+ 			// Its Allocations go with it; the Records they belonged to become Incomplete.
+-			await db.allocations.where("statement_id").equals(id).delete()
+ 			await removeStatementDismissals([id])
+ 			await db.statements.delete(id)
+ 		},

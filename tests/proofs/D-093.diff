@@ -1,0 +1,16 @@
+diff --git a/app/categories/page.tsx b/app/categories/page.tsx
+index 25ea09c8..fdc3af12 100644
+--- a/app/categories/page.tsx
++++ b/app/categories/page.tsx
+@@ -246,7 +246,10 @@ function CategoryRow({
+ 			<span className="hidden min-w-0 sm:block">
+ 				<DefaultMonthlyBudget category={category} />
+ 			</span>
+-			<span className="relative flex justify-end">{action}</span>
++			<span className="relative flex justify-end gap-1">
++				<span className="text-xs text-muted-foreground">0 Records</span>
++				{action}
++			</span>
+ 		</div>
+ 	)
+ }

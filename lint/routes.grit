@@ -1,0 +1,40 @@
+// Routes: a path comes from src/routes.ts (pathAccounts(), pathBudget(id), ...), never a string
+// typed in a component. Flags a string that starts with "/" in a link target (an `href` or `to`
+// attribute), in the argument of router.push, router.replace, router.prefetch, redirect,
+// permanentRedirect or pathname.startsWith, or on the right of `pathname ===` / `!==`. It also
+// flags a string that starts with the first segment of an app route (/accounts, /allocator/pending,
+// /budgets/${id}) wherever it stands, so a path held in a variable, an object or a concatenation
+// (const href = "/accounts") is caught too. That segment list is the one in src/routes.ts; a test
+// holds the two together. The Dashboard path "/" has no segment, so it is judged by context only.
+// Strings are read as nodes, so quotes, braces, template literals and a ternary's first branch are
+// covered; a path typed only in a later branch of a ternary inside a call or an href, and a
+// reversed comparison ("/" === pathname), are not.
+// External URLs ("https://...", "//host/...") , "#anchors", API paths ("/api/...") and static assets
+// ("/accounts/logo.svg") are not flagged.
+// Scope: app/** and src/components/** except src/components/ui/** (biome.json overrides).
+language js
+
+or { JsxString(), JsStringLiteralExpression(), JsTemplateExpression() } as $path where {
+	$path <: r"(?s)^[\"'`]/.*",
+	// API Route Handlers (/api/...) and protocol-relative external URLs (//host) are not app routes.
+	not $path <: r"(?s)^[\"'`](?://|/api(?:[/?#\"'`]|$)).*",
+	// A static asset (/accounts/logo.svg) is a file under public/, not a route.
+	not $path <: r"(?s)^[\"'`]/[^\"'`?#]*\.(?:svg|png|jpe?g|webp|avif|gif|ico|json|txt|xml|webmanifest|css|js|woff2?|pdf)(?:[?#][^\"'`]*)?[\"'`]$",
+	or {
+		$path <: within JsxAttribute() as $attribute where {
+			$attribute <: r"(?s)^(?:href|to)\s*=\s*\{?\s*(?:[^()]*\?\s*)?[\"'`]/.*"
+		},
+		$path <: within JsBinaryExpression() as $compare where {
+			$compare <: r"(?s)^pathname\s*[!=]==?\s*[\"'`]/.*"
+		},
+		$path <: within JsCallExpression() as $call where {
+			$call <: r"(?s)^(?:router\.(?:push|replace|prefetch)|(?:permanent)?[rR]edirect|pathname\.startsWith)\s*\(\s*(?:[^()]*\?\s*)?[\"'`]/.*"
+		},
+		$path <: r"(?s)^[\"'`]/(?:importer|allocator|statements|accounts|records|budgets|statement-rules|categories|sync|settings|privacy|terms)(?:[/?#\"'`]|$).*"
+	},
+	register_diagnostic(
+		span = $path,
+		message = "Route paths come from src/routes.ts: call pathX() instead of typing the path. (routes)",
+		severity = "error"
+	)
+}

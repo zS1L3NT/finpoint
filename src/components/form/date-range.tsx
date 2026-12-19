@@ -10,7 +10,7 @@ import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn, parseDate } from "@/lib/utils"
 
-export type DateRangeValue = {
+type DateRangeValue = {
 	start: string | null
 	end: string | null
 }
@@ -100,7 +100,7 @@ export default function DateRange({
 						</Button>
 					}
 				/>
-				<PopoverContent className="w-auto p-0" align="start">
+				<PopoverContent className="w-auto p-0" align="start" positionMethod="fixed">
 					<Calendar
 						mode="range"
 						defaultMonth={
@@ -140,9 +140,9 @@ function formatRange(range: CalendarRange): string {
 	const from = DateTime.fromJSDate(range.from as Date)
 	const to = range.to ? DateTime.fromJSDate(range.to) : from
 	if (from.hasSame(to, "day")) return from.toFormat("d MMM yyyy")
-	if (from.hasSame(to, "month")) return `${from.toFormat("d")}–${to.toFormat("d MMM yyyy")}`
+	if (from.hasSame(to, "month")) return `${from.toFormat("d")}-${to.toFormat("d MMM yyyy")}`
 	if (from.hasSame(to, "year")) {
-		return `${from.toFormat("d MMM")} – ${to.toFormat("d MMM yyyy")}`
+		return `${from.toFormat("d MMM")} - ${to.toFormat("d MMM yyyy")}`
 	}
-	return `${from.toFormat("d MMM yyyy")} – ${to.toFormat("d MMM yyyy")}`
+	return `${from.toFormat("d MMM yyyy")} - ${to.toFormat("d MMM yyyy")}`
 }

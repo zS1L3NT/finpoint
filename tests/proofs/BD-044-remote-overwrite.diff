@@ -1,0 +1,16 @@
+diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
+index 539993ce..8ca809ac 100644
+--- a/src/logic/auto-sync.ts
++++ b/src/logic/auto-sync.ts
+@@ -382,8 +382,10 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
+ 		}
+ 		const remoteDirty = isRemoteNewer(remote.modifiedTime, status.lastSyncAt, getClockSkewMs())
+ 		if (!localDirty && !remoteDirty) return { outcome: "up-to-date" }
+-		if (localDirty && remoteDirty)
++		if (localDirty && remoteDirty) {
++			await pushDrive()
+ 			return { outcome: "conflict", remoteModifiedTime: remote.modifiedTime }
++		}
+ 		if (remoteDirty) {
+ 			// The restore's own writes count as writes here, so one more check follows.
+ 			set({ activity: "pulling" })

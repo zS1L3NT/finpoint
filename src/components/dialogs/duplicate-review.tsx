@@ -5,14 +5,7 @@ import { UiIcon as IconifyIcon } from "@/components/icon"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-	Card,
-	CardAction,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card"
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
 	Dialog,
 	DialogClose,
@@ -128,8 +121,8 @@ export default function DuplicateReviewDialog({
 					<DialogHeader className="gap-1">
 						<DialogTitle>Delete duplicate Statements</DialogTitle>
 						<DialogDescription>
-							The kept Statement stays unchanged. Deleted descriptions are not
-							remembered; an old export can recreate them. Records stay intact.
+							Re-importing an old export can recreate deleted Statements. Records stay
+							intact.
 						</DialogDescription>
 					</DialogHeader>
 
@@ -199,10 +192,6 @@ export default function DuplicateReviewDialog({
 							<Card size="sm">
 								<CardHeader>
 									<CardTitle>Affected Records</CardTitle>
-									<CardDescription>
-										Records stay; only their Allocations to these Statements
-										change.
-									</CardDescription>
 									<CardAction>
 										<Badge variant="outline">
 											{displayReview.records.length}

@@ -1,0 +1,13 @@
+diff --git a/app/(month)/page.tsx b/app/(month)/page.tsx
+index 82268e71..3c1eaec9 100644
+--- a/app/(month)/page.tsx
++++ b/app/(month)/page.tsx
+@@ -71,7 +71,7 @@ export default function DashboardPage() {
+ 	useMonthTransition(contentRef, dataKey)
+ 	const budgets = data?.monthlyBudgets ?? []
+ 	const setScope = (value: string) =>
+-		setParams({ scope: value === "all" ? null : value }, { replace: true })
++		setParams({ scope: value }, { replace: true })
+ 	const paceData = view?.pace
+ 	const monthlyBudgetDailyData = view?.monthlyBudgetDaily
+ 	// The summary and pace chart paint first; the sections below the fold then mount one per

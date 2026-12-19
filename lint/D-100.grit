@@ -1,0 +1,14 @@
+// D-100: UI copy uses a plain hyphen, never a long em dash (U+2014) or an en dash (U+2013),
+// including in a range ("days 1-14", "1 Dec - 5 Dec", "$10 - $50"); an empty value shows -.
+// Checks string literals, template chunks and JSX text for either dash. Comments are exempt.
+// Scope: app/** and src/** except src/components/ui/** (biome.json overrides).
+language js
+
+or { JsStringLiteralExpression(), JsTemplateChunkElement(), JsxText(), JsxString() } as $text where {
+	$text <: r"(?s).*[\x{2013}\x{2014}].*",
+	register_diagnostic(
+		span = $text,
+		message = "UI copy uses a plain hyphen, never an em or en dash, including ranges; an empty value shows -. (D-100)",
+		severity = "error"
+	)
+}

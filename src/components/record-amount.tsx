@@ -4,7 +4,7 @@ import type { Record } from "@/types"
 export default function RecordAmount({
 	record,
 	amount = record.amount,
-	showAccumulated = record.is_pending,
+	showAccumulated = record.is_incomplete,
 	className,
 }: {
 	record: Record

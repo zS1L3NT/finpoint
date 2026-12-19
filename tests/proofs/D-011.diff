@@ -1,0 +1,17 @@
+diff --git a/src/components/layout/app-sidebar.tsx b/src/components/layout/app-sidebar.tsx
+index 679192cf..2d3b3abb 100644
+--- a/src/components/layout/app-sidebar.tsx
++++ b/src/components/layout/app-sidebar.tsx
+@@ -234,12 +234,6 @@ export default function AppSidebar(props: React.ComponentProps<typeof Sidebar>)
+ 					label: "Budgets",
+ 					active: pathname.startsWith(pathBudgets()),
+ 				},
+-				{
+-					to: pathCategories(),
+-					icon: "lucide:tag",
+-					label: "Categories",
+-					active: pathname.startsWith(pathCategories()),
+-				},
+ 				{
+ 					to: pathStatementRules(),
+ 					icon: "lucide:wand-sparkles",

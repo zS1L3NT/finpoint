@@ -1,8 +1,9 @@
-// JSON export / import (nusmods-style data management, backed by IndexedDB).
-//
-// Export: downloads one versioned JSON file containing every table.
-// Import: replaces the whole database from such a file (validated first).
-// Sessions persist automatically in IndexedDB — no manual save step.
+// Owns: the versioned JSON backup: export, validated import, clear, and the legacy upgrades.
+// Entry points: exportData, parseImportFile, importData, clearAllData, tableCounts, downloadExport,
+// SYNC_TABLES, EXPORT_VERSION.
+// Invariants: parseImportFile validates the whole file before importData clears a table, so a bad
+// backup replaces nothing; rows pointing at missing rows are rejected, never repaired; a Monthly
+// Budget keeps only id, name, colour, order and archived, with no groups (D-091).
 
 import { DateTime } from "luxon"
 import { db, withoutActionModes } from "@/data/db"
@@ -39,7 +40,7 @@ type TableName =
 	| "monthly_budget_amounts"
 	| "analytics_months"
 
-export const TABLES: TableName[] = [
+const TABLES: TableName[] = [
 	"statement_rules",
 	"accounts",
 	"statements",
@@ -95,9 +96,45 @@ export function downloadExport(data: FinpointExport): void {
 	URL.revokeObjectURL(url)
 }
 
+/** A backup after the envelope check: `tables` is present and every table is an array. */
+type Backup = Partial<FinpointExport> & Pick<FinpointExport, "tables">
+
+const isText = (value: unknown) => typeof value === "string"
+
+/**
+ * Upgrades, then validates, the whole file before anything is replaced. The order of the stages
+ * is the order of the errors: a backup that fails two checks reports the first one.
+ */
 export function parseImportFile(text: string): FinpointExport {
 	const parsed = JSON.parse(text) as Partial<FinpointExport>
-	const originalVersion = parsed?.version
+	const originalVersion = parsed?.version ?? 0
+	upgradeLegacyBackup(parsed, originalVersion)
+	validateBackupEnvelope(parsed)
+	upgradeRecordRows(parsed, originalVersion)
+	validateRecordAndLocationRows(parsed.tables)
+	const settings = parseBackupSettings(parsed.settings)
+	const dismissals = normalizeDismissals(parsed.tables)
+	const broken = brokenReferences(parsed.tables)
+	if (broken.length)
+		throw new Error(
+			`This backup refers to rows that are not in it: ${broken.slice(0, 3).join("; ")}${broken.length > 3 ? `; and ${broken.length - 3} more` : ""}. Nothing was changed.`,
+		)
+	return {
+		...(parsed as Omit<FinpointExport, "settings">),
+		tables: {
+			...parsed.tables,
+			categories: (parsed.tables.categories as Record<string, unknown>[]).map(category => ({
+				...category,
+				analytics_treatment: category.analytics_treatment ?? "automatic",
+			})),
+			duplicate_dismissals: dismissals,
+		},
+		settings,
+	}
+}
+
+/** Brings a backup written by version 1 to 9 up to `EXPORT_VERSION`, for the tables that changed. */
+function upgradeLegacyBackup(parsed: Partial<FinpointExport>, originalVersion: number): void {
 	if (parsed && [1, 2, 3].includes(parsed.version ?? 0) && parsed.tables) {
 		parsed.tables.duplicate_dismissals ??= []
 		if (parsed.version === 3) parsed.version = 7
@@ -132,7 +169,7 @@ export function parseImportFile(text: string): FinpointExport {
 			})
 		parsed.version = 7
 	}
-	if (parsed && parsed.tables && [1, 2, 3, 4].includes(originalVersion ?? 0)) {
+	if (parsed && parsed.tables && [1, 2, 3, 4].includes(originalVersion)) {
 		parsed.tables.statement_rules = []
 		if (parsed.version === 4) parsed.version = 7
 	}
@@ -148,6 +185,9 @@ export function parseImportFile(text: string): FinpointExport {
 		if (parsed.tables) (parsed.tables as Record<string, unknown[]>).locations = []
 		parsed.version = EXPORT_VERSION
 	}
+}
+
+function validateBackupEnvelope(parsed: Partial<FinpointExport>): asserts parsed is Backup {
 	if (parsed?.app !== "finpoint" || typeof parsed !== "object" || !parsed.tables) {
 		throw new Error("This file is not a Finpoint backup.")
 	}
@@ -160,16 +200,20 @@ export function parseImportFile(text: string): FinpointExport {
 			throw new Error("This backup file looks incomplete.")
 		}
 	}
+}
+
+/** Upgrades the Record, Statement Rule and Location rows of a backup older than `EXPORT_VERSION`. */
+function upgradeRecordRows(parsed: Backup, originalVersion: number): void {
 	// Keep only current Monthly Budget fields from backups and hand-edited files.
 	parsed.tables.monthly_budgets = (
 		parsed.tables.monthly_budgets as Record<string, unknown>[]
 	).map(monthlyBudgetFields)
 	const categoryIds = new Set((parsed.tables.categories as { id: string }[]).map(c => c.id))
-	if ((originalVersion ?? 0) < 7)
+	if (originalVersion < 7)
 		parsed.tables.records = (parsed.tables.records as Record<string, unknown>[]).map(row =>
 			migrateRecordChoices(row, categoryIds.has(String(row.category_id))),
 		)
-	if ((originalVersion ?? 0) < 9) {
+	if (originalVersion < 9) {
 		parsed.tables.records = (parsed.tables.records as Record<string, unknown>[]).map(
 			migrateRecordPlaces,
 		)
@@ -177,8 +221,7 @@ export function parseImportFile(text: string): FinpointExport {
 			parsed.tables.statement_rules as { actions: Record<string, { value: unknown }> }[]
 		).map(rule => ({ ...rule, actions: migrateRuleActionPlaces(rule.actions) }))
 	}
-	const isText = (value: unknown) => typeof value === "string"
-	if ((originalVersion ?? 0) < 10) {
+	if (originalVersion < 10) {
 		for (const row of parsed.tables.records as Record<string, unknown>[])
 			if (
 				!(row.location == null || isText(row.location)) ||
@@ -192,7 +235,11 @@ export function parseImportFile(text: string): FinpointExport {
 		parsed.tables.locations = locations
 		parsed.tables.records = records
 	}
-	for (const row of parsed.tables.records as Record<string, unknown>[]) {
+}
+
+/** Checks each Record's People, Location and choices, and each Location's name, type and parent. */
+function validateRecordAndLocationRows(tables: FinpointExport["tables"]): void {
+	for (const row of tables.records as Record<string, unknown>[]) {
 		if (
 			!Array.isArray(row.people) ||
 			!row.people.every(isText) ||
@@ -208,9 +255,9 @@ export function parseImportFile(text: string): FinpointExport {
 			throw new Error("This backup contains an invalid Record People or Location.")
 	}
 	const locationTypes = new Map(
-		(parsed.tables.locations as Record<string, unknown>[]).map(row => [row.id, row.type]),
+		(tables.locations as Record<string, unknown>[]).map(row => [row.id, row.type]),
 	)
-	for (const row of parsed.tables.locations as Record<string, unknown>[]) {
+	for (const row of tables.locations as Record<string, unknown>[]) {
 		const parentType = row.parent_id == null ? null : locationTypes.get(row.parent_id)
 		if (
 			!isText(row.id) ||
@@ -230,7 +277,7 @@ export function parseImportFile(text: string): FinpointExport {
 		)
 			throw new Error("This backup contains an invalid Location.")
 	}
-	for (const row of parsed.tables.records as Record<string, unknown>[]) {
+	for (const row of tables.records as Record<string, unknown>[]) {
 		const treatment = row.treatment_choice as Record<string, unknown> | undefined
 		const budget = row.monthly_budget_choice as Record<string, unknown> | undefined
 		const validTreatment =
@@ -262,28 +309,45 @@ export function parseImportFile(text: string): FinpointExport {
 		)
 			throw new Error("This backup contains an invalid Record choice.")
 	}
-	const startDate = parsed.settings?.default_filter_start_date
+}
+
+/** Validates the settings a backup carries; one it lacks falls back to its default. */
+function parseBackupSettings(settings: Partial<FinpointSettings> | undefined): FinpointSettings {
+	const startDate = settings?.default_filter_start_date
 	if (startDate != null && !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
 		throw new Error("This backup contains an invalid default filter date.")
 	}
-	const endDateToday = parsed.settings?.default_filter_end_date_today
+	const endDateToday = settings?.default_filter_end_date_today
 	if (endDateToday != null && typeof endDateToday !== "boolean") {
 		throw new Error("This backup contains an invalid default end-date setting.")
 	}
-	const country = parsed.settings?.default_location_country
-	const city = parsed.settings?.default_location_city
+	const country = settings?.default_location_country
+	const city = settings?.default_location_city
 	if (
 		(country != null && !(isText(country) && country.trim())) ||
 		(city != null && !(isText(city) && city.trim()))
 	)
 		throw new Error("This backup contains an invalid default location.")
-	const pageSize = parsed.settings?.default_page_size
+	const pageSize = settings?.default_page_size
 	if (pageSize != null && !(Number.isInteger(pageSize) && pageSize >= 1 && pageSize <= 250)) {
 		throw new Error("This backup contains an invalid default rows per page.")
 	}
-	const statementIds = new Set((parsed.tables.statements as { id?: unknown }[]).map(s => s.id))
+	return {
+		default_filter_start_date: startDate ?? DEFAULT_SETTINGS.default_filter_start_date,
+		default_filter_end_date_today:
+			endDateToday ?? DEFAULT_SETTINGS.default_filter_end_date_today,
+		default_page_size: pageSize ?? DEFAULT_SETTINGS.default_page_size,
+		default_location_country:
+			country === undefined ? DEFAULT_SETTINGS.default_location_country : country,
+		default_location_city: city === undefined ? DEFAULT_SETTINGS.default_location_city : city,
+	}
+}
+
+/** Keeps each Separate pair whose Statements are both in the backup, ordered and listed once. */
+function normalizeDismissals(tables: FinpointExport["tables"]) {
+	const statementIds = new Set((tables.statements as { id?: unknown }[]).map(s => s.id))
 	const dismissals = new Map<string, { statement_id: string; other_statement_id: string }>()
-	for (const row of parsed.tables.duplicate_dismissals as Record<string, unknown>[]) {
+	for (const row of tables.duplicate_dismissals as Record<string, unknown>[]) {
 		const { statement_id: a, other_statement_id: b } = row
 		if (typeof a !== "string" || typeof b !== "string" || a === b) continue
 		if (!statementIds.has(a) || !statementIds.has(b)) continue
@@ -294,32 +358,7 @@ export function parseImportFile(text: string): FinpointExport {
 			other_statement_id,
 		})
 	}
-	const broken = brokenReferences(parsed.tables)
-	if (broken.length)
-		throw new Error(
-			`This backup refers to rows that are not in it: ${broken.slice(0, 3).join("; ")}${broken.length > 3 ? `; and ${broken.length - 3} more` : ""}. Nothing was changed.`,
-		)
-	return {
-		...(parsed as Omit<FinpointExport, "settings">),
-		tables: {
-			...parsed.tables,
-			categories: (parsed.tables.categories as Record<string, unknown>[]).map(category => ({
-				...category,
-				analytics_treatment: category.analytics_treatment ?? "automatic",
-			})),
-			duplicate_dismissals: [...dismissals.values()],
-		},
-		settings: {
-			default_filter_start_date: startDate ?? DEFAULT_SETTINGS.default_filter_start_date,
-			default_filter_end_date_today:
-				endDateToday ?? DEFAULT_SETTINGS.default_filter_end_date_today,
-			default_page_size: pageSize ?? DEFAULT_SETTINGS.default_page_size,
-			default_location_country:
-				country === undefined ? DEFAULT_SETTINGS.default_location_country : country,
-			default_location_city:
-				city === undefined ? DEFAULT_SETTINGS.default_location_city : city,
-		},
-	}
+	return [...dismissals.values()]
 }
 
 /** Each stored id a row points at that no row in the backup has, as readable lines. */

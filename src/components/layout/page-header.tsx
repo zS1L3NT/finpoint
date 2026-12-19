@@ -14,8 +14,9 @@ export default function PageHeader({
 }: {
 	title: React.ReactNode
 	subtitle?: React.ReactNode
-	description: React.ReactNode
-	icon: string
+	/** A kicker above the title, for what the title alone does not say. */
+	description?: React.ReactNode
+	icon?: string
 	actions?: React.ReactNode
 	back?: HistoryItem
 }) {
@@ -44,10 +45,12 @@ export default function PageHeader({
 				) : null}
 
 				<div className="flex min-w-0 flex-col gap-1">
-					<div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-						<IconifyIcon icon={Icon} className="size-3.5" />
-						{description}
-					</div>
+					{description ? (
+						<div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+							{Icon ? <IconifyIcon icon={Icon} className="size-3.5" /> : null}
+							{description}
+						</div>
+					) : null}
 					<h2 className="text-xl font-semibold tracking-tight break-words md:text-2xl">
 						{title}
 					</h2>

@@ -1,0 +1,13 @@
+diff --git a/app/categories/page.tsx b/app/categories/page.tsx
+index 25ea09c8..1aff7479 100644
+--- a/app/categories/page.tsx
++++ b/app/categories/page.tsx
+@@ -191,7 +191,7 @@ function CategoryGroup({
+ 					{category.children.map(child => (
+ 						<li
+ 							key={child.id}
+-							className="relative before:absolute before:top-1/2 before:left-7 before:h-px before:w-4 before:bg-border sm:before:left-8"
++							className="relative ml-12 w-1/2 before:absolute before:top-1/2 before:left-7 before:h-px before:w-4 before:bg-border sm:before:left-8"
+ 						>
+ 							<CategoryRow category={child} onEdit={() => onEdit(child)} child />
+ 						</li>
