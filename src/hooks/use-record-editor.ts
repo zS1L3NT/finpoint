@@ -5,23 +5,26 @@ import type { Record } from "@/types"
 
 export function useRecordEditor() {
 	const [editingRecord, setEditingRecord] = useState<RecordDetail | null>(null)
-	const loadingRef = useRef<string | null>(null)
+	const latest = useRef(0)
 
 	const handleEdit = useCallback(async (record: Pick<Record, "id">) => {
-		if (loadingRef.current) return
-		loadingRef.current = record.id
+		const request = ++latest.current
 		try {
-			setEditingRecord(await getRecord(record.id))
+			const detail = await getRecord(record.id)
+			if (request === latest.current) setEditingRecord(detail)
 		} catch {
-			toast.error("Unable to open this Record.")
-		} finally {
-			loadingRef.current = null
+			if (request === latest.current) toast.error("Unable to open this Record.")
 		}
+	}, [])
+
+	const dropPendingEdit = useCallback(() => {
+		latest.current++
 	}, [])
 
 	return {
 		editingRecord,
 		handleEdit,
+		dropPendingEdit,
 		setEditingRecord,
 	}
 }

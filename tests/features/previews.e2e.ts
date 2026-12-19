@@ -6,8 +6,10 @@ import {
 	colourDistance,
 	commonestColour,
 	fact,
+	holdReads,
 	paintedRegion,
 	populatedWith,
+	releaseReads,
 	rowLink,
 } from "../support/record-editing"
 
@@ -182,6 +184,74 @@ test("Records and Statements: their old page addresses open the read-only previe
 			.getByText("Uniqlo Basics · Contactless 1001")
 			.filter({ visible: true }),
 	).toBeVisible()
+})
+
+/** Counts the app's reads of each Record by id, so a test can tell the address it followed. */
+async function countRecordReads(page: Page) {
+	await page.evaluate(() => {
+		const reads: Record<string, number> = {}
+		Object.assign(window, { recordReads: reads })
+		const get = IDBObjectStore.prototype.get
+		IDBObjectStore.prototype.get = function (
+			this: IDBObjectStore,
+			key: IDBValidKey | IDBKeyRange,
+		) {
+			if (this.name === "records") reads[String(key)] = (reads[String(key)] ?? 0) + 1
+			return get.call(this, key)
+		}
+	})
+}
+const recordReads = (page: Page, id: string) =>
+	page.evaluate(
+		id => (window as unknown as { recordReads: Record<string, number> }).recordReads[id] ?? 0,
+		id,
+	)
+/** Moves the address the way Back or a link does, without reloading the page. */
+const moveTo = (page: Page, address: string) =>
+	page.evaluate(address => history.pushState(null, "", address), address)
+const frames = (page: Page) =>
+	page.evaluate(
+		() =>
+			new Promise<void>(resolve =>
+				requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+			),
+	)
+
+test("Record preview: when the address moves to another Record while the first is still being read, only the second opens", async ({
+	page,
+}) => {
+	await page.goto("/records")
+	await expect(page.getByPlaceholder(/Search title/)).toBeVisible()
+	await countRecordReads(page)
+	await holdReads(page, "records")
+	await moveTo(page, `/records?record=${IDS.records.groceries}`)
+	await expect.poll(() => recordReads(page, IDS.records.groceries)).toBeGreaterThan(0)
+	await moveTo(page, `/records?record=${IDS.records.salaryIncome}&query=marker`)
+	await expect(page.getByPlaceholder(/Search title/)).toHaveValue("marker")
+	await releaseReads(page)
+	await frames(page)
+
+	await expect(recordPreview(page)).toContainText("Monthly Salary")
+	await expect(recordPreview(page)).not.toContainText("FairPrice Run")
+	expect(new URL(page.url()).searchParams.get("record")).toBe(IDS.records.salaryIncome)
+})
+
+test("Record preview: when the address loses its Record while it is still being read, nothing opens", async ({
+	page,
+}) => {
+	await page.goto("/records")
+	await expect(page.getByPlaceholder(/Search title/)).toBeVisible()
+	await countRecordReads(page)
+	await holdReads(page, "records")
+	await moveTo(page, `/records?record=${IDS.records.groceries}`)
+	await expect.poll(() => recordReads(page, IDS.records.groceries)).toBeGreaterThan(0)
+	await moveTo(page, "/records?query=marker")
+	await expect(page.getByPlaceholder(/Search title/)).toHaveValue("marker")
+	await releaseReads(page)
+	await frames(page)
+
+	await expect(levels(page)).toHaveCount(0)
+	expect(new URL(page.url()).searchParams.get("record")).toBeNull()
 })
 
 test("Record preview: closing one opened from its address drops it from the URL, so a reload stays on the list", async ({

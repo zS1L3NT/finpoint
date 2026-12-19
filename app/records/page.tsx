@@ -66,14 +66,16 @@ export default function RecordsPage() {
 		nodes: [],
 		home: { country: null, city: null },
 	}
-	const { editingRecord, handleEdit, setEditingRecord } = useRecordEditor()
+	const { editingRecord, handleEdit, dropPendingEdit, setEditingRecord } = useRecordEditor()
 	const { query, pageSize, paginate, handleQueryChange, setParams } = usePaginatedTableState()
 
 	// `?record=` opens one over the list: the links that once led to a Record's own page.
 	const linked = searchParams.get("record")
 	useEffect(() => {
-		if (linked) void handleEdit({ id: linked })
-	}, [linked, handleEdit])
+		if (!linked) return
+		void handleEdit({ id: linked })
+		return dropPendingEdit
+	}, [linked, handleEdit, dropPendingEdit])
 	const closeRecord = () => {
 		setEditingRecord(null)
 		if (linked) setParams({ record: null }, { replace: true })
