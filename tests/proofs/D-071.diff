@@ -1,8 +1,8 @@
-diff --git a/src/logic/suggestions.ts b/src/logic/suggestions.ts
-index a847d552..097dd756 100644
---- a/src/logic/suggestions.ts
-+++ b/src/logic/suggestions.ts
-@@ -723,7 +723,15 @@ function suggest(
+diff --git a/src/logic/suggestion-engine.ts b/src/logic/suggestion-engine.ts
+index ec869e24..8e7a6f1b 100644
+--- a/src/logic/suggestion-engine.ts
++++ b/src/logic/suggestion-engine.ts
+@@ -650,7 +650,15 @@ export function suggest(
  			if (score >= MIN_SHARE)
  				chips.push(
  					field === "location"

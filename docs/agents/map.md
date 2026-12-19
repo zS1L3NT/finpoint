@@ -16,10 +16,10 @@ Which files and tests make up a feature. Built from the code (`src/routes.ts`, e
 | **Budgets** (**Budget**, custom period) and a Budget's page | `/budgets`, `/budgets/[id]` | `app/budgets/page.tsx`, `app/budgets/[id]/page.tsx` | `budgets`, `categories` | `budgets`, `charts` · `budgets` |
 | **Monthly Budget** editor and amount rules (**Monthly Budget amount**) | none, a dialog opened from the Dashboard scope picker; Categories and Statement Rules pick a default one | `src/components/dialogs/monthly-budget.tsx`, `app/(month)/page.tsx` | `monthly-budgets` | `dashboard`, `editors` · `monthly-budgets` |
 | **Categories**, **Subcategory**, **Treatment** defaults | `/categories` | `app/categories/page.tsx` | `categories`, `monthly-budgets` | `categories` · `categories` |
-| **Statement Rules** | `/statement-rules` | `app/statement-rules/page.tsx` | `statement-rules`, `suggestions` (`suggestedStatementRules`), `monthly-budgets`, `categories` | `statement-rules`, `editors` · `statement-rules`, `suggestions` |
+| **Statement Rules** | `/statement-rules` | `app/statement-rules/page.tsx` | `statement-rules`, `rule-suggestions` (also exported by `suggestions`), `monthly-budgets`, `categories` | `statement-rules`, `editors` · `statement-rules`, `suggestions` |
 | **Importer** | `/importer` | `app/importer/page.tsx` | `importer`, `accounts`, `validate` | `importer` · `importer` |
 | **Data**, the Data page: backup, restore, clear, demo data, Google Drive. Code calls it `sync` | `/sync` | `app/sync/page.tsx` | `workspace`, `drive-sync`, `auto-sync`, `sync-presentation`, `shared`; persistence in `src/data/` | `data` · `backup`, `drive-sync`, `drive-auth`, `auto-sync`, `sync-presentation`, `migrations` |
-| **Settings**, default filters and **Location**, plus the suggestion accuracy readout | `/settings` | `app/settings/page.tsx` | `settings`, `locations`, `pagination`, `statement-rules`, `suggestions` (`suggestionAccuracy`), `categories`, `validate` | `settings` · `settings`, `locations` |
+| **Settings**, default filters and **Location**, plus the suggestion accuracy readout | `/settings` | `app/settings/page.tsx` | `settings`, `locations`, `pagination`, `statement-rules`, `suggestion-accuracy` (also exported by `suggestions`), `categories`, `validate` | `settings` · `settings`, `locations` |
 | Privacy Policy, Terms of Service (static server components) | `/privacy`, `/terms` | `app/privacy/page.tsx`, `app/terms/page.tsx` | none | `shell` |
 | Google OAuth broker (financial data never touches it) | `/api/auth/exchange`, `/api/auth/token`, `/api/auth/logout` | `app/api/auth/*/route.ts` | none; client in `src/data/google-drive.ts` | `data` · `drive-auth` |
 | Shell: sidebar, header, modals, navigation history, route loading | every route | `app/layout.tsx`, `app/providers.tsx`, `src/components/layout/` | none | `shell` |
@@ -28,5 +28,6 @@ Every route string comes from `src/routes.ts` (`pathDashboard`, `pathAllocator`,
 
 ## Where a module sits
 
+- **Suggestions** are three features behind one facade, `src/logic/suggestions.ts`, which every caller imports: Record chips (`prepareSuggestions`, `recordSuggestions`, `similarStatements`), Statement Rule mining (`rule-suggestions.ts`) and the accuracy replay (`suggestion-accuracy.ts`). The learner is `suggestion-engine.ts`, with no Dexie; `suggestion-tables.ts` is the one Dexie read that feeds it.
 - **Incomplete Record** logic lives in `pending.ts` (`isIncompleteRecord`, `incompleteBadges`); **Pending Statement** replacement is in `statements.ts` and `replacements.ts`; card-number masking (D-009) is in `replacements.ts` too.
 - **Layers:** `app/**/page.tsx` and `src/components/*` render and call `src/logic/*`; only `src/logic/*` imports `src/data/*` (`AGENTS.md`).
