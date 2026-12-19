@@ -6,7 +6,12 @@
 
 import { DateTime } from "luxon"
 import { round2 } from "@/lib/utils"
-import { type AnalyticsRecord, contribution, summarize } from "@/logic/analytics"
+import {
+	type AnalyticsRecord,
+	type AnalyticsSummary,
+	contribution,
+	summarize,
+} from "@/logic/analytics"
 import {
 	buildMonthlyBudgets,
 	comparisonSummaries,
@@ -326,9 +331,9 @@ export function buildCashflowHistory(
 }
 
 export function buildSeries(
-	summary: ReturnType<typeof summarize>,
-	futureSummary: ReturnType<typeof summarize>,
-	included: { summary: ReturnType<typeof summarize> }[],
+	summary: AnalyticsSummary,
+	futureSummary: AnalyticsSummary,
+	included: { summary: AnalyticsSummary }[],
 	days: number,
 	actualDays: number,
 	projectedDailySpending: number | null,
@@ -380,8 +385,8 @@ export function buildSeries(
 
 export function buildProjection(
 	date: DateTime,
-	summary: ReturnType<typeof summarize>,
-	futureSummary: ReturnType<typeof summarize>,
+	summary: AnalyticsSummary,
+	futureSummary: AnalyticsSummary,
 	monthlyBudgets: {
 		amount: number | null
 		spending: number

@@ -37,10 +37,10 @@ import { useStagedMount } from "@/hooks/use-staged-mount"
 import { useUrlParams } from "@/hooks/use-url-params"
 import { themeColor } from "@/lib/palette"
 import { cn, formatCurrency, pluralize } from "@/lib/utils"
+import type { AnalyticsSummary } from "@/logic/analytics"
 import { getDashboardView, type TrendMonth } from "@/logic/dashboard"
 import { hasWorkspaceActivity, loadDemoWorkspace } from "@/logic/workspace"
 import { pathAllocator, pathImporter, pathStatements } from "@/routes"
-import type { AnalyticsSummary } from "@/types"
 
 type DashboardView = Awaited<ReturnType<typeof getDashboardView>>
 type DashboardData = DashboardView["dashboard"]

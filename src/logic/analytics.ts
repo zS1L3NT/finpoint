@@ -82,7 +82,7 @@ export function contribution(treatment: AnalyticsTreatment, amount: number) {
 	}
 }
 
-type AnalyticsSummary = {
+export type AnalyticsSummary = {
 	income: number
 	spending: number
 	gross_spending: number

@@ -132,44 +132,6 @@ export type MonthlyBudget = {
 	amount?: number | null
 }
 
-export type AnalyticsSummary = {
-	income: number
-	spending: number
-	gross_spending: number
-	refunds: number
-	contributions: number
-	withdrawals: number
-	surplus: number
-	surplus_rate: number | null
-	incomplete_income: number
-	incomplete_spending: number
-	incomplete_gross_spending: number
-	incomplete_refunds: number
-	incomplete_count: number
-	unbudgeted_count: number
-	daily: Array<{
-		date: string
-		income: number
-		spending: number
-		contributions: number
-		withdrawals: number
-		net: number
-		records: number
-	}>
-	categories: Array<{
-		id: string
-		name: string
-		icon: string
-		color: string
-		spending: number
-		outflow: number
-		refunds: number
-		records: number
-		monthly_budget_spending: { [monthlyBudgetId: string]: number }
-	}>
-	monthlyBudgets: Array<MonthlyBudget & { spending: number; records: number }>
-}
-
 /** Rules only read the Statement description; text comparisons ignore case. */
 export type RuleCondition = {
 	operator: "contains" | "equals" | "regex"

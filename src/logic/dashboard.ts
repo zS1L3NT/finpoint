@@ -3,7 +3,12 @@
 // Invariants: getDashboardView is the only public read.
 
 import { DateTime } from "luxon"
-import { type AnalyticsRecord, contribution, summarize } from "@/logic/analytics"
+import {
+	type AnalyticsRecord,
+	type AnalyticsSummary,
+	contribution,
+	summarize,
+} from "@/logic/analytics"
 import {
 	buildCashflowHistory,
 	buildPaceView,
@@ -269,10 +274,7 @@ function avg(values: (number | null)[]): number | null {
 	return defined.reduce((a, b) => a + b, 0) / defined.length
 }
 
-function buildComparison(
-	summary: ReturnType<typeof summarize>,
-	included: { summary: ReturnType<typeof summarize> }[],
-) {
+function buildComparison(summary: AnalyticsSummary, included: { summary: AnalyticsSummary }[]) {
 	const result = { count: included.length } as { count: number } & Record<
 		"income" | "spending" | "surplus" | "surplus_rate",
 		{ average: number | null; difference: number | null }
@@ -301,7 +303,7 @@ function buildComparison(
 }
 
 function buildCategories(
-	summary: ReturnType<typeof summarize>,
+	summary: AnalyticsSummary,
 	included: {
 		summary: {
 			categories: {

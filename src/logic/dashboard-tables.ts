@@ -15,7 +15,7 @@ import {
 	type StatementRow,
 } from "@/data/db"
 import { round2 } from "@/lib/utils"
-import { type AnalyticsRecord, summarize } from "@/logic/analytics"
+import { type AnalyticsRecord, type AnalyticsSummary, summarize } from "@/logic/analytics"
 import {
 	type AllocationTally,
 	isIncompleteRecord,
@@ -254,8 +254,8 @@ export type ScopedMonth = ReturnType<typeof scopeMonth>
 
 export function buildMonthlyBudgets(
 	date: DateTime,
-	summary: ReturnType<typeof summarize>,
-	included: { summary: ReturnType<typeof summarize> }[],
+	summary: AnalyticsSummary,
+	included: { summary: AnalyticsSummary }[],
 	monthlyBudgetRows: MonthlyBudgetRow[],
 	amounts: MonthlyBudgetAmountRow[],
 	defaults: MonthlyBudgetDefaultRow[],
