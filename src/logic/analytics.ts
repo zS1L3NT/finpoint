@@ -3,12 +3,13 @@
 // Invariants: a refund subtracts from spending.
 
 import { fromCents, toCents } from "@/logic/shared"
+import type { AnalyticsTreatment } from "@/types"
 
 export type AnalyticsRecord = {
 	id: string
 	amount: number
 	datetime: string
-	analytics_treatment: string
+	analytics_treatment: AnalyticsTreatment
 	monthly_budget_id: string | null
 	is_incomplete: boolean
 	category: { id: string; name: string; icon: string; color: string } | null
@@ -54,7 +55,7 @@ export function compareRecords(
 	)
 }
 
-export function contribution(treatment: string, amount: number) {
+export function contribution(treatment: AnalyticsTreatment, amount: number) {
 	const cents = toCents(amount)
 	switch (treatment) {
 		case "income":
@@ -70,7 +71,7 @@ export function contribution(treatment: string, amount: number) {
 			}
 		case "neutral":
 			return { income: 0, spending: 0, contributions: 0, withdrawals: 0 }
-		default:
+		case "automatic":
 			return {
 				income: Math.max(cents, 0),
 				spending: Math.max(-cents, 0),
