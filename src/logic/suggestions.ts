@@ -41,7 +41,6 @@ export async function recordSuggestions(input: {
 	})
 }
 
-/** Other allocable Statements that look like the same activity as the selection. */
 export async function similarStatements(statementIds: string[]) {
 	if (!statementIds.length) return []
 	const tables = await loadSuggestionTables()

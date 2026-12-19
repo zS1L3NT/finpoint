@@ -61,10 +61,8 @@ export function descriptionSimilarity(statements: { id: string; description: str
 	return {
 		tokensOf,
 		weight,
-		/** Whether a word appears in more than one Statement, so it can match anything. */
 		shared: (token: string) => (frequency.get(token) ?? 0) > 1,
 		similarity,
-		/** How alike two of the given Statements are, by id. */
 		compare: (a: string, b: string) => similarity(tokensOf.get(a) ?? [], tokensOf.get(b) ?? []),
 	}
 }

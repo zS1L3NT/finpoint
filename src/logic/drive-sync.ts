@@ -73,7 +73,6 @@ export async function setDriveSyncPaused(paused: boolean): Promise<void> {
 	else await db.meta.delete(PAUSED_KEY)
 }
 
-/** Stamp a completed Drive round trip (data moved or not). */
 export async function markDriveChecked(): Promise<void> {
 	await db.meta.put({ key: LAST_CHECK_KEY, value: new Date().toISOString() })
 }

@@ -174,7 +174,6 @@ export async function replacementCandidates(pendingId: string, options: Replacem
 	return rankReplacements(pendingId, options, await replacementSimilarity())
 }
 
-/** Suggested replacement count per pending Statement, using the same rules as `replacementCandidates`. */
 export async function suggestedReplacementCounts(pendingIds: string[]) {
 	const counts: Record<string, number> = {}
 	const similarity = await replacementSimilarity()

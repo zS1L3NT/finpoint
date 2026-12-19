@@ -13,15 +13,11 @@ type IncompleteBadgeItem = {
 }
 
 export type AllocationTally = {
-	/** Sum of allocated amounts. */
 	sum: number
-	/** Number of allocated statements. */
 	count: number
-	/** How many of those statements are Pending Statements. */
 	pending: number
 }
 
-/** Ids of Pending Statements (handwritten placeholders not yet in a bank feed). */
 export async function pendingStatementIds(): Promise<Set<string>> {
 	return new Set((await db.statements.where("is_pending").equals(1).primaryKeys()) as string[])
 }
