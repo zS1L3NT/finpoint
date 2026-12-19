@@ -25,6 +25,8 @@ export const TARGETS: Record<string, string[]> = {
 	budgets: ["budgets"],
 	categories: ["categories"],
 	dashboard: ["dashboard"],
+	"dashboard-pace": ["dashboard"],
+	"dashboard-tables": ["dashboard"],
 	"drive-sync": ["drive-sync"],
 	duplicates: ["duplicates"],
 	"filter-params": ["filter-params"],

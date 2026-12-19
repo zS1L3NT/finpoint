@@ -1,8 +1,8 @@
-diff --git a/src/logic/dashboard.ts b/src/logic/dashboard.ts
-index cc1b2de5..0941d88a 100644
---- a/src/logic/dashboard.ts
-+++ b/src/logic/dashboard.ts
-@@ -630,7 +630,7 @@ export async function getPaceView(
+diff --git a/src/logic/dashboard-pace.ts b/src/logic/dashboard-pace.ts
+index 5796453a..c4d9e5b2 100644
+--- a/src/logic/dashboard-pace.ts
++++ b/src/logic/dashboard-pace.ts
+@@ -91,7 +91,7 @@ export function buildPaceView(
  	if (scope === "all") {
  		forecast.unshift({
  			id: "total",

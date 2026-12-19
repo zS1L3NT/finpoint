@@ -1,6 +1,8 @@
---- a/src/logic/dashboard.ts
-+++ b/src/logic/dashboard.ts
-@@ -875,7 +875,7 @@
+diff --git a/src/logic/dashboard-pace.ts b/src/logic/dashboard-pace.ts
+index 5796453a..5b3a43a6 100644
+--- a/src/logic/dashboard-pace.ts
++++ b/src/logic/dashboard-pace.ts
+@@ -420,7 +420,7 @@ export function buildProjection(
  		: 0
  	return {
  		available: true,
