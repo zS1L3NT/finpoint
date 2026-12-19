@@ -66,7 +66,8 @@ Project-specific code style rules preserved from the previous guide.
 - TS/TSX uses tabs via Biome.
 - Use `import type` for type-only dependencies and `React.X` for React types.
 - Controlled dialog/sheet props use `isOpen`/`setIsOpen`.
-- In comments, mention removed stacks (Laravel, Inertia, Vite) only where that history explains a current decision.
+- Comments follow pstack's no-comments rule, which overrides "Treat comments as code with intent" above. A comment stays only for a constraint outside our code (a library, browser or platform rule), a public contract the signature cannot show (ordering, atomicity, exceptions), a compatibility reason (old data or hashes that must still match), or a license. When a comment explains our own code, reshape the code (name, type, extract) and delete the comment.
+- Module headers in `src/logic` and `src/data` state only what the module owns and its invariants.
 - Inspect equivalent existing flows before implementing. Mirror local route, page, form, dialog, and table patterns.
 - Keep one implementation per shared domain rule/helper. Reuse existing components/helpers, or extract the smallest shared helper that matches the local style.
 - When a display rule changes globally, centralize it in the shared table/component/utility path when practical.
@@ -137,6 +138,7 @@ What fails when a rule is broken. *review* means nothing mechanical checks it, s
 | `import type` for type-only dependencies | Biome `useImportType` (`bun lint:check`) | a type-only import is written as a value import |
 | Kebab-case filenames | Biome `useFilenamingConvention` (`bun lint:check`) | a file in `app/`, `src/` or `tests/` has a name that is not kebab-case (`[id]` and `(group)` folders pass) |
 | `React.X` types, not React types imported by name | `lint/react-types.grit` | `import type { X } from "react"` or `import { type X } from "react"` in `app/` or `src/` |
+| Comments only for external constraints, public contracts, compatibility and licenses | *review* (the no-comments pass) | nothing: whether a comment explains our own code needs judgment |
 | `isOpen`/`setIsOpen`, declaration order | *review* | nothing: a prop named `open` is not always a dialog's (a `SelectionBar` has one), a prop name needs the meaning of the prop, and order is relative to the neighbours |
 | Logic functions read validate, persist, return; form dialogs use `useApiFormErrors` | *review* | nothing: the order is the shape of a function body, and the Record creator and editor handle errors themselves on purpose |
 | Clear filters is a quiet ghost button (D-005) | `lint/D-005.grit` | `variant="destructive"`, or Clear without `variant="ghost"`, in `src/components/table/filter-bar.tsx` |
