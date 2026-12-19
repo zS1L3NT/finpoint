@@ -68,7 +68,6 @@ function Step({
 }
 
 export default function ImporterPage() {
-	const [files, setFiles] = useState<File[]>([])
 	const [fileInputKey, setFileInputKey] = useState(0)
 	const fileInputRef = useRef<HTMLInputElement>(null)
 	const [dragging, setDragging] = useState(false)
@@ -100,7 +99,7 @@ export default function ImporterPage() {
 				const accountName = isNewAccount ? value.account_name : undefined
 				const data = await importStatements({
 					bank: value.bank as BankId,
-					files,
+					files: value.files,
 					accountId,
 					accountName,
 				})
@@ -118,7 +117,6 @@ export default function ImporterPage() {
 				})
 				setResult(data)
 				form.reset()
-				setFiles([])
 				setFileInputKey(key => key + 1)
 			} catch (cause) {
 				if (cause instanceof ValidationError) {
@@ -134,6 +132,7 @@ export default function ImporterPage() {
 	const { single } = bankMeta(bank)
 	const accountSelect = useStore(form.store, state => state.values.account_select)
 	const submitting = useStore(form.store, state => state.isSubmitting)
+	const files = useStore(form.store, state => state.values.files)
 
 	return (
 		<>
@@ -208,9 +207,12 @@ export default function ImporterPage() {
 															form.setFieldValue("account_id", "")
 															form.setFieldValue("account_name", "")
 															if (item.single) {
-																const first = files.slice(0, 1)
-																form.setFieldValue("files", first)
-																setFiles(first)
+																form.setFieldValue(
+																	"files",
+																	form
+																		.getFieldValue("files")
+																		.slice(0, 1),
+																)
 															}
 															clearApiError(field.name)
 															clearApiError("account_select")
@@ -331,7 +333,6 @@ export default function ImporterPage() {
 									const pick = (picked: File[]) => {
 										const next = single ? picked.slice(0, 1) : picked
 										field.handleChange(next)
-										setFiles(next)
 										clearApiError(field.name)
 									}
 
