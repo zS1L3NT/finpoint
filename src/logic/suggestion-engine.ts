@@ -387,7 +387,7 @@ function tally(field: RuleField, clues: { record: LearnedRecord; weight: number 
  * typed title are the other, weighted against it as learned, and stand in alone when no
  * Statement is selected.
  */
-function rank(evidence: Evidence, field: RuleField, w: Weights) {
+function rank(evidence: Evidence, field: RuleField, w: Weights, withReasons = true) {
 	const byStatements = tally(
 		field,
 		evidence.statements.map(clue => ({ record: clue.record, weight: weigh(clue, w) })),
@@ -419,7 +419,9 @@ function rank(evidence: Evidence, field: RuleField, w: Weights) {
 				...(share > current.lead
 					? {
 							lead: share,
-							reason: `Learned from ${pluralize(entry.records.size, "past Record")} ${source.kind} “${entry.latest.title}”`,
+							reason: withReasons
+								? `Learned from ${pluralize(entry.records.size, "past Record")} ${source.kind} “${entry.latest.title}”`
+								: "",
 						}
 					: { lead: current.lead, reason: current.reason }),
 			})
@@ -427,43 +429,10 @@ function rank(evidence: Evidence, field: RuleField, w: Weights) {
 	return [...scores.entries()].sort(([, a], [, b]) => b.score - a.score)
 }
 
-/**
- * The value a field's first chip would offer, if any: the same scores as rank without the
- * reasons, since learning asks this thousands of times.
- */
+/** The value a field's first chip would offer, if any; learning asks this thousands of times. */
 function topValue(evidence: Evidence, field: RuleField, w: Weights) {
-	const scores = new Map<string, number>()
-	const add = (clues: { record: LearnedRecord; weight: number }[], share: number) => {
-		const total = clues.reduce((sum, clue) => sum + clue.weight, 0)
-		if (!total) return 0
-		for (const { record, weight } of clues)
-			if (weight)
-				for (const value of FIELD_VALUES[field](record))
-					scores.set(value, (scores.get(value) ?? 0) + (weight / total) * share)
-		return share
-	}
-	const statements = evidence.statements.map(clue => ({
-		record: clue.record,
-		weight: weigh(clue, w),
-	}))
-	const titled =
-		field === "title"
-			? []
-			: evidence.titled.map(({ record, days }) => ({
-					record,
-					weight: 0.5 ** (days / w.halfLife),
-				}))
-	const fromStatements = add(statements, 1)
-	const fromTitle = add(titled, fromStatements ? w.title : 1)
-	const scale = fromStatements + fromTitle
-	let best: string | null = null
-	let top = 0
-	for (const [value, score] of scores)
-		if (score > top) {
-			top = score
-			best = value
-		}
-	return best && scale && top / scale >= MIN_SHARE ? best : null
+	const [top] = rank(evidence, field, w, false)
+	return top && top[1].score >= MIN_SHARE ? top[0] : null
 }
 
 export function allocatedStatements(tables: SuggestionTables) {
