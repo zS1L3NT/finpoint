@@ -24,6 +24,30 @@ const WIDEN = {
 	},
 }
 
+type RecordSearchProps = {
+	title: string
+	placeholder?: string
+	filters?: RecordFilters
+	/** Amount being attached; Records whose remaining amount equals it are surfaced first. */
+	target?: number
+	/** What the date toggle widens to: "older" drops only `start_date`; "all" drops the whole range. */
+	widen?: "older" | "all"
+	isOpen: boolean
+	setIsOpen: (isOpen: boolean) => void
+	trigger?: React.ReactNode
+} & (
+	| {
+			/** Single pick: a click acts immediately. */
+			handler: (record: Record) => Promise<void>
+			onSelectMany?: undefined
+	  }
+	| {
+			/** Multi pick: rows toggle selection and the footer confirms them in one batch. */
+			onSelectMany: (records: Record[]) => Promise<void>
+			handler?: undefined
+	  }
+)
+
 export default function RecordSearchSheet({
 	title,
 	placeholder,
@@ -35,22 +59,7 @@ export default function RecordSearchSheet({
 	handler,
 	onSelectMany,
 	trigger,
-}: {
-	title: string
-	placeholder?: string
-	filters?: RecordFilters
-	/** Amount being attached; Records whose remaining amount equals it are surfaced first. */
-	target?: number
-	/** What the date toggle widens to: "older" drops only `start_date`; "all" drops the whole range. */
-	widen?: "older" | "all"
-	isOpen: boolean
-	setIsOpen: (isOpen: boolean) => void
-	/** Single-pick callback (clicks act immediately). */
-	handler?: (record: Record) => Promise<void>
-	/** Multi-pick callback (rows toggle selection; footer confirms in one batch). */
-	onSelectMany?: (records: Record[]) => Promise<void>
-	trigger?: React.ReactNode
-}) {
+}: RecordSearchProps) {
 	const multiple = !!onSelectMany
 	const [widened, setWidened] = useState(false)
 	const [attachingId, setAttachingId] = useState<string | null>(null)
@@ -150,7 +159,6 @@ export default function RecordSearchSheet({
 							toggleRecord(record)
 							return
 						}
-						if (!handler) return
 						setAttachingId(record.id)
 						try {
 							await handler(record)
