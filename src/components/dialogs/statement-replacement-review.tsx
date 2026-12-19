@@ -13,17 +13,11 @@ import {
 } from "@/components/ui/dialog"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { classForCurrency, cn, formatCurrency, formatDatetime, pluralize } from "@/lib/utils"
-import { getRecord } from "@/logic/records"
 import { replacementReview, replacePendingStatement } from "@/logic/replacements"
 import { ValidationError } from "@/logic/validate"
 import type { Statement } from "@/types"
 
-type ReviewAllocation = Awaited<ReturnType<typeof getRecord>> & {
-	allocation_amount: number
-}
-type ReplacementReview = Omit<Awaited<ReturnType<typeof replacementReview>>, "allocations"> & {
-	allocations: ReviewAllocation[]
-}
+type ReplacementReview = Awaited<ReturnType<typeof replacementReview>>
 
 export default function StatementReplacementReviewDialog({
 	statement,
@@ -56,24 +50,7 @@ export default function StatementReplacementReviewDialog({
 		setError(null)
 		replacementReview(pendingStatement.id, statement.id).then(
 			result => {
-				void (async () => {
-					try {
-						const allocations = await Promise.all(
-							result.allocations.map(async allocation => ({
-								...(await getRecord(allocation.id)),
-								allocation_amount: allocation.allocation_amount,
-							})),
-						)
-						if (!cancelled) setReview({ ...result, allocations })
-					} catch (fetchError) {
-						if (cancelled) return
-						setError(
-							fetchError instanceof Error
-								? fetchError.message
-								: "The replacement could not be reviewed.",
-						)
-					}
-				})()
+				if (!cancelled) setReview(result)
 			},
 			(fetchError: unknown) => {
 				if (cancelled) return

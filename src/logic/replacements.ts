@@ -8,6 +8,7 @@
 import { db, type StatementRow } from "@/data/db"
 import { duplicateStatementIds, removeStatementDismissals } from "@/logic/duplicates"
 import { paginateItems } from "@/logic/pagination"
+import { getRecord } from "@/logic/records"
 import { toCents } from "@/logic/shared"
 import { descriptionSimilarity, SAME_ACTIVITY } from "@/logic/similarity"
 import { enrichStatements, maskDescription } from "@/logic/statement-enrichment"
@@ -289,17 +290,17 @@ export async function replacementReview(pendingId: string, statementId: string) 
 	)
 	const [pendingEnriched, statementEnriched] = await enrich([pending, statement])
 	if (!pendingEnriched || !statementEnriched) throw new Error("Statement not found.")
-	const recordIds = pendingAllocations.map(a => a.record_id)
-	const records = recordIds.length ? await db.records.where("id").anyOf(recordIds).toArray() : []
-	const amountByRecord = new Map(pendingAllocations.map(a => [a.record_id, a.amount]))
+	const allocations = await Promise.all(
+		pendingAllocations.map(async a => ({
+			...(await getRecord(a.record_id)),
+			allocation_amount: a.amount,
+		})),
+	)
 
 	return {
 		pending_statement: pendingEnriched,
 		statement: statementEnriched,
-		allocations: records.map(record => ({
-			...record,
-			allocation_amount: amountByRecord.get(record.id) ?? 0,
-		})),
+		allocations,
 		...replacementComparison(
 			{ ...statement, is_pending: statement.is_pending === 1 },
 			{ ...pending, is_pending: true },
