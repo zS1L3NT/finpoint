@@ -190,6 +190,7 @@ export default function RecordsPage() {
 
 			{editingRecord ? (
 				<RecordEditorDialog
+					key={editingRecord.id}
 					record={editingRecord}
 					statements={editingRecord.statements}
 					categories={categories}

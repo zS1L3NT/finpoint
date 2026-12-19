@@ -186,11 +186,26 @@ test("Records and Statements: their old page addresses open the read-only previe
 	).toBeVisible()
 })
 
-/** Counts the app's reads of each Record by id, so a test can tell the address it followed. */
+/**
+ * Counts the app's reads of each Record by id, so a test can tell the address it followed, and its
+ * open IndexedDB transactions, so a test can wait until every read has finished.
+ */
 async function countRecordReads(page: Page) {
 	await page.evaluate(() => {
 		const reads: Record<string, number> = {}
-		Object.assign(window, { recordReads: reads })
+		const open = { transactions: 0 }
+		Object.assign(window, { recordReads: reads, openReads: open })
+		const transaction = IDBDatabase.prototype.transaction
+		IDBDatabase.prototype.transaction = function (
+			this: IDBDatabase,
+			...args: Parameters<IDBDatabase["transaction"]>
+		) {
+			const started = transaction.apply(this, args)
+			open.transactions++
+			for (const end of ["complete", "abort", "error"])
+				started.addEventListener(end, () => open.transactions--, { once: true })
+			return started
+		}
 		const get = IDBObjectStore.prototype.get
 		IDBObjectStore.prototype.get = function (
 			this: IDBObjectStore,
@@ -209,12 +224,21 @@ const recordReads = (page: Page, id: string) =>
 /** Moves the address the way Back or a link does, without reloading the page. */
 const moveTo = (page: Page, address: string) =>
 	page.evaluate(address => history.pushState(null, "", address), address)
-const frames = (page: Page) =>
+/** Waits until no IndexedDB transaction has been open for three frames, so every read has landed. */
+const settled = (page: Page) =>
 	page.evaluate(
 		() =>
-			new Promise<void>(resolve =>
-				requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-			),
+			new Promise<void>(resolve => {
+				const open = (window as unknown as { openReads: { transactions: number } })
+					.openReads
+				let quiet = 0
+				const check = () => {
+					quiet = open.transactions === 0 ? quiet + 1 : 0
+					if (quiet === 3) resolve()
+					else requestAnimationFrame(check)
+				}
+				requestAnimationFrame(check)
+			}),
 	)
 
 test("Record preview: when the address moves to another Record while the first is still being read, only the second opens", async ({
@@ -229,7 +253,7 @@ test("Record preview: when the address moves to another Record while the first i
 	await moveTo(page, `/records?record=${IDS.records.salaryIncome}&query=marker`)
 	await expect(page.getByPlaceholder(/Search title/)).toHaveValue("marker")
 	await releaseReads(page)
-	await frames(page)
+	await settled(page)
 
 	await expect(recordPreview(page)).toContainText("Monthly Salary")
 	await expect(recordPreview(page)).not.toContainText("FairPrice Run")
@@ -248,7 +272,7 @@ test("Record preview: when the address loses its Record while it is still being 
 	await moveTo(page, "/records?query=marker")
 	await expect(page.getByPlaceholder(/Search title/)).toHaveValue("marker")
 	await releaseReads(page)
-	await frames(page)
+	await settled(page)
 
 	await expect(levels(page)).toHaveCount(0)
 	expect(new URL(page.url()).searchParams.get("record")).toBeNull()
