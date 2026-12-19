@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from "bun:test"
+import { liveQuery } from "dexie"
 import { db, type StatementRow } from "@/data/db"
 import { getAccount } from "@/logic/accounts"
 import { attachBudgetRecords, createBudget, getBudget } from "@/logic/budgets"
@@ -587,4 +588,81 @@ test("replacement suggestions: another placeholder's text never makes an import 
 	expect(
 		(await replacementCandidates(other, { scope: "suggested" })).data.map(c => c.id),
 	).toEqual(["kopitiam"])
+})
+
+test("Replace Pending: refuses a Pending Statement as the replacement, an imported one as the placeholder, and a missing one", async () => {
+	const p = await placeholder({ amount: -40 })
+	const other = await placeholder({ amount: -40, description: "Tea" })
+	await imported(row("bank", { amount: -40 }))
+
+	await expect(replacePendingStatement(other, p)).rejects.toThrow(
+		"Choose an imported Statement as the replacement.",
+	)
+	await expect(replacePendingStatement("bank", "bank")).rejects.toThrow(
+		"Choose a Pending Statement to replace.",
+	)
+	await expect(replacePendingStatement("gone", p)).rejects.toThrow("Statement not found.")
+	await expect(replacePendingStatement("bank", "gone")).rejects.toThrow("Statement not found.")
+	expect((await replacementReview(p, other)).disabled_reason).toBe(
+		"Choose an imported Statement as the replacement.",
+	)
+	const choose = { pending_statement: ["Choose a Pending Statement to replace."] }
+	await expect(replacementReview("bank", p)).rejects.toMatchObject({ errors: choose })
+	await expect(replacementCandidates("bank")).rejects.toMatchObject({ errors: choose })
+})
+
+test("replacement review: lists the Records behind the placeholder with their amounts, and fits the import by direction and capacity", async () => {
+	const p = await placeholder({ amount: -40 })
+	const lunch = await record(-25, [{ statementId: p, amount: -25 }], "Lunch")
+	const tea = await record(-15, [{ statementId: p, amount: -15 }], "Tea")
+	const incoming = await placeholder({ amount: 30, description: "Refund" })
+	await record(30, [{ statementId: incoming, amount: 30 }], "Refund")
+	await imported(
+		row("exact", { amount: -40 }),
+		row("short", { amount: -39 }),
+		row("in-exact", { amount: 30 }),
+		row("in-short", { amount: 29 }),
+		row("in-out", { amount: -30 }),
+	)
+
+	const review = await replacementReview(p, "exact")
+	expect(Object.fromEntries(review.allocations.map(a => [a.id, a.allocation_amount]))).toEqual({
+		[lunch]: -25,
+		[tea]: -15,
+	})
+	expect(review).toMatchObject({ can_replace: true, disabled_reason: null })
+	const reason = async (pendingId: string, id: string) =>
+		(await replacementReview(pendingId, id)).disabled_reason
+	expect(await reason(p, "short")).toContain("enough capacity")
+	expect(await reason(incoming, "in-exact")).toBeNull()
+	expect(await reason(incoming, "in-short")).toContain("enough capacity")
+	expect(await reason(incoming, "in-out")).toContain("same direction")
+})
+
+test("replacement candidates: the search ignores case and surrounding spaces, and suggestions count only the suggested", async () => {
+	const p = await placeholder({ description: "Coffee" })
+	await imported(
+		row("a", { description: "Coffee", amount: -11 }),
+		row("b", { description: "Bookshop", amount: -12 }),
+	)
+	const found = async (query: string) =>
+		(await replacementCandidates(p, { scope: "all", query })).data.map(c => c.id)
+
+	expect(await found("coffee")).toEqual(["a"])
+	expect(await found("  COFFEE  ")).toEqual(["a"])
+	expect(await found("   ")).toHaveLength(2)
+	expect(await suggestedReplacementCounts([p])).toEqual({ [p]: 1 })
+})
+
+test("Statement list: a live query refreshes when a Record allocates a Statement", async () => {
+	const p = await placeholder({ amount: -40 })
+	const lists: number[] = []
+	const subscription = liveQuery(() =>
+		listStatements({ account_id: "card", is_allocable: true }),
+	).subscribe(rows => lists.push(rows.length))
+	await Bun.sleep(50)
+	await record(-40, [{ statementId: p, amount: -40 }])
+	await Bun.sleep(50)
+	subscription.unsubscribe()
+	expect(lists).toEqual([1, 0])
 })

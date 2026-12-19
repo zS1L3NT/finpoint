@@ -1,6 +1,6 @@
-diff --git a/src/logic/pending.ts b/src/logic/pending.ts
---- a/src/logic/pending.ts
-+++ b/src/logic/pending.ts
+diff --git a/src/logic/incomplete-records.ts b/src/logic/incomplete-records.ts
+--- a/src/logic/incomplete-records.ts
++++ b/src/logic/incomplete-records.ts
 @@ -44,7 +44,7 @@
   * Statement (its real bank row has not arrived yet).
   */

@@ -1,13 +1,26 @@
 // Owns: the enriched Statement shape shared by the Statement list and a Record's attached
 // Statements.
-// Entry points: enrichStatement, tallyStatementAllocations, hasAllocable, compareStatements.
-// Invariants: imports neither records.ts nor statements.ts, so both can use it; a Statement with
-// an amount left is Unallocated, whether none or part is allocated; descriptions are masked
-// (D-009); the order is newest first (D-044).
+// Entry points: enrichStatement, enrichStatements, tallyStatementAllocations, hasAllocable,
+// compareStatements, maskDescription, unmaskDescription.
+// Invariants: imports neither records.ts, statements.ts nor duplicates.ts, so all can use it; a
+// Statement with an amount left is Unallocated, whether none or part is allocated; a card number
+// shows as XXXX-XXXX-XXXX-1234 wherever a description is shown or searched (D-009); the order is
+// newest first (D-044).
 
-import type { AccountRow, AllocationRow, StatementRow } from "@/data/db"
+import { type AccountRow, type AllocationRow, db, type StatementRow } from "@/data/db"
 import { round2 } from "@/lib/utils"
-import { maskDescription } from "@/logic/replacements"
+
+const CARD_NUMBER = /\b\d{4}-\d{4}-\d{4}-(\d{4})\b/
+
+export function maskDescription(description: string): string {
+	return description.replace(CARD_NUMBER, "XXXX-XXXX-XXXX-$1")
+}
+
+/** A description edited from its masked form gets the stored card number back. */
+export function unmaskDescription(edited: string, stored: string): string {
+	const card = stored.match(CARD_NUMBER)
+	return card ? edited.replace(`XXXX-XXXX-XXXX-${card[1]}`, card[0]) : edited
+}
 
 export type StatementTotals = Map<string, { sum: number; count: number }>
 
@@ -54,6 +67,22 @@ export function enrichStatement(
 			bank: "",
 		},
 	}
+}
+
+/**
+ * Enriches Statements from the database. `duplicateIds` is `duplicateStatementIds`, passed in
+ * because duplicates.ts imports this module. Keep the read order (Accounts, Allocations, then
+ * duplicates): with duplicates read first, a live list stopped refreshing when an Allocation
+ * was created.
+ */
+export async function enrichStatements(
+	statements: StatementRow[],
+	duplicateIds: () => Promise<Set<string>>,
+) {
+	const accounts = new Map((await db.accounts.toArray()).map(a => [a.id, a]))
+	const totals = tallyStatementAllocations(await db.allocations.toArray())
+	const duplicates = await duplicateIds()
+	return statements.map(statement => enrichStatement(statement, totals, duplicates, accounts))
 }
 
 export function compareStatements(

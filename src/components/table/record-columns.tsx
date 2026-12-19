@@ -8,7 +8,7 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import { canUseMonthlyBudget, treatmentLabel } from "@/lib/analytics"
 import { locationLabel, partsText, shortParts } from "@/lib/locations"
 import { classForCurrency, cn, formatCurrency, parseDatetime } from "@/lib/utils"
-import { incompleteBadges } from "@/logic/pending"
+import { incompleteBadges } from "@/logic/incomplete-records"
 import { pathRecord } from "@/routes"
 import type { Allocation, Record } from "@/types"
 

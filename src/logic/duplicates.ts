@@ -6,9 +6,9 @@
 // Statement's own Allocations win.
 
 import { db, type StatementRow } from "@/data/db"
-import { maskDescription } from "@/logic/replacements"
 import { toCents } from "@/logic/shared"
 import { descriptionSimilarity, SAME_ACTIVITY } from "@/logic/similarity"
+import { maskDescription } from "@/logic/statement-enrichment"
 import { Validator } from "@/logic/validate"
 
 const GENERIC = new Set(

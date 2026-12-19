@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "bun:test"
 import { db } from "@/data/db"
-import { incompleteBadges } from "@/logic/pending"
+import { incompleteBadges } from "@/logic/incomplete-records"
 import { getRecord, listRecords } from "@/logic/records"
 import { createPendingStatement } from "@/logic/statements"
 import { workspace } from "../support/database"

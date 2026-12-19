@@ -1,5 +1,5 @@
 // Owns: the Incomplete Record rule, shared by every read model so lists, filters and Dashboard
-// totals agree on what incomplete means. Despite the filename, it is not a "pending Record".
+// totals agree on what incomplete means.
 // Entry points: isIncompleteRecord, incompleteBadges, tallyAllocations, pendingStatementIds.
 // Invariants: Mismatch when allocations do not tally, Pending when an allocated Statement is a
 // Pending Statement, both stacking (D-046); $0.00 allocated to a $0.00 Record is complete, and a

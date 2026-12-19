@@ -26,7 +26,7 @@ Preconditions:
 
 - **Plain run.** Run `PLAYWRIGHT_SERVER=production bun run test:e2e -- tests/features/workflows.e2e.ts --project=desktop --project=mobile --workers=6`.
 - **Motion run.** Run `PLAYWRIGHT_SERVER=production PLAYWRIGHT_ANIMATIONS=1 bun run test:e2e -- tests/features/workflows.e2e.ts --workers=1`. Seven tests carry `@motion`.
-- **Logic.** Run `bun test tests/logic/statements.test.ts tests/logic/duplicates.test.ts tests/logic/pending.test.ts`.
+- **Logic.** Run `bun test tests/logic/statements.test.ts tests/logic/duplicates.test.ts tests/logic/incomplete-records.test.ts`.
 - **Mutation.** If you changed `src/logic/duplicates.ts` or `replacements.ts`, run `bun run mutation -- duplicates replacements` and report the scores against the 75% bar.
 - **Proof.** Report each `N passed` line.
 

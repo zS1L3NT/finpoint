@@ -17,13 +17,13 @@ import {
 } from "@/data/db"
 import { round2 } from "@/lib/utils"
 import { type AnalyticsRecord, contribution, summarize } from "@/logic/analytics"
-import { defaultAmountFor } from "@/logic/monthly-budgets"
 import {
 	type AllocationTally,
 	isIncompleteRecord,
 	pendingStatementIds,
 	tallyAllocations,
-} from "@/logic/pending"
+} from "@/logic/incomplete-records"
+import { defaultAmountFor } from "@/logic/monthly-budgets"
 import { resolveRecordChoices } from "@/logic/record-choices"
 import {
 	hasAllocable,

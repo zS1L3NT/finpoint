@@ -321,7 +321,7 @@ concurrency 4, load average 7 to 10):
 
 | Module | Tests | Mutants | Score | Wall time |
 | --- | --- | --- | --- | --- |
-| `pending.ts` | `pending.test.ts` | 79 (62 detected) | 78.5% | 7 s |
+| `incomplete-records.ts` | `incomplete-records.test.ts` | 79 (62 detected) | 78.5% | 7 s |
 
 Stryker runs the whole command once per mutant, so a run against the whole suite costs about 10 times
 more than a run against the module's own files and causes timeouts. That is why the script runs each
