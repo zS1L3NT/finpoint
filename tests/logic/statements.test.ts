@@ -657,12 +657,31 @@ test("replacement candidates: the search ignores case and surrounding spaces, an
 test("Statement list: a live query refreshes when a Record allocates a Statement", async () => {
 	const p = await placeholder({ amount: -40 })
 	const lists: number[] = []
+	let wake: () => void = () => undefined
+	// Resolves once the live query has emitted `count` lists, or fails after a second.
+	const emitted = (count: number) =>
+		new Promise<void>((resolve, reject) => {
+			const timer = setTimeout(() => reject(new Error(`emitted ${lists}`)), 1000)
+			wake = () => {
+				if (lists.length < count) return
+				clearTimeout(timer)
+				resolve()
+			}
+			wake()
+		})
 	const subscription = liveQuery(() =>
 		listStatements({ account_id: "card", is_allocable: true }),
-	).subscribe(rows => lists.push(rows.length))
-	await Bun.sleep(50)
-	await record(-40, [{ statementId: p, amount: -40 }])
-	await Bun.sleep(50)
-	subscription.unsubscribe()
-	expect(lists).toEqual([1, 0])
+	).subscribe(rows => {
+		lists.push(rows.length)
+		wake()
+	})
+	try {
+		await emitted(1)
+		expect(lists).toEqual([1])
+		await record(-40, [{ statementId: p, amount: -40 }])
+		await emitted(2)
+		expect(lists.at(-1)).toBe(0)
+	} finally {
+		subscription.unsubscribe()
+	}
 })
