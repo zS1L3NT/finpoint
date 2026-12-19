@@ -2,7 +2,8 @@
 // Invariants: parseImportFile validates the whole file before importData clears a table, so a bad
 // backup replaces nothing; rows pointing at missing rows are rejected, never repaired; a Monthly
 // Budget keeps only id, name, colour, order and archived, with no groups (D-091); a restore given a
-// guard asks it inside the replacing transaction and, when refused, replaces nothing.
+// guard asks it inside the replacing transaction and, when refused, replaces nothing; every row's
+// core fields have their stored type, so no reader meets a number where it expects text.
 
 import Dexie from "dexie"
 import { DateTime } from "luxon"
@@ -87,6 +88,89 @@ type Backup = Partial<FinpointExport> & Pick<FinpointExport, "tables">
 
 const isText = (value: unknown) => typeof value === "string"
 
+const FIELD_KINDS = {
+	text: isText,
+	number: (value: unknown) => typeof value === "number" && Number.isFinite(value),
+	flag: (value: unknown) => typeof value === "boolean",
+	"text or null": (value: unknown) => value == null || isText(value),
+	"number or null": (value: unknown) =>
+		value == null || (typeof value === "number" && Number.isFinite(value)),
+}
+
+const ROW_FIELDS: Partial<
+	Record<TableName, { label: string; fields: Record<string, keyof typeof FIELD_KINDS> }>
+> = {
+	accounts: {
+		label: "Account",
+		fields: { id: "text", name: "text", balance: "number", bank: "text" },
+	},
+	statements: {
+		label: "Statement",
+		fields: {
+			id: "text",
+			datetime: "text",
+			description: "text",
+			amount: "number",
+			index: "number",
+			is_pending: "number",
+		},
+	},
+	categories: {
+		label: "Category",
+		fields: { id: "text", name: "text", icon: "text", color: "text" },
+	},
+	records: {
+		label: "Record",
+		fields: {
+			id: "text",
+			title: "text",
+			description: "text or null",
+			datetime: "text",
+			amount: "number",
+			revision: "number",
+		},
+	},
+	allocations: { label: "Allocation", fields: { amount: "number" } },
+	budgets: {
+		label: "Budget",
+		fields: {
+			id: "text",
+			name: "text",
+			amount: "number",
+			start_date: "text",
+			end_date: "text",
+			automatic: "flag",
+		},
+	},
+	monthly_budgets: {
+		label: "Monthly Budget",
+		fields: {
+			id: "text",
+			name: "text",
+			color: "text",
+			display_order: "number",
+			archived: "flag",
+		},
+	},
+	monthly_budget_defaults: {
+		label: "Monthly Budget amount",
+		fields: { effective_month: "text", amount: "number or null" },
+	},
+	monthly_budget_amounts: {
+		label: "Monthly Budget amount",
+		fields: { month: "text", amount: "number or null" },
+	},
+	analytics_months: {
+		label: "Analytics month",
+		fields: {
+			month: "text",
+			coverage: "text",
+			covered_through: "text or null",
+			excluded_from_comparisons: "flag",
+		},
+	},
+}
+
 /**
  * Upgrades, then validates, the whole file before anything is replaced. The order of the stages
  * is the order of the errors: a backup that fails two checks reports the first one.
@@ -98,6 +182,7 @@ export function parseImportFile(text: string): FinpointExport {
 	validateBackupEnvelope(parsed)
 	upgradeRecordRows(parsed, originalVersion)
 	validateRecordAndLocationRows(parsed.tables)
+	validateRowFields(parsed.tables)
 	const settings = parseBackupSettings(parsed.settings)
 	const dismissals = normalizeDismissals(parsed.tables)
 	const broken = brokenReferences(parsed.tables)
@@ -294,6 +379,17 @@ function validateRecordAndLocationRows(tables: FinpointExport["tables"]): void {
 	}
 }
 
+function validateRowFields(tables: FinpointExport["tables"]): void {
+	for (const [table, { label, fields }] of Object.entries(ROW_FIELDS))
+		for (const row of tables[table as TableName] as Record<string, unknown>[])
+			if (
+				typeof row !== "object" ||
+				row === null ||
+				Object.entries(fields).some(([field, kind]) => !FIELD_KINDS[kind](row[field]))
+			)
+				throw new Error(`This backup contains an invalid ${label}.`)
+}
+
 function parseBackupSettings(settings: Partial<FinpointSettings> | undefined): FinpointSettings {
 	const startDate = settings?.default_filter_start_date
 	if (startDate != null && !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
@@ -359,15 +455,16 @@ function brokenReferences(tables: Record<TableName, unknown[]>): string[] {
 		field: (row: Record<string, unknown>) => unknown,
 		parents: Set<unknown>,
 		parent: string,
+		required = false,
 	) => {
 		const count = rows(table).filter(row => {
 			const value = field(row)
-			return value != null && !parents.has(value)
+			return (required || value != null) && !parents.has(value)
 		}).length
 		if (count) lines.push(`${count} ${label} with a missing ${parent}`)
 	}
-	check("statements", "Statements", r => r.account_id, accounts, "Account")
-	check("records", "Records", r => r.category_id, categories, "Category")
+	check("statements", "Statements", r => r.account_id, accounts, "Account", true)
+	check("records", "Records", r => r.category_id, categories, "Category", true)
 	check(
 		"records",
 		"Records",
@@ -386,10 +483,10 @@ function brokenReferences(tables: Record<TableName, unknown[]>): string[] {
 		monthlyBudgets,
 		"default Monthly Budget",
 	)
-	check("allocations", "allocations", r => r.statement_id, statements, "Statement")
-	check("allocations", "allocations", r => r.record_id, records, "Record")
-	check("budget_records", "Budget links", r => r.budget_id, budgets, "Budget")
-	check("budget_records", "Budget links", r => r.record_id, records, "Record")
+	check("allocations", "allocations", r => r.statement_id, statements, "Statement", true)
+	check("allocations", "allocations", r => r.record_id, records, "Record", true)
+	check("budget_records", "Budget links", r => r.budget_id, budgets, "Budget", true)
+	check("budget_records", "Budget links", r => r.record_id, records, "Record", true)
 	for (const table of ["monthly_budget_defaults", "monthly_budget_amounts"] as const)
 		check(
 			table,
@@ -397,6 +494,7 @@ function brokenReferences(tables: Record<TableName, unknown[]>): string[] {
 			r => r.monthly_budget_id,
 			monthlyBudgets,
 			"Monthly Budget",
+			true,
 		)
 	const action = (key: string) => (r: Record<string, unknown>) =>
 		(r.actions as Record<string, { value?: unknown } | undefined> | undefined)?.[key]?.value

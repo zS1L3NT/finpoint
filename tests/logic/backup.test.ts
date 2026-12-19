@@ -101,6 +101,74 @@ test("Backup: a backup with a reference to a missing row is refused and leaves t
 	}
 })
 
+/** What the Data page's restore answers: the refusal's message, or "restored". */
+const outcome = (backup: Backup) =>
+	restore(backup).then(
+		() => "restored",
+		(cause: Error) => cause.message,
+	)
+
+test("Backup: a backup with a wrongly typed field is refused and leaves the current data in place", async () => {
+	const before = await stored()
+	const breaks: [string, keyof Backup["tables"], string, unknown][] = [
+		["Account", "accounts", "name", 7],
+		["Account", "accounts", "balance", "12"],
+		["Statement", "statements", "description", 12345],
+		["Statement", "statements", "amount", "-4.5"],
+		["Statement", "statements", "is_pending", true],
+		["Category", "categories", "name", null],
+		["Record", "records", "title", 12345],
+		["Record", "records", "amount", "10"],
+		["Record", "records", "datetime", 20261015],
+		["Record", "records", "revision", undefined],
+		["Allocation", "allocations", "amount", "5"],
+		["Budget", "budgets", "start_date", 20261001],
+		["Monthly Budget", "monthly_budgets", "archived", "no"],
+		["Monthly Budget amount", "monthly_budget_amounts", "month", 1],
+	]
+	for (const [index, [label, table, field, value]] of breaks.entries()) {
+		const backup = await download()
+		backup.tables[table][0][field] = value
+		expect(await outcome(backup), `break ${index}`).toBe(
+			`This backup contains an invalid ${label}.`,
+		)
+		expect(await stored()).toEqual(before)
+	}
+})
+
+test("Backup: a backup missing a required reference is refused and leaves the current data in place", async () => {
+	const before = await stored()
+	const breaks: [keyof Backup["tables"], string, unknown, string][] = [
+		["statements", "account_id", undefined, "1 Statements with a missing Account"],
+		["statements", "account_id", null, "1 Statements with a missing Account"],
+		["records", "category_id", undefined, "1 Records with a missing Category"],
+		["allocations", "statement_id", undefined, "1 allocations with a missing Statement"],
+		["allocations", "record_id", undefined, "1 allocations with a missing Record"],
+		["budget_records", "budget_id", undefined, "1 Budget links with a missing Budget"],
+		["budget_records", "record_id", undefined, "1 Budget links with a missing Record"],
+		[
+			"monthly_budget_defaults",
+			"monthly_budget_id",
+			undefined,
+			"1 Monthly Budget amounts with a missing Monthly Budget",
+		],
+		[
+			"monthly_budget_amounts",
+			"monthly_budget_id",
+			undefined,
+			"1 Monthly Budget amounts with a missing Monthly Budget",
+		],
+	]
+	for (const [index, [table, field, value, missing]] of breaks.entries()) {
+		const backup = await download()
+		backup.tables[table][0][field] = value
+		expect(await outcome(backup), `break ${index}`).toBe(
+			`This backup refers to rows that are not in it: ${missing}. Nothing was changed.`,
+		)
+		expect(await stored()).toEqual(before)
+	}
+})
+
 test("Backup: a backup without rows per page restores 25, and an invalid rows per page is refused", async () => {
 	const backup = await download()
 	const { default_page_size: _, ...settings } = backup.settings
