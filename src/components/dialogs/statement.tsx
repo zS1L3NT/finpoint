@@ -20,7 +20,7 @@ import { useRecordEditor } from "@/hooks/use-record-editor"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { bankMeta } from "@/lib/banks"
 import { themeColor } from "@/lib/palette"
-import { classForCurrency, cn, formatCurrency, parseDatetime, round2 } from "@/lib/utils"
+import { classForCurrency, cn, formatCurrency, hasTime, parseDatetime, round2 } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
 import { listCategories } from "@/logic/categories"
 import { getStatement, type StatementDetail } from "@/logic/statements"
@@ -173,8 +173,7 @@ function StatementPreview({
 	}, [focusEdit, editButton])
 
 	const when = parseDatetime(statement.datetime)
-	const time =
-		when.isValid && when.toFormat("h:mm a") !== "12:00 AM" ? when.toFormat("h:mm a") : null
+	const time = when.isValid && hasTime(when) ? when.toFormat("h:mm a") : null
 
 	return (
 		<>

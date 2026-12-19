@@ -2,7 +2,15 @@ import { useEffect, useState } from "react"
 import SearchSheetShell from "@/components/sheets/search-sheet-shell"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { classForCurrency, cn, formatCurrency, parseDatetime, pluralize, round2 } from "@/lib/utils"
+import {
+	classForCurrency,
+	cn,
+	formatCurrency,
+	hasTime,
+	parseDatetime,
+	pluralize,
+	round2,
+} from "@/lib/utils"
 import { listStatements, type StatementFilters } from "@/logic/statements"
 import type { Statement } from "@/types"
 
@@ -168,11 +176,7 @@ function StatementOption({
 				<span className="block truncate text-xs text-muted-foreground">
 					{statement.account.name} ·{" "}
 					{date.isValid
-						? date.toFormat(
-								date.toFormat("h:mm a") === "12:00 AM"
-									? "d MMM yyyy"
-									: "d MMM yyyy, h:mm a",
-							)
+						? date.toFormat(hasTime(date) ? "d MMM yyyy, h:mm a" : "d MMM yyyy")
 						: statement.datetime}
 				</span>
 			</span>

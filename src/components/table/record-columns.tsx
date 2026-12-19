@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { canUseMonthlyBudget, treatmentLabel } from "@/lib/analytics"
 import { locationLabel, partsText, shortParts } from "@/lib/locations"
-import { classForCurrency, cn, formatCurrency, parseDatetime } from "@/lib/utils"
+import { classForCurrency, cn, formatCurrency, hasTime, parseDatetime } from "@/lib/utils"
 import { pathRecord } from "@/routes"
 import type { Allocation, Record } from "@/types"
 
@@ -21,15 +21,12 @@ type RecordTableOptions<TRecord extends RecordRow> = {
 	grouped?: boolean
 }
 
-const NO_TIME_RECORDED = "12:00 AM"
-
 export function formatRowTime(datetime: string, grouped: boolean) {
 	const date = parseDatetime(datetime)
 	if (!date.isValid) return datetime
 	const time = date.toFormat("h:mm a")
-	const hasTime = time !== NO_TIME_RECORDED
-	if (grouped) return hasTime ? time : ""
-	return date.toFormat(hasTime ? "d MMM, h:mm a" : "d MMM yyyy")
+	if (grouped) return hasTime(date) ? time : ""
+	return date.toFormat(hasTime(date) ? "d MMM, h:mm a" : "d MMM yyyy")
 }
 
 export function IncompleteBadge({ record }: { record: Record }) {

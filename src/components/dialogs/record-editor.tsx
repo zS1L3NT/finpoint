@@ -43,7 +43,7 @@ import { useDefaultFilterEndDateToday, useDefaultFilterStartDate } from "@/hooks
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { canUseMonthlyBudget, treatmentLabel } from "@/lib/analytics"
 import { TRANSITION } from "@/lib/motion"
-import { cn, parseDatetime, round2 } from "@/lib/utils"
+import { cn, hasTime, parseDatetime, round2 } from "@/lib/utils"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import { formChoices } from "@/logic/record-choices"
 import {
@@ -544,8 +544,7 @@ function RecordPreview({
 	const usesMonthlyBudget = canUseMonthlyBudget(record.analytics_treatment, record.amount)
 	const parentCategory = categories.find(c => c.id === record.category.parent_category_id)
 	const when = parseDatetime(record.datetime)
-	const time =
-		when.isValid && when.toFormat("h:mm a") !== "12:00 AM" ? when.toFormat("h:mm a") : null
+	const time = when.isValid && hasTime(when) ? when.toFormat("h:mm a") : null
 
 	return (
 		<>

@@ -23,6 +23,8 @@ export const parseDatetime = (value: string) => {
 	return DateTime.fromFormat(value, "yyyy-MM-dd HH:mm")
 }
 
+export const hasTime = (datetime: DateTime) => datetime.toFormat("HH:mm") !== "00:00"
+
 export const parseDate = (value: string) => {
 	return DateTime.fromFormat(value, "yyyy-MM-dd")
 }
