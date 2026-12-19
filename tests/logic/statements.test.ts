@@ -179,6 +179,22 @@ test("Pending Statement: saving it from its masked description keeps the card nu
 	expect(await stored()).toBe("Tea")
 })
 
+test("Statement description: every card number in one description is masked, searched by its last four, and kept when the Pending Statement is saved", async () => {
+	const TWO = "POS 4111-2222-3333-4444 THEN 5555-6666-7777-8888 COFFEE"
+	const BOTH = "POS XXXX-XXXX-XXXX-4444 THEN XXXX-XXXX-XXXX-8888 COFFEE"
+	await imported(row("x", { description: TWO }))
+	const p = await placeholder({ description: TWO })
+
+	expect((await getStatement("x")).description).toBe(BOTH)
+	expect(await inCard({ query: "5555-6666" })).toEqual([])
+	expect((await inCard({ query: "XXXX-8888" })).sort()).toEqual(["x", p].sort())
+
+	await updatePendingStatement(p, pendingInput({ description: BOTH }))
+	expect((await db.statements.get(p))?.description).toBe(TWO)
+	await updatePendingStatement(p, pendingInput({ description: "POS XXXX-XXXX-XXXX-8888 TEA" }))
+	expect((await db.statements.get(p))?.description).toBe("POS 5555-6666-7777-8888 TEA")
+})
+
 test("Pending Statement: needs an Account that exists, a real date, a non-zero amount and a description", async () => {
 	expect(await refused(createPendingStatement(pendingInput({ account_id: "ghost" })))).toEqual([
 		"account_id",

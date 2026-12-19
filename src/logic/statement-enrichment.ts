@@ -7,7 +7,7 @@
 import { type AccountRow, type AllocationRow, db, type StatementRow } from "@/data/db"
 import { round2 } from "@/lib/utils"
 
-const CARD_NUMBER = /\b\d{4}-\d{4}-\d{4}-(\d{4})\b/
+const CARD_NUMBER = /\b\d{4}-\d{4}-\d{4}-(\d{4})\b/g
 
 export function maskDescription(description: string): string {
 	return description.replace(CARD_NUMBER, "XXXX-XXXX-XXXX-$1")
@@ -15,8 +15,10 @@ export function maskDescription(description: string): string {
 
 /** A description edited from its masked form gets the stored card number back. */
 export function unmaskDescription(edited: string, stored: string): string {
-	const card = stored.match(CARD_NUMBER)
-	return card ? edited.replace(`XXXX-XXXX-XXXX-${card[1]}`, card[0]) : edited
+	return (stored.match(CARD_NUMBER) ?? []).reduce(
+		(text, card) => text.replace(`XXXX-XXXX-XXXX-${card.slice(-4)}`, card),
+		edited,
+	)
 }
 
 export type StatementTotals = Map<string, { sum: number; count: number }>
