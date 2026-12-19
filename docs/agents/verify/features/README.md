@@ -41,7 +41,7 @@ Core group and animations group are the CI jobs in `.github/workflows/ci.yml`; a
 | Shell: sidebar, header, modals, navigation history, `/privacy`, `/terms`, route loading and empty states | `shell` | `shell-and-budgets` | `shell-dashboard-and-data` | none | |
 | Shared form fields (`src/components/form/*`): select, combobox, date, suggestions | `editors`, `record-editor` | `dashboard-and-editors`, `editing-and-lists` | `helpers-and-lists`, `workflows-and-editing` | `suggestions` | [records](records.md) |
 | Shared table and filter bar (`src/components/table/*`), pagination | `lists`, `statements`, `shell` | `editing-and-lists`, `data-and-directories`, `shell-and-budgets` | `helpers-and-lists`, `shell-dashboard-and-data` | `filter-params` | |
-| Dexie schema, seeds, backup serialisation (`src/data/*`) | `data` | `data-and-directories` | `shell-dashboard-and-data` | `migrations`, `backup`, `currency` | [data-sync](data-sync.md) |
+| Dexie schema, seeds, backup serialisation, snapshot hash (`src/data/*`) | `data` | `data-and-directories` | `shell-dashboard-and-data` | `migrations`, `backup`, `currency`, `snapshot-hash` | [data-sync](data-sync.md) |
 | Test helpers and frame samplers (`tests/support/*`) | `test-helpers` (self-tests on probe pages) | `workflows-and-previews` | `helpers-and-lists` | `bun test tests/tools` | |
 | Lint plugins (`lint/*.grit`, `biome.json`) | none | none | none | `bun test tests/tools/lint-rules.test.ts`, `bun lint:check` | |
 
