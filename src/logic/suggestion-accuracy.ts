@@ -4,7 +4,6 @@
 // its last Record's day (asOf), so a Record is never scored with itself; it uses the same
 // learnWeights and suggest as the live suggestions.
 
-import type { StatementRow } from "@/data/db"
 import {
 	allocatedStatements,
 	byDate,
@@ -35,11 +34,6 @@ export type SuggestionAccuracy = {
 	}[]
 }
 
-/** Records with allocated Statements, oldest first: the ones a replay can score. */
-function replayable(tables: SuggestionTables, allocated: Map<string, StatementRow[]>) {
-	return byDate(tables.records.filter(record => allocated.has(record.id)))
-}
-
 /** The workspace as it stood before `before`: earlier Records and their Allocations, and the
  * Statements imported by `through`. */
 function asOf(tables: SuggestionTables, before: string, through = before): SuggestionTables {
@@ -62,7 +56,7 @@ function asOf(tables: SuggestionTables, before: string, through = before): Sugge
 export async function suggestionAccuracy(): Promise<SuggestionAccuracy> {
 	const tables = await loadSuggestionTables()
 	const allocated = allocatedStatements(tables)
-	const replayed = replayable(tables, allocated)
+	const replayed = byDate(tables.records.filter(record => allocated.has(record.id)))
 	const split = replayed.length >= MIN_CASES * 3 ? Math.floor((replayed.length * 2) / 3) : 0
 	const history = asOf(tables, replayed[split]?.datetime ?? "")
 	const weights = learnWeights(

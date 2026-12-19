@@ -1,5 +1,5 @@
 // Owns: the IndexedDB schema (Dexie): row types, the `db` instance and every versioned migration.
-// Entry points: db, the *Row types, asPending, withoutActionModes.
+// Entry points: db, the *Row types, withoutActionModes.
 // Invariants: UI never touches Dexie; it imports @/logic/* instead. To change the schema, add a
 // new `db.version(N).stores({...}).upgrade(...)` block describing only the delta, never edit an
 // old block, and add the new store to each tests/fixtures snapshot.
@@ -646,10 +646,6 @@ class FinpointDB extends Dexie {
 }
 
 export const db = new FinpointDB()
-
-export function asPending(value: boolean): number {
-	return value ? 1 : 0
-}
 
 /** Strips the retired suggest/autofill mode from stored or backed-up rule actions. */
 export function withoutActionModes(actions: Record<string, { value: unknown }>) {

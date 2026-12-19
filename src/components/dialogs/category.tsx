@@ -42,10 +42,6 @@ function iconLabel(icon: string) {
 	return icon.replaceAll("-", " ")
 }
 
-function isChildCategory(category: Category | CategoryWithChildren | null) {
-	return category?.parent_category_id !== null
-}
-
 const EMPTY_FORM_VALUES: CategoryFormValues = {
 	name: "",
 	icon: "",
@@ -80,7 +76,7 @@ export default function CategoryDialog({
 	const { mode, category } = isOpen ? { mode: modeProp, category: categoryProp } : snapshot
 	const isEditing = mode === "edit" && category !== null
 	const monthlyBudgets = useLiveQuery(() => listMonthlyBudgets(), [])
-	const canEditParentCategory = !isEditing || isChildCategory(category)
+	const canEditParentCategory = !isEditing || category?.parent_category_id !== null
 	const [values, setValues] = useState<CategoryFormValues>(EMPTY_FORM_VALUES)
 	const { getApiFieldErrors, clearApiError, resetApiErrors, failSave } = useApiFormErrors()
 	const parentOptions = categories.filter(option => option.id !== category?.id)

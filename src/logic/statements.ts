@@ -2,7 +2,7 @@
 // Invariants: only Pending Statements change; editing one leaves Record amounts alone (D-064) and
 // deleting one takes its Allocations with it (D-083); search reads the masked text (D-009).
 
-import { asPending, db, type StatementRow } from "@/data/db"
+import { db, type StatementRow } from "@/data/db"
 import { round2 } from "@/lib/utils"
 import { compareRecords } from "@/logic/analytics"
 import { duplicateStatementIds, removeStatementDismissals } from "@/logic/duplicates"
@@ -142,7 +142,7 @@ export async function createPendingStatement(input: StatementInput) {
 		description: dto.description,
 		amount: dto.amount,
 		index: 0,
-		is_pending: asPending(true),
+		is_pending: 1,
 	}
 	await db.statements.add(row)
 
