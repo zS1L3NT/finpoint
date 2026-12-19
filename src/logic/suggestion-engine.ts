@@ -11,9 +11,7 @@ import type { resolveRecordChoices } from "@/logic/record-choices"
 import { descriptionSimilarity, descriptionTokens } from "@/logic/similarity"
 import type { LocationValue, RuleField } from "@/types"
 
-/** A value needs this share of all matching evidence to become a chip, so a field the
- * similar Records mostly left empty stays without one. */
-const MIN_SHARE = 0.25
+const MIN_CHIP_SHARE = 0.25
 
 /** A Record as the learner reads it: its Locations as the text a person types. */
 export type LearnedRecord = ReturnType<typeof resolveRecordChoices> & {
@@ -49,7 +47,6 @@ export const FIELD_VALUES: Record<RuleField, (record: LearnedRecord) => string[]
 	people: r => r.people,
 	location: r => (r.location ? [placeKey({ from: r.location, to: r.to_location })] : []),
 	category_id: r => [r.category_id],
-	// Category defaults already supply these; only the user's own exceptions teach anything.
 	analytics_treatment: r =>
 		r.treatment_choice.kind === "explicit" ? [r.treatment_choice.value] : [],
 	monthly_budget_id: r =>
@@ -67,7 +64,6 @@ export const fromPlaceKey = (key: string): LocationValue => {
 	return { from, to }
 }
 
-/** A value key as the user reads it. */
 export const keyLabel = (field: RuleField, key: string) => {
 	if (field !== "location") return key
 	const { from, to } = fromPlaceKey(key)
@@ -83,21 +79,23 @@ const CHIP_LIMIT: Record<RuleField, number> = {
 	monthly_budget_id: 1,
 }
 
+const hourUnlessMidnight = (at: DateTime) => (at.hour === 0 && at.minute === 0 ? null : at.hour)
+
 export function createModel({ statements, records, allocations }: SuggestionTables) {
 	const { tokensOf, weight, shared, similarity, compare } = descriptionSimilarity(statements)
 
-	// Index examples by their most telling words; a close match must share one of them.
 	const keyTokens = (tokens: string[]) =>
 		tokens
 			.filter(shared)
 			.sort((a, b) => weight(b) - weight(a))
 			.slice(0, 3)
 
-	// A Statement split across many Records (a wallet top-up, a shared bill) says little about
-	// any one of them.
-	const shares = new Map<string, number>()
+	const recordsPerStatement = new Map<string, number>()
 	for (const allocation of allocations)
-		shares.set(allocation.statement_id, (shares.get(allocation.statement_id) ?? 0) + 1)
+		recordsPerStatement.set(
+			allocation.statement_id,
+			(recordsPerStatement.get(allocation.statement_id) ?? 0) + 1,
+		)
 	const statementsById = new Map(statements.map(s => [s.id, s]))
 	const recordsById = new Map(records.map(r => [r.id, r]))
 	const examples: Example[] = []
@@ -115,9 +113,6 @@ export function createModel({ statements, records, allocations }: SuggestionTabl
 		}
 	}
 
-	// Past Statements alike enough, scored twice: as the same merchant (every word counts), and as
-	// the same kind of payment (only words seen elsewhere count, so a new merchant's name is set
-	// aside and "TRANSFER TO <someone new>" still resembles other transfers).
 	const neighbours = (tokens: string[], threshold: number) => {
 		const known = tokens.filter(shared)
 		const seen = new Set<Example>()
@@ -134,7 +129,6 @@ export function createModel({ statements, records, allocations }: SuggestionTabl
 		return result
 	}
 
-	// Records by title, for what a typed title usually comes with.
 	const titled = new Map<string, LearnedRecord[]>()
 	for (const record of records) {
 		const key = record.title.toLowerCase()
@@ -142,8 +136,6 @@ export function createModel({ statements, records, allocations }: SuggestionTabl
 		if (list) list.push(record)
 		else titled.set(key, [record])
 	}
-	// Every person with the words of their name, to spot them in bank text, and when they were
-	// first recorded.
 	const firstUse = new Map<string, string>()
 	for (const record of records)
 		for (const person of record.people)
@@ -155,14 +147,12 @@ export function createModel({ statements, records, allocations }: SuggestionTabl
 		first,
 	}))
 
-	// Each Record's time, parsed once: learning reads it tens of thousands of times. Midnight
-	// stands for an unknown time.
 	const times = new Map<string, { ms: number; hour: number | null }>()
 	for (const record of records) {
 		const at = parseDatetime(record.datetime)
 		times.set(record.id, {
 			ms: at.toMillis(),
-			hour: record.datetime.endsWith(" 00:00") ? null : at.hour,
+			hour: hourUnlessMidnight(at),
 		})
 	}
 
@@ -175,7 +165,7 @@ export function createModel({ statements, records, allocations }: SuggestionTabl
 		keyTokens,
 		neighbours,
 		examples,
-		shares,
+		recordsPerStatement,
 		titled,
 		people,
 		records,
@@ -185,12 +175,7 @@ export function createModel({ statements, records, allocations }: SuggestionTabl
 
 export type Model = ReturnType<typeof createModel>
 
-/**
- * How much each signal counts when suggesting one field. Nothing here is tuned to one person:
- * learnWeights fits these to each workspace by replaying its own history, so a user whose
- * vending machine prices tell drinks apart gets a price boost, and a user who changes habits
- * every term gets a short memory.
- */
+/** How much each signal counts when suggesting one field; learnWeights fits them per workspace. */
 export type Weights = {
 	/** Days after which a past Record counts half as much. */
 	halfLife: number
@@ -224,12 +209,6 @@ export const DEFAULT_WEIGHTS: Weights = {
 	shape: 0,
 }
 
-/**
- * Where a field starts before its own history is replayed, when that differs from neutral. A
- * place is named by the merchant in the bank text, while a typed Title says what was bought
- * ("Lunch") at many places, so Location starts leaning on the bank text. The learner still moves
- * away from this when a workspace's history shows the Title knows better.
- */
 const FIELD_DEFAULTS: Partial<Record<RuleField, Partial<Weights>>> = { location: { title: 0.5 } }
 
 const startingWeights = (field: RuleField): Weights => ({
@@ -252,7 +231,6 @@ export const MIN_CASES = 20
 /** Most recent Records replayed when learning; older ones still serve as history. */
 export const LEARN_SAMPLE = 300
 
-/** A past Record that might inform a suggestion, with the raw signals its weight comes from. */
 type Clue = {
 	record: LearnedRecord
 	similarity: number
@@ -260,7 +238,7 @@ type Clue = {
 	days: number
 	price: "same" | "near" | "other"
 	hours: number | null
-	shares: number
+	recordsPerStatement: number
 }
 
 type Evidence = {
@@ -268,7 +246,6 @@ type Evidence = {
 	titled: { record: LearnedRecord; days: number }[]
 }
 
-/** Collects every past Record that could count, before any weights apply. */
 function gather(
 	model: Model,
 	input: {
@@ -290,9 +267,8 @@ function gather(
 	const nowMs = now.toMillis()
 	const days = (record: LearnedRecord) =>
 		Math.max(0, (nowMs - (model.times.get(record.id)?.ms ?? nowMs)) / 86_400_000)
-	// Midnight stands for an unknown time.
 	const at = input.datetime ? parseDatetime(input.datetime.replace("T", " ")) : null
-	const hour = at?.isValid && at.toFormat("HH:mm") !== "00:00" ? at.hour : null
+	const hour = at?.isValid ? hourUnlessMidnight(at) : null
 
 	const statements: Clue[] = []
 	for (const statement of input.statements) {
@@ -321,7 +297,7 @@ function gather(
 							? "near"
 							: "other",
 				hours: gap === null ? null : Math.min(gap, 24 - gap),
-				shares: model.shares.get(example.statement.id) ?? 1,
+				recordsPerStatement: model.recordsPerStatement.get(example.statement.id) ?? 1,
 			})
 		}
 	}
@@ -331,9 +307,7 @@ function gather(
 	return { statements, titled }
 }
 
-/** Weight of one clue: likeness, age, price and hour, shared across a split Statement. */
 function weigh(clue: Clue, w: Weights) {
-	// The same merchant counts in full; only the same kind of payment counts as much as learned.
 	const [likeness, trust] =
 		clue.similarity >= w.threshold
 			? [clue.similarity, 1]
@@ -350,7 +324,10 @@ function weigh(clue: Clue, w: Weights) {
 				: clue.hours <= 3
 					? Math.sqrt(w.hour)
 					: 1 / Math.sqrt(w.hour)
-	return (likeness ** 2 * trust * 0.5 ** (clue.days / w.halfLife) * price * hour) / clue.shares
+	return (
+		(likeness ** 2 * trust * 0.5 ** (clue.days / w.halfLife) * price * hour) /
+		clue.recordsPerStatement
+	)
 }
 
 type Tally = {
@@ -362,8 +339,6 @@ function tally(field: RuleField, clues: { record: LearnedRecord; weight: number 
 	const result: Tally = { total: 0, values: new Map() }
 	for (const { record, weight } of clues) {
 		if (!weight) continue
-		// Records that left the field empty still count, so a rarely filled field gets no chip.
-		// Each person of a group gets the Record's full weight, so groups still reach a chip.
 		result.total += weight
 		for (const value of FIELD_VALUES[field](record)) {
 			const entry = result.values.get(value) ?? {
@@ -380,11 +355,6 @@ function tally(field: RuleField, clues: { record: LearnedRecord; weight: number 
 	return result
 }
 
-/**
- * Ranks a field's values. Records from similar Statements are one source; Records with the
- * typed title are the other, weighted against it as learned, and stand in alone when no
- * Statement is selected.
- */
 function rank(evidence: Evidence, field: RuleField, w: Weights, withReasons = true) {
 	const byStatements = tally(
 		field,
@@ -427,10 +397,9 @@ function rank(evidence: Evidence, field: RuleField, w: Weights, withReasons = tr
 	return [...scores.entries()].sort(([, a], [, b]) => b.score - a.score)
 }
 
-/** The value a field's first chip would offer, if any; learning asks this thousands of times. */
 function topValue(evidence: Evidence, field: RuleField, w: Weights) {
 	const [top] = rank(evidence, field, w, false)
-	return top && top[1].score >= MIN_SHARE ? top[0] : null
+	return top && top[1].score >= MIN_CHIP_SHARE ? top[0] : null
 }
 
 export function allocatedStatements(tables: SuggestionTables) {
@@ -449,10 +418,6 @@ export function allocatedStatements(tables: SuggestionTables) {
 export const byDate = (records: LearnedRecord[]) =>
 	[...records].sort((a, b) => a.datetime.localeCompare(b.datetime))
 
-/**
- * The people whose names appear in the selected Statements' bank text (a transfer "From: TAN
- * ALEX"). Each name must sit within one description.
- */
 function namedPeople(model: Model, statements: StatementRow[], before?: string) {
 	const descriptions = statements.map(s => new Set(descriptionTokens(s.description)))
 	return model.people
@@ -465,10 +430,6 @@ function namedPeople(model: Model, statements: StatementRow[], before?: string) 
 		.map(({ person }) => person)
 }
 
-/**
- * The people most often recorded with anyone already chosen: each on at least a quarter of the
- * chosen people's Records, and never fewer than two.
- */
 function companionsOf(model: Model, chosen: string[], before?: string) {
 	if (!chosen.length) return []
 	const shared = model.records.filter(
@@ -479,19 +440,15 @@ function companionsOf(model: Model, chosen: string[], before?: string) {
 		for (const person of record.people)
 			if (!chosen.includes(person)) counts.set(person, (counts.get(person) ?? 0) + 1)
 	return [...counts]
-		.filter(([, count]) => count >= 2 && count / shared.length >= MIN_SHARE)
+		.filter(([, count]) => count >= 2 && count / shared.length >= MIN_CHIP_SHARE)
 		.sort(([, a], [, b]) => b - a)
 		.slice(0, CHIP_LIMIT.people)
 		.map(([value]) => ({ value, reason: `Often with ${chosen.join(", ")}` }))
 }
 
 /**
- * Replays each sampled Record as if it were being created then, from earlier Records only, with
- * its title and time filled in as the creator would have them; manual Records teach the fields
- * a title leads. For every field, one weight at a time moves to whichever choice gets the most
- * first chips right on the older three quarters, and must win by two percent (and two Records).
- * The result stays only if it also does at least as well as the defaults on the newest quarter,
- * so a lucky fit does not stick.
+ * Fits each field's weights by replaying sampled Records against earlier Records only. A fit stays
+ * only if it also does at least as well as the defaults on the newest quarter.
  */
 export function learnWeights(
 	model: Model,
@@ -516,7 +473,6 @@ export function learnWeights(
 	for (const field of Object.keys(FIELD_VALUES) as RuleField[]) {
 		const relevant = cases.flatMap(({ record, statements, evidence }) => {
 			const actual = FIELD_VALUES[field](record)
-			// A title can only be suggested from bank text.
 			return actual.length && (field !== "title" || statements.length)
 				? [{ actual, evidence }]
 				: []
@@ -547,8 +503,6 @@ export function learnWeights(
 		fields[field] = weights
 	}
 
-	// Names in bank text stay a signal only while they have pointed to the right People more
-	// often than not; in some workspaces they are merchants or the user's own name.
 	let right = 0
 	let wrong = 0
 	for (const { record, statements } of cases)
@@ -559,9 +513,9 @@ export function learnWeights(
 }
 
 /**
- * Ranks every field value the matching past Records used, with this workspace's learned
- * weights, and offers the leaders as chips with their reasons. Replays pass `before` and
- * `exclude` so only earlier Records count, and skip the recurring check.
+ * Ranks every field value the matching past Records used and offers the leaders as chips with
+ * their reasons. Replays pass `before` and `exclude` so only earlier Records count, and skip the
+ * recurring check.
  */
 export function suggest(
 	model: Model,
@@ -590,8 +544,6 @@ export function suggest(
 					: true,
 		)
 		if (field === "title") ranked.title = sorted.map(([value]) => value)
-		// Either end of a ranked place — plus same-day places and their outer parents — completes
-		// the Location inputs.
 		if (field === "location") {
 			const day = input.datetime?.slice(0, 10)
 			const sameDay =
@@ -613,7 +565,7 @@ export function suggest(
 			])
 		}
 		for (const [value, { score, reason }] of sorted.slice(0, CHIP_LIMIT[field]))
-			if (score >= MIN_SHARE)
+			if (score >= MIN_CHIP_SHARE)
 				chips.push(
 					field === "location"
 						? { field, value: fromPlaceKey(value), reason }
@@ -621,8 +573,6 @@ export function suggest(
 				)
 	}
 
-	// People named in the bank text lead, ahead of the learned guesses, where names have proved
-	// reliable for this workspace; then the people usually with whoever is already chosen.
 	const named = weights.namedPeople ? namedPeople(model, input.statements, input.before) : []
 	const leading = [
 		...named.map(value => ({ value, reason: "Named in the Statement" })),
@@ -642,8 +592,6 @@ export function suggest(
 		chips.splice(0, chips.length, ...rest)
 	}
 
-	// A monthly charge goes where its earlier charges went, or else to a recurring Monthly
-	// Budget.
 	const group =
 		input.before || chips.some(c => c.field === "monthly_budget_id")
 			? undefined
@@ -668,13 +616,6 @@ export function suggest(
 	return { chips, ranked }
 }
 
-/**
- * Groups outgoing Statements by account and their two most telling words, then keeps groups
- * whose last few charges each came about a month apart for a steady amount, the latest one
- * recent. Every charge counts, so a weekly habit never passes for a monthly one, and gaps rather
- * than calendar months absorb banks posting a few days late. Feeds the "Charged every month"
- * suggestion.
- */
 function recurringGroups(model: Model, statements: StatementRow[], today: DateTime) {
 	const groups = new Map<string, StatementRow[]>()
 	for (const statement of statements) {
