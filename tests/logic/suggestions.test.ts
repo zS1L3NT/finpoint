@@ -875,6 +875,36 @@ describe("Suggestion weights: follow each user's own habits", () => {
 		])
 		expect(noisy).toEqual([row("title", 48), row("category_id", 61, { ...neutral, price: 8 })])
 	})
+
+	test("Suggestion weights: a habit that changed a week ago shortens the half-life to 30 days, even where a first chip scores exactly a quarter", {
+		timeout: 30_000,
+	}, async () => {
+		const day = (d: number) => `2026-10-${String(d).padStart(2, "0")} 12:00`
+		const categories = ["transport", "dining", "groceries", "subscriptions"]
+		const rows = categories.flatMap(category_id =>
+			Array.from({ length: 6 }, () =>
+				record({ title: "Lunch", category_id, datetime: day(1) }),
+			),
+		)
+		rows.push(
+			...Array.from({ length: 12 }, () =>
+				record({ title: "Lunch", category_id: "transport", datetime: day(8) }),
+			),
+		)
+		const replayed = record({ title: "Other", category_id: "transport", datetime: day(14) })
+		const bank = statement("BANK", { datetime: day(14) })
+		await db.records.bulkAdd([...rows, replayed])
+		await db.statements.add(bank)
+		await db.allocations.add({
+			statement_id: bank.id,
+			record_id: replayed.id,
+			amount: bank.amount,
+		})
+
+		const { fields } = await suggestionAccuracy()
+
+		expect(fields.find(f => f.field === "category_id")?.weights.halfLife).toBe(30)
+	})
 })
 
 test("Location suggestions: list only the Locations the typed text matches", () => {
