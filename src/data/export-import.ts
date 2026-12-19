@@ -1,9 +1,10 @@
 // Owns: the versioned JSON backup: export, validated import, clear, and the legacy upgrades.
 // Invariants: parseImportFile validates the whole file before importData clears a table, so a bad
-// backup replaces nothing; rows pointing at missing rows are rejected, never repaired; a Monthly
-// Budget keeps only id, name, colour, order and archived, with no groups (D-091); a restore given a
-// guard asks it inside the replacing transaction and, when refused, replaces nothing; every row's
-// core fields have their stored type, so no reader meets a number where it expects text.
+// backup replaces nothing; rows pointing at missing rows are rejected, never repaired; every row's
+// core fields have their stored type; a Monthly Budget keeps only id, name, colour, order and
+// archived, with no groups (D-091); an export reads every table in one transaction, so it is one
+// snapshot; a restore given a guard asks it inside the replacing transaction and, when refused,
+// replaces nothing.
 
 import Dexie from "dexie"
 import { DateTime } from "luxon"
@@ -56,20 +57,22 @@ export type FinpointExport = {
 }
 
 export async function exportData(): Promise<FinpointExport> {
-	const tables = {} as Record<TableName, unknown[]>
-	for (const table of TABLES) {
-		tables[table] = await db.table(table).toArray()
-	}
-	tables.monthly_budgets = (tables.monthly_budgets as Record<string, unknown>[]).map(
-		monthlyBudgetFields,
-	)
-	return {
-		app: "finpoint",
-		version: EXPORT_VERSION,
-		exported_at: new Date().toISOString(),
-		settings: await readSettings(),
-		tables,
-	}
+	return db.transaction("r", [...TABLES.map(table => db.table(table)), db.settings], async () => {
+		const tables = {} as Record<TableName, unknown[]>
+		for (const table of TABLES) {
+			tables[table] = await db.table(table).toArray()
+		}
+		tables.monthly_budgets = (tables.monthly_budgets as Record<string, unknown>[]).map(
+			monthlyBudgetFields,
+		)
+		return {
+			app: "finpoint",
+			version: EXPORT_VERSION,
+			exported_at: new Date().toISOString(),
+			settings: await readSettings(),
+			tables,
+		}
+	})
 }
 
 export function downloadExport(data: FinpointExport): void {

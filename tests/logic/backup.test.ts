@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
-import { liveQuery } from "dexie"
+import Dexie, { liveQuery } from "dexie"
 import { db } from "@/data/db"
-import { exportData } from "@/data/export-import"
+import { exportData, parseImportFile } from "@/data/export-import"
 import { dismissedDuplicatePairs } from "@/logic/duplicates"
 import { getRecord, listRecords } from "@/logic/records"
 import { getSettings } from "@/logic/settings"
@@ -99,6 +99,52 @@ test("Backup: a backup with a reference to a missing row is refused and leaves t
 		await expect(restore(backup), `break ${index}`).rejects.toThrow("not in it")
 		expect(await stored()).toEqual(before)
 	}
+})
+
+test("Backup: an export is one snapshot, even when a Statement, its Record and their Allocation are written while it reads", async () => {
+	const [statement] = await db.statements.toArray()
+	const [record] = await db.records.toArray()
+	const original = db.table.bind(db)
+	let writing: Promise<unknown> | undefined
+	db.table = ((name: string) => {
+		const table = original(name)
+		if (name === "statements") {
+			const read = table.toArray.bind(table)
+			table.toArray = () => {
+				const rows = read()
+				if (writing) return rows
+				writing = Dexie.ignoreTransaction(() =>
+					db.transaction("rw", [db.statements, db.records, db.allocations], async () => {
+						await db.statements.add({ ...statement, id: "written-statement" })
+						await db.records.add({ ...record, id: "written-record" })
+						await db.allocations.add({
+							statement_id: "written-statement",
+							record_id: "written-record",
+							amount: 1,
+						})
+					}),
+				)
+				return rows
+			}
+		}
+		return table
+	}) as typeof db.table
+	let backup: Awaited<ReturnType<typeof exportData>>
+	try {
+		backup = await exportData()
+	} finally {
+		db.table = original
+	}
+	await writing
+
+	expect(() => parseImportFile(JSON.stringify(backup))).not.toThrow()
+	const named = (rows: Row[], id: string) => rows.some(row => row.id === id)
+	const tables = backup.tables as Backup["tables"]
+	expect([
+		named(tables.statements, "written-statement"),
+		named(tables.records, "written-record"),
+		tables.allocations.some(row => row.statement_id === "written-statement"),
+	]).toSatisfy((seen: boolean[]) => seen.every(Boolean) || !seen.some(Boolean))
 })
 
 /** What the Data page's restore answers: the refusal's message, or "restored". */
