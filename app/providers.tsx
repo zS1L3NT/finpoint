@@ -11,7 +11,7 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { db } from "@/data/db"
-import { seedIfEmpty } from "@/data/seed"
+import { seedStarterDataOnce } from "@/data/seed"
 import { HistoryProvider } from "@/history"
 import { initializeAppearance } from "@/hooks/use-appearance"
 import { useSyncToasts } from "@/hooks/use-sync-toasts"
@@ -27,7 +27,7 @@ function Boot() {
 		let cancelled = false
 		initializeAppearance("system")
 		db.open()
-			.then(() => seedIfEmpty())
+			.then(() => seedStarterDataOnce())
 			.then(() => listCategoryIconNames())
 			.then(preloadCategoryIcons)
 			.then(() => {

@@ -11,7 +11,7 @@ import {
 	parseImportFile,
 	tableCounts,
 } from "@/data/export-import"
-import { seedIfEmpty } from "@/data/seed"
+import { seedStarterDataOnce } from "@/data/seed"
 import { generateTestData } from "@/data/test-data"
 export function DataSettingsPage() {
 	const counts =

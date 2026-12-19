@@ -1,6 +1,6 @@
 // Owns: starter data for fresh workspaces, plus a one-time repair for workspaces where the
 // original seed skipped both lists after finding either one populated.
-// Entry points: seedIfEmpty, SEED_HASH_KEY.
+// Entry points: seedStarterDataOnce, SEED_HASH_KEY.
 // Invariants: the seeded_v2 marker makes the repair one-time, so removed starter lists stay
 // removed; SEED_HASH_KEY lets Drive sync treat a workspace still on its starter rows as untouched.
 
@@ -16,15 +16,17 @@ import { slugify } from "@/lib/utils"
 // falls back to counting the workspace as changed.
 export const SEED_HASH_KEY = "seed_hash"
 
-export async function seedIfEmpty(): Promise<void> {
-	const fresh =
-		!(await db.meta.get("seeded_v2")) &&
+const STARTER_SEEDED_KEY = "seeded_v2"
+
+export async function seedStarterDataOnce(): Promise<void> {
+	const isNewEmptyWorkspace =
+		!(await db.meta.get(STARTER_SEEDED_KEY)) &&
 		Object.values(await tableCounts()).every(count => count === 0)
 
 	// The marker makes repair one-time, so users can later remove all starter
 	// categories or monthlyBudgets without having them recreated on every visit.
 	await db.transaction("rw", [db.meta, db.monthly_budgets, db.categories], async () => {
-		if (await db.meta.get("seeded_v2")) return
+		if (await db.meta.get(STARTER_SEEDED_KEY)) return
 
 		const existingMonthlyBudgets = await db.monthly_budgets.toArray()
 		const monthlyBudgetsByName = new Map(
@@ -63,10 +65,10 @@ export async function seedIfEmpty(): Promise<void> {
 			}
 		}
 
-		await db.meta.put({ key: "seeded_v2", value: "1" })
+		await db.meta.put({ key: STARTER_SEEDED_KEY, value: "1" })
 	})
 
-	if (fresh) {
+	if (isNewEmptyWorkspace) {
 		await db.meta.put({ key: SEED_HASH_KEY, value: await hashSnapshot(await exportData()) })
 	}
 }

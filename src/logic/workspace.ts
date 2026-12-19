@@ -13,7 +13,7 @@ import {
 	parseImportFile,
 	tableCounts,
 } from "@/data/export-import"
-import { seedIfEmpty } from "@/data/seed"
+import { seedStarterDataOnce } from "@/data/seed"
 import { generateTestData } from "@/data/test-data"
 
 export async function countWorkspaceRows() {
@@ -42,7 +42,7 @@ export async function importWorkspace(text: string) {
 
 export async function clearWorkspace() {
 	await clearAllData()
-	await seedIfEmpty()
+	await seedStarterDataOnce()
 }
 
 export async function loadDemoWorkspace() {

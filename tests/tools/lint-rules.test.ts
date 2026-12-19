@@ -776,7 +776,7 @@ describe("layer rule", () => {
 				[true, `import type { StatementRow } from "@/data/db"`],
 				[true, `import { type StatementRow } from "@/data/db"`],
 				[true, `import db from "@/data"`],
-				[true, `import { seedIfEmpty } from "@/data/seed"`],
+				[true, `import { seedStarterDataOnce } from "@/data/seed"`],
 				[true, `import * as data from "@/data/export-import"`],
 				[true, `import "@/data/db"`],
 				[true, `export { db } from "@/data/db"`],
@@ -799,7 +799,7 @@ describe("layer rule", () => {
 	test("app/providers.tsx: written case, the one boot and seeding exception passes and its neighbours do not", () => {
 		const boot = [
 			`import { db } from "@/data/db"`,
-			`import { seedIfEmpty } from "@/data/seed"`,
+			`import { seedStarterDataOnce } from "@/data/seed"`,
 		].join("\n")
 		expect(ruleAt(LAYER, "app/providers.tsx", boot)).toEqual([])
 		expect(ruleAt(LAYER, "app/other.tsx", boot).length).toBe(2)
