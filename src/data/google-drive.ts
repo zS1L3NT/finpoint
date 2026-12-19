@@ -1,10 +1,9 @@
 // Owns: Google Drive persistence in the user's own Drive: sign-in, tokens and the file calls.
 // Entry points: ensureDriveToken, ensureDriveTokenSilent, findBackupFile, uploadBackupFile,
 // downloadBackupFile, getFileMeta, disconnectDrive, isDriveConfigured.
-// Invariants: nothing financial reaches our servers; sign-in uses a one-time code (popup, or a
-// same-window redirect in installed PWAs) that the /api/auth/* broker exchanges for tokens, and
-// the lasting grant sits sealed in an httpOnly cookie, never in JS. Set
-// NEXT_PUBLIC_GOOGLE_CLIENT_ID to enable.
+// Invariants: nothing financial reaches our servers; a one-time sign-in code (popup, or a redirect
+// in installed PWAs) goes to the /api/auth/* broker, and the lasting grant sits sealed in an
+// httpOnly cookie, never in JS. Needs NEXT_PUBLIC_GOOGLE_CLIENT_ID.
 
 import { pathDataSettings } from "@/routes"
 

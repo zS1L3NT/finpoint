@@ -1,7 +1,6 @@
 // Owns: the pure suggestion model: how a bank description, time and amount point to the Record
 // fields past Records chose, and the weights that tune it. No Dexie and no runtime @/data import.
-// Entry points: createModel, learnWeights, suggest, DEFAULT_WEIGHTS, and the SuggestionTables
-// type they read.
+// Entry points: createModel, learnWeights, suggest, DEFAULT_WEIGHTS and the SuggestionTables type.
 // Invariants: inputs and outputs are plain data (SuggestionTables in, chips and weights out), so a
 // later move off the main thread needs no rewrite; a Location suggestion is one Location or a
 // from-to pair (D-071). The Dexie loads are in suggestion-tables.ts.

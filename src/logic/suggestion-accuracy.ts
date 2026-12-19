@@ -1,7 +1,8 @@
 // Owns: the Settings accuracy readout: replaying past Records through the model as it stood then.
 // Entry points: suggestionAccuracy.
-// Invariants: every replay sees only earlier Records and Statements (asOf), so a Record is never
-// scored with itself; it uses the same learnWeights and suggest as the live suggestions.
+// Invariants: each replay chunk trains on Records before its first Record, plus Statements up to
+// its last Record's day (asOf), so a Record is never scored with itself; it uses the same
+// learnWeights and suggest as the live suggestions.
 
 import type { StatementRow } from "@/data/db"
 import {
