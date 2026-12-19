@@ -34,11 +34,11 @@ import { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import { formChoices } from "@/logic/record-choices"
 import { inferRecordDatetime } from "@/logic/record-defaults"
 import { createMatchingRecords, createRecord, recordCompletions } from "@/logic/records"
-import { recommendationAutofill, statementRecommendations } from "@/logic/statement-rules"
+import { type RuleRecommendation, statementRecommendations } from "@/logic/statement-rules"
 import type { RecordSuggestion } from "@/logic/suggestion-engine"
 import { prepareSuggestions, recordSuggestions, similarStatements } from "@/logic/suggestions"
 import { ValidationError } from "@/logic/validate"
-import type { CategoryWithChildren, LocationValue, RuleField, RuleValue, Statement } from "@/types"
+import type { CategoryWithChildren, RuleField, Statement } from "@/types"
 
 export default function RecordCreatorDialog({
 	statements: statementsProp,
@@ -236,28 +236,25 @@ export default function RecordCreatorDialog({
 		[ready, statementKey, current.title, current.datetime, current.people.join("\n")],
 	)
 	// A rule names everyone and a chip adds one person; either way a place comes whole.
-	const applyRecommendation = (
-		item: RecordSuggestion | { field: RuleField; value: RuleValue | null },
-	) => {
+	const applyRecommendation = (item: RecordSuggestion | RuleRecommendation) => {
 		if (item.field === "people")
 			form.setFieldValue(
 				"people",
 				Array.isArray(item.value)
 					? item.value
-					: [...form.getFieldValue("people"), String(item.value)],
+					: [...form.getFieldValue("people"), item.value],
 			)
 		else if (item.field === "location") {
-			const place = item.value as LocationValue
-			form.setFieldValue("location", place.from)
-			form.setFieldValue("to_location", place.to ?? "")
-			form.setFieldValue("split_location", place.to !== null)
+			form.setFieldValue("location", item.value.from)
+			form.setFieldValue("to_location", item.value.to ?? "")
+			form.setFieldValue("split_location", item.value.to !== null)
 			api.clearApiError("to_location")
 		} else
 			form.setFieldValue(
 				item.field,
 				item.field === "monthly_budget_id" && item.value === "unbudgeted"
 					? ""
-					: String(item.value ?? ""),
+					: (item.value ?? ""),
 			)
 		api.clearApiError(item.field)
 		if (
@@ -289,7 +286,6 @@ export default function RecordCreatorDialog({
 		}
 		if (recommendations === undefined || appliedAutofill.current) return
 		appliedAutofill.current = true
-		const values = recommendationAutofill(recommendations)
 		const applied: Partial<Record<RuleField, string>> = {}
 		for (const field of [
 			"category_id",
@@ -299,7 +295,8 @@ export default function RecordCreatorDialog({
 			"people",
 			"location",
 		] as const) {
-			if (!(field in values) || touchedFields.current.has(field)) continue
+			const recommendation = recommendations.find(item => item.field === field)
+			if (!recommendation || touchedFields.current.has(field)) continue
 			if (field === "monthly_budget_id") {
 				const category = categoriesFlat.find(
 					c => c.id === form.getFieldValue("category_id"),
@@ -314,8 +311,8 @@ export default function RecordCreatorDialog({
 				)
 					continue
 			}
-			applyRecommendation({ field, value: values[field] ?? null })
-			applied[field] = recommendations.find(r => r.field === field)?.rule_name
+			applyRecommendation(recommendation)
+			applied[field] = recommendation.rule_name
 		}
 		setAutofilledBy(applied)
 		setAutofillSettled(true)

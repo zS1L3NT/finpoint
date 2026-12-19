@@ -189,7 +189,7 @@ export async function previewStatementRule(rule: Pick<StatementRule, "conditions
 	return (await listStatements()).filter(s => ids.has(s.id))
 }
 
-type RuleRecommendation = {
+export type RuleRecommendation = {
 	[F in RuleField]: { rule_id: string; rule_name: string; field: F; value: RuleValue<F> }
 }[RuleField]
 /** Earlier rules win autofill conflicts. */
