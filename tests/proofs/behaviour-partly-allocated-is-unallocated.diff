@@ -1,10 +1,11 @@
 diff --git a/src/logic/statement-enrichment.ts b/src/logic/statement-enrichment.ts
+index 8cffa37b..3f4d1084 100644
 --- a/src/logic/statement-enrichment.ts
 +++ b/src/logic/statement-enrichment.ts
-@@ -41,7 +41,7 @@ export function enrichStatement(
+@@ -52,7 +52,7 @@ export function enrichStatement(
+ 		allocable_amount: allocable,
  		allocation_count: entry.count,
  		is_pending: statement.is_pending === 1,
- 		// CONTEXT.md: Unallocated means an amount is left to allocate, whether none or only part is.
 -		is_unallocated: allocable !== 0,
 +		is_unallocated: entry.count === 0,
  		is_duplicate: duplicates.has(statement.id),

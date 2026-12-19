@@ -1,10 +1,11 @@
 diff --git a/src/logic/validate.ts b/src/logic/validate.ts
+index d92c0f03..4a072bd6 100644
 --- a/src/logic/validate.ts
 +++ b/src/logic/validate.ts
-@@ -24,7 +24,7 @@ export class ValidationError extends Error {
+@@ -21,7 +21,7 @@ export class ValidationError extends Error {
+ 	}
  }
  
- /** What the user calls a persisted field when the key reads differently: "color" shows as Colour. */
 -const FIELD_LABELS: Record<string, string> = { color: "Colour" }
 +const FIELD_LABELS: Record<string, string> = {}
  

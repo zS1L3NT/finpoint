@@ -1,10 +1,10 @@
 diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
-index 3380580b..b6c58fa2 100644
+index 12771696..16d8d228 100644
 --- a/src/logic/auto-sync.ts
 +++ b/src/logic/auto-sync.ts
-@@ -488,7 +488,7 @@ function track(promise: Promise<unknown>): void {
-  * operations are not background work either.
-  */
+@@ -504,7 +504,7 @@ function track(promise: Promise<unknown>): void {
+ }
+ 
  function background(reason: "boot" | "dirty" | "focus" | "online"): Promise<void> {
 -	if (stopping) return Promise.resolve()
 +	// admission removed

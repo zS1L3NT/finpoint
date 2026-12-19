@@ -1,10 +1,10 @@
 diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
-index 627fbf6f..013cb54c 100644
+index 12771696..cb8cc508 100644
 --- a/src/logic/auto-sync.ts
 +++ b/src/logic/auto-sync.ts
-@@ -465,7 +465,7 @@ function flushOnHide(): void {
- 	// syncing, so two uploads cannot overwrite each other, and when the stored flag says sync
- 	// was paused, here or in another tab, after this display last read it.
+@@ -491,7 +491,7 @@ function flushOnHide(): void {
+ 	)
+ 		return
  	track(
 -		exclusive(false, async () => ((await pushDrive(unpaused)) ? undefined : "paused")).catch(
 +		exclusive(false, () => pushDrive()).catch(

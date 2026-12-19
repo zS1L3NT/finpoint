@@ -1,11 +1,11 @@
 diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
-index db6470a7..e579700c 100644
+index 12771696..673aabf0 100644
 --- a/src/logic/auto-sync.ts
 +++ b/src/logic/auto-sync.ts
-@@ -234,8 +234,8 @@ export async function refreshSyncDisplay(): Promise<void> {
+@@ -279,8 +279,8 @@ async function refreshSyncDisplay(): Promise<void> {
+ 		driveLocalDirty().catch(() => snapshot.localDirty),
  		driveSyncPaused().catch(() => snapshot.paused),
  	])
- 	// A write or a pause in this tab that landed while these were read is newer than them.
 -	const dirty = writeSeq === seen.writes ? storedDirty : snapshot.localDirty
 -	const paused = pauseSeq === seen.pauses ? storedPaused : snapshot.paused
 +	const dirty = storedDirty
