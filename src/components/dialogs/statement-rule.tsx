@@ -24,7 +24,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { useSeed } from "@/hooks/use-seed"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
-import { TREATMENTS } from "@/lib/analytics"
+import { TREATMENT_VALUES, TREATMENTS } from "@/lib/analytics"
 import {
 	cn,
 	formatCurrency,
@@ -126,7 +126,7 @@ export default function StatementRuleDialog({
 		setConditions(rows => rows.map(row => (row.key === key ? { ...row, ...patch } : row)))
 		clearApiError("conditions")
 	}
-	const setAction = (field: RuleField, value: RuleValue | null | undefined) => {
+	const setAction = <F extends RuleField>(field: F, value: RuleValue<F> | undefined) => {
 		setActions(current => {
 			const { [field]: _, ...rest } = current
 			return value === undefined ? rest : { ...rest, [field]: { value } }
@@ -166,17 +166,18 @@ export default function StatementRuleDialog({
 		.filter(([key]) => key.startsWith("conditions"))
 		.flatMap(([, messages]) => messages)
 	const valueInput = (field: RuleField) => {
-		const value = actions[field]?.value
 		const place = actions.location?.value
-		const select = (items: { value: string; label: string; disabled?: boolean }[]) => (
+		const select = (
+			items: { value: string; label: string; disabled?: boolean }[],
+			current: string | undefined,
+			onChange: (next: string) => void,
+		) => (
 			<SelectField
 				id={`rule-${field}`}
-				value={value === undefined ? UNSET : typeof value === "string" ? value : UNBUDGETED}
+				value={current ?? UNSET}
 				items={[{ value: UNSET, label: "Not set" }, ...items]}
 				errors={getApiFieldErrors(`actions.${field}.value`)}
-				onChange={next =>
-					setAction(field, next === UNSET ? undefined : next === UNBUDGETED ? null : next)
-				}
+				onChange={onChange}
 			/>
 		)
 		return field === "category_id" ? (
@@ -189,18 +190,32 @@ export default function StatementRuleDialog({
 				onChange={category => setAction(field, category?.id)}
 			/>
 		) : field === "analytics_treatment" ? (
-			select(TREATMENTS)
+			select(TREATMENTS, actions.analytics_treatment?.value, next =>
+				setAction(
+					field,
+					TREATMENT_VALUES.find(treatment => treatment === next),
+				),
+			)
 		) : field === "monthly_budget_id" ? (
-			select([
-				{ value: UNBUDGETED, label: "Unbudgeted" },
-				...selectableMonthlyBudgets(monthlyBudgets, actions.monthly_budget_id?.value).map(
-					b => ({
+			select(
+				[
+					{ value: UNBUDGETED, label: "Unbudgeted" },
+					...selectableMonthlyBudgets(
+						monthlyBudgets,
+						actions.monthly_budget_id?.value,
+					).map(b => ({
 						value: b.id,
 						label: b.name,
 						disabled: b.archived,
-					}),
-				),
-			])
+					})),
+				],
+				actions.monthly_budget_id && (actions.monthly_budget_id.value ?? UNBUDGETED),
+				next =>
+					setAction(
+						field,
+						next === UNSET ? undefined : next === UNBUDGETED ? null : next,
+					),
+			)
 		) : field === "people" ? (
 			<PeopleField
 				id={`rule-${field}`}
