@@ -17,7 +17,7 @@ The Records and Statements pages list rows with filters, search and paging. A ro
 - Open `/records` or `/statements`, and click a row.
 - Choose `Create Record` on `/records`, or `Edit` in a Record preview.
 - Open a Record by URL: `/records?record=<id>`.
-- Create a Record from the Allocator (see [Workflows](workflows.md)).
+- Create a Record from Workflows (see [Workflows](workflows.md)).
 
 ## Driving it with Playwright
 

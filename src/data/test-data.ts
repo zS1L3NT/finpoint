@@ -1,6 +1,6 @@
 // Owns: the deterministic demo workspace for new users: Accounts, Statements, Records, Allocations
 // and budgets.
-// Entry points: generateTestData (loaded through importWorkspace).
+// Entry points: generateTestData (loaded through loadDemoWorkspace in logic/workspace.ts).
 // Invariants: dates are relative to today so the Dashboard looks alive; the RNG is seeded so every
 // load builds the same workspace.
 
@@ -554,7 +554,7 @@ export function generateTestData(): FinpointExport {
 		-14.5,
 		true,
 	)
-	const pendingRecord = addRecord({
+	const incompleteRecord = addRecord({
 		title: "Pasar Malam",
 		people: "Jia Le",
 		location: "Bedok",
@@ -566,7 +566,7 @@ export function generateTestData(): FinpointExport {
 		allocate: "none",
 		account: "demo-dbs-savings",
 	})
-	tables.allocations.push({ statement_id: pendingId, record_id: pendingRecord, amount: -14.5 })
+	tables.allocations.push({ statement_id: pendingId, record_id: incompleteRecord, amount: -14.5 })
 	addStatement(
 		"demo-dbs-savings",
 		pendingDay.plus({ days: 1 }),
