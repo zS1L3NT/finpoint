@@ -83,8 +83,13 @@ const ADAPTERS = new Set([
 	"tests/support/sync-presentation-baseline.ts",
 	"tests/support/filter-params-baseline.ts",
 ])
-// db and the backup functions are frozen seams; no Phase 3 unit owns google-drive.ts.
-const DATA_SEAMS = new Set(["src/data/db.ts", "src/data/export-import.ts", "src/data/google-drive.ts"])
+// db, the backup functions and the snapshot hash (stored as the Drive baseline) are frozen seams; no Phase 3 unit owns google-drive.ts.
+const DATA_SEAMS = new Set([
+	"src/data/db.ts",
+	"src/data/export-import.ts",
+	"src/data/google-drive.ts",
+	"src/data/snapshot-hash.ts",
+])
 // Calls whose first argument is a CSS selector string.
 const SELECTOR_METHODS = new Set([
 	"locator",

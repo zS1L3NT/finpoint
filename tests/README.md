@@ -104,7 +104,7 @@ API touches one file and no tests:
 ### Domain tests
 
 - Import only the stable logic functions (listed in `STABLE` in `scripts/check-tests.ts`), plus the
-  frozen data seams `src/data/db.ts`, `src/data/export-import.ts` and `src/data/google-drive.ts`. The
+  frozen data seams `src/data/db.ts`, `src/data/export-import.ts`, `src/data/google-drive.ts` and `src/data/snapshot-hash.ts`. The
   `imports` check enforces this. Test an internal function through a listed one; do not reach past the
   list. Adding a name to it changes the seam between tests and logic, so say so in the change.
 - `tests/logic/setup.ts` (preloaded by `bunfig.toml`) deletes and reopens the database before every

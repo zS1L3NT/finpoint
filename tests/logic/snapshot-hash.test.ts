@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test"
-import { DEFAULT_SETTINGS } from "@/data/settings"
 import { hashLegacySnapshot, hashSnapshot } from "@/data/snapshot-hash"
 
 const base = { default_filter_start_date: null, default_filter_end_date_today: false }
@@ -36,7 +35,17 @@ const digests = async (snapshot: Parameters<typeof hashSnapshot>[0]) => [
 
 test("Snapshot hash: default Settings and an empty Locations table leave the digest unchanged", async () => {
 	expect(await digests({ settings: base, tables })).toEqual(HASHES.plain)
-	expect(await digests({ settings: DEFAULT_SETTINGS, tables })).toEqual(HASHES.plain)
+	expect(
+		await digests({
+			settings: {
+				...base,
+				default_page_size: 25,
+				default_location_country: "Singapore",
+				default_location_city: "Singapore",
+			},
+			tables,
+		}),
+	).toEqual(HASHES.plain)
 	expect(await digests({ settings: base, tables: { ...tables, locations: [] } })).toEqual(
 		HASHES.plain,
 	)
