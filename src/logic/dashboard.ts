@@ -1,5 +1,8 @@
-// Mirrors `DashboardController` + `MonthlyRecordController` (read-model logic).
-// Pure functions over the IndexedDB tables — no HTTP involved.
+// Owns: the Dashboard read model (summaries, comparison, trend, Spending forecast and pace,
+// Cashflow history), computed from one load of the tables.
+// Entry points: getDashboardView, monthStart, BREAKDOWN_MONTHS.
+// Invariants: scheduled (future-dated) payments raise the forecast (D-033); the combined Monthly
+// Budget line is named Total (D-034); sums go through analytics.ts, not local maths.
 
 import { DateTime } from "luxon"
 import {
@@ -32,6 +35,41 @@ const COMPARISON_MONTHS = 2
 export const BREAKDOWN_MONTHS = 4
 
 type DashboardInput = { month: string; year: number }
+
+/**
+ * Everything the Overview tab renders, read from one table load. The page used
+ * to run three live queries that each scanned every table on every change.
+ */
+export async function getDashboardView(input: DashboardInput & { scope?: string }) {
+	const tables = await loadDashboardTables()
+	const date = monthStart(input.month, input.year)
+	const today = DateTime.now().startOf("day")
+	const scope = input.scope && tables.monthlyBudgets.has(input.scope) ? input.scope : "all"
+	const selectedBudget = tables.monthlyBudgets.get(scope)
+	const scopeLabel = scope === "all" ? "All budgets" : (selectedBudget?.name ?? "Monthly Budget")
+	const scopeFilters = {
+		monthly_budget_id: selectedBudget?.id,
+	}
+	const all = scopeMonth(date, today, tables, "all")
+	const scoped = scope === "all" ? all : scopeMonth(date, today, tables, scope)
+	const monthlyBudgetDaily = getMonthlyBudgetDaily(date, today, tables)
+
+	return {
+		dashboard: buildDashboard(input, date, today, tables, all),
+		pace: getPaceView(date, today, tables, scoped, monthlyBudgetDaily),
+		monthlyBudgetDaily,
+		trend: buildTrend(date, today, tables),
+		scope,
+		scopedBudgetIds: scoped.scopeIds,
+		scopedCategories: buildCategories(scoped.summary, scoped.included),
+		scopedComparisonCount: scoped.included.length,
+		scopedDaily: scoped.summary.daily,
+		scopeLabel,
+		scopeColor: selectedBudget?.color,
+		scopeFilters,
+		paceFilters: scopeFilters,
+	}
+}
 
 export type CashflowHistoryMonth = {
 	month: string
@@ -1095,39 +1133,4 @@ function buildTrend(date: DateTime, today: DateTime, tables: LoadedTables) {
 	// Months before the first Record are not "zero" months, just untracked.
 	const first = months.findIndex(month => byMonth.has(month.key))
 	return first === -1 ? [] : months.slice(first)
-}
-
-/**
- * Everything the Overview tab renders, read from one table load. The page used
- * to run three live queries that each scanned every table on every change.
- */
-export async function getDashboardView(input: DashboardInput & { scope?: string }) {
-	const tables = await loadDashboardTables()
-	const date = monthStart(input.month, input.year)
-	const today = DateTime.now().startOf("day")
-	const scope = input.scope && tables.monthlyBudgets.has(input.scope) ? input.scope : "all"
-	const selectedBudget = tables.monthlyBudgets.get(scope)
-	const scopeLabel = scope === "all" ? "All budgets" : (selectedBudget?.name ?? "Monthly Budget")
-	const scopeFilters = {
-		monthly_budget_id: selectedBudget?.id,
-	}
-	const all = scopeMonth(date, today, tables, "all")
-	const scoped = scope === "all" ? all : scopeMonth(date, today, tables, scope)
-	const monthlyBudgetDaily = getMonthlyBudgetDaily(date, today, tables)
-
-	return {
-		dashboard: buildDashboard(input, date, today, tables, all),
-		pace: getPaceView(date, today, tables, scoped, monthlyBudgetDaily),
-		monthlyBudgetDaily,
-		trend: buildTrend(date, today, tables),
-		scope,
-		scopedBudgetIds: scoped.scopeIds,
-		scopedCategories: buildCategories(scoped.summary, scoped.included),
-		scopedComparisonCount: scoped.included.length,
-		scopedDaily: scoped.summary.daily,
-		scopeLabel,
-		scopeColor: selectedBudget?.color,
-		scopeFilters,
-		paceFilters: scopeFilters,
-	}
 }

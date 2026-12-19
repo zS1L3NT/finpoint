@@ -1,4 +1,8 @@
-// Port of `App\Support\StatementReplacement` (PHP -> TypeScript, same rules).
+// Owns: the rules for replacing a Pending Statement with an imported one, and card-number masking.
+// Entry points: replacementReason, ensureCanReplace, replacementComparison, maskDescription,
+// unmaskDescription.
+// Invariants: same Account, an imported Statement with no Allocations, the same direction, and room
+// for the pending Allocations; a card number shows as XXXX-XXXX-XXXX-1234 everywhere (D-009).
 
 import { toCents } from "@/logic/shared"
 

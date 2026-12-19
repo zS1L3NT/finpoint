@@ -1,5 +1,9 @@
-// Incomplete Record rule, shared by every read model so lists, filters and
-// dashboard totals agree on what "incomplete" means.
+// Owns: the Incomplete Record rule, shared by every read model so lists, filters and Dashboard
+// totals agree on what incomplete means. Despite the filename, it is not a "pending Record".
+// Entry points: isIncompleteRecord, incompleteBadges, tallyAllocations, pendingStatementIds.
+// Invariants: Mismatch when allocations do not tally, Pending when an allocated Statement is a
+// Pending Statement, both stacking (D-046); $0.00 allocated to a $0.00 Record is complete, and a
+// Record with no Allocations is not (D-047).
 
 import { type AllocationRow, db } from "@/data/db"
 import { formatCurrency, pluralize, round2 } from "@/lib/utils"

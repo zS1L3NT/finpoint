@@ -1,4 +1,8 @@
-// Whole-workspace operations behind the Data page: backup, restore, reset, demo data.
+// Owns: whole-workspace operations behind the Data page: backup, restore, reset, demo data.
+// Entry points: exportWorkspace, importWorkspace, clearWorkspace, loadDemoWorkspace,
+// countWorkspaceRows, hasWorkspaceActivity.
+// Invariants: a backup that fails validation replaces nothing (data/export-import); clearing keeps
+// Settings and seeds the starter lists again.
 
 import { db } from "@/data/db"
 import {

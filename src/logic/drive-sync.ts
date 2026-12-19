@@ -1,5 +1,9 @@
-// Plaintext snapshot sync to the user's own Google Drive appDataFolder. Manual JSON
-// backup/restore stays untouched.
+// Owns: the Drive operations behind the Data page and auto-sync: plaintext snapshot sync to the
+// user's own Google Drive appDataFolder, and the stored baseline (file id, hash, times, pause).
+// Entry points: syncDrive, pushDrive, pullDrive, driveStatus, driveLocalDirty, disconnectDriveSync.
+// Invariants: dirty means the snapshot hash differs from the last synced hash; a pull hashes what
+// the restore stored, so an edit made during it still pushes; admit() lets auto-sync stop a push
+// or pull before anything is sent. Manual JSON backup is separate (workspace.ts).
 
 import { db } from "@/data/db"
 import { exportData, importData, parseImportFile } from "@/data/export-import"

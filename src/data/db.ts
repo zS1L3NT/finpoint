@@ -1,13 +1,8 @@
-// Persistence layer (IndexedDB via Dexie).
-//
-// UI code must NOT touch Dexie directly. Import from `@/logic/*` instead —
-// those modules mirror the old Laravel `Api/*Controller` surface so domain
-// knowledge transfers 1:1 (PHP -> TypeScript).
-//
-// Schema migrations live here. To change the schema:
-//  1. Add a new `db.version(N).stores({...}).upgrade(...)` block describing
-//     only the delta, mirroring how Laravel migrations each described a delta.
-//  2. Keep old version blocks untouched so existing browsers upgrade cleanly.
+// Owns: the IndexedDB schema (Dexie): row types, the `db` instance and every versioned migration.
+// Entry points: db, the *Row types, asPending, withoutActionModes.
+// Invariants: UI never touches Dexie; it imports @/logic/* instead. To change the schema, add a
+// new `db.version(N).stores({...}).upgrade(...)` block describing only the delta, never edit an
+// old block, and add the new store to each tests/fixtures snapshot.
 
 import Dexie, { type Table } from "dexie"
 import { migrateRecordChoices } from "@/data/record-choices"

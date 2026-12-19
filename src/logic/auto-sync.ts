@@ -1,6 +1,9 @@
-// Background sync engine: debounced push on local writes plus checks on
-// boot, focus, visibility, and reconnect. Manual controls stay authoritative:
-// auto never pulls into a dirty browser and never resolves conflicts.
+// Owns: background Drive sync: debounced push on local writes, checks on boot, focus, visibility
+// and reconnect, and the SyncSnapshot the sidebar and Data page read.
+// Entry points: startAutoSync (returns an async stop), subscribeSync, getSyncSnapshot,
+// subscribeSyncEvents, runManualDrive, setSyncPaused, resetSyncDisplay.
+// Invariants: manual controls stay authoritative; auto never pulls into a dirty browser or resolves
+// a conflict; only a restore or a conflict is announced (D-098).
 
 import { db } from "@/data/db"
 import { SYNC_TABLES } from "@/data/export-import"
@@ -74,6 +77,57 @@ let snapshot: SyncSnapshot = {
 
 const snapshotListeners = new Set<() => void>()
 const eventListeners = new Set<(event: SyncEvent) => void>()
+
+/**
+ * Starts background sync in this tab once. Returns a stop function that admits no new background
+ * work, removes every hook, listener and timer the engine added, waits until every cycle and
+ * flush it admitted has settled, and only then leaves the engine ready to start again. A call
+ * that finds it already started returns a no-op.
+ */
+export function startAutoSync(): () => Promise<void> {
+	if (started || typeof window === "undefined") return async () => undefined
+	started = true
+	const dirty = () => markDirty()
+	for (const table of SYNC_TABLES) {
+		db.table(table).hook("creating", dirty)
+		db.table(table).hook("updating", dirty)
+		db.table(table).hook("deleting", dirty)
+	}
+	const tab = window
+	const page = document
+	const online = () => void background("online")
+	const focus = () => void background("focus")
+	const visible = () => {
+		if (!page.hidden) void background("focus")
+	}
+	tab.addEventListener("online", online)
+	tab.addEventListener("focus", focus)
+	page.addEventListener("visibilitychange", visible)
+	tab.addEventListener("pagehide", flushOnHide)
+	track(refreshSyncDisplay())
+	const boot = tab.setTimeout(() => void background("boot"), 4000)
+	return async () => {
+		stopping = true
+		for (const table of SYNC_TABLES) {
+			db.table(table).hook("creating").unsubscribe(dirty)
+			db.table(table).hook("updating").unsubscribe(dirty)
+			db.table(table).hook("deleting").unsubscribe(dirty)
+		}
+		tab.removeEventListener("online", online)
+		tab.removeEventListener("focus", focus)
+		page.removeEventListener("visibilitychange", visible)
+		tab.removeEventListener("pagehide", flushOnHide)
+		clearTimeout(boot)
+		// Work can arm the debounce as it settles, so the timer is cleared once nothing runs.
+		while (work.size) await Promise.allSettled([...work])
+		if (pushTimer) clearTimeout(pushTimer)
+		pushTimer = null
+		pendingPush = false
+		lastCycleAt = 0
+		started = false
+		stopping = false
+	}
+}
 
 function sameSnapshot(a: SyncSnapshot, b: SyncSnapshot): boolean {
 	return (
@@ -492,55 +546,4 @@ function background(reason: "boot" | "dirty" | "focus" | "online"): Promise<void
 	const run = cycle(reason)
 	if (started) track(run)
 	return run
-}
-
-/**
- * Starts background sync in this tab once. Returns a stop function that admits no new background
- * work, removes every hook, listener and timer the engine added, waits until every cycle and
- * flush it admitted has settled, and only then leaves the engine ready to start again. A call
- * that finds it already started returns a no-op.
- */
-export function startAutoSync(): () => Promise<void> {
-	if (started || typeof window === "undefined") return async () => undefined
-	started = true
-	const dirty = () => markDirty()
-	for (const table of SYNC_TABLES) {
-		db.table(table).hook("creating", dirty)
-		db.table(table).hook("updating", dirty)
-		db.table(table).hook("deleting", dirty)
-	}
-	const tab = window
-	const page = document
-	const online = () => void background("online")
-	const focus = () => void background("focus")
-	const visible = () => {
-		if (!page.hidden) void background("focus")
-	}
-	tab.addEventListener("online", online)
-	tab.addEventListener("focus", focus)
-	page.addEventListener("visibilitychange", visible)
-	tab.addEventListener("pagehide", flushOnHide)
-	track(refreshSyncDisplay())
-	const boot = tab.setTimeout(() => void background("boot"), 4000)
-	return async () => {
-		stopping = true
-		for (const table of SYNC_TABLES) {
-			db.table(table).hook("creating").unsubscribe(dirty)
-			db.table(table).hook("updating").unsubscribe(dirty)
-			db.table(table).hook("deleting").unsubscribe(dirty)
-		}
-		tab.removeEventListener("online", online)
-		tab.removeEventListener("focus", focus)
-		page.removeEventListener("visibilitychange", visible)
-		tab.removeEventListener("pagehide", flushOnHide)
-		clearTimeout(boot)
-		// Work can arm the debounce as it settles, so the timer is cleared once nothing runs.
-		while (work.size) await Promise.allSettled([...work])
-		if (pushTimer) clearTimeout(pushTimer)
-		pushTimer = null
-		pendingPush = false
-		lastCycleAt = 0
-		started = false
-		stopping = false
-	}
 }

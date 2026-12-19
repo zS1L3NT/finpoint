@@ -1,5 +1,7 @@
-// Shared pure helpers for the logic layer: ids, money math, datetime shapes.
-// Validation lives in `@/logic/validate` — import ValidationError from there.
+// Owns: shared pure helpers for the logic layer: ids, money in integer cents, datetime shapes.
+// Entry points: toCents, fromCents, newId, inputToStored, isRemoteNewer, formatRelativeTime,
+// TREATMENT_VALUES.
+// Invariants: ValidationError lives in validate.ts, not here.
 
 export const TREATMENT_VALUES = [
 	"income",

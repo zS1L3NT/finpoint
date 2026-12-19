@@ -1,4 +1,8 @@
-// Mirrors `Api\BudgetController` + `Api\BudgetRecordController` + `Budget::appQuery`.
+// Owns: Budget reads and writes, attaching and detaching Records, and a Budget's spending maths.
+// Entry points: listBudgets, getBudget, createBudget, updateBudget, deleteBudget,
+// attachBudgetRecords, detachBudgetRecords, budgetSpent, budgetCategorySpending, budgetProgress.
+// Invariants: spent sums the attached Records by the Dashboard Treatment rule (D-090); the list is
+// newest start date first (D-089); Records outside the window are Before and After points (D-038).
 
 import { DateTime } from "luxon"
 import { db } from "@/data/db"

@@ -1,4 +1,8 @@
-// Mirrors `Api\CategoryController` (index/store/update/destroy).
+// Owns: Category and Subcategory reads and writes, with each one's usage count.
+// Entry points: listCategories, createCategory, updateCategory, deleteCategory,
+// listCategoryIconNames.
+// Invariants: the Treatment defaults to Automatic (D-092); a Category with Records, Subcategories
+// or Statement Rules cannot be deleted; a stored default Monthly Budget stays once archived.
 
 import { db } from "@/data/db"
 import { TREATMENT_VALUES } from "@/logic/shared"

@@ -1,5 +1,9 @@
-// The enriched Statement shape shared by the Statement list and a Record's attached
-// Statements. Imports neither `records.ts` nor `statements.ts`, so both can use it.
+// Owns: the enriched Statement shape shared by the Statement list and a Record's attached
+// Statements.
+// Entry points: enrichStatement, tallyStatementAllocations, hasAllocable, compareStatements.
+// Invariants: imports neither records.ts nor statements.ts, so both can use it; a Statement with
+// an amount left is Unallocated, whether none or part is allocated; descriptions are masked
+// (D-009); the order is newest first (D-044).
 
 import type { AccountRow, AllocationRow, StatementRow } from "@/data/db"
 import { round2 } from "@/lib/utils"

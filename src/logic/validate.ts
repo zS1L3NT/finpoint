@@ -1,8 +1,7 @@
-// Single validation surface for the logic layer.
-//
-// Every domain module validates with Validator and throws ValidationError.
-// UI catches it and feeds setApiErrors, so error shapes stay
-// Laravel-compatible ({ field: string[] }).
+// Owns: the single validation surface for the logic layer.
+// Entry points: Validator (collects field errors), ValidationError, deleteFailureMessage.
+// Invariants: errors are Laravel-shaped { field: string[] } and the UI feeds them to setApiErrors;
+// a message names a field as its form shows it (FIELD_LABELS: color reads as Colour).
 
 import { round2, slugify } from "@/lib/utils"
 

@@ -1,8 +1,9 @@
-// Learned Record suggestions. Every Allocation pairs a bank description with the Record made
-// from it, so the workspace already holds labelled examples of how the user titles,
-// categorises and budgets each kind of account activity. Nothing is stored: the model is
-// rebuilt from IndexedDB on each read, so edits, deletes and Drive pulls apply at once, and
-// every suggestion can name the past Records behind it.
+// Owns: learned Record suggestions. Every Allocation pairs a bank description with the Record made
+// from it, so the workspace holds labelled examples. Nothing is stored: the model is rebuilt from
+// IndexedDB on each read, and only the learned weights are cached until the workspace changes.
+// Entry points: prepareSuggestions, recordSuggestions, similarStatements, suggestedStatementRules,
+// suggestionAccuracy.
+// Invariants: a Location suggestion is one Location or a from-to pair (D-071).
 
 import { DateTime } from "luxon"
 import {
@@ -27,6 +28,55 @@ const MIN_SHARE = 0.25
 /** A suggested rule needs this many agreeing Statements and this share of its matches. */
 const RULE_SUPPORT = 3
 const RULE_PURITY = 0.9
+
+/** Learns this workspace's weights ahead of time, so the Record creator opens without the wait. */
+export async function prepareSuggestions() {
+	const tables = await loadTables()
+	workspaceWeights(createModel(tables), tables)
+}
+
+export async function recordSuggestions(input: {
+	statementIds: string[]
+	title?: string
+	datetime?: string
+	people?: string[]
+}) {
+	const tables = await loadTables()
+	const model = createModel(tables)
+	const ids = new Set(input.statementIds)
+	return suggest(model, tables, workspaceWeights(model, tables), {
+		statements: tables.statements.filter(s => ids.has(s.id)),
+		title: input.title,
+		datetime: input.datetime,
+		people: input.people,
+	})
+}
+
+/** Other allocable Statements that look like the same activity as the selection. */
+export async function similarStatements(statementIds: string[]) {
+	if (!statementIds.length) return []
+	const tables = await loadTables()
+	const model = createModel(tables)
+	const selected = tables.statements.filter(s => statementIds.includes(s.id))
+	const ids = new Set(
+		tables.statements
+			.filter(
+				candidate =>
+					!statementIds.includes(candidate.id) &&
+					selected.some(
+						s =>
+							Math.sign(s.amount) === Math.sign(candidate.amount) &&
+							model.compare(s.id, candidate.id) >= SAME_ACTIVITY,
+					),
+			)
+			.map(s => s.id),
+	)
+	if (!ids.size) return []
+	// A Duplicate Statement repeats activity that already has its own Record.
+	return (await listStatements({ is_allocable: true }))
+		.filter(s => ids.has(s.id) && !s.is_duplicate)
+		.slice(0, 20)
+}
 
 /** A Record as the learner reads it: its Locations as the text a person types. */
 type LearnedRecord = ReturnType<typeof resolveRecordChoices> & {
@@ -773,55 +823,6 @@ function suggest(
 	}
 
 	return { chips, ranked }
-}
-
-/** Learns this workspace's weights ahead of time, so the Record creator opens without the wait. */
-export async function prepareSuggestions() {
-	const tables = await loadTables()
-	workspaceWeights(createModel(tables), tables)
-}
-
-export async function recordSuggestions(input: {
-	statementIds: string[]
-	title?: string
-	datetime?: string
-	people?: string[]
-}) {
-	const tables = await loadTables()
-	const model = createModel(tables)
-	const ids = new Set(input.statementIds)
-	return suggest(model, tables, workspaceWeights(model, tables), {
-		statements: tables.statements.filter(s => ids.has(s.id)),
-		title: input.title,
-		datetime: input.datetime,
-		people: input.people,
-	})
-}
-
-/** Other allocable Statements that look like the same activity as the selection. */
-export async function similarStatements(statementIds: string[]) {
-	if (!statementIds.length) return []
-	const tables = await loadTables()
-	const model = createModel(tables)
-	const selected = tables.statements.filter(s => statementIds.includes(s.id))
-	const ids = new Set(
-		tables.statements
-			.filter(
-				candidate =>
-					!statementIds.includes(candidate.id) &&
-					selected.some(
-						s =>
-							Math.sign(s.amount) === Math.sign(candidate.amount) &&
-							model.compare(s.id, candidate.id) >= SAME_ACTIVITY,
-					),
-			)
-			.map(s => s.id),
-	)
-	if (!ids.size) return []
-	// A Duplicate Statement repeats activity that already has its own Record.
-	return (await listStatements({ is_allocable: true }))
-		.filter(s => ids.has(s.id) && !s.is_duplicate)
-		.slice(0, 20)
 }
 
 /**

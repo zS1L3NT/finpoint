@@ -40,6 +40,7 @@ Reuse these before inventing a shape. Each is one file to copy from.
 
 ## Codebase Map
 - `docs/agents/map.md` maps each visible name or `CONTEXT.md` term to its route, page file, logic modules and tests. Read it first to find which files and tests a feature is. It covers every route in `src/routes.ts`; the non-obvious ones: Data is `app/sync`, Workflows are `app/allocator/*`, Overview is the sidebar group of the Dashboard at `app/(month)`, and the Records sheet opens over the Dashboard from its URL.
+- Every `src/logic/*.ts` and `src/data/*.ts` file opens with a header (Owns, Entry points, Invariants). Read it before the body.
 
 ## Project Graph
 - T3 builds `graphify-out/` on every new worktree through the Finpoint project's run-on-worktree-create script, `graphify update .`. In a T3 worktree, query it first (`graphify path`, `graphify explain`, or `graphify-out/graph.json`) for symbol, dependency and change-impact questions. For "which files and tests is this feature", use the Codebase Map instead.

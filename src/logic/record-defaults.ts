@@ -1,3 +1,8 @@
+// Owns: the datetime a new Record starts with, inferred from its Statements.
+// Entry points: inferRecordDatetime.
+// Invariants: only a date without a year needs the previous-year inference; indexed Statements
+// keep their date-only bank order, and index zero keeps an explicit time.
+
 import { DateTime } from "luxon"
 import { parseDatetime } from "@/lib/utils"
 import type { Statement } from "@/types"

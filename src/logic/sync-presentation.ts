@@ -1,8 +1,8 @@
-// What the sync status looks like: copy, icon and tone for the sidebar dot, the Data page's
-// status banner, its Drive state line and its link between the two copies. Pure: the components
-// own the classes each tone maps to. Each of the four has its own precedence, so one snapshot can
-// read differently in each (pushing while up to date and pushing in conflict share a link but not
-// a Drive state).
+// Owns: what the sync status looks like: copy, icon and tone for the sidebar dot, the Data page's
+// banner, its Drive state line and the link between the two copies. Pure: components own classes.
+// Entry points: syncPresentation, syncSidebar.
+// Invariants: each of the four has its own precedence, so one snapshot can read differently in each
+// (pushing while up to date and pushing in conflict share a link but not a Drive state).
 
 import type { SyncSnapshot } from "@/logic/auto-sync"
 import { formatRelativeTime } from "@/logic/shared"

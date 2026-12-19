@@ -1,3 +1,10 @@
+// Owns: finding Duplicate Statements, marking a Separate pair, and Fix Duplicates.
+// Entry points: duplicateGroups, duplicateReview, fixDuplicates, dismissDuplicatePair,
+// restoreDuplicatePair, duplicateStatementIds, dismissedDuplicatePairs, allocationOutcome.
+// Invariants: only confirmed Statements of one Account, day and amount pair up, and their text must
+// match under the shared similarity model (D-082); text shown is masked (D-009); the kept
+// Statement's own Allocations win.
+
 import { db, type StatementRow } from "@/data/db"
 import { maskDescription } from "@/logic/replacements"
 import { toCents } from "@/logic/shared"

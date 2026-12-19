@@ -1,8 +1,9 @@
-// JSON export / import (nusmods-style data management, backed by IndexedDB).
-//
-// Export: downloads one versioned JSON file containing every table.
-// Import: replaces the whole database from such a file (validated first).
-// Sessions persist automatically in IndexedDB — no manual save step.
+// Owns: the versioned JSON backup: export, validated import, clear, and the legacy upgrades.
+// Entry points: exportData, parseImportFile, importData, clearAllData, tableCounts, downloadExport,
+// SYNC_TABLES, EXPORT_VERSION.
+// Invariants: parseImportFile validates the whole file before importData clears a table, so a bad
+// backup replaces nothing; rows pointing at missing rows are rejected, never repaired; a Monthly
+// Budget keeps only id, name, colour, order and archived, with no groups (D-091).
 
 import { DateTime } from "luxon"
 import { db, withoutActionModes } from "@/data/db"

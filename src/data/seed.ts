@@ -1,5 +1,8 @@
-// Starter data for fresh workspaces, plus a one-time repair for workspaces
-// where the original seed skipped both lists after finding either one populated.
+// Owns: starter data for fresh workspaces, plus a one-time repair for workspaces where the
+// original seed skipped both lists after finding either one populated.
+// Entry points: seedIfEmpty, SEED_HASH_KEY.
+// Invariants: the seeded_v2 marker makes the repair one-time, so removed starter lists stay
+// removed; SEED_HASH_KEY lets Drive sync treat a workspace still on its starter rows as untouched.
 
 import { db } from "@/data/db"
 import { DEFAULT_CATEGORIES, DEFAULT_MONTHLY_BUDGETS } from "@/data/defaults"

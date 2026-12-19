@@ -1,5 +1,8 @@
-// List filters in URL search params. Each list names its params once, in a `FilterSpec` beside its
-// filter type; its parse, its Clear set and its active-filter count all derive from that spec.
+// Owns: list filters in URL search params. A list names its params once in a FilterSpec; its
+// parse, Clear set and active count all derive from that spec.
+// Entry points: defineFilters, parseFilters, rawParams, presentParams, clearParams, countFilters.
+// Invariants: never hand-write a list's parse, Clear or count; tests/logic/filter-params.test.ts
+// holds each answer to its recording (filter-params.base.json).
 
 /** URLSearchParams, or any map of the same params. */
 export type ParamSource = { get(name: string): string | null | undefined }

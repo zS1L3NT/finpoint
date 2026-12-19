@@ -1,3 +1,8 @@
+// Owns: reading and validating Settings: default filter dates, page size and default Location.
+// Entry points: getSettings, updateSettings.
+// Invariants: the page size is a whole number up to MAX_PAGE_SIZE; changing the default Location
+// rewrites the Statement Rules that named one (rewriteRulesForDefaults).
+
 import {
 	type FinpointSettings,
 	locationDefaults,

@@ -1,5 +1,8 @@
-// Mirrors `Api\ImporterController` (dbs/ocbc/uob/revolut) in TypeScript.
-// CSV via PapaParse, XLSX via SheetJS — replaces `maatwebsite/excel`.
+// Owns: reading bank export files (CSV via PapaParse, XLSX via SheetJS) into Statements.
+// Entry points: importStatements (one parser per bank in the `parsers` table).
+// Invariants: files are read before the IndexedDB transaction opens; a row matches a stored one by
+// Account, time, description and amount (indexed banks also by position in the day), and any bad
+// row rejects the whole import; Revolut skips REVERTED and imports PENDING as Pending (D-096).
 
 import { DateTime } from "luxon"
 import Papa from "papaparse"
@@ -24,6 +27,41 @@ type Parsed = {
 	description: string
 	amount: number
 	is_pending?: number
+}
+
+export async function importStatements(input: ImportInput): Promise<ImportResult> {
+	const parser: Parser = parsers[input.bank]
+	const { single } = bankMeta(input.bank)
+	if (!input.files.length) {
+		throw new ValidationError({
+			files: [single ? "Select a file." : "Select at least one file."],
+		})
+	}
+
+	// Read files before opening IndexedDB's transaction; file I/O can outlive it.
+	const exports = await Promise.all(
+		(single ? input.files.slice(0, 1) : input.files).map(readFile),
+	)
+	return db.transaction("rw", db.accounts, db.statements, async () => {
+		const totals = { imported: 0, reindexed: 0, skipped: 0 }
+		for (const data of exports) {
+			const { rows, skipped = 0 } = await parser.parse(data, input)
+			const validator = new Validator()
+			for (const row of rows) {
+				validator.text(row.account_id, "files", "A Statement Account is missing.")
+				validator.amount(row.amount, "files", "A Statement amount is invalid.")
+				if (!DateTime.fromFormat(row.datetime, "yyyy-MM-dd HH:mm").isValid) {
+					validator.reject("files", "A Statement date is invalid.")
+				}
+			}
+			validator.throwIfInvalid()
+			const result = await upsertIndexed(rows, parser.indexed, parser.normalize)
+			totals.imported += result.imported
+			totals.reindexed += result.reindexed
+			totals.skipped += result.skipped + skipped
+		}
+		return totals
+	})
 }
 
 async function readFile(file: File): Promise<Row[]> {
@@ -453,38 +491,3 @@ const parsers = {
 		},
 	},
 } satisfies Record<BankId, Parser>
-
-export async function importStatements(input: ImportInput): Promise<ImportResult> {
-	const parser: Parser = parsers[input.bank]
-	const { single } = bankMeta(input.bank)
-	if (!input.files.length) {
-		throw new ValidationError({
-			files: [single ? "Select a file." : "Select at least one file."],
-		})
-	}
-
-	// Read files before opening IndexedDB's transaction; file I/O can outlive it.
-	const exports = await Promise.all(
-		(single ? input.files.slice(0, 1) : input.files).map(readFile),
-	)
-	return db.transaction("rw", db.accounts, db.statements, async () => {
-		const totals = { imported: 0, reindexed: 0, skipped: 0 }
-		for (const data of exports) {
-			const { rows, skipped = 0 } = await parser.parse(data, input)
-			const validator = new Validator()
-			for (const row of rows) {
-				validator.text(row.account_id, "files", "A Statement Account is missing.")
-				validator.amount(row.amount, "files", "A Statement amount is invalid.")
-				if (!DateTime.fromFormat(row.datetime, "yyyy-MM-dd HH:mm").isValid) {
-					validator.reject("files", "A Statement date is invalid.")
-				}
-			}
-			validator.throwIfInvalid()
-			const result = await upsertIndexed(rows, parser.indexed, parser.normalize)
-			totals.imported += result.imported
-			totals.reindexed += result.reindexed
-			totals.skipped += result.skipped + skipped
-		}
-		return totals
-	})
-}

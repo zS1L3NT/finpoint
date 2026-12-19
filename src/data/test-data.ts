@@ -1,14 +1,14 @@
-import { migrateRecordChoices } from "@/data/record-choices"
-import { migrateRecordLocations } from "@/data/record-places"
-// Abundant deterministic demo workspace for new users.
-// Generates ~4-5 months of accounts, statements, records, allocations,
-// budgets, Monthly Budgets, and amounts, then loads via importData (replaces all).
-// Dates are relative to today so dashboards and comparisons look alive;
-// the RNG is seeded so every load produces the same workspace.
+// Owns: the deterministic demo workspace for new users: Accounts, Statements, Records, Allocations
+// and budgets.
+// Entry points: generateTestData (loaded through importWorkspace).
+// Invariants: dates are relative to today so the Dashboard looks alive; the RNG is seeded so every
+// load builds the same workspace.
 
 import { DateTime } from "luxon"
 import { DEFAULT_CATEGORIES, DEFAULT_MONTHLY_BUDGETS } from "@/data/defaults"
 import { EXPORT_VERSION, type FinpointExport } from "@/data/export-import"
+import { migrateRecordChoices } from "@/data/record-choices"
+import { migrateRecordLocations } from "@/data/record-places"
 import { DEFAULT_LOCATION, DEFAULT_SETTINGS } from "@/data/settings"
 import { slugify } from "@/lib/utils"
 import type { AnalyticsTreatment } from "@/types"

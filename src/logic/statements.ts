@@ -1,5 +1,9 @@
-// Mirrors `Api\StatementController`, `Api\StatementReplacementController`,
-// and `Statement::appQuery` (filters, ordering, derived amounts).
+// Owns: Statement reads, filters and ordering, Pending Statement writes, and the replacement flow.
+// Entry points: listStatements, getStatement, parseStatementFilters, createPendingStatement,
+// updatePendingStatement, deletePendingStatement, replacePendingStatement, replacementCandidates,
+// replacementReview.
+// Invariants: only Pending Statements change; editing one leaves Record amounts alone (D-064) and
+// deleting one takes its Allocations with it (D-083); search reads the masked text (D-009).
 
 import { asPending, db, type StatementRow } from "@/data/db"
 import { round2 } from "@/lib/utils"

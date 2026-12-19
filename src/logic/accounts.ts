@@ -1,4 +1,8 @@
-// Mirrors `Api\AccountController` + `Account::appQuery`.
+// Owns: Account reads and edits, with each Account's Statement activity (counts, last activity,
+// 30-day flow).
+// Entry points: listAccounts, getAccount, updateAccount, ensureAccount.
+// Invariants: unallocated and pending counts use statement-enrichment's rule, so they agree with
+// the Statements list.
 
 import { DateTime } from "luxon"
 import { db } from "@/data/db"
