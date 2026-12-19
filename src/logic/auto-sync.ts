@@ -415,7 +415,7 @@ async function checkDrive(): Promise<DriveSyncResult | "paused"> {
 		return { outcome: "conflict", remoteModifiedTime: remote.modifiedTime }
 	if (remoteDirty) {
 		set({ activity: "pulling" })
-		const pulled = await pullDrive(unpaused, true)
+		const pulled = await pullDrive({ admit: unpaused, keepLocalChanges: true })
 		if (pulled === "paused") return "paused"
 		return {
 			outcome: pulled === "pulled" ? "pulled" : "conflict",

@@ -148,7 +148,7 @@ export async function syncDrive(): Promise<DriveSyncResult> {
 		return { outcome: "conflict", remoteModifiedTime: remoteMeta.modifiedTime }
 	}
 	if (remoteDirty) {
-		return (await pullDrive(undefined, true)) === "changed"
+		return (await pullDrive({ keepLocalChanges: true })) === "changed"
 			? { outcome: "conflict", remoteModifiedTime: remoteMeta.modifiedTime }
 			: { outcome: "pulled", remoteModifiedTime: remoteMeta.modifiedTime }
 	}
@@ -189,10 +189,13 @@ export async function pushDrive(admit?: () => Promise<boolean>): Promise<boolean
  * `keepLocalChanges`, a change made in this browser since the last sync, even one made while the
  * download ran, stops the restore before it replaces anything: the result is "changed".
  */
-export async function pullDrive(
-	admit?: () => Promise<boolean>,
+export async function pullDrive({
+	admit,
 	keepLocalChanges = false,
-): Promise<"pulled" | "paused" | "changed"> {
+}: {
+	admit?: () => Promise<boolean>
+	keepLocalChanges?: boolean
+} = {}): Promise<"pulled" | "paused" | "changed"> {
 	if (!isDriveConfigured()) throw new Error("Google Drive is not set up yet (missing client ID).")
 
 	const token = await ensureDriveToken("pull")

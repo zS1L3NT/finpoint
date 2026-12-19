@@ -3,7 +3,7 @@ diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
 +++ b/src/logic/auto-sync.ts
 @@ -417,6 +417,7 @@ async function checkDrive(): Promise<DriveSyncResult | "paused"> {
  		set({ activity: "pulling" })
- 		const pulled = await pullDrive(unpaused, true)
+ 		const pulled = await pullDrive({ admit: unpaused, keepLocalChanges: true })
  		if (pulled === "paused") return "paused"
 +	await pushDrive(unpaused)
  		return {
