@@ -1,7 +1,5 @@
 import type { LocationPart } from "@/lib/locations"
 
-export type Appearance = "light" | "dark" | "system"
-
 export type Paginated<T> = {
 	data: T[]
 	total: number
