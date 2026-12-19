@@ -72,6 +72,7 @@ export function contribution(treatment: AnalyticsTreatment, amount: number) {
 		case "neutral":
 			return { income: 0, spending: 0, contributions: 0, withdrawals: 0 }
 		case "automatic":
+		default:
 			return {
 				income: Math.max(cents, 0),
 				spending: Math.max(-cents, 0),

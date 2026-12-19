@@ -3,7 +3,7 @@ import { liveQuery } from "dexie"
 import { db } from "@/data/db"
 import { exportData } from "@/data/export-import"
 import { dismissedDuplicatePairs } from "@/logic/duplicates"
-import { getRecord } from "@/logic/records"
+import { getRecord, listRecords } from "@/logic/records"
 import { getSettings } from "@/logic/settings"
 import {
 	listStatementRules,
@@ -380,4 +380,18 @@ test("Workspace counts: a live read of the row counts refreshes when a row is ad
 	} finally {
 		subscription.unsubscribe()
 	}
+})
+
+test("Backup: a Category with an unknown Treatment restores and counts as Automatic", async () => {
+	const backup = await download()
+	const record = backup.tables.records.find(r => Number(r.amount) < 0)
+	const category = backup.tables.categories.find(c => c.id === record?.category_id)
+	expect(category).toBeDefined()
+	if (category) category.analytics_treatment = "unknown"
+	await clearWorkspace()
+	await restore(backup)
+
+	const spending = await listRecords({ effective_spending: true })
+
+	expect(spending.some(r => r.id === record?.id)).toBe(true)
 })
