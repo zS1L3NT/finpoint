@@ -1,6 +1,6 @@
-// Owns: the Replace Pending workflow: the rules for replacing a Pending Statement with an imported
+// Owns: the Replace Pending workflow: the rules for replacing a Pending Statement with a confirmed
 // one, the ranked candidates and their review, and the replacement itself.
-// Invariants: same Account, an imported Statement with no Allocations, the same direction, and room
+// Invariants: same Account, a confirmed Statement with no Allocations, the same direction, and room
 // for the pending Allocations; the pending Allocations move to the replacement and the Pending
 // Statement is deleted in one transaction; candidates rank by the Statement similarity model
 // (D-082), and suggestions follow the description or an equal amount, never a date window.
@@ -24,22 +24,22 @@ type ReplacementStatement = {
 type ReplacementAllocation = { amount: number }
 
 export function replacementReason(
-	statement: ReplacementStatement,
+	confirmedStatement: ReplacementStatement,
 	pendingStatement: ReplacementStatement,
 	pendingAllocations: ReplacementAllocation[],
-	statementAllocations: ReplacementAllocation[] = [],
+	confirmedAllocations: ReplacementAllocation[] = [],
 ): string | null {
-	if (statement.is_pending) return "Choose an imported Statement as the replacement."
+	if (confirmedStatement.is_pending) return "Choose an imported Statement as the replacement."
 	if (!pendingStatement.is_pending) return "Choose a Pending Statement to replace."
-	if (statement.account_id !== pendingStatement.account_id) {
+	if (confirmedStatement.account_id !== pendingStatement.account_id) {
 		return "The imported and Pending Statements must belong to the same Account."
 	}
-	if (statementAllocations.length > 0) {
+	if (confirmedAllocations.length > 0) {
 		return "The imported Statement must be fully unallocated."
 	}
 	if (pendingAllocations.length === 0) return null
 
-	const amount = toCents(statement.amount)
+	const amount = toCents(confirmedStatement.amount)
 	const allocations = pendingAllocations.map(a => toCents(a.amount))
 	const wrongSign = amount > 0 ? allocations.some(a => a <= 0) : allocations.some(a => a >= 0)
 	if (wrongSign) {
@@ -54,16 +54,16 @@ export function replacementReason(
 }
 
 export function ensureCanReplace(
-	statement: ReplacementStatement,
+	confirmedStatement: ReplacementStatement,
 	pendingStatement: ReplacementStatement,
 	pendingAllocations: ReplacementAllocation[],
-	statementAllocations: ReplacementAllocation[] = [],
+	confirmedAllocations: ReplacementAllocation[] = [],
 ): void {
 	const reason = replacementReason(
-		statement,
+		confirmedStatement,
 		pendingStatement,
 		pendingAllocations,
-		statementAllocations,
+		confirmedAllocations,
 	)
 	if (reason) throw new Error(reason)
 }
@@ -78,19 +78,19 @@ function dayDifference(a: string, b: string): number {
 }
 
 export function replacementComparison(
-	statement: ReplacementStatement,
+	confirmedStatement: ReplacementStatement,
 	pendingStatement: ReplacementStatement,
 	allocations: ReplacementAllocation[],
 ) {
-	const statementAmount = toCents(statement.amount)
+	const confirmedAmount = toCents(confirmedStatement.amount)
 	const pendingAmount = toCents(pendingStatement.amount)
 	const allocated = allocations.reduce((sum, a) => sum + toCents(a.amount), 0)
 	return {
-		amount_difference: Math.abs(statementAmount - pendingAmount) / 100,
-		day_difference: dayDifference(statement.datetime, pendingStatement.datetime),
-		is_exact_amount: statementAmount === pendingAmount,
+		amount_difference: Math.abs(confirmedAmount - pendingAmount) / 100,
+		day_difference: dayDifference(confirmedStatement.datetime, pendingStatement.datetime),
+		is_exact_amount: confirmedAmount === pendingAmount,
 		allocated_amount: allocated / 100,
-		remaining_allocable_amount: (statementAmount - allocated) / 100,
+		remaining_allocable_amount: (confirmedAmount - allocated) / 100,
 	}
 }
 
