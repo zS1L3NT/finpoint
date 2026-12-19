@@ -1,0 +1,12 @@
+diff --git a/src/hooks/use-record-editor.ts b/src/hooks/use-record-editor.ts
+--- a/src/hooks/use-record-editor.ts
++++ b/src/hooks/use-record-editor.ts
+@@ -11,7 +11,7 @@ export function useRecordEditor() {
+ 		const request = ++latest.current
+ 		try {
+ 			const detail = await getRecord(record.id)
+-			if (request === latest.current) setEditingRecord(detail)
++			setEditingRecord(detail)
+ 		} catch {
+ 			if (request === latest.current) toast.error("Unable to open this Record.")
+ 		}

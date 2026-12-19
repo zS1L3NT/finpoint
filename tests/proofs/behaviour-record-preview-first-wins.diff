@@ -1,0 +1,23 @@
+diff --git a/src/hooks/use-record-editor.ts b/src/hooks/use-record-editor.ts
+--- a/src/hooks/use-record-editor.ts
++++ b/src/hooks/use-record-editor.ts
+@@ -6,14 +6,19 @@ import type { Record } from "@/types"
+ export function useRecordEditor() {
+ 	const [editingRecord, setEditingRecord] = useState<RecordDetail | null>(null)
+ 	const latest = useRef(0)
++	const reading = useRef(false)
+ 
+ 	const handleEdit = useCallback(async (record: Pick<Record, "id">) => {
++		if (reading.current) return
++		reading.current = true
+ 		const request = ++latest.current
+ 		try {
+ 			const detail = await getRecord(record.id)
+ 			if (request === latest.current) setEditingRecord(detail)
+ 		} catch {
+ 			if (request === latest.current) toast.error("Unable to open this Record.")
++		} finally {
++			reading.current = false
+ 		}
+ 	}, [])
+ 

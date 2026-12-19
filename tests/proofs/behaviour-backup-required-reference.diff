@@ -1,0 +1,12 @@
+diff --git a/src/data/export-import.ts b/src/data/export-import.ts
+--- a/src/data/export-import.ts
++++ b/src/data/export-import.ts
+@@ -462,7 +462,7 @@ function brokenReferences(tables: Record<TableName, unknown[]>): string[] {
+ 	) => {
+ 		const count = rows(table).filter(row => {
+ 			const value = field(row)
+-			return (required || value != null) && !parents.has(value)
++			return value != null && !parents.has(value)
+ 		}).length
+ 		if (count) lines.push(`${count} ${label} with a missing ${parent}`)
+ 	}

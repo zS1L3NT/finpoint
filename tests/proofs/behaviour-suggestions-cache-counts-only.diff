@@ -1,0 +1,17 @@
+diff --git a/src/logic/suggestions.ts b/src/logic/suggestions.ts
+--- a/src/logic/suggestions.ts
++++ b/src/logic/suggestions.ts
+@@ -69,7 +69,12 @@ export async function similarStatements(statementIds: string[]) {
+ let cachedWeights: { key: string; weights: LearnedWeights } | undefined
+ 
+ async function workspaceWeights(model: Model, tables: SuggestionTables) {
+-	const key = await hashText(JSON.stringify(tables))
++	const key = [
++		tables.records.length,
++		tables.allocations.length,
++		tables.statements.length,
++		tables.records.reduce((sum, r) => sum + r.revision, 0),
++	].join(":")
+ 	if (cachedWeights?.key !== key)
+ 		cachedWeights = {
+ 			key,

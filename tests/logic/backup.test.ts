@@ -175,9 +175,10 @@ test("Backup: a backup with a wrongly typed field is refused and leaves the curr
 	for (const [index, [label, table, field, value]] of breaks.entries()) {
 		const backup = await download()
 		backup.tables[table][0][field] = value
-		expect(await outcome(backup), `break ${index}`).toBe(
-			`This backup contains an invalid ${label}.`,
-		)
+		expect({ index, answer: await outcome(backup) }).toEqual({
+			index,
+			answer: `This backup contains an invalid ${label}.`,
+		})
 		expect(await stored()).toEqual(before)
 	}
 })
@@ -208,9 +209,10 @@ test("Backup: a backup missing a required reference is refused and leaves the cu
 	for (const [index, [table, field, value, missing]] of breaks.entries()) {
 		const backup = await download()
 		backup.tables[table][0][field] = value
-		expect(await outcome(backup), `break ${index}`).toBe(
-			`This backup refers to rows that are not in it: ${missing}. Nothing was changed.`,
-		)
+		expect({ index, answer: await outcome(backup) }).toEqual({
+			index,
+			answer: `This backup refers to rows that are not in it: ${missing}. Nothing was changed.`,
+		})
 		expect(await stored()).toEqual(before)
 	}
 })
