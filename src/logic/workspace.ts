@@ -15,8 +15,6 @@ import { seedStarterDataOnce } from "@/data/seed"
 import { generateTestData } from "@/data/test-data"
 
 export async function countWorkspaceRows() {
-	// Re-run whenever any table changes by depending on a cheap aggregate.
-	await db.statements.toCollection().count()
 	return tableCounts()
 }
 

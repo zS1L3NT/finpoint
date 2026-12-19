@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { liveQuery } from "dexie"
 import { db } from "@/data/db"
 import { exportData } from "@/data/export-import"
 import { dismissedDuplicatePairs } from "@/logic/duplicates"
@@ -355,4 +356,28 @@ test("Workspace: counts as in use once it holds an Account, a Statement or a Rec
 	expect(counts.statements).toBeGreaterThan(0)
 	expect(counts.records).toBeGreaterThan(0)
 	expect(await hasWorkspaceActivity()).toBe(true)
+})
+
+test("Workspace counts: a live read of the row counts refreshes when a row is added to any table", async () => {
+	const names = Object.keys((await exportData()).tables)
+	let latest: Awaited<ReturnType<typeof countWorkspaceRows>> | undefined
+	const subscription = liveQuery(() => countWorkspaceRows()).subscribe(counts => {
+		latest = counts
+	})
+	const until = async (done: () => boolean) => {
+		for (let waited = 0; !done() && waited < 1000; waited += 10) await Bun.sleep(10)
+		expect(done()).toBe(true)
+	}
+	try {
+		await until(() => latest !== undefined)
+		for (const name of names) {
+			const before = latest?.[name as keyof typeof latest] ?? 0
+			const keyPath = db.table(name).schema.primKey.keyPath
+			const keys = Array.isArray(keyPath) ? keyPath : [keyPath ?? "id"]
+			await db.table(name).add(Object.fromEntries(keys.map(key => [key, `new-${name}`])))
+			await until(() => latest?.[name as keyof typeof latest] === before + 1)
+		}
+	} finally {
+		subscription.unsubscribe()
+	}
 })
