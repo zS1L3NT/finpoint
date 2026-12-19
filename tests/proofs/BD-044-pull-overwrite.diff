@@ -1,12 +1,11 @@
 diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
-index 4322da4a..596e285c 100644
 --- a/src/logic/auto-sync.ts
 +++ b/src/logic/auto-sync.ts
-@@ -435,6 +435,7 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
- 			set({ activity: "pulling" })
- 			const pulled = await pullDrive(unpaused, true)
- 			if (pulled === "paused") return "paused"
-+			await pushDrive(unpaused)
- 			return {
- 				outcome: pulled === "pulled" ? "pulled" : "conflict",
- 				remoteModifiedTime: remote.modifiedTime,
+@@ -417,6 +417,7 @@ async function checkDrive(): Promise<DriveSyncResult | "paused"> {
+ 		set({ activity: "pulling" })
+ 		const pulled = await pullDrive(unpaused, true)
+ 		if (pulled === "paused") return "paused"
++	await pushDrive(unpaused)
+ 		return {
+ 			outcome: pulled === "pulled" ? "pulled" : "conflict",
+ 			remoteModifiedTime: remote.modifiedTime,

@@ -1,8 +1,7 @@
 diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
-index e5f0d450..e5c072aa 100644
 --- a/src/logic/auto-sync.ts
 +++ b/src/logic/auto-sync.ts
-@@ -193,7 +193,6 @@ async function exclusive<R>(wait: boolean, work: () => Promise<R>): Promise<R |
+@@ -229,7 +229,6 @@ async function exclusive<R>(wait: boolean, work: () => Promise<R>): Promise<R |
  			const result = await work()
  			if (result === "paused") return result
  			pendingPush = writeSeq !== seenWrites
@@ -10,11 +9,11 @@ index e5f0d450..e5c072aa 100644
  			return result
  		} finally {
  			running = false
-@@ -447,7 +446,6 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
+@@ -485,7 +484,6 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
  		return
  	}
  	if (outcome === "skipped") {
 -		if (pendingPush) armPushTimer()
  		return
  	}
- 	set({ activity: null })
+ 	if (outcome === "paused") await refreshSyncDisplay()

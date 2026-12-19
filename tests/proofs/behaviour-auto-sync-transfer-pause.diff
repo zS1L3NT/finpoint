@@ -1,31 +1,30 @@
 diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
-index 4322da4a..eaabf621 100644
 --- a/src/logic/auto-sync.ts
 +++ b/src/logic/auto-sync.ts
-@@ -425,7 +425,7 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
- 		if (!remote) {
- 			if (!localDirty) return { outcome: "up-to-date" }
- 			set({ activity: "pushing" })
--			return (await pushDrive(unpaused)) ? { outcome: "pushed" } : "paused"
-+			return (await pushDrive()) ? { outcome: "pushed" } : "paused"
- 		}
- 		const remoteDirty = isRemoteNewer(remote.modifiedTime, status.lastSyncAt, getClockSkewMs())
- 		if (!localDirty && !remoteDirty) return { outcome: "up-to-date" }
-@@ -433,7 +433,7 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
- 			return { outcome: "conflict", remoteModifiedTime: remote.modifiedTime }
- 		if (remoteDirty) {
- 			set({ activity: "pulling" })
--			const pulled = await pullDrive(unpaused, true)
-+			const pulled = await pullDrive(undefined, true)
- 			if (pulled === "paused") return "paused"
- 			return {
- 				outcome: pulled === "pulled" ? "pulled" : "conflict",
-@@ -441,7 +441,7 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
- 			}
- 		}
+@@ -407,7 +407,7 @@ async function checkDrive(): Promise<DriveSyncResult | "paused"> {
+ 	if (!remote) {
+ 		if (!localDirty) return { outcome: "up-to-date" }
  		set({ activity: "pushing" })
 -		return (await pushDrive(unpaused)) ? { outcome: "pushed" } : "paused"
 +		return (await pushDrive()) ? { outcome: "pushed" } : "paused"
  	}
- 	let outcome: DriveSyncResult | "paused" | "skipped"
- 	try {
+ 	const remoteDirty = isRemoteNewer(remote.modifiedTime, status.lastSyncAt, getClockSkewMs())
+ 	if (!localDirty && !remoteDirty) return { outcome: "up-to-date" }
+@@ -415,7 +415,7 @@ async function checkDrive(): Promise<DriveSyncResult | "paused"> {
+ 		return { outcome: "conflict", remoteModifiedTime: remote.modifiedTime }
+ 	if (remoteDirty) {
+ 		set({ activity: "pulling" })
+-		const pulled = await pullDrive(unpaused, true)
++		const pulled = await pullDrive(undefined, true)
+ 		if (pulled === "paused") return "paused"
+ 		return {
+ 			outcome: pulled === "pulled" ? "pulled" : "conflict",
+@@ -423,7 +423,7 @@ async function checkDrive(): Promise<DriveSyncResult | "paused"> {
+ 		}
+ 	}
+ 	set({ activity: "pushing" })
+-	return (await pushDrive(unpaused)) ? { outcome: "pushed" } : "paused"
++	return (await pushDrive()) ? { outcome: "pushed" } : "paused"
+ }
+ 
+ const checkAndSettle = () =>

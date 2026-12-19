@@ -1,13 +1,11 @@
 diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
-index 12771696..cb8cc508 100644
 --- a/src/logic/auto-sync.ts
 +++ b/src/logic/auto-sync.ts
-@@ -491,7 +491,7 @@ function flushOnHide(): void {
- 	)
- 		return
- 	track(
--		exclusive(false, async () => ((await pushDrive(unpaused)) ? undefined : "paused")).catch(
-+		exclusive(false, () => pushDrive()).catch(
- 			() => undefined,
- 		),
- 	)
+@@ -494,7 +494,6 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
+ function flushOnHide(): void {
+ 	if (
+ 		running ||
+-		snapshot.paused ||
+ 		!pendingPush ||
+ 		!navigator.onLine ||
+ 		!hasFreshDriveToken() ||
