@@ -1,8 +1,4 @@
 // Owns: the IndexedDB schema (Dexie): row types, the `db` instance and every versioned migration.
-// Entry points: db, the *Row types, withoutActionModes.
-// Invariants: UI never touches Dexie; it imports @/logic/* instead. To change the schema, add a
-// new `db.version(N).stores({...}).upgrade(...)` block describing only the delta, never edit an
-// old block, and add the new store to each tests/fixtures snapshot.
 
 import Dexie, { type Table } from "dexie"
 import { migrateRecordChoices } from "@/data/record-choices"

@@ -1,11 +1,7 @@
 // Owns: the one load of tables a Dashboard view reads, and the month, scope and comparison slices
-// every Dashboard section is built from (dashboard.ts for the Overview, dashboard-pace.ts for the
-// Spending forecast and Cashflow history).
-// Entry points: loadDashboardTables, scopeMonth, comparisonSummaries, buildMonthlyBudgets; all are
-// internal to the Dashboard modules.
-// Invariants: imports neither dashboard.ts nor dashboard-pace.ts, so both can use it; a Record's
-// incompleteness comes from incomplete-records.ts; coverage is a fact about a month, so it looks at
-// every Record, not the scoped ones.
+// every Dashboard section is built from.
+// Invariants: a Record's incompleteness comes from incomplete-records.ts; coverage is a fact about
+// a month, so it looks at every Record, not the scoped ones.
 
 import type { DateTime } from "luxon"
 import {

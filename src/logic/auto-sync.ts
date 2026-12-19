@@ -1,7 +1,4 @@
-// Owns: background Drive sync: debounced push on local writes, checks on boot, focus, visibility
-// and reconnect, and the SyncSnapshot the sidebar and Data page read.
-// Entry points: startAutoSync (returns an async stop), subscribeSync, getSyncSnapshot,
-// subscribeSyncEvents, runManualDrive, setSyncPaused, resetSyncDisplay.
+// Owns: background Drive sync and the SyncSnapshot the sidebar and Data page read.
 // Invariants: manual controls stay authoritative; auto never pulls into a dirty browser or resolves
 // a conflict; only a restore or a conflict is announced (D-098).
 

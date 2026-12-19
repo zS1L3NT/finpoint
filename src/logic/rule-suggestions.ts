@@ -1,5 +1,4 @@
 // Owns: Statement Rule mining: proposing autofill rules from repeated decisions.
-// Entry points: suggestedStatementRules.
 // Invariants: a phrase qualifies only with RULE_SUPPORT agreeing labelled Statements, RULE_PURITY
 // of them in one Category; each proposal carries its dry run as evidence; rules only autofill
 // (D-094).

@@ -1,7 +1,5 @@
 // Owns: Monthly Budget reads and writes, and its amount rules (Default, Override one month,
 // Override default).
-// Entry points: listMonthlyBudgets, upsertMonthlyBudget, getMonthlyBudgetAmountSource,
-// defaultAmountFor.
 // Invariants: a month has one rule; an empty amount means none and zero is valid; a Default month
 // looks back to the latest earlier Override default; names are unique.
 

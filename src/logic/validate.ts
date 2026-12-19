@@ -1,5 +1,4 @@
 // Owns: the single validation surface for the logic layer.
-// Entry points: Validator (collects field errors), ValidationError, deleteFailureMessage.
 // Invariants: errors are Laravel-shaped { field: string[] } and the UI feeds them to setApiErrors;
 // a message names a field as its form shows it (FIELD_LABELS: color reads as Colour).
 

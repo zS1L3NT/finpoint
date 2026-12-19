@@ -1,6 +1,5 @@
 // Owns: the deterministic demo workspace for new users: Accounts, Statements, Records, Allocations
 // and budgets.
-// Entry points: generateTestData (loaded through loadDemoWorkspace in logic/workspace.ts).
 // Invariants: dates are relative to today so the Dashboard looks alive; the RNG is seeded so every
 // load builds the same workspace.
 

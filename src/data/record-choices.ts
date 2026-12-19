@@ -1,5 +1,4 @@
 // Owns: converting old Record Treatment and Monthly Budget fields into stored choices.
-// Entry points: migrateRecordChoices.
 // Invariants: shared by IndexedDB upgrades and legacy backup conversion, so one change fixes both.
 
 import type { AnalyticsTreatment, MonthlyBudgetChoice, TreatmentChoice } from "@/types"

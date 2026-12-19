@@ -1,6 +1,4 @@
 // Owns: Google Drive persistence in the user's own Drive: sign-in, tokens and the file calls.
-// Entry points: ensureDriveToken, ensureDriveTokenSilent, findBackupFile, uploadBackupFile,
-// downloadBackupFile, getFileMeta, disconnectDrive, isDriveConfigured.
 // Invariants: nothing financial reaches our servers; a one-time sign-in code (popup, or a redirect
 // in installed PWAs) goes to the /api/auth/* broker, and the lasting grant sits sealed in an
 // httpOnly cookie, never in JS. Needs NEXT_PUBLIC_GOOGLE_CLIENT_ID.

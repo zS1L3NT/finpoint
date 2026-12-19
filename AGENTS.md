@@ -5,7 +5,7 @@
 - `app/layout.tsx` holds the metadata and a blocking theme script (it reads the `appearance` cookie; no `cookies()` call, so routes stay static) and wraps `app/providers.tsx`, which renders the shell while IndexedDB (Dexie) opens and seeds in the background. No boot gate: live queries populate the UI as data arrives.
 - Layer segregation (UI must not cross it):
   - `app/**/page.tsx` + `src/components/*` are UI only: render, read domain data via `useLiveQuery`, and call `logic/*`. Tables fed by a live query receive `loading={query === undefined}`; reserve silent `?? []` fallbacks for auxiliary lookup lists. Local reads show no spinner or loading copy. While a live query is still `undefined`, render nothing (no `Skeleton` placeholders, no empty-state or "not found" copy) and let the content's reveal animation play once the data arrives; never use blocking loaders. Interactive routes are `"use client"` (search params via `next/navigation`, covered by the root `Suspense` so routes stay static); static content pages (privacy, terms) stay server components.
-  - `src/logic/*` holds domain reads and operations, each module opening with an Owns / Entry points / Invariants header (read it before the body). Workspace backup/reset operations and background Drive sync also belong here.
+  - `src/logic/*` holds domain reads and operations, each module opening with an Owns / Invariants header: what it owns and the contract the code cannot show (read it before the body). Workspace backup/reset operations and background Drive sync also belong here.
   - `src/data/*` holds persistence, versioned migrations, seeding, backup serialization, and Drive storage. Outside this layer, only `src/logic/*` imports `@/data/*`, except `app/providers.tsx` for database boot and seeding.
   - `src/routes.ts` centralizes all route paths; `app/api/auth/*` are Route Handlers for the Google OAuth broker only (exchange/token/logout) — financial data never touches them.
   - The Dashboard uses the `(month)` route-group shell (title and month nav mount once), so month changes never remount the header. Dashboard drills open the Records sheet (`src/components/sheets/records-sheet.tsx`) from its URL (`records=1` plus Record filters); legacy `/records/monthly` URLs redirect there.
@@ -40,7 +40,7 @@ Reuse these before inventing a shape. Each is one file to copy from.
 
 ## Codebase Map
 - `docs/agents/map.md` maps each visible name or `CONTEXT.md` term to its route, page file, logic modules and tests. Read it first to find which files and tests a feature is. It covers every route in `src/routes.ts`; the non-obvious ones: Data is `app/sync`, Workflows are `app/allocator/*`, Overview is the sidebar group of the Dashboard at `app/(month)`, and the Records sheet opens over the Dashboard from its URL.
-- Every `src/logic/*.ts` and `src/data/*.ts` file opens with a header (Owns, Entry points, Invariants). Read it before the body.
+- Every `src/logic/*.ts` and `src/data/*.ts` file opens with a header (Owns, Invariants) that states only what the exports and types cannot: what the module owns and its invariants. Read it before the body.
 
 ## Project Graph
 - T3 builds `graphify-out/` on every new worktree through the Finpoint project's run-on-worktree-create script, `graphify update .`. In a T3 worktree, query it first (`graphify path`, `graphify explain`, or `graphify-out/graph.json`) for symbol, dependency and change-impact questions. For "which files and tests is this feature", use the Codebase Map instead.

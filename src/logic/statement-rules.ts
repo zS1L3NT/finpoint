@@ -1,7 +1,4 @@
 // Owns: Statement Rules: matching a Statement's description and autofilling Record fields.
-// Entry points: listStatementRules, saveStatementRule, setStatementRuleEnabled,
-// deleteStatementRule, previewStatementRule, statementRecommendations, recommendationAutofill,
-// matchesStatement.
 // Invariants: a rule matches the description only and only autofills (D-094); an earlier rule
 // wins a conflict; a missing Category or an archived Monthly Budget is skipped.
 

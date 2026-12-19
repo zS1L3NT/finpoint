@@ -1,6 +1,4 @@
 // Owns: Settings storage: the FinpointSettings shape, its defaults and the single settings row.
-// Entry points: readSettings, replaceSettings, DEFAULT_SETTINGS, locationDefaults,
-// hasCustomSettings.
 // Invariants: the default page size is 25 until changed (D-003); settings join the sync hash
 // only once one differs from its default (snapshot-hash.ts).
 

@@ -1,7 +1,5 @@
 // Owns: the Location tree. Records point at their innermost Location; Statement Rules keep
 // Location text, so changing the default location rewrites the rules that named one.
-// Entry points: loadLocations, placeLocation, pruneLocations, listLocationTree,
-// rewriteRulesForDefaults.
 // Invariants: a typed tree of Place, Area, City and Country, each with one parent (D-069);
 // placeLocation runs inside a write transaction that includes db.locations.
 

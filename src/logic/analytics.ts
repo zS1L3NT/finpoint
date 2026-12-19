@@ -1,8 +1,6 @@
 // Owns: the Treatment maths behind the Dashboard, Budgets and the Records sheet, on plain
 // enriched Records, in integer cents.
-// Entry points: summarize, contribution, compareRecords (the Records list order).
-// Invariants: contribution() turns a Treatment and a signed amount into income, spending,
-// contributions and withdrawals; a refund subtracts from spending.
+// Invariants: a refund subtracts from spending.
 
 import { fromCents, toCents } from "@/logic/shared"
 

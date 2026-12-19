@@ -1,6 +1,4 @@
 // Owns: Record reads and writes, the Record read model and the Records list filters.
-// Entry points: listRecords, getRecord, createRecord, createMatchingRecords, updateRecord,
-// deleteRecord, recordCompletions, parseRecordFilters, RECORD_FILTERS, enrichRecords.
 // Invariants: updateRecord throws ConflictError when storage holds a newer revision than the editor
 // opened; createMatchingRecords is all or none; a new Monthly Budget choice must be active, but a
 // Record keeps an archived one; People list by frequency (D-079).

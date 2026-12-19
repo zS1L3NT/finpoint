@@ -1,8 +1,6 @@
 // Owns: the Spending forecast, the Cashflow history and the daily pace of the Dashboard: the
 // cumulative series, the projection for the rest of the month, and each Monthly Budget's daily
-// spending. Internal to dashboard.ts, whose getDashboardView is the only public entry point.
-// Entry points: buildPaceView, getMonthlyBudgetDaily, buildCashflowHistory, buildSeries,
-// buildProjection.
+// spending.
 // Invariants: scheduled (future-dated) payments raise the forecast (D-033); the combined Monthly
 // Budget line is named Total (D-034); sums go through analytics.ts, not local maths.
 

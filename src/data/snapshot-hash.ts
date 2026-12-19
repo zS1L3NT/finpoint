@@ -1,5 +1,4 @@
 // Owns: the hash of a workspace snapshot, which tells Drive sync whether there are local changes.
-// Entry points: hashSnapshot, hashLegacySnapshot.
 // Invariants: a later table or setting joins the hash only once it differs from empty or default,
 // so hashes taken before it existed stay valid.
 

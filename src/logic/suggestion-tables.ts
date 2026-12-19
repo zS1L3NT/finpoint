@@ -1,5 +1,4 @@
 // Owns: the one Dexie read behind every suggestion: the tables the engine learns from.
-// Entry points: loadSuggestionTables.
 // Invariants: Records come back as the learner reads them, with their Locations as typed text and
 // their effective Treatment and Monthly Budget resolved; nothing is cached here.
 

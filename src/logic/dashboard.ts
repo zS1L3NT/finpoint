@@ -1,10 +1,7 @@
 // Owns: the Dashboard read model: summaries, comparison, trend and Category movers, computed from
-// one load of the tables. The Spending forecast and Cashflow history are in dashboard-pace.ts, and
-// the table load and month slices both read are in dashboard-tables.ts.
-// Entry points: getDashboardView, monthStart, BREAKDOWN_MONTHS.
+// one load of the tables.
 // Invariants: getDashboardView is the only public read; sums go through analytics.ts, not local
-// maths; a forecast that includes scheduled (future-dated) payments is D-033 and its combined
-// Monthly Budget line named Total is D-034, both in dashboard-pace.ts.
+// maths.
 
 import { DateTime } from "luxon"
 import { type AnalyticsRecord, contribution, summarize } from "@/logic/analytics"

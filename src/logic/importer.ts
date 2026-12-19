@@ -1,5 +1,4 @@
 // Owns: reading bank export files (CSV via PapaParse, XLSX via SheetJS) into Statements.
-// Entry points: importStatements (one parser per bank in the `parsers` table).
 // Invariants: files are read before the IndexedDB transaction opens; a row matches a stored one by
 // Account, time, description and amount (indexed banks also by position in the day), and any bad
 // row rejects the whole import; Revolut skips REVERTED and imports PENDING as Pending (D-096).

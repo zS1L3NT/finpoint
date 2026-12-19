@@ -1,5 +1,4 @@
 // Owns: the Records sheet's read and URL filters, shown over the Dashboard and a Budget page.
-// Entry points: getMonthlyRecords, parseMonthlyFilters, MONTHLY_FILTERS.
 // Invariants: a Dashboard drill opens the sheet from the URL, records=1 plus these filters (D-016);
 // the sheet's own `records` param goes with them when it closes; an archived Monthly Budget still
 // filters, since an old drill can name it.

@@ -1,8 +1,5 @@
 // Owns: the Replace Pending workflow: the rules for replacing a Pending Statement with an imported
 // one, the ranked candidates and their review, and the replacement itself.
-// Entry points: replacePendingStatement, replacementCandidates, suggestedReplacementCounts,
-// replacementReview; statements.ts re-exports them. replacementReason, ensureCanReplace and
-// replacementComparison are the pure rules.
 // Invariants: same Account, an imported Statement with no Allocations, the same direction, and room
 // for the pending Allocations; the pending Allocations move to the replacement and the Pending
 // Statement is deleted in one transaction; candidates rank by the Statement similarity model

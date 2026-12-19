@@ -1,5 +1,4 @@
 // Owns: converting old Record, Statement Rule and Location text into today's shapes.
-// Entry points: migrateRecordPlaces, migrateRuleActionPlaces, migrateRecordLocations.
 // Invariants: shared by IndexedDB upgrades and legacy backup conversion; an old People string
 // becomes the first item of the list (D-079); a Location whose structure cannot be determined is
 // stored whole as the Place (D-075).
