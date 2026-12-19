@@ -639,23 +639,24 @@ test("Auto sync: a restore and a conflict are announced with keys of their own, 
 	expect(events).toHaveLength(2)
 })
 
-/**
- * Drive holds a newer backup with one Category this browser lacks, and this browser has nothing
- * unsynced. `request` is the Drive request the check is waiting on when a write lands.
- */
-const writeWhileRestoring = async (request: string) => {
+/** Drive holds a newer backup with one Category this browser lacks; this browser has nothing unsynced. */
+const newerBackup = async () => {
 	await pushDrive()
 	const theirs = await write()
 	const backup = JSON.stringify(await exportData())
 	await deleteCategory(theirs.id)
-	const uploads = drive.uploads
 	if (drive.file)
 		drive.file = {
 			...drive.file,
 			modifiedTime: new Date(Date.now() + 300_000).toISOString(),
 			text: backup,
 		}
+	return { theirs, uploads: drive.uploads }
+}
 
+/** `request` is the Drive request the check is waiting on when a write lands. */
+const writeWhileRestoring = async (request: string) => {
+	const { theirs, uploads } = await newerBackup()
 	let mine: Awaited<ReturnType<typeof write>> | undefined
 	drive.onRequest = async path => {
 		if (!mine && path.includes(request)) mine = await write()
@@ -768,6 +769,21 @@ test("Auto sync: a check with nothing changed on either side uploads nothing and
 	})
 	await runManualDrive("pulling", async () => ({ outcome: "empty" }))
 	expect(snapshot()).toMatchObject({ kind: "up-to-date", localDirty: false })
+})
+
+test("Auto sync: leaving the page uploads nothing over a newer backup, and the display shows the conflict", {
+	timeout: 30_000,
+}, async () => {
+	const { theirs, uploads } = await newerBackup()
+	const mine = await write()
+	lockManager()
+	fire("pagehide")
+	await Promise.all(flushes)
+
+	expect(drive.uploads).toBe(uploads)
+	expect(drive.file?.text).toContain(theirs.id)
+	expect(ids(await listCategories())).toContain(mine.id)
+	expect(snapshot()).toMatchObject({ kind: "conflict", localDirty: true, activity: null })
 })
 
 test("Auto sync: leaving the page uploads nothing while paused, offline or without a fresh sign-in", {

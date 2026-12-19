@@ -397,6 +397,46 @@ export async function setSyncPaused(paused: boolean): Promise<void> {
 
 const idle = () => (running ? {} : { activity: null })
 
+async function checkDrive(): Promise<DriveSyncResult | "paused"> {
+	set({ configured: true, activity: "checking", error: null })
+	const token = await ensureDriveTokenSilent()
+	const [status, localDirty] = await Promise.all([driveStatus(), driveLocalDirty()])
+	let remote =
+		status.fileId != null ? await getFileMeta(token, status.fileId).catch(() => null) : null
+	remote ??= await findBackupFile(token)
+	if (!remote) {
+		if (!localDirty) return { outcome: "up-to-date" }
+		set({ activity: "pushing" })
+		return (await pushDrive(unpaused)) ? { outcome: "pushed" } : "paused"
+	}
+	const remoteDirty = isRemoteNewer(remote.modifiedTime, status.lastSyncAt, getClockSkewMs())
+	if (!localDirty && !remoteDirty) return { outcome: "up-to-date" }
+	if (localDirty && remoteDirty)
+		return { outcome: "conflict", remoteModifiedTime: remote.modifiedTime }
+	if (remoteDirty) {
+		set({ activity: "pulling" })
+		const pulled = await pullDrive(unpaused, true)
+		if (pulled === "paused") return "paused"
+		return {
+			outcome: pulled === "pulled" ? "pulled" : "conflict",
+			remoteModifiedTime: remote.modifiedTime,
+		}
+	}
+	set({ activity: "pushing" })
+	return (await pushDrive(unpaused)) ? { outcome: "pushed" } : "paused"
+}
+
+const checkAndSettle = () =>
+	exclusive(false, async () => {
+		try {
+			const result = await checkDrive()
+			if (result !== "paused") await finishCycle(result, true)
+			return result
+		} finally {
+			set({ activity: null })
+		}
+	})
+
 async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<void> {
 	if (!isDriveConfigured()) {
 		set({ configured: false, kind: "unconfigured", error: null, ...idle() })
@@ -415,41 +455,9 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
 		await refreshSyncDisplay()
 		return
 	}
-	const check = async (): Promise<DriveSyncResult | "paused"> => {
-		set({ configured: true, activity: "checking", error: null })
-		const token = await ensureDriveTokenSilent()
-		const [status, localDirty] = await Promise.all([driveStatus(), driveLocalDirty()])
-		let remote =
-			status.fileId != null ? await getFileMeta(token, status.fileId).catch(() => null) : null
-		remote ??= await findBackupFile(token)
-		if (!remote) {
-			if (!localDirty) return { outcome: "up-to-date" }
-			set({ activity: "pushing" })
-			return (await pushDrive(unpaused)) ? { outcome: "pushed" } : "paused"
-		}
-		const remoteDirty = isRemoteNewer(remote.modifiedTime, status.lastSyncAt, getClockSkewMs())
-		if (!localDirty && !remoteDirty) return { outcome: "up-to-date" }
-		if (localDirty && remoteDirty)
-			return { outcome: "conflict", remoteModifiedTime: remote.modifiedTime }
-		if (remoteDirty) {
-			set({ activity: "pulling" })
-			const pulled = await pullDrive(unpaused, true)
-			if (pulled === "paused") return "paused"
-			return {
-				outcome: pulled === "pulled" ? "pulled" : "conflict",
-				remoteModifiedTime: remote.modifiedTime,
-			}
-		}
-		set({ activity: "pushing" })
-		return (await pushDrive(unpaused)) ? { outcome: "pushed" } : "paused"
-	}
 	let outcome: DriveSyncResult | "paused" | "skipped"
 	try {
-		outcome = await exclusive(false, async () => {
-			const result = await check()
-			if (result !== "paused") await finishCycle(result, true)
-			return result
-		})
+		outcome = await checkAndSettle()
 	} catch (cause) {
 		lastCycleAt = Date.now()
 		if (cause instanceof AuthNeededError) {
@@ -480,7 +488,6 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
 		if (pendingPush) armPushTimer()
 		return
 	}
-	set({ activity: null })
 	if (outcome === "paused") await refreshSyncDisplay()
 }
 
@@ -494,11 +501,7 @@ function flushOnHide(): void {
 		!isDriveConfigured()
 	)
 		return
-	track(
-		exclusive(false, async () => ((await pushDrive(unpaused)) ? undefined : "paused")).catch(
-			() => undefined,
-		),
-	)
+	track(checkAndSettle().catch(() => undefined))
 }
 
 const work = new Set<Promise<unknown>>()
