@@ -1,8 +1,8 @@
 diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
-index 12771696..c3f2330e 100644
+index 4322da4a..4c00ea4b 100644
 --- a/src/logic/auto-sync.ts
 +++ b/src/logic/auto-sync.ts
-@@ -428,8 +428,10 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
+@@ -429,8 +429,10 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
  		}
  		const remoteDirty = isRemoteNewer(remote.modifiedTime, status.lastSyncAt, getClockSkewMs())
  		if (!localDirty && !remoteDirty) return { outcome: "up-to-date" }
@@ -13,4 +13,4 @@ index 12771696..c3f2330e 100644
 +		}
  		if (remoteDirty) {
  			set({ activity: "pulling" })
- 			return (await pullDrive(unpaused))
+ 			const pulled = await pullDrive(unpaused, true)

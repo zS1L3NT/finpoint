@@ -1,8 +1,8 @@
 diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
-index 12771696..8e40a614 100644
+index 4322da4a..eaabf621 100644
 --- a/src/logic/auto-sync.ts
 +++ b/src/logic/auto-sync.ts
-@@ -424,7 +424,7 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
+@@ -425,7 +425,7 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
  		if (!remote) {
  			if (!localDirty) return { outcome: "up-to-date" }
  			set({ activity: "pushing" })
@@ -11,14 +11,17 @@ index 12771696..8e40a614 100644
  		}
  		const remoteDirty = isRemoteNewer(remote.modifiedTime, status.lastSyncAt, getClockSkewMs())
  		if (!localDirty && !remoteDirty) return { outcome: "up-to-date" }
-@@ -432,12 +432,12 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
+@@ -433,7 +433,7 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
  			return { outcome: "conflict", remoteModifiedTime: remote.modifiedTime }
  		if (remoteDirty) {
  			set({ activity: "pulling" })
--			return (await pullDrive(unpaused))
-+			return (await pullDrive())
- 				? { outcome: "pulled", remoteModifiedTime: remote.modifiedTime }
- 				: "paused"
+-			const pulled = await pullDrive(unpaused, true)
++			const pulled = await pullDrive(undefined, true)
+ 			if (pulled === "paused") return "paused"
+ 			return {
+ 				outcome: pulled === "pulled" ? "pulled" : "conflict",
+@@ -441,7 +441,7 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
+ 			}
  		}
  		set({ activity: "pushing" })
 -		return (await pushDrive(unpaused)) ? { outcome: "pushed" } : "paused"
