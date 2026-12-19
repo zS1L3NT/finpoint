@@ -1,9 +1,6 @@
 // Owns: list filters in URL search params. A list names its params once in a FilterSpec; its
 // parse, Clear set and active count all derive from that spec.
-// Invariants: a list's parse, Clear and count are never hand-written; each answer is held to its
-// recording (filter-params.base.json).
 
-/** URLSearchParams, or any map of the same params. */
 export type ParamSource = { get(name: string): string | null | undefined }
 
 function flagParam(value: string | null | undefined): boolean | undefined {

@@ -1,5 +1,4 @@
 // Owns: the starter Monthly Budgets and Categories a fresh workspace gets.
-// Invariants: a default Category names its Monthly Budget by name, so keep the two lists in step.
 
 import type { AnalyticsTreatment } from "@/types"
 

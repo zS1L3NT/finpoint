@@ -1,7 +1,6 @@
 // Owns: the Dashboard read model: summaries, comparison, trend and Category movers, computed from
 // one load of the tables.
-// Invariants: getDashboardView is the only public read; sums go through analytics.ts, not local
-// maths.
+// Invariants: getDashboardView is the only public read.
 
 import { DateTime } from "luxon"
 import { type AnalyticsRecord, contribution, summarize } from "@/logic/analytics"

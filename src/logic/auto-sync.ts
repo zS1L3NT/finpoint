@@ -377,7 +377,6 @@ export async function runManualDrive(
 	return result
 }
 
-/** Forget Drive state on this device (after disconnect). */
 export async function resetSyncDisplay(): Promise<void> {
 	pendingPush = false
 	set({

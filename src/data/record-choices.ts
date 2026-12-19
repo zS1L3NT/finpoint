@@ -1,9 +1,7 @@
 // Owns: converting old Record Treatment and Monthly Budget fields into stored choices.
-// Invariants: shared by IndexedDB upgrades and legacy backup conversion, so one change fixes both.
 
 import type { AnalyticsTreatment, MonthlyBudgetChoice, TreatmentChoice } from "@/types"
 
-/** Shared by IndexedDB upgrades and legacy backup conversion. */
 export function migrateRecordChoices(row: Record<string, unknown>, categoryExists: boolean) {
 	const {
 		analytics_treatment,

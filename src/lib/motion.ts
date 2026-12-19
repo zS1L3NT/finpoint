@@ -21,11 +21,9 @@ export const TRANSITION = {
 	move: { duration: DURATION.slow, ease: EASE_IN_OUT },
 } satisfies Record<string, Transition>
 
-/** Critically damped springs: no overshoot, interruptible, for layout and indicators. */
 export const SPRING = {
 	snappy: { type: "spring", duration: 0.3, bounce: 0 },
 	smooth: { type: "spring", duration: 0.45, bounce: 0 },
-	/** A touch of bounce for celebratory or tactile moments only. */
 	lively: { type: "spring", duration: 0.4, bounce: 0.15 },
 } satisfies Record<string, Transition>
 
@@ -41,7 +39,6 @@ export type RowEntrance = "cascade" | "refilter" | "fade"
 const ROW_FADE_DURATION = 0.18
 const ROW_REFILTER_DURATION = 0.24
 const ROW_CASCADE_DURATION = 0.28
-/** Compress the stagger smoothly so every item enters, even in very long lists. */
 const cascadeDelay = (index: number) => (0.45 * index) / (index + 15)
 const ROW_REFILTER_RISE = 6
 const ROW_CASCADE_RISE = 10
