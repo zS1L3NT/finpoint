@@ -22,23 +22,7 @@ import { fitsInside, LOCATION_TYPES, type LocationType } from "@/lib/locations"
 
 export const EXPORT_VERSION = 10
 
-type TableName =
-	| "statement_rules"
-	| "accounts"
-	| "statements"
-	| "duplicate_dismissals"
-	| "categories"
-	| "locations"
-	| "records"
-	| "allocations"
-	| "budgets"
-	| "budget_records"
-	| "monthly_budgets"
-	| "monthly_budget_defaults"
-	| "monthly_budget_amounts"
-	| "analytics_months"
-
-const TABLES: TableName[] = [
+const TABLES = [
 	"statement_rules",
 	"accounts",
 	"statements",
@@ -53,7 +37,9 @@ const TABLES: TableName[] = [
 	"monthly_budget_defaults",
 	"monthly_budget_amounts",
 	"analytics_months",
-]
+] as const
+
+type TableName = (typeof TABLES)[number]
 
 export const SYNC_TABLES = [...TABLES, "settings"] as const
 
