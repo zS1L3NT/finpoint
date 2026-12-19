@@ -74,8 +74,11 @@ export async function hashLegacySnapshot(snapshot: Snapshot): Promise<string> {
 	return digestSnapshot(normalized)
 }
 
-async function digestSnapshot(normalized: Record<string, unknown[]>): Promise<string> {
-	const bytes = new TextEncoder().encode(JSON.stringify(normalized))
+export async function hashText(text: string): Promise<string> {
+	const bytes = new TextEncoder().encode(text)
 	const digest = await crypto.subtle.digest("SHA-256", bytes)
 	return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("")
 }
+
+const digestSnapshot = (normalized: Record<string, unknown[]>) =>
+	hashText(JSON.stringify(normalized))

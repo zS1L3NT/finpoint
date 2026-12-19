@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { DateTime } from "luxon"
 import { type AllocationRow, db, type RecordRow, type StatementRow } from "@/data/db"
+import { exportData } from "@/data/export-import"
 import { locationInputSuggestions } from "@/lib/locations"
 import { listRecords } from "@/logic/records"
 import { suggestedStatementRules } from "@/logic/rule-suggestions"
@@ -8,7 +9,7 @@ import { descriptionTokens } from "@/logic/similarity"
 import { saveStatementRule } from "@/logic/statement-rules"
 import { suggestionAccuracy } from "@/logic/suggestion-accuracy"
 import { recordSuggestions, similarStatements } from "@/logic/suggestions"
-import { loadDemoWorkspace } from "@/logic/workspace"
+import { importWorkspace, loadDemoWorkspace } from "@/logic/workspace"
 import { workspace } from "../support/database"
 import { createMatchingRecords } from "../support/record-writes"
 
@@ -226,6 +227,26 @@ test("Suggestions: a name in the bank text stops leading People once it has prov
 	const { chips } = await recordSuggestions({ statementIds: [next] })
 
 	expect(chips.filter(c => c.reason === "Named in the Statement")).toEqual([])
+})
+
+test("Suggestions: restoring a different workspace with the same counts learns again, so a name in the bank text stops leading People", async () => {
+	for (let day = 1; day <= 12; day++)
+		await decided(
+			"TRANSFER ALICE",
+			{ title: "Payment", people: ["Alice"], amount: -10 },
+			`2026-09-${String(day).padStart(2, "0")} 12:00`,
+		)
+	const next = await arrives("NEW PAYMENT ALICE", { amount: -10, datetime: "2026-10-01 12:00" })
+	const ask = () => recordSuggestions({ statementIds: [next], datetime: "2026-10-01 12:00" })
+	expect(chip((await ask()).chips, "people")).toEqual(["Alice"])
+
+	const backup = JSON.parse(JSON.stringify(await exportData()))
+	backup.tables.records.forEach((row: { id: string; people: string[] }, index: number) => {
+		row.people = index === 0 ? ["Alice"] : ["Bob"]
+	})
+	await importWorkspace(JSON.stringify(backup))
+
+	expect((await ask()).chips.filter(c => c.reason === "Named in the Statement")).toEqual([])
 })
 
 test("Suggestions: Location leans on the bank text over the typed Title until history says otherwise", async () => {

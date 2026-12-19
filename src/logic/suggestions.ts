@@ -1,8 +1,9 @@
 // Owns: learned Record suggestions for callers: Record chips, similar Statements and the cached
 // learned weights.
 // Invariants: nothing is stored; the model is rebuilt from IndexedDB on each read, and only the
-// weights are kept until the workspace changes.
+// weights are kept, for as long as the tables they were learned from read back the same.
 
+import { hashText } from "@/data/snapshot-hash"
 import { SAME_ACTIVITY } from "@/logic/similarity"
 import { listStatements } from "@/logic/statements"
 import {
@@ -21,7 +22,7 @@ import { loadSuggestionTables } from "@/logic/suggestion-tables"
 /** Learns this workspace's weights ahead of time, so the Record creator opens without the wait. */
 export async function prepareSuggestions() {
 	const tables = await loadSuggestionTables()
-	workspaceWeights(createModel(tables), tables)
+	await workspaceWeights(createModel(tables), tables)
 }
 
 export async function recordSuggestions(input: {
@@ -33,7 +34,7 @@ export async function recordSuggestions(input: {
 	const tables = await loadSuggestionTables()
 	const model = createModel(tables)
 	const ids = new Set(input.statementIds)
-	return suggest(model, tables, workspaceWeights(model, tables), {
+	return suggest(model, tables, await workspaceWeights(model, tables), {
 		statements: tables.statements.filter(s => ids.has(s.id)),
 		title: input.title,
 		datetime: input.datetime,
@@ -67,13 +68,8 @@ export async function similarStatements(statementIds: string[]) {
 
 let cachedWeights: { key: string; weights: LearnedWeights } | undefined
 
-function workspaceWeights(model: Model, tables: SuggestionTables) {
-	const key = [
-		tables.records.length,
-		tables.allocations.length,
-		tables.statements.length,
-		tables.records.reduce((sum, r) => sum + r.revision, 0),
-	].join(":")
+async function workspaceWeights(model: Model, tables: SuggestionTables) {
+	const key = await hashText(JSON.stringify(tables))
 	if (cachedWeights?.key !== key)
 		cachedWeights = {
 			key,
