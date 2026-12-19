@@ -4,7 +4,7 @@ This directory is the maintained source for choosing what to run when a Finpoint
 
 ## Baseline preconditions
 
-- Work in your own checkout. Its test ports derive from its path; run `.claude/skills/verify-finpoint/doctor.sh` and require `free` on both, with nothing of yours on 5173, 5174, 5273 or 5274.
+- Work in your own checkout. Its test ports derive from its path; run `docs/agents/verify/doctor.sh` and require `free` on both, with nothing of yours on 5173, 5174, 5273 or 5274.
 - Every browser test seeds its own data: one of three Dexie snapshots (`empty`, `populated`, `dense`) from `tests/fixtures/`, with the clock frozen at 15 October 2026, 12:00 +08:00. A run needs no account, no `.env` and no network (Google is faked by `tests/support/fake-drive.ts`).
 - Production runs need `bun run build` since the last change to `app/`, `src/`, `public/` or the config.
 - Never drive a server another checkout or the operator started.

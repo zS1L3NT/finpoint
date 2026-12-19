@@ -23,7 +23,7 @@ The Records and Statements pages list rows with filters, search and paging. A ro
 
 Preconditions:
 
-- `.claude/skills/verify-finpoint/doctor.sh` is clean and `bun run build` is current.
+- `docs/agents/verify/doctor.sh` is clean and `bun run build` is current.
 - Scenario `populated` or `dense`, seeded by the test.
 
 - **List and preview files.** Run `PLAYWRIGHT_SERVER=production bun run test:e2e -- tests/features/lists.e2e.ts tests/features/records.e2e.ts tests/features/previews.e2e.ts tests/features/statements.e2e.ts --project=desktop --project=mobile --workers=6`.

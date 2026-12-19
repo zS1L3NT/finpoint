@@ -2,7 +2,7 @@
 # Read-only check: is this checkout ready to be verified? Prints the checkout, its derived test
 # ports, who listens on them and on the four reserved ports, whether the production bundle is
 # current, and whether dependencies and Chromium are installed. Changes nothing, starts nothing.
-#   .claude/skills/verify-finpoint/doctor.sh
+#   docs/agents/verify/doctor.sh
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit 2
 

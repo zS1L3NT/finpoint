@@ -22,7 +22,7 @@ The Dashboard is the month view at `/`: summary tiles, spending charts, the Mont
 
 Preconditions:
 
-- `.claude/skills/verify-finpoint/doctor.sh` is clean and `bun run build` is current.
+- `docs/agents/verify/doctor.sh` is clean and `bun run build` is current.
 - The `populated` scenario is seeded at 15 October 2026 (the test fixture does this).
 
 - **Plain run.** Run `PLAYWRIGHT_SERVER=production bun run test:e2e -- tests/features/dashboard.e2e.ts tests/features/charts.e2e.ts --project=desktop --project=mobile --workers=6`. Every test passes on both projects.

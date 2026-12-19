@@ -20,7 +20,7 @@ The Data page at `/sync` backs up and restores the workspace, clears it, loads d
 
 Preconditions:
 
-- `.claude/skills/verify-finpoint/doctor.sh` is clean and `bun run build` is current.
+- `docs/agents/verify/doctor.sh` is clean and `bun run build` is current.
 - Google never answers. `fakeDrive` (`tests/support/workflows.ts`, `fake-drive.ts`) stands in for the sign-in broker and the Drive API. Do not sign in to a real Google account.
 
 - **Plain run.** Run `PLAYWRIGHT_SERVER=production bun run test:e2e -- tests/features/data.e2e.ts --project=desktop --project=mobile --workers=6`.

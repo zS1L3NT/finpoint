@@ -21,7 +21,7 @@ Workflows turn Statements into Records. Allocate to Records picks Statements and
 
 Preconditions:
 
-- `.claude/skills/verify-finpoint/doctor.sh` is clean and `bun run build` is current.
+- `docs/agents/verify/doctor.sh` is clean and `bun run build` is current.
 - `workflows.e2e.ts` also launches WebKit once, so `bunx playwright install webkit` must have run (CI installs it for this group).
 
 - **Plain run.** Run `PLAYWRIGHT_SERVER=production bun run test:e2e -- tests/features/workflows.e2e.ts --project=desktop --project=mobile --workers=6`.

@@ -5,7 +5,7 @@
 - `app/layout.tsx` holds the metadata and a blocking theme script (it reads the `appearance` cookie; no `cookies()` call, so routes stay static) and wraps `app/providers.tsx`, which renders the shell while IndexedDB (Dexie) opens and seeds in the background. No boot gate: live queries populate the UI as data arrives.
 - Layer segregation (UI must not cross it):
   - `app/**/page.tsx` + `src/components/*` are UI only: render, read domain data via `useLiveQuery`, and call `logic/*`. Tables fed by a live query receive `loading={query === undefined}`; reserve silent `?? []` fallbacks for auxiliary lookup lists. Local reads show no spinner or loading copy. While a live query is still `undefined`, render nothing (no `Skeleton` placeholders, no empty-state or "not found" copy) and let the content's reveal animation play once the data arrives; never use blocking loaders. Interactive routes are `"use client"` (search params via `next/navigation`, covered by the root `Suspense` so routes stay static); static content pages (privacy, terms) stay server components.
-  - `src/logic/*` holds domain reads and operations, retaining the old Laravel `Api/*Controller` mapping where applicable. Workspace backup/reset operations and background Drive sync also belong here.
+  - `src/logic/*` holds domain reads and operations, each module opening with an Owns / Entry points / Invariants header (read it before the body). Workspace backup/reset operations and background Drive sync also belong here.
   - `src/data/*` holds persistence, versioned migrations, seeding, backup serialization, and Drive storage. Outside this layer, only `src/logic/*` imports `@/data/*`, except `app/providers.tsx` for database boot and seeding.
   - `src/routes.ts` centralizes all route paths; `app/api/auth/*` are Route Handlers for the Google OAuth broker only (exchange/token/logout) — financial data never touches them.
   - The Dashboard uses the `(month)` route-group shell (title and month nav mount once), so month changes never remount the header. Dashboard drills open the Records sheet (`src/components/sheets/records-sheet.tsx`) from its URL (`records=1` plus Record filters); legacy `/records/monthly` URLs redirect there.
@@ -38,9 +38,21 @@ Reuse these before inventing a shape. Each is one file to copy from.
 - Biome ignores `src/components/ui/**/*`.
 - `src/lib/city-list.ts` is generated from GeoNames (CC BY 4.0) by `bun scripts/city-list.ts <cities15000.txt>`; regenerate it rather than editing it.
 
+## Codebase Map
+- `docs/agents/map.md` maps each visible name or `CONTEXT.md` term to its route, page file, logic modules and tests. Read it first to find which files and tests a feature is. It covers every route in `src/routes.ts`; the non-obvious ones: Data is `app/sync`, Workflows are `app/allocator/*`, Overview is the sidebar group of the Dashboard at `app/(month)`, and the Records sheet opens over the Dashboard from its URL.
+
 ## Project Graph
-- The graph in `graphify-out/` is local to each worktree and never committed. Query it (`graphify path`, `graphify explain`, or `graphify-out/graph.json`) to locate symbols and dependencies for architecture and change-impact questions; verify findings against current source.
-- When `graphify-out/` is missing or stale, rebuild it with `graphify update .` (structural only, no API key, a few seconds).
+- T3 builds `graphify-out/` on every new worktree through the Finpoint project's run-on-worktree-create script, `graphify update .`. In a T3 worktree, query it first (`graphify path`, `graphify explain`, or `graphify-out/graph.json`) for symbol, dependency and change-impact questions. For "which files and tests is this feature", use the Codebase Map instead.
+- The graph is a snapshot from when the worktree was created and is never committed. Rerun `graphify update .` (structural only, no API key, a few seconds) after moving or renaming files, or when the graph disagrees with the source.
+- A checkout made outside T3 (a plain clone, CI, another tool) has no graph until it runs that command.
+- Check every graph finding against the current source.
+- If `graphify` is missing or fails to run, say so in your report and carry on with search. A broken graph tool never blocks a task.
+
+## Refactor Traps
+- `scripts/check-tests.ts` `STABLE` is the list of `src/logic` function names that `tests/logic` may import. It matches the name where a function is defined, following re-exports, so moving a function between modules is fine, but renaming one, or a test importing a name not on the list, fails `bun run check:tests` (`imports`).
+- `tests/proofs/*.diff` are sabotage patches that `check:tests` (`proofs`) must `git apply --check` against the working tree. A rename, a moved function or edited context lines in a patched file breaks its patch: rebuild the patch against the new code, and prove it red again with `bun run prove-red` (`verify` docs, step 5).
+- `scripts/mutation.ts` `TARGETS` maps every `src/logic/<module>.ts` to the test files that cover it, and `tests/tools/mutation.test.ts` requires its keys to equal the module list: add, rename or delete a logic module and its entry together.
+- `docs/decisions.md` is the operator's register. Never edit a decision to fit a change, and keep each `(D-NNN)` guard test, `tests/proofs` name and `lint/D-NNN.grit` plugin it names where `bun run guards` expects them. Cite a `D-NNN` in code only after reading that line.
 
 ## Domain Language
 - Read `CONTEXT.md` for canonical domain terms and avoided aliases.
@@ -50,9 +62,9 @@ Reuse these before inventing a shape. Each is one file to copy from.
 - Before changing the shape of a shared helper API in a meaningful way, such as converting a plain column factory into a hook, consult the user first unless they explicitly asked for that refactor.
 
 ## Verification
-- The `verify-finpoint` skill (`.claude/skills/verify-finpoint/`) holds the full recipe: the feature map from each route to its tests and CI group, scoped runs, prove-red, equivalence, mutation and the flaky-repeat rule. Read it before verifying a change.
+- `docs/agents/verify/README.md` holds the full recipe: the feature map from each route to its tests and CI group (`docs/agents/verify/features/README.md`), scoped runs, prove-red, equivalence, mutation and the flaky-repeat rule. Read it before verifying a change. Claude's `verify-finpoint` skill is a pointer to it.
 - Run `bun test` for the domain tests (`tests/logic/`) and the self-tests of the test tools (`tests/tools/`). The domain tests use Dexie with in-memory IndexedDB.
-- Browser verification (`tests/features/`, Playwright) is scoped to every component, route and helper touched. Follow the `verify-finpoint` skill and `tests/README.md` for commands, ports and motion runs; each checkout tests against its own servers (`tests/support/servers.ts`). Never use ports 5173, 5174, 5273 or 5274 for tests. New browser files join exactly one core CI group, and one animations group if they contain `@motion` tests; CI selects jobs by changed paths.
+- Browser verification (`tests/features/`, Playwright) is scoped to every component, route and helper touched. Follow `docs/agents/verify/README.md` and `tests/README.md` for commands, ports and motion runs; each checkout tests against its own servers (`tests/support/servers.ts`). Never use ports 5173, 5174, 5273 or 5274 for tests. New browser files join exactly one core CI group, and one animations group if they contain `@motion` tests; CI selects jobs by changed paths.
 - When asked to verify with `npm run dev`, run it directly, smoke-test the relevant local route, and stop the dev server afterwards.
 - A failing test your change was not meant to affect is a regression: fix the code and keep the test exactly as it was. Edit a test only where its behaviour changed on purpose, and name each edited test in your report. A test you loosen must still go red when the feature is broken on purpose. Before calling a failure flaky, repeat it on the branch and on `main` and report both counts.
 
