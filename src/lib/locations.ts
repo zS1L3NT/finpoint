@@ -434,8 +434,6 @@ export function expandKnownLocations(values: (string | null | undefined)[]): str
 	return result
 }
 
-/** Whether a word of `text` starts with `query`, so "Par" finds "Paradigm" but not "Park". */
-/** Whether `query` starts at the start of some word of `text`, so "Paradigm M" finds "Camp5, Paradigm Mall". */
 function matchesWordStart(text: string, query: string): boolean {
 	const lower = text.toLowerCase()
 	const needle = query.toLowerCase()
