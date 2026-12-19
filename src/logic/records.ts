@@ -17,6 +17,7 @@ import { compareRecords, contribution } from "@/logic/analytics"
 import { duplicateStatementIds } from "@/logic/duplicates"
 import { defineFilters, type ParamSource, parseFilters } from "@/logic/filter-params"
 import {
+	incompleteBadges,
 	isIncompleteRecord,
 	pendingStatementIds,
 	tallyAllocations,
@@ -175,12 +176,16 @@ function hydrateRecords(rows: ReturnType<typeof resolveRecords>, context: Record
 	return rows.map(row => {
 		const entry = byRecord.get(row.id)
 		const category = categories.get(row.category_id)
-		return {
-			...row,
+		const allocation = {
 			allocated_amount: entry?.sum ?? 0,
 			allocation_count: entry?.count ?? 0,
 			pending_statement_count: entry?.pending ?? 0,
 			is_incomplete: isIncompleteRecord(row.amount, entry),
+		}
+		return {
+			...row,
+			...allocation,
+			incomplete_reasons: incompleteBadges({ amount: row.amount, ...allocation }),
 			location: index.text(row.location_id),
 			to_location: index.text(row.to_location_id),
 			location_parts: index.parts(row.location_id),

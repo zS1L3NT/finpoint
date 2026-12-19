@@ -75,6 +75,7 @@ export type Record = {
 	/** Number of allocated statements, so zero-sum allocations stay distinct from empty ones. */
 	allocation_count?: number
 	is_incomplete: boolean
+	incomplete_reasons: IncompleteReason[]
 	/** Allocated statements that are still Pending Statements. */
 	pending_statement_count?: number
 	category: Category
@@ -84,6 +85,11 @@ export type Record = {
 	revision: number
 	monthly_budget_id: string | null
 	monthly_budget?: MonthlyBudget | null
+}
+
+export type IncompleteReason = {
+	label: "Mismatch" | "Pending"
+	reason: string
 }
 
 export type Category = {

@@ -6,11 +6,7 @@
 
 import { type AllocationRow, db } from "@/data/db"
 import { formatCurrency, pluralize, round2 } from "@/lib/utils"
-
-type IncompleteBadgeItem = {
-	label: "Mismatch" | "Pending"
-	reason: string
-}
+import type { IncompleteReason } from "@/types"
 
 export type AllocationTally = {
 	sum: number
@@ -58,10 +54,10 @@ export function incompleteBadges(record: {
 	is_incomplete: boolean
 	allocation_count?: number
 	pending_statement_count?: number
-}): IncompleteBadgeItem[] {
+}): IncompleteReason[] {
 	if (!record.is_incomplete) return []
 
-	const badges: IncompleteBadgeItem[] = []
+	const badges: IncompleteReason[] = []
 	const allocated = round2(record.allocated_amount)
 	const amount = round2(record.amount)
 	const pendingStatements = record.pending_statement_count ?? 0
