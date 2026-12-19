@@ -1,11 +1,11 @@
 diff --git a/src/lib/motion.ts b/src/lib/motion.ts
-index 07fa676e..b3a79566 100644
+index 0681f958..eceff58e 100644
 --- a/src/lib/motion.ts
 +++ b/src/lib/motion.ts
-@@ -42,7 +42,7 @@ const ROW_FADE_DURATION = 0.18
+@@ -39,7 +39,7 @@ export type RowEntrance = "cascade" | "refilter" | "fade"
+ const ROW_FADE_DURATION = 0.18
  const ROW_REFILTER_DURATION = 0.24
  const ROW_CASCADE_DURATION = 0.28
- /** Compress the stagger smoothly so every item enters, even in very long lists. */
 -const cascadeDelay = (index: number) => (0.45 * index) / (index + 15)
 +const cascadeDelay = (_index: number) => 0
  const ROW_REFILTER_RISE = 6
