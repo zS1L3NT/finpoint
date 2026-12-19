@@ -1,10 +1,11 @@
-diff --git a/app/allocator/page.tsx b/app/allocator/page.tsx
---- a/app/allocator/page.tsx
-+++ b/app/allocator/page.tsx
-@@ -173,9 +173,8 @@
- 				toggleStatement(statement, event.shiftKey)
+diff --git a/src/components/table/use-table-selection.tsx b/src/components/table/use-table-selection.tsx
+index ec8e1fe6..47c9b12a 100644
+--- a/src/components/table/use-table-selection.tsx
++++ b/src/components/table/use-table-selection.tsx
+@@ -87,9 +87,8 @@ export function useTableSelection<T extends { id: string }>({
+ 				toggleRow(row, event.shiftKey)
  			}}
- 			aria-label={`Select Statement ${statement.id}`}
+ 			aria-label={rowLabel(row)}
 -			// A 44px target (15px past the 14px box inside its border), clear of the row that opens
 -			// the preview.
 -			className="after:-inset-[0.9375rem]"
@@ -12,5 +13,4 @@ diff --git a/app/allocator/page.tsx b/app/allocator/page.tsx
 +			className="after:-inset-3.5"
  		/>
  	)
- 	const pageCheckbox = (
-Only in b/app/allocator: page.tsx.orig
+ 	const allCheckbox = (

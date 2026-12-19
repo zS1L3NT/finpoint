@@ -1,8 +1,8 @@
 diff --git a/app/budgets/[id]/page.tsx b/app/budgets/[id]/page.tsx
-index b503a422..a9d920df 100644
+index 4b960c94..59609044 100644
 --- a/app/budgets/[id]/page.tsx
 +++ b/app/budgets/[id]/page.tsx
-@@ -253,9 +253,6 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
+@@ -181,9 +181,6 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
  	const recordMobileRow = useRecordMobileRow<Record>({
  		grouped: true,
  		onOpen: handleEdit,
@@ -11,8 +11,8 @@ index b503a422..a9d920df 100644
 -		),
  	})
  	const dayGroups = byDay<Record>("Record")
- 	dayGroups.leading = (key, rows) => {
-@@ -459,7 +456,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
+ 	dayGroups.leading = groupLeading
+@@ -368,7 +365,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
  					<CardContent>
  						<DataTable
  							data={records}

@@ -2,7 +2,7 @@
 
 import { useLiveQuery } from "dexie-react-hooks"
 import { DateTime } from "luxon"
-import { use, useEffect, useMemo, useRef, useState } from "react"
+import { use, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import BudgetProgressChart from "@/components/charts/budget-progress-chart"
 import CategorySpendingMix from "@/components/charts/category-spending-mix"
@@ -18,6 +18,7 @@ import RecordSearchSheet from "@/components/sheets/record-search"
 import DataTable from "@/components/table/data-table"
 import { useRecordColumns, useRecordMobileRow } from "@/components/table/record-columns"
 import { byDay, dayLabel } from "@/components/table/row-groups"
+import { useTableSelection } from "@/components/table/use-table-selection"
 import { Button } from "@/components/ui/button"
 import {
 	Card,
@@ -27,11 +28,9 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card"
-import { Checkbox } from "@/components/ui/checkbox"
 import { useRecordEditor } from "@/hooks/use-record-editor"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { useUrlParams } from "@/hooks/use-url-params"
-import { TABLE_WIDTH_CLASSNAMES } from "@/lib/table-width-classnames"
 import { formatCurrency, parseDate, pluralize, round2 } from "@/lib/utils"
 import {
 	attachBudgetRecords,
@@ -73,55 +72,15 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 
 	const selectedRecords = records.filter(record => selectedIds.includes(record.id))
 	const selectedAmount = round2(selectedRecords.reduce((sum, record) => sum + record.amount, 0))
-	// Shift+click ticks or unticks every row between the last checkbox clicked and this one.
-	const anchorId = useRef<string | null>(null)
-	const setIds = (ids: string[], pick: boolean) =>
-		setSelectedIds(prev =>
-			pick
-				? [...prev, ...ids.filter(recordId => !prev.includes(recordId))]
-				: prev.filter(recordId => !ids.includes(recordId)),
-		)
-	const toggleRecord = (record: Record, range: boolean) => {
-		const pick = !selectedIds.includes(record.id)
-		const order = records.map(row => row.id)
-		const from = anchorId.current ? order.indexOf(anchorId.current) : -1
-		const to = order.indexOf(record.id)
-		const ids =
-			range && from >= 0 && to >= 0
-				? order.slice(Math.min(from, to), Math.max(from, to) + 1)
-				: [record.id]
-		anchorId.current = record.id
-		setIds(ids, pick)
-	}
-	const groupState = (ids: string[]) => {
-		const picked = ids.filter(recordId => selectedIds.includes(recordId)).length
-		return picked === 0 ? false : picked === ids.length ? true : ("indeterminate" as const)
-	}
-	const allIds = records.map(row => row.id)
-	const allState = groupState(allIds)
-	const clearSelection = () => {
-		setSelectedIds([])
-		// The bar holding Clear goes away, so focus lands on the visible Select all checkbox.
-		const box = [...document.querySelectorAll<HTMLElement>("[data-select-all]")].find(
-			element => element.offsetParent,
-		)
-		box?.focus()
-	}
-	// Escape clears the selection unless it is closing something else first.
-	const hasSelection = selectedIds.length > 0
-	useEffect(() => {
-		if (!hasSelection) return
-		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key !== "Escape" || event.defaultPrevented) return
-			if (event.target instanceof Element && event.target.closest("input, textarea, select"))
-				return
-			if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="listbox"]'))
-				return
-			setSelectedIds([])
-		}
-		window.addEventListener("keydown", onKeyDown)
-		return () => window.removeEventListener("keydown", onKeyDown)
-	}, [hasSelection])
+	const { selectColumn, allCheckbox, rowCheckbox, groupLeading, clearSelection } =
+		useTableSelection<Record>({
+			rows: records,
+			selectedIds,
+			setSelectedIds,
+			rowLabel: record => `Select ${record.title}`,
+			allLabel: "Select all attached Records",
+			groupLabel: key => `Select all Records on ${dayLabel(key)}`,
+		})
 	const today = DateTime.now().toFormat("yyyy-MM-dd")
 	const progress = useMemo(
 		() =>
@@ -215,38 +174,6 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 			return false
 		})
 
-	const rowCheckbox = (record: Record) => (
-		<Checkbox
-			checked={selectedIds.includes(record.id)}
-			// The checkbox handles its own click, so Shift is known and the row never opens.
-			onClick={event => {
-				event.preventDefault()
-				toggleRecord(record, event.shiftKey)
-			}}
-			aria-label={`Select ${record.title}`}
-			// A 44px target, kept clear of the row that opens the preview.
-			className="after:-inset-3.5"
-		/>
-	)
-	const allCheckbox = (
-		<Checkbox
-			data-select-all
-			checked={allState}
-			disabled={!allIds.length}
-			onCheckedChange={() => setIds(allIds, allState !== true)}
-			aria-label="Select all attached Records"
-			className="after:-inset-3.5"
-		/>
-	)
-	const selectColumn = {
-		id: "select",
-		// No side padding on the header or the cells, so every checkbox shares one centred rail.
-		meta: { width: `${TABLE_WIDTH_CLASSNAMES.CHECKBOX} px-0` },
-		header: () => <div className="flex justify-center">{allCheckbox}</div>,
-		cell: ({ row }: { row: { original: Record } }) => (
-			<div className="flex items-center justify-center">{rowCheckbox(row.original)}</div>
-		),
-	}
 	const recordColumns = useRecordColumns<Record>({
 		grouped: true,
 		onOpen: handleEdit,
@@ -259,19 +186,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 		),
 	})
 	const dayGroups = byDay<Record>("Record")
-	dayGroups.leading = (key, rows) => {
-		const ids = rows.map(row => row.id)
-		const state = groupState(ids)
-		return (
-			<span className="flex w-6 shrink-0 justify-center">
-				<Checkbox
-					checked={state}
-					onCheckedChange={() => setIds(ids, state !== true)}
-					aria-label={`Select all Records on ${dayLabel(key)}`}
-				/>
-			</span>
-		)
-	}
+	dayGroups.leading = groupLeading
 
 	// undefined means the live query is still resolving; only null is genuinely missing.
 	if (data === undefined) return null

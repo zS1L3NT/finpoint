@@ -1,8 +1,8 @@
-diff --git a/app/records/page.tsx b/app/records/page.tsx
-index 835d4292..3d166b51 100644
---- a/app/records/page.tsx
-+++ b/app/records/page.tsx
-@@ -486,7 +486,7 @@ function LocationFilter({
+diff --git a/src/components/table/location-filter.tsx b/src/components/table/location-filter.tsx
+index 14b541c7..f33c28d8 100644
+--- a/src/components/table/location-filter.tsx
++++ b/src/components/table/location-filter.tsx
+@@ -72,7 +72,7 @@ export default function LocationFilter({
  			const expanded = needle ? found || children.some(hasMatch) : !collapsed.has(node.id)
  			return [
  				{ node, depth, branch: children.length > 0, dim: !!needle && !found },

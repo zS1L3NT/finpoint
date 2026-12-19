@@ -3,7 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks"
 import { DateTime } from "luxon"
 import { useSearchParams } from "next/navigation"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useMemo, useState } from "react"
 import RecordCreatorDialog from "@/components/dialogs/record-creator"
 import RecordEditorDialog from "@/components/dialogs/record-editor"
 import StatementDialog from "@/components/dialogs/statement"
@@ -24,14 +24,13 @@ import {
 import PaginatedDataTable from "@/components/table/paginated-data-table"
 import { byDay, dayLabel } from "@/components/table/row-groups"
 import { useStatementColumns, useStatementMobileRow } from "@/components/table/statement-columns"
+import { useTableSelection } from "@/components/table/use-table-selection"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import { SelectItem } from "@/components/ui/select"
 import WorkflowTabs from "@/components/workflow-tabs"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { useRecordEditor } from "@/hooks/use-record-editor"
 import { useDefaultFilterEndDateToday, useDefaultFilterStartDate } from "@/hooks/use-settings"
-import { TABLE_WIDTH_CLASSNAMES } from "@/lib/table-width-classnames"
 import { formatCurrency, pluralize } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
 import { listCategories } from "@/logic/categories"
@@ -115,79 +114,15 @@ export default function AllocatorPage() {
 		onOpen: setOpenStatement,
 		grouped: true,
 	})
-	// Shift+click ticks or unticks every row between the last checkbox clicked and this one.
-	const anchorId = useRef<string | null>(null)
-	const toggleStatement = (statement: Statement, range: boolean) => {
-		const pick = !selectedIds.includes(statement.id)
-		const order = paginated.data.map(row => row.id)
-		const from = anchorId.current ? order.indexOf(anchorId.current) : -1
-		const to = order.indexOf(statement.id)
-		const ids =
-			range && from >= 0 && to >= 0
-				? order.slice(Math.min(from, to), Math.max(from, to) + 1)
-				: [statement.id]
-		anchorId.current = statement.id
-		setIds(ids, pick)
-	}
-	const setIds = (ids: string[], pick: boolean) =>
-		setSelectedIds(prev =>
-			pick
-				? [...prev, ...ids.filter(id => !prev.includes(id))]
-				: prev.filter(id => !ids.includes(id)),
-		)
-	const groupState = (ids: string[]) => {
-		const picked = ids.filter(id => selectedIds.includes(id)).length
-		return picked === 0 ? false : picked === ids.length ? true : ("indeterminate" as const)
-	}
-	const pageIds = paginated.data.map(row => row.id)
-	const pageState = groupState(pageIds)
-	const clearSelection = () => {
-		setSelectedIds([])
-		// The bar holding Clear goes away, so focus lands on the visible Select page checkbox.
-		const box = [...document.querySelectorAll<HTMLElement>("[data-select-page]")].find(
-			element => element.offsetParent,
-		)
-		box?.focus()
-	}
-	// Escape clears the selection unless it is closing something else first.
-	const hasSelection = selectedIds.length > 0
-	useEffect(() => {
-		if (!hasSelection) return
-		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key !== "Escape" || event.defaultPrevented) return
-			if (event.target instanceof Element && event.target.closest("input, textarea, select"))
-				return
-			if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="listbox"]'))
-				return
-			setSelectedIds([])
-		}
-		window.addEventListener("keydown", onKeyDown)
-		return () => window.removeEventListener("keydown", onKeyDown)
-	}, [hasSelection])
-	const rowCheckbox = (statement: Statement) => (
-		<Checkbox
-			checked={selectedIds.includes(statement.id)}
-			// The checkbox handles its own click, so Shift is known and the row never opens.
-			onClick={event => {
-				event.preventDefault()
-				toggleStatement(statement, event.shiftKey)
-			}}
-			aria-label={`Select Statement ${statement.id}`}
-			// A 44px target (15px past the 14px box inside its border), clear of the row that opens
-			// the preview.
-			className="after:-inset-[0.9375rem]"
-		/>
-	)
-	const pageCheckbox = (
-		<Checkbox
-			data-select-page
-			checked={pageState}
-			disabled={!pageIds.length}
-			onCheckedChange={() => setIds(pageIds, pageState !== true)}
-			aria-label="Select all Statements on this page"
-			className="after:-inset-[0.9375rem]"
-		/>
-	)
+	const { selectColumn, allCheckbox, rowCheckbox, groupLeading, clearSelection } =
+		useTableSelection<Statement>({
+			rows: paginated.data,
+			selectedIds,
+			setSelectedIds,
+			rowLabel: statement => `Select Statement ${statement.id}`,
+			allLabel: "Select all Statements on this page",
+			groupLabel: key => `Select all Statements on ${dayLabel(key)}`,
+		})
 	const statementMobileRow = useStatementMobileRow<Statement>({
 		amount: "allocable",
 		onOpen: setOpenStatement,
@@ -196,33 +131,12 @@ export default function AllocatorPage() {
 			<span className="flex w-6 shrink-0 justify-center">{rowCheckbox(statement)}</span>
 		),
 	})
-	const selectColumn = {
-		id: "select",
-		// No side padding on the header or the cells, so every checkbox shares one centred rail.
-		meta: { width: `${TABLE_WIDTH_CLASSNAMES.CHECKBOX} px-0` },
-		header: () => <div className="flex justify-center">{pageCheckbox}</div>,
-		cell: ({ row }: { row: { original: Statement } }) => (
-			<div className="flex items-center justify-center">{rowCheckbox(row.original)}</div>
-		),
-	}
 	const dayGroups = byDay<Statement>(
 		"Statement",
 		statement => statement.allocable_amount,
 		"Left to allocate on this page",
 	)
-	dayGroups.leading = (key, rows) => {
-		const ids = rows.map(row => row.id)
-		const state = groupState(ids)
-		return (
-			<span className="flex w-6 shrink-0 justify-center">
-				<Checkbox
-					checked={state}
-					onCheckedChange={() => setIds(ids, state !== true)}
-					aria-label={`Select all Statements on ${dayLabel(key)}`}
-				/>
-			</span>
-		)
-	}
+	dayGroups.leading = groupLeading
 
 	return (
 		<>
@@ -308,7 +222,7 @@ export default function AllocatorPage() {
 					mobileRow={statementMobileRow}
 					listHeader={
 						<>
-							<span className="flex w-6 shrink-0 justify-center">{pageCheckbox}</span>
+							<span className="flex w-6 shrink-0 justify-center">{allCheckbox}</span>
 							Statement
 						</>
 					}
