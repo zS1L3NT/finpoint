@@ -2,9 +2,9 @@ import type { ColumnDef, Row } from "@tanstack/react-table"
 import Link from "next/link"
 import { useMemo } from "react"
 import { UiIcon as IconifyIcon } from "@/components/icon"
-import { amountTone, formatRowTime } from "@/components/table/record-columns"
+import { formatRowTime } from "@/components/table/record-columns"
 import { Badge } from "@/components/ui/badge"
-import { cn, formatCurrency, round2 } from "@/lib/utils"
+import { classForCurrency, cn, formatCurrency, round2 } from "@/lib/utils"
 import { pathAllocatorDuplicates, pathStatement } from "@/routes"
 import type { Allocation, Statement } from "@/types"
 
@@ -66,7 +66,7 @@ function StatementAmount({
 	const allocable = round2(statement.allocable_amount)
 	return (
 		<span className="grid justify-items-end gap-0.5 text-right">
-			<span className={cn("font-medium tabular-nums", amountTone(statement.amount))}>
+			<span className={cn("font-medium tabular-nums", classForCurrency(statement.amount))}>
 				{formatCurrency(statement.amount)}
 			</span>
 			{amount === "allocated" ? (

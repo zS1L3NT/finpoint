@@ -23,18 +23,15 @@ type RecordTableOptions<TRecord extends RecordRow> = {
 	grouped?: boolean
 }
 
-/** Money in green, money out red: the app-wide currency colours. */
-export function amountTone(value: number) {
-	return classForCurrency(value)
-}
+const NO_TIME_RECORDED = "12:00 AM"
 
 export function formatRowTime(datetime: string, grouped: boolean) {
 	const date = parseDatetime(datetime)
 	if (!date.isValid) return datetime
 	const time = date.toFormat("h:mm a")
-	// Midnight means "no time recorded".
-	if (grouped) return time === "12:00 AM" ? "" : time
-	return time === "12:00 AM" ? date.toFormat("d MMM yyyy") : date.toFormat("d MMM, h:mm a")
+	const hasTime = time !== NO_TIME_RECORDED
+	if (grouped) return hasTime ? time : ""
+	return date.toFormat(hasTime ? "d MMM, h:mm a" : "d MMM yyyy")
 }
 
 export function IncompleteBadge({ record }: { record: Record }) {
@@ -130,7 +127,7 @@ function RecordAmountCell({
 }) {
 	return (
 		<span className="grid justify-items-end gap-0.5 text-right">
-			<span className={cn("font-medium tabular-nums", amountTone(value))}>
+			<span className={cn("font-medium tabular-nums", classForCurrency(value))}>
 				{formatCurrency(value)}
 			</span>
 			{showAllocated && record.allocated_amount !== record.amount ? (

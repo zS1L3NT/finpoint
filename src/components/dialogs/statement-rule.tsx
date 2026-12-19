@@ -7,7 +7,6 @@ import PeopleField from "@/components/form/people-field"
 import SelectField from "@/components/form/select-field"
 import TextField from "@/components/form/text-field"
 import { UiIcon } from "@/components/icon"
-import { amountTone } from "@/components/table/record-columns"
 import { Button } from "@/components/ui/button"
 import {
 	Dialog,
@@ -26,6 +25,7 @@ import { useSeed } from "@/hooks/use-seed"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { TREATMENT_VALUES, TREATMENTS } from "@/lib/analytics"
 import {
+	classForCurrency,
 	cn,
 	formatCurrency,
 	formatDatetime,
@@ -467,7 +467,7 @@ export default function StatementRuleDialog({
 												<span
 													className={cn(
 														"shrink-0 text-xs font-medium tabular-nums",
-														amountTone(s.amount),
+														classForCurrency(s.amount),
 													)}
 												>
 													{formatCurrency(s.amount)}
