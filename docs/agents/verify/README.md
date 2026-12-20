@@ -48,6 +48,16 @@ Climb as far as the change needs, in this order, and stop at the first red.
 8. **Equivalence, for a refactor.** `bun run equivalence -- --base <ref>` compares every route, first-click state and notification against `<ref>` (default `main`). Add `--grep "<case text>"` to narrow to cases, `--workers 4` on a busy machine, and `--allow <file>` for differences the change owes. Exit 0 means no unexplained difference; 1 means a difference; 2 means a case or the run failed. The report is `test-results/equivalence/report.md`. Case ids read `route accounts · populated · desktop-dark`, so `--grep "route accounts"` runs one route. Scoped tests assert little copy and layout, so a copy edit can pass steps 1 to 4 and still show here.
 9. **Baselines, for a refactor that must keep old answers.** `bun tests/support/<name>-baseline.ts --check --rev <base sha>` regenerates the recording from the old sources in git and fails when the committed `tests/logic/*.base.json` differs.
 
+## Bench
+
+`bun run bench -- --base <ref>` measures lag on a large workspace: the dense scenario repeated 80 times (4,800 Records, 5,040 Statements), seeded into production builds of `<ref>` (default `main`, built and cached like the equivalence base) and of this checkout. It drives every route and the interactions in `scripts/bench-scenarios.ts` one at a time and prints a markdown table, base → head (change), also written with every sample to `test-results/bench/`. Run it with nothing else using the machine, and report it for any change that claims to make the app faster.
+
+- `--cpu 4` throttles the CPU 4×, `--repeat 3` reports medians and the range across runs (base and head alternate order), `--scale 20` seeds fewer copies, `--only "<regex>"` selects rows by name, `--no-build` reuses this checkout's last build.
+- **Routes:** settle is the time from navigation start to the last commit, DOM change, request or long task, with 1.5 s of quiet after it. Long tasks, longest and TBT (each long task's time over 50 ms) cover the same span.
+- **Interactions:** INP is input to next paint (the worst Event Timing duration, else the worst rAF-after-input). Settle, long tasks and TBT run from the input until the page is quiet again, so work a click schedules for later counts. Dropped frames are whole frames missed by rAF gaps over 1.5 frames.
+- **Commits** and **Components** count React commits and the components that rendered in them, read from `__REACT_DEVTOOLS_GLOBAL_HOOK__` because the Profiler is not in production builds.
+- A row that cannot be driven reads `n/a` and is listed under "Not measured" (exit 2). Noise on this Mac is about ±10% on settle and INP; TBT under 100 ms moves by tens of milliseconds between identical builds.
+
 ## Evidence
 
 Put each of these in your report: the command, the pass and fail counts it printed, and the file it wrote.
