@@ -7,8 +7,6 @@ import { cn, formatCurrency, pluralize } from "@/lib/utils"
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 const STEPS = 5
 const LEVELS = Array.from({ length: STEPS + 1 }, (_, level) => level)
-// One green whose strength grows with spending: only the cell's fill fades, so the
-// day and amount stay fully opaque. Ink turns dark once the green is strong.
 const STRENGTH = [0, 0.2, 0.38, 0.56, 0.78, 1]
 const INK = [
 	"text-muted-foreground",
@@ -28,7 +26,6 @@ function compact(value: number) {
 	return `$${Math.round(value)}`
 }
 
-/** Linear-interpolated quantile of an ascending list. */
 function quantile(sorted: number[], q: number) {
 	const position = (sorted.length - 1) * q
 	const lower = sorted[Math.floor(position)] ?? 0
@@ -49,10 +46,6 @@ function rampCap(sorted: number[]) {
 	return Math.min(max, q3 + 1.5 * (q3 - q1))
 }
 
-/**
- * Month-as-calendar heatmap of daily spending. Rhythm (weekends, paydays,
- * one-off spikes) reads at a glance in a way a 31-point line cannot.
- */
 export default function SpendingCalendar({
 	month,
 	year,
@@ -71,8 +64,6 @@ export default function SpendingCalendar({
 	const byDate = new Map(daily.map(day => [day.date, day]))
 	const max = Math.max(...daily.map(day => day.spending), 0)
 	const leading = start.weekday - 1
-	// Shade is proportional to the amount (so near-equal days always match), up to a cap
-	// that ignores outliers; anything past the cap takes the top shade.
 	const sorted = daily
 		.map(day => day.spending)
 		.filter(value => value > 0)

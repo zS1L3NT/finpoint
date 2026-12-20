@@ -48,7 +48,6 @@ export default function DailySpendingChart({
 				className="h-48 w-full min-w-0 sm:h-64"
 				labels={rows.map(row => `${month} ${row.day}`)}
 				layout="stack"
-				// Stacked so a day's bar height is its total outflow.
 				series={monthlyBudgets.map(monthlyBudget => ({
 					key: monthlyBudget.id,
 					label: monthlyBudget.name,

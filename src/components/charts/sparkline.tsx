@@ -3,10 +3,6 @@
 import { motion, useReducedMotion } from "framer-motion"
 import { DURATION, EASE_OUT } from "@/lib/motion"
 
-/**
- * Tiny inline trend line for stat tiles. Plain SVG (no Recharts, no resize
- * observer) so a row of them costs nothing when the layout changes.
- */
 export default function Sparkline({
 	values,
 	color = "currentColor",

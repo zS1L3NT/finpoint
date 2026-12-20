@@ -18,9 +18,7 @@ export default function TotalSpendingChart({
 	year: number
 }) {
 	const sheet = useRecordsSheet()
-	// Last month only, as a faint dashed comparison line.
 	const previous = history.find(item => item.offset === 1)
-	// Last month's extra days are dropped: the chart has no dates past this month's end.
 	const length = data.length
 	const openDay = (index: number) => {
 		if (index >= data.length) return

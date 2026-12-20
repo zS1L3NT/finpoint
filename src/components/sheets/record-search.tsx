@@ -37,12 +37,10 @@ type RecordSearchProps = {
 	trigger?: React.ReactNode
 } & (
 	| {
-			/** Single pick: a click acts immediately. */
 			handler: (record: Record) => Promise<void>
 			onSelectMany?: undefined
 	  }
 	| {
-			/** Multi pick: rows toggle selection and the footer confirms them in one batch. */
 			onSelectMany: (records: Record[]) => Promise<void>
 			handler?: undefined
 	  }

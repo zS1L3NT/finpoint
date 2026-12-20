@@ -25,7 +25,6 @@ export default function BudgetProgressChart({
 		return { tick: date.toFormat("d MMM"), label: date.toFormat("d MMM yyyy") }
 	})
 	const last = points.length - 1
-	// Before and After take the end ticks, so the caption names the window itself.
 	const days = points.filter(point => point.key !== "before" && point.key !== "after")
 	const [start, end] = [days[0], days.at(-1)]
 	const range =

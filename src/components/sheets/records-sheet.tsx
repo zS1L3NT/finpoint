@@ -106,7 +106,6 @@ export default function RecordsSheet() {
 		<Sheet open={!!filters} onOpenChange={isOpen => !isOpen && dismiss()}>
 			<SheetContent
 				ref={setContent}
-				// Escape closes the open Record editor first, not the sheet under it.
 				onEscapeKeyDown={event => editingRecord && event.preventDefault()}
 				side={isMobile ? "bottom" : "right"}
 				overlayClassName="supports-backdrop-filter:backdrop-blur-xs"

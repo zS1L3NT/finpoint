@@ -46,12 +46,8 @@ export default function AllocatorPage() {
 	const statements = statementsQuery ?? []
 	const paginated = useMemo(() => paginate(statements), [paginate, statements])
 
-	// Checkboxes pick Statements and a row click always previews one, so checking a Statement
-	// never costs the ones already picked.
 	const [selectedIds, setSelectedIds] = useState<string[]>([])
 	const selectedKey = selectedIds.join(",")
-	// The result carries the key it was read for, so a result for an older selection is never
-	// mistaken for the current one while the query resubscribes.
 	const selectedQuery = useLiveQuery(
 		async () => ({
 			key: selectedKey,
@@ -59,18 +55,15 @@ export default function AllocatorPage() {
 		}),
 		[selectedKey],
 	)
-	if (selectedQuery?.key === selectedKey && selectedQuery.rows.length < selectedIds.length) {
-		// Rows deleted or no longer allocable fall out of the selection.
-		setSelectedIds(selectedIds.filter(id => selectedQuery.rows.some(s => s.id === id)))
+	const answeredRows = selectedQuery?.key === selectedKey ? selectedQuery.rows : null
+	if (answeredRows && answeredRows.length < selectedIds.length) {
+		setSelectedIds(selectedIds.filter(id => answeredRows.some(s => s.id === id)))
 	}
-	// A just-ticked row is known from the table before the selection query answers; once the query
-	// has answered for the current ids it wins, so changed rows show their live values.
 	const known = new Map(
-		[
-			...(selectedQuery?.rows ?? []),
-			...statements,
-			...(selectedQuery?.key === selectedKey ? selectedQuery.rows : []),
-		].map(s => [s.id, s]),
+		[...(selectedQuery?.rows ?? []), ...statements, ...(answeredRows ?? [])].map(s => [
+			s.id,
+			s,
+		]),
 	)
 	const selectedStatements = selectedIds.flatMap(id => known.get(id) ?? [])
 	const [isCreatingRecord, setIsCreatingRecord] = useState(false)

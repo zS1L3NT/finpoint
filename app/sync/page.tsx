@@ -68,7 +68,6 @@ type BusyKey =
 	| "drive-pause"
 	| "drive-disconnect"
 
-/** One operation of this page: its work, and what the page shows around it. */
 type Op<T = void> = {
 	busy: BusyKey
 	run: () => Promise<T>
@@ -370,7 +369,6 @@ export default function DataSettingsPage() {
 		}),
 	}
 
-	// Starting any operation disarms the confirmations except its own.
 	const perform = async <T,>(row: Op<T>) => {
 		setArmed(a => (row.confirm && a === row.busy ? a : null))
 		setBusy(row.busy)
@@ -385,7 +383,6 @@ export default function DataSettingsPage() {
 		}
 	}
 
-	// The first click arms a confirming operation; the next one runs it.
 	const arm = <T,>(row: Op<T>) => (armed === row.busy ? perform(row) : setArmed(row.busy))
 
 	// Resume a same-window OAuth redirect (installed PWAs and popup-blocked browsers).

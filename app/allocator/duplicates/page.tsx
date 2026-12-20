@@ -98,7 +98,6 @@ export default function FixDuplicatesPage() {
 	const [busy, setBusy] = useState(false)
 
 	const updateParams = (changes: Record<string, string>) => setParams({ ...changes, page: null })
-	// The first keystroke starts a search (one Back undoes it); refining it replaces that entry.
 	const updateQuery = (value: string) =>
 		setParams({ query: value, page: null }, { replace: url => !!url.get("query") })
 	const action = async (operation: () => Promise<unknown>) => {

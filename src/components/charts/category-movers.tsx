@@ -14,10 +14,6 @@ type Mover = {
 	comparison: number | null
 }
 
-/**
- * Categories that moved most against their average. Its rows match the category spending
- * list, but lead with the coloured ▲/▼ change, with this month's amount beneath it.
- */
 export default function CategoryMovers({
 	categories,
 	comparisonCount,
@@ -42,7 +38,6 @@ export default function CategoryMovers({
 		)
 	}
 
-	// Every bar shares one scale, so the biggest change reaches the end of its half.
 	const largest = Math.max(...movers.map(category => Math.abs(category.comparison ?? 0)))
 
 	return (

@@ -16,11 +16,6 @@ import { cn } from "@/lib/utils"
 
 const PAGE = 40
 
-/**
- * The frame the Record and Statement search sheets share: query box, opening-epoch
- * readiness, target-first order, "show more" limit and list. Each sheet keeps its own
- * attachment state, widen rule and pick contract.
- */
 export default function SearchSheetShell<T extends { id: string }, F extends object>({
 	title,
 	description,
@@ -46,14 +41,10 @@ export default function SearchSheetShell<T extends { id: string }, F extends obj
 	empty: string
 	isOpen: boolean
 	setIsOpen: (isOpen: boolean) => void
-	/** What `read` is called with, plus the typed query; a change reads again. */
 	filters: F
 	read: (search: F & { query: string | null }) => Promise<T[]>
-	/** Rows matching the target amount, surfaced first. */
 	isMatch: (row: T) => boolean
-	/** Rows removed from the list before it is ordered. */
 	hiddenIds?: string[]
-	/** The date toggle; absent when nothing can widen. */
 	widen?: {
 		icon: string
 		label: string
@@ -67,7 +58,6 @@ export default function SearchSheetShell<T extends { id: string }, F extends obj
 	trigger?: React.ReactNode
 }) {
 	const [query, setQuery] = useState("")
-	// Typing stays responsive; the list catches up at lower priority.
 	const deferredQuery = useDeferredValue(query)
 	const [limit, setLimit] = useState(PAGE)
 	const [epoch, setEpoch] = useState(0)
@@ -78,19 +68,17 @@ export default function SearchSheetShell<T extends { id: string }, F extends obj
 			setLimit(PAGE)
 		}
 	}, [isOpen])
-	// Readiness gates on the opening epoch only, so prior rows stay mounted
-	// (dimmed) while a new read resolves.
 	const search = { ...filters, query: deferredQuery || null }
 	const searchKey = JSON.stringify(search)
 	const data = useLiveQuery(async () => {
 		if (!isOpen) return null
 		return { epoch, key: searchKey, rows: await read(search) }
 	}, [isOpen, epoch, searchKey])
-	const current =
+	const ready =
 		isOpen && data !== undefined && data !== null && data.epoch === epoch ? data : undefined
-	const stale = current !== undefined && (deferredQuery !== query || current.key !== searchKey)
+	const stale = ready !== undefined && (deferredQuery !== query || ready.key !== searchKey)
 
-	const remaining = current?.rows.filter(row => !hiddenIds?.includes(row.id))
+	const remaining = ready?.rows.filter(row => !hiddenIds?.includes(row.id))
 	const sorted = remaining && [
 		...remaining.filter(isMatch),
 		...remaining.filter(row => !isMatch(row)),

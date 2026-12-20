@@ -104,8 +104,6 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 		[records, categories],
 	)
 
-	// Like the Dashboard, a clicked category or chart day opens its Records in a sheet whose
-	// state lives in the URL (`records=1` plus `category` or `day`), so Back closes it.
 	const { params: urlParams, setParams } = useUrlParams()
 	const drill = urlParams.has("records")
 		? { category: urlParams.get("category"), day: urlParams.get("day") }
@@ -241,7 +239,6 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 						icon="lucide:wallet-cards"
 						label="Spent"
 						value={formatCurrency(spent)}
-						// With scheduled Records, the limit amount makes way for them so the line fits one row.
 						detail={
 							progress.scheduled
 								? `${limit ? round2((spent / limit) * 100) : 0}% used · incl. ${formatCurrency(progress.scheduled)} scheduled`

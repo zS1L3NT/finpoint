@@ -138,7 +138,6 @@ function BudgetCard({ budget, onEdit }: { budget: Budget; onEdit: () => void }) 
 	const over = remaining < 0
 	const now = DateTime.now()
 	const totalDays = Math.max(end.diff(start, "days").days, 1)
-	// Where spending "should" be if it were spread evenly over the window.
 	const pace =
 		state === "active"
 			? Math.min(Math.max(now.diff(start, "days").days / totalDays, 0), 1)

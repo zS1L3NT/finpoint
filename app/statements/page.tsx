@@ -39,14 +39,13 @@ export default function StatementsPage() {
 	const linked = searchParams.get("statement")
 	useEffect(() => {
 		if (!linked) return
-		// A link changed or left before the read settled is not opened.
-		let current = true
+		let isLinked = true
 		getStatement(linked).then(
-			statement => current && setOpenStatement(statement),
-			() => current && toast.error("Unable to open this Statement."),
+			statement => isLinked && setOpenStatement(statement),
+			() => isLinked && toast.error("Unable to open this Statement."),
 		)
 		return () => {
-			current = false
+			isLinked = false
 		}
 	}, [linked])
 	const closeStatement = () => {

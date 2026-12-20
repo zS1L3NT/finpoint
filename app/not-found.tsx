@@ -4,7 +4,6 @@ import PageContent from "@/components/layout/page-content"
 import { Button } from "@/components/ui/button"
 import { pathDashboard, pathRecords } from "@/routes"
 
-/** Unmatched URLs: say so plainly and offer the way back, instead of silently landing elsewhere. */
 export default function NotFound() {
 	return (
 		<PageContent className="min-h-[calc(100svh-var(--header-height))] items-center justify-center">

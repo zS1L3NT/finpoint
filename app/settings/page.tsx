@@ -46,7 +46,6 @@ import { ValidationError } from "@/logic/validate"
 import { pathStatementRules } from "@/routes"
 import type { RuleField } from "@/types"
 
-/** What the learned weights say about this workspace, in the user's words. */
 function learnedSignals(field: RuleField, w: Weights) {
 	return [
 		w.price > DEFAULT_WEIGHTS.price && "Exact amounts",
@@ -64,7 +63,6 @@ function learnedSignals(field: RuleField, w: Weights) {
 export default function SettingsPage() {
 	const settings = useSettings()
 	const categories = useLiveQuery(() => listCategories(), []) ?? []
-	// Only the unsaved edits live here; untouched fields follow the live settings.
 	const [edits, setEdits] = useState<{ startDate?: string; endDateToday?: boolean }>({})
 	const [saving, setSaving] = useState(false)
 	const [pageSizeEdit, setPageSizeEdit] = useState<string>()
@@ -72,7 +70,6 @@ export default function SettingsPage() {
 	const [accuracy, setAccuracy] = useState<SuggestionAccuracy | null>(null)
 	const [measuring, setMeasuring] = useState(false)
 
-	// An edit put back to the saved value is no longer an edit, so the field follows live again.
 	const savedStartDate = settings?.default_filter_start_date ?? ""
 	const savedEndDateToday = settings?.default_filter_end_date_today ?? false
 	const startDate = edits.startDate ?? savedStartDate
@@ -89,7 +86,6 @@ export default function SettingsPage() {
 				default_filter_start_date: startDate || null,
 				default_filter_end_date_today: endDateToday,
 			})
-			// Only what was saved stops being an edit; a field changed during the save stays one.
 			setEdits(prev => ({
 				startDate: prev.startDate === startDate ? undefined : prev.startDate,
 				endDateToday: prev.endDateToday === endDateToday ? undefined : prev.endDateToday,
@@ -412,7 +408,6 @@ export default function SettingsPage() {
 	)
 }
 
-/** The country, then a city inside it, that every Location leaves out when shown. */
 function DefaultLocationCard() {
 	const settings = useSettings()
 	const tree = useLiveQuery(() => listLocationTree(), [])

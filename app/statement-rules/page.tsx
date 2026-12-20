@@ -261,10 +261,6 @@ export default function StatementRulesPage() {
 	)
 }
 
-/**
- * One rule per line, read as a sentence: its name, then "Description contains X → Title Y".
- * Narrow pages stack the sentence under the name, with the action beside the name.
- */
 const ROW_CLASS =
 	"grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-4 py-2.5 @3xl/page:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_auto]"
 const ACTION_CLASS = "col-start-2 row-start-1 @3xl/page:col-start-3"

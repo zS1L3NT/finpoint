@@ -323,7 +323,6 @@ function monthTotal(month: ChartMonth) {
 	return Object.values(month.seriesValues).reduce((sum, value) => sum + value, 0)
 }
 
-// Like Revolut's Analytics breakdown, each row opens that month's Records for its Categories.
 function MonthBreakdown({
 	month,
 	config,
@@ -385,7 +384,6 @@ function MonthBreakdown({
 					) : null}
 					{entries.slice(0, limit).map(([key, value]) => {
 						const details = month.seriesDetails[key] ?? []
-						// One category shows its icon; a group of several lists them beneath.
 						const icon = details.length === 1 ? details[0]?.icon : undefined
 						return (
 							<Link

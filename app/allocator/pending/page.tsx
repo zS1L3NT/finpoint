@@ -69,9 +69,8 @@ export default function AllocatorPendingPage() {
 	const pendingStatementId = params.get("pending_statement_id")
 	const [reviewStatement, setReviewStatement] = useState<Statement | null>(null)
 
-	// A new queue search abandons the selection and its candidate search in the same
-	// navigation. The first keystroke starts a search (one Back undoes it); refining it replaces
-	// that entry, unless a selection is being cleared, which Back should restore.
+	const refinesQueueSearch = (url: URLSearchParams) =>
+		!!url.get("query") && !url.get("pending_statement_id")
 	const handleQueueQuery = (value: string) =>
 		setParams(
 			{
@@ -81,7 +80,7 @@ export default function AllocatorPendingPage() {
 				candidate_page: null,
 				candidate_query: null,
 			},
-			{ replace: url => !!url.get("query") && !url.get("pending_statement_id") },
+			{ replace: refinesQueueSearch },
 		)
 
 	const handleCandidateQuery = (value: string) =>

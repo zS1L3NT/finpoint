@@ -40,12 +40,10 @@ const TITLES: { match: (pathname: string) => boolean; title: string }[] = [
 	{ match: pathname => pathname.startsWith(pathTerms()), title: "Terms of Service" },
 ]
 
-/** Persistent top bar: lives above the per-route animation boundary. Also owns the tab title. */
 export default function ShellHeader() {
 	const pathname = usePathname()
 	const { date } = useMonthParams()
 	const title = TITLES.find(entry => entry.match(pathname))?.title ?? "Page not found"
-	// Month views lead with the month, so several open tabs stay tellable apart.
 	const tabTitle = `${pathname === pathDashboard() ? `${date.toFormat("MMM yyyy")} Overview` : title} · Finpoint`
 
 	// Set imperatively and only here: the root metadata deliberately has no title, since Next

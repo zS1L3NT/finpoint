@@ -25,10 +25,6 @@ const byRecordDay = byDay<Record>("Record")
 
 type Shown = { title: string; description: string; records: Record[] }
 
-/**
- * The Budget's Records behind a clicked category or chart day, in the same sheet as the
- * Dashboard's drills. The page owns the URL state and passes the Records to show.
- */
 export default function BudgetRecordsSheet({
 	open,
 	title,
@@ -44,9 +40,7 @@ export default function BudgetRecordsSheet({
 	detachDisabled?: boolean
 }) {
 	const router = useRouter()
-	// Phones get a bottom sheet; wider screens keep the side sheet.
 	const isMobile = useIsMobile()
-	// A Record opens in its editor over the sheet, which stays open behind it.
 	const { editingRecord, handleEdit, setEditingRecord } = useRecordEditor()
 	const categories = useLiveQuery(() => listCategories(), [])
 	const [content, setContent] = useState<HTMLDivElement | null>(null)
@@ -75,7 +69,6 @@ export default function BudgetRecordsSheet({
 		<Sheet open={open} onOpenChange={isOpen => !isOpen && dismiss()}>
 			<SheetContent
 				ref={setContent}
-				// Escape closes the Record editor first; the sheet stays open behind it.
 				onEscapeKeyDown={event => editingRecord && event.preventDefault()}
 				side={isMobile ? "bottom" : "right"}
 				overlayClassName="supports-backdrop-filter:backdrop-blur-xs"
