@@ -13,6 +13,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { TABLE_WIDTH_CLASSNAMES } from "@/lib/table-width-classnames"
 
 type Options<T> = {
+	/** The rows in display order: Shift+click ranges and select-all cover exactly these. */
 	rows: T[]
 	selectedIds: string[]
 	setSelectedIds: React.Dispatch<React.SetStateAction<string[]>>
