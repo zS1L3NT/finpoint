@@ -16,7 +16,17 @@ type UrlParams = {
 	) => void
 }
 
+type Navigation = { href: string; suffix: string; modes: Replace[] }
+
+type Queue = { head: URLSearchParams | null; waiting: Navigation | null } & (
+	| { phase: "idle" }
+	| { phase: "draining" }
+	| { phase: "awaiting-commit"; settle: () => void }
+)
+
 const COMMIT_TIMEOUT_MS = 3000
+
+const IDLE: Queue = { phase: "idle", head: null, waiting: null }
 
 const UrlParamsContext = createContext<UrlParams | null>(null)
 
@@ -33,14 +43,11 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 	// one, so only one is sent at a time. Changes requested meanwhile wait as one navigation to
 	// the latest params; it pushes when any of them asked for a new history entry.
 	const latest = useRef(committed)
-	const waiting = useRef<{ href: string; suffix: string; modes: Replace[] } | null>(null)
-	const head = useRef<URLSearchParams | null>(null)
-	const draining = useRef<Promise<void> | null>(null)
-	const onCommit = useRef<(() => void) | null>(null)
+	const queue = useRef<Queue>(IDLE)
 	const url = `${pathname}?${committed}`
 	useEffect(() => {
 		latest.current = committed
-		onCommit.current?.()
+		if (queue.current.phase === "awaiting-commit") queue.current.settle()
 	}, [url])
 
 	useEffect(() => {
@@ -53,8 +60,7 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 				link.hasAttribute("data-opens-in-place")
 			)
 				return
-			waiting.current = null
-			head.current = null
+			queue.current = { ...queue.current, head: null, waiting: null }
 		}
 		document.addEventListener("click", abandon, true)
 		return () => document.removeEventListener("click", abandon, true)
@@ -62,38 +68,40 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 
 	const drain = async () => {
 		await Promise.resolve()
-		while (waiting.current) {
-			const { href, suffix, modes } = waiting.current
-			waiting.current = null
+		while (queue.current.waiting) {
+			const { href, suffix, modes } = queue.current.waiting
+			queue.current = { ...queue.current, waiting: null }
 			// A navigation to the URL already shown never commits, so there is nothing to wait for.
 			if (suffix === latest.current.toString()) continue
 			const replace = modes.every(mode =>
 				typeof mode === "function" ? mode(latest.current) : mode,
 			)
 			const commit = new Promise<void>(resolve => {
-				onCommit.current = resolve
+				queue.current = { ...queue.current, phase: "awaiting-commit", settle: resolve }
 				setTimeout(resolve, COMMIT_TIMEOUT_MS)
 			})
 			if (replace) router.replace(href, { scroll: false })
 			else router.push(href, { scroll: false })
 			await commit
+			queue.current = { ...queue.current, phase: "draining" }
 		}
 	}
 
 	const setParams: UrlParams["setParams"] = (changes, { replace = false } = {}) => {
-		const next = new URLSearchParams(head.current ?? params)
+		const next = new URLSearchParams(queue.current.head ?? params)
 		for (const [key, value] of Object.entries(changes)) {
 			if (value) next.set(key, value)
 			else next.delete(key)
 		}
 		const suffix = next.toString()
 		const href = suffix ? `${pathname}?${suffix}` : pathname
-		waiting.current = { href, suffix, modes: [...(waiting.current?.modes ?? []), replace] }
-		head.current = next
+		const waiting = { href, suffix, modes: [...(queue.current.waiting?.modes ?? []), replace] }
+		queue.current = { ...queue.current, head: next, waiting }
 		setRequested(next)
-		draining.current ??= drain().finally(() => {
-			draining.current = null
-			head.current = null
+		if (queue.current.phase !== "idle") return
+		queue.current = { ...queue.current, phase: "draining" }
+		void drain().finally(() => {
+			queue.current = { ...queue.current, phase: "idle", head: null }
 			setRequested(null)
 		})
 	}
