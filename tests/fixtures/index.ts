@@ -5,8 +5,6 @@ import dense from "./dense.json" with { type: "json" }
 import empty from "./empty.json" with { type: "json" }
 import populated from "./populated.json" with { type: "json" }
 
-export const DATABASE = "finpoint"
-
 export type Scenario = "empty" | "populated" | "dense"
 export type Row = Record<string, unknown>
 export type Fixture = { database: string; stores: Record<string, Row[]> }
