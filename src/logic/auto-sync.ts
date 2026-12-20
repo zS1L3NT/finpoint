@@ -8,7 +8,6 @@ import {
 	AuthNeededError,
 	ensureDriveTokenSilent,
 	findBackupFile,
-	getClockSkewMs,
 	getFileMeta,
 	hasFreshDriveToken,
 	isDriveConfigured,
@@ -17,13 +16,13 @@ import {
 	type DriveSyncResult,
 	driveLocalDirty,
 	driveStatus,
+	driveSyncDecision,
 	driveSyncPaused,
 	markDriveChecked,
 	pullDrive,
 	pushDrive,
 	setDriveSyncPaused,
 } from "@/logic/drive-sync"
-import { isRemoteNewer } from "@/logic/shared"
 
 export type SyncActivity = "checking" | "pushing" | "pulling" | null
 
@@ -46,7 +45,6 @@ export type SyncSnapshot = {
 	remoteModifiedTime: string | null
 	lastCheckAt: string | null
 	localDirty: boolean
-	/** Background sync is paused in this browser; changes wait until it is resumed. */
 	paused: boolean
 	conflictAt: string | null
 	error: string | null
@@ -409,11 +407,11 @@ async function checkDrive(): Promise<DriveSyncResult | "paused"> {
 		set({ activity: "pushing" })
 		return (await pushDrive(unpaused)) ? { outcome: "pushed" } : "paused"
 	}
-	const remoteDirty = isRemoteNewer(remote.modifiedTime, status.lastSyncAt, getClockSkewMs())
-	if (!localDirty && !remoteDirty) return { outcome: "up-to-date" }
-	if (localDirty && remoteDirty)
+	const decision = driveSyncDecision(localDirty, remote.modifiedTime, status.lastSyncAt)
+	if (decision === "nothing") return { outcome: "up-to-date" }
+	if (decision === "conflict")
 		return { outcome: "conflict", remoteModifiedTime: remote.modifiedTime }
-	if (remoteDirty) {
+	if (decision === "pull") {
 		set({ activity: "pulling" })
 		const pulled = await pullDrive({ admit: unpaused, keepLocalChanges: true })
 		if (pulled === "paused") return "paused"

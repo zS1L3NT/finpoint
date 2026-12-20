@@ -103,6 +103,16 @@ export async function driveLocalDirty(): Promise<boolean> {
 	return changedSince(await baselineHash(), snapshot, await hashSnapshot(snapshot))
 }
 
+export function driveSyncDecision(
+	localDirty: boolean,
+	remoteModifiedTime: string,
+	lastSyncAt: string | null,
+): "pull" | "push" | "conflict" | "nothing" {
+	if (isRemoteNewer(remoteModifiedTime, lastSyncAt, getClockSkewMs()))
+		return localDirty ? "conflict" : "pull"
+	return localDirty ? "push" : "nothing"
+}
+
 export async function syncDrive(): Promise<DriveSyncResult> {
 	if (!isDriveConfigured()) throw new Error("Google Drive is not set up yet (missing client ID).")
 
@@ -141,13 +151,13 @@ export async function syncDrive(): Promise<DriveSyncResult> {
 	}
 
 	const localDirty = baseline ? localHash !== baseline : true
-	const remoteDirty = isRemoteNewer(remoteMeta.modifiedTime, lastSyncAt, getClockSkewMs())
+	const decision = driveSyncDecision(localDirty, remoteMeta.modifiedTime, lastSyncAt)
 	await db.meta.put({ key: REMOTE_TIME_KEY, value: remoteMeta.modifiedTime })
-	if (!localDirty && !remoteDirty) return { outcome: "up-to-date" }
-	if (localDirty && remoteDirty) {
+	if (decision === "nothing") return { outcome: "up-to-date" }
+	if (decision === "conflict") {
 		return { outcome: "conflict", remoteModifiedTime: remoteMeta.modifiedTime }
 	}
-	if (remoteDirty) {
+	if (decision === "pull") {
 		return (await pullDrive({ keepLocalChanges: true })) === "changed"
 			? { outcome: "conflict", remoteModifiedTime: remoteMeta.modifiedTime }
 			: { outcome: "pulled", remoteModifiedTime: remoteMeta.modifiedTime }
@@ -227,7 +237,6 @@ export async function pullDrive({
 	return "pulled"
 }
 
-/** Whether `cause` is this page leaving for Google sign-in, which the return from Google resumes. */
 export function isAuthRedirect(cause: unknown): boolean {
 	return cause instanceof AuthRedirectError
 }

@@ -1,15 +1,15 @@
 diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
 --- a/src/logic/auto-sync.ts
 +++ b/src/logic/auto-sync.ts
-@@ -411,8 +411,10 @@ async function checkDrive(): Promise<DriveSyncResult | "paused"> {
+@@ -409,8 +409,10 @@
  	}
- 	const remoteDirty = isRemoteNewer(remote.modifiedTime, status.lastSyncAt, getClockSkewMs())
- 	if (!localDirty && !remoteDirty) return { outcome: "up-to-date" }
--	if (localDirty && remoteDirty)
-+	if (localDirty && remoteDirty) {
+ 	const decision = driveSyncDecision(localDirty, remote.modifiedTime, status.lastSyncAt)
+ 	if (decision === "nothing") return { outcome: "up-to-date" }
+-	if (decision === "conflict")
++	if (decision === "conflict") {
 +		await pushDrive()
  		return { outcome: "conflict", remoteModifiedTime: remote.modifiedTime }
 +	}
- 	if (remoteDirty) {
+ 	if (decision === "pull") {
  		set({ activity: "pulling" })
  		const pulled = await pullDrive({ admit: unpaused, keepLocalChanges: true })
