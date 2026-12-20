@@ -1,11 +1,11 @@
 diff --git a/src/components/form/people-field.tsx b/src/components/form/people-field.tsx
-index e00e8d71..d07da36c 100644
+index da76ad69..f16439cf 100644
 --- a/src/components/form/people-field.tsx
 +++ b/src/components/form/people-field.tsx
-@@ -49,7 +49,9 @@ export default function PeopleField({
+@@ -45,7 +45,9 @@ export default function PeopleField({
+ 	// Filter here as ComboboxField does: Base UI 1.4 keeps filtering by the query from before a
  	// pick, so the next name typed would still list the last one's matches.
  	const { contains } = ComboboxPrimitive.useFilter()
- 	// Only names the text matches: an empty field lists no one.
 -	const filteredItems = typed ? items.filter(item => contains(item, typed)) : []
 +	const filteredItems = typed
 +		? items.filter(item => item.toLowerCase().includes(typed.toLowerCase()))

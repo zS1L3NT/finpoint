@@ -1,8 +1,8 @@
 diff --git a/src/lib/utils.ts b/src/lib/utils.ts
-index 2de5515a..8930ec73 100644
+index a7b6a1fb..3c9c7470 100644
 --- a/src/lib/utils.ts
 +++ b/src/lib/utils.ts
-@@ -48,7 +48,7 @@ export const pluralize = (count: number, noun: string) =>
+@@ -50,7 +50,7 @@ export const pluralize = (count: number, noun: string) =>
  	`${count} ${noun}${count === 1 ? "" : "s"}`
  
  export const classForCurrency = (amount: number) => {
@@ -10,4 +10,4 @@ index 2de5515a..8930ec73 100644
 +	return amount < 0 ? "text-creative" : amount > 0 ? "text-destructive" : "text-foreground"
  }
  
- /** Active Monthly Budgets plus the archived one that is the current value, so a select can still show it. */
+ export const selectableMonthlyBudgets = <T extends { id: string; archived: boolean }>(
