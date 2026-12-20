@@ -311,6 +311,18 @@ test("Record: an Allocation must name a Statement, run its direction and fit wha
 	expect(await mine()).toEqual(["Lunch"])
 })
 
+test("Record: a fractional-cent Statement leaves the same room for an edited Allocation", async () => {
+	await bank("odd", 1.005)
+	const id = await createRecord(lunch({ allocations: [{ statementId: "odd", amount: 0.08 }] }))
+	expect(
+		await refused(
+			updateRecord(id, lunch({ allocations: [{ statementId: "odd", amount: 1.01 }] })),
+		),
+	).toEqual({ "statements.0.amount": ["This amount exceeds what can be allocated."] })
+	await updateRecord(id, lunch({ allocations: [{ statementId: "odd", amount: 1 }] }))
+	expect((await getRecord(id)).statements.map(s => s.pivot.amount)).toEqual([1])
+})
+
 test("Record: needs a title, a real date and time, an amount and a Category that exists, and a known treatment", async () => {
 	expect(
 		await refused(createRecord(lunch({ title: " ", datetime: "2026-02-31T10:00" }))),

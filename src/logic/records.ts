@@ -27,7 +27,6 @@ import { resolveRecordChoices } from "@/logic/record-choices"
 import { inferRecordDatetime } from "@/logic/record-defaults"
 import { inPeriod, inputToStored, newId } from "@/logic/shared"
 import {
-	allocableAmount,
 	compareStatements,
 	enrichStatement,
 	tallyStatementAllocations,
@@ -431,7 +430,7 @@ async function validateAllocations(statements: RecordStatementInput[], recordId?
 			return
 		}
 		const prior = existing.get(item.id) ?? 0
-		const allocable = round2(allocableAmount(statement, totals) + prior)
+		const allocable = round2(statement.amount - (totals.get(item.id)?.sum ?? 0) + prior)
 		if (statement.amount > 0) {
 			if (amount <= 0) v.reject(`statements.${index}.amount`, "The amount must be positive.")
 			else if (round2(allocable - amount) < 0) {
