@@ -41,15 +41,6 @@ export default function StatementSearchSheet({
 			setAttachedIds([])
 		}
 	}, [isOpen])
-	const accountId = filters?.account_id ?? null
-	const excludeIds = filters?.exclude_ids
-	// A list is new on every render; its ids key the cache and the query.
-	const excludeKey = excludeIds?.join(",") ?? ""
-	const startDate = includeOlder ? null : (filters?.start_date ?? null)
-	const endDate = filters?.end_date ?? null
-	const isAllocable = filters?.is_allocable
-	const isPending = filters?.is_pending
-	const isUnallocated = filters?.is_unallocated
 
 	const attach = async (statement: Statement) => {
 		setAttachedIds(previous =>
@@ -79,19 +70,16 @@ export default function StatementSearchSheet({
 			empty="No Statements available to allocate."
 			isOpen={isOpen}
 			setIsOpen={setIsOpen}
-			read={query =>
-				listStatements({
-					query,
-					account_id: accountId,
-					exclude_ids: excludeIds,
-					start_date: startDate,
-					end_date: endDate,
-					is_allocable: isAllocable,
-					is_pending: isPending,
-					is_unallocated: isUnallocated,
-				})
-			}
-			filterKey={`${includeOlder}|${accountId ?? ""}|${excludeKey}|${startDate ?? ""}|${endDate ?? ""}|${isAllocable ?? ""}|${isPending ?? ""}|${isUnallocated ?? ""}`}
+			filters={{
+				account_id: filters?.account_id ?? null,
+				exclude_ids: filters?.exclude_ids,
+				start_date: includeOlder ? null : (filters?.start_date ?? null),
+				end_date: filters?.end_date ?? null,
+				is_allocable: filters?.is_allocable,
+				is_pending: filters?.is_pending,
+				is_unallocated: filters?.is_unallocated,
+			}}
+			read={listStatements}
 			isMatch={statement =>
 				target !== undefined &&
 				target !== 0 &&

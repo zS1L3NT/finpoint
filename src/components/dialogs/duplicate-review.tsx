@@ -36,10 +36,10 @@ export default function DuplicateReviewDialog({
 	setIsOpen: (isOpen: boolean) => void
 	onFixed: () => void
 }) {
+	const inputIds = input ? [input.keep_id, ...input.delete_ids] : null
 	const review = useLiveQuery(
-		() =>
-			input ? duplicateReview([input.keep_id, ...input.delete_ids]) : Promise.resolve(null),
-		[input?.keep_id, input?.delete_ids.join(",")],
+		() => (inputIds ? duplicateReview(inputIds) : Promise.resolve(null)),
+		[inputIds?.join(",")],
 	)
 	const [source, setSource] = useState("")
 	const { locked, run } = useSubmitLock(isOpen)
@@ -51,7 +51,6 @@ export default function DuplicateReviewDialog({
 
 	// Mount the popup only once the review for the CURRENT input resolves;
 	// a cold read arriving after an empty shell would shift the footer.
-	const inputIds = input ? [input.keep_id, ...input.delete_ids] : null
 	const reviewReady =
 		!!input &&
 		!!review &&

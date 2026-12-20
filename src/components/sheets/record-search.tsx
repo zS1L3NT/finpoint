@@ -72,12 +72,8 @@ export default function RecordSearchSheet({
 			setSelected([])
 		}
 	}, [isOpen])
-	const excludeBudgetId = filters?.exclude_budget_id ?? null
-	const startDate = widened ? null : (filters?.start_date ?? null)
-	const endDate = widened && widen === "all" ? null : (filters?.end_date ?? null)
 	const canWiden =
 		widen === "all" ? !!(filters?.start_date || filters?.end_date) : !!filters?.start_date
-	const isAllocated = filters?.is_allocated
 
 	const remainingOf = (record: Record) => round2(record.amount - record.allocated_amount)
 	const isMatch = (record: Record) =>
@@ -124,16 +120,13 @@ export default function RecordSearchSheet({
 			empty="No matching Records."
 			isOpen={isOpen}
 			setIsOpen={setIsOpen}
-			read={query =>
-				listRecords({
-					query,
-					exclude_budget_id: excludeBudgetId,
-					start_date: startDate,
-					end_date: endDate,
-					is_allocated: isAllocated,
-				})
-			}
-			filterKey={`${widened}|${excludeBudgetId ?? ""}|${startDate ?? ""}|${endDate ?? ""}|${isAllocated ?? ""}`}
+			filters={{
+				exclude_budget_id: filters?.exclude_budget_id ?? null,
+				start_date: widened ? null : (filters?.start_date ?? null),
+				end_date: widened && widen === "all" ? null : (filters?.end_date ?? null),
+				is_allocated: filters?.is_allocated,
+			}}
+			read={listRecords}
 			isMatch={isMatch}
 			widen={
 				canWiden

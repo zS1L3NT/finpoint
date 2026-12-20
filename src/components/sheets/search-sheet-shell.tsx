@@ -21,7 +21,7 @@ const PAGE = 40
  * readiness, target-first order, "show more" limit and list. Each sheet keeps its own
  * attachment state, widen rule and pick contract.
  */
-export default function SearchSheetShell<T extends { id: string }>({
+export default function SearchSheetShell<T extends { id: string }, F extends object>({
 	title,
 	description,
 	searchLabel,
@@ -29,8 +29,8 @@ export default function SearchSheetShell<T extends { id: string }>({
 	empty,
 	isOpen,
 	setIsOpen,
+	filters,
 	read,
-	filterKey,
 	isMatch,
 	hiddenIds,
 	widen,
@@ -46,9 +46,9 @@ export default function SearchSheetShell<T extends { id: string }>({
 	empty: string
 	isOpen: boolean
 	setIsOpen: (isOpen: boolean) => void
-	read: (query: string | null) => Promise<T[]>
-	/** Cache tag for every filter `read` closes over; a change reads again. */
-	filterKey: string
+	/** What `read` is called with, plus the typed query; a change reads again. */
+	filters: F
+	read: (search: F & { query: string | null }) => Promise<T[]>
 	/** Rows matching the target amount, surfaced first. */
 	isMatch: (row: T) => boolean
 	/** Rows removed from the list before it is ordered. */
@@ -80,14 +80,15 @@ export default function SearchSheetShell<T extends { id: string }>({
 	}, [isOpen])
 	// Readiness gates on the opening epoch only, so prior rows stay mounted
 	// (dimmed) while a new read resolves.
-	const queryKey = `${deferredQuery}|${filterKey}`
+	const search = { ...filters, query: deferredQuery || null }
+	const searchKey = JSON.stringify(search)
 	const data = useLiveQuery(async () => {
 		if (!isOpen) return null
-		return { epoch, key: queryKey, rows: await read(deferredQuery || null) }
-	}, [isOpen, epoch, queryKey])
+		return { epoch, key: searchKey, rows: await read(search) }
+	}, [isOpen, epoch, searchKey])
 	const current =
 		isOpen && data !== undefined && data !== null && data.epoch === epoch ? data : undefined
-	const stale = current !== undefined && (deferredQuery !== query || current.key !== queryKey)
+	const stale = current !== undefined && (deferredQuery !== query || current.key !== searchKey)
 
 	const remaining = current?.rows.filter(row => !hiddenIds?.includes(row.id))
 	const sorted = remaining && [
