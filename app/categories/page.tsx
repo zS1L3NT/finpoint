@@ -11,11 +11,7 @@ import MonthlyBudgetBadge from "@/components/monthly-budget-badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
-import {
-	type AnalyticsTreatment,
-	canUseDefaultMonthlyBudget,
-	treatmentLabel,
-} from "@/lib/analytics"
+import { canUseDefaultMonthlyBudget, TREATMENTS } from "@/lib/analytics"
 import { cardEnter } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 import { listCategories } from "@/logic/categories"
@@ -148,9 +144,9 @@ export default function CategoriesPage() {
 	)
 }
 
-const SECTIONS = (
-	["spending", "income", "saving_investment", "neutral", "automatic"] as AnalyticsTreatment[]
-).map(value => ({ value, label: treatmentLabel(value) }))
+const SECTIONS = [...TREATMENTS].sort(
+	(a, b) => Number(b.value === "spending") - Number(a.value === "spending"),
+)
 
 const ROW_GRID =
 	"grid-cols-[minmax(0,1fr)_2rem] items-center gap-x-3 px-3 sm:grid-cols-[minmax(0,1fr)_12rem_2rem] sm:px-4"
