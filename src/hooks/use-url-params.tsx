@@ -18,15 +18,16 @@ type UrlParams = {
 
 type Navigation = { href: string; suffix: string; modes: Replace[] }
 
-type Queue = { head: URLSearchParams | null; waiting: Navigation | null } & (
-	| { phase: "idle" }
-	| { phase: "draining" }
-	| { phase: "awaiting-commit"; settle: () => void }
-)
+type Pending = { head: URLSearchParams | null; waiting: Navigation | null }
+
+type Phase =
+	| { name: "idle" }
+	| { name: "draining" }
+	| { name: "awaiting-commit"; settle: () => void }
 
 const COMMIT_TIMEOUT_MS = 3000
 
-const IDLE: Queue = { phase: "idle", head: null, waiting: null }
+const NOTHING_PENDING: Pending = { head: null, waiting: null }
 
 const UrlParamsContext = createContext<UrlParams | null>(null)
 
@@ -43,11 +44,12 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 	// one, so only one is sent at a time. Changes requested meanwhile wait as one navigation to
 	// the latest params; it pushes when any of them asked for a new history entry.
 	const latest = useRef(committed)
-	const queue = useRef<Queue>(IDLE)
+	const pending = useRef<Pending>(NOTHING_PENDING)
+	const phase = useRef<Phase>({ name: "idle" })
 	const url = `${pathname}?${committed}`
 	useEffect(() => {
 		latest.current = committed
-		if (queue.current.phase === "awaiting-commit") queue.current.settle()
+		if (phase.current.name === "awaiting-commit") phase.current.settle()
 	}, [url])
 
 	useEffect(() => {
@@ -60,7 +62,7 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 				link.hasAttribute("data-opens-in-place")
 			)
 				return
-			queue.current = { ...queue.current, head: null, waiting: null }
+			pending.current = NOTHING_PENDING
 		}
 		document.addEventListener("click", abandon, true)
 		return () => document.removeEventListener("click", abandon, true)
@@ -68,40 +70,45 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 
 	const drain = async () => {
 		await Promise.resolve()
-		while (queue.current.waiting) {
-			const { href, suffix, modes } = queue.current.waiting
-			queue.current = { ...queue.current, waiting: null }
+		while (pending.current.waiting) {
+			const { href, suffix, modes } = pending.current.waiting
+			pending.current = { ...pending.current, waiting: null }
 			// A navigation to the URL already shown never commits, so there is nothing to wait for.
 			if (suffix === latest.current.toString()) continue
 			const replace = modes.every(mode =>
 				typeof mode === "function" ? mode(latest.current) : mode,
 			)
 			const commit = new Promise<void>(resolve => {
-				queue.current = { ...queue.current, phase: "awaiting-commit", settle: resolve }
+				phase.current = { name: "awaiting-commit", settle: resolve }
 				setTimeout(resolve, COMMIT_TIMEOUT_MS)
 			})
 			if (replace) router.replace(href, { scroll: false })
 			else router.push(href, { scroll: false })
 			await commit
-			queue.current = { ...queue.current, phase: "draining" }
+			phase.current = { name: "draining" }
 		}
 	}
 
 	const setParams: UrlParams["setParams"] = (changes, { replace = false } = {}) => {
-		const next = new URLSearchParams(queue.current.head ?? params)
+		const next = new URLSearchParams(pending.current.head ?? params)
 		for (const [key, value] of Object.entries(changes)) {
 			if (value) next.set(key, value)
 			else next.delete(key)
 		}
 		const suffix = next.toString()
 		const href = suffix ? `${pathname}?${suffix}` : pathname
-		const waiting = { href, suffix, modes: [...(queue.current.waiting?.modes ?? []), replace] }
-		queue.current = { ...queue.current, head: next, waiting }
+		const waiting = {
+			href,
+			suffix,
+			modes: [...(pending.current.waiting?.modes ?? []), replace],
+		}
+		pending.current = { head: next, waiting }
 		setRequested(next)
-		if (queue.current.phase !== "idle") return
-		queue.current = { ...queue.current, phase: "draining" }
+		if (phase.current.name !== "idle") return
+		phase.current = { name: "draining" }
 		void drain().finally(() => {
-			queue.current = { ...queue.current, phase: "idle", head: null }
+			phase.current = { name: "idle" }
+			pending.current = { ...pending.current, head: null }
 			setRequested(null)
 		})
 	}
