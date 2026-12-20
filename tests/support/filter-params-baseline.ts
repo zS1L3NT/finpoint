@@ -250,7 +250,13 @@ function allocatorFilters(parse: Parsers, rev?: string) {
 	const evaluate = run<(searchParams: URLSearchParams, query: string, parse: Parsers) => unknown>(
 		`const evaluate = (searchParams, query, { parseStatementFilters }) => (${filters.getText()})\nreturn evaluate`,
 	)
-	return (params: URLSearchParams) => evaluate(params, "", parse)
+	// The old page's `is_allocable` is the Statement filter now named `is_unallocated`.
+	return (params: URLSearchParams) =>
+		Object.fromEntries(
+			Object.entries(evaluate(params, "", parse) as object)
+				.filter(([, value]) => value !== undefined)
+				.map(([key, value]) => [key === "is_allocable" ? "is_unallocated" : key, value]),
+		)
 }
 
 function sheet(rev?: string): { chain: Sheet; keys: string[] } {

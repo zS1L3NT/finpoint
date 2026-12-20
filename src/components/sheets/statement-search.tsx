@@ -75,7 +75,6 @@ export default function StatementSearchSheet({
 				exclude_ids: filters?.exclude_ids,
 				start_date: includeOlder ? null : (filters?.start_date ?? null),
 				end_date: filters?.end_date ?? null,
-				is_allocable: filters?.is_allocable,
 				is_pending: filters?.is_pending,
 				is_unallocated: filters?.is_unallocated,
 			}}

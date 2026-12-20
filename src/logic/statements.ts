@@ -31,7 +31,6 @@ export type StatementFilters = {
 	end_date?: string | null
 	min_amount?: number
 	max_amount?: number
-	is_allocable?: boolean
 	is_pending?: boolean
 	is_unallocated?: boolean
 }
@@ -98,10 +97,8 @@ export async function listStatements(filters: StatementFilters = {}) {
 
 	let enriched = await enrich(rows)
 
-	for (const unallocated of [filters.is_allocable, filters.is_unallocated]) {
-		if (unallocated !== undefined)
-			enriched = enriched.filter(s => s.is_unallocated === unallocated)
-	}
+	if (filters.is_unallocated !== undefined)
+		enriched = enriched.filter(s => s.is_unallocated === filters.is_unallocated)
 
 	return enriched.sort(compareStatements)
 }

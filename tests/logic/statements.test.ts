@@ -316,7 +316,6 @@ test("Statement list: filters by dates, amounts, Pending, allocation and exclusi
 	expect(await inCard({ is_unallocated: true })).toEqual(["nov", "oct-31", p, "oct-1"])
 	expect(await inCard({ is_unallocated: false })).toEqual(["sep"])
 	expect((await getStatement("oct-1")).is_unallocated).toBe(true)
-	expect(await inCard({ is_allocable: false })).toEqual(["sep"])
 	expect(await inCard({ exclude_ids: ["nov", p] })).toEqual(["oct-31", "oct-1", "sep"])
 	expect((await getStatement("oct-1")).allocable_amount).toBe(-30)
 })
@@ -333,7 +332,9 @@ test("Statement list: the ids filter keeps only the listed Statements, drops mis
 		"s3",
 	])
 	expect(
-		(await listStatements({ ids: ["s1", "s3", "missing"], is_allocable: true })).map(s => s.id),
+		(await listStatements({ ids: ["s1", "s3", "missing"], is_unallocated: true })).map(
+			s => s.id,
+		),
 	).toEqual(["s1"])
 	expect(await listStatements({ ids: ["missing"] })).toEqual([])
 	expect(await inCard({ ids: [] })).toHaveLength(3)
@@ -353,9 +354,9 @@ test("unallocated count: the Dashboard, the Account and the Allocator list agree
 	await record(-99.5, [{ statementId: "partly-2", amount: -99.5 }])
 	await record(-100, [{ statementId: "full", amount: -100 }])
 
-	expect(await inCard({ is_allocable: true })).toHaveLength(6)
+	expect(await inCard({ is_unallocated: true })).toHaveLength(6)
 	expect((await getAccount("card")).unallocated_count).toBe(6)
-	const october = { start_date: "2026-10-01", end_date: "2026-10-31", is_allocable: true }
+	const october = { start_date: "2026-10-01", end_date: "2026-10-31", is_unallocated: true }
 	const view = await getDashboardView({ month: "October", year: 2026 })
 	expect(view.dashboard.review.unallocated_statements).toBe(
 		(await listStatements(october)).length,
@@ -675,7 +676,7 @@ test("Statement list: a live query refreshes when a Record allocates a Statement
 			wake()
 		})
 	const subscription = liveQuery(() =>
-		listStatements({ account_id: "card", is_allocable: true }),
+		listStatements({ account_id: "card", is_unallocated: true }),
 	).subscribe(rows => {
 		lists.push(rows.length)
 		wake()

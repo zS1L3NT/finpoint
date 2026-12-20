@@ -333,7 +333,7 @@ function RecordEditForm({
 			placeholder="Search Statements with amounts available to allocate..."
 			target={round2(mismatch.amount - mismatch.allocated)}
 			filters={{
-				is_allocable: true,
+				is_unallocated: true,
 				exclude_ids: formStatements.map(s => s.id),
 				start_date: defaultFilterStartDate ?? undefined,
 				end_date: defaultFilterEndDate,

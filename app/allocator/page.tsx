@@ -40,7 +40,7 @@ export default function AllocatorPage() {
 	const accounts = useLiveQuery(() => listAccounts(), []) ?? []
 	const categories = useLiveQuery(() => listCategories(), []) ?? []
 	const statementsQuery = useLiveQuery(
-		() => listStatements({ ...filters, query: query || null, is_allocable: true }),
+		() => listStatements({ ...filters, query: query || null, is_unallocated: true }),
 		[query, JSON.stringify(filters)],
 	)
 	const statements = statementsQuery ?? []
@@ -51,7 +51,9 @@ export default function AllocatorPage() {
 	const selectedQuery = useLiveQuery(
 		async () => ({
 			key: selectedKey,
-			rows: selectedKey ? await listStatements({ ids: selectedIds, is_allocable: true }) : [],
+			rows: selectedKey
+				? await listStatements({ ids: selectedIds, is_unallocated: true })
+				: [],
 		}),
 		[selectedKey],
 	)

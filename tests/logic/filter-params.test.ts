@@ -225,7 +225,7 @@ const AFTER: Record<ListName, (params: URLSearchParams) => { output: unknown; cl
 		const filters = {
 			...parseFilters(ALLOCATOR_FILTERS, params),
 			query: null,
-			is_allocable: true,
+			is_unallocated: true,
 		}
 		return { output: { filters, count }, cleared }
 	},
