@@ -56,7 +56,8 @@ Climb as far as the change needs, in this order, and stop at the first red.
 - **Routes:** settle is the time from navigation start to the last commit, DOM change, request or long task, with 1.5 s of quiet after it. Long tasks, longest and TBT (each long task's time over 50 ms) cover the same span.
 - **Interactions:** INP is input to next paint (the worst Event Timing duration, else the worst rAF-after-input). Settle, long tasks and TBT run from the input until the page is quiet again, so work a click schedules for later counts. Dropped frames are whole frames missed by rAF gaps over 1.5 frames.
 - **Commits** and **Components** count React commits and the components that rendered in them, read from `__REACT_DEVTOOLS_GLOBAL_HOOK__` because the Profiler is not in production builds.
-- A row that cannot be driven reads `n/a` and is listed under "Not measured" (exit 2). Noise on this Mac is about ±10% on settle and INP; TBT under 100 ms moves by tens of milliseconds between identical builds.
+- A row that cannot be driven reads `n/a` and is listed under "Not measured" (exit 2); a row still changing at the 300 s cap is listed under "Still changing".
+- Noise on this Mac, base and head both `main`: medians of 3 runs agree within 5% on any settle or TBT above 100 ms, and single runs within about 10%. INP moves in steps of 8 ms, and a TBT under 100 ms by a few tens of milliseconds, so read those rows by their long-task counts. Commit counts agree exactly except for one in a few runs.
 
 ## Evidence
 
