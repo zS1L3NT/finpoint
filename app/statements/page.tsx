@@ -50,6 +50,7 @@ export default function StatementsPage() {
 		max_amount: maxAmount,
 	} = rawParams(STATEMENT_FILTERS, searchParams)
 	const accountId = account_id ?? "all"
+	const filters = parseStatementFilters(searchParams)
 
 	const { query, pageSize, paginate, handleQueryChange, setParams } = usePaginatedTableState()
 
@@ -81,8 +82,8 @@ export default function StatementsPage() {
 
 	const accounts = useLiveQuery(() => listAccounts(), [])
 	const statementsQuery = useLiveQuery(
-		() => listStatements({ ...parseStatementFilters(searchParams), query: query || null }),
-		[query, accountId, isPending, isUnallocated, startDate, endDate, minAmount, maxAmount],
+		() => listStatements({ ...filters, query: query || null }),
+		[query, JSON.stringify(filters)],
 	)
 	const statements = statementsQuery ?? []
 	const paginated = useMemo(() => paginate(statements), [paginate, statements])

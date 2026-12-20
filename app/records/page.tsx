@@ -54,7 +54,6 @@ export default function RecordsPage() {
 		monthly_budget_id: monthlyBudgetId,
 		treatment,
 		location,
-		category_ids: categoryIdsParam,
 	} = rawParams(RECORD_FILTERS, searchParams)
 	const filters = parseRecordFilters(searchParams)
 	const showUnbudgeted = !!filters.show_unbudgeted
@@ -92,23 +91,7 @@ export default function RecordsPage() {
 
 	const recordsQuery = useLiveQuery(
 		() => listRecords({ ...filters, query: query || null }),
-		[
-			query,
-			location,
-			startDate,
-			endDate,
-			minAmount,
-			maxAmount,
-			isAllocated,
-			categoryIdsParam ?? "",
-			monthlyBudgetId,
-			showUnbudgeted,
-			treatment,
-			filters.effective_income,
-			filters.effective_spending,
-			filters.effective_contributions,
-			filters.effective_withdrawals,
-		],
+		[query, JSON.stringify(filters)],
 	)
 	const records = recordsQuery ?? []
 	const paginated = useMemo(() => paginate(records), [paginate, records])

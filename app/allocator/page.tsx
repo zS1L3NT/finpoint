@@ -51,19 +51,15 @@ export default function AllocatorPage() {
 		max_amount: maxAmount,
 	} = rawParams(ALLOCATOR_FILTERS, searchParams)
 	const accountId = account_id ?? "all"
+	const filters = parseFilters(ALLOCATOR_FILTERS, searchParams)
 
 	const { query, pageSize, paginate, handleQueryChange, setParams } = usePaginatedTableState()
 
 	const accounts = useLiveQuery(() => listAccounts(), []) ?? []
 	const categories = useLiveQuery(() => listCategories(), []) ?? []
 	const statementsQuery = useLiveQuery(
-		() =>
-			listStatements({
-				...parseFilters(ALLOCATOR_FILTERS, searchParams),
-				query: query || null,
-				is_allocable: true,
-			}),
-		[query, accountId, isPending, startDate, endDate, minAmount, maxAmount],
+		() => listStatements({ ...filters, query: query || null, is_allocable: true }),
+		[query, JSON.stringify(filters)],
 	)
 	const statements = statementsQuery ?? []
 	const paginated = useMemo(() => paginate(statements), [paginate, statements])
