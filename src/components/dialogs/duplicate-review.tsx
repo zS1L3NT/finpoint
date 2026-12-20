@@ -39,7 +39,7 @@ export default function DuplicateReviewDialog({
 	const inputIds = input ? [input.keep_id, ...input.delete_ids] : null
 	const review = useLiveQuery(
 		() => (inputIds ? duplicateReview(inputIds) : Promise.resolve(null)),
-		[inputIds?.join(",")],
+		[JSON.stringify(inputIds)],
 	)
 	const [source, setSource] = useState("")
 	const { locked, run } = useSubmitLock(isOpen)
