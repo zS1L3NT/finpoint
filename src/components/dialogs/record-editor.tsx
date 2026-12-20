@@ -45,7 +45,6 @@ import { canUseMonthlyBudget, treatmentLabel } from "@/lib/analytics"
 import { TRANSITION } from "@/lib/motion"
 import { cn, hasTime, parseDatetime, round2 } from "@/lib/utils"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
-import { formChoices } from "@/logic/record-choices"
 import {
 	ConflictError,
 	deleteRecord,
@@ -215,16 +214,8 @@ function RecordEditForm({
 			datetime: record.datetime.replace(" ", "T"),
 			amount: record.amount,
 			category_id: record.category.id,
-			analytics_treatment:
-				record.treatment_choice.kind === "explicit" ? record.treatment_choice.value : "",
-			monthly_budget_id:
-				record.monthly_budget_choice.kind === "explicit"
-					? record.monthly_budget_choice.id
-					: "",
-			monthly_budget_source:
-				record.monthly_budget_choice.kind === "category"
-					? ("category" as const)
-					: ("manual" as const),
+			treatment: record.treatment_choice,
+			monthly_budget: record.monthly_budget_choice,
 			description: record.description ?? "",
 			statements: statements.map(statement => ({
 				id: statement.id,
@@ -248,7 +239,8 @@ function RecordEditForm({
 							datetime: value.datetime,
 							amount: value.amount,
 							category_id: value.category_id,
-							...formChoices(value),
+							treatment: value.treatment,
+							monthly_budget: value.monthly_budget,
 							statements: value.statements,
 						},
 						value.revision,

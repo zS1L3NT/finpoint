@@ -17,7 +17,13 @@ import type { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { FIELD_NOTE_COLLAPSE_MOTION, SPRING, TRANSITION } from "@/lib/motion"
 import { formatCurrency, round2 } from "@/lib/utils"
 import type { listMonthlyBudgets } from "@/logic/monthly-budgets"
-import type { CategoryWithChildren, RuleField, Statement } from "@/types"
+import type {
+	CategoryWithChildren,
+	MonthlyBudgetChoice,
+	RuleField,
+	Statement,
+	TreatmentChoice,
+} from "@/types"
 
 type RecordFormValues = {
 	title: string
@@ -28,9 +34,8 @@ type RecordFormValues = {
 	datetime: string
 	amount: number
 	category_id: string
-	analytics_treatment: string
-	monthly_budget_id: string
-	monthly_budget_source: "category" | "manual"
+	treatment: TreatmentChoice
+	monthly_budget: MonthlyBudgetChoice
 	description: string
 	statements: { id: string; amount: number }[]
 }
@@ -65,9 +70,8 @@ export const RECORD_FIELDS = {
 	datetime: "datetime",
 	amount: "amount",
 	category_id: "category_id",
-	analytics_treatment: "analytics_treatment",
-	monthly_budget_id: "monthly_budget_id",
-	monthly_budget_source: "monthly_budget_source",
+	treatment: "treatment",
+	monthly_budget: "monthly_budget",
 	description: "description",
 	statements: "statements",
 } as const
@@ -253,14 +257,6 @@ export const RecordFields = withFieldGroup<
 								onChange={value => {
 									autofill?.touch("category_id")
 									field.handleChange(value?.id ?? "")
-									if (
-										group.getFieldValue("monthly_budget_source") === "category"
-									) {
-										group.setFieldValue(
-											"monthly_budget_id",
-											value?.default_monthly_budget_id ?? "",
-										)
-									}
 									api.clearApiError(field.name)
 								}}
 							/>
@@ -298,11 +294,10 @@ export const RecordAnalytics = withFieldGroup<
 >({
 	render: ({ group, categories, monthlyBudgets, autofill }) => {
 		const analytics = useStore(group.store, state => ({
-			treatment: state.values.analytics_treatment,
+			treatment: state.values.treatment,
 			categoryId: state.values.category_id,
 			amount: state.values.amount,
-			monthlyBudgetId: state.values.monthly_budget_id,
-			monthlyBudgetSource: state.values.monthly_budget_source,
+			monthlyBudget: state.values.monthly_budget,
 		}))
 		const category = categories
 			.flatMap(category => [category, ...category.children])
@@ -315,22 +310,20 @@ export const RecordAnalytics = withFieldGroup<
 					categoryTreatment={category?.analytics_treatment}
 					categoryName={category?.name}
 					amount={analytics.amount}
-					monthlyBudgetId={analytics.monthlyBudgetId}
-					monthlyBudgetSource={analytics.monthlyBudgetSource}
+					monthlyBudget={analytics.monthlyBudget}
 					categoryMonthlyBudgetId={category?.default_monthly_budget_id}
 					monthlyBudgets={monthlyBudgets}
 					treatmentSuggestions={autofill?.suggestions("analytics_treatment")}
 					monthlyBudgetSuggestions={autofill?.suggestions("monthly_budget_id")}
 					treatmentAutopopulated={autofill?.note("analytics_treatment")}
 					monthlyBudgetAutopopulated={autofill?.note("monthly_budget_id")}
-					onTreatmentChange={value => {
+					onTreatmentChange={choice => {
 						autofill?.touch("analytics_treatment")
-						group.setFieldValue("analytics_treatment", value)
+						group.setFieldValue("treatment", choice)
 					}}
-					onMonthlyBudgetChange={(value, source) => {
+					onMonthlyBudgetChange={choice => {
 						autofill?.touch("monthly_budget_id")
-						group.setFieldValue("monthly_budget_id", value)
-						group.setFieldValue("monthly_budget_source", source)
+						group.setFieldValue("monthly_budget", choice)
 					}}
 				/>
 			</div>

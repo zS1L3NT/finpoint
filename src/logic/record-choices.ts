@@ -8,13 +8,20 @@ import {
 	canUseDefaultMonthlyBudget,
 	canUseMonthlyBudget,
 } from "@/lib/analytics"
-import type { MonthlyBudgetChoice, TreatmentChoice } from "@/types"
+import type { TreatmentChoice } from "@/types"
+
+export function effectiveTreatment(
+	choice: TreatmentChoice,
+	categoryTreatment?: AnalyticsTreatment | null,
+): AnalyticsTreatment {
+	return choice.kind === "explicit" ? choice.value : (categoryTreatment ?? "automatic")
+}
 
 export function resolveRecordChoices(row: RecordRow, category?: CategoryRow) {
-	const analytics_treatment =
-		row.treatment_choice.kind === "explicit"
-			? row.treatment_choice.value
-			: (category?.analytics_treatment ?? "automatic")
+	const analytics_treatment = effectiveTreatment(
+		row.treatment_choice,
+		category?.analytics_treatment,
+	)
 	const monthly_budget_id = canUseMonthlyBudget(analytics_treatment, row.amount)
 		? row.monthly_budget_choice.kind === "explicit"
 			? row.monthly_budget_choice.id
@@ -27,24 +34,5 @@ export function resolveRecordChoices(row: RecordRow, category?: CategoryRow) {
 		...row,
 		analytics_treatment,
 		monthly_budget_id,
-	}
-}
-
-/** The two choices a Record form's pickers describe: "" means the Category's Treatment, or no Monthly Budget. */
-export function formChoices(form: {
-	analytics_treatment: string
-	monthly_budget_id: string
-	monthly_budget_source: "category" | "manual"
-}): { treatment: TreatmentChoice; monthly_budget: MonthlyBudgetChoice } {
-	return {
-		treatment: form.analytics_treatment
-			? { kind: "explicit", value: form.analytics_treatment as AnalyticsTreatment }
-			: { kind: "category" },
-		monthly_budget:
-			form.monthly_budget_source === "category"
-				? { kind: "category" }
-				: form.monthly_budget_id
-					? { kind: "explicit", id: form.monthly_budget_id }
-					: { kind: "unbudgeted" },
 	}
 }

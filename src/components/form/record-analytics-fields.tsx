@@ -11,6 +11,8 @@ import {
 import { COLLAPSE_MOTION } from "@/lib/motion"
 import { selectableMonthlyBudgets } from "@/lib/utils"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
+import { effectiveTreatment } from "@/logic/record-choices"
+import type { MonthlyBudgetChoice, TreatmentChoice } from "@/types"
 
 const CATEGORY_DEFAULT = "category_default"
 const UNBUDGETED = "unbudgeted"
@@ -20,8 +22,7 @@ export default function RecordAnalyticsFields({
 	categoryTreatment,
 	categoryName,
 	amount,
-	monthlyBudgetId,
-	monthlyBudgetSource,
+	monthlyBudget,
 	categoryMonthlyBudgetId,
 	monthlyBudgets: monthlyBudgetsProp,
 	treatmentSuggestions,
@@ -31,28 +32,29 @@ export default function RecordAnalyticsFields({
 	onTreatmentChange,
 	onMonthlyBudgetChange,
 }: {
-	treatment: string
+	treatment: TreatmentChoice
 	categoryTreatment: AnalyticsTreatment | null | undefined
 	categoryName?: string
 	amount: number
-	monthlyBudgetId: string
-	monthlyBudgetSource: "category" | "manual"
+	monthlyBudget: MonthlyBudgetChoice
 	categoryMonthlyBudgetId: string | null | undefined
 	monthlyBudgets?: Awaited<ReturnType<typeof listMonthlyBudgets>>
 	treatmentSuggestions?: React.ReactNode
 	monthlyBudgetSuggestions?: React.ReactNode
 	treatmentAutopopulated?: string
 	monthlyBudgetAutopopulated?: string
-	onTreatmentChange: (value: string) => void
-	onMonthlyBudgetChange: (value: string, source: "category" | "manual") => void
+	onTreatmentChange: (choice: TreatmentChoice) => void
+	onMonthlyBudgetChange: (choice: MonthlyBudgetChoice) => void
 }) {
 	const queriedMonthlyBudgets = useLiveQuery(
 		() => (monthlyBudgetsProp === undefined ? listMonthlyBudgets() : undefined),
 		[monthlyBudgetsProp === undefined],
 	)
 	const monthlyBudgets = monthlyBudgetsProp ?? queriedMonthlyBudgets
-	const effectiveTreatment = (treatment || categoryTreatment || "automatic") as AnalyticsTreatment
-	const monthlyBudgetEligible = canUseMonthlyBudget(effectiveTreatment, amount)
+	const monthlyBudgetEligible = canUseMonthlyBudget(
+		effectiveTreatment(treatment, categoryTreatment),
+		amount,
+	)
 	const categoryBudgetId = canUseDefaultMonthlyBudget(categoryTreatment)
 		? categoryMonthlyBudgetId
 		: null
@@ -60,11 +62,17 @@ export default function RecordAnalyticsFields({
 		monthlyBudget => monthlyBudget.id === categoryBudgetId,
 	)
 	const treatmentValue =
-		treatment || (categoryTreatment !== undefined ? CATEGORY_DEFAULT : "automatic")
+		treatment.kind === "explicit"
+			? treatment.value
+			: categoryTreatment !== undefined
+				? CATEGORY_DEFAULT
+				: "automatic"
 	const monthlyBudgetValue =
-		monthlyBudgetSource === "category" && categoryMonthlyBudgetId !== undefined
-			? CATEGORY_DEFAULT
-			: monthlyBudgetId || UNBUDGETED
+		monthlyBudget.kind === "explicit"
+			? monthlyBudget.id
+			: monthlyBudget.kind === "category" && categoryMonthlyBudgetId !== undefined
+				? CATEGORY_DEFAULT
+				: UNBUDGETED
 
 	const setBy = categoryName ? `Set by ${categoryName}` : "Category default"
 
@@ -91,10 +99,13 @@ export default function RecordAnalyticsFields({
 								: []),
 							...TREATMENTS,
 						]}
-						onChange={value => {
-							const treatment = value === CATEGORY_DEFAULT ? "" : value
-							onTreatmentChange(treatment)
-						}}
+						onChange={value =>
+							onTreatmentChange(
+								value === CATEGORY_DEFAULT
+									? { kind: "category" }
+									: { kind: "explicit", value: value as AnalyticsTreatment },
+							)
+						}
 					/>
 					{treatmentSuggestions}
 				</div>
@@ -132,7 +143,7 @@ export default function RecordAnalyticsFields({
 										: []),
 									...selectableMonthlyBudgets(
 										monthlyBudgets ?? [],
-										monthlyBudgetId,
+										monthlyBudget.kind === "explicit" ? monthlyBudget.id : null,
 									).map(monthlyBudget => ({
 										value: monthlyBudget.id,
 										label: monthlyBudget.name,
@@ -144,11 +155,10 @@ export default function RecordAnalyticsFields({
 
 									onMonthlyBudgetChange(
 										value === CATEGORY_DEFAULT
-											? (categoryBudgetId ?? "")
+											? { kind: "category" }
 											: value === UNBUDGETED
-												? ""
-												: value,
-										value === CATEGORY_DEFAULT ? "category" : "manual",
+												? { kind: "unbudgeted" }
+												: { kind: "explicit", id: value },
 									)
 								}}
 							/>

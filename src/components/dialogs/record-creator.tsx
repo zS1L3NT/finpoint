@@ -32,7 +32,7 @@ import { type AnalyticsTreatment, canUseMonthlyBudget } from "@/lib/analytics"
 import { COLLAPSE_MOTION } from "@/lib/motion"
 import { cn, formatCurrency, formatDatetime, pluralize, round2 } from "@/lib/utils"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
-import { formChoices } from "@/logic/record-choices"
+import { effectiveTreatment } from "@/logic/record-choices"
 import { inferRecordDatetime } from "@/logic/record-defaults"
 import { createMatchingRecords, createRecord, recordCompletions } from "@/logic/records"
 import {
@@ -43,7 +43,13 @@ import {
 import type { RecordSuggestion } from "@/logic/suggestion-engine"
 import { prepareSuggestions, recordSuggestions, similarStatements } from "@/logic/suggestions"
 import { ValidationError } from "@/logic/validate"
-import type { CategoryWithChildren, RuleField, Statement } from "@/types"
+import type {
+	CategoryWithChildren,
+	MonthlyBudgetChoice,
+	RuleField,
+	Statement,
+	TreatmentChoice,
+} from "@/types"
 
 export default function RecordCreatorDialog({
 	statements: statementsProp,
@@ -146,9 +152,8 @@ export default function RecordCreatorDialog({
 				statements.reduce((acc, statement) => acc + statement.allocable_amount, 0),
 			),
 			category_id: "",
-			analytics_treatment: "",
-			monthly_budget_id: "",
-			monthly_budget_source: "category" as "category" | "manual",
+			treatment: { kind: "category" } as TreatmentChoice,
+			monthly_budget: { kind: "category" } as MonthlyBudgetChoice,
 			description: "",
 			statements: statements.map(statement => ({
 				id: statement.id,
@@ -166,7 +171,8 @@ export default function RecordCreatorDialog({
 						to_location: value.split_location ? value.to_location : null,
 						description: value.description,
 						category_id: value.category_id,
-						...formChoices(value),
+						treatment: value.treatment,
+						monthly_budget: value.monthly_budget,
 					}
 					await createRecord({
 						...details,
@@ -204,11 +210,10 @@ export default function RecordCreatorDialog({
 	})
 
 	const analytics = useStore(form.store, state => ({
-		treatment: state.values.analytics_treatment,
+		treatment: state.values.treatment,
 		categoryId: state.values.category_id,
 		amount: state.values.amount,
-		monthlyBudgetId: state.values.monthly_budget_id,
-		monthlyBudgetSource: state.values.monthly_budget_source,
+		monthlyBudget: state.values.monthly_budget,
 	}))
 	const analyticsCategory = categoriesFlat.find(category => category.id === analytics.categoryId)
 
@@ -238,25 +243,22 @@ export default function RecordCreatorDialog({
 			form.setFieldValue("to_location", item.value.to ?? "")
 			form.setFieldValue("split_location", item.value.to !== null)
 			api.clearApiError("to_location")
-		} else
+		} else if (item.field === "analytics_treatment")
 			form.setFieldValue(
-				item.field,
-				item.field === "monthly_budget_id" && item.value === "unbudgeted"
-					? ""
-					: (item.value ?? ""),
+				"treatment",
+				item.value
+					? { kind: "explicit", value: item.value as AnalyticsTreatment }
+					: { kind: "category" },
 			)
+		else if (item.field === "monthly_budget_id")
+			form.setFieldValue(
+				"monthly_budget",
+				item.value && item.value !== "unbudgeted"
+					? { kind: "explicit", id: item.value }
+					: { kind: "unbudgeted" },
+			)
+		else form.setFieldValue(item.field, item.value ?? "")
 		api.clearApiError(item.field)
-		if (
-			item.field === "category_id" &&
-			form.getFieldValue("monthly_budget_source") === "category"
-		) {
-			form.setFieldValue(
-				"monthly_budget_id",
-				categoriesFlat.find(c => c.id === item.value)?.default_monthly_budget_id ?? "",
-			)
-		}
-		if (item.field === "monthly_budget_id")
-			form.setFieldValue("monthly_budget_source", "manual")
 	}
 	useEffect(() => {
 		if (!isOpen) {
@@ -293,9 +295,10 @@ export default function RecordCreatorDialog({
 				)
 				if (
 					!canUseMonthlyBudget(
-						(form.getFieldValue("analytics_treatment") ||
-							category?.analytics_treatment ||
-							"automatic") as AnalyticsTreatment,
+						effectiveTreatment(
+							form.getFieldValue("treatment"),
+							category?.analytics_treatment,
+						),
 						form.getFieldValue("amount"),
 					)
 				)
@@ -328,16 +331,24 @@ export default function RecordCreatorDialog({
 							from: current.location.trim(),
 							to: current.split_location ? current.to_location.trim() : null,
 						}
-					: current[field]
+					: field === "analytics_treatment"
+						? current.treatment.kind === "explicit"
+							? current.treatment.value
+							: ""
+						: field === "monthly_budget_id"
+							? current.monthly_budget.kind === "explicit"
+								? current.monthly_budget.id
+								: current.monthly_budget.kind === "category"
+									? (analyticsCategory?.default_monthly_budget_id ?? "")
+									: ""
+							: current[field]
 			}
 			suggestions={autofillSettled ? (learned?.chips ?? []) : []}
 			label={value => ruleValueLabel(field, value, categories, monthlyBudgets)}
 			disabled={
 				field === "monthly_budget_id" &&
 				!canUseMonthlyBudget(
-					(analytics.treatment ||
-						analyticsCategory?.analytics_treatment ||
-						"automatic") as AnalyticsTreatment,
+					effectiveTreatment(analytics.treatment, analyticsCategory?.analytics_treatment),
 					analytics.amount,
 				)
 			}
