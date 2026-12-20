@@ -110,7 +110,10 @@ export default function AllocatorPage() {
 	return (
 		<>
 			<PageContent>
-				<PageHeader title="Workflows" />
+				<PageHeader
+					title="Workflows"
+					subtitle="Allocate Statements, fix duplicates and replace Pending Statements."
+				/>
 
 				<WorkflowTabs active="allocate" />
 

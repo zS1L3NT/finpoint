@@ -95,8 +95,6 @@ export default function TermsPage() {
 				<PageHeader
 					title="Terms of Service"
 					subtitle="The short version: free tool, your data, your backups, not financial advice."
-					description="Legal"
-					icon="lucide:scroll-text"
 				/>
 
 				<div className="grid max-w-5xl gap-6">

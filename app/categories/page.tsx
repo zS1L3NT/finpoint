@@ -43,6 +43,7 @@ export default function CategoriesPage() {
 			<PageContent>
 				<PageHeader
 					title="Categories"
+					subtitle="What each Record is for, with its usual Treatment and Monthly Budget."
 					actions={
 						<Button
 							type="button"

@@ -90,8 +90,6 @@ export default function PrivacyPage() {
 				<PageHeader
 					title="Privacy Policy"
 					subtitle="Your money stays in your browser. This page explains the little that leaves it, and why."
-					description="Legal"
-					icon="lucide:shield-check"
 				/>
 
 				<div className="grid max-w-5xl gap-6">

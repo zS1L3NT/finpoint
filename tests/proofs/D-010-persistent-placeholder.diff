@@ -1,7 +1,7 @@
 diff --git a/app/records/page.tsx b/app/records/page.tsx
 --- a/app/records/page.tsx
 +++ b/app/records/page.tsx
-@@ -176,10 +176,12 @@
+@@ -152,10 +152,12 @@
  		[paginated],
  	)
  
@@ -13,6 +13,5 @@ diff --git a/app/records/page.tsx b/app/records/page.tsx
  		<>
 +			<div className="m-4 h-40 rounded-md bg-muted" />
  			<PageContent>
- 				<PageHeader title="Records" />
- 				<PaginatedDataTable
-Only in b/app/records: page.tsx.orig
+ 				<PageHeader
+ 					title="Records"

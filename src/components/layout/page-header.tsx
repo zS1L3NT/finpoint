@@ -7,16 +7,11 @@ import { type HistoryItem, useHistory } from "@/history"
 export default function PageHeader({
 	title,
 	subtitle,
-	description,
-	icon: Icon,
 	actions,
 	back,
 }: {
 	title: React.ReactNode
-	subtitle?: React.ReactNode
-	/** A kicker above the title, for what the title alone does not say. */
-	description?: React.ReactNode
-	icon?: string
+	subtitle: React.ReactNode
 	actions?: React.ReactNode
 	back?: HistoryItem
 }) {
@@ -45,20 +40,12 @@ export default function PageHeader({
 				) : null}
 
 				<div className="flex min-w-0 flex-col gap-1">
-					{description ? (
-						<div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-							{Icon ? <IconifyIcon icon={Icon} className="size-3.5" /> : null}
-							{description}
-						</div>
-					) : null}
 					<h2 className="text-xl font-semibold tracking-tight break-words md:text-2xl">
 						{title}
 					</h2>
-					{subtitle ? (
-						<div className="max-w-prose text-xs text-muted-foreground whitespace-pre-line break-words">
-							{subtitle}
-						</div>
-					) : null}
+					<div className="max-w-prose text-xs text-muted-foreground whitespace-pre-line break-words">
+						{subtitle}
+					</div>
 				</div>
 			</div>
 

@@ -405,8 +405,6 @@ export default function DataSettingsPage() {
 				<PageHeader
 					title="Data"
 					subtitle="Stored in this browser. Back up to Google Drive or a file."
-					description="Backup & sync"
-					icon="lucide:database"
 				/>
 
 				<div className="grid max-w-5xl gap-6">

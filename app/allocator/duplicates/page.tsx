@@ -142,7 +142,10 @@ export default function FixDuplicatesPage() {
 
 	return (
 		<PageContent>
-			<PageHeader title="Workflows" />
+			<PageHeader
+				title="Workflows"
+				subtitle="Allocate Statements, fix duplicates and replace Pending Statements."
+			/>
 			<WorkflowTabs active="duplicates" />
 			<div className="flex flex-col gap-2">
 				<div className="relative w-full md:w-sm">

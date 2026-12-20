@@ -62,8 +62,6 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 				<PageHeader
 					title={account.name}
 					subtitle={`${bankMeta(account.bank).label} Account · ID ${account.id}`}
-					description="Account details"
-					icon="lucide:landmark"
 					actions={
 						<AccountDialog
 							account={account}

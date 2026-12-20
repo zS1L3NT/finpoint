@@ -76,8 +76,6 @@ export default function StatementRulesPage() {
 				<PageHeader
 					title="Statement Rules"
 					subtitle="Autofill new Records when a Statement description matches."
-					description="Record shortcuts"
-					icon="lucide:wand-sparkles"
 					actions={
 						<Button className="w-full sm:w-auto" onClick={() => setDialogRule("new")}>
 							<UiIcon icon="lucide:plus" /> Create Statement Rule

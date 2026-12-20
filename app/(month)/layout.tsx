@@ -71,10 +71,7 @@ export default function MonthLayout({ children }: { children: React.ReactNode })
 						) : null}
 						<div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
 							<div className="min-w-0">
-								<p className="text-xs font-medium text-muted-foreground">
-									Monthly overview
-								</p>
-								<h2 className="mt-1 text-xl font-semibold tracking-tight md:text-2xl">
+								<h2 className="text-xl font-semibold tracking-tight md:text-2xl">
 									<ValueSwap value={`${month} ${year}`} />
 								</h2>
 								<p className="mt-1 text-xs text-muted-foreground">{subtitle}</p>

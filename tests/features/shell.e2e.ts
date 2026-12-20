@@ -1109,9 +1109,10 @@ function heldChrome(page: Page) {
 			level: 2,
 			name: /^(Workflows|Accounts|Categories|Budgets|October 2026)$/,
 		}),
-		// The page kicker (with its icon) and description: fixed route copy.
-		main.getByText(/^Monthly overview$/),
-		main.getByText(/^(Created automatically by the Importer|Through 15 Oct · SGD)/),
+		// The line under the title: fixed route copy.
+		main.getByText(
+			/^(Created automatically by the Importer|Through 15 Oct · SGD|The expenses, income|Bank rows imported|Spending plans with|What each Record is for|Allocate Statements, fix duplicates|Automatic Record attachment|Manual Record attachment|\w+ Account · ID )/,
+		),
 		// The Workflows tabs: navigation between routes.
 		main.getByRole("navigation", { name: "Workflow views" }),
 		// Search and filter controls: the user's input, not the data.

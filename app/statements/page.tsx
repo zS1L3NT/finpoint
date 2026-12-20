@@ -75,7 +75,11 @@ export default function StatementsPage() {
 	return (
 		<>
 			<PageContent>
-				<PageHeader title="Statements" back={latest ?? undefined} />
+				<PageHeader
+					title="Statements"
+					subtitle="Bank rows imported from your Accounts."
+					back={latest ?? undefined}
+				/>
 
 				<PaginatedDataTable
 					paginated={paginated}

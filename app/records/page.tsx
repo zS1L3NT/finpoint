@@ -157,7 +157,10 @@ export default function RecordsPage() {
 	return (
 		<>
 			<PageContent>
-				<PageHeader title="Records" />
+				<PageHeader
+					title="Records"
+					subtitle="The expenses, income and transfers behind your bank activity."
+				/>
 				<PaginatedDataTable
 					paginated={paginated}
 					columns={columns}

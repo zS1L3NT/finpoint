@@ -217,8 +217,6 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 							</span>
 						</div>
 					}
-					description="Budget details"
-					icon="lucide:piggy-bank"
 					actions={
 						<BudgetDialog
 							budget={budget}

@@ -129,7 +129,7 @@ export default function SettingsPage() {
 
 	return (
 		<PageContent>
-			<PageHeader title="Settings" />
+			<PageHeader title="Settings" subtitle="Defaults and display for this browser." />
 
 			<Card className="max-w-3xl overflow-hidden">
 				<CardHeader className="border-b">

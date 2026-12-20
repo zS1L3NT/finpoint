@@ -69,7 +69,6 @@ async function expectSheetOverDashboard(
 	for (const [key, value] of Object.entries(filters))
 		expect(query.get(key), `the drill carries ${key}`).toBe(value)
 	// The Dashboard is still there under the sheet: its month heading never left.
-	await expect(page.getByText("Monthly overview", { exact: true })).toBeAttached()
 	await expect(page.getByText(month, { exact: true }).first()).toBeAttached()
 }
 

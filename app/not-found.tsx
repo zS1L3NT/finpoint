@@ -12,7 +12,6 @@ export default function NotFound() {
 					<MapPinOff className="size-5" />
 				</span>
 				<div className="grid gap-2">
-					<p className="text-xs font-medium text-muted-foreground">Error 404</p>
 					<h2 className="text-xl font-semibold tracking-tight md:text-2xl">
 						Page not found
 					</h2>

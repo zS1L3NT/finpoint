@@ -192,7 +192,10 @@ export default function AllocatorPendingPage() {
 	return (
 		<>
 			<PageContent>
-				<PageHeader title="Workflows" />
+				<PageHeader
+					title="Workflows"
+					subtitle="Allocate Statements, fix duplicates and replace Pending Statements."
+				/>
 				<WorkflowTabs active="replace" />
 
 				{selectionMissing ? (

@@ -33,7 +33,10 @@ export default function BudgetsPage() {
 	return (
 		<>
 			<PageContent>
-				<PageHeader title="Budgets" />
+				<PageHeader
+					title="Budgets"
+					subtitle="Spending plans with their own date period and amount."
+				/>
 
 				<PaginationHeader
 					query={query}

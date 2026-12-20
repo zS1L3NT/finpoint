@@ -136,7 +136,10 @@ export default function ImporterPage() {
 	return (
 		<>
 			<PageContent>
-				<PageHeader title="Importer" />
+				<PageHeader
+					title="Importer"
+					subtitle="Statements from your bank exports, added to their Accounts."
+				/>
 
 				<form
 					className="grid max-w-3xl gap-6"
