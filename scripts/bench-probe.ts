@@ -17,7 +17,10 @@ export type Measure = {
 }
 
 export type Probe = {
-	/** Starts a window now, or at `from` on the page's own clock (a page load starts at 0). */
+	/**
+	 * Starts a window at `from` on the page's own clock (a page load starts at 0). Without `from`,
+	 * the window starts at the next input, so Playwright finding its target is not measured.
+	 */
 	begin(from?: number): void
 	/** Resolves once nothing has happened for `quiet` ms (false: still busy at `cap` ms). */
 	idle(quiet: number, cap: number): Promise<boolean>
@@ -38,6 +41,7 @@ export function instrument() {
 	const PERFORMED_WORK = 1
 	const state = {
 		from: 0,
+		armed: false,
 		activity: 0,
 		commits: 0,
 		fibers: 0,
@@ -107,12 +111,17 @@ export function instrument() {
 		attributes: true,
 	})
 
-	// Event Timing skips inputs under its floor, so the next frame after each input is timed too.
-	for (const type of ["keydown", "pointerdown", "pointerup", "click"])
+	// Event Timing skips inputs under its floor and never times a wheel, so the next frame after
+	// each input is timed too. The first input after an armed `begin` starts the window.
+	for (const type of ["keydown", "pointerdown", "pointerup", "click", "wheel"])
 		addEventListener(
 			type,
 			event => {
 				const start = event.timeStamp
+				if (state.armed) {
+					state.armed = false
+					state.from = start
+				}
 				requestAnimationFrame(() => {
 					const channel = new MessageChannel()
 					channel.port1.onmessage = () =>
@@ -124,10 +133,11 @@ export function instrument() {
 		)
 
 	const probe: Probe = {
-		begin(from = performance.now()) {
+		begin(from) {
 			cancelAnimationFrame(state.frame)
 			drain()
-			state.from = from
+			state.armed = from === undefined
+			state.from = from ?? performance.now()
 			state.commits = 0
 			state.fibers = 0
 			state.frames = []
@@ -153,7 +163,8 @@ export function instrument() {
 			const tasks = state.longTasks.filter(t => t.start >= state.from)
 			const events = state.events.filter(e => e.start >= state.from && e.interactionId)
 			const echoes = state.echoes.filter(e => e.start >= state.from)
-			const gaps = state.frames.slice(1).map((time, i) => time - (state.frames[i] ?? time))
+			const frames = state.frames.filter(time => time >= state.from)
+			const gaps = frames.slice(1).map((time, i) => time - (frames[i] ?? time))
 			return {
 				inp: Math.max(0, ...(events.length ? events : echoes).map(e => e.duration)),
 				settle: Math.max(0, busyUntil() - state.from),
