@@ -1,0 +1,11 @@
+diff --git a/biome.json b/biome.json
+--- a/biome.json
++++ b/biome.json
+@@ -133,7 +133,6 @@
+ 		{
+ 			"includes": ["app/**", "src/**", "!src/components/ui/**"],
+ 			"plugins": [
+-				"./lint/D-013.grit",
+ 				"./lint/D-100.grit",
+ 				"./lint/D-102.grit",
+ 				"./lint/D-103.grit",

@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { DURATION, EASE_OUT } from "@/lib/motion"
 
 let pendingDirection: -1 | 0 | 1 = 0
@@ -25,7 +25,7 @@ function takeMonthDirection(): -1 | 0 | 1 {
  * armed by month navigation.
  */
 export function useMonthTransition(
-	ref: RefObject<HTMLElement | null>,
+	ref: React.RefObject<HTMLElement | null>,
 	dataKey: string | null,
 ): void {
 	const previous = useRef(dataKey)
@@ -53,8 +53,25 @@ export function useMonthTransition(
 	}, [ref, dataKey])
 }
 
+export const STALE_MONTH_CLASS = "opacity-50 transition-opacity duration-200 ease-out"
+
 /**
- * Classes for month content whose data still belongs to the previous month: it dims after a
- * short delay, so quick loads swap straight in and slow ones read as loading, not as wrong numbers.
+ * Whether stale month content should be dimmed: only once it has stayed stale for 150ms, so quick
+ * loads swap straight in and slow ones read as loading, not as wrong numbers. The wait is a timer,
+ * not a transition delay: a CSS transition that began for a quick load kept running after the
+ * dim class was removed, and dipped the whole page to half opacity just after the month's fade-in.
  */
-export const STALE_MONTH_CLASS = "opacity-50 transition-opacity delay-150 duration-200 ease-out"
+export function useStaleDim(stale: boolean): boolean {
+	const [waited, setWaited] = useState(false)
+
+	useEffect(() => {
+		if (!stale) return
+		const timer = setTimeout(() => setWaited(true), 150)
+		return () => {
+			clearTimeout(timer)
+			setWaited(false)
+		}
+	}, [stale])
+
+	return stale && waited
+}

@@ -1,0 +1,16 @@
+diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
+--- a/src/logic/auto-sync.ts
++++ b/src/logic/auto-sync.ts
+@@ -502,7 +502,11 @@
+ 		!isDriveConfigured()
+ 	)
+ 		return
+-	track(checkAndSettle().catch(() => undefined))
++	track(
++		exclusive(false, async () => ((await pushDrive(unpaused)) ? undefined : "paused")).catch(
++			() => undefined,
++		),
++	)
+ }
+ 
+ function track(promise: Promise<unknown>): void {

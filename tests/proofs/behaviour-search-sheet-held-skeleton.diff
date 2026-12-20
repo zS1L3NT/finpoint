@@ -1,0 +1,14 @@
+diff --git a/src/components/sheets/search-sheet-shell.tsx b/src/components/sheets/search-sheet-shell.tsx
+--- a/src/components/sheets/search-sheet-shell.tsx
++++ b/src/components/sheets/search-sheet-shell.tsx
+@@ -151,7 +151,9 @@ export default function SearchSheetShell<T extends { id: string }>({
+ 						stale && "opacity-70",
+ 					)}
+ 				>
+-					{sorted === undefined ? null : visible.length === 0 ? (
++					{sorted === undefined ? (
++						<div className="m-4 h-32 rounded-lg bg-muted" />
++					) : visible.length === 0 ? (
+ 						<div className="grid place-items-center gap-2 px-6 py-16 text-center text-sm text-muted-foreground">
+ 							<IconifyIcon icon="lucide:search-x" className="size-6" />
+ 							{empty}

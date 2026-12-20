@@ -1,0 +1,13 @@
+diff --git a/src/components/dialogs/drive-overwrite-confirmation.tsx b/src/components/dialogs/drive-overwrite-confirmation.tsx
+index 19e6053b..fa8246bd 100644
+--- a/src/components/dialogs/drive-overwrite-confirmation.tsx
++++ b/src/components/dialogs/drive-overwrite-confirmation.tsx
+@@ -30,7 +30,7 @@ export default function DriveOverwriteConfirmation({
+ 				</AlertDialogHeader>
+ 				<AlertDialogFooter>
+ 					<AlertDialogCancel>Cancel</AlertDialogCancel>
+-					<AlertDialogAction variant="destructive" onClick={onConfirm}>
++					<AlertDialogAction variant="destructive" tabIndex={-1} onClick={onConfirm}>
+ 						Replace Drive backup
+ 					</AlertDialogAction>
+ 				</AlertDialogFooter>

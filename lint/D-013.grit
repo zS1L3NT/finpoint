@@ -1,0 +1,19 @@
+// D-013: the sidebar has no hover rail that looks like a resize handle.
+// Matches the imported name, so `SidebarRail as Rail` is caught as well as `SidebarRail`,
+// and the element, including a namespace member such as <Sidebar.SidebarRail />.
+// Scope: app/** and src/** except src/components/ui/** (biome.json overrides).
+language js
+
+or {
+	JsShorthandNamedImportSpecifier(),
+	JsNamedImportSpecifier(),
+	JsxSelfClosingElement(),
+	JsxOpeningElement()
+} as $rail where {
+	$rail <: r"(?s)^\s*(?:type\s+)?<?(?:\w+\.)?SidebarRail\b.*",
+	register_diagnostic(
+		span = $rail,
+		message = "The sidebar has no hover rail that looks like a resize handle: do not import or render SidebarRail. (D-013)",
+		severity = "error"
+	)
+}

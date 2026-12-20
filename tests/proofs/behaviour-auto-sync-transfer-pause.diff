@@ -1,0 +1,30 @@
+diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
+--- a/src/logic/auto-sync.ts
++++ b/src/logic/auto-sync.ts
+@@ -405,7 +405,7 @@
+ 	if (!remote) {
+ 		if (!localDirty) return { outcome: "up-to-date" }
+ 		set({ activity: "pushing" })
+-		return (await pushDrive(unpaused)) ? { outcome: "pushed" } : "paused"
++		return (await pushDrive()) ? { outcome: "pushed" } : "paused"
+ 	}
+ 	const decision = driveSyncDecision(localDirty, remote.modifiedTime, status.lastSyncAt)
+ 	if (decision === "nothing") return { outcome: "up-to-date" }
+@@ -413,7 +413,7 @@
+ 		return { outcome: "conflict", remoteModifiedTime: remote.modifiedTime }
+ 	if (decision === "pull") {
+ 		set({ activity: "pulling" })
+-		const pulled = await pullDrive({ admit: unpaused, keepLocalChanges: true })
++		const pulled = await pullDrive({ keepLocalChanges: true })
+ 		if (pulled === "paused") return "paused"
+ 		return {
+ 			outcome: pulled === "pulled" ? "pulled" : "conflict",
+@@ -421,7 +421,7 @@
+ 		}
+ 	}
+ 	set({ activity: "pushing" })
+-	return (await pushDrive(unpaused)) ? { outcome: "pushed" } : "paused"
++	return (await pushDrive()) ? { outcome: "pushed" } : "paused"
+ }
+ 
+ const checkAndSettle = () =>

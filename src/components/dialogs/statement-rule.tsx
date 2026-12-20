@@ -7,14 +7,12 @@ import PeopleField from "@/components/form/people-field"
 import SelectField from "@/components/form/select-field"
 import TextField from "@/components/form/text-field"
 import { UiIcon } from "@/components/icon"
-import { amountTone } from "@/components/table/record-columns"
 import { Button } from "@/components/ui/button"
 import {
 	Dialog,
 	DialogBody,
 	DialogClose,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -23,10 +21,12 @@ import { FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
+import { useRetainedWhileClosing } from "@/hooks/use-retained-while-closing"
 import { useSeed } from "@/hooks/use-seed"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
-import { TREATMENTS } from "@/lib/analytics"
+import { TREATMENT_VALUES, TREATMENTS } from "@/lib/analytics"
 import {
+	classForCurrency,
 	cn,
 	formatCurrency,
 	formatDatetime,
@@ -44,7 +44,7 @@ import {
 	type RuleInput,
 	saveStatementRule,
 } from "@/logic/statement-rules"
-import { deleteFailureMessage, ValidationError } from "@/logic/validate"
+import { deleteFailureMessage } from "@/logic/validate"
 import type {
 	CategoryWithChildren,
 	RuleActions,
@@ -53,7 +53,6 @@ import type {
 	RuleValue,
 } from "@/types"
 
-/** A saved rule to edit, or a suggested draft (no id) to review before creating it. */
 type Rule = RuleInput & { id?: string }
 
 const UNSET = "unset"
@@ -75,21 +74,17 @@ export default function StatementRuleDialog({
 }) {
 	const completions = useLiveQuery(() => recordCompletions(), [])
 
-	// Keep the last open rule so the title and fields hold still during the exit animation.
-	const [snapshot, setSnapshot] = useState(ruleProp)
-	if (isOpen && snapshot !== ruleProp) setSnapshot(ruleProp)
-	const rule = isOpen ? ruleProp : snapshot
+	const rule = useRetainedWhileClosing(ruleProp, isOpen)
 
 	const [name, setName] = useState("")
 	const [mode, setMode] = useState<"all" | "any">("all")
 	const [conditions, setConditions] = useState<(RuleCondition & { key: string })[]>([])
 	const [actions, setActions] = useState<RuleActions>({})
-	const { apiErrors, getApiFieldErrors, clearApiError, resetApiErrors, setApiErrors } =
+	const { apiErrors, getApiFieldErrors, clearApiError, resetApiErrors, failSave } =
 		useApiFormErrors()
 
 	const { locked, run } = useSubmitLock(isOpen)
 
-	// Seeds on open and for a different rule, not for a background write to the same one.
 	useSeed(isOpen ? (rule ? (rule.id ?? "draft") : "new") : null, () => {
 		setName(rule?.name ?? "")
 		setMode(rule?.conditions.mode ?? "all")
@@ -127,7 +122,7 @@ export default function StatementRuleDialog({
 		setConditions(rows => rows.map(row => (row.key === key ? { ...row, ...patch } : row)))
 		clearApiError("conditions")
 	}
-	const setAction = (field: RuleField, value: RuleValue | null | undefined) => {
+	const setAction = <F extends RuleField>(field: F, value: RuleValue<F> | undefined) => {
 		setActions(current => {
 			const { [field]: _, ...rest } = current
 			return value === undefined ? rest : { ...rest, [field]: { value } }
@@ -144,9 +139,7 @@ export default function StatementRuleDialog({
 				setIsOpen(false)
 				return true
 			} catch (cause) {
-				if (cause instanceof ValidationError) setApiErrors(cause.errors)
-				else toast.error("Unable to save this rule.")
-				return false
+				return failSave(cause, "Unable to save this Statement Rule.")
 			}
 		})
 	}
@@ -159,7 +152,7 @@ export default function StatementRuleDialog({
 				setIsOpen(false)
 				return true
 			} catch (cause) {
-				toast.error(deleteFailureMessage(cause, "Unable to delete this rule."))
+				toast.error(deleteFailureMessage(cause, "Unable to delete this Statement Rule."))
 				return false
 			}
 		})
@@ -169,17 +162,18 @@ export default function StatementRuleDialog({
 		.filter(([key]) => key.startsWith("conditions"))
 		.flatMap(([, messages]) => messages)
 	const valueInput = (field: RuleField) => {
-		const value = actions[field]?.value
 		const place = actions.location?.value
-		const select = (items: { value: string; label: string; disabled?: boolean }[]) => (
+		const select = (
+			items: { value: string; label: string; disabled?: boolean }[],
+			current: string | undefined,
+			onChange: (next: string) => void,
+		) => (
 			<SelectField
 				id={`rule-${field}`}
-				value={value === undefined ? UNSET : typeof value === "string" ? value : UNBUDGETED}
+				value={current ?? UNSET}
 				items={[{ value: UNSET, label: "Not set" }, ...items]}
 				errors={getApiFieldErrors(`actions.${field}.value`)}
-				onChange={next =>
-					setAction(field, next === UNSET ? undefined : next === UNBUDGETED ? null : next)
-				}
+				onChange={onChange}
 			/>
 		)
 		return field === "category_id" ? (
@@ -192,18 +186,32 @@ export default function StatementRuleDialog({
 				onChange={category => setAction(field, category?.id)}
 			/>
 		) : field === "analytics_treatment" ? (
-			select(TREATMENTS)
+			select(TREATMENTS, actions.analytics_treatment?.value, next =>
+				setAction(
+					field,
+					TREATMENT_VALUES.find(treatment => treatment === next),
+				),
+			)
 		) : field === "monthly_budget_id" ? (
-			select([
-				{ value: UNBUDGETED, label: "Unbudgeted" },
-				...selectableMonthlyBudgets(monthlyBudgets, actions.monthly_budget_id?.value).map(
-					b => ({
+			select(
+				[
+					{ value: UNBUDGETED, label: "Unbudgeted" },
+					...selectableMonthlyBudgets(
+						monthlyBudgets,
+						actions.monthly_budget_id?.value,
+					).map(b => ({
 						value: b.id,
 						label: b.name,
 						disabled: b.archived,
-					}),
-				),
-			])
+					})),
+				],
+				actions.monthly_budget_id && (actions.monthly_budget_id.value ?? UNBUDGETED),
+				next =>
+					setAction(
+						field,
+						next === UNSET ? undefined : next === UNBUDGETED ? null : next,
+					),
+			)
 		) : field === "people" ? (
 			<PeopleField
 				id={`rule-${field}`}
@@ -227,6 +235,7 @@ export default function StatementRuleDialog({
 				tree={completions?.locationTree}
 				suggestions={completions?.locations.map(option => option.text) ?? []}
 				errors={{ location: getApiFieldErrors(`actions.${field}.value`), to_location: [] }}
+				className="max-sm:contents max-sm:*:last:col-span-2"
 				onChange={next =>
 					setAction(
 						field,
@@ -255,11 +264,9 @@ export default function StatementRuleDialog({
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogContent className="md:max-w-4xl">
 				<DialogHeader>
-					<DialogTitle>{rule?.id ? "Edit rule" : "New rule"}</DialogTitle>
-					<DialogDescription>
-						Recognise a Statement by its description, then prepare the Record you create
-						from it.
-					</DialogDescription>
+					<DialogTitle>
+						{rule?.id ? "Edit Statement Rule" : "Create Statement Rule"}
+					</DialogTitle>
 				</DialogHeader>
 
 				<DialogBody>
@@ -393,15 +400,18 @@ export default function StatementRuleDialog({
 								<header>
 									<h3 className="text-sm font-medium">Prepare the Record</h3>
 									<p className="text-xs text-muted-foreground">
-										These fields fill in when the Record creator opens. Past
-										Records still suggest the rest.
+										Autofills new Records; unset fields still get suggestions.
 									</p>
 								</header>
 								<div className="grid gap-3">
 									{RULE_FIELDS.map(({ value: field, label }) => (
 										<div
 											key={field}
-											className="grid grid-cols-1 items-start gap-x-3 gap-y-1.5 sm:grid-cols-[7rem_minmax(0,1fr)]"
+											className={cn(
+												"grid grid-cols-1 items-start gap-x-3 gap-y-1.5 sm:grid-cols-[7rem_minmax(0,1fr)]",
+												field === "location" &&
+													"max-sm:grid-cols-[minmax(0,1fr)_auto]",
+											)}
 										>
 											<label
 												htmlFor={`rule-${field}`}
@@ -424,16 +434,12 @@ export default function StatementRuleDialog({
 										? pluralize(matches.length, "matching Statement")
 										: "Matching Statements"}
 								</h3>
-								<p className="text-xs text-muted-foreground">
-									Creating a Record from any of these Statements fills in the
-									fields on the left.
-								</p>
 							</header>
+							{/* biome-ignore lint/plugin: -mx-1 cancels px-1, which keeps focus rings inside the scroll area; not a field gap */}
 							<div className="-mx-1 overflow-y-auto px-1">
 								{!ready ? (
 									<p className="py-8 text-center text-xs text-muted-foreground">
-										Type some text to look for and matching Statements appear
-										here.
+										Enter a condition to preview matching Statements.
 									</p>
 								) : matches === undefined ? null : matches.length === 0 ? (
 									<p className="py-8 text-center text-xs text-muted-foreground">
@@ -455,7 +461,7 @@ export default function StatementRuleDialog({
 												<span
 													className={cn(
 														"shrink-0 text-xs font-medium tabular-nums",
-														amountTone(s.amount),
+														classForCurrency(s.amount),
 													)}
 												>
 													{formatCurrency(s.amount)}
@@ -494,7 +500,7 @@ export default function StatementRuleDialog({
 						}
 					/>
 					<Button type="submit" form="statement-rule-form" disabled={locked}>
-						{rule?.id ? "Save changes" : "Create rule"}
+						{rule?.id ? "Save changes" : "Create Statement Rule"}
 					</Button>
 				</DialogFooter>
 			</DialogContent>
@@ -502,7 +508,6 @@ export default function StatementRuleDialog({
 	)
 }
 
-/** Marks every stretch of text a condition matched. */
 function highlight(text: string, patterns: RegExp[]) {
 	const marked = new Array<boolean>(text.length).fill(false)
 	for (const pattern of patterns)

@@ -1,0 +1,12 @@
+diff --git a/src/components/charts/trend-chart.tsx b/src/components/charts/trend-chart.tsx
+index 7d8cf492..96889361 100644
+--- a/src/components/charts/trend-chart.tsx
++++ b/src/components/charts/trend-chart.tsx
+@@ -250,7 +250,6 @@ export default function TrendChart({
+ 								stroke={`url(#${id}-${s.key})`}
+ 								strokeOpacity={s.opacity}
+ 								strokeWidth={s.fill ? 2.5 : 2}
+-								strokeDasharray={s.dash}
+ 								strokeLinecap="round"
+ 								strokeLinejoin="round"
+ 							/>

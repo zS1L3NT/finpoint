@@ -1,0 +1,13 @@
+diff --git a/src/components/form/text-field.tsx b/src/components/form/text-field.tsx
+index de097a14..dcc37522 100644
+--- a/src/components/form/text-field.tsx
++++ b/src/components/form/text-field.tsx
+@@ -120,7 +120,7 @@ function SuggestedInput({
+ 	// Enter completes a known value; a new value is offered last as Use “…” (mirroring
+ 	// PeopleField's Add “…”).
+ 	const filteredItems = [
+-		...(activeQuery ? options.filter(s => contains(s, activeQuery)) : []),
++		...(activeQuery ? options.filter(s => contains(s, activeQuery)) : options),
+ 		...(activeIsNew ? [activeQuery] : []),
+ 	]
+ 	// Base UI lists every item, ignoring filteredItems, while the text still equals the chosen

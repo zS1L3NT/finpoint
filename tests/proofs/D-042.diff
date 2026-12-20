@@ -1,0 +1,36 @@
+diff --git a/src/components/table/record-columns.tsx b/src/components/table/record-columns.tsx
+index ccf80140..812a6e8a 100644
+--- a/src/components/table/record-columns.tsx
++++ b/src/components/table/record-columns.tsx
+@@ -180,6 +180,15 @@ export function useRecordColumns<TRecord extends RecordRow>({
+ 					</div>
+ 				),
+ 			},
++			{
++				header: grouped ? "Time" : "Date",
++				meta: { width: grouped ? "w-28 pl-8" : "w-42 pl-8" },
++				cell: ({ row }) => (
++					<span className="text-muted-foreground tabular-nums">
++						{formatRowTime(row.original.datetime, grouped)}
++					</span>
++				),
++			},
+ 			{
+ 				id: "amount",
+ 				header: () => <span className="block text-right">Amount</span>,
+@@ -196,15 +205,6 @@ export function useRecordColumns<TRecord extends RecordRow>({
+ 					/>
+ 				),
+ 			},
+-			{
+-				header: grouped ? "Time" : "Date",
+-				meta: { width: grouped ? "w-28 pl-8" : "w-42 pl-8" },
+-				cell: ({ row }) => (
+-					<span className="text-muted-foreground tabular-nums">
+-						{formatRowTime(row.original.datetime, grouped)}
+-					</span>
+-				),
+-			},
+ 			{
+ 				header: "Description",
+ 				cell: ({ row }) => (

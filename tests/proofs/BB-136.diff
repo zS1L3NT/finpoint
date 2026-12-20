@@ -1,0 +1,40 @@
+diff --git a/src/history.tsx b/src/history.tsx
+index ecc6df41..62e90563 100644
+--- a/src/history.tsx
++++ b/src/history.tsx
+@@ -1,7 +1,7 @@
+ "use client"
+ 
+ import { usePathname, useRouter, useSearchParams } from "next/navigation"
+-import { createContext, startTransition, useContext, useEffect, useRef, useState } from "react"
++import { createContext, useContext, useEffect, useRef, useState } from "react"
+ import { pathDashboard } from "@/routes"
+ 
+ export type HistoryItem = { name: string; url: string }
+@@ -202,12 +202,10 @@ export const HistoryProvider = ({ children }: { children: React.ReactNode }) =>
+ 				handlePush: name => () => {
+ 					const url = pathname + window.location.search
+ 					pushedOrigin.current = normaliseUrl(url)
+-					startTransition(() => {
+-						stack.update(history => [
+-							...(history.at(-1)?.url === url ? history.slice(0, -1) : history),
+-							{ name, url },
+-						])
+-					})
++					stack.update(history => [
++						...(history.at(-1)?.url === url ? history.slice(0, -1) : history),
++						{ name, url },
++					])
+ 				},
+ 				handlePop: () => {
+ 					stack.update(history => history.slice(0, -1))
+@@ -219,9 +217,6 @@ export const HistoryProvider = ({ children }: { children: React.ReactNode }) =>
+ 					if (isNavigatingBackRef.current) return
+ 					let current = stack.read()
+ 					const top = current[current.length - 1]
+-					const skipsUnrenderedDrillEntry =
+-						pushedOrigin.current === here && top && normaliseUrl(top.url) === here
+-					if (skipsUnrenderedDrillEntry) current = current.slice(0, -1)
+ 					pushedOrigin.current = null
+ 					const target = current[current.length - 1] ?? fallback
+ 					stack.update(current.length ? current.slice(0, -1) : current)

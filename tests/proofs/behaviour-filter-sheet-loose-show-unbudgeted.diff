@@ -1,0 +1,13 @@
+diff --git a/src/logic/monthly.ts b/src/logic/monthly.ts
+index 7cfad213..c5b7ee0e 100644
+--- a/src/logic/monthly.ts
++++ b/src/logic/monthly.ts
+@@ -18,7 +18,7 @@ export const MONTHLY_FILTERS = defineFilters({
+ 		category_ids: "list",
+ 		is_allocated: "looseFlag",
+ 		monthly_budget_id: "text",
+-		show_unbudgeted: "flag",
++		show_unbudgeted: "looseFlag",
+ 		effective_income: "flag",
+ 		effective_spending: "flag",
+ 		effective_contributions: "flag",

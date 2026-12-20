@@ -1,0 +1,13 @@
+diff --git a/src/components/form/amount-field.tsx b/src/components/form/amount-field.tsx
+index 5ecc27b7..faaf12a1 100644
+--- a/src/components/form/amount-field.tsx
++++ b/src/components/form/amount-field.tsx
+@@ -77,7 +77,7 @@ export default function AmountField({
+ 			max ?? Number.POSITIVE_INFINITY,
+ 			Math.max(
+ 				min ?? Number.NEGATIVE_INFINITY,
+-				round2((Number(text) || 0) + 0.01 * direction),
++				round2((Number(text) || 0) + 0.1 * direction),
+ 			),
+ 		)
+ 		setText(format(next))

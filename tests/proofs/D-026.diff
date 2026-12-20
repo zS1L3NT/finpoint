@@ -1,0 +1,12 @@
+diff --git a/app/(month)/page.tsx b/app/(month)/page.tsx
+index 82268e71..0f8a331d 100644
+--- a/app/(month)/page.tsx
++++ b/app/(month)/page.tsx
+@@ -120,7 +120,6 @@ export default function DashboardPage() {
+ 			aria-busy={stale}
+ 			className={cn("reveal grid gap-5 md:gap-6", dim && STALE_MONTH_CLASS)}
+ 		>
+-			{active === false ? <DemoOffer /> : null}
+ 			{period.is_future ? (
+ 				<div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-muted/20 p-4">
+ 					<div>

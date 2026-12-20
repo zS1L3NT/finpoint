@@ -1,7 +1,12 @@
+// Owns: finding Duplicate Statements, marking a Separate pair, and Fix Duplicates.
+// Invariants: only confirmed Statements of one Account, day and amount pair up, and their text must
+// match under the shared similarity model (D-082); text shown is masked (D-009); the kept
+// Statement's own Allocations win.
+
 import { db, type StatementRow } from "@/data/db"
-import { maskDescription } from "@/logic/replacements"
 import { toCents } from "@/logic/shared"
 import { descriptionSimilarity, SAME_ACTIVITY } from "@/logic/similarity"
+import { maskDescription } from "@/logic/statement-enrichment"
 import { Validator } from "@/logic/validate"
 
 const GENERIC = new Set(
@@ -25,9 +30,6 @@ function descriptionAnchors(description: string) {
 		.join("|")}`
 }
 
-// Reworded or reordered bank text matches through the shared similarity model. It drops
-// numbers and reference codes, so those must agree exactly and in order, and wording made only
-// of payment-method words matches nothing.
 function strongMatch(
 	a: StatementRow,
 	b: StatementRow,
@@ -65,7 +67,6 @@ export function pairKey(a: string, b: string) {
 
 export type DuplicateStatement = StatementRow
 
-/** What these readers return is shown, so it carries the same mask as the Statement list. */
 const masked = (statement: StatementRow): StatementRow => ({
 	...statement,
 	description: maskDescription(statement.description),
@@ -171,7 +172,7 @@ export async function dismissDuplicatePair(first: string, second: string) {
 		if (!left || !right || !eligible(left, right))
 			v.reject(
 				"statements",
-				"Choose two imported statements with the same account, day, and signed amount.",
+				"Choose two imported Statements with the same Account, day, and signed amount.",
 			)
 		v.throwIfInvalid()
 		const [statement_id, other_statement_id] = pairIds(a, b)
@@ -199,8 +200,6 @@ export type FixDuplicatesInput = {
 	allocation_source_id?: string
 }
 
-// The kept Statement's own Allocations win; otherwise a lone allocated duplicate moves,
-// and several allocated duplicates need the user's chosen source.
 export function allocationOutcome(
 	keepId: string,
 	allocations: { statement_id: string }[],
@@ -243,7 +242,7 @@ export async function fixDuplicates(input: FixDuplicatesInput) {
 	)
 		v.reject(
 			"delete_ids",
-			"Select distinct duplicate statements to delete, excluding the kept statement.",
+			"Select distinct duplicate Statements to delete, excluding the kept Statement.",
 		)
 	const sourceId =
 		input.allocation_source_id === undefined
@@ -260,7 +259,7 @@ export async function fixDuplicates(input: FixDuplicatesInput) {
 			if (!kept || deleted.some(s => !s || !eligible(kept, s))) {
 				v.reject(
 					"statements",
-					"Statements changed. Choose imported statements with the same account, day, and signed amount.",
+					"Statements changed. Choose imported Statements with the same Account, day, and signed amount.",
 				)
 				return v.throwIfInvalid()
 			}
@@ -276,12 +275,12 @@ export async function fixDuplicates(input: FixDuplicatesInput) {
 			if (sourceId && (keptAllocated ? sourceId !== keepId : !sources.includes(sourceId)))
 				v.reject(
 					"allocation_source_id",
-					"Choose an allocated statement from this selection.",
+					"Choose an allocated Statement from this selection.",
 				)
 			if (mustChoose && !sourceId)
 				v.reject(
 					"allocation_source_id",
-					"Choose which statement's allocations to preserve.",
+					"Choose which Statement's Allocations to preserve.",
 				)
 			const moved =
 				source && source !== keepId
@@ -299,7 +298,7 @@ export async function fixDuplicates(input: FixDuplicatesInput) {
 			)
 				v.reject(
 					"allocation_source_id",
-					"The selected allocations have an invalid direction or exceed the kept statement's capacity.",
+					"The selected Allocations have an invalid direction or exceed the kept Statement's capacity.",
 				)
 			v.throwIfInvalid()
 			await db.allocations.where("statement_id").anyOf(deletedIds).delete()

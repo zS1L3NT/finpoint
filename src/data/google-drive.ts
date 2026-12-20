@@ -1,10 +1,7 @@
-// Google Drive persistence (user's own Drive, plaintext JSON).
-//
-// Nothing financial is sent to us. Signing in uses a one-time code (popup in
-// regular tabs, same-window redirect in installed PWAs or when popups are
-// blocked) that our /api/auth/* broker exchanges for tokens; the lasting grant
-// lives sealed inside an httpOnly cookie, never in JS. Set
-// NEXT_PUBLIC_GOOGLE_CLIENT_ID to enable.
+// Owns: Google Drive persistence in the user's own Drive: sign-in, tokens and the file calls.
+// Invariants: nothing financial reaches our servers; a one-time sign-in code (popup, or a redirect
+// in installed PWAs) goes to the /api/auth/* broker, and the lasting grant sits sealed in an
+// httpOnly cookie, never in JS. Needs NEXT_PUBLIC_GOOGLE_CLIENT_ID.
 
 import { pathDataSettings } from "@/routes"
 
@@ -24,7 +21,7 @@ const OAUTH_QUERY_KEYS = [
 
 export type DriveAction = "sync" | "push" | "pull"
 
-export type PendingDriveRedirect = {
+type PendingDriveRedirect = {
 	action: DriveAction
 	code?: string
 	error?: string
@@ -221,7 +218,6 @@ async function requestDriveCode(): Promise<string> {
 	const oauth2 = window.google?.accounts?.oauth2
 	if (!oauth2) throw new Error("Could not load Google sign-in.")
 
-	// One popup at a time: concurrent callers share it instead of stacking windows.
 	if (codeFlow) return codeFlow
 	codeFlow = new Promise<string>((resolve, reject) => {
 		const timer = window.setTimeout(
@@ -276,8 +272,6 @@ async function exchangeDriveCode(code: string, mode: "popup" | "redirect"): Prom
 		throw new Error(parsed?.message ?? parsed?.error ?? "Could not connect Google Drive.")
 	}
 	const token = cacheToken(parsed.access_token, parsed.expires_in ?? 3600)
-	// Prove the vault round-trips right now, while the user is watching —
-	// otherwise a dead grant surfaces hours later as a mystery relogin.
 	if (typeof navigator !== "undefined" && navigator.onLine) {
 		const probe = await fetch("/api/auth/token", { method: "POST" }).catch(() => null)
 		vaultProven = !!probe?.ok
@@ -288,7 +282,7 @@ async function exchangeDriveCode(code: string, mode: "popup" | "redirect"): Prom
 export async function completeDriveRedirect(code: string): Promise<string> {
 	vaultProven = null
 	if (typeof navigator !== "undefined" && !navigator.onLine) {
-		throw new Error("You're offline — reconnect to sync with Google Drive.")
+		throw new Error("You're offline - reconnect to sync with Google Drive.")
 	}
 	return exchangeDriveCode(code, "redirect")
 }
@@ -297,10 +291,8 @@ export async function ensureDriveToken(action: DriveAction = "sync"): Promise<st
 	if (hasFreshDriveToken() && cachedToken) return cachedToken.token
 	vaultProven = null
 
-	// Prefer the invisible refresh first: interactive sign-in is only warranted when
-	// the grant itself is gone (first connect, revoked access).
 	if (typeof navigator !== "undefined" && !navigator.onLine) {
-		throw new Error("You're offline — reconnect to sync with Google Drive.")
+		throw new Error("You're offline - reconnect to sync with Google Drive.")
 	}
 	try {
 		return await ensureDriveTokenSilent()
@@ -341,7 +333,7 @@ export async function disconnectDrive(): Promise<void> {
 	cachedToken = null
 }
 
-export type DriveFileMeta = { id: string; modifiedTime: string; size?: string }
+type DriveFileMeta = { id: string; modifiedTime: string; size?: string }
 
 let clockSkewMs = 0
 
@@ -362,7 +354,7 @@ async function driveFetch(path: string, token: string, init?: RequestInit) {
 	}
 	if (response.status === 401 || response.status === 403) {
 		cachedToken = null
-		throw new Error("Google Drive needs reconnecting — connect again and retry.")
+		throw new Error("Google Drive needs reconnecting - connect again and retry.")
 	}
 	if (!response.ok) throw new Error("Google Drive request failed.")
 	return response

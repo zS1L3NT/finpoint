@@ -1,6 +1,7 @@
-// Client-side pagination.
-// Every list page filters in `logic/*`, then slices here so the table
-// component keeps its existing `Paginated<T>` shape.
+// Owns: client-side paging: every list filters in logic/*, then slices here so the table keeps
+// its Paginated<T> shape.
+// Invariants: lists offer 25, 50 and 100 rows and take a custom size up to MAX_PAGE_SIZE; the
+// default is one Settings value (D-003).
 
 import { DEFAULT_SETTINGS } from "@/data/settings"
 import type { Paginated } from "@/types"

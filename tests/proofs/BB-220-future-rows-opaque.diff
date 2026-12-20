@@ -1,0 +1,13 @@
+diff --git a/src/components/sheets/records-sheet.tsx b/src/components/sheets/records-sheet.tsx
+index 809c27fe..084c6fc0 100644
+--- a/src/components/sheets/records-sheet.tsx
++++ b/src/components/sheets/records-sheet.tsx
+@@ -155,7 +155,7 @@ export default function RecordsSheet() {
+ 											Excluded from actual totals.
+ 										</p>
+ 									</div>
+-									<div className="opacity-80">
++									<div className="opacity-80 [&_*]:opacity-100!">
+ 										<DataTable
+ 											data={later}
+ 											columns={columns}

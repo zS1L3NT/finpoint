@@ -1,14 +1,4 @@
-// Persistence layer (IndexedDB via Dexie).
-//
-// UI code must NOT touch Dexie directly. Import from `@/logic/*` instead —
-// those modules mirror the old Laravel `Api/*Controller` surface so domain
-// knowledge transfers 1:1 (PHP -> TypeScript).
-//
-// Schema migrations live here. To change the schema:
-//  1. Bump `DB_VERSION`.
-//  2. Add a new `db.version(N).stores({...}).upgrade(...)` block describing
-//     only the delta, mirroring how Laravel migrations each described a delta.
-//  3. Keep old version blocks untouched so existing browsers upgrade cleanly.
+// Owns: the IndexedDB schema (Dexie): row types, the `db` instance and every versioned migration.
 
 import Dexie, { type Table } from "dexie"
 import { migrateRecordChoices } from "@/data/record-choices"
@@ -19,13 +9,9 @@ import {
 } from "@/data/record-places"
 import { DEFAULT_LOCATION, DEFAULT_SETTINGS } from "@/data/settings"
 import { hashLegacySnapshot, hashSnapshot } from "@/data/snapshot-hash"
+import type { AnalyticsTreatment } from "@/lib/analytics"
 import type { LocationNode } from "@/lib/locations"
-import type {
-	AnalyticsTreatment,
-	MonthlyBudgetChoice,
-	StatementRule,
-	TreatmentChoice,
-} from "@/types"
+import type { MonthlyBudgetChoice, StatementRule, TreatmentChoice } from "@/types"
 
 export type AccountRow = {
 	id: string
@@ -46,7 +32,7 @@ export type StatementRow = {
 	is_pending: number
 }
 
-export type DuplicateDismissalRow = { statement_id: string; other_statement_id: string }
+type DuplicateDismissalRow = { statement_id: string; other_statement_id: string }
 
 export type CategoryRow = {
 	id: string
@@ -59,7 +45,7 @@ export type CategoryRow = {
 }
 
 /** One level of the Location tree; a parent is always a more outer type. */
-export type LocationRow = LocationNode
+type LocationRow = LocationNode
 
 export type RecordRow = {
 	id: string
@@ -85,7 +71,7 @@ export type AllocationRow = {
 	amount: number
 }
 
-export type BudgetRow = {
+type BudgetRow = {
 	id: string
 	name: string
 	amount: number
@@ -96,7 +82,7 @@ export type BudgetRow = {
 	automatic: boolean
 }
 
-export type BudgetRecordRow = {
+type BudgetRecordRow = {
 	budget_id: string
 	record_id: string
 }
@@ -131,18 +117,17 @@ export type AnalyticsMonthRow = {
 	excluded_from_comparisons: boolean
 }
 
-export type MetaRow = {
+type MetaRow = {
 	key: string
 	value: string
 }
 
-export type SettingsRow = {
+type SettingsRow = {
 	key: string
 	value: string | null
 }
 
-export const DB_NAME = "finpoint"
-export const DB_VERSION = 12
+const DB_NAME = "finpoint"
 
 class FinpointDB extends Dexie {
 	statement_rules!: Table<StatementRule, string>
@@ -165,8 +150,6 @@ class FinpointDB extends Dexie {
 	constructor() {
 		super(DB_NAME)
 
-		// v1 squashes the final state of the Laravel migrations
-		// (0001-0020, incl. the quota -> bucket conversion) into one baseline.
 		this.version(1).stores({
 			accounts: "id, name, bank",
 			statements:
@@ -385,7 +368,6 @@ class FinpointDB extends Dexie {
 				const lastHash = await transaction.table("meta").get("drive_last_hash")
 				const clean =
 					lastHash?.value === (await Dexie.waitFor(hashSnapshot({ settings, tables })))
-				// Suggest-mode rule actions become autofill: learned suggestions now offer the chips.
 				await transaction
 					.table("statement_rules")
 					.toCollection()
@@ -431,7 +413,6 @@ class FinpointDB extends Dexie {
 				const lastHash = await transaction.table("meta").get("drive_last_hash")
 				const clean =
 					lastHash?.value === (await Dexie.waitFor(hashSnapshot({ settings, tables })))
-				// Normalize both Categories and Record choices in the same upgrade.
 				await transaction
 					.table("categories")
 					.toCollection()
@@ -653,10 +634,6 @@ class FinpointDB extends Dexie {
 }
 
 export const db = new FinpointDB()
-
-export function asPending(value: boolean): number {
-	return value ? 1 : 0
-}
 
 /** Strips the retired suggest/autofill mode from stored or backed-up rule actions. */
 export function withoutActionModes(actions: Record<string, { value: unknown }>) {

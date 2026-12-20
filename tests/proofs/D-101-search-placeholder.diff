@@ -1,0 +1,19 @@
+diff --git a/lint/D-101.grit b/lint/D-101.grit
+--- a/lint/D-101.grit
++++ b/lint/D-101.grit
+@@ -8,13 +8,8 @@
+ language js
+ 
+ or { JsxString(), JsStringLiteralExpression(), JsTemplateExpression() } as $value where {
+-	or {
+-		$value <: within JsxAttribute() as $attribute where {
+-			$attribute <: r"(?s)^(?:search)?[Pp]laceholder\s*=.*"
+-		},
+-		$value <: within JsPropertyObjectMember() as $member where {
+-			$member <: r"(?s)^[\"']?(?:search)?[Pp]laceholder[\"']?\s*:.*"
+-		}
++	$value <: within JsxAttribute() as $attribute where {
++		$attribute <: r"(?s)^placeholder\s*=.*"
+ 	},
+ 	$value <: r"(?s)^[\"'`]\s*Search\b.*",
+ 	$value <: not r"(?s).*\.\.\.[\"'`]$",

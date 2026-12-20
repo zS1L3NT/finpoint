@@ -1,0 +1,11 @@
+--- a/src/components/charts/cashflow-chart.tsx
++++ b/src/components/charts/cashflow-chart.tsx
+@@ -91,7 +91,7 @@
+ 										key: `${budget.id}-previous`,
+ 										label: budget.name,
+ 										color: themeColor(budget.color),
+-										dash: "2 4",
++										dash: budget.id === "total" ? undefined : "2 4",
+ 										opacity: 0.6,
+ 										comparison: true,
+ 										values: Array.from(

@@ -1,0 +1,13 @@
+diff --git a/src/components/sheets/records-sheet.tsx b/src/components/sheets/records-sheet.tsx
+index f875f14e..f07a1970 100644
+--- a/src/components/sheets/records-sheet.tsx
++++ b/src/components/sheets/records-sheet.tsx
+@@ -107,7 +107,7 @@ export default function RecordsSheet() {
+ 			<SheetContent
+ 				ref={setContent}
+ 				onEscapeKeyDown={event => editingRecord && event.preventDefault()}
+-				side={isMobile ? "bottom" : "right"}
++				side="right"
+ 				overlayClassName="supports-backdrop-filter:backdrop-blur-xs"
+ 				className="gap-0 data-[side=bottom]:max-h-[85dvh] data-[side=bottom]:rounded-t-2xl md:data-[side=right]:max-w-xl"
+ 			>

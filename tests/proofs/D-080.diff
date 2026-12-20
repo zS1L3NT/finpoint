@@ -1,0 +1,15 @@
+diff --git a/app/allocator/page.tsx b/app/allocator/page.tsx
+--- a/app/allocator/page.tsx
++++ b/app/allocator/page.tsx
+@@ -122,9 +122,8 @@
+ 			rowLabel: statement => `Select Statement ${statement.id}`,
+ 			allLabel: "Select all Statements on this page",
+ 			groupLabel: key => `Select all Statements on ${dayLabel(key)}`,
+-			// A 44px target (15px past the 14px box inside its border), clear of the row that opens
+-			// the preview (D-080).
+-			targetClassName: "after:-inset-[0.9375rem]",
++			// A 44px target, kept clear of the row that opens the preview.
++			targetClassName: "after:-inset-3.5",
+ 		})
+ 	const statementMobileRow = useStatementMobileRow<Statement>({
+ 		amount: "allocable",

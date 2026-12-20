@@ -9,10 +9,8 @@ import { cn } from "@/lib/utils"
 
 type Props = Omit<FormFieldProps, "label" | "description" | "autopopulated"> & {
 	value: string
-	/** Labels for the two inputs, which are edited and marked separately. */
 	label?: string
 	timeLabel?: string
-	/** A note per input whose value was filled in for the user. */
 	autopopulated?: { date?: string; time?: string }
 	placeholder?: string
 	onChange: (value: string) => void
@@ -125,7 +123,7 @@ export default function DatetimeField({
 							</Button>
 						}
 					/>
-					<PopoverContent className="w-auto p-0" align="start">
+					<PopoverContent className="w-auto p-0" align="start" positionMethod="fixed">
 						<Calendar
 							mode="single"
 							defaultMonth={selected?.toJSDate()}
@@ -135,7 +133,6 @@ export default function DatetimeField({
 					</PopoverContent>
 				</Popover>
 			</FormField>
-			{/* The date field already reports the shared datetime errors. */}
 			<FormField
 				id={`${id}-time`}
 				label={timeLabel}

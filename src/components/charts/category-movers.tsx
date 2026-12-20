@@ -14,10 +14,6 @@ type Mover = {
 	comparison: number | null
 }
 
-/**
- * Categories that moved most against their average. Its rows match the category spending
- * list, but lead with the coloured ▲/▼ change, with this month's amount beneath it.
- */
 export default function CategoryMovers({
 	categories,
 	comparisonCount,
@@ -37,12 +33,11 @@ export default function CategoryMovers({
 	if (!comparisonCount || !movers.length) {
 		return (
 			<p className="py-6 text-center text-xs text-muted-foreground">
-				Not enough history to compare categories yet.
+				Not enough history to compare Categories yet.
 			</p>
 		)
 	}
 
-	// Every bar shares one scale, so the biggest change reaches the end of its half.
 	const largest = Math.max(...movers.map(category => Math.abs(category.comparison ?? 0)))
 
 	return (
@@ -108,8 +103,7 @@ export default function CategoryMovers({
 				)
 			})}
 			<p className="px-2 pt-1 text-[0.6875rem] leading-relaxed text-muted-foreground">
-				Against the {comparisonCount}-month average over the same period, marked by the
-				centre tick: red bars grow right for more, green bars grow left for less.
+				Compared against the {comparisonCount}-month average over the same period.
 			</p>
 		</div>
 	)

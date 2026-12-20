@@ -41,12 +41,12 @@ export function Metric({
 	icon: string
 	label: string
 	value: string
-	detail: string
+	detail?: string
 	tone?: "positive" | "negative" | "neutral"
 	delta?: Delta
 	spark?: number[]
 	sparkColor?: string
-	/** What each sparkline point covers, when not the whole month (e.g. "days 1–8"). */
+	/** What each sparkline point covers, when not the whole month (e.g. "days 1-8"). */
 	sparkPeriod?: string
 	/** Makes the whole tile a link, e.g. to the Records behind its value. */
 	href?: string
@@ -104,7 +104,7 @@ export function Metric({
 					>
 						<ValueSwap value={value} />
 					</p>
-					<p className="mt-1 text-xs text-muted-foreground">{detail}</p>
+					{detail ? <p className="mt-1 text-xs text-muted-foreground">{detail}</p> : null}
 				</div>
 				{spark && spark.length > 1 ? (
 					<Sparkline

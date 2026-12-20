@@ -1,0 +1,14 @@
+diff --git a/app/allocator/page.tsx b/app/allocator/page.tsx
+index 9936c435..837d8c8a 100644
+--- a/app/allocator/page.tsx
++++ b/app/allocator/page.tsx
+@@ -384,6 +384,9 @@ export default function AllocatorPage() {
+ 						</Button>
+ 					}
+ 				/>
++				<Button className="w-full sm:hidden" variant="outline">
++					<IconifyIcon icon="lucide:replace" /> Replace pending
++				</Button>
+ 			</SelectionBar>
+ 
+ 			{editingRecord ? (

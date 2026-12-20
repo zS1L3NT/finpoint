@@ -1,9 +1,12 @@
-// JSON export / import (nusmods-style data management, backed by IndexedDB).
-//
-// Export: downloads one versioned JSON file containing every table.
-// Import: replaces the whole database from such a file (validated first).
-// Sessions persist automatically in IndexedDB — no manual save step.
+// Owns: the versioned JSON backup: export, validated import, clear, and the legacy upgrades.
+// Invariants: parseImportFile validates the whole file before importData clears a table, so a bad
+// backup replaces nothing; rows pointing at missing rows are rejected, never repaired; every row's
+// core fields have their stored type; a Monthly Budget keeps only id, name, colour, order and
+// archived, with no groups (D-091); an export reads every table in one transaction, so it is one
+// snapshot; a restore given a guard asks it inside the replacing transaction and, when refused,
+// replaces nothing.
 
+import Dexie from "dexie"
 import { DateTime } from "luxon"
 import { db, withoutActionModes } from "@/data/db"
 import { migrateRecordChoices } from "@/data/record-choices"
@@ -19,27 +22,14 @@ import {
 	readSettings,
 	replaceSettings,
 } from "@/data/settings"
+import { hashSnapshot } from "@/data/snapshot-hash"
+import { TREATMENT_VALUES } from "@/lib/analytics"
 import { fitsInside, LOCATION_TYPES, type LocationType } from "@/lib/locations"
+import type { RuleField } from "@/types"
 
 export const EXPORT_VERSION = 10
 
-type TableName =
-	| "statement_rules"
-	| "accounts"
-	| "statements"
-	| "duplicate_dismissals"
-	| "categories"
-	| "locations"
-	| "records"
-	| "allocations"
-	| "budgets"
-	| "budget_records"
-	| "monthly_budgets"
-	| "monthly_budget_defaults"
-	| "monthly_budget_amounts"
-	| "analytics_months"
-
-export const TABLES: TableName[] = [
+const TABLES = [
 	"statement_rules",
 	"accounts",
 	"statements",
@@ -54,7 +44,9 @@ export const TABLES: TableName[] = [
 	"monthly_budget_defaults",
 	"monthly_budget_amounts",
 	"analytics_months",
-]
+] as const
+
+type TableName = (typeof TABLES)[number]
 
 export const SYNC_TABLES = [...TABLES, "settings"] as const
 
@@ -67,20 +59,22 @@ export type FinpointExport = {
 }
 
 export async function exportData(): Promise<FinpointExport> {
-	const tables = {} as Record<TableName, unknown[]>
-	for (const table of TABLES) {
-		tables[table] = await db.table(table).toArray()
-	}
-	tables.monthly_budgets = (tables.monthly_budgets as Record<string, unknown>[]).map(
-		monthlyBudgetFields,
-	)
-	return {
-		app: "finpoint",
-		version: EXPORT_VERSION,
-		exported_at: new Date().toISOString(),
-		settings: await readSettings(),
-		tables,
-	}
+	return db.transaction("r", [...TABLES.map(table => db.table(table)), db.settings], async () => {
+		const tables = {} as Record<TableName, unknown[]>
+		for (const table of TABLES) {
+			tables[table] = await db.table(table).toArray()
+		}
+		tables.monthly_budgets = (tables.monthly_budgets as Record<string, unknown>[]).map(
+			monthlyBudgetFields,
+		)
+		return {
+			app: "finpoint",
+			version: EXPORT_VERSION,
+			exported_at: new Date().toISOString(),
+			settings: await readSettings(),
+			tables,
+		}
+	})
 }
 
 export function downloadExport(data: FinpointExport): void {
@@ -95,9 +89,176 @@ export function downloadExport(data: FinpointExport): void {
 	URL.revokeObjectURL(url)
 }
 
-export function parseImportFile(text: string): FinpointExport {
-	const parsed = JSON.parse(text) as Partial<FinpointExport>
-	const originalVersion = parsed?.version
+type RawBackup = Partial<Omit<FinpointExport, "settings">> & {
+	settings?: Partial<FinpointSettings>
+}
+
+type UpgradedBackup = RawBackup & Pick<FinpointExport, "tables">
+
+declare const validatedBackup: unique symbol
+export type ValidatedBackup = FinpointExport & { readonly [validatedBackup]: true }
+
+const isText = (value: unknown) => typeof value === "string"
+const isRow = (value: unknown): value is Record<string, unknown> =>
+	typeof value === "object" && value !== null
+
+const FIELD_KINDS = {
+	text: isText,
+	number: (value: unknown) => typeof value === "number" && Number.isFinite(value),
+	flag: (value: unknown) => typeof value === "boolean",
+	"text or null": (value: unknown) => value == null || isText(value),
+	"number or null": (value: unknown) =>
+		value == null || (typeof value === "number" && Number.isFinite(value)),
+}
+
+const ACTION_VALUES: Record<RuleField, (value: unknown) => boolean> = {
+	title: FIELD_KINDS.text,
+	people: value => Array.isArray(value) && value.every(isText),
+	location: value => isRow(value) && isText(value.from) && FIELD_KINDS["text or null"](value.to),
+	category_id: FIELD_KINDS.text,
+	analytics_treatment: FIELD_KINDS.text,
+	monthly_budget_id: FIELD_KINDS["text or null"],
+}
+
+const hasRuleShape = ({ conditions, actions }: Record<string, unknown>) =>
+	isRow(conditions) &&
+	isText(conditions.mode) &&
+	Array.isArray(conditions.items) &&
+	conditions.items.every(item => isRow(item) && isText(item.operator) && isText(item.value)) &&
+	isRow(actions) &&
+	Object.entries(actions).every(
+		([field, action]) =>
+			!(field in ACTION_VALUES) ||
+			(isRow(action) && ACTION_VALUES[field as RuleField](action.value)),
+	)
+
+const ROW_FIELDS: Partial<
+	Record<
+		TableName,
+		{
+			label: string
+			fields: Record<string, keyof typeof FIELD_KINDS>
+			shape?: (row: Record<string, unknown>) => boolean
+		}
+	>
+> = {
+	statement_rules: {
+		label: "Statement Rule",
+		fields: {
+			id: "text",
+			name: "text",
+			enabled: "flag",
+			created_at: "text",
+			updated_at: "text",
+		},
+		shape: hasRuleShape,
+	},
+	accounts: {
+		label: "Account",
+		fields: { id: "text", name: "text", balance: "number", bank: "text" },
+	},
+	statements: {
+		label: "Statement",
+		fields: {
+			id: "text",
+			datetime: "text",
+			description: "text",
+			amount: "number",
+			index: "number",
+			is_pending: "number",
+		},
+	},
+	categories: {
+		label: "Category",
+		fields: { id: "text", name: "text", icon: "text", color: "text" },
+	},
+	records: {
+		label: "Record",
+		fields: {
+			id: "text",
+			title: "text",
+			description: "text or null",
+			datetime: "text",
+			amount: "number",
+			revision: "number",
+		},
+	},
+	allocations: { label: "Allocation", fields: { amount: "number" } },
+	budgets: {
+		label: "Budget",
+		fields: {
+			id: "text",
+			name: "text",
+			amount: "number",
+			start_date: "text",
+			end_date: "text",
+			automatic: "flag",
+		},
+	},
+	monthly_budgets: {
+		label: "Monthly Budget",
+		fields: {
+			id: "text",
+			name: "text",
+			color: "text",
+			display_order: "number",
+			archived: "flag",
+		},
+	},
+	monthly_budget_defaults: {
+		label: "Monthly Budget amount",
+		fields: { effective_month: "text", amount: "number or null" },
+	},
+	monthly_budget_amounts: {
+		label: "Monthly Budget amount",
+		fields: { month: "text", amount: "number or null" },
+	},
+	analytics_months: {
+		label: "Analytics month",
+		fields: {
+			month: "text",
+			coverage: "text",
+			covered_through: "text or null",
+			excluded_from_comparisons: "flag",
+		},
+	},
+}
+
+/**
+ * Upgrades, then validates, the whole file before anything is replaced. The order of the stages
+ * is the order of the errors: a backup that fails two checks reports the first one.
+ */
+export function parseImportFile(text: string): ValidatedBackup {
+	const parsed = JSON.parse(text) as RawBackup
+	const originalVersion = parsed?.version ?? 0
+	upgradeLegacyBackup(parsed, originalVersion)
+	validateBackupEnvelope(parsed)
+	upgradeRecordRows(parsed, originalVersion)
+	validateRecordAndLocationRows(parsed.tables)
+	validateRowFields(parsed.tables)
+	const settings = parseBackupSettings(parsed.settings)
+	const dismissals = normalizeDismissals(parsed.tables)
+	const broken = brokenReferences(parsed.tables)
+	if (broken.length)
+		throw new Error(
+			`This backup refers to rows that are not in it: ${broken.slice(0, 3).join("; ")}${broken.length > 3 ? `; and ${broken.length - 3} more` : ""}. Nothing was changed.`,
+		)
+	return {
+		...(parsed as Omit<FinpointExport, "settings">),
+		tables: {
+			...parsed.tables,
+			categories: (parsed.tables.categories as Record<string, unknown>[]).map(category => ({
+				...category,
+				analytics_treatment: category.analytics_treatment ?? "automatic",
+			})),
+			duplicate_dismissals: dismissals,
+		},
+		settings,
+	} as ValidatedBackup
+}
+
+/** Brings a backup written by version 1 to 9 up to `EXPORT_VERSION`, for the tables that changed. */
+function upgradeLegacyBackup(parsed: RawBackup, originalVersion: number): void {
 	if (parsed && [1, 2, 3].includes(parsed.version ?? 0) && parsed.tables) {
 		parsed.tables.duplicate_dismissals ??= []
 		if (parsed.version === 3) parsed.version = 7
@@ -132,7 +293,7 @@ export function parseImportFile(text: string): FinpointExport {
 			})
 		parsed.version = 7
 	}
-	if (parsed && parsed.tables && [1, 2, 3, 4].includes(originalVersion ?? 0)) {
+	if (parsed && parsed.tables && [1, 2, 3, 4].includes(originalVersion)) {
 		parsed.tables.statement_rules = []
 		if (parsed.version === 4) parsed.version = 7
 	}
@@ -148,6 +309,9 @@ export function parseImportFile(text: string): FinpointExport {
 		if (parsed.tables) (parsed.tables as Record<string, unknown[]>).locations = []
 		parsed.version = EXPORT_VERSION
 	}
+}
+
+function validateBackupEnvelope(parsed: RawBackup): asserts parsed is UpgradedBackup {
 	if (parsed?.app !== "finpoint" || typeof parsed !== "object" || !parsed.tables) {
 		throw new Error("This file is not a Finpoint backup.")
 	}
@@ -160,16 +324,18 @@ export function parseImportFile(text: string): FinpointExport {
 			throw new Error("This backup file looks incomplete.")
 		}
 	}
-	// Keep only current Monthly Budget fields from backups and hand-edited files.
+}
+
+function upgradeRecordRows(parsed: UpgradedBackup, originalVersion: number): void {
 	parsed.tables.monthly_budgets = (
 		parsed.tables.monthly_budgets as Record<string, unknown>[]
 	).map(monthlyBudgetFields)
 	const categoryIds = new Set((parsed.tables.categories as { id: string }[]).map(c => c.id))
-	if ((originalVersion ?? 0) < 7)
+	if (originalVersion < 7)
 		parsed.tables.records = (parsed.tables.records as Record<string, unknown>[]).map(row =>
 			migrateRecordChoices(row, categoryIds.has(String(row.category_id))),
 		)
-	if ((originalVersion ?? 0) < 9) {
+	if (originalVersion < 9) {
 		parsed.tables.records = (parsed.tables.records as Record<string, unknown>[]).map(
 			migrateRecordPlaces,
 		)
@@ -177,8 +343,7 @@ export function parseImportFile(text: string): FinpointExport {
 			parsed.tables.statement_rules as { actions: Record<string, { value: unknown }> }[]
 		).map(rule => ({ ...rule, actions: migrateRuleActionPlaces(rule.actions) }))
 	}
-	const isText = (value: unknown) => typeof value === "string"
-	if ((originalVersion ?? 0) < 10) {
+	if (originalVersion < 10) {
 		for (const row of parsed.tables.records as Record<string, unknown>[])
 			if (
 				!(row.location == null || isText(row.location)) ||
@@ -192,7 +357,10 @@ export function parseImportFile(text: string): FinpointExport {
 		parsed.tables.locations = locations
 		parsed.tables.records = records
 	}
-	for (const row of parsed.tables.records as Record<string, unknown>[]) {
+}
+
+function validateRecordAndLocationRows(tables: FinpointExport["tables"]): void {
+	for (const row of tables.records as Record<string, unknown>[]) {
 		if (
 			!Array.isArray(row.people) ||
 			!row.people.every(isText) ||
@@ -208,9 +376,9 @@ export function parseImportFile(text: string): FinpointExport {
 			throw new Error("This backup contains an invalid Record People or Location.")
 	}
 	const locationTypes = new Map(
-		(parsed.tables.locations as Record<string, unknown>[]).map(row => [row.id, row.type]),
+		(tables.locations as Record<string, unknown>[]).map(row => [row.id, row.type]),
 	)
-	for (const row of parsed.tables.locations as Record<string, unknown>[]) {
+	for (const row of tables.locations as Record<string, unknown>[]) {
 		const parentType = row.parent_id == null ? null : locationTypes.get(row.parent_id)
 		if (
 			!isText(row.id) ||
@@ -230,7 +398,7 @@ export function parseImportFile(text: string): FinpointExport {
 		)
 			throw new Error("This backup contains an invalid Location.")
 	}
-	for (const row of parsed.tables.records as Record<string, unknown>[]) {
+	for (const row of tables.records as Record<string, unknown>[]) {
 		const treatment = row.treatment_choice as Record<string, unknown> | undefined
 		const budget = row.monthly_budget_choice as Record<string, unknown> | undefined
 		const validTreatment =
@@ -239,9 +407,7 @@ export function parseImportFile(text: string): FinpointExport {
 				(treatment.kind === "explicit" &&
 					Object.keys(treatment).length === 2 &&
 					typeof treatment.value === "string" &&
-					["automatic", "income", "spending", "saving_investment", "neutral"].includes(
-						treatment.value,
-					)))
+					(TREATMENT_VALUES as readonly string[]).includes(treatment.value)))
 		const validBudget =
 			budget &&
 			(((budget.kind === "category" || budget.kind === "unbudgeted") &&
@@ -262,28 +428,54 @@ export function parseImportFile(text: string): FinpointExport {
 		)
 			throw new Error("This backup contains an invalid Record choice.")
 	}
-	const startDate = parsed.settings?.default_filter_start_date
+}
+
+function validateRowFields(tables: FinpointExport["tables"]): void {
+	for (const [table, { label, fields, shape }] of Object.entries(ROW_FIELDS))
+		for (const row of tables[table as TableName])
+			if (
+				!isRow(row) ||
+				Object.entries(fields).some(([field, kind]) => !FIELD_KINDS[kind](row[field])) ||
+				(shape && !shape(row))
+			)
+				throw new Error(`This backup contains an invalid ${label}.`)
+}
+
+function parseBackupSettings(settings: Partial<FinpointSettings> | undefined): FinpointSettings {
+	const startDate = settings?.default_filter_start_date
 	if (startDate != null && !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
 		throw new Error("This backup contains an invalid default filter date.")
 	}
-	const endDateToday = parsed.settings?.default_filter_end_date_today
+	const endDateToday = settings?.default_filter_end_date_today
 	if (endDateToday != null && typeof endDateToday !== "boolean") {
 		throw new Error("This backup contains an invalid default end-date setting.")
 	}
-	const country = parsed.settings?.default_location_country
-	const city = parsed.settings?.default_location_city
+	const country = settings?.default_location_country
+	const city = settings?.default_location_city
 	if (
 		(country != null && !(isText(country) && country.trim())) ||
 		(city != null && !(isText(city) && city.trim()))
 	)
 		throw new Error("This backup contains an invalid default location.")
-	const pageSize = parsed.settings?.default_page_size
+	const pageSize = settings?.default_page_size
 	if (pageSize != null && !(Number.isInteger(pageSize) && pageSize >= 1 && pageSize <= 250)) {
 		throw new Error("This backup contains an invalid default rows per page.")
 	}
-	const statementIds = new Set((parsed.tables.statements as { id?: unknown }[]).map(s => s.id))
+	return {
+		default_filter_start_date: startDate ?? DEFAULT_SETTINGS.default_filter_start_date,
+		default_filter_end_date_today:
+			endDateToday ?? DEFAULT_SETTINGS.default_filter_end_date_today,
+		default_page_size: pageSize ?? DEFAULT_SETTINGS.default_page_size,
+		default_location_country:
+			country === undefined ? DEFAULT_SETTINGS.default_location_country : country,
+		default_location_city: city === undefined ? DEFAULT_SETTINGS.default_location_city : city,
+	}
+}
+
+function normalizeDismissals(tables: FinpointExport["tables"]) {
+	const statementIds = new Set((tables.statements as { id?: unknown }[]).map(s => s.id))
 	const dismissals = new Map<string, { statement_id: string; other_statement_id: string }>()
-	for (const row of parsed.tables.duplicate_dismissals as Record<string, unknown>[]) {
+	for (const row of tables.duplicate_dismissals as Record<string, unknown>[]) {
 		const { statement_id: a, other_statement_id: b } = row
 		if (typeof a !== "string" || typeof b !== "string" || a === b) continue
 		if (!statementIds.has(a) || !statementIds.has(b)) continue
@@ -294,35 +486,9 @@ export function parseImportFile(text: string): FinpointExport {
 			other_statement_id,
 		})
 	}
-	const broken = brokenReferences(parsed.tables)
-	if (broken.length)
-		throw new Error(
-			`This backup refers to rows that are not in it: ${broken.slice(0, 3).join("; ")}${broken.length > 3 ? `; and ${broken.length - 3} more` : ""}. Nothing was changed.`,
-		)
-	return {
-		...(parsed as Omit<FinpointExport, "settings">),
-		tables: {
-			...parsed.tables,
-			categories: (parsed.tables.categories as Record<string, unknown>[]).map(category => ({
-				...category,
-				analytics_treatment: category.analytics_treatment ?? "automatic",
-			})),
-			duplicate_dismissals: [...dismissals.values()],
-		},
-		settings: {
-			default_filter_start_date: startDate ?? DEFAULT_SETTINGS.default_filter_start_date,
-			default_filter_end_date_today:
-				endDateToday ?? DEFAULT_SETTINGS.default_filter_end_date_today,
-			default_page_size: pageSize ?? DEFAULT_SETTINGS.default_page_size,
-			default_location_country:
-				country === undefined ? DEFAULT_SETTINGS.default_location_country : country,
-			default_location_city:
-				city === undefined ? DEFAULT_SETTINGS.default_location_city : city,
-		},
-	}
+	return [...dismissals.values()]
 }
 
-/** Each stored id a row points at that no row in the backup has, as readable lines. */
 function brokenReferences(tables: Record<TableName, unknown[]>): string[] {
 	const rows = (table: TableName) => tables[table] as Record<string, unknown>[]
 	const ids = (table: TableName) => new Set(rows(table).map(row => row.id))
@@ -340,15 +506,16 @@ function brokenReferences(tables: Record<TableName, unknown[]>): string[] {
 		field: (row: Record<string, unknown>) => unknown,
 		parents: Set<unknown>,
 		parent: string,
+		required = false,
 	) => {
 		const count = rows(table).filter(row => {
 			const value = field(row)
-			return value != null && !parents.has(value)
+			return (required || value != null) && !parents.has(value)
 		}).length
 		if (count) lines.push(`${count} ${label} with a missing ${parent}`)
 	}
-	check("statements", "Statements", r => r.account_id, accounts, "Account")
-	check("records", "Records", r => r.category_id, categories, "Category")
+	check("statements", "Statements", r => r.account_id, accounts, "Account", true)
+	check("records", "Records", r => r.category_id, categories, "Category", true)
 	check(
 		"records",
 		"Records",
@@ -367,10 +534,10 @@ function brokenReferences(tables: Record<TableName, unknown[]>): string[] {
 		monthlyBudgets,
 		"default Monthly Budget",
 	)
-	check("allocations", "allocations", r => r.statement_id, statements, "Statement")
-	check("allocations", "allocations", r => r.record_id, records, "Record")
-	check("budget_records", "Budget links", r => r.budget_id, budgets, "Budget")
-	check("budget_records", "Budget links", r => r.record_id, records, "Record")
+	check("allocations", "allocations", r => r.statement_id, statements, "Statement", true)
+	check("allocations", "allocations", r => r.record_id, records, "Record", true)
+	check("budget_records", "Budget links", r => r.budget_id, budgets, "Budget", true)
+	check("budget_records", "Budget links", r => r.record_id, records, "Record", true)
 	for (const table of ["monthly_budget_defaults", "monthly_budget_amounts"] as const)
 		check(
 			table,
@@ -378,6 +545,7 @@ function brokenReferences(tables: Record<TableName, unknown[]>): string[] {
 			r => r.monthly_budget_id,
 			monthlyBudgets,
 			"Monthly Budget",
+			true,
 		)
 	const action = (key: string) => (r: Record<string, unknown>) =>
 		(r.actions as Record<string, { value?: unknown } | undefined> | undefined)?.[key]?.value
@@ -392,16 +560,33 @@ function brokenReferences(tables: Record<TableName, unknown[]>): string[] {
 	return lines
 }
 
+export class LocalChangedError extends Error {
+	constructor() {
+		super("This browser changed while the backup was being restored. Nothing was replaced.")
+	}
+}
+
 /**
  * Replaces the whole database. Returns it as stored, read in the same transaction, so a
- * caller can fingerprint exactly what it wrote and nothing written after.
+ * caller can fingerprint exactly what it wrote and nothing written after. `canReplace` sees the
+ * data and its hash as that transaction finds them; when it answers false nothing is replaced
+ * and this throws `LocalChangedError`.
  */
-export async function importData(data: FinpointExport): Promise<FinpointExport> {
+export async function importData(
+	data: FinpointExport,
+	canReplace?: (current: FinpointExport, hash: string) => Promise<boolean>,
+): Promise<FinpointExport> {
+	// Restore compatibility includes JSON number normalisation: -0 becomes 0 and overflow becomes null.
 	data = parseImportFile(JSON.stringify(data))
 	return db.transaction(
 		"rw",
 		[...TABLES.map(table => db.table(table)), db.settings, db.meta],
 		async () => {
+			if (canReplace) {
+				const current = await exportData()
+				if (!(await canReplace(current, await Dexie.waitFor(hashSnapshot(current)))))
+					throw new LocalChangedError()
+			}
 			for (const table of TABLES) {
 				await db.table(table).clear()
 				const rows = data.tables[table]

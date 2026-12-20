@@ -2,6 +2,7 @@ import { useLiveQuery } from "dexie-react-hooks"
 import { AnimatePresence, motion } from "framer-motion"
 import SelectField from "@/components/form/select-field"
 import {
+	type AnalyticsTreatment,
 	canUseDefaultMonthlyBudget,
 	canUseMonthlyBudget,
 	TREATMENTS,
@@ -10,7 +11,8 @@ import {
 import { COLLAPSE_MOTION } from "@/lib/motion"
 import { selectableMonthlyBudgets } from "@/lib/utils"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
-import type { AnalyticsTreatment } from "@/types"
+import { effectiveTreatment } from "@/logic/record-choices"
+import type { MonthlyBudgetChoice, TreatmentChoice } from "@/types"
 
 const CATEGORY_DEFAULT = "category_default"
 const UNBUDGETED = "unbudgeted"
@@ -20,8 +22,7 @@ export default function RecordAnalyticsFields({
 	categoryTreatment,
 	categoryName,
 	amount,
-	monthlyBudgetId,
-	monthlyBudgetSource,
+	monthlyBudget,
 	categoryMonthlyBudgetId,
 	monthlyBudgets: monthlyBudgetsProp,
 	treatmentSuggestions,
@@ -31,30 +32,29 @@ export default function RecordAnalyticsFields({
 	onTreatmentChange,
 	onMonthlyBudgetChange,
 }: {
-	treatment: string
+	treatment: TreatmentChoice
 	categoryTreatment: AnalyticsTreatment | null | undefined
-	/** Names the Category under a field that follows its default, as the preview does. */
 	categoryName?: string
 	amount: number
-	monthlyBudgetId: string
-	monthlyBudgetSource: "category" | "manual"
+	monthlyBudget: MonthlyBudgetChoice
 	categoryMonthlyBudgetId: string | null | undefined
-	/** Prepared Monthly Budget lookup from the opening dialog; falls back to its own live query. */
 	monthlyBudgets?: Awaited<ReturnType<typeof listMonthlyBudgets>>
 	treatmentSuggestions?: React.ReactNode
 	monthlyBudgetSuggestions?: React.ReactNode
 	treatmentAutopopulated?: string
 	monthlyBudgetAutopopulated?: string
-	onTreatmentChange: (value: string) => void
-	onMonthlyBudgetChange: (value: string, source: "category" | "manual") => void
+	onTreatmentChange: (choice: TreatmentChoice) => void
+	onMonthlyBudgetChange: (choice: MonthlyBudgetChoice) => void
 }) {
 	const queriedMonthlyBudgets = useLiveQuery(
 		() => (monthlyBudgetsProp === undefined ? listMonthlyBudgets() : undefined),
 		[monthlyBudgetsProp === undefined],
 	)
 	const monthlyBudgets = monthlyBudgetsProp ?? queriedMonthlyBudgets
-	const effectiveTreatment = (treatment || categoryTreatment || "automatic") as AnalyticsTreatment
-	const monthlyBudgetEligible = canUseMonthlyBudget(effectiveTreatment, amount)
+	const monthlyBudgetEligible = canUseMonthlyBudget(
+		effectiveTreatment(treatment, categoryTreatment),
+		amount,
+	)
 	const categoryBudgetId = canUseDefaultMonthlyBudget(categoryTreatment)
 		? categoryMonthlyBudgetId
 		: null
@@ -62,16 +62,21 @@ export default function RecordAnalyticsFields({
 		monthlyBudget => monthlyBudget.id === categoryBudgetId,
 	)
 	const treatmentValue =
-		treatment || (categoryTreatment !== undefined ? CATEGORY_DEFAULT : "automatic")
+		treatment.kind === "explicit"
+			? treatment.value
+			: categoryTreatment !== undefined
+				? CATEGORY_DEFAULT
+				: "automatic"
 	const monthlyBudgetValue =
-		monthlyBudgetSource === "category" && categoryMonthlyBudgetId !== undefined
-			? CATEGORY_DEFAULT
-			: monthlyBudgetId || UNBUDGETED
+		monthlyBudget.kind === "explicit"
+			? monthlyBudget.id
+			: monthlyBudget.kind === "category" && categoryMonthlyBudgetId !== undefined
+				? CATEGORY_DEFAULT
+				: UNBUDGETED
 
 	const setBy = categoryName ? `Set by ${categoryName}` : "Category default"
 
 	return (
-		// A section like the preview's, under a hairline, with Treatment and Monthly budget side by side.
 		<section className="grid gap-4 border-t pt-4">
 			<h3 className="text-sm leading-7 font-semibold">Analytics</h3>
 			<div className="grid items-start gap-4 sm:grid-cols-2">
@@ -94,10 +99,13 @@ export default function RecordAnalyticsFields({
 								: []),
 							...TREATMENTS,
 						]}
-						onChange={value => {
-							const treatment = value === CATEGORY_DEFAULT ? "" : value
-							onTreatmentChange(treatment)
-						}}
+						onChange={value =>
+							onTreatmentChange(
+								value === CATEGORY_DEFAULT
+									? { kind: "category" }
+									: { kind: "explicit", value: value as AnalyticsTreatment },
+							)
+						}
 					/>
 					{treatmentSuggestions}
 				</div>
@@ -110,13 +118,13 @@ export default function RecordAnalyticsFields({
 						>
 							<SelectField
 								id="monthly_budget_id"
-								label="Monthly budget"
+								label="Monthly Budget"
 								autopopulated={monthlyBudgetAutopopulated}
 								hint={monthlyBudgetValue === CATEGORY_DEFAULT ? setBy : undefined}
 								disabled={!monthlyBudgetEligible}
 								value={monthlyBudgets === undefined ? "" : monthlyBudgetValue}
 								placeholder={
-									monthlyBudgets === undefined ? "Monthly budget" : "Unbudgeted"
+									monthlyBudgets === undefined ? "Monthly Budget" : "Unbudgeted"
 								}
 								items={[
 									{ value: UNBUDGETED, label: "Unbudgeted" },
@@ -124,18 +132,18 @@ export default function RecordAnalyticsFields({
 										? [
 												{
 													value: CATEGORY_DEFAULT,
-													label: `Category default · ${categoryMonthlyBudget?.name ?? (categoryBudgetId ? "Default monthly budget" : "Unbudgeted")}`,
+													label: `Category default · ${categoryMonthlyBudget?.name ?? (categoryBudgetId ? "Default Monthly Budget" : "Unbudgeted")}`,
 													short:
 														categoryMonthlyBudget?.name ??
 														(categoryBudgetId
-															? "Default monthly budget"
+															? "Default Monthly Budget"
 															: "Unbudgeted"),
 												},
 											]
 										: []),
 									...selectableMonthlyBudgets(
 										monthlyBudgets ?? [],
-										monthlyBudgetId,
+										monthlyBudget.kind === "explicit" ? monthlyBudget.id : null,
 									).map(monthlyBudget => ({
 										value: monthlyBudget.id,
 										label: monthlyBudget.name,
@@ -147,11 +155,10 @@ export default function RecordAnalyticsFields({
 
 									onMonthlyBudgetChange(
 										value === CATEGORY_DEFAULT
-											? (categoryBudgetId ?? "")
+											? { kind: "category" }
 											: value === UNBUDGETED
-												? ""
-												: value,
-										value === CATEGORY_DEFAULT ? "category" : "manual",
+												? { kind: "unbudgeted" }
+												: { kind: "explicit", id: value },
 									)
 								}}
 							/>

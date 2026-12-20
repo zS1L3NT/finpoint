@@ -42,7 +42,7 @@ I've also hosted Finpoint on my personal subdomain at https://finpoint.zectan.co
   - Clicking a chart, category or review link opens its Records in a side sheet, without leaving the Dashboard
   - Page-wide Monthly Budget scope that stays across chart links and month changes
   - Reusable Monthly Budgets with monthly amount overrides
-  - Review links for Pending Records, Pending Statements, unallocated Statements and unbudgeted spending
+  - Review links for incomplete Records, Pending Statements, unallocated Statements and unbudgeted spending
   - Demo data offered on an empty overview
 - Records
   - Create, update and delete Records
@@ -124,7 +124,7 @@ The interface is built with [shadcn/ui](https://ui.shadcn.com/) and [Base UI](ht
 
 ## Tests
 
-Domain and importer tests run on Bun with an in-memory IndexedDB. Browser tests run on Playwright against the dev servers; see [tests/README.md](tests/README.md) for the layout and how to pick cases.
+Domain tests run on Bun with an in-memory IndexedDB. Browser tests run on Playwright against dev servers, or against production bundles with `PLAYWRIGHT_SERVER=production` after `bun run build`, as CI does. See [tests/README.md](tests/README.md) for the layout and how to pick cases.
 
 ```sh
 $ bun test
@@ -136,6 +136,8 @@ The codebase can also be checked with the following commands.
 ```sh
 $ bun lint:check
 $ bun types:check
+$ bun run types:e2e
+$ bun run check:tests
 $ bun run build
 ```
 

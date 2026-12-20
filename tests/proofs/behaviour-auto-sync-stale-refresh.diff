@@ -1,0 +1,15 @@
+diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
+index 12771696..673aabf0 100644
+--- a/src/logic/auto-sync.ts
++++ b/src/logic/auto-sync.ts
+@@ -279,8 +279,8 @@ async function refreshSyncDisplay(): Promise<void> {
+ 		driveLocalDirty().catch(() => snapshot.localDirty),
+ 		driveSyncPaused().catch(() => snapshot.paused),
+ 	])
+-	const dirty = writeSeq === seen.writes ? storedDirty : snapshot.localDirty
+-	const paused = pauseSeq === seen.pauses ? storedPaused : snapshot.paused
++	const dirty = storedDirty
++	const paused = storedPaused
+ 	const kind =
+ 		snapshot.kind === "conflict" || snapshot.kind === "needs-auth" || snapshot.kind === "error"
+ 			? snapshot.kind

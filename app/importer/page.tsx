@@ -12,27 +12,18 @@ import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
 import { Button } from "@/components/ui/button"
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardFooter,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
-import { BANKS } from "@/lib/banks"
+import { BANKS, type BankId, bankMeta } from "@/lib/banks"
 import { SPRING, TRANSITION } from "@/lib/motion"
 import { themeColor } from "@/lib/palette"
 import { cn, pluralize } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
-import { importDbs, importOcbc, importRevolut, importUob } from "@/logic/importer"
+import { importStatements } from "@/logic/importer"
 import { ValidationError } from "@/logic/validate"
 import { pathAllocator } from "@/routes"
-
-const BANKS_REQUIRING_ADDITIONAL_INFO = ["revolut"]
 
 const ACCEPT = [
 	".csv",
@@ -52,7 +43,6 @@ function Step({
 	number: number
 	title: string
 	children: React.ReactNode
-	/** Fade the step in when it appears conditionally after the first paint. */
 	animate?: boolean
 }) {
 	const Section = animate ? motion.section : "section"
@@ -77,7 +67,6 @@ function Step({
 }
 
 export default function ImporterPage() {
-	const [files, setFiles] = useState<File[]>([])
 	const [fileInputKey, setFileInputKey] = useState(0)
 	const fileInputRef = useRef<HTMLInputElement>(null)
 	const [dragging, setDragging] = useState(false)
@@ -99,7 +88,7 @@ export default function ImporterPage() {
 		},
 		onSubmit: async ({ value }) => {
 			if (!value.bank) {
-				setApiErrors({ bank: ["Please select a bank"] })
+				setApiErrors({ bank: ["Select a bank."] })
 				return
 			}
 
@@ -107,29 +96,26 @@ export default function ImporterPage() {
 				const isNewAccount = value.account_select === "new"
 				const accountId = isNewAccount ? value.account_id : value.account_select
 				const accountName = isNewAccount ? value.account_name : undefined
-				const data =
-					value.bank === "dbs"
-						? await importDbs(files)
-						: value.bank === "uob"
-							? await importUob(files)
-							: value.bank === "ocbc"
-								? await importOcbc(files)
-								: await importRevolut(files[0] ?? null, accountId, accountName)
+				const data = await importStatements({
+					bank: value.bank as BankId,
+					files: value.files,
+					accountId,
+					accountName,
+				})
 				toast.success("Import complete.", {
 					description: (
 						<>
-							<p>Imported {pluralize(data.imported, "statement")}.</p>
+							<p>Imported {pluralize(data.imported, "Statement")}.</p>
 							<p>
-								Updated statement order for {pluralize(data.reindexed, "statement")}
+								Updated Statement order for {pluralize(data.reindexed, "Statement")}
 								.
 							</p>
-							<p>Skipped {pluralize(data.skipped, "statement")}.</p>
+							<p>Skipped {pluralize(data.skipped, "Statement")}.</p>
 						</>
 					),
 				})
 				setResult(data)
 				form.reset()
-				setFiles([])
 				setFileInputKey(key => key + 1)
 			} catch (cause) {
 				if (cause instanceof ValidationError) {
@@ -142,17 +128,17 @@ export default function ImporterPage() {
 	})
 
 	const bank = useStore(form.store, state => state.values.bank)
+	const { single } = bankMeta(bank)
 	const accountSelect = useStore(form.store, state => state.values.account_select)
 	const submitting = useStore(form.store, state => state.isSubmitting)
+	const files = useStore(form.store, state => state.values.files)
 
 	return (
 		<>
 			<PageContent>
 				<PageHeader
 					title="Importer"
-					subtitle="Upload one or more bank CSV exports, create any missing accounts, and move straight into allocation once the feed is loaded."
-					description="Import workspace"
-					icon="lucide:import"
+					subtitle="Statements from your bank exports, added to their Accounts."
 				/>
 
 				<form
@@ -175,8 +161,7 @@ export default function ImporterPage() {
 								</span>
 								<div>
 									<p className="text-sm font-semibold">
-										{result.imported} new statement
-										{result.imported === 1 ? "" : "s"} imported
+										{pluralize(result.imported, "new Statement")} imported
 									</p>
 									<p className="text-xs text-muted-foreground">
 										{result.reindexed} re-indexed · {result.skipped} already
@@ -196,10 +181,7 @@ export default function ImporterPage() {
 
 					<Card>
 						<CardHeader className="border-b">
-							<CardTitle>Upload statements</CardTitle>
-							<CardDescription>
-								Choose the bank, then add its CSV or Excel exports.
-							</CardDescription>
+							<CardTitle>Upload Statements</CardTitle>
 						</CardHeader>
 
 						<CardContent className="@container/importer space-y-6">
@@ -226,14 +208,13 @@ export default function ImporterPage() {
 															form.setFieldValue("account_select", "")
 															form.setFieldValue("account_id", "")
 															form.setFieldValue("account_name", "")
-															if (
-																BANKS_REQUIRING_ADDITIONAL_INFO.includes(
-																	item.value,
+															if (item.single) {
+																form.setFieldValue(
+																	"files",
+																	form
+																		.getFieldValue("files")
+																		.slice(0, 1),
 																)
-															) {
-																const first = files.slice(0, 1)
-																form.setFieldValue("files", first)
-																setFiles(first)
 															}
 															clearApiError(field.name)
 															clearApiError("account_select")
@@ -273,7 +254,7 @@ export default function ImporterPage() {
 								}}
 							</form.Field>
 
-							{BANKS_REQUIRING_ADDITIONAL_INFO.includes(bank) && (
+							{single && (
 								<Step number={2} title="Account" animate>
 									<form.Field name="account_select">
 										{field => (
@@ -296,7 +277,7 @@ export default function ImporterPage() {
 															label: a.name,
 															value: a.id,
 														})),
-													{ label: "New account", value: "new" },
+													{ label: "New Account", value: "new" },
 												]}
 												onChange={value => {
 													field.handleChange(value)
@@ -351,22 +332,16 @@ export default function ImporterPage() {
 							<form.Field name="files">
 								{field => {
 									const errors = mergeErrors(field.state.meta.errors, field.name)
-									const single = BANKS_REQUIRING_ADDITIONAL_INFO.includes(bank)
 									const pick = (picked: File[]) => {
 										const next = single ? picked.slice(0, 1) : picked
 										field.handleChange(next)
-										setFiles(next)
 										clearApiError(field.name)
 									}
 
 									return (
 										<Step
 											animate
-											number={
-												BANKS_REQUIRING_ADDITIONAL_INFO.includes(bank)
-													? 3
-													: 2
-											}
+											number={single ? 3 : 2}
 											title="Statement files"
 										>
 											<Field data-invalid={!!errors.length}>
@@ -421,12 +396,11 @@ export default function ImporterPage() {
 														)}
 													/>
 													<span className="font-medium">
-														Drop{" "}
-														{single ? "your export" : "bank exports"}{" "}
-														here
+														Drop {single ? "your export" : "files"} here
+														or browse
 													</span>
 													<span className="text-xs text-muted-foreground">
-														or click to choose · CSV, XLS or XLSX
+														CSV, XLS or XLSX
 													</span>
 												</button>
 												<FieldError errors={errors} />
@@ -493,7 +467,7 @@ export default function ImporterPage() {
 
 						<CardFooter className="flex flex-col gap-2 border-t bg-muted/20 sm:flex-row sm:justify-between">
 							<span className="text-xs text-muted-foreground">
-								Duplicates are skipped; missing accounts are created for you.
+								Duplicates are skipped; missing Accounts are created automatically.
 							</span>
 							<Button
 								type="submit"
@@ -507,7 +481,7 @@ export default function ImporterPage() {
 								{submitting
 									? "Importing…"
 									: files.length
-										? `Import ${files.length} file${files.length === 1 ? "" : "s"}`
+										? `Import ${pluralize(files.length, "file")}`
 										: "Import"}
 							</Button>
 						</CardFooter>

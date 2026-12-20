@@ -17,6 +17,7 @@ import { cardEnter } from "@/lib/motion"
 import { cn, pluralize } from "@/lib/utils"
 import { listCategories } from "@/logic/categories"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
+import { suggestedStatementRules } from "@/logic/rule-suggestions"
 import {
 	listStatementRules,
 	RULE_FIELDS,
@@ -24,7 +25,6 @@ import {
 	type RuleInput,
 	setStatementRuleEnabled,
 } from "@/logic/statement-rules"
-import { suggestedStatementRules } from "@/logic/suggestions"
 import type { CategoryWithChildren } from "@/types"
 
 type Rule = Awaited<ReturnType<typeof listStatementRules>>[number]
@@ -65,7 +65,7 @@ export default function StatementRulesPage() {
 			try {
 				await setStatementRuleEnabled(rule.id, !rule.enabled)
 			} catch {
-				toast.error("Unable to update this rule.")
+				toast.error("Unable to update this Statement Rule.")
 			}
 			return false
 		})
@@ -74,13 +74,11 @@ export default function StatementRulesPage() {
 		<>
 			<PageContent>
 				<PageHeader
-					title="Statement rules"
-					subtitle="Recognise recurring Statements by their description and prepare the Records you create from them."
-					description="Record shortcuts"
-					icon="lucide:wand-sparkles"
+					title="Statement Rules"
+					subtitle="Autofill new Records when a Statement description matches."
 					actions={
 						<Button className="w-full sm:w-auto" onClick={() => setDialogRule("new")}>
-							<UiIcon icon="lucide:plus" /> New rule
+							<UiIcon icon="lucide:plus" /> Create Statement Rule
 						</Button>
 					}
 				/>
@@ -95,19 +93,19 @@ export default function StatementRulesPage() {
 							className="size-5 text-muted-foreground"
 						/>
 						<div className="grid gap-1">
-							<p className="text-sm font-medium">No rules yet</p>
+							<p className="text-sm font-medium">No Statement Rules yet</p>
 							<p className="max-w-sm text-xs text-muted-foreground">
 								For example, when the description contains{" "}
 								<span className="font-mono">SPOTIFY</span>, fill in the title
-								“Spotify” and the Subscriptions category.
+								“Spotify” and the Subscriptions Category.
 							</p>
 						</div>
 						<Button variant="outline" size="sm" onClick={() => setDialogRule("new")}>
-							Create a rule
+							Create Statement Rule
 						</Button>
 					</motion.div>
 				) : (
-					<section className="grid gap-2" aria-label="Your rules">
+					<section className="grid gap-2" aria-label="Your Statement Rules">
 						{rules.length > 5 ? (
 							<div className="relative max-w-sm">
 								<UiIcon
@@ -116,8 +114,8 @@ export default function StatementRulesPage() {
 								/>
 								<Input
 									type="search"
-									aria-label="Search rules"
-									placeholder="Search rules..."
+									aria-label="Search Statement Rules"
+									placeholder="Search Statement Rules..."
 									className="pl-8"
 									value={query}
 									onChange={event => handleQueryChange(event.target.value)}
@@ -126,7 +124,7 @@ export default function StatementRulesPage() {
 						) : null}
 						{visible.length === 0 ? (
 							<p className="rounded-xl border border-dashed p-10 text-center text-xs text-muted-foreground">
-								No rules match your search.
+								No Statement Rules match your search.
 							</p>
 						) : (
 							<div className="grid divide-y overflow-hidden rounded-xl border bg-card">
@@ -193,11 +191,10 @@ export default function StatementRulesPage() {
 					<section className="grid gap-2" aria-labelledby="suggested-rules">
 						<header>
 							<h2 id="suggested-rules" className="text-sm font-medium">
-								Suggested rules
+								Suggested Statement Rules
 							</h2>
 							<p className="text-xs text-muted-foreground">
-								You have made these choices again and again. Review one to fill them
-								in for you.
+								Learned from repeated choices on past Records.
 							</p>
 						</header>
 						<div className="grid divide-y overflow-hidden rounded-xl border border-dashed">
@@ -262,10 +259,6 @@ export default function StatementRulesPage() {
 	)
 }
 
-/**
- * One rule per line, read as a sentence: its name, then "Description contains X → Title Y".
- * Narrow pages stack the sentence under the name, with the action beside the name.
- */
 const ROW_CLASS =
 	"grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-4 py-2.5 @3xl/page:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_auto]"
 const ACTION_CLASS = "col-start-2 row-start-1 @3xl/page:col-start-3"

@@ -1,0 +1,27 @@
+// D-005: Clear filters is a quiet ghost button, never red.
+// The variant is read from the attribute, so variant="x", variant='x', variant={"x"},
+// variant={ `x` } and a ternary that can yield it all count.
+// Scope: src/components/table/filter-bar.tsx (biome.json overrides).
+language js
+
+or {
+	`<Button $props />`,
+	`<Button $props>$children</Button>`
+} as $button where {
+	or {
+		$props <: contains (JsxAttribute() as $red where {
+			$red <: r"(?s)variant\s*=.*[\"'`]destructive[\"'`].*"
+		}),
+		and {
+			$props <: contains `data-filter-clear`,
+			$props <: not contains (JsxAttribute() as $quiet where {
+				$quiet <: r"(?s)variant\s*=\s*(?:\{\s*)?[\"'`]ghost[\"'`]\s*\}?"
+			})
+		}
+	},
+	register_diagnostic(
+		span = $button,
+		message = "Clear filters is a quiet ghost button, never red: no variant=\"destructive\", and the Clear button stays variant=\"ghost\". (D-005)",
+		severity = "error"
+	)
+}

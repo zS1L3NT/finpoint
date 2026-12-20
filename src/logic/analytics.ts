@@ -1,5 +1,7 @@
-// Port of `App\Support\RecordAnalytics` (PHP -> TypeScript, same math).
-// Operates on plain enriched records so dashboard + monthly pages stay thin.
+import type { AnalyticsTreatment } from "@/lib/analytics"
+// Owns: the Treatment maths behind the Dashboard, Budgets and the Records sheet, on plain
+// enriched Records, in integer cents.
+// Invariants: a refund subtracts from spending.
 
 import { fromCents, toCents } from "@/logic/shared"
 
@@ -7,9 +9,9 @@ export type AnalyticsRecord = {
 	id: string
 	amount: number
 	datetime: string
-	analytics_treatment: string
+	analytics_treatment: AnalyticsTreatment
 	monthly_budget_id: string | null
-	is_pending: boolean
+	is_incomplete: boolean
 	category: { id: string; name: string; icon: string; color: string } | null
 	category_parent: { id: string; name: string; icon: string; color: string } | null
 	monthly_budget: {
@@ -21,7 +23,6 @@ export type AnalyticsRecord = {
 	} | null
 }
 
-/** The Records list order: newest first, then the same tie-breaks wherever Records are listed. */
 export function compareRecords(
 	a: {
 		datetime: string
@@ -53,7 +54,7 @@ export function compareRecords(
 	)
 }
 
-export function contribution(treatment: string, amount: number) {
+export function contribution(treatment: AnalyticsTreatment, amount: number) {
 	const cents = toCents(amount)
 	switch (treatment) {
 		case "income":
@@ -69,6 +70,7 @@ export function contribution(treatment: string, amount: number) {
 			}
 		case "neutral":
 			return { income: 0, spending: 0, contributions: 0, withdrawals: 0 }
+		case "automatic":
 		default:
 			return {
 				income: Math.max(cents, 0),
@@ -86,13 +88,13 @@ export type AnalyticsSummary = {
 	refunds: number
 	contributions: number
 	withdrawals: number
-	pending_income: number
-	pending_spending: number
-	pending_gross_spending: number
-	pending_refunds: number
+	incomplete_income: number
+	incomplete_spending: number
+	incomplete_gross_spending: number
+	incomplete_refunds: number
 	surplus: number
 	surplus_rate: number | null
-	pending_count: number
+	incomplete_count: number
 	unbudgeted_count: number
 	daily: {
 		date: string
@@ -136,11 +138,11 @@ export function summarize(records: AnalyticsRecord[]): AnalyticsSummary {
 		refunds: 0,
 		contributions: 0,
 		withdrawals: 0,
-		pending_income: 0,
-		pending_spending: 0,
-		pending_gross_spending: 0,
-		pending_refunds: 0,
-		pending_count: 0,
+		incomplete_income: 0,
+		incomplete_spending: 0,
+		incomplete_gross_spending: 0,
+		incomplete_refunds: 0,
+		incomplete_count: 0,
 		unbudgeted_count: 0,
 		daily: {} as Record<
 			string,
@@ -197,12 +199,12 @@ export function summarize(records: AnalyticsRecord[]): AnalyticsSummary {
 		summary.gross_spending += Math.max(value.spending, 0)
 		summary.refunds += Math.max(-value.spending, 0)
 
-		if (record.is_pending) {
-			summary.pending_count++
-			summary.pending_income += value.income
-			summary.pending_spending += value.spending
-			summary.pending_gross_spending += Math.max(value.spending, 0)
-			summary.pending_refunds += Math.max(-value.spending, 0)
+		if (record.is_incomplete) {
+			summary.incomplete_count++
+			summary.incomplete_income += value.income
+			summary.incomplete_spending += value.spending
+			summary.incomplete_gross_spending += Math.max(value.spending, 0)
+			summary.incomplete_refunds += Math.max(-value.spending, 0)
 		}
 
 		if (value.spending !== 0 && record.monthly_budget_id === null) summary.unbudgeted_count++
@@ -310,13 +312,13 @@ export function summarize(records: AnalyticsRecord[]): AnalyticsSummary {
 		refunds: fromCents(summary.refunds),
 		contributions: fromCents(summary.contributions),
 		withdrawals: fromCents(summary.withdrawals),
-		pending_income: fromCents(summary.pending_income),
-		pending_spending: fromCents(summary.pending_spending),
-		pending_gross_spending: fromCents(summary.pending_gross_spending),
-		pending_refunds: fromCents(summary.pending_refunds),
+		incomplete_income: fromCents(summary.incomplete_income),
+		incomplete_spending: fromCents(summary.incomplete_spending),
+		incomplete_gross_spending: fromCents(summary.incomplete_gross_spending),
+		incomplete_refunds: fromCents(summary.incomplete_refunds),
 		surplus,
 		surplus_rate: income > 0 ? (surplus / income) * 100 : null,
-		pending_count: summary.pending_count,
+		incomplete_count: summary.incomplete_count,
 		unbudgeted_count: summary.unbudgeted_count,
 		daily,
 		categories,

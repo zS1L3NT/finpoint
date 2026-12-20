@@ -1,0 +1,13 @@
+diff --git a/src/logic/categories.ts b/src/logic/categories.ts
+--- a/src/logic/categories.ts
++++ b/src/logic/categories.ts
+@@ -23,7 +23,7 @@
+ 		parent_category_id: input.parent_category_id ?? null,
+ 		analytics_treatment:
+ 			v.oneOf(
+-				input.analytics_treatment || "automatic",
++				input.analytics_treatment || "spending",
+ 				"analytics_treatment",
+ 				TREATMENT_VALUES,
+ 				"Invalid Treatment.",
+Only in b/src/logic: categories.ts.orig

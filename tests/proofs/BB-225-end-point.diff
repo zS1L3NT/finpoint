@@ -1,0 +1,13 @@
+diff --git a/src/components/charts/sparkline.tsx b/src/components/charts/sparkline.tsx
+index 6a181fd8..3d639d33 100644
+--- a/src/components/charts/sparkline.tsx
++++ b/src/components/charts/sparkline.tsx
+@@ -65,7 +65,7 @@ export default function Sparkline({
+ 			/>
+ 			<motion.circle
+ 				initial={reduceMotion ? false : { opacity: 0 }}
+-				animate={{ opacity: 1 }}
++				animate={{ opacity: 0 }}
+ 				transition={{ duration: DURATION.base, delay: 0.2, ease: EASE_OUT }}
+ 				cx={x(last)}
+ 				cy={y(values[last] ?? 0)}

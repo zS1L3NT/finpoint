@@ -1,0 +1,12 @@
+diff --git a/src/components/charts/chart-frame.tsx b/src/components/charts/chart-frame.tsx
+index a2d26131..524de48d 100644
+--- a/src/components/charts/chart-frame.tsx
++++ b/src/components/charts/chart-frame.tsx
+@@ -139,7 +139,6 @@ export default function ChartFrame({
+ 						const timer = window.setTimeout(() => {
+ 							if (!press.current) return
+ 							press.current.reading = true
+-							setActive(press.current.index)
+ 						}, HOLD_MS)
+ 						press.current = { pointer: event.pointerId, index, timer, reading: false }
+ 					}}

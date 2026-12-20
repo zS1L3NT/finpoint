@@ -1,0 +1,13 @@
+diff --git a/src/logic/incomplete-records.ts b/src/logic/incomplete-records.ts
+index 2e9b56de..0c24198e 100644
+--- a/src/logic/incomplete-records.ts
++++ b/src/logic/incomplete-records.ts
+@@ -34,7 +34,7 @@ export function tallyAllocations(
+ }
+ 
+ export function isIncompleteRecord(amount: number, tally: AllocationTally | undefined): boolean {
+-	if (!tally || tally.count === 0) return true
++	if (!tally || tally.sum === 0) return true
+ 	return tally.sum !== amount || tally.pending > 0
+ }
+ 

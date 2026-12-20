@@ -4,7 +4,6 @@ import PageContent from "@/components/layout/page-content"
 import { Button } from "@/components/ui/button"
 import { pathDashboard, pathRecords } from "@/routes"
 
-/** Unmatched URLs: say so plainly and offer the way back, instead of silently landing elsewhere. */
 export default function NotFound() {
 	return (
 		<PageContent className="min-h-[calc(100svh-var(--header-height))] items-center justify-center">
@@ -13,13 +12,11 @@ export default function NotFound() {
 					<MapPinOff className="size-5" />
 				</span>
 				<div className="grid gap-2">
-					<p className="text-xs font-medium text-muted-foreground">Error 404</p>
 					<h2 className="text-xl font-semibold tracking-tight md:text-2xl">
 						Page not found
 					</h2>
 					<p className="text-xs text-muted-foreground">
-						This link doesn't lead anywhere in Finpoint. It may be mistyped or out of
-						date. Your data is untouched; it stays in this browser.
+						This link does not match any page. Your local data is untouched.
 					</p>
 				</div>
 				<div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">

@@ -1,17 +1,16 @@
-import { migrateRecordChoices } from "@/data/record-choices"
-import { migrateRecordLocations } from "@/data/record-places"
-// Abundant deterministic demo workspace for new users.
-// Generates ~4-5 months of accounts, statements, records, allocations,
-// budgets, Monthly Budgets, and amounts, then loads via importData (replaces all).
-// Dates are relative to today so dashboards and comparisons look alive;
-// the RNG is seeded so every load produces the same workspace.
+import type { AnalyticsTreatment } from "@/lib/analytics"
+// Owns: the deterministic demo workspace for new users: Accounts, Statements, Records, Allocations
+// and budgets.
+// Invariants: dates are relative to today so the Dashboard looks alive; the RNG is seeded so every
+// load builds the same workspace.
 
 import { DateTime } from "luxon"
 import { DEFAULT_CATEGORIES, DEFAULT_MONTHLY_BUDGETS } from "@/data/defaults"
 import { EXPORT_VERSION, type FinpointExport } from "@/data/export-import"
+import { migrateRecordChoices } from "@/data/record-choices"
+import { migrateRecordLocations } from "@/data/record-places"
 import { DEFAULT_LOCATION, DEFAULT_SETTINGS } from "@/data/settings"
-import { slugify } from "@/logic/shared"
-import type { AnalyticsTreatment } from "@/types"
+import { slugify } from "@/lib/utils"
 
 function mulberry32(seed: number) {
 	let state = seed
@@ -122,8 +121,6 @@ const DAILY: Meal[] = [
 	},
 ]
 
-// Occasional purchases on random days. Irregular spending is lumpy: a few
-// quiet months, then a bigger buy, so it never out-weighs Daily.
 const IRREGULAR: Meal[] = [
 	{
 		category: "healthcare",
@@ -163,7 +160,6 @@ const IRREGULAR: Meal[] = [
 	},
 ]
 
-// Fixed monthly charges: few and small, the way most people's are.
 const RECURRING: {
 	day: number
 	title: string
@@ -412,7 +408,6 @@ export function generateTestData(): FinpointExport {
 		})
 	}
 
-	// 150 days of daily life
 	for (let back = 149; back >= 0; back--) {
 		const day = today.minus({ days: back })
 		const meals = 2 + (rand() < 0.35 ? 1 : 0)
@@ -505,7 +500,6 @@ export function generateTestData(): FinpointExport {
 		}
 	}
 
-	// Travel trip cluster two months back
 	const trip = today.minus({ months: 2 }).set({ day: 12 })
 	const travel: [string, string, [number, number], string, number][] = [
 		["Scoot to Tokyo", "travel", [380, 460], "demo-uob-card", 0],
@@ -533,7 +527,6 @@ export function generateTestData(): FinpointExport {
 		})
 	})
 
-	// Extra unallocated imports for the allocator queue
 	for (let i = 0; i < 40; i++) {
 		const meal = pick(DAILY)
 		const day = today.minus({ days: Math.floor(rand() * 30) })
@@ -545,7 +538,6 @@ export function generateTestData(): FinpointExport {
 		)
 	}
 
-	// Replace-pending demo: handwritten placeholder + matching import
 	const pendingDay = today.minus({ days: 3 })
 	const pendingId = addStatement(
 		"demo-dbs-savings",
@@ -554,7 +546,7 @@ export function generateTestData(): FinpointExport {
 		-14.5,
 		true,
 	)
-	const pendingRecord = addRecord({
+	const incompleteRecord = addRecord({
 		title: "Pasar Malam",
 		people: "Jia Le",
 		location: "Bedok",
@@ -566,7 +558,7 @@ export function generateTestData(): FinpointExport {
 		allocate: "none",
 		account: "demo-dbs-savings",
 	})
-	tables.allocations.push({ statement_id: pendingId, record_id: pendingRecord, amount: -14.5 })
+	tables.allocations.push({ statement_id: pendingId, record_id: incompleteRecord, amount: -14.5 })
 	addStatement(
 		"demo-dbs-savings",
 		pendingDay.plus({ days: 1 }),
@@ -574,7 +566,6 @@ export function generateTestData(): FinpointExport {
 		-14.5,
 	)
 
-	// Budgets: one manual trip budget, one automatic monthly budget
 	const tripStart = trip.toFormat("yyyy-MM-dd")
 	tables.budgets.push({
 		id: "demo-budget-trip",
@@ -605,7 +596,6 @@ export function generateTestData(): FinpointExport {
 		tables.budget_records.push({ budget_id: "demo-budget-daily", record_id: record.id })
 	}
 
-	// MonthlyBudget amounts for recent months + defaults
 	const monthKeys: string[] = []
 	for (let back = 4; back >= 0; back--) {
 		monthKeys.push(today.minus({ months: back }).startOf("month").toFormat("yyyy-MM-dd"))
@@ -638,7 +628,6 @@ export function generateTestData(): FinpointExport {
 		})
 	}
 
-	// Mark full past months complete so comparisons light up
 	for (let back = 4; back >= 1; back--) {
 		const monthStart = today.minus({ months: back }).startOf("month")
 		if (monthStart.endOf("month") <= today) {

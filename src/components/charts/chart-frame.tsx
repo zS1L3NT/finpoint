@@ -76,7 +76,6 @@ export default function ChartFrame({
 		[],
 	)
 
-	// A shorter dataset (e.g. a 28-day month after a 31-day one) drops an index past its end.
 	const current = active !== null && active < count ? active : null
 	useEffect(() => onActive?.(current), [current, onActive])
 
@@ -133,7 +132,6 @@ export default function ChartFrame({
 					)}
 					onPointerDown={event => {
 						pointerType.current = event.pointerType
-						// The first finger owns the reading; later fingers are ignored.
 						if (event.pointerType === "mouse" || press.current) return
 						const index = pointed(event)
 						const timer = window.setTimeout(() => {
@@ -207,7 +205,6 @@ export default function ChartFrame({
 						data-slot="chart-tooltip"
 						className="pointer-events-none absolute top-3 z-10 grid gap-1 rounded-xl bg-popover/95 px-3 py-2 text-xs shadow-lg ring-1 ring-foreground/10 backdrop-blur-sm"
 						style={
-							// The card takes the wider side of the anchor and wraps to fit it.
 							anchor(current, size) > size.width / 2
 								? {
 										right: size.width - anchor(current, size) + 12,
@@ -227,7 +224,6 @@ export default function ChartFrame({
 	)
 }
 
-/** The default readout: a title, then one coloured row per series. */
 export function ReadoutRows({
 	title,
 	rows,

@@ -1,0 +1,13 @@
+diff --git a/src/components/dialogs/record-form-fields.tsx b/src/components/dialogs/record-form-fields.tsx
+index f3bf38ef..c9dfa561 100644
+--- a/src/components/dialogs/record-form-fields.tsx
++++ b/src/components/dialogs/record-form-fields.tsx
+@@ -365,7 +365,7 @@ export const RecordAllocations = withFieldGroup<
+ 				{rows.map(({ statement, allocable, onRemove }, index) => (
+ 					<motion.div
+ 						key={statement.id}
+-						layout="position"
++						layout
+ 						initial={{ opacity: 0, y: 6 }}
+ 						animate={{ opacity: 1, y: 0, transition: TRANSITION.base }}
+ 						exit={{ opacity: 0, scale: 0.98, transition: TRANSITION.fast }}

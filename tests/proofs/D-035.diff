@@ -1,0 +1,33 @@
+diff --git a/src/components/charts/spending-calendar.tsx b/src/components/charts/spending-calendar.tsx
+index 2d65fe3d..30d52d69 100644
+--- a/src/components/charts/spending-calendar.tsx
++++ b/src/components/charts/spending-calendar.tsx
+@@ -82,6 +82,7 @@ export default function SpendingCalendar({
+ 		value <= 0 ? 0 : Math.min(STEPS, Math.max(1, Math.ceil((value / cap) * STEPS)))
+ 	// A mouse previews a day in the strip below by hovering; selecting a day opens its Records.
+ 	const [preview, setPreview] = useState<string | null>(null)
++	const [picked, setPicked] = useState<string | null>(null)
+ 	// The calendar stays mounted across months, so a day kept from another month is ignored.
+ 	const shown = preview?.startsWith(start.toFormat("yyyy-MM-")) ? preview : null
+ 	const shownEntry = shown ? byDate.get(shown) : undefined
+@@ -118,7 +119,11 @@ export default function SpendingCalendar({
+ 							title={label}
+ 							aria-label={label}
+ 							disabled={future}
+-							onClick={() => onSelect(key)}
++							aria-pressed={picked === key}
++							onClick={() => {
++								setPicked(key)
++								onSelect(key)
++							}}
+ 							onPointerEnter={event => {
+ 								if (event.pointerType === "mouse" && !future) setPreview(key)
+ 							}}
+@@ -127,6 +132,7 @@ export default function SpendingCalendar({
+ 								"group relative flex aspect-square min-h-9 cursor-pointer flex-col justify-between rounded-md p-1 text-left ring-offset-2 ring-offset-card transition-[background-color,box-shadow] duration-150 ease-out motion-reduce:transition-none hover:ring-2 hover:ring-foreground/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default disabled:opacity-40 disabled:hover:ring-0 sm:p-1.5",
+ 								INK[level],
+ 								future && "border border-dashed bg-transparent",
++								picked === key && "ring-2 ring-primary",
+ 							)}
+ 							style={future ? undefined : { backgroundColor: heat(level) }}
+ 						>

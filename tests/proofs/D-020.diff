@@ -1,0 +1,28 @@
+diff --git a/app/(month)/page.tsx b/app/(month)/page.tsx
+index 59870ce3..538440ed 100644
+--- a/app/(month)/page.tsx
++++ b/app/(month)/page.tsx
+@@ -496,7 +496,6 @@ function SummaryBand({
+ 					value={formatCurrency(summary.income)}
+ 					detail={comparisonText(comparison.income, comparison.count)}
+ 					delta={deltaOf(comparison.income, comparison.count, "up")}
+-					spark={trend.map(month => month.income)}
+ 					sparkColor="var(--income)"
+ 					sparkPeriod={sparkPeriod}
+ 					href={sheet.href({ effective_income: "true" })}
+@@ -507,7 +506,6 @@ function SummaryBand({
+ 					value={formatCurrency(Math.abs(summary.spending))}
+ 					detail={comparisonText(comparison.spending, comparison.count)}
+ 					delta={deltaOf(comparison.spending, comparison.count, "down")}
+-					spark={trend.map(month => month.spending)}
+ 					sparkColor="var(--spending)"
+ 					sparkPeriod={sparkPeriod}
+ 					href={sheet.href({ effective_spending: "true" })}
+@@ -519,7 +517,6 @@ function SummaryBand({
+ 					detail="Income less personal spending"
+ 					tone={tone}
+ 					delta={deltaOf(comparison.surplus, comparison.count, "up")}
+-					spark={trend.map(month => month.surplus)}
+ 					sparkColor="var(--foreground)"
+ 					sparkPeriod={sparkPeriod}
+ 				/>

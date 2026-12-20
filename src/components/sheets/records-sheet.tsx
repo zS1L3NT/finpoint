@@ -22,21 +22,19 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import { useMonthParams } from "@/hooks/use-month-params"
 import { useRecordEditor } from "@/hooks/use-record-editor"
 import { type RecordsSheetFilters, useRecordsSheet } from "@/hooks/use-records-sheet"
-import { treatmentLabel } from "@/lib/analytics"
+import { type AnalyticsTreatment, treatmentLabel } from "@/lib/analytics"
 import { pluralize } from "@/lib/utils"
 import { listCategories } from "@/logic/categories"
 import { getMonthlyRecords, parseMonthlyFilters } from "@/logic/monthly"
 import { pathRecords } from "@/routes"
-import type { AnalyticsTreatment, Record } from "@/types"
+import type { Record } from "@/types"
 
 const byRecordDay = byDay<Record>("Record")
 
-/** The Records behind whatever was clicked on the Dashboard, without leaving it. */
 export default function RecordsSheet() {
 	const router = useRouter()
 	const { month, year } = useMonthParams()
 	const { filters, close } = useRecordsSheet()
-	// Phones get a bottom sheet; wider screens keep the side sheet.
 	const isMobile = useIsMobile()
 	const categories = useLiveQuery(() => listCategories(), [])
 	const { editingRecord, handleEdit, setEditingRecord } = useRecordEditor()
@@ -89,7 +87,7 @@ export default function RecordsSheet() {
 			shown?.effective_income === "true" ? "Income" : null,
 			shown?.effective_contributions === "true" ? "Contributions" : null,
 			shown?.effective_withdrawals === "true" ? "Withdrawals" : null,
-			shown?.is_allocated === "false" ? "Pending" : null,
+			shown?.is_allocated === "false" ? "Incomplete" : null,
 		]
 			.filter(Boolean)
 			.join(" · ") || "Records"
@@ -99,7 +97,7 @@ export default function RecordsSheet() {
 		!(start.day === 1 && end.hasSame(end.endOf("month"), "day"))
 			? start.hasSame(end, "day")
 				? start.toFormat("cccc, d MMMM yyyy")
-				: `${start.toFormat("d MMM")} – ${end.toFormat("d MMM yyyy")}`
+				: `${start.toFormat("d MMM")} - ${end.toFormat("d MMM yyyy")}`
 			: at.toFormat("MMMM yyyy")
 	const records = data?.records ?? []
 	const later = data?.future_records ?? []
@@ -108,7 +106,6 @@ export default function RecordsSheet() {
 		<Sheet open={!!filters} onOpenChange={isOpen => !isOpen && dismiss()}>
 			<SheetContent
 				ref={setContent}
-				// Escape closes the open Record editor first, not the sheet under it.
 				onEscapeKeyDown={event => editingRecord && event.preventDefault()}
 				side={isMobile ? "bottom" : "right"}
 				overlayClassName="supports-backdrop-filter:backdrop-blur-xs"

@@ -1,0 +1,21 @@
+diff --git a/app/settings/page.tsx b/app/settings/page.tsx
+--- a/app/settings/page.tsx
++++ b/app/settings/page.tsx
+@@ -143,7 +143,7 @@
+ 				<CardHeader className="border-b">
+ 					<CardTitle>Default filters</CardTitle>
+ 					<CardDescription>
+-						Initial date range for Records and Allocate to Records.
++						Initial date range.
+ 					</CardDescription>
+ 				</CardHeader>
+ 				<CardContent>
+@@ -164,7 +164,7 @@
+ 							<FormField
+ 								id="default_filter_end_date"
+ 								label="Default filter end date"
+-								description="Today hides future-dated Records by default."
++								description="Choose a date."
+ 							>
+ 								<Select
+ 									value={endDateToday ? "today" : "none"}

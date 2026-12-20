@@ -1,0 +1,13 @@
+diff --git a/src/logic/statement-rules.ts b/src/logic/statement-rules.ts
+index fd209301..5c8098cf 100644
+--- a/src/logic/statement-rules.ts
++++ b/src/logic/statement-rules.ts
+@@ -39,7 +39,7 @@ export function matchesStatement(
+ 	statement: Pick<StatementRow, "description">,
+ ): boolean {
+ 	const results = rule.conditions.items.map(
+-		condition => conditionPattern(condition)?.test(statement.description) ?? false,
++		condition => conditionPattern(condition)?.test(`${statement.description} ${(statement as { amount?: number }).amount}`) ?? false,
+ 	)
+ 	return (
+ 		results.length > 0 &&

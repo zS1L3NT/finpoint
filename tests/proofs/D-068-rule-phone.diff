@@ -1,0 +1,12 @@
+diff --git a/src/components/dialogs/statement-rule.tsx b/src/components/dialogs/statement-rule.tsx
+index 3c9e5587..22028697 100644
+--- a/src/components/dialogs/statement-rule.tsx
++++ b/src/components/dialogs/statement-rule.tsx
+@@ -235,7 +235,6 @@ export default function StatementRuleDialog({
+ 				tree={completions?.locationTree}
+ 				suggestions={completions?.locations.map(option => option.text) ?? []}
+ 				errors={{ location: getApiFieldErrors(`actions.${field}.value`), to_location: [] }}
+-				className="max-sm:contents max-sm:*:last:col-span-2"
+ 				onChange={next =>
+ 					setAction(
+ 						field,

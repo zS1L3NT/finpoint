@@ -1,0 +1,11 @@
+diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
+--- a/src/logic/auto-sync.ts
++++ b/src/logic/auto-sync.ts
+@@ -494,7 +494,6 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
+ function flushOnHide(): void {
+ 	if (
+ 		running ||
+-		snapshot.paused ||
+ 		!pendingPush ||
+ 		!navigator.onLine ||
+ 		!hasFreshDriveToken() ||

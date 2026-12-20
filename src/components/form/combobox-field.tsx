@@ -13,6 +13,7 @@ import {
 type Props<T> = FormFieldProps & {
 	value: T | null
 	placeholder?: string
+	clearLabel: string
 	emptyText?: string
 	limit?: number
 	items: T[]
@@ -32,6 +33,7 @@ export default function ComboboxField<T>({
 	className,
 	value,
 	placeholder,
+	clearLabel,
 	emptyText = "No items found.",
 	limit,
 	items,
@@ -92,6 +94,7 @@ export default function ComboboxField<T>({
 					aria-describedby={hinted ? `${id}-autopopulated` : undefined}
 					className={hinted ? AUTOPOPULATED_BORDER : undefined}
 					showClear
+					clearLabel={clearLabel}
 				/>
 				<ComboboxContent>
 					<ComboboxEmpty>{emptyText}</ComboboxEmpty>

@@ -1,13 +1,12 @@
 import { motion } from "framer-motion"
 import { UiIcon } from "@/components/icon"
-import { treatmentLabel } from "@/lib/analytics"
+import { type AnalyticsTreatment, treatmentLabel } from "@/lib/analytics"
+import { locationLabel } from "@/lib/locations"
 import { TRANSITION } from "@/lib/motion"
-import { locationLabel } from "@/lib/utils"
 import type { listMonthlyBudgets } from "@/logic/monthly-budgets"
-import type { RecordSuggestion } from "@/logic/suggestions"
-import type { AnalyticsTreatment, CategoryWithChildren, RuleField, RuleValue } from "@/types"
+import type { RecordSuggestion } from "@/logic/suggestion-engine"
+import type { CategoryWithChildren, RuleField, RuleValue } from "@/types"
 
-/** Display text for a rule value: names for ids, labels for treatments, people and places as written. */
 export function ruleValueLabel(
 	field: RuleField,
 	value: RuleValue | null,
@@ -16,13 +15,13 @@ export function ruleValueLabel(
 ) {
 	return field === "category_id"
 		? (categories.flatMap(c => [c, ...c.children]).find(c => c.id === value)?.name ??
-				"Unknown category")
+				"Unknown Category")
 		: field === "analytics_treatment"
 			? treatmentLabel(value as AnalyticsTreatment)
 			: field === "monthly_budget_id"
 				? value === null
 					? "Unbudgeted"
-					: (monthlyBudgets?.find(b => b.id === value)?.name ?? "Unknown monthly budget")
+					: (monthlyBudgets?.find(b => b.id === value)?.name ?? "Unknown Monthly Budget")
 				: Array.isArray(value)
 					? value.join(", ")
 					: typeof value === "object" && value !== null
@@ -30,7 +29,6 @@ export function ruleValueLabel(
 						: (value ?? "")
 }
 
-/** One-click chips learned from past Records; the field's current value never repeats as a chip. */
 export default function RuleSuggestions({
 	field,
 	value,
@@ -49,7 +47,6 @@ export default function RuleSuggestions({
 	const suggestions = all.filter(
 		item =>
 			item.field === field &&
-			// People already chosen and the place already entered never repeat as chips.
 			!(Array.isArray(value)
 				? value.includes(item.value as string)
 				: item.field === "location" && typeof value === "object" && value !== null
@@ -59,7 +56,6 @@ export default function RuleSuggestions({
 	if (!suggestions.length) return null
 	return (
 		<div className="flex flex-wrap gap-1.5" aria-label="Suggestions from past Records">
-			{/* Suggestions resolve after the creator opens, so the chips rise in one by one. */}
 			{suggestions.map((item, index) => (
 				<motion.button
 					key={label(item.value)}

@@ -1,6 +1,5 @@
+import type { AnalyticsTreatment } from "@/lib/analytics"
 import type { LocationPart } from "@/lib/locations"
-
-export type Appearance = "light" | "dark" | "system"
 
 export type Paginated<T> = {
 	data: T[]
@@ -75,26 +74,23 @@ export type Record = {
 	allocated_amount: number
 	/** Number of allocated statements, so zero-sum allocations stay distinct from empty ones. */
 	allocation_count?: number
-	is_pending: boolean
+	is_incomplete: boolean
+	incomplete_reasons: IncompleteReason[]
 	/** Allocated statements that are still Pending Statements. */
 	pending_statement_count?: number
 	category: Category
 	analytics_treatment: AnalyticsTreatment
 	treatment_choice: TreatmentChoice
 	monthly_budget_choice: MonthlyBudgetChoice
-	analytics_treatment_source: "category" | "manual"
 	revision: number
 	monthly_budget_id: string | null
-	monthly_budget_source: "category" | "manual" | null
 	monthly_budget?: MonthlyBudget | null
 }
 
-export type AnalyticsTreatment =
-	| "income"
-	| "spending"
-	| "saving_investment"
-	| "neutral"
-	| "automatic"
+export type IncompleteReason = {
+	label: "Mismatch" | "Pending"
+	reason: string
+}
 
 export type Category = {
 	id: string
@@ -134,44 +130,6 @@ export type MonthlyBudget = {
 	display_order: number
 	archived: boolean
 	amount?: number | null
-}
-
-export type AnalyticsSummary = {
-	income: number
-	spending: number
-	gross_spending: number
-	refunds: number
-	contributions: number
-	withdrawals: number
-	surplus: number
-	surplus_rate: number | null
-	pending_income: number
-	pending_spending: number
-	pending_gross_spending: number
-	pending_refunds: number
-	pending_count: number
-	unbudgeted_count: number
-	daily: Array<{
-		date: string
-		income: number
-		spending: number
-		contributions: number
-		withdrawals: number
-		net: number
-		records: number
-	}>
-	categories: Array<{
-		id: string
-		name: string
-		icon: string
-		color: string
-		spending: number
-		outflow: number
-		refunds: number
-		records: number
-		monthly_budget_spending: { [monthlyBudgetId: string]: number }
-	}>
-	monthlyBudgets: Array<MonthlyBudget & { spending: number; records: number }>
 }
 
 /** Rules only read the Statement description; text comparisons ignore case. */

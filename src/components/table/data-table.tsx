@@ -32,23 +32,26 @@ function DataTable<TData extends { id: string }, TValue>({
 	data,
 	columns,
 	header,
+	footer,
 	selectedIds,
 	emptyMessage,
-	getRowClassName,
 	mobileRow,
 	listHeader,
+	loading,
+	pageKey,
 	groupBy,
 	onRowClick,
 }: {
 	data: TData[]
 	columns: ColumnDef<TData, TValue>[]
 	header?: React.ReactNode
+	footer?: React.ReactNode
 	selectedIds?: string[]
 	emptyMessage?: string
-	getRowClassName?: (row: Row<TData>) => string | undefined
 	mobileRow?: (row: Row<TData>) => React.ReactNode
-	/** Heads the narrow-screen list, which otherwise has no header row. */
 	listHeader?: React.ReactNode
+	loading?: boolean
+	pageKey?: string
 	groupBy?: RowGroup<TData>
 	onRowClick?: (row: TData) => void
 }) {
@@ -59,7 +62,11 @@ function DataTable<TData extends { id: string }, TValue>({
 		getRowId: row => row.id,
 	})
 	const rows = table.getRowModel().rows
-	const { entrance, rowsKey } = useRowEntrance(false, rows.map(row => row.id).join("|"))
+	const { entrance, rowsKey } = useRowEntrance(
+		loading ?? false,
+		rows.map(row => row.id).join("|"),
+		pageKey,
+	)
 	const starts = groupStarts(
 		rows.map(row => row.original),
 		groupBy,
@@ -74,7 +81,6 @@ function DataTable<TData extends { id: string }, TValue>({
 	const clickRow = (row: TData) => (event: React.MouseEvent) => {
 		if (onRowClick && !isInteractiveTarget(event.target)) onRowClick(row)
 	}
-	// Only selectable tables animate rows leaving; elsewhere removals stay immediate.
 	const Leaving = selectedIds ? LeavingRows : Fragment
 	const leave = (ids: string[]) =>
 		selectedIds ? rowLeave(ids.every(id => selectedIds.includes(id))) : undefined
@@ -97,7 +103,7 @@ function DataTable<TData extends { id: string }, TValue>({
 					) : null}
 					<Fragment key={rowsKey}>
 						<Leaving>
-							{rows.length ? (
+							{loading ? null : rows.length ? (
 								rows.flatMap((row, index) => {
 									const group = starts.get(index)
 									return [
@@ -175,10 +181,10 @@ function DataTable<TData extends { id: string }, TValue>({
 							</TableRow>
 						))}
 					</TableHeader>
-					<TableBody>
+					<TableBody key={loading ? "loading" : "rows"}>
 						<Fragment key={rowsKey}>
 							<Leaving>
-								{rows.length ? (
+								{loading ? null : rows.length ? (
 									rows.flatMap((row, index) => {
 										const group = starts.get(index)
 										return [
@@ -208,7 +214,6 @@ function DataTable<TData extends { id: string }, TValue>({
 												className={cn(
 													onRowClick &&
 														"cursor-pointer hover:bg-muted/50 active:bg-muted/60",
-													getRowClassName?.(row),
 												)}
 											>
 												{row.getVisibleCells().map(cell => (
@@ -245,6 +250,8 @@ function DataTable<TData extends { id: string }, TValue>({
 					</TableBody>
 				</Table>
 			</div>
+
+			{footer}
 		</div>
 	)
 }

@@ -1,0 +1,15 @@
+diff --git a/src/data/seed.ts b/src/data/seed.ts
+index 89118a2c..f3615098 100644
+--- a/src/data/seed.ts
++++ b/src/data/seed.ts
+@@ -14,9 +14,7 @@ export const SEED_HASH_KEY = "seed_hash"
+ const STARTER_SEEDED_KEY = "seeded_v2"
+ 
+ export async function seedStarterDataOnce(): Promise<void> {
+-	const isNewEmptyWorkspace =
+-		!(await db.meta.get(STARTER_SEEDED_KEY)) &&
+-		Object.values(await tableCounts()).every(count => count === 0)
++	const isNewEmptyWorkspace = !(await db.meta.get(STARTER_SEEDED_KEY))
+ 
+ 	await db.transaction("rw", [db.meta, db.monthly_budgets, db.categories], async () => {
+ 		if (await db.meta.get(STARTER_SEEDED_KEY)) return

@@ -1,8 +1,11 @@
-// Mirrors `Api\AccountController` + `Account::appQuery`.
+// Owns: Account reads and edits, with each Account's Statement activity (counts, last activity,
+// 30-day flow).
+// Invariants: unallocated and pending counts use statement-enrichment's rule, so they agree with
+// the Statements list.
 
 import { DateTime } from "luxon"
 import { db } from "@/data/db"
-import { round2 } from "@/logic/shared"
+import { round2 } from "@/lib/utils"
 import { hasAllocable, tallyStatementAllocations } from "@/logic/statement-enrichment"
 import { Validator } from "@/logic/validate"
 import type { Account } from "@/types"
@@ -16,7 +19,6 @@ export type AccountActivity = {
 	outflow_30d: number
 }
 
-/** Per-account activity, in one pass over statements and allocations. */
 async function accountActivity(accountId?: string): Promise<Map<string, AccountActivity>> {
 	const statements = accountId
 		? await db.statements.where("account_id").equals(accountId).toArray()

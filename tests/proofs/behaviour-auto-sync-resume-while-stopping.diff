@@ -1,0 +1,13 @@
+diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
+index 12771696..16d8d228 100644
+--- a/src/logic/auto-sync.ts
++++ b/src/logic/auto-sync.ts
+@@ -504,7 +504,7 @@ function track(promise: Promise<unknown>): void {
+ }
+ 
+ function background(reason: "boot" | "dirty" | "focus" | "online"): Promise<void> {
+-	if (engine.state === "stopping") return Promise.resolve()
++	// admission removed
+ 	const run = cycle(reason)
+ 	if (engine.state !== "stopped") track(run)
+ 	return run

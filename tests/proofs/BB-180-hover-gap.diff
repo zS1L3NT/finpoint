@@ -1,0 +1,19 @@
+--- a/src/components/charts/chart-frame.tsx
++++ b/src/components/charts/chart-frame.tsx
+@@ -195,8 +195,14 @@
+ 							</clipPath>
+ 						</defs>
+ 					) : null}
+-					{background?.(size)}
+-					<g clipPath={intro ? `url(#${id}-intro)` : undefined}>{marks(size, current)}</g>
++					<defs>
++                        <clipPath id={`${id}-missing-middle`}>
++                            <rect width={size.width * 0.3} height={size.height} />
++                            <rect x={size.width * 0.44} width={size.width * 0.56} height={size.height} />
++                        </clipPath>
++                    </defs>
++                    {background?.(size)}
++					<g clipPath={!intro && current !== null && current >= count * 0.6 && current < count * 0.8 ? `url(#${id}-missing-middle)` : intro ? `url(#${id}-intro)` : undefined}>{marks(size, current)}</g>
+ 					{overlay?.(size, current)}
+ 				</svg>
+ 			) : null}

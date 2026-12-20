@@ -1,3 +1,8 @@
+// Owns: converting old Record, Statement Rule and Location text into today's shapes.
+// Invariants: shared by IndexedDB upgrades and legacy backup conversion; an old People string
+// becomes the first item of the list (D-079); a Location whose structure cannot be determined is
+// stored whole as the Place (D-075).
+
 import {
 	cityCountriesOf,
 	countryName,
@@ -35,7 +40,6 @@ export function migrateRuleActionPlaces(actions: Record<string, { value: unknown
 	)
 }
 
-/** Separators people use between parts of a place, most likely first. */
 const SEPARATORS = [",", ";", "|", " - ", " / "]
 
 /**
@@ -44,13 +48,12 @@ const SEPARATORS = [",", ";", "|", " - ", " / "]
  * are checked, so text written inner to outer ("Bedok, Singapore") or outer to inner
  * ("Singapore, Bedok") both work; whatever is left stays exactly as typed, separators and all.
  */
-export function legacyLocation(
+function legacyLocation(
 	text: string,
 	defaults: LocationDefaults,
 ): { place: string | null; city: string | null; country: string | null } {
 	const value = text.trim()
 	const separator = SEPARATORS.find(sep => value.includes(sep))
-	// Each part with where it sits in the text, so the rest can be cut out unchanged.
 	const parts: { name: string; start: number; end: number }[] = []
 	if (separator) {
 		let start = 0
@@ -66,7 +69,6 @@ export function legacyLocation(
 
 	let country: string | null = null
 	let city: string | null = null
-	// The country a city on the list is in, when the text does not name one.
 	let cityCountry: string | null = null
 	const plain = (name: string) => {
 		const known = countryName(name)
@@ -141,7 +143,6 @@ export function migrateRecordLocations(
 		return (legacy.place ? node(legacy.place, "place", parent) : parent)?.id ?? null
 	}
 	const records = rows.map(({ location, to_location, ...row }) => {
-		// Rows already holding Location ids pass through unchanged.
 		if (location === undefined && "location_id" in row) return row
 		const location_id = place(location)
 		return {

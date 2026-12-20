@@ -1,0 +1,22 @@
+diff --git a/src/logic/statements.ts b/src/logic/statements.ts
+index cd2d8d9d..433b11bb 100644
+--- a/src/logic/statements.ts
++++ b/src/logic/statements.ts
+@@ -141,7 +141,7 @@ export async function createPendingStatement(input: StatementInput) {
+ }
+ 
+ export async function updatePendingStatement(id: string, input: StatementInput) {
+-	return db.transaction("rw", [db.statements, db.allocations, db.accounts], async () => {
++	return db.transaction("rw", [db.statements, db.allocations, db.accounts, db.records], async () => {
+ 		const existing = await db.statements.get(id)
+ 		if (!existing) throw new Error("Statement not found.")
+ 		if (existing.is_pending !== 1) {
+@@ -164,6 +164,8 @@ export async function updatePendingStatement(id: string, input: StatementInput)
+ 			description: unmaskDescription(dto.description, existing.description),
+ 			amount: dto.amount,
+ 		})
++		for (const allocation of allocations)
++			await db.records.update(allocation.record_id, { amount: dto.amount })
+ 		const saved = await db.statements.get(id)
+ 		if (!saved) throw new Error("Statement not found.")
+ 

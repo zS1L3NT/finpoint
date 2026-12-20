@@ -1,0 +1,13 @@
+diff --git a/src/components/charts/chart-frame.tsx b/src/components/charts/chart-frame.tsx
+index a2d26131..3778e1f0 100644
+--- a/src/components/charts/chart-frame.tsx
++++ b/src/components/charts/chart-frame.tsx
+@@ -189,7 +189,7 @@ export default function ChartFrame({
+ 									height={size.height}
+ 									initial={{ width: 0 }}
+ 									animate={{ width: size.width }}
+-									transition={{ duration: CHART_INTRO_MS / 1000, ease: EASE_OUT }}
++									transition={{ duration: CHART_INTRO_MS / 1000, ease: "linear" }}
+ 									onAnimationComplete={() => setPlayed(introKey)}
+ 								/>
+ 							</clipPath>

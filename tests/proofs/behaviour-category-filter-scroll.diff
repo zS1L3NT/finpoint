@@ -1,0 +1,12 @@
+diff --git a/src/components/table/category-filter.tsx b/src/components/table/category-filter.tsx
+index fa93bbf8..4a7bf37b 100644
+--- a/src/components/table/category-filter.tsx
++++ b/src/components/table/category-filter.tsx
+@@ -62,7 +62,6 @@ export default function CategoryFilter({
+ 				    which scrolls the page too while the popup is still unplaced in the document. */}
+ 				<PopoverContent
+ 					align="start"
+-					positionMethod="fixed"
+ 					variant="filter"
+ 					className="w-[calc(100vw-2rem)] overflow-hidden sm:w-72"
+ 				>

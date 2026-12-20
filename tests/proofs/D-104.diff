@@ -1,0 +1,22 @@
+diff --git a/app/records/page.tsx b/app/records/page.tsx
+--- a/app/records/page.tsx
++++ b/app/records/page.tsx
+@@ -76,7 +76,6 @@
+ 		void handleEdit({ id: linked })
+ 		return dropPendingEdit
+ 	}, [linked, handleEdit, dropPendingEdit])
+-	useCloseWhenUnlinked(linked, () => setEditingRecord(null))
+ 	const closeRecord = () => {
+ 		setEditingRecord(null)
+ 		if (linked) setParams({ record: null }, { replace: true })
+diff --git a/app/statements/page.tsx b/app/statements/page.tsx
+--- a/app/statements/page.tsx
++++ b/app/statements/page.tsx
+@@ -49,7 +49,6 @@
+ 			isLinked = false
+ 		}
+ 	}, [linked])
+-	useCloseWhenUnlinked(linked, () => setOpenStatement(null))
+ 	const closeStatement = () => {
+ 		setOpenStatement(null)
+ 		if (linked) setParams({ statement: null }, { replace: true })

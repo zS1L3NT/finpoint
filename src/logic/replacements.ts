@@ -1,8 +1,20 @@
-// Port of `App\Support\StatementReplacement` (PHP -> TypeScript, same rules).
+// Owns: the Replace Pending workflow: the rules for replacing a Pending Statement with a confirmed
+// one, the ranked candidates and their review, and the replacement itself.
+// Invariants: same Account, a confirmed Statement with no Allocations, the same direction, and room
+// for the pending Allocations; the pending Allocations move to the replacement and the Pending
+// Statement is deleted in one transaction; candidates rank by the Statement similarity model
+// (D-082), and suggestions follow the description or an equal amount, never a date window.
 
+import { db, type StatementRow } from "@/data/db"
+import { duplicateStatementIds, removeStatementDismissals } from "@/logic/duplicates"
+import { paginateItems } from "@/logic/pagination"
+import { getRecord } from "@/logic/records"
 import { toCents } from "@/logic/shared"
+import { descriptionSimilarity, SAME_ACTIVITY } from "@/logic/similarity"
+import { enrichStatements, maskDescription } from "@/logic/statement-enrichment"
+import { ValidationError } from "@/logic/validate"
 
-export type ReplacementStatement = {
+type ReplacementStatement = {
 	id: string
 	account_id: string
 	amount: number
@@ -10,54 +22,54 @@ export type ReplacementStatement = {
 	is_pending: boolean
 }
 
-export type ReplacementAllocation = { amount: number }
+type ReplacementAllocation = { amount: number }
 
 export function replacementReason(
-	statement: ReplacementStatement,
+	confirmedStatement: ReplacementStatement,
 	pendingStatement: ReplacementStatement,
 	pendingAllocations: ReplacementAllocation[],
-	statementAllocations: ReplacementAllocation[] = [],
+	confirmedAllocations: ReplacementAllocation[] = [],
 ): string | null {
-	if (statement.is_pending) return "Choose an imported statement as the replacement."
-	if (!pendingStatement.is_pending) return "Choose a pending statement to replace."
-	if (statement.account_id !== pendingStatement.account_id) {
-		return "The imported and pending statements must belong to the same account."
+	if (confirmedStatement.is_pending) return "Choose an imported Statement as the replacement."
+	if (!pendingStatement.is_pending) return "Choose a Pending Statement to replace."
+	if (confirmedStatement.account_id !== pendingStatement.account_id) {
+		return "The imported and Pending Statements must belong to the same Account."
 	}
-	if (statementAllocations.length > 0) {
-		return "The imported statement must be fully unallocated."
+	if (confirmedAllocations.length > 0) {
+		return "The imported Statement must be fully unallocated."
 	}
 	if (pendingAllocations.length === 0) return null
 
-	const amount = toCents(statement.amount)
+	const amount = toCents(confirmedStatement.amount)
 	const allocations = pendingAllocations.map(a => toCents(a.amount))
 	const wrongSign = amount > 0 ? allocations.some(a => a <= 0) : allocations.some(a => a >= 0)
 	if (wrongSign) {
-		return "The pending allocations and imported statement must have the same direction."
+		return "The pending Allocations and imported Statement must have the same direction."
 	}
 
 	const allocated = allocations.reduce((sum, a) => sum + a, 0)
 	if ((amount > 0 && allocated > amount) || (amount < 0 && allocated < amount)) {
-		return "The imported statement does not have enough capacity for the pending allocations."
+		return "The imported Statement does not have enough capacity for the pending Allocations."
 	}
 	return null
 }
 
 export function ensureCanReplace(
-	statement: ReplacementStatement,
+	confirmedStatement: ReplacementStatement,
 	pendingStatement: ReplacementStatement,
 	pendingAllocations: ReplacementAllocation[],
-	statementAllocations: ReplacementAllocation[] = [],
+	confirmedAllocations: ReplacementAllocation[] = [],
 ): void {
 	const reason = replacementReason(
-		statement,
+		confirmedStatement,
 		pendingStatement,
 		pendingAllocations,
-		statementAllocations,
+		confirmedAllocations,
 	)
 	if (reason) throw new Error(reason)
 }
 
-export function dayDifference(a: string, b: string): number {
+function dayDifference(a: string, b: string): number {
 	const startOfDay = (value: string) => {
 		const date = value.split(" ")[0] ?? ""
 		const [y = 0, m = 1, d = 1] = date.split("-").map(Number)
@@ -67,30 +79,234 @@ export function dayDifference(a: string, b: string): number {
 }
 
 export function replacementComparison(
-	statement: ReplacementStatement,
+	confirmedStatement: ReplacementStatement,
 	pendingStatement: ReplacementStatement,
 	allocations: ReplacementAllocation[],
 ) {
-	const statementAmount = toCents(statement.amount)
+	const confirmedAmount = toCents(confirmedStatement.amount)
 	const pendingAmount = toCents(pendingStatement.amount)
 	const allocated = allocations.reduce((sum, a) => sum + toCents(a.amount), 0)
 	return {
-		amount_difference: Math.abs(statementAmount - pendingAmount) / 100,
-		day_difference: dayDifference(statement.datetime, pendingStatement.datetime),
-		is_exact_amount: statementAmount === pendingAmount,
+		amount_difference: Math.abs(confirmedAmount - pendingAmount) / 100,
+		day_difference: dayDifference(confirmedStatement.datetime, pendingStatement.datetime),
+		is_exact_amount: confirmedAmount === pendingAmount,
 		allocated_amount: allocated / 100,
-		remaining_allocable_amount: (statementAmount - allocated) / 100,
+		remaining_allocable_amount: (confirmedAmount - allocated) / 100,
 	}
 }
 
-const CARD_NUMBER = /\b\d{4}-\d{4}-\d{4}-(\d{4})\b/
+export async function replacePendingStatement(statementId: string, pendingId: string) {
+	return db.transaction(
+		"rw",
+		[db.statements, db.allocations, db.duplicate_dismissals],
+		async () => {
+			const statement = await db.statements.get(statementId)
+			const pending = await db.statements.get(pendingId)
+			if (!statement || !pending) throw new Error("Statement not found.")
+			const statementAllocations = await db.allocations
+				.where("statement_id")
+				.equals(statementId)
+				.toArray()
+			const pendingAllocations = await db.allocations
+				.where("statement_id")
+				.equals(pendingId)
+				.toArray()
+			ensureCanReplace(
+				{ ...statement, is_pending: statement.is_pending === 1 },
+				{ ...pending, is_pending: pending.is_pending === 1 },
+				pendingAllocations,
+				statementAllocations,
+			)
 
-export function maskDescription(description: string): string {
-	return description.replace(CARD_NUMBER, "XXXX-XXXX-XXXX-$1")
+			await db.allocations
+				.where("statement_id")
+				.equals(pendingId)
+				.modify({ statement_id: statementId })
+			await removeStatementDismissals([pendingId])
+			await db.statements.delete(pendingId)
+			const replacement = await db.statements.get(statementId)
+			if (!replacement) throw new Error("Statement not found.")
+
+			return replacement
+		},
+	)
 }
 
-/** A description edited from its masked form gets the stored card number back. */
-export function unmaskDescription(edited: string, stored: string): string {
-	const card = stored.match(CARD_NUMBER)
-	return card ? edited.replace(`XXXX-XXXX-XXXX-${card[1]}`, card[0]) : edited
+const enrich = (statements: StatementRow[]) => enrichStatements(statements, duplicateStatementIds)
+
+type ReplacementOptions = {
+	query?: string
+	scope?: "suggested" | "all"
+	page?: number
+	per_page?: number
+}
+
+async function replacementSimilarity() {
+	const [statements, allocations, records] = await Promise.all([
+		db.statements.toArray(),
+		db.allocations.toArray(),
+		db.records.toArray(),
+	])
+	const similarity = descriptionSimilarity(statements)
+	const titles = new Map(records.map(r => [r.id, r.title.toLowerCase()]))
+	const pendingIds = new Set(statements.filter(s => s.is_pending === 1).map(s => s.id))
+	const byTitle = new Map<string, string[]>()
+	for (const a of allocations) {
+		const title = titles.get(a.record_id)
+		if (title === undefined || pendingIds.has(a.statement_id)) continue
+		const list = byTitle.get(title)
+		if (list) list.push(a.statement_id)
+		else byTitle.set(title, [a.statement_id])
+	}
+
+	return (pendingId: string) => {
+		const examples = [
+			pendingId,
+			...allocations
+				.filter(a => a.statement_id === pendingId)
+				.flatMap(a => byTitle.get(titles.get(a.record_id) ?? "") ?? []),
+		]
+		return (statementId: string) =>
+			Math.max(...examples.map(id => similarity.compare(id, statementId)))
+	}
+}
+
+export async function replacementCandidates(pendingId: string, options: ReplacementOptions = {}) {
+	return rankReplacements(pendingId, options, await replacementSimilarity())
+}
+
+export async function suggestedReplacementCounts(pendingIds: string[]) {
+	const counts: Record<string, number> = {}
+	const similarity = await replacementSimilarity()
+	for (const id of pendingIds) {
+		const pending = await db.statements.get(id)
+		if (pending?.is_pending !== 1) continue
+		counts[id] = (
+			await rankReplacements(id, { scope: "suggested", per_page: 1 }, similarity)
+		).total
+	}
+	return counts
+}
+
+async function rankReplacements(
+	pendingId: string,
+	options: ReplacementOptions,
+	similarity: Awaited<ReturnType<typeof replacementSimilarity>>,
+) {
+	const pending = await db.statements.get(pendingId)
+	if (!pending) throw new Error("Statement not found.")
+	if (pending.is_pending !== 1)
+		throw new ValidationError({ pending_statement: ["Choose a Pending Statement to replace."] })
+
+	const scope = options.scope ?? "suggested"
+	const pendingAllocations = await db.allocations
+		.where("statement_id")
+		.equals(pendingId)
+		.toArray()
+
+	let rows = await db.statements.where("account_id").equals(pending.account_id).toArray()
+	rows = rows.filter(s => s.is_pending === 0)
+	const allocatedIds = new Set(
+		(
+			await db.allocations
+				.where("statement_id")
+				.anyOf(rows.map(s => s.id))
+				.toArray()
+		).map(a => a.statement_id),
+	)
+	rows = rows.filter(s => !allocatedIds.has(s.id))
+
+	if (scope === "suggested")
+		rows = rows.filter(s => (pending.amount > 0 ? s.amount > 0 : s.amount < 0))
+	if (options.query?.trim()) {
+		const q = options.query.trim().toLowerCase()
+		rows = rows.filter(s => maskDescription(s.description).toLowerCase().includes(q))
+	}
+
+	const pendingShape = { ...pending, is_pending: true }
+	const similarTo = similarity(pendingId)
+
+	let candidates = (await enrich(rows)).map(candidate => {
+		const reason = replacementReason(
+			{ ...candidate, account_id: pending.account_id, is_pending: false },
+			pendingShape,
+			pendingAllocations,
+			[],
+		)
+		return {
+			...candidate,
+			...replacementComparison(
+				{ ...candidate, account_id: pending.account_id, is_pending: false },
+				pendingShape,
+				pendingAllocations,
+			),
+			similarity: similarTo(candidate.id),
+			can_replace: reason === null,
+			disabled_reason: reason,
+		}
+	})
+
+	if (scope === "suggested")
+		candidates = candidates.filter(
+			c => c.can_replace && (c.similarity >= SAME_ACTIVITY || c.is_exact_amount),
+		)
+	candidates.sort(
+		(a, b) =>
+			Number(b.similarity >= SAME_ACTIVITY) - Number(a.similarity >= SAME_ACTIVITY) ||
+			Number(b.is_exact_amount) - Number(a.is_exact_amount) ||
+			b.similarity - a.similarity ||
+			a.amount_difference - b.amount_difference ||
+			Math.abs(a.day_difference) - Math.abs(b.day_difference) ||
+			a.id.localeCompare(b.id),
+	)
+
+	const page = options.page ?? 1
+	const perPage = Math.min(Math.max(1, options.per_page ?? 25), 100)
+
+	return paginateItems(candidates, page, perPage)
+}
+
+export async function replacementReview(pendingId: string, statementId: string) {
+	const pending = await db.statements.get(pendingId)
+	const statement = await db.statements.get(statementId)
+	if (!pending || !statement) throw new Error("Statement not found.")
+	if (pending.is_pending !== 1) {
+		throw new ValidationError({ pending_statement: ["Choose a Pending Statement to replace."] })
+	}
+	const pendingAllocations = await db.allocations
+		.where("statement_id")
+		.equals(pendingId)
+		.toArray()
+	const statementAllocations = await db.allocations
+		.where("statement_id")
+		.equals(statementId)
+		.toArray()
+
+	const reason = replacementReason(
+		{ ...statement, is_pending: statement.is_pending === 1 },
+		{ ...pending, is_pending: true },
+		pendingAllocations,
+		statementAllocations,
+	)
+	const [pendingEnriched, statementEnriched] = await enrich([pending, statement])
+	if (!pendingEnriched || !statementEnriched) throw new Error("Statement not found.")
+	const allocations = await Promise.all(
+		pendingAllocations.map(async a => ({
+			...(await getRecord(a.record_id)),
+			allocation_amount: a.amount,
+		})),
+	)
+
+	return {
+		pending_statement: pendingEnriched,
+		statement: statementEnriched,
+		allocations,
+		...replacementComparison(
+			{ ...statement, is_pending: statement.is_pending === 1 },
+			{ ...pending, is_pending: true },
+			pendingAllocations,
+		),
+		can_replace: reason === null,
+		disabled_reason: reason,
+	}
 }

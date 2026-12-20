@@ -31,12 +31,7 @@ export default function AccountsPage() {
 	return (
 		<>
 			<PageContent>
-				<PageHeader
-					title="Accounts"
-					subtitle="Bank accounts whose activity you import. Accounts are created automatically by the Importer."
-					description="Account directory"
-					icon="lucide:landmark"
-				/>
+				<PageHeader title="Accounts" subtitle="Created automatically by the Importer." />
 
 				<div className="relative max-w-sm">
 					<IconifyIcon
@@ -45,8 +40,8 @@ export default function AccountsPage() {
 					/>
 					<Input
 						type="search"
-						aria-label="Search accounts"
-						placeholder="Search accounts..."
+						aria-label="Search Accounts"
+						placeholder="Search Accounts..."
 						className="pl-8"
 						value={query}
 						onChange={event => handleQueryChange(event.target.value)}
@@ -56,8 +51,8 @@ export default function AccountsPage() {
 				{accounts === undefined ? null : accounts.length === 0 ? (
 					<p className="rounded-xl border border-dashed p-10 text-center text-xs text-muted-foreground">
 						{query
-							? "No accounts match your search."
-							: "No accounts yet. Import a bank export to create one."}
+							? "No Accounts match your search."
+							: "No Accounts yet. Import a bank export to create one."}
 					</p>
 				) : (
 					<div className="grid gap-4 @2xl/page:grid-cols-2 @5xl/page:grid-cols-3">

@@ -5,9 +5,9 @@
 			"src/**/*.{js,jsx,ts,tsx}",
 			"app/**/*.{js,jsx,ts,tsx}",
 			"tests/**/*.{ts,tsx}",
-			"!tests/domain/**",
 			"playwright.config.ts",
 			"!src/components/ui/**/*.*",
+			"!tests/tools/lint-fixtures",
 			"next.config.ts",
 			"*.json",
 			"*.jsonc"
@@ -66,6 +66,11 @@
 				"noNamespace": "error",
 				"noNonNullAssertion": "warn",
 				"useAsConstAssertion": "error",
+				"useImportType": "error",
+				"useFilenamingConvention": {
+					"level": "error",
+					"options": { "strictCase": false, "filenameCases": ["kebab-case"] }
+				},
 				"useBlockStatements": "off",
 				"useArrayLiterals": "off"
 			},
@@ -122,6 +127,53 @@
 	},
 	"overrides": [
 		{
+			"includes": ["src/components/table/filter-bar.tsx"],
+			"plugins": ["./lint/D-005.grit"]
+		},
+		{
+			"includes": ["app/**", "src/**", "!src/components/ui/**"],
+			"plugins": [
+				"./lint/D-013.grit",
+				"./lint/D-100.grit",
+				"./lint/D-102.grit",
+				"./lint/D-103.grit",
+				"./lint/allocator.grit"
+			]
+		},
+		{
+			"includes": ["app/**", "src/**", "!src/components/ui/**"],
+			"plugins": [
+				"./lint/motion.grit",
+				"./lint/react-types.grit",
+				"./lint/sync-state.grit",
+				"./lint/type-scale.grit"
+			]
+		},
+		{
+			"includes": ["app/**", "src/**", "!src/components/ui/**"],
+			"plugins": ["./lint/budget-amount.grit", "./lint/create-action.grit"]
+		},
+		{
+			"includes": ["app/**", "src/**", "!src/components/ui/**", "!src/lib/city-list.ts"],
+			"plugins": ["./lint/spelling.grit"]
+		},
+		{
+			"includes": ["app/**", "src/**", "!src/components/ui/**", "!src/lib/utils.ts"],
+			"plugins": ["./lint/plural.grit"]
+		},
+		{
+			"includes": ["src/logic/**", "!src/logic/validate.ts"],
+			"plugins": ["./lint/validation-error.grit"]
+		},
+		{
+			"includes": ["app/**", "src/components/**", "!src/components/ui/**"],
+			"plugins": ["./lint/D-025.grit", "./lint/D-039.grit", "./lint/D-101.grit"]
+		},
+		{
+			"includes": ["src/components/form/**", "src/components/dialogs/**"],
+			"plugins": ["./lint/D-061.grit"]
+		},
+		{
 			"includes": ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"],
 			"linter": {
 				"rules": {
@@ -154,6 +206,69 @@
 					}
 				}
 			}
+		},
+		{
+			"includes": ["app/**", "src/**", "!src/logic/**", "!src/data/**", "!app/providers.tsx"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["@/data", "@/data/**", "**/data", "**/data/**"],
+										"message": "Only src/logic reads or writes persistence: import a function from @/logic/* instead of @/data/*. app/providers.tsx alone boots and seeds the database. (layer rule)"
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/data/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"@/logic",
+											"@/logic/**",
+											"@/components/**",
+											"@/hooks/**",
+											"@/history",
+											"**/logic",
+											"**/logic/**",
+											"**/components/**",
+											"**/hooks/**",
+											"**/app/**"
+										],
+										"message": "Persistence sits below logic and UI: src/data imports only src/lib, src/routes and types, never @/logic/*, components, hooks or app/. (layer rule)"
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["app/**", "src/components/**", "!src/components/ui/**"],
+			"plugins": ["./lint/routes.grit"]
+		},
+		{
+			"includes": ["app/**", "src/components/**", "src/hooks/**", "!src/components/ui/**"],
+			"plugins": ["./lint/double-cast.grit"]
+		},
+		{
+			"includes": ["src/logic/**"],
+			"plugins": ["./lint/D-025.grit"]
 		}
 	]
 }

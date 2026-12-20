@@ -1,0 +1,13 @@
+diff --git a/src/components/form/field.tsx b/src/components/form/field.tsx
+index 1c66a547..c5e842b1 100644
+--- a/src/components/form/field.tsx
++++ b/src/components/form/field.tsx
+@@ -1,7 +1,7 @@
+ import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
+ import type { FieldErrorItem } from "@/hooks/use-api-form-errors"
+ 
+-export const AUTOPOPULATED_BORDER = "border-emerald-600 dark:border-emerald-400"
++export const AUTOPOPULATED_BORDER = ""
+ 
+ export const INCOMPLETE_BORDER = "border-amber-600 dark:border-amber-400"
+ 

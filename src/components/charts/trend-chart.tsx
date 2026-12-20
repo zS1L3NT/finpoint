@@ -3,7 +3,7 @@ import ChartFrame, { type ChartSize, ReadoutRows } from "@/components/charts/cha
 import { formatChartCurrency } from "@/lib/chart-currency"
 import { formatCurrency } from "@/lib/utils"
 
-export type TrendSeries = {
+type TrendSeries = {
 	key: string
 	label: string
 	values: Array<number | null>
@@ -25,11 +25,9 @@ export type TrendSeries = {
 	dots?: number[]
 }
 
-// The right gutter holds the value pills that replace a Y axis.
 const PAD = { top: 12, right: 48, bottom: 24 }
 const PILL_GAP = 18
 
-/** Daily values as one smooth line, with a fill fading towards $0. */
 export default function TrendChart({
 	label,
 	series,
@@ -390,7 +388,6 @@ export default function TrendChart({
 	)
 }
 
-// Each run of non-null values is its own subpath, so gaps stay gaps.
 function runs(values: Array<number | null>) {
 	return values.reduce<{ index: number; value: number }[][]>((result, value, index) => {
 		if (value === null) return result

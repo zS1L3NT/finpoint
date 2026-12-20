@@ -1,0 +1,13 @@
+diff --git a/src/lib/utils.ts b/src/lib/utils.ts
+index a7b6a1fb..3c9c7470 100644
+--- a/src/lib/utils.ts
++++ b/src/lib/utils.ts
+@@ -50,7 +50,7 @@ export const pluralize = (count: number, noun: string) =>
+ 	`${count} ${noun}${count === 1 ? "" : "s"}`
+ 
+ export const classForCurrency = (amount: number) => {
+-	return amount < 0 ? "text-destructive" : amount > 0 ? "text-creative" : "text-foreground"
++	return amount < 0 ? "text-creative" : amount > 0 ? "text-destructive" : "text-foreground"
+ }
+ 
+ export const selectableMonthlyBudgets = <T extends { id: string; archived: boolean }>(

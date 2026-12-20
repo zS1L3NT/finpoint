@@ -2,7 +2,7 @@ import ChartFrame, { type ChartSize, ReadoutRows } from "@/components/charts/cha
 import { formatChartCurrency } from "@/lib/chart-currency"
 import { cn, formatCurrency } from "@/lib/utils"
 
-export type BarSeries = {
+type BarSeries = {
 	key: string
 	label: string
 	color: string
@@ -13,11 +13,6 @@ export type BarSeries = {
 const PAD = { top: 12, right: 48 }
 const RADIUS = 3
 
-/**
- * Bars on the shared chart frame. `stack` piles series per index (negatives
- * below $0), `group` sets them side by side, and `share` stacks each index to
- * 100%. The active index stays bright while the rest dim.
- */
 export default function BarChart({
 	label,
 	labels,
@@ -35,6 +30,7 @@ export default function BarChart({
 	label: string
 	labels: string[]
 	series: BarSeries[]
+	/** `stack` piles series per index with negatives below $0, `group` sets them side by side, `share` stacks each index to 100%. */
 	layout: "stack" | "group" | "share"
 	tick: (index: number) => React.ReactNode
 	/** Indices that get a tick; every index by default. */
@@ -238,7 +234,6 @@ export default function BarChart({
 	)
 }
 
-// A bar from `high` (top edge) to `low` (bottom edge), rounding only its outer end.
 function bar(x: number, width: number, high: number, low: number, round: "top" | "bottom" | null) {
 	const r = round ? Math.min(RADIUS, width / 2, (low - high) / 2) : 0
 	return round === "bottom"

@@ -1,0 +1,947 @@
+{
+	"database": "finpoint",
+	"stores": {
+		"accounts": [
+			{
+				"id": "t1-acc-dbs",
+				"name": "Everyday Savings",
+				"balance": 12480.55,
+				"bank": "DBS"
+			},
+			{
+				"id": "t1-acc-uob",
+				"name": "One Card",
+				"balance": -842.2,
+				"bank": "UOB"
+			},
+			{
+				"id": "t1-acc-revolut",
+				"name": "Vault",
+				"balance": 2310,
+				"bank": "Revolut"
+			}
+		],
+		"statements": [
+			{
+				"id": "t1-s-salary",
+				"account_id": "t1-acc-dbs",
+				"datetime": "2026-10-01 09:02",
+				"description": "Monthly Salary · FAST Transfer 5123",
+				"amount": 5200,
+				"index": 1,
+				"is_pending": 0
+			},
+			{
+				"id": "t1-s-rent",
+				"account_id": "t1-acc-dbs",
+				"datetime": "2026-09-01 09:07",
+				"description": "Monthly Rent · PayNow Transfer 2201",
+				"amount": -1400,
+				"index": 1,
+				"is_pending": 0
+			},
+			{
+				"id": "t1-s-groceries",
+				"account_id": "t1-acc-dbs",
+				"datetime": "2026-10-05 18:26",
+				"description": "FairPrice Run · SGD 4412",
+				"amount": -84.2,
+				"index": 1,
+				"is_pending": 0
+			},
+			{
+				"id": "t1-s-transfer",
+				"account_id": "t1-acc-dbs",
+				"datetime": "2026-10-07 12:05",
+				"description": "Transfer to Vault · FAST 7788",
+				"amount": -250,
+				"index": 1,
+				"is_pending": 0
+			},
+			{
+				"id": "t1-s-partial",
+				"account_id": "t1-acc-uob",
+				"datetime": "2026-10-09 19:45",
+				"description": "Hawker Dinner · UOB ONE 3344",
+				"amount": -25,
+				"index": 1,
+				"is_pending": 0
+			},
+			{
+				"id": "t1-s-pending",
+				"account_id": "t1-acc-dbs",
+				"datetime": "2026-10-11 20:20",
+				"description": "Pasar malam snacks",
+				"amount": -14.5,
+				"index": 1,
+				"is_pending": 1
+			},
+			{
+				"id": "t1-s-nulls",
+				"account_id": "t1-acc-dbs",
+				"datetime": "2026-10-08 08:35",
+				"description": "Kopi Uncle · SGD 1092",
+				"amount": -12.5,
+				"index": 1,
+				"is_pending": 0
+			},
+			{
+				"id": "t1-s-unicode",
+				"account_id": "t1-acc-revolut",
+				"datetime": "2026-10-10 13:25",
+				"description": "Kōpi Gathering · Revolut 5566",
+				"amount": -33.33,
+				"index": 1,
+				"is_pending": 0
+			},
+			{
+				"id": "t1-s-split-a",
+				"account_id": "t1-acc-uob",
+				"datetime": "2026-10-12 15:06",
+				"description": "Uniqlo Basics · Contactless 1001",
+				"amount": -60,
+				"index": 1,
+				"is_pending": 0
+			},
+			{
+				"id": "t1-s-split-b",
+				"account_id": "t1-acc-uob",
+				"datetime": "2026-10-12 15:09",
+				"description": "Uniqlo Basics · Contactless 1002",
+				"amount": -40,
+				"index": 2,
+				"is_pending": 0
+			},
+			{
+				"id": "t1-s-refund",
+				"account_id": "t1-acc-uob",
+				"datetime": "2026-10-04 11:12",
+				"description": "Returned Kettle · Refund 9090",
+				"amount": 20,
+				"index": 1,
+				"is_pending": 0
+			},
+			{
+				"id": "t1-s-excluded",
+				"account_id": "t1-acc-dbs",
+				"datetime": "2026-08-15 09:36",
+				"description": "August Top-up · SGD 3131",
+				"amount": -45,
+				"index": 1,
+				"is_pending": 0
+			},
+			{
+				"id": "t1-s-auto-neg",
+				"account_id": "t1-acc-dbs",
+				"datetime": "2026-10-03 08:14",
+				"description": "MRT Fare · SimplyGo 2210",
+				"amount": -2.1,
+				"index": 1,
+				"is_pending": 0
+			},
+			{
+				"id": "t1-s-auto-pos",
+				"account_id": "t1-acc-dbs",
+				"datetime": "2026-10-03 08:15",
+				"description": "Cashback · SGD 2211",
+				"amount": 3.5,
+				"index": 2,
+				"is_pending": 0
+			},
+			{
+				"id": "t1-s-dup-a",
+				"account_id": "t1-acc-revolut",
+				"datetime": "2026-10-06 09:14",
+				"description": "DON DON DONKI PURCHASE 8821",
+				"amount": -28.9,
+				"index": 1,
+				"is_pending": 0
+			},
+			{
+				"id": "t1-s-dup-b",
+				"account_id": "t1-acc-revolut",
+				"datetime": "2026-10-06 09:14",
+				"description": "DON DON DONKI 8821 PURCHASE",
+				"amount": -28.9,
+				"index": 2,
+				"is_pending": 0
+			},
+			{
+				"id": "t1-s-sep-a",
+				"account_id": "t1-acc-revolut",
+				"datetime": "2026-10-13 10:00",
+				"description": "GRAB RIDE 7712",
+				"amount": -18,
+				"index": 1,
+				"is_pending": 0
+			},
+			{
+				"id": "t1-s-sep-b",
+				"account_id": "t1-acc-revolut",
+				"datetime": "2026-10-13 10:00",
+				"description": "GRAB RIDE 7713",
+				"amount": -18,
+				"index": 2,
+				"is_pending": 0
+			},
+			{
+				"id": "t1-s-free-1",
+				"account_id": "t1-acc-uob",
+				"datetime": "2026-10-02 12:00",
+				"description": "STARBUCKS 4455",
+				"amount": -6.8,
+				"index": 1,
+				"is_pending": 0
+			},
+			{
+				"id": "t1-s-free-2",
+				"account_id": "t1-acc-dbs",
+				"datetime": "2026-10-13 18:00",
+				"description": "SHENG SIONG 9902",
+				"amount": -52.4,
+				"index": 1,
+				"is_pending": 0
+			}
+		],
+		"duplicate_dismissals": [
+			{
+				"statement_id": "t1-s-sep-a",
+				"other_statement_id": "t1-s-sep-b"
+			}
+		],
+		"categories": [
+			{
+				"id": "t1-cat-groceries",
+				"name": "Groceries",
+				"icon": "apple",
+				"color": "#EF6C00",
+				"parent_category_id": null,
+				"analytics_treatment": "spending",
+				"default_monthly_budget_id": "t1-mb-daily"
+			},
+			{
+				"id": "t1-cat-dining",
+				"name": "Dining Out",
+				"icon": "utensils",
+				"color": "#F44336",
+				"parent_category_id": null,
+				"analytics_treatment": "spending",
+				"default_monthly_budget_id": "t1-mb-daily"
+			},
+			{
+				"id": "t1-cat-dessert",
+				"name": "Dessert",
+				"icon": "party-popper",
+				"color": "#EC407A",
+				"parent_category_id": "t1-cat-dining",
+				"analytics_treatment": "spending",
+				"default_monthly_budget_id": null
+			},
+			{
+				"id": "t1-cat-rent",
+				"name": "Housing",
+				"icon": "house",
+				"color": "#5C6BC0",
+				"parent_category_id": null,
+				"analytics_treatment": "spending",
+				"default_monthly_budget_id": "t1-mb-recurring"
+			},
+			{
+				"id": "t1-cat-shopping",
+				"name": "Shopping",
+				"icon": "shopping-bag",
+				"color": "#4FC3F7",
+				"parent_category_id": null,
+				"analytics_treatment": "spending",
+				"default_monthly_budget_id": null
+			},
+			{
+				"id": "t1-cat-income",
+				"name": "Income",
+				"icon": "dollar-sign",
+				"color": "#01BFA5",
+				"parent_category_id": null,
+				"analytics_treatment": "income",
+				"default_monthly_budget_id": null
+			},
+			{
+				"id": "t1-cat-saving",
+				"name": "Savings & Investments",
+				"icon": "chart-candlestick",
+				"color": "#26A69A",
+				"parent_category_id": null,
+				"analytics_treatment": "saving_investment",
+				"default_monthly_budget_id": null
+			},
+			{
+				"id": "t1-cat-transfer",
+				"name": "Transfer",
+				"icon": "arrow-left-right",
+				"color": "#78909C",
+				"parent_category_id": null,
+				"analytics_treatment": "neutral",
+				"default_monthly_budget_id": null
+			},
+			{
+				"id": "t1-cat-auto",
+				"name": "Auto Direction",
+				"icon": "navigation",
+				"color": "#AB47BD",
+				"parent_category_id": null,
+				"analytics_treatment": "automatic",
+				"default_monthly_budget_id": null
+			},
+			{
+				"id": "t1-cat-null",
+				"name": "Untyped",
+				"icon": "circle-question-mark",
+				"color": "#9E9E9E",
+				"parent_category_id": null,
+				"analytics_treatment": "automatic",
+				"default_monthly_budget_id": null
+			}
+		],
+		"locations": [
+			{
+				"id": "t1-l-sg",
+				"name": "Singapore",
+				"type": "country",
+				"parent_id": null
+			},
+			{
+				"id": "t1-l-sg-city",
+				"name": "Singapore",
+				"type": "city",
+				"parent_id": "t1-l-sg"
+			},
+			{
+				"id": "t1-l-bedok",
+				"name": "Bedok",
+				"type": "place",
+				"parent_id": "t1-l-sg-city"
+			},
+			{
+				"id": "t1-l-maxwell-food-centre",
+				"name": "Maxwell Food Centre",
+				"type": "place",
+				"parent_id": "t1-l-sg-city"
+			},
+			{
+				"id": "t1-l-tampines-mall",
+				"name": "Tampines Mall",
+				"type": "place",
+				"parent_id": "t1-l-sg-city"
+			},
+			{
+				"id": "t1-l-orchard",
+				"name": "Orchard",
+				"type": "place",
+				"parent_id": "t1-l-sg-city"
+			}
+		],
+		"records": [
+			{
+				"id": "t1-r-salary",
+				"title": "Monthly Salary",
+				"people": [],
+				"location_id": null,
+				"to_location_id": null,
+				"description": "Payroll credit",
+				"datetime": "2026-10-01 09:00",
+				"amount": 5200,
+				"category_id": "t1-cat-income",
+				"treatment_choice": {
+					"kind": "category"
+				},
+				"monthly_budget_choice": {
+					"kind": "category"
+				},
+				"revision": 1
+			},
+			{
+				"id": "t1-r-rent-prior",
+				"title": "Monthly Rent",
+				"people": [],
+				"location_id": null,
+				"to_location_id": null,
+				"description": "Housing payment",
+				"datetime": "2026-09-01 09:05",
+				"amount": -1400,
+				"category_id": "t1-cat-rent",
+				"treatment_choice": {
+					"kind": "category"
+				},
+				"monthly_budget_choice": {
+					"kind": "category"
+				},
+				"revision": 1
+			},
+			{
+				"id": "t1-r-groceries",
+				"title": "FairPrice Run",
+				"people": [],
+				"location_id": "t1-l-bedok",
+				"to_location_id": null,
+				"description": null,
+				"datetime": "2026-10-05 18:24",
+				"amount": -84.2,
+				"category_id": "t1-cat-groceries",
+				"treatment_choice": {
+					"kind": "category"
+				},
+				"monthly_budget_choice": {
+					"kind": "category"
+				},
+				"revision": 1
+			},
+			{
+				"id": "t1-r-transfer",
+				"title": "Transfer to Vault",
+				"people": [],
+				"location_id": null,
+				"to_location_id": null,
+				"description": "Between own accounts",
+				"datetime": "2026-10-07 12:00",
+				"amount": -250,
+				"category_id": "t1-cat-transfer",
+				"treatment_choice": {
+					"kind": "category"
+				},
+				"monthly_budget_choice": {
+					"kind": "category"
+				},
+				"revision": 1
+			},
+			{
+				"id": "t1-r-saving",
+				"title": "StashAway Deposit",
+				"people": [],
+				"location_id": null,
+				"to_location_id": null,
+				"description": "Auto-invest",
+				"datetime": "2026-10-05 08:00",
+				"amount": -500,
+				"category_id": "t1-cat-saving",
+				"treatment_choice": {
+					"kind": "category"
+				},
+				"monthly_budget_choice": {
+					"kind": "category"
+				},
+				"revision": 1
+			},
+			{
+				"id": "t1-r-partial",
+				"title": "Hawker Dinner",
+				"people": [
+					"Jia Le"
+				],
+				"location_id": "t1-l-maxwell-food-centre",
+				"to_location_id": null,
+				"description": null,
+				"datetime": "2026-10-09 19:40",
+				"amount": -60,
+				"category_id": "t1-cat-dining",
+				"treatment_choice": {
+					"kind": "category"
+				},
+				"monthly_budget_choice": {
+					"kind": "category"
+				},
+				"revision": 1
+			},
+			{
+				"id": "t1-r-pending",
+				"title": "Pasar Malam",
+				"people": [
+					"Jia Le"
+				],
+				"location_id": "t1-l-bedok",
+				"to_location_id": null,
+				"description": null,
+				"datetime": "2026-10-11 20:15",
+				"amount": -14.5,
+				"category_id": "t1-cat-dining",
+				"treatment_choice": {
+					"kind": "category"
+				},
+				"monthly_budget_choice": {
+					"kind": "category"
+				},
+				"revision": 1
+			},
+			{
+				"id": "t1-r-zero",
+				"title": "Rounding Adjustment",
+				"people": [],
+				"location_id": null,
+				"to_location_id": null,
+				"description": null,
+				"datetime": "2026-10-06 10:00",
+				"amount": 0,
+				"category_id": "t1-cat-null",
+				"treatment_choice": {
+					"kind": "explicit",
+					"value": "spending"
+				},
+				"monthly_budget_choice": {
+					"kind": "category"
+				},
+				"revision": 1
+			},
+			{
+				"id": "t1-r-nulls",
+				"title": "Kopi Run",
+				"people": [],
+				"location_id": null,
+				"to_location_id": null,
+				"description": null,
+				"datetime": "2026-10-08 08:30",
+				"amount": -12.5,
+				"category_id": "t1-cat-null",
+				"treatment_choice": {
+					"kind": "explicit",
+					"value": "spending"
+				},
+				"monthly_budget_choice": {
+					"kind": "category"
+				},
+				"revision": 1
+			},
+			{
+				"id": "t1-r-unicode",
+				"title": "Kōpi ☕ 早餐 Gathering 🇸🇬 — مرحبا — naïve façade über alles · 寿司 · crème brûlée · pad thai phở bánh mì tacos 0123456789 ab",
+				"people": [
+					"Rong Xin"
+				],
+				"location_id": "t1-l-tampines-mall",
+				"to_location_id": null,
+				"description": "Long label stress case",
+				"datetime": "2026-10-10 13:20",
+				"amount": -33.33,
+				"category_id": "t1-cat-groceries",
+				"treatment_choice": {
+					"kind": "category"
+				},
+				"monthly_budget_choice": {
+					"kind": "category"
+				},
+				"revision": 1
+			},
+			{
+				"id": "t1-r-split",
+				"title": "Uniqlo Basics",
+				"people": [],
+				"location_id": "t1-l-orchard",
+				"to_location_id": null,
+				"description": null,
+				"datetime": "2026-10-12 15:05",
+				"amount": -100,
+				"category_id": "t1-cat-shopping",
+				"treatment_choice": {
+					"kind": "category"
+				},
+				"monthly_budget_choice": {
+					"kind": "category"
+				},
+				"revision": 1
+			},
+			{
+				"id": "t1-r-refund",
+				"title": "Returned Kettle",
+				"people": [],
+				"location_id": null,
+				"to_location_id": null,
+				"description": "Refund to card",
+				"datetime": "2026-10-04 11:10",
+				"amount": 20,
+				"category_id": "t1-cat-shopping",
+				"treatment_choice": {
+					"kind": "category"
+				},
+				"monthly_budget_choice": {
+					"kind": "category"
+				},
+				"revision": 1
+			},
+			{
+				"id": "t1-r-excluded",
+				"title": "August Top-up",
+				"people": [],
+				"location_id": null,
+				"to_location_id": null,
+				"description": null,
+				"datetime": "2026-08-15 09:33",
+				"amount": -45,
+				"category_id": "t1-cat-groceries",
+				"treatment_choice": {
+					"kind": "category"
+				},
+				"monthly_budget_choice": {
+					"kind": "category"
+				},
+				"revision": 1
+			},
+			{
+				"id": "t1-r-auto-neg",
+				"title": "MRT Fare",
+				"people": [],
+				"location_id": null,
+				"to_location_id": null,
+				"description": null,
+				"datetime": "2026-10-03 08:12",
+				"amount": -2.1,
+				"category_id": "t1-cat-auto",
+				"treatment_choice": {
+					"kind": "category"
+				},
+				"monthly_budget_choice": {
+					"kind": "category"
+				},
+				"revision": 1
+			},
+			{
+				"id": "t1-r-auto-pos",
+				"title": "Cashback",
+				"people": [],
+				"location_id": null,
+				"to_location_id": null,
+				"description": null,
+				"datetime": "2026-10-03 08:13",
+				"amount": 3.5,
+				"category_id": "t1-cat-auto",
+				"treatment_choice": {
+					"kind": "category"
+				},
+				"monthly_budget_choice": {
+					"kind": "category"
+				},
+				"revision": 1
+			}
+		],
+		"allocations": [
+			{
+				"statement_id": "t1-s-salary",
+				"record_id": "t1-r-salary",
+				"amount": 5200
+			},
+			{
+				"statement_id": "t1-s-rent",
+				"record_id": "t1-r-rent-prior",
+				"amount": -1400
+			},
+			{
+				"statement_id": "t1-s-groceries",
+				"record_id": "t1-r-groceries",
+				"amount": -84.2
+			},
+			{
+				"statement_id": "t1-s-transfer",
+				"record_id": "t1-r-transfer",
+				"amount": -250
+			},
+			{
+				"statement_id": "t1-s-partial",
+				"record_id": "t1-r-partial",
+				"amount": -25
+			},
+			{
+				"statement_id": "t1-s-pending",
+				"record_id": "t1-r-pending",
+				"amount": -14.5
+			},
+			{
+				"statement_id": "t1-s-nulls",
+				"record_id": "t1-r-nulls",
+				"amount": -12.5
+			},
+			{
+				"statement_id": "t1-s-unicode",
+				"record_id": "t1-r-unicode",
+				"amount": -33.33
+			},
+			{
+				"statement_id": "t1-s-split-a",
+				"record_id": "t1-r-split",
+				"amount": -60
+			},
+			{
+				"statement_id": "t1-s-split-b",
+				"record_id": "t1-r-split",
+				"amount": -40
+			},
+			{
+				"statement_id": "t1-s-refund",
+				"record_id": "t1-r-refund",
+				"amount": 20
+			},
+			{
+				"statement_id": "t1-s-excluded",
+				"record_id": "t1-r-excluded",
+				"amount": -45
+			},
+			{
+				"statement_id": "t1-s-auto-neg",
+				"record_id": "t1-r-auto-neg",
+				"amount": -2.1
+			},
+			{
+				"statement_id": "t1-s-auto-pos",
+				"record_id": "t1-r-auto-pos",
+				"amount": 3.5
+			}
+		],
+		"budgets": [
+			{
+				"id": "t1-b-manual",
+				"name": "October Buffer",
+				"amount": 500,
+				"start_date": "2026-10-01",
+				"end_date": "2026-10-31",
+				"automatic": false
+			},
+			{
+				"id": "t1-b-auto",
+				"name": "October Daily",
+				"amount": 900,
+				"start_date": "2026-10-01",
+				"end_date": "2026-10-31",
+				"automatic": true
+			}
+		],
+		"budget_records": [
+			{
+				"budget_id": "t1-b-manual",
+				"record_id": "t1-r-groceries"
+			},
+			{
+				"budget_id": "t1-b-manual",
+				"record_id": "t1-r-unicode"
+			},
+			{
+				"budget_id": "t1-b-auto",
+				"record_id": "t1-r-groceries"
+			},
+			{
+				"budget_id": "t1-b-auto",
+				"record_id": "t1-r-partial"
+			},
+			{
+				"budget_id": "t1-b-auto",
+				"record_id": "t1-r-pending"
+			}
+		],
+		"monthly_budgets": [
+			{
+				"id": "t1-mb-daily",
+				"name": "Daily",
+				"color": "#38bdf8",
+				"display_order": 10,
+				"archived": false
+			},
+			{
+				"id": "t1-mb-recurring",
+				"name": "Recurring",
+				"color": "#a78bfa",
+				"display_order": 20,
+				"archived": false
+			},
+			{
+				"id": "t1-mb-travel",
+				"name": "Travel",
+				"color": "#fb7185",
+				"display_order": 40,
+				"archived": true
+			}
+		],
+		"monthly_budget_defaults": [
+			{
+				"monthly_budget_id": "t1-mb-daily",
+				"effective_month": "2026-08-01",
+				"amount": 950
+			},
+			{
+				"monthly_budget_id": "t1-mb-recurring",
+				"effective_month": "2026-08-01",
+				"amount": 1800
+			}
+		],
+		"monthly_budget_amounts": [
+			{
+				"monthly_budget_id": "t1-mb-daily",
+				"month": "2026-09-01",
+				"amount": 1000
+			},
+			{
+				"monthly_budget_id": "t1-mb-daily",
+				"month": "2026-10-01",
+				"amount": null
+			},
+			{
+				"monthly_budget_id": "t1-mb-recurring",
+				"month": "2026-10-01",
+				"amount": 0
+			},
+			{
+				"monthly_budget_id": "t1-mb-travel",
+				"month": "2026-09-01",
+				"amount": 500
+			}
+		],
+		"analytics_months": [
+			{
+				"month": "2026-09-01",
+				"coverage": "complete",
+				"covered_through": "2026-09-30",
+				"excluded_from_comparisons": false
+			},
+			{
+				"month": "2026-08-01",
+				"coverage": "complete",
+				"covered_through": "2026-08-31",
+				"excluded_from_comparisons": true
+			}
+		],
+		"statement_rules": [
+			{
+				"id": "t1-rule-starbucks",
+				"name": "Starbucks coffee",
+				"enabled": true,
+				"conditions": {
+					"mode": "all",
+					"items": [
+						{
+							"operator": "contains",
+							"value": "starbucks"
+						}
+					]
+				},
+				"actions": {
+					"title": {
+						"value": "Morning coffee"
+					},
+					"category_id": {
+						"value": "t1-cat-dining"
+					}
+				},
+				"created_at": "2026-10-01T00:01:00.000Z",
+				"updated_at": "2026-10-01T00:01:00.000Z"
+			},
+			{
+				"id": "t1-rule-raffles",
+				"name": "Raffles coffee",
+				"enabled": true,
+				"conditions": {
+					"mode": "any",
+					"items": [
+						{
+							"operator": "regex",
+							"value": "4455$"
+						}
+					]
+				},
+				"actions": {
+					"category_id": {
+						"value": "t1-cat-groceries"
+					}
+				},
+				"created_at": "2026-10-01T00:02:00.000Z",
+				"updated_at": "2026-10-01T00:02:00.000Z"
+			},
+			{
+				"id": "t1-rule-groceries",
+				"name": "Groceries",
+				"enabled": true,
+				"conditions": {
+					"mode": "any",
+					"items": [
+						{
+							"operator": "contains",
+							"value": "sheng siong"
+						},
+						{
+							"operator": "contains",
+							"value": "fairprice"
+						}
+					]
+				},
+				"actions": {
+					"title": {
+						"value": "Groceries"
+					},
+					"category_id": {
+						"value": "t1-cat-groceries"
+					},
+					"monthly_budget_id": {
+						"value": "t1-mb-recurring"
+					}
+				},
+				"created_at": "2026-10-01T00:03:00.000Z",
+				"updated_at": "2026-10-01T00:03:00.000Z"
+			},
+			{
+				"id": "t1-rule-grab",
+				"name": "Grab rides",
+				"enabled": false,
+				"conditions": {
+					"mode": "all",
+					"items": [
+						{
+							"operator": "equals",
+							"value": "grab ride 7712"
+						}
+					]
+				},
+				"actions": {
+					"title": {
+						"value": "Taxi"
+					}
+				},
+				"created_at": "2026-10-01T00:04:00.000Z",
+				"updated_at": "2026-10-01T00:04:00.000Z"
+			},
+			{
+				"id": "t1-rule-archived",
+				"name": "Archived travel",
+				"enabled": true,
+				"conditions": {
+					"mode": "all",
+					"items": [
+						{
+							"operator": "contains",
+							"value": "sheng"
+						}
+					]
+				},
+				"actions": {
+					"monthly_budget_id": {
+						"value": "t1-mb-travel"
+					},
+					"people": {
+						"value": [
+							"Sam"
+						]
+					}
+				},
+				"created_at": "2026-10-01T00:05:00.000Z",
+				"updated_at": "2026-10-01T00:05:00.000Z"
+			}
+		],
+		"settings": [
+			{
+				"key": "default_filter_start_date",
+				"value": "2026-10-01"
+			}
+		],
+		"meta": [
+			{
+				"key": "seeded_v1",
+				"value": "1"
+			},
+			{
+				"key": "seeded_v2",
+				"value": "1"
+			}
+		]
+	}
+}

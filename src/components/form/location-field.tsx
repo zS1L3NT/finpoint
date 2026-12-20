@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { AUTOPOPULATED_BORDER, type FieldErrorItem, FormField } from "@/components/form/field"
+import { AUTOPOPULATED_BORDER, FormField } from "@/components/form/field"
 import { UiIcon } from "@/components/icon"
 import {
 	Combobox,
@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/combobox"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import type { FieldErrorItem } from "@/hooks/use-api-form-errors"
 import {
 	expandKnownLocations,
 	LOCATION_TYPE_ICONS,
@@ -24,15 +25,12 @@ import {
 } from "@/lib/locations"
 import { cn } from "@/lib/utils"
 
-export type LocationInput = { location: string; to_location: string; split_location: boolean }
+type LocationInput = { location: string; to_location: string; split_location: boolean }
 
-/** A known Location as typed, with its parts so a suggestion can show its type. */
-export type LocationOption = { text: string; parts: LocationPart[] }
+type LocationOption = { text: string; parts: LocationPart[] }
 
-/** Every Location and the hidden defaults, so the field can show where text would be stored. */
-export type LocationTree = { rows: LocationNode[]; defaults: LocationDefaults }
+type LocationTree = { rows: LocationNode[]; defaults: LocationDefaults }
 
-/** One place, or where the Record went from and to; both modes stay named on screen. */
 export default function LocationField({
 	id,
 	label,
@@ -44,6 +42,7 @@ export default function LocationField({
 	autopopulated,
 	errors,
 	onChange,
+	className,
 }: {
 	id: string
 	label?: string
@@ -51,18 +50,17 @@ export default function LocationField({
 	placeholder?: string
 	places: LocationOption[]
 	tree?: LocationTree
-	/** Location text in the order to offer it. */
 	suggestions: string[]
 	autopopulated?: string
 	errors: { location: FieldErrorItem[]; to_location: FieldErrorItem[] }
 	onChange: (value: LocationInput) => void
+	className?: string
 }) {
 	const known = expandKnownLocations(suggestions)
 	const index = tree ? new LocationIndex(tree.rows, tree.defaults) : null
 	const types = new Map(
 		places.map(place => [place.text.toLowerCase(), place.parts[0]?.type ?? "place"]),
 	)
-	// Switching keeps both typed values, so a flip back and forth loses nothing.
 	const mode = (
 		<ToggleGroup
 			type="single"
@@ -89,19 +87,16 @@ export default function LocationField({
 	)
 
 	return (
-		<Field>
+		<Field className={className}>
 			{label ? (
 				<div className="flex items-center justify-between gap-2">
 					<FieldLabel htmlFor={id}>{label}</FieldLabel>
 					{mode}
 				</div>
 			) : (
-				// Field stretches its children; this row keeps the toggle compact and as tall as an
-				// input, so a side label lines up with it.
 				<div className="flex min-h-8 items-center">{mode}</div>
 			)}
 			{value.split_location ? (
-				// A move reads like its preview: a start ring joined by a dotted line to an end pin.
 				<div className="grid min-w-0 grid-cols-[1rem_minmax(0,1fr)] items-start gap-x-2 gap-y-2">
 					<span
 						aria-hidden="true"
@@ -113,7 +108,7 @@ export default function LocationField({
 					<PlaceInput
 						id={id}
 						placeholder="From"
-						ariaLabel="From location"
+						ariaLabel="From Location"
 						autopopulated={autopopulated}
 						value={value.location}
 						known={known}
@@ -128,7 +123,7 @@ export default function LocationField({
 					<PlaceInput
 						id={`${id}-to`}
 						placeholder="To"
-						ariaLabel="To location"
+						ariaLabel="To Location"
 						value={value.to_location}
 						known={known}
 						types={types}
@@ -181,15 +176,12 @@ function PlaceInput({
 	const hinted = !!autopopulated && !invalid
 	// Picking freezes the list while the popup exits.
 	const [frozenQuery, setFrozenQuery] = useState<string | null>(null)
-	// Opens on focus as well as on typing, so a filled field shows its levels straight away.
 	const [open, setOpen] = useState(false)
-	// A suggestion the user arrows or points to shows its levels in place of the typed text.
 	const [pointed, setPointed] = useState<string | null>(null)
 
 	const selected = known.find(s => s === value) ?? null
 	const activeInput = frozenQuery ?? value
 	const activeQuery = activeInput.trim()
-	// Only what the text leads to: an empty field lists nothing rather than every Location.
 	const matched = activeQuery ? locationInputSuggestions(activeInput, known) : []
 	const isNew = (query: string, list: string[]) =>
 		!!query && !query.endsWith(",") && !list.some(s => s.toLowerCase() === query.toLowerCase())
@@ -260,7 +252,6 @@ function PlaceInput({
 				<ComboboxContent
 					className={cn("w-(--anchor-width) min-w-0", !levels && "data-empty:hidden")}
 				>
-					{/* About four suggestions, so the levels below stay in view above a phone keyboard. */}
 					<ComboboxList className="max-h-[min(--spacing(30),calc(var(--available-height)---spacing(28)))]">
 						{(suggestion: string) => {
 							const isCreate = activeIsNew && suggestion === activeQuery
@@ -308,11 +299,6 @@ function PlaceInput({
 	)
 }
 
-/**
- * Where the typed or pointed-to text would be stored: one thin row per level, inner to outer,
- * each with its icon and the part it holds. An empty level names itself faintly; a new part and
- * the hidden default say so at the end of their row.
- */
 function LocationLevels({ levels }: { levels: ReturnType<LocationIndex["preview"]> }) {
 	if (typeof levels === "string")
 		return (

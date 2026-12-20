@@ -9,7 +9,7 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 	{
 		heading: "The service",
 		body: [
-			"Finpoint is a free, local-first personal finance tracker: it records imported account activity (statements) and the entries that explain it (records), plus budgets, categories, and monthly budgets. It is provided as-is, for personal, non-commercial use.",
+			"Finpoint is a free, local-first personal finance tracker: it records imported Account activity (Statements) and the entries that explain it (Records), plus Budgets, Categories, and Monthly Budgets. It is provided as-is, for personal, non-commercial use.",
 			"By using Finpoint you agree to these terms. If you do not agree, do not use it.",
 		],
 	},
@@ -23,15 +23,15 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 	{
 		heading: "How sync behaves",
 		body: [
-			"Google Drive sync copies the whole dataset at once — it does not merge individual edits. Writing overwrites the Drive copy; reading replaces this browser. If both sides changed since the last sync, you must pick a winner; the loser is replaced.",
+			"Google Drive sync copies the whole dataset at once - it does not merge individual edits. Writing overwrites the Drive copy; reading replaces this browser. If both sides changed since the last sync, you must pick a winner; the loser is replaced.",
 			"Sync before switching devices. Do not treat either copy as version history: keep your own backup files for anything irreplaceable.",
-			"Staying signed in is optional: connecting can store a sealed, encrypted grant in a cookie on your device so background sync keeps working without asking Google again. You can end it at any time with Disconnect (which also asks Google to invalidate the grant). If the sign-in service is ever unreachable, sync simply falls back to manual — your local data is unaffected.",
+			"Staying signed in is optional: connecting can store a sealed, encrypted grant in a cookie on your device so background sync keeps working without asking Google again. You can end it at any time with Disconnect (which also asks Google to invalidate the grant). If the sign-in service is ever unreachable, sync simply falls back to manual - your local data is unaffected.",
 		],
 	},
 	{
 		heading: "Not financial advice",
 		body: [
-			"Finpoint organizes numbers you enter or import. It is not a bank, broker, tax advisor, or financial advisor, and nothing it shows is financial, investment, tax, or legal advice. Verify important figures against your own records and consult a qualified professional before acting on them.",
+			"Finpoint organises numbers you enter or import. It is not a bank, broker, tax adviser, or financial adviser, and nothing it shows is financial, investment, tax, or legal advice. Verify important figures against your own records and consult a qualified professional before acting on them.",
 		],
 	},
 	{
@@ -43,7 +43,7 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 	{
 		heading: "Intellectual property",
 		body: [
-			"The app, its design, and its code belong to their respective owners and are protected by applicable intellectual-property laws. You receive a limited, personal, non-transferable, revocable license to use Finpoint for yourself — not to copy, resell, or pass it off as your own.",
+			"The app, its design, and its code belong to their respective owners and are protected by applicable intellectual-property laws. You receive a limited, personal, non-transferable, revocable licence to use Finpoint for yourself - not to copy, resell, or pass it off as your own.",
 		],
 	},
 	{
@@ -55,13 +55,13 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 	{
 		heading: "Warranty disclaimer",
 		body: [
-			"To the maximum extent permitted by law, Finpoint is provided “as is” and “as available,” without warranties of any kind — express, implied, or statutory — including accuracy, reliability, availability, fitness for a particular purpose, and non-infringement. In particular, we do not warrant that your data will survive browser clears, device loss, or failed syncs: that is what backups are for.",
+			"To the maximum extent permitted by law, Finpoint is provided “as is” and “as available,” without warranties of any kind - express, implied, or statutory - including accuracy, reliability, availability, fitness for a particular purpose, and non-infringement. In particular, we do not warrant that your data will survive browser clears, device loss, or failed syncs: that is what backups are for.",
 		],
 	},
 	{
 		heading: "Limitation of liability",
 		body: [
-			"To the maximum extent permitted by law, we are not liable for any indirect, incidental, special, consequential, or punitive damages — including lost data, lost profits, or financial decisions made using the app — even if advised of the possibility. Our total liability for any claim is limited to what you paid for the service: nothing, since it is free.",
+			"To the maximum extent permitted by law, we are not liable for any indirect, incidental, special, consequential, or punitive damages - including lost data, lost profits, or financial decisions made using the app - even if advised of the possibility. Our total liability for any claim is limited to what you paid for the service: nothing, since it is free.",
 		],
 	},
 	{
@@ -73,13 +73,13 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 	{
 		heading: "Changes and ending use",
 		body: [
-			"We may update these terms; material changes will be noted in the app with an updated date below, and continued use means acceptance. You may stop using Finpoint at any time — there is no account to cancel. Clearing the browser's site data removes your local data.",
+			"We may update these terms; material changes will be noted in the app with an updated date below, and continued use means acceptance. You may stop using Finpoint at any time - there is no account to cancel. Clearing the browser's site data removes your local data.",
 		],
 	},
 	{
 		heading: "General",
 		body: [
-			"If any provision is found unenforceable, the rest remain in effect. These documents are templates, not legal advice — have them reviewed by a lawyer, and replace this paragraph with your governing law and contact details before a public release.",
+			"If any provision is found unenforceable, the rest remain in effect. These documents are templates, not legal advice - have them reviewed by a lawyer, and replace this paragraph with your governing law and contact details before a public release.",
 		],
 	},
 ]
@@ -95,8 +95,6 @@ export default function TermsPage() {
 				<PageHeader
 					title="Terms of Service"
 					subtitle="The short version: free tool, your data, your backups, not financial advice."
-					description="Legal"
-					icon="lucide:scroll-text"
 				/>
 
 				<div className="grid max-w-5xl gap-6">

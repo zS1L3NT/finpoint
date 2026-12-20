@@ -1,0 +1,13 @@
+diff --git a/src/logic/validate.ts b/src/logic/validate.ts
+index d92c0f03..4a072bd6 100644
+--- a/src/logic/validate.ts
++++ b/src/logic/validate.ts
+@@ -21,7 +21,7 @@ export class ValidationError extends Error {
+ 	}
+ }
+ 
+-const FIELD_LABELS: Record<string, string> = { color: "Colour" }
++const FIELD_LABELS: Record<string, string> = {}
+ 
+ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+ const DATETIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/

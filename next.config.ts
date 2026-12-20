@@ -1,7 +1,17 @@
+import { realpathSync } from "node:fs"
 import type { NextConfig } from "next"
+import { PHASE_DEVELOPMENT_SERVER } from "next/constants"
 
-const nextConfig: NextConfig = {
+const nextConfig = (phase: string): NextConfig => ({
 	reactCompiler: true,
+	// Dev servers name their checkout so a browser test run never drives another
+	// worktree's server (tests/support/servers.ts). Production builds never send it.
+	...(phase === PHASE_DEVELOPMENT_SERVER && {
+		async headers() {
+			const value = encodeURIComponent(realpathSync(process.cwd()))
+			return [{ source: "/:path*", headers: [{ key: "x-finpoint-checkout", value }] }]
+		},
+	}),
 	async redirects() {
 		return [
 			{ source: "/settings/data", destination: "/sync", permanent: true },
@@ -16,6 +26,6 @@ const nextConfig: NextConfig = {
 			},
 		]
 	},
-}
+})
 
 export default nextConfig

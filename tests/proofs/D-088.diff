@@ -1,0 +1,12 @@
+diff --git a/app/budgets/[id]/page.tsx b/app/budgets/[id]/page.tsx
+index b503a422..a91e3fab 100644
+--- a/app/budgets/[id]/page.tsx
++++ b/app/budgets/[id]/page.tsx
+@@ -411,7 +411,6 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
+ 									recordHref={id =>
+ 										`${pathBudget(budget?.id ?? "")}?${new URLSearchParams({ records: "1", category: id })}`
+ 									}
+-									onSelect={category => openDrill({ category })}
+ 									footnote={null}
+ 								/>
+ 							) : (

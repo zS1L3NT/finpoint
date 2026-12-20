@@ -1,12 +1,12 @@
 # Issue tracker: Local Markdown
 
-Specs and tickets live under `.scratch/<feature-slug>/`.
+Specs and tickets live under `.scratch/<feature-slug>/`, which `.gitignore` keeps out of every commit.
 Do not publish them to GitHub Issues.
 
 ## Files
 
 - Spec: `spec.md`
-- Tickets: `issues/<NN>-<slug>.md`, numbered from `01` in dependency order.
+- Tickets: `issues/<NN>-<slug>.md`, numbered from `01` in dependency order. A plan with phases may name its tickets `phase-<n><letter>-<slug>.md` beside an `issues/phase-<n>-plan.md`.
 - Each ticket has its own file, acceptance criteria, and a `Blocked by` field.
 - Comments append under `## Comments`.
 
@@ -17,7 +17,7 @@ Do not publish them to GitHub Issues.
 - After implementation and verification: `Status: resolved`
 
 A ticket can start when all its blockers are resolved.
-Record completion evidence in the ticket.
+Record completion evidence in the ticket, under a `## Result` heading.
 
 ## Skill operations
 

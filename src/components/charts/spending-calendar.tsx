@@ -2,13 +2,11 @@
 
 import { DateTime } from "luxon"
 import { useState } from "react"
-import { cn, formatCurrency } from "@/lib/utils"
+import { cn, formatCurrency, pluralize } from "@/lib/utils"
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 const STEPS = 5
 const LEVELS = Array.from({ length: STEPS + 1 }, (_, level) => level)
-// One green whose strength grows with spending: only the cell's fill fades, so the
-// day and amount stay fully opaque. Ink turns dark once the green is strong.
 const STRENGTH = [0, 0.2, 0.38, 0.56, 0.78, 1]
 const INK = [
 	"text-muted-foreground",
@@ -28,7 +26,6 @@ function compact(value: number) {
 	return `$${Math.round(value)}`
 }
 
-/** Linear-interpolated quantile of an ascending list. */
 function quantile(sorted: number[], q: number) {
 	const position = (sorted.length - 1) * q
 	const lower = sorted[Math.floor(position)] ?? 0
@@ -49,10 +46,6 @@ function rampCap(sorted: number[]) {
 	return Math.min(max, q3 + 1.5 * (q3 - q1))
 }
 
-/**
- * Month-as-calendar heatmap of daily spending. Rhythm (weekends, paydays,
- * one-off spikes) reads at a glance in a way a 31-point line cannot.
- */
 export default function SpendingCalendar({
 	month,
 	year,
@@ -71,8 +64,6 @@ export default function SpendingCalendar({
 	const byDate = new Map(daily.map(day => [day.date, day]))
 	const max = Math.max(...daily.map(day => day.spending), 0)
 	const leading = start.weekday - 1
-	// Shade is proportional to the amount (so near-equal days always match), up to a cap
-	// that ignores outliers; anything past the cap takes the top shade.
 	const sorted = daily
 		.map(day => day.spending)
 		.filter(value => value > 0)
@@ -109,7 +100,7 @@ export default function SpendingCalendar({
 					const level = future ? 0 : step(spending)
 					const label = future
 						? `${date.toFormat("d MMMM")}: upcoming`
-						: `${date.toFormat("d MMMM")}: ${formatCurrency(spending)} spent${entry?.records ? ` across ${entry.records} Record${entry.records === 1 ? "" : "s"}` : ""}`
+						: `${date.toFormat("d MMMM")}: ${formatCurrency(spending)} spent${entry?.records ? ` across ${pluralize(entry.records, "Record")}` : ""}`
 					return (
 						<button
 							// Keyed by day number so a month change fades the heat colour in place.
@@ -151,14 +142,13 @@ export default function SpendingCalendar({
 								{formatCurrency(Math.max(shownEntry?.spending ?? 0, 0))}
 							</span>
 							{shownEntry?.records
-								? ` · ${shownEntry.records} Record${shownEntry.records === 1 ? "" : "s"}`
+								? ` · ${pluralize(shownEntry.records, "Record")}`
 								: ""}
 						</span>
 					</span>
 				) : (
 					<span className="flex min-h-8 items-center">
-						{spendDays} spending day{spendDays === 1 ? "" : "s"} ·{" "}
-						{formatCurrency(total)}
+						{pluralize(spendDays, "spending day")} · {formatCurrency(total)}
 					</span>
 				)}
 				<span className="flex items-center gap-1.5">
@@ -170,7 +160,7 @@ export default function SpendingCalendar({
 							style={{ backgroundColor: heat(level) }}
 						/>
 					))}
-					{max > 0 ? `${compact(cap)}${max > cap ? "+" : ""}` : "—"}
+					{max > 0 ? `${compact(cap)}${max > cap ? "+" : ""}` : "-"}
 				</span>
 			</div>
 		</div>

@@ -1,3 +1,7 @@
+// Owns: the datetime a new Record starts with, inferred from its Statements.
+// Invariants: only a date without a year needs the previous-year inference; indexed Statements
+// keep their date-only bank order, and index zero keeps an explicit time.
+
 import { DateTime } from "luxon"
 import { parseDatetime } from "@/lib/utils"
 import type { Statement } from "@/types"
@@ -30,7 +34,6 @@ export function inferRecordDatetime(
 						locale: "en",
 					})
 			if (!date.isValid) return []
-			// Only a date without a year needs the previous-year inference.
 			if (!numeric && date > statementDate.endOf("day")) {
 				date = DateTime.fromObject({
 					year: date.year - 1,
@@ -63,7 +66,6 @@ export function inferRecordDatetime(
 					{
 						date: statementDate,
 						source: "statement" as const,
-						// Indexed statements preserve date-only bank order; index zero keeps explicit times.
 						hasTime: statement.index === 0,
 					},
 				]

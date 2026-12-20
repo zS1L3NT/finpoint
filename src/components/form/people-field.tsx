@@ -20,7 +20,6 @@ type Props = FormFieldProps & {
 	onChange: (value: string[]) => void
 }
 
-/** People as chips, picked from everyone recorded before or typed in as someone new. */
 export default function PeopleField({
 	id,
 	label,
@@ -39,8 +38,6 @@ export default function PeopleField({
 	const anchor = useComboboxAnchor()
 	const [query, setQuery] = useState("")
 	const typed = query.trim()
-	// Chosen people keep their place in the suggestions' order; someone new is offered last, so
-	// Enter still completes a known name as it is typed.
 	const isNew =
 		!!typed &&
 		![...value, ...suggestions].some(person => person.toLowerCase() === typed.toLowerCase())
@@ -48,7 +45,6 @@ export default function PeopleField({
 	// Filter here as ComboboxField does: Base UI 1.4 keeps filtering by the query from before a
 	// pick, so the next name typed would still list the last one's matches.
 	const { contains } = ComboboxPrimitive.useFilter()
-	// Only names the text matches: an empty field lists no one.
 	const filteredItems = typed ? items.filter(item => contains(item, typed)) : []
 
 	return (
@@ -85,7 +81,6 @@ export default function PeopleField({
 						disabled={disabled}
 						aria-invalid={invalid}
 						aria-describedby={hinted ? `${id}-autopopulated` : undefined}
-						// A name typed but never picked is still meant, so leaving the field keeps it.
 						onBlur={event => {
 							if (
 								isNew &&

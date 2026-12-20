@@ -1,0 +1,15 @@
+// D-103: a two-word domain name capitalises both words everywhere (Monthly Budget, Statement
+// Rule, with their plurals), and the Records list's create action is Create Record, never
+// "Create New Record". "All budgets" (D-024) is not the Monthly Budget name and has no match.
+// Checks JSX text, JSX attribute strings, string literals and template chunks. Comments are exempt.
+// Scope: app/** and src/** except src/components/ui/** (biome.json overrides).
+language js
+
+or { JsxText(), JsxString(), JsStringLiteralExpression(), JsTemplateChunkElement() } as $text where {
+	$text <: r"(?s).*(?:\bmonthly\s+[Bb]udgets?\b|\bMonthly\s+budgets?\b|\bstatement\s+[Rr]ules?\b|\bStatement\s+rules?\b|\bCreate New Record\b).*",
+	register_diagnostic(
+		span = $text,
+		message = "A two-word domain name capitalises both words: write Monthly Budget and Statement Rule, and Create Record, never Create New Record. (D-103)",
+		severity = "error"
+	)
+}

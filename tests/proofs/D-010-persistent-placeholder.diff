@@ -1,0 +1,17 @@
+diff --git a/app/records/page.tsx b/app/records/page.tsx
+--- a/app/records/page.tsx
++++ b/app/records/page.tsx
+@@ -152,10 +152,12 @@
+ 		[paginated],
+ 	)
+ 
+-	if (recordsQuery === undefined || pageSize === undefined) return null
++	if (recordsQuery === undefined || pageSize === undefined)
++		return <div className="m-4 h-40 rounded-md bg-muted" />
+ 
+ 	return (
+ 		<>
++			<div className="m-4 h-40 rounded-md bg-muted" />
+ 			<PageContent>
+ 				<PageHeader
+ 					title="Records"

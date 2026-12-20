@@ -1,0 +1,12 @@
+diff --git a/src/logic/records.ts b/src/logic/records.ts
+--- a/src/logic/records.ts
++++ b/src/logic/records.ts
+@@ -363,7 +363,7 @@ async function checkMonthlyBudget({ monthly_budget: choice }: RecordDraft, existing?: RecordRow) {
+ 	const budget = await db.monthly_budgets.get(choice.id)
+ 	const kept =
+ 		existing?.monthly_budget_choice.kind === "explicit" &&
+-		existing.monthly_budget_choice.id === choice.id
++		true
+ 	if (!budget || (budget.archived && !kept))
+ 		throw new ValidationError({
+ 			monthly_budget_id: [

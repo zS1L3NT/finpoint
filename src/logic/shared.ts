@@ -1,28 +1,5 @@
-// Shared pure helpers for the logic layer: ids, money math, datetime shapes.
-// Validation lives in `@/logic/validate` — import ValidationError from there.
+// Owns: shared pure helpers for the logic layer: ids, money in integer cents, datetime shapes.
 
-import { round2 } from "@/lib/utils"
-
-export { round2 }
-
-export function slugify(value: string): string {
-	return value
-		.toLowerCase()
-		.normalize("NFKD")
-		.replace(/[\u0300-\u036f]/g, "")
-		.replace(/[^a-z0-9]+/g, "-")
-		.replace(/^-+|-+$/g, "")
-}
-
-export const TREATMENT_VALUES = [
-	"income",
-	"spending",
-	"saving_investment",
-	"neutral",
-	"automatic",
-] as const
-
-/** Exact decimal math via integer cents. */
 export function toCents(value: number | string): number {
 	const raw = String(value).trim()
 	const negative = raw.startsWith("-")
@@ -47,6 +24,11 @@ export function inputToStored(input: string): string {
 	return input.replace("T", " ")
 }
 
+export function inPeriod(datetime: string, period: { start_date: string; end_date: string }) {
+	const day = datetime.slice(0, 10)
+	return period.start_date <= day && day <= period.end_date
+}
+
 /** True when the Drive copy postdates the last sync. skewMs corrects a wrong
  * device clock using server-observed time (see getClockSkewMs): positive when
  * this device runs ahead. */
@@ -59,7 +41,6 @@ export function isRemoteNewer(
 	return new Date(remoteModifiedTime).getTime() > new Date(lastSyncAt).getTime() - skewMs
 }
 
-/** ISO timestamp -> "now", "5s ago", "5m ago", … (locale-aware). */
 export function formatRelativeTime(iso: string, now: number = Date.now()): string {
 	const seconds = Math.round((new Date(iso).getTime() - now) / 1000)
 	const abs = Math.abs(seconds)

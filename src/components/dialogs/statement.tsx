@@ -11,7 +11,7 @@ import {
 import { PendingStatementForm } from "@/components/dialogs/pending-statement"
 import RecordEditorDialog from "@/components/dialogs/record-editor"
 import Icon, { UiIcon as IconifyIcon } from "@/components/icon"
-import { formatRowTime, PendingBadge, RecordDetails } from "@/components/table/record-columns"
+import { formatRowTime, IncompleteBadge, RecordDetails } from "@/components/table/record-columns"
 import { StatementBadges } from "@/components/table/statement-columns"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog"
@@ -20,16 +20,12 @@ import { useRecordEditor } from "@/hooks/use-record-editor"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { bankMeta } from "@/lib/banks"
 import { themeColor } from "@/lib/palette"
-import { classForCurrency, cn, formatCurrency, parseDatetime, round2 } from "@/lib/utils"
+import { classForCurrency, cn, formatCurrency, hasTime, parseDatetime, round2 } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
 import { listCategories } from "@/logic/categories"
 import { getStatement, type StatementDetail } from "@/logic/statements"
 import type { Statement } from "@/types"
 
-/**
- * A Statement in a modal, read-only, with its allocated Records. A Pending Statement's Edit swaps
- * the same modal to its form; imported Statements change only by importing again.
- */
 export default function StatementDialog({
 	statement,
 	isOpen,
@@ -39,19 +35,16 @@ export default function StatementDialog({
 	statement: Statement
 	isOpen: boolean
 	setIsOpen: (isOpen: boolean) => void
-	/** Where the dialog mounts: the sheet it was opened from, when there is one. */
 	container?: HTMLElement | null
 }) {
 	const { open, setIsOpen, onOpenChangeComplete } = useDialogCloseAnimation(isOpen, onOpenChange)
 	const [mode, setMode] = useState<"view" | "edit">("view")
-	// Whether this opening has been to the form, so the preview hands focus back to Edit.
 	const [hasEdited, setHasEdited] = useState(false)
 	const editButton = useRef<HTMLButtonElement>(null)
 	const popup = useRef<HTMLDivElement>(null)
 	const { locked, run } = useSubmitLock(isOpen && mode === "edit")
 	const accounts = useLiveQuery(() => listAccounts(), [])
 	const categories = useLiveQuery(() => listCategories(), []) ?? []
-	// The preview follows saves, from this form or another tab, as they land.
 	const live = useLiveQuery(() => getStatement(statement.id).catch(() => null), [statement.id])
 	const current: StatementDetail = live ?? { ...statement, records: [] }
 	const { editingRecord, handleEdit, setEditingRecord } = useRecordEditor()
@@ -105,7 +98,6 @@ export default function StatementDialog({
 								focusFirstField
 								onDone={() => setMode("view")}
 								onDeleted={() => setIsOpen(false)}
-								// Allocations change from a Record or the Allocator, so here they stay read-only.
 								aside={<StatementAllocations statement={current} />}
 							/>
 						</>
@@ -163,7 +155,6 @@ function StatementDialogHeader({
 	)
 }
 
-/** What a row opens: the Statement and the Records it is allocated to. */
 function StatementPreview({
 	statement,
 	editButton,
@@ -173,7 +164,6 @@ function StatementPreview({
 }: {
 	statement: StatementDetail
 	editButton: React.RefObject<HTMLButtonElement | null>
-	/** Back from the form: Edit takes focus again, where the Save or Cancel press left off. */
 	focusEdit: boolean
 	onEdit: () => void
 	onOpenRecord?: (record: StatementDetail["records"][number]) => void
@@ -183,17 +173,13 @@ function StatementPreview({
 	}, [focusEdit, editButton])
 
 	const when = parseDatetime(statement.datetime)
-	// Midnight means "no time recorded".
-	const time =
-		when.isValid && when.toFormat("h:mm a") !== "12:00 AM" ? when.toFormat("h:mm a") : null
+	const time = when.isValid && hasTime(when) ? when.toFormat("h:mm a") : null
 
 	return (
 		<>
 			<StatementDialogHeader statement={statement} label="Statement" />
 
 			<DialogBody>
-				{/* Back from the form, the preview fades in where it was; opening, the popup enters whole. */}
-				{/* One column: the facts, then the Allocations. The header carries the description and amount. */}
 				<PreviewSections
 					className={cn(focusEdit && "fade-in animate-in duration-150 ease-out")}
 				>
@@ -243,7 +229,6 @@ function StatementPreview({
 				</PreviewSections>
 			</DialogBody>
 
-			{/* Imported Statements are read-only; the corner X and Escape close. */}
 			{statement.is_pending ? (
 				<DialogFooter>
 					<Button ref={editButton} type="button" onClick={onEdit}>
@@ -256,7 +241,6 @@ function StatementPreview({
 	)
 }
 
-/** The Records this Statement is allocated to, in the same place in both modes. */
 function StatementAllocations({
 	statement,
 	onOpenRecord,
@@ -266,7 +250,7 @@ function StatementAllocations({
 }) {
 	return (
 		<PreviewSection
-			title="Record allocations"
+			title="Record Allocations"
 			description={allocatedOf(
 				round2(statement.amount - statement.allocable_amount),
 				statement.amount,
@@ -276,13 +260,12 @@ function StatementAllocations({
 		>
 			<AllocationList
 				items={statement.records}
-				noun="record"
-				empty="No Records allocated. Allocate this Statement from a Record or the Allocator."
+				noun="Record"
+				empty="No Records allocated."
 				render={record => ({
 					media: <Icon {...record.category} size={14} />,
 					title: record.title,
-					badge: <PendingBadge record={record} />,
-					// The Records list's line: Monthly Budget, who and where, then when.
+					badge: <IncompleteBadge record={record} />,
 					details: (
 						<RecordDetails
 							record={record}

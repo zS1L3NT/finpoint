@@ -56,15 +56,14 @@ const VIEWS = {
 		hint: "similar description",
 		icon: "lucide:copy-check",
 		emptyTitle: "No duplicates found",
-		emptyDescription:
-			"Bank exports look clean. Switch to All same-day Statements to check by hand.",
+		emptyDescription: "Switch to All same-day Statements to check by hand.",
 	},
 	all: {
 		label: "All same-day Statements",
 		hint: "any description",
 		icon: "lucide:calendar-search",
 		emptyTitle: "No same-day Statements",
-		emptyDescription: "No two Statements share an account, day and amount.",
+		emptyDescription: "No two Statements share an Account, day and amount.",
 	},
 	dismissed: {
 		label: "Marked separate",
@@ -99,7 +98,6 @@ export default function FixDuplicatesPage() {
 	const [busy, setBusy] = useState(false)
 
 	const updateParams = (changes: Record<string, string>) => setParams({ ...changes, page: null })
-	// The first keystroke starts a search (one Back undoes it); refining it replaces that entry.
 	const updateQuery = (value: string) =>
 		setParams({ query: value, page: null }, { replace: url => !!url.get("query") })
 	const action = async (operation: () => Promise<unknown>) => {
@@ -146,9 +144,7 @@ export default function FixDuplicatesPage() {
 		<PageContent>
 			<PageHeader
 				title="Workflows"
-				subtitle="Review possible duplicate bank Statements and preserve the correct imported activity."
-				description="Statement cleanup"
-				icon="lucide:copy-check"
+				subtitle="Allocate Statements, fix duplicates and replace Pending Statements."
 			/>
 			<WorkflowTabs active="duplicates" />
 			<div className="flex flex-col gap-2">
@@ -158,7 +154,7 @@ export default function FixDuplicatesPage() {
 						className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
 					/>
 					<Input
-						aria-label="Search statement descriptions"
+						aria-label="Search Statement descriptions"
 						className={cn("pl-8", filterControlClass(!!query))}
 						placeholder="Search descriptions..."
 						value={query}
@@ -190,9 +186,9 @@ export default function FixDuplicatesPage() {
 							</Select>
 						</div>
 						<FilterSelect
-							name="account"
+							name="Account"
 							icon="lucide:landmark"
-							label="Filter account"
+							label="Filter Account"
 							value={accountId || null}
 							onValueChange={value => updateParams({ account_id: value ?? "" })}
 						>
@@ -209,7 +205,7 @@ export default function FixDuplicatesPage() {
 						/>
 					</FilterBar>
 					<p className="text-xs/relaxed text-muted-foreground lg:shrink-0 lg:whitespace-nowrap">
-						Same account · same day · same amount · {VIEWS[view].hint}
+						Same Account · same day · same amount · {VIEWS[view].hint}
 					</p>
 				</div>
 			</div>

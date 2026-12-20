@@ -1,0 +1,13 @@
+diff --git a/src/components/charts/chart-frame.tsx b/src/components/charts/chart-frame.tsx
+index a2d26131..b184eb0b 100644
+--- a/src/components/charts/chart-frame.tsx
++++ b/src/components/charts/chart-frame.tsx
+@@ -80,7 +80,7 @@ export default function ChartFrame({
+ 	const current = active !== null && active < count ? active : null
+ 	useEffect(() => onActive?.(current), [current, onActive])
+ 
+-	const intro = !reduceMotion && played !== introKey
++	const intro = false && played !== introKey
+ 	const pointed = (event: React.MouseEvent<SVGSVGElement>) =>
+ 		Math.min(
+ 			Math.max(

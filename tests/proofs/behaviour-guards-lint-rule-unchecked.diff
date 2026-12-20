@@ -1,0 +1,28 @@
+diff --git a/scripts/check-tests.ts b/scripts/check-tests.ts
+index 7952e4fb..edb095e2 100644
+--- a/scripts/check-tests.ts
++++ b/scripts/check-tests.ts
+@@ -739,23 +739,6 @@ const checks: Record<string, () => void> = {
+ 					report(t.file, `${id} is guarded by a ${decision.guard} (${register}:${decision.line}); move this test to a ${want} file`, t.line)
+ 			}
+ 		}
+-		const plugins = files("lint/*.grit")
+-		// A plugin counts only when it sits in a `plugins` array, at the top or in an override.
+-		let biome: { plugins?: unknown; overrides?: { plugins?: unknown }[] } = {}
+-		try {
+-			if (isFile("biome.json")) biome = JSON.parse(read("biome.json"))
+-		} catch {}
+-		const wired = new Set(
+-			[biome.plugins, ...(biome.overrides ?? []).map(override => override.plugins)]
+-				.flatMap(list => (Array.isArray(list) ? list : []))
+-				.filter((entry): entry is string => typeof entry === "string"),
+-		)
+-		for (const [id, { guard, line }] of decisions) {
+-			if (guard !== "lint rule") continue
+-			const plugin = plugins.find(file => read(file).includes(`(${id})`))
+-			if (!plugin) report(register, `${id} is guarded by a lint rule but no plugin in lint/ has a message ending with (${id}); add lint/${id}.grit`, line)
+-			else if (!wired.has(`./${plugin}`)) report("biome.json", `${plugin} guards ${id} but no override lists it under plugins; wire it in biome.json`)
+-		}
+ 		for (const [id, { guard, broken, line }] of decisions) {
+ 			if (guards.has(id) || !["browser test", "domain test"].includes(guard)) continue
+ 			const folder = guard === "browser test" ? "tests/features" : "tests/logic"

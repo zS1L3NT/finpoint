@@ -1,9 +1,7 @@
+import "server-only"
 import * as jose from "jose"
 
-// Server-only: refresh-token vault where the auth cookie IS the vault.
-// Nothing here may be imported by client components: it reads server secrets.
-
-export const AUTH_COOKIE_NAME = "finpoint_auth"
+const AUTH_COOKIE_NAME = "finpoint_auth"
 const AUTH_COOKIE_MAX_AGE = 60 * 60 * 24 * 30
 
 function encryptionKey(): Uint8Array {
@@ -56,7 +54,6 @@ export function clientIp(request: Request): string {
 	return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown"
 }
 
-/** The code exchange is same-origin by construction; reject anything else. */
 export function sameOrigin(request: Request): boolean {
 	const origin = request.headers.get("origin")
 	if (!origin) return true

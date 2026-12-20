@@ -1,8 +1,10 @@
-// Mirrors `Api\RecordController`, `Api\RecordMonthlyBudgetController`,
-// `Api\CompletionsController`, and `Record::appQuery`.
+// Owns: Record reads and writes, the Record read model and the Records list filters.
+// Invariants: updateRecord throws ConflictError when storage holds a newer revision than the editor
+// opened; createMatchingRecords is all or none; a new Monthly Budget choice must be active, but a
+// Record keeps an archived one; People list by frequency (D-079).
 
 import { db, type RecordRow } from "@/data/db"
-import { canUseMonthlyBudget } from "@/lib/analytics"
+import { canUseMonthlyBudget, TREATMENT_VALUES } from "@/lib/analytics"
 import {
 	type LocationIndex,
 	locationLabel,
@@ -10,28 +12,33 @@ import {
 	partsText,
 	shortParts,
 } from "@/lib/locations"
+import { round2 } from "@/lib/utils"
 import { compareRecords, contribution } from "@/logic/analytics"
 import { duplicateStatementIds } from "@/logic/duplicates"
+import { defineFilters, type ParamSource, parseFilters } from "@/logic/filter-params"
 import {
-	listParam,
-	looseFlagParam,
-	numberParam,
-	type ParamSource,
-	textParam,
-} from "@/logic/filter-params"
+	incompleteBadges,
+	isIncompleteRecord,
+	pendingStatementIds,
+	tallyAllocations,
+} from "@/logic/incomplete-records"
 import { loadLocations, placeLocation, pruneLocations } from "@/logic/locations"
-import { expandCategoryIds } from "@/logic/monthly-shared"
-import { isPendingRecord, pendingStatementIds, tallyAllocations } from "@/logic/pending"
 import { resolveRecordChoices } from "@/logic/record-choices"
 import { inferRecordDatetime } from "@/logic/record-defaults"
-import { inputToStored, newId, round2, TREATMENT_VALUES } from "@/logic/shared"
+import { inPeriod, inputToStored, newId } from "@/logic/shared"
 import {
 	compareStatements,
 	enrichStatement,
 	tallyStatementAllocations,
 } from "@/logic/statement-enrichment"
 import { ValidationError, Validator } from "@/logic/validate"
-import type { Allocation, AnalyticsTreatment, Record as AppRecord, Statement } from "@/types"
+import type {
+	Allocation,
+	Record as AppRecord,
+	MonthlyBudgetChoice,
+	Statement,
+	TreatmentChoice,
+} from "@/types"
 
 export type RecordDetail = AppRecord & {
 	statements: Array<Statement & { pivot: Allocation }>
@@ -61,23 +68,41 @@ export type RecordFilters = {
  * The Records list's URL filters; `query` is read separately. Flags also read `"1"` and `"0"`,
  * which links to this list have always accepted.
  */
+export const RECORD_FILTERS = defineFilters({
+	params: {
+		location: "text",
+		start_date: "text",
+		end_date: "text",
+		min_amount: "number",
+		max_amount: "number",
+		is_allocated: "looseFlag",
+		category_ids: "list",
+		monthly_budget_id: "text",
+		show_unbudgeted: "looseFlag",
+		effective_income: "looseFlag",
+		effective_spending: "looseFlag",
+		effective_contributions: "looseFlag",
+		effective_withdrawals: "looseFlag",
+		treatment: "text",
+	},
+	count: [
+		["query"],
+		["location"],
+		["start_date", "end_date"],
+		["min_amount", "max_amount"],
+		["is_allocated"],
+		[{ parsed: "category_ids" }],
+		["monthly_budget_id", { parsed: "show_unbudgeted" }],
+		["treatment"],
+		[{ parsed: "effective_income" }],
+		[{ parsed: "effective_spending" }],
+		[{ parsed: "effective_contributions" }],
+		[{ parsed: "effective_withdrawals" }],
+	],
+})
+
 export function parseRecordFilters(params: ParamSource): RecordFilters {
-	return {
-		location: textParam(params.get("location")),
-		start_date: textParam(params.get("start_date")),
-		end_date: textParam(params.get("end_date")),
-		min_amount: numberParam(params.get("min_amount")),
-		max_amount: numberParam(params.get("max_amount")),
-		is_allocated: looseFlagParam(params.get("is_allocated")),
-		category_ids: listParam(params.get("category_ids")),
-		monthly_budget_id: textParam(params.get("monthly_budget_id")),
-		show_unbudgeted: looseFlagParam(params.get("show_unbudgeted")),
-		effective_income: looseFlagParam(params.get("effective_income")),
-		effective_spending: looseFlagParam(params.get("effective_spending")),
-		effective_contributions: looseFlagParam(params.get("effective_contributions")),
-		effective_withdrawals: looseFlagParam(params.get("effective_withdrawals")),
-		treatment: textParam(params.get("treatment")),
-	}
+	return parseFilters(RECORD_FILTERS, params)
 }
 
 export class ConflictError extends Error {
@@ -87,7 +112,6 @@ export class ConflictError extends Error {
 	}
 }
 
-/** A list row shows each end's Place and Area, or its City and Country when it has neither. */
 function subtitle(
 	row: Pick<RecordRow, "people" | "location_id" | "to_location_id">,
 	index: LocationIndex,
@@ -101,10 +125,6 @@ function subtitle(
 	)
 }
 
-/**
- * People ordered by how many Records name them across the whole workspace, the most common
- * first; ties read alphabetically.
- */
 function byFrequency(records: Pick<RecordRow, "people">[]) {
 	const counts = new Map<string, number>()
 	for (const record of records)
@@ -115,26 +135,56 @@ function byFrequency(records: Pick<RecordRow, "people">[]) {
 		)
 }
 
-export async function enrichRecords(rows: RecordRow[]) {
+async function loadRecordContext() {
 	const index = await loadLocations()
 	const categories = new Map((await db.categories.toArray()).map(c => [c.id, c]))
 	const monthlyBudgets = new Map((await db.monthly_budgets.toArray()).map(b => [b.id, b]))
 	const byRecord = tallyAllocations(await db.allocations.toArray(), await pendingStatementIds())
-	const ordered = byFrequency(await db.records.toArray())
-	return rows.map(stored => {
-		const row = resolveRecordChoices(
-			{ ...stored, people: ordered(stored.people) },
-			categories.get(stored.category_id),
-		)
+	const records = await db.records.toArray()
+	return { index, categories, monthlyBudgets, byRecord, records, ordered: byFrequency(records) }
+}
+
+type RecordContext = Awaited<ReturnType<typeof loadRecordContext>>
+
+function missingCategory(id: string) {
+	return {
+		id,
+		name: id,
+		icon: "circle-question-mark",
+		color: "#9E9E9E",
+		parent_category_id: null,
+		analytics_treatment: "automatic" as const,
+		default_monthly_budget_id: null,
+		can_delete: false,
+		records_count: 0,
+		default_monthly_budget: null,
+	}
+}
+
+function resolveRecords(rows: RecordRow[], context: RecordContext) {
+	return rows.map(stored =>
+		resolveRecordChoices(
+			{ ...stored, people: context.ordered(stored.people) },
+			context.categories.get(stored.category_id),
+		),
+	)
+}
+
+function hydrateRecords(rows: ReturnType<typeof resolveRecords>, context: RecordContext) {
+	const { index, categories, monthlyBudgets, byRecord } = context
+	return rows.map(row => {
 		const entry = byRecord.get(row.id)
-		const allocated_amount = entry?.sum ?? 0
 		const category = categories.get(row.category_id)
-		return {
-			...row,
-			allocated_amount,
+		const allocation = {
+			allocated_amount: entry?.sum ?? 0,
 			allocation_count: entry?.count ?? 0,
 			pending_statement_count: entry?.pending ?? 0,
-			is_pending: isPendingRecord(row.amount, entry),
+			is_incomplete: isIncompleteRecord(row.amount, entry),
+		}
+		return {
+			...row,
+			...allocation,
+			incomplete_reasons: incompleteBadges({ amount: row.amount, ...allocation }),
 			location: index.text(row.location_id),
 			to_location: index.text(row.to_location_id),
 			location_parts: index.parts(row.location_id),
@@ -149,18 +199,7 @@ export async function enrichRecords(rows: RecordRow[]) {
 							? (monthlyBudgets.get(category.default_monthly_budget_id) ?? null)
 							: null,
 					}
-				: {
-						id: row.category_id,
-						name: row.category_id,
-						icon: "circle-question-mark",
-						color: "#9E9E9E",
-						parent_category_id: null,
-						analytics_treatment: "automatic" as const,
-						default_monthly_budget_id: null,
-						can_delete: false,
-						records_count: 0,
-						default_monthly_budget: null,
-					},
+				: missingCategory(row.category_id),
 			monthly_budget: row.monthly_budget_id
 				? (monthlyBudgets.get(row.monthly_budget_id) ?? null)
 				: null,
@@ -168,13 +207,16 @@ export async function enrichRecords(rows: RecordRow[]) {
 	})
 }
 
-export async function listRecords(filters: RecordFilters = {}) {
-	const categories = new Map((await db.categories.toArray()).map(c => [c.id, c]))
-	let rows = (await db.records.toArray()).map(r =>
-		resolveRecordChoices(r, categories.get(r.category_id)),
-	)
+export async function enrichRecords(rows: RecordRow[]) {
+	const context = await loadRecordContext()
+	return hydrateRecords(resolveRecords(rows, context), context)
+}
 
-	const index = await loadLocations()
+export async function listRecords(filters: RecordFilters = {}) {
+	const context = await loadRecordContext()
+	const { index } = context
+	let rows = resolveRecords(context.records, context)
+
 	const q = (filters.query ?? "").trim().toLowerCase()
 	if (q) {
 		rows = rows.filter(
@@ -200,8 +242,11 @@ export async function listRecords(filters: RecordFilters = {}) {
 	if (min_amount !== undefined) rows = rows.filter(r => r.amount >= min_amount)
 	if (max_amount !== undefined) rows = rows.filter(r => r.amount <= max_amount)
 	if (filters.category_ids?.length) {
-		const expanded = new Set(await expandCategoryIds(filters.category_ids))
-		rows = rows.filter(r => expanded.has(r.category_id))
+		const chosen = new Set(filters.category_ids)
+		rows = rows.filter(r => {
+			const parent = context.categories.get(r.category_id)?.parent_category_id
+			return chosen.has(r.category_id) || (!!parent && chosen.has(parent))
+		})
 	}
 	if (filters.monthly_budget_id)
 		rows = rows.filter(r => r.monthly_budget_id === filters.monthly_budget_id)
@@ -211,7 +256,6 @@ export async function listRecords(filters: RecordFilters = {}) {
 				canUseMonthlyBudget(r.analytics_treatment, r.amount) &&
 				r.monthly_budget_id === null,
 		)
-	// Each `effective_*` flag keeps the Records that count towards that Dashboard total.
 	const totals = (["income", "spending", "contributions", "withdrawals"] as const).filter(
 		total => filters[`effective_${total}`],
 	)
@@ -233,10 +277,10 @@ export async function listRecords(filters: RecordFilters = {}) {
 		rows = rows.filter(r => !attached.has(r.id))
 	}
 
-	let enriched = await enrichRecords(rows)
+	let enriched = hydrateRecords(rows, context)
 
-	if (filters.is_allocated === true) enriched = enriched.filter(r => !r.is_pending)
-	if (filters.is_allocated === false) enriched = enriched.filter(r => r.is_pending)
+	if (filters.is_allocated === true) enriched = enriched.filter(r => !r.is_incomplete)
+	if (filters.is_allocated === false) enriched = enriched.filter(r => r.is_incomplete)
 
 	enriched.sort(compareRecords)
 
@@ -276,99 +320,73 @@ export async function getRecord(id: string): Promise<RecordDetail> {
 
 export type RecordStatementInput = { id: string; amount: number }
 
-export type RecordInput = {
+/**
+ * What a Record write takes. The choices are already resolved: the editor builds them from its
+ * form, so the logic never reads a form's source flags.
+ */
+export type RecordDraft = {
 	title: string
-	people?: string[]
-	location?: string | null
+	people: string[]
+	location: string | null
 	/** A string, even an empty one, means the Record goes from `location` to here. */
-	to_location?: string | null
-	description?: string | null
+	to_location: string | null
+	description: string | null
 	datetime: string
 	amount: number
 	category_id: string
-	analytics_treatment?: string | null
-	monthly_budget_id?: string | null
-	monthly_budget_source?: string | null
-	statements?: RecordStatementInput[]
+	treatment: TreatmentChoice
+	monthly_budget: MonthlyBudgetChoice
+	statements: RecordStatementInput[]
 }
 
-function validateRecordInput(input: RecordInput) {
+function validateRecordDraft(draft: RecordDraft) {
 	const v = new Validator()
-	const title = v.text(input.title, "title")
-	const datetime = v.datetime(input.datetime, "datetime")
-	const amount = v.amount(input.amount, "amount")
-	const category_id = v.text(input.category_id, "category_id", "Select a category.")
-	if (input.analytics_treatment) {
+	const title = v.text(draft.title, "title")
+	const datetime = v.datetime(draft.datetime, "datetime")
+	const amount = v.amount(draft.amount, "amount")
+	const category_id = v.text(draft.category_id, "category_id", "Select a Category.")
+	if (draft.treatment.kind === "explicit")
 		v.oneOf(
-			input.analytics_treatment,
+			draft.treatment.value,
 			"analytics_treatment",
 			TREATMENT_VALUES,
-			"Invalid treatment.",
+			"Invalid Treatment.",
 		)
-	}
-	if (input.monthly_budget_source != null)
-		v.oneOf(
-			input.monthly_budget_source,
-			"monthly_budget_source",
-			["category", "manual"] as const,
-			"Invalid Monthly Budget choice.",
-		)
-	if (input.monthly_budget_id != null && typeof input.monthly_budget_id !== "string")
-		v.reject("monthly_budget_id", "Invalid Monthly Budget.")
-	if (
-		input.people != null &&
-		!(Array.isArray(input.people) && input.people.every(p => typeof p === "string"))
-	)
-		v.reject("people", "Invalid People.")
-	const people = [...new Set((input.people ?? []).map(p => p.trim()).filter(Boolean))]
-	// Going somewhere needs both ends; a single place stays optional.
-	const split = typeof input.to_location === "string"
+	const description = v.nullableText(draft.description)
+	const people = [...new Set(draft.people.map(p => p.trim()).filter(Boolean))]
+	const split = typeof draft.to_location === "string"
 	const rawLocation = split
-		? v.text(input.location, "location", "Enter where this started.")
-		: v.nullableText(input.location)
+		? v.text(draft.location, "location", "Enter where this started.")
+		: v.nullableText(draft.location)
 	const rawToLocation = split
-		? v.text(input.to_location, "to_location", "Enter where this ended.")
+		? v.text(draft.to_location, "to_location", "Enter where this ended.")
 		: null
 	const location = rawLocation ? normalizeLocation(rawLocation) : null
 	const to_location = rawToLocation ? normalizeLocation(rawToLocation) : null
 	if (split && rawLocation && !location) v.reject("location", "Enter where this started.")
 	if (split && rawToLocation && !to_location) v.reject("to_location", "Enter where this ended.")
 	v.throwIfInvalid()
-	return { ...input, title, people, location, to_location, datetime, amount, category_id }
-}
-
-function analyticsValues(
-	input: RecordInput,
-	existing?: RecordRow,
-): Pick<RecordRow, "treatment_choice" | "monthly_budget_choice"> {
 	return {
-		treatment_choice:
-			"analytics_treatment" in input
-				? input.analytics_treatment
-					? { kind: "explicit", value: input.analytics_treatment as AnalyticsTreatment }
-					: { kind: "category" }
-				: (existing?.treatment_choice ?? { kind: "category" }),
-		monthly_budget_choice:
-			input.monthly_budget_source === "category"
-				? { kind: "category" }
-				: "monthly_budget_id" in input
-					? input.monthly_budget_id
-						? { kind: "explicit", id: input.monthly_budget_id }
-						: { kind: "unbudgeted" }
-					: (existing?.monthly_budget_choice ?? { kind: "category" }),
+		...draft,
+		title,
+		people,
+		location,
+		to_location,
+		description,
+		datetime,
+		amount,
+		category_id,
 	}
 }
 
-/**
- * An explicit Monthly Budget must exist and be active; a Record that already has an archived
- * one keeps it, so its history stays editable.
- */
-async function checkMonthlyBudget(input: RecordInput, existing?: RecordRow) {
-	if (input.monthly_budget_source === "category" || !input.monthly_budget_id) return
-	const budget = await db.monthly_budgets.get(input.monthly_budget_id)
+type ValidDraft = ReturnType<typeof validateRecordDraft>
+
+async function checkMonthlyBudget({ monthly_budget: choice }: ValidDraft, existing?: RecordRow) {
+	if (choice.kind !== "explicit") return
+	const budget = await db.monthly_budgets.get(choice.id)
 	const kept =
 		existing?.monthly_budget_choice.kind === "explicit" &&
-		existing.monthly_budget_choice.id === input.monthly_budget_id
+		existing.monthly_budget_choice.id === choice.id
 	if (!budget || (budget.archived && !kept))
 		throw new ValidationError({
 			monthly_budget_id: [
@@ -377,29 +395,33 @@ async function checkMonthlyBudget(input: RecordInput, existing?: RecordRow) {
 		})
 }
 
-async function validateAllocations(
-	statements: RecordStatementInput[],
-	existing: Map<string, number> = new Map(),
-) {
+async function validateAllocations(statements: RecordStatementInput[], recordId?: string) {
 	const v = new Validator()
+	const existing = new Map(
+		recordId
+			? (await db.allocations.where("record_id").equals(recordId).toArray()).map(a => [
+					a.statement_id,
+					a.amount,
+				])
+			: [],
+	)
 	const ids = statements.map(s => s.id)
 	const rows = ids.length ? await db.statements.where("id").anyOf(ids).toArray() : []
 	const byId = new Map(rows.map(r => [r.id, r]))
-	const sums = new Map<string, number>()
-	for (const allocation of await db.allocations.where("statement_id").anyOf(ids).toArray()) {
-		sums.set(
-			allocation.statement_id,
-			round2((sums.get(allocation.statement_id) ?? 0) + allocation.amount),
-		)
-	}
+	const totals = tallyStatementAllocations(
+		await db.allocations.where("statement_id").anyOf(ids).toArray(),
+	)
 	statements.forEach((item, index) => {
 		const statement = byId.get(item.id)
 		if (ids.indexOf(item.id) !== index) {
-			v.reject(`statements.${index}.id`, "This Statement is already attached.")
+			v.reject(
+				`statements.${index}.id`,
+				"This Statement is already allocated to this Record.",
+			)
 			return
 		}
 		if (!statement) {
-			v.reject(`statements.${index}.id`, "Invalid statement.")
+			v.reject(`statements.${index}.id`, "Invalid Statement.")
 			return
 		}
 		const amount = round2(Number(item.amount))
@@ -408,7 +430,7 @@ async function validateAllocations(
 			return
 		}
 		const prior = existing.get(item.id) ?? 0
-		const allocable = round2(statement.amount - (sums.get(item.id) ?? 0) + prior)
+		const allocable = round2(statement.amount - (totals.get(item.id)?.sum ?? 0) + prior)
 		if (statement.amount > 0) {
 			if (amount <= 0) v.reject(`statements.${index}.amount`, "The amount must be positive.")
 			else if (round2(allocable - amount) < 0) {
@@ -424,72 +446,70 @@ async function validateAllocations(
 	v.throwIfInvalid()
 }
 
-function budgetCovers(budget: { start_date: string; end_date: string }, datetime: string): boolean {
-	const day = datetime.slice(0, 10)
-	return budget.start_date <= day && day <= budget.end_date
+async function checkAgainstStorage(dto: ValidDraft, existing?: RecordRow) {
+	const category = await db.categories.get(dto.category_id)
+	if (!category) throw new ValidationError({ category_id: ["Select a Category."] })
+	await checkMonthlyBudget(dto, existing)
+	await validateAllocations(dto.statements, existing?.id)
+	return category
 }
 
-export async function createRecord(input: RecordInput) {
-	const dto = validateRecordInput(input)
+const recordWriteTables = () => [
+	db.records,
+	db.allocations,
+	db.budgets,
+	db.budget_records,
+	db.categories,
+	db.statements,
+	db.monthly_budgets,
+	db.locations,
+	db.settings,
+]
 
-	const statements = dto.statements ?? []
+async function persistedFields(dto: ValidDraft) {
+	const index = await loadLocations()
+	return {
+		title: dto.title,
+		people: dto.people,
+		location_id: await placeLocation(index, dto.location, "location"),
+		to_location_id: await placeLocation(index, dto.to_location, "to_location"),
+		description: dto.description,
+		datetime: inputToStored(dto.datetime),
+		amount: dto.amount,
+		category_id: dto.category_id,
+		treatment_choice: dto.treatment,
+		monthly_budget_choice: dto.monthly_budget,
+	}
+}
 
-	return db.transaction(
-		"rw",
-		[
-			db.records,
-			db.allocations,
-			db.budgets,
-			db.budget_records,
-			db.categories,
-			db.statements,
-			db.monthly_budgets,
-			db.locations,
-			db.settings,
-		],
-		async () => {
-			const category = await db.categories.get(dto.category_id)
-			if (!category) throw new ValidationError({ category_id: ["Select a category."] })
-			await checkMonthlyBudget(dto)
-			await validateAllocations(statements)
-			const index = await loadLocations()
-			const location_id = await placeLocation(index, dto.location, "location")
-			const to_location_id = await placeLocation(index, dto.to_location, "to_location")
+async function writeAllocations(recordId: string, statements: RecordStatementInput[]) {
+	for (const item of statements) {
+		await db.allocations.add({
+			statement_id: item.id,
+			record_id: recordId,
+			amount: round2(Number(item.amount)),
+		})
+	}
+}
 
-			const analytics = analyticsValues(dto)
-			const id = newId()
-			await db.records.add({
-				id,
-				title: dto.title.trim(),
-				people: dto.people,
-				location_id,
-				to_location_id,
-				description: dto.description?.trim() || null,
-				datetime: inputToStored(dto.datetime),
-				amount: dto.amount,
-				category_id: dto.category_id,
-				...analytics,
-				revision: 1,
-			})
-			for (const item of statements) {
-				await db.allocations.add({
-					statement_id: item.id,
-					record_id: id,
-					amount: round2(Number(item.amount)),
-				})
+export async function createRecord(draft: RecordDraft) {
+	const dto = validateRecordDraft(draft)
+
+	return db.transaction("rw", recordWriteTables(), async () => {
+		const category = await checkAgainstStorage(dto)
+
+		const fields = await persistedFields(dto)
+		const stored = { id: newId(), ...fields, revision: 1 }
+		await db.records.add(stored)
+		await writeAllocations(stored.id, dto.statements)
+		for (const budget of await db.budgets.toArray()) {
+			if (budget.automatic && inPeriod(stored.datetime, budget)) {
+				await db.budget_records.put({ budget_id: budget.id, record_id: stored.id })
 			}
-			const stored = await db.records.get(id)
-			if (!stored) throw new Error("Record not found.")
-			const budgets = (await db.budgets.toArray()).filter(
-				b => b.automatic && budgetCovers(b, stored.datetime),
-			)
-			for (const budget of budgets) {
-				await db.budget_records.put({ budget_id: budget.id, record_id: id })
-			}
+		}
 
-			return resolveRecordChoices(stored, category)
-		},
-	)
+		return resolveRecordChoices(stored, category)
+	})
 }
 
 /**
@@ -497,52 +517,35 @@ export async function createRecord(input: RecordInput) {
  * remaining amount and date. All or none are created.
  */
 export async function createMatchingRecords(
-	input: Omit<RecordInput, "datetime" | "amount" | "statements">,
+	details: Omit<RecordDraft, "datetime" | "amount" | "statements">,
 	statementIds: string[],
 ) {
-	return db.transaction(
-		"rw",
-		[
-			db.records,
-			db.allocations,
-			db.budgets,
-			db.budget_records,
-			db.categories,
-			db.statements,
-			db.monthly_budgets,
-			db.locations,
-			db.settings,
-		],
-		async () => {
-			const allocations = await db.allocations.toArray()
-			const statements = (await db.statements.bulkGet(statementIds)).filter(
-				s => s !== undefined,
+	return db.transaction("rw", recordWriteTables(), async () => {
+		const allocations = await db.allocations.toArray()
+		const statements = (await db.statements.bulkGet(statementIds)).filter(s => s !== undefined)
+		let created = 0
+		for (const statement of statements) {
+			const amount = round2(
+				allocations
+					.filter(a => a.statement_id === statement.id)
+					.reduce((left, a) => left - a.amount, statement.amount),
 			)
-			let created = 0
-			for (const statement of statements) {
-				const amount = round2(
-					allocations
-						.filter(a => a.statement_id === statement.id)
-						.reduce((left, a) => left - a.amount, statement.amount),
-				)
-				if (!amount) continue
-				await createRecord({
-					...input,
-					datetime: inferRecordDatetime([statement]).value,
-					amount,
-					statements: [{ id: statement.id, amount }],
-				})
-				created++
-			}
-			return created
-		},
-	)
+			if (!amount) continue
+			await createRecord({
+				...details,
+				datetime: inferRecordDatetime([statement]).value,
+				amount,
+				statements: [{ id: statement.id, amount }],
+			})
+			created++
+		}
+		return created
+	})
 }
 
-export async function updateRecord(id: string, input: RecordInput & { revision?: number }) {
-	const dto = validateRecordInput(input)
-
-	const statements = dto.statements ?? []
+/** `revision` is the one the editor opened; a newer one in storage means another write got there first. */
+export async function updateRecord(id: string, draft: RecordDraft, revision: number) {
+	const dto = validateRecordDraft(draft)
 
 	return db.transaction(
 		"rw",
@@ -558,41 +561,18 @@ export async function updateRecord(id: string, input: RecordInput & { revision?:
 		async () => {
 			const existing = await db.records.get(id)
 			if (!existing) throw new Error("Record not found.")
-			if (input.revision !== undefined && Number(input.revision) !== existing.revision) {
+			if (revision !== existing.revision) {
 				throw new ConflictError("This Record changed while you were editing it.")
 			}
-			const category = await db.categories.get(dto.category_id)
-			if (!category) throw new ValidationError({ category_id: ["Select a category."] })
-			const currentAllocations = await db.allocations.where("record_id").equals(id).toArray()
-			const prior = new Map(currentAllocations.map(a => [a.statement_id, a.amount]))
-			await checkMonthlyBudget(dto, existing)
-			await validateAllocations(statements, prior)
-			const index = await loadLocations()
-			const location_id = await placeLocation(index, dto.location, "location")
-			const to_location_id = await placeLocation(index, dto.to_location, "to_location")
+			const category = await checkAgainstStorage(dto, existing)
 
-			const analytics = analyticsValues(dto, existing)
 			await db.records.update(id, {
-				title: dto.title.trim(),
-				people: dto.people,
-				location_id,
-				to_location_id,
-				description: dto.description?.trim() || null,
-				datetime: inputToStored(dto.datetime),
-				amount: dto.amount,
-				category_id: dto.category_id,
-				...analytics,
+				...(await persistedFields(dto)),
 				revision: existing.revision + 1,
 			})
 			await pruneLocations()
 			await db.allocations.where("record_id").equals(id).delete()
-			for (const item of statements) {
-				await db.allocations.add({
-					statement_id: item.id,
-					record_id: id,
-					amount: round2(Number(item.amount)),
-				})
-			}
+			await writeAllocations(id, dto.statements)
 			const updated = await db.records.get(id)
 			if (!updated) throw new Error("Record not found.")
 

@@ -11,11 +11,11 @@ import MonthlyBudgetBadge from "@/components/monthly-budget-badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
-import { canUseDefaultMonthlyBudget, treatmentLabel } from "@/lib/analytics"
+import { canUseDefaultMonthlyBudget, TREATMENTS } from "@/lib/analytics"
 import { cardEnter } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 import { listCategories } from "@/logic/categories"
-import type { AnalyticsTreatment, Category, CategoryWithChildren } from "@/types"
+import type { Category, CategoryWithChildren } from "@/types"
 
 type CategoryDialogState =
 	| { mode: "create"; parent?: CategoryWithChildren }
@@ -28,8 +28,6 @@ export default function CategoriesPage() {
 	const categories = (categoriesQuery ?? []) as CategoryWithChildren[]
 	const { query, handleQueryChange } = usePaginatedTableState()
 	const needle = query.trim().toLowerCase()
-	// A Category found by name keeps all its subcategories; one found through a subcategory
-	// keeps only the matching ones.
 	const visible = needle
 		? categories.flatMap(category => {
 				if (category.name.toLowerCase().includes(needle)) return [category]
@@ -45,9 +43,7 @@ export default function CategoriesPage() {
 			<PageContent>
 				<PageHeader
 					title="Categories"
-					subtitle="Categories give Records meaning and supply their default treatment and monthly budget."
-					description="Category map"
-					icon="lucide:tag"
+					subtitle="What each Record is for, with its usual Treatment and Monthly Budget."
 					actions={
 						<Button
 							type="button"
@@ -66,8 +62,8 @@ export default function CategoriesPage() {
 					/>
 					<Input
 						type="search"
-						aria-label="Search categories"
-						placeholder="Search categories..."
+						aria-label="Search Categories"
+						placeholder="Search Categories..."
 						className="pl-8"
 						value={query}
 						onChange={event => handleQueryChange(event.target.value)}
@@ -76,7 +72,7 @@ export default function CategoriesPage() {
 
 				{categoriesQuery === undefined ? null : visible.length === 0 ? (
 					<p className="rounded-xl border border-dashed p-10 text-center text-xs text-muted-foreground">
-						{query ? "No categories match your search." : "No categories yet."}
+						{query ? "No Categories match your search." : "No Categories yet."}
 					</p>
 				) : (
 					SECTIONS.map((section, sectionIndex) => {
@@ -99,9 +95,9 @@ export default function CategoriesPage() {
 									{section.label}
 									<span className="text-xs font-normal text-muted-foreground">
 										{items.length}{" "}
-										{items.length === 1 ? "category" : "categories"}
+										{items.length === 1 ? "Category" : "Categories"}
 										{subcategories
-											? ` · ${subcategories} ${subcategories === 1 ? "subcategory" : "subcategories"}`
+											? ` · ${subcategories} ${subcategories === 1 ? "Subcategory" : "Subcategories"}`
 											: ""}
 									</span>
 								</h3>
@@ -149,15 +145,13 @@ export default function CategoriesPage() {
 	)
 }
 
-const SECTIONS = (
-	["spending", "income", "saving_investment", "neutral", "automatic"] as AnalyticsTreatment[]
-).map(value => ({ value, label: treatmentLabel(value) }))
+const SECTIONS = [...TREATMENTS].sort(
+	(a, b) => Number(b.value === "spending") - Number(a.value === "spending"),
+)
 
-// Every row shares one set of tracks, so the actions line up down the list.
 const ROW_GRID =
 	"grid-cols-[minmax(0,1fr)_2rem] items-center gap-x-3 px-3 sm:grid-cols-[minmax(0,1fr)_12rem_2rem] sm:px-4"
 
-/** A Category and its subcategories: one row each, the subcategories hanging off a guide line. */
 function CategoryGroup({
 	category,
 	onEdit,
@@ -177,8 +171,8 @@ function CategoryGroup({
 						type="button"
 						variant="ghost"
 						size="icon-sm"
-						title="Add subcategory"
-						aria-label={`Add subcategory to ${category.name}`}
+						title="Add Subcategory"
+						aria-label={`Add Subcategory to ${category.name}`}
 						className="text-muted-foreground hover:text-foreground"
 						onClick={onAddSubcategory}
 					>
@@ -251,7 +245,6 @@ function CategoryRow({
 	)
 }
 
-/** The Monthly Budget a Category's Records default to, or Unbudgeted where one can apply. */
 function DefaultMonthlyBudget({ category }: { category: Category | CategoryWithChildren }) {
 	if (!canUseDefaultMonthlyBudget(category.analytics_treatment)) return null
 	const monthlyBudget = category.default_monthly_budget
@@ -259,7 +252,7 @@ function DefaultMonthlyBudget({ category }: { category: Category | CategoryWithC
 		<MonthlyBudgetBadge
 			name={<span className="min-w-0 truncate">{monthlyBudget.name}</span>}
 			color={monthlyBudget.color}
-			title="Default monthly budget"
+			title="Default Monthly Budget"
 			className="max-w-full"
 		/>
 	) : (

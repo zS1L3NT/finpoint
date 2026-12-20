@@ -16,7 +16,6 @@ type Props = FormFieldProps & {
 	placeholder?: string
 	suggestions?: string[]
 	type?: "text" | "email" | "tel" | "url" | "search" | "password"
-	/** Names an input that has no visible label of its own. */
 	ariaLabel?: string
 	onChange: (value: string) => void
 }

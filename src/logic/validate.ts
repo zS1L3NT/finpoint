@@ -1,12 +1,10 @@
-// Single validation surface for the logic layer.
-//
-// Every domain module validates with Validator and throws ValidationError.
-// UI catches it and feeds setApiErrors, so error shapes stay
-// Laravel-compatible ({ field: string[] }).
+// Owns: the single validation surface for the logic layer.
+// Invariants: errors are Laravel-shaped { field: string[] } and the UI feeds them to setApiErrors;
+// a message names a field as its form shows it (FIELD_LABELS: color reads as Colour).
 
-import { round2, slugify } from "@/logic/shared"
+import { round2, slugify } from "@/lib/utils"
 
-export type FieldErrors = Record<string, string[]>
+type FieldErrors = Record<string, string[]>
 
 export class ValidationError extends Error {
 	errors: FieldErrors
@@ -23,10 +21,11 @@ export class ValidationError extends Error {
 	}
 }
 
+const FIELD_LABELS: Record<string, string> = { color: "Colour" }
+
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const DATETIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
 
-/** Whether "yyyy-MM-ddTHH:mm" names a real moment: the patterns alone accept 31 February. */
 function onCalendar(value: string): boolean {
 	const date = new Date(`${value}:00Z`)
 	return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 16) === value
@@ -44,7 +43,8 @@ export class Validator {
 	/** Required trimmed text; "" when missing. */
 	text(value: unknown, field: string, message?: string): string {
 		const out = typeof value === "string" ? value.trim() : ""
-		if (!out) this.reject(field, message ?? `The ${field} field is required.`)
+		if (!out)
+			this.reject(field, message ?? `The ${FIELD_LABELS[field] ?? field} field is required.`)
 		return out
 	}
 

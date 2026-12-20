@@ -3,11 +3,6 @@ import { UiIcon } from "@/components/icon"
 import { themeColor } from "@/lib/palette"
 import { formatCurrency } from "@/lib/utils"
 
-/**
- * Where the money went: one bar split by category, then each category's spending and share as
- * rows that open its Records. The Dashboard and a Budget's detail page share it; its rows match
- * the Biggest changes list, which shows the change against the average instead of the share.
- */
 export default function CategorySpendingMix({
 	categories,
 	recordHref,

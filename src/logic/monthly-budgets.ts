@@ -1,4 +1,7 @@
-// Mirrors `Api\MonthlyBudgetController` + monthly_budget amount/default handling.
+// Owns: Monthly Budget reads and writes, and its amount rules (Default, Override one month,
+// Override default).
+// Invariants: a month has one rule; an empty amount means none and zero is valid; a Default month
+// looks back to the latest earlier Override default; names are unique.
 
 import { DateTime } from "luxon"
 import { db, type MonthlyBudgetDefaultRow } from "@/data/db"
@@ -13,15 +16,11 @@ export async function listMonthlyBudgets() {
 	return Promise.all(rows.map(async row => ({ ...row, amount: await amountFor(row.id, month) })))
 }
 
-async function createMonthlyBudget(input: { name: string; color: string }) {
-	const v = new Validator()
-	const name = v.text(input.name, "name")
-	const color = v.text(input.color, "color")
-	v.throwIfInvalid()
+const NAME_TAKEN = "This Monthly Budget name is already taken."
 
+async function createMonthlyBudget({ name, color }: { name: string; color: string }) {
 	if (await db.monthly_budgets.where("name").equals(name).first()) {
-		v.reject("name", "This monthly budget name is already taken.")
-		v.throwIfInvalid()
+		throw new ValidationError({ name: [NAME_TAKEN] })
 	}
 	const max = (await db.monthly_budgets.toArray()).reduce(
 		(m, b) => Math.max(m, b.display_order),
@@ -41,23 +40,15 @@ async function createMonthlyBudget(input: { name: string; color: string }) {
 
 async function updateMonthlyBudget(
 	id: string,
-	input: { name: string; color: string; archived: boolean },
+	{ name, color, archived }: { name: string; color: string; archived: boolean },
 ) {
-	const v = new Validator()
-	const name = v.text(input.name, "name")
-	const color = v.text(input.color, "color")
-	v.throwIfInvalid()
-
 	const existing = await db.monthly_budgets.get(id)
-	if (!existing) throw new Error("Monthly budget not found.")
+	if (!existing) throw new Error("Monthly Budget not found.")
 
 	const clash = await db.monthly_budgets.where("name").equals(name).first()
-	if (clash && clash.id !== id) {
-		v.reject("name", "This monthly budget name is already taken.")
-		v.throwIfInvalid()
-	}
+	if (clash && clash.id !== id) throw new ValidationError({ name: [NAME_TAKEN] })
 
-	if (input.archived && !existing.archived) {
+	if (archived && !existing.archived) {
 		const users = [
 			...(await db.categories.filter(c => c.default_monthly_budget_id === id).toArray()).map(
 				c => `the default of the Category ${c.name}`,
@@ -74,29 +65,17 @@ async function updateMonthlyBudget(
 			})
 	}
 
-	await db.monthly_budgets.update(id, {
-		name,
-		color,
-		archived: !!input.archived,
-	})
+	await db.monthly_budgets.update(id, { name, color, archived })
 	const saved = await db.monthly_budgets.get(id)
-	if (!saved) throw new Error("Monthly budget not found.")
+	if (!saved) throw new Error("Monthly Budget not found.")
 
 	return saved
 }
 
 async function setMonthlyBudgetAmount(
 	monthlyBudgetId: string,
-	input: { month: string; amount: unknown; scope: string },
+	{ month, scope, amount }: ValidAmount,
 ) {
-	const { month, scope, amount } = validateAmount(input)
-
-	if (!(await db.monthly_budgets.get(monthlyBudgetId))) {
-		const v = new Validator()
-		v.reject("monthly_budget_id", "Monthly budget not found.")
-		v.throwIfInvalid()
-	}
-
 	await db.transaction("rw", db.monthly_budget_defaults, db.monthly_budget_amounts, async () => {
 		if (scope === "default") {
 			await db.monthly_budget_defaults.put({
@@ -136,7 +115,7 @@ export async function getMonthlyBudgetAmountSource(monthlyBudgetId: string, mont
 	}
 }
 
-export async function amountFor(monthlyBudgetId: string, month: string): Promise<number | null> {
+async function amountFor(monthlyBudgetId: string, month: string): Promise<number | null> {
 	const override = await db.monthly_budget_amounts.get([monthlyBudgetId, month])
 	if (override) return override.amount
 
@@ -157,9 +136,9 @@ export async function upsertMonthlyBudget(input: {
 	scope: string
 }) {
 	const v = new Validator()
-	v.text(input.name, "name")
-	v.text(input.color, "color")
-	const { month, amount } = validateAmount(input, v)
+	const name = v.text(input.name, "name")
+	const color = v.text(input.color, "color")
+	const amount = validateAmount(input, v)
 
 	const saved = await db.transaction(
 		"rw",
@@ -171,11 +150,12 @@ export async function upsertMonthlyBudget(input: {
 		async () => {
 			const row = input.id
 				? await updateMonthlyBudget(input.id, {
-						...input,
+						name,
+						color,
 						archived: input.archived ?? false,
 					})
-				: await createMonthlyBudget(input)
-			await setMonthlyBudgetAmount(row.id, { month, amount, scope: input.scope })
+				: await createMonthlyBudget({ name, color })
+			await setMonthlyBudgetAmount(row.id, amount)
 			return row
 		},
 	)
@@ -194,6 +174,8 @@ export function defaultAmountFor(
 			.sort((a, b) => b.effective_month.localeCompare(a.effective_month))[0]?.amount ?? null
 	)
 }
+
+type ValidAmount = ReturnType<typeof validateAmount>
 
 function validateAmount(
 	input: { month: string; amount: unknown; scope: string },

@@ -1,0 +1,13 @@
+diff --git a/src/data/export-import.ts b/src/data/export-import.ts
+--- a/src/data/export-import.ts
++++ b/src/data/export-import.ts
+@@ -429,8 +429,7 @@
+ 		for (const row of tables[table as TableName])
+ 			if (
+ 				!isRow(row) ||
+-				Object.entries(fields).some(([field, kind]) => !FIELD_KINDS[kind](row[field])) ||
+-				(shape && !shape(row))
++				Object.entries(fields).some(([field, kind]) => !FIELD_KINDS[kind](row[field]))
+ 			)
+ 				throw new Error(`This backup contains an invalid ${label}.`)
+ }

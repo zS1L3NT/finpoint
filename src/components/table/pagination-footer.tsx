@@ -48,7 +48,6 @@ export default function PaginationFooter({
 	const current = Math.min(Math.max(1, page), Math.max(1, lastPage))
 	const atStart = current <= 1
 	const atEnd = current >= lastPage
-	// Disabled ends stay in place for layout, but leave the tab order and never point past the range.
 	const edge = (disabled: boolean) =>
 		disabled
 			? { className: "pointer-events-none opacity-50", "aria-disabled": true, tabIndex: -1 }
@@ -68,7 +67,6 @@ export default function PaginationFooter({
 					</PaginationItem>
 					{pageWindow(current, Math.max(1, lastPage)).map((item, index) =>
 						item === "…" ? (
-							// Up to two gaps can show at once, so key them by position.
 							<PaginationItem key={`ellipsis-${index}`}>
 								<PaginationEllipsis />
 							</PaginationItem>

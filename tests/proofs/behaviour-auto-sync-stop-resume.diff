@@ -1,0 +1,13 @@
+diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
+index 12771696..b8a4e51a 100644
+--- a/src/logic/auto-sync.ts
++++ b/src/logic/auto-sync.ts
+@@ -391,7 +391,7 @@ export async function setSyncPaused(paused: boolean): Promise<void> {
+ 	await setDriveSyncPaused(paused)
+ 	pauseSeq++
+ 	set({ paused })
+-	if (!paused) await background("boot")
++	if (!paused) await cycle("boot")
+ }
+ 
+ const idle = () => (running ? {} : { activity: null })

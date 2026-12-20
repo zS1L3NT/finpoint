@@ -1,0 +1,13 @@
+diff --git a/src/logic/drive-sync.ts b/src/logic/drive-sync.ts
+index 517f0231..193b11f6 100644
+--- a/src/logic/drive-sync.ts
++++ b/src/logic/drive-sync.ts
+@@ -209,7 +209,7 @@ export function driveVaultProven(): boolean | null {
+ 
+ const REDIRECT_ACTIVITY = {
+ 	sync: "checking",
+-	push: "pushing",
++	push: "checking",
+ 	pull: "pulling",
+ } as const satisfies Record<DriveAction, Exclude<SyncActivity, null>>
+ 

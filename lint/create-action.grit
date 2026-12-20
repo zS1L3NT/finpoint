@@ -1,0 +1,19 @@
+// Create action: one action has one name (STYLE.md Copy), so a trigger, dialog title or submit
+// button reads "Create <Entity>" and its edit dialog "Edit <Entity>", with the entity capitalised.
+// Flags a whole text that is only "New <Entity>" or "Create a <Entity>", or "Create"/"Edit" with a
+// lower-case entity or a bare "Rule" (New Record, New rule, Create a Budget, Create rule, Create
+// record, Edit Rule), for Record, Category, Subcategory, Budget, Monthly Budget, Statement Rule,
+// Pending Statement and Statement. A two-word name with a lower-case word
+// ("Create a statement rule") is D-103's, so it is left to that rule. A bare "New" badge, "New to Finpoint?" and the Importer's
+// "New Account" option have no match. Comments are exempt.
+// Scope: app/** and src/** except src/components/ui/** (biome.json overrides).
+language js
+
+or { JsxText(), JsxString(), JsStringLiteralExpression(), JsTemplateChunkElement() } as $text where {
+	$text <: r"(?s)^[\"'`]?\s*(?:New\s+(?:[Rr]ecord|[Cc]ategory|[Ss]ubcategory|[Bb]udget|Monthly\s+Budget|Statement\s+Rule|Pending\s+Statement|[Ss]tatement|[Rr]ule)|Create\s+a\s+(?:[Rr]ecord|[Cc]ategory|[Ss]ubcategory|[Bb]udget|Monthly\s+Budget|Statement\s+Rule|Pending\s+Statement|[Ss]tatement|[Rr]ule)|Create\s+(?:record|category|subcategory|budget|statement|[Rr]ule)|Edit\s+(?:record|category|subcategory|budget|statement|[Rr]ule))\s*[\"'`]?$",
+	register_diagnostic(
+		span = $text,
+		message = "One action has one name: write Create Budget, Create Monthly Budget, Create Statement Rule and Edit Statement Rule, never New or Create a. (create action)",
+		severity = "error"
+	)
+}

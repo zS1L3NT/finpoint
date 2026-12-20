@@ -1,12 +1,27 @@
-import type { CategoryRow, RecordRow } from "@/data/db"
-import { canUseDefaultMonthlyBudget, canUseMonthlyBudget } from "@/lib/analytics"
+// Owns: resolving a Record's stored Treatment and Monthly Budget choices into effective values.
+// Invariants: choices are the only persisted truth; analytics_treatment and monthly_budget_id are
+// read models and are never written back.
 
-/** Resolved fields are read models only; choices remain the sole persisted truth. */
+import type { CategoryRow, RecordRow } from "@/data/db"
+import {
+	type AnalyticsTreatment,
+	canUseDefaultMonthlyBudget,
+	canUseMonthlyBudget,
+} from "@/lib/analytics"
+import type { TreatmentChoice } from "@/types"
+
+export function effectiveTreatment(
+	choice: TreatmentChoice,
+	categoryTreatment?: AnalyticsTreatment | null,
+): AnalyticsTreatment {
+	return choice.kind === "explicit" ? choice.value : (categoryTreatment ?? "automatic")
+}
+
 export function resolveRecordChoices(row: RecordRow, category?: CategoryRow) {
-	const analytics_treatment =
-		row.treatment_choice.kind === "explicit"
-			? row.treatment_choice.value
-			: (category?.analytics_treatment ?? "automatic")
+	const analytics_treatment = effectiveTreatment(
+		row.treatment_choice,
+		category?.analytics_treatment,
+	)
 	const monthly_budget_id = canUseMonthlyBudget(analytics_treatment, row.amount)
 		? row.monthly_budget_choice.kind === "explicit"
 			? row.monthly_budget_choice.id
@@ -18,12 +33,6 @@ export function resolveRecordChoices(row: RecordRow, category?: CategoryRow) {
 	return {
 		...row,
 		analytics_treatment,
-		analytics_treatment_source:
-			row.treatment_choice.kind === "explicit" ? ("manual" as const) : ("category" as const),
 		monthly_budget_id,
-		monthly_budget_source:
-			row.monthly_budget_choice.kind === "category"
-				? ("category" as const)
-				: ("manual" as const),
 	}
 }

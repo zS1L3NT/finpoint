@@ -1,0 +1,12 @@
+diff --git a/src/logic/statement-enrichment.ts b/src/logic/statement-enrichment.ts
+--- a/src/logic/statement-enrichment.ts
++++ b/src/logic/statement-enrichment.ts
+@@ -7,7 +7,7 @@
+ import { type AccountRow, type AllocationRow, db, type StatementRow } from "@/data/db"
+ import { round2 } from "@/lib/utils"
+ 
+-const CARD_NUMBER = /\b\d{4}-\d{4}-\d{4}-(\d{4})\b/g
++const CARD_NUMBER = /\b\d{4}-\d{4}-\d{4}-(\d{4})\b/
+ 
+ export function maskDescription(description: string): string {
+ 	return description.replace(CARD_NUMBER, "XXXX-XXXX-XXXX-$1")

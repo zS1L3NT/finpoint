@@ -32,7 +32,7 @@ export default function CategoryFilter({
 		)
 
 	return (
-		<FilterField name="category" active={!!selectedIds.length} onClear={() => onChange([])}>
+		<FilterField name="Category" active={!!selectedIds.length} onClear={() => onChange([])}>
 			<Popover>
 				<PopoverTrigger
 					render={
@@ -49,8 +49,8 @@ export default function CategoryFilter({
 					<IconifyIcon icon="lucide:tags" className="justify-self-start" />
 					<span className="truncate text-left">
 						{selectedIds.length
-							? `${selectedIds.length} categor${selectedIds.length === 1 ? "y" : "ies"}`
-							: "Any category"}
+							? `${selectedIds.length} ${selectedIds.length === 1 ? "Category" : "Categories"}`
+							: "Any Category"}
 					</span>
 					<IconifyIcon
 						icon="lucide:chevron-down"
@@ -58,8 +58,11 @@ export default function CategoryFilter({
 						className="justify-self-end"
 					/>
 				</PopoverTrigger>
+				{/* Fixed, as comboboxes are: the list scrolls its first option into view as it mounts,
+				    which scrolls the page too while the popup is still unplaced in the document. */}
 				<PopoverContent
 					align="start"
+					positionMethod="fixed"
 					variant="filter"
 					className="w-[calc(100vw-2rem)] overflow-hidden sm:w-72"
 				>
@@ -70,7 +73,7 @@ export default function CategoryFilter({
 					>
 						<div className="relative">
 							<CommandInput
-								placeholder="Search categories..."
+								placeholder="Search Categories..."
 								className={selectedIds.length ? "pr-6" : undefined}
 							/>
 							{selectedIds.length ? (
@@ -79,7 +82,7 @@ export default function CategoryFilter({
 									variant="ghost"
 									size="icon-xs"
 									className="absolute top-2.5 right-2.5 z-10"
-									aria-label="Clear categories"
+									aria-label="Clear Categories"
 									onClick={() => onChange([])}
 								>
 									<IconifyIcon icon="lucide:x" />
@@ -87,7 +90,7 @@ export default function CategoryFilter({
 							) : null}
 						</div>
 						<CommandList>
-							<CommandEmpty>No categories found.</CommandEmpty>
+							<CommandEmpty>No Categories found.</CommandEmpty>
 							<CommandGroup>
 								{categoriesFlat.map(category => (
 									<CategoryFilterItem

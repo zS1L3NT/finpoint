@@ -10,9 +10,20 @@ export const round2 = (number: number) => {
 	return Math.round(number * 100) / 100
 }
 
+export function slugify(value: string): string {
+	return value
+		.toLowerCase()
+		.normalize("NFKD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.replace(/[^a-z0-9]+/g, "-")
+		.replace(/^-+|-+$/g, "")
+}
+
 export const parseDatetime = (value: string) => {
 	return DateTime.fromFormat(value, "yyyy-MM-dd HH:mm")
 }
+
+export const hasTime = (datetime: DateTime) => datetime.toFormat("HH:mm") !== "00:00"
 
 export const parseDate = (value: string) => {
 	return DateTime.fromFormat(value, "yyyy-MM-dd")
@@ -38,13 +49,10 @@ export const formatCurrency = (amount: number) => {
 export const pluralize = (count: number, noun: string) =>
 	`${count} ${noun}${count === 1 ? "" : "s"}`
 
-export { locationLabel } from "@/lib/locations"
-
 export const classForCurrency = (amount: number) => {
 	return amount < 0 ? "text-destructive" : amount > 0 ? "text-creative" : "text-foreground"
 }
 
-/** Active Monthly Budgets plus the archived one that is the current value, so a select can still show it. */
 export const selectableMonthlyBudgets = <T extends { id: string; archived: boolean }>(
 	monthlyBudgets: T[],
 	currentId?: string | null,

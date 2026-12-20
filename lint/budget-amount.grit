@@ -1,0 +1,16 @@
+// Budget amount: a Budget's or Monthly Budget's amount is "Budget amount", never a limit, target
+// or cap (CONTEXT.md: _Avoid_ Target, limit, allowance). Flags "Budget limit", "Budget target",
+// "Monthly target", "target amount", "target spend", "spending limit" and "over/under limit" in JSX
+// text, JSX attribute strings, string literals and template chunks. Code identifiers, comments and
+// a counted list's "limit" (a Show more control) have no match.
+// Scope: app/** and src/** except src/components/ui/** (biome.json overrides).
+language js
+
+or { JsxText(), JsxString(), JsStringLiteralExpression(), JsTemplateChunkElement() } as $text where {
+	$text <: r"(?is).*(?:\b(?:monthly\s+)?budget\s+(?:limit|target|cap)\b|\bmonthly\s+target\b|\btarget\s+(?:amount|spend|spending)\b|\bspending\s+(?:limit|cap)\b|\b(?:over|under)\s+limit\b).*",
+	register_diagnostic(
+		span = $text,
+		message = "A Budget's amount is Budget amount, never a limit or target. (budget amount)",
+		severity = "error"
+	)
+}

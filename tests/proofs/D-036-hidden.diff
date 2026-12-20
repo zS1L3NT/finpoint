@@ -1,0 +1,13 @@
+diff --git a/src/components/charts/chart-frame.tsx b/src/components/charts/chart-frame.tsx
+index 08e86756..14bb4c5f 100644
+--- a/src/components/charts/chart-frame.tsx
++++ b/src/components/charts/chart-frame.tsx
+@@ -203,7 +203,7 @@ export default function ChartFrame({
+ 				{current !== null && size.width ? (
+ 					<div
+ 						data-slot="chart-tooltip"
+-						className="pointer-events-none absolute top-3 z-10 grid gap-1 rounded-xl bg-popover/95 px-3 py-2 text-xs shadow-lg ring-1 ring-foreground/10 backdrop-blur-sm"
++						className="opacity-0 pointer-fine:opacity-100 pointer-events-none absolute top-3 z-10 grid gap-1 rounded-xl bg-popover/95 px-3 py-2 text-xs shadow-lg ring-1 ring-foreground/10 backdrop-blur-sm"
+ 						style={
+ 							anchor(current, size) > size.width / 2
+ 								? {

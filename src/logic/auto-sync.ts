@@ -1,6 +1,6 @@
-// Background sync engine: debounced push on local writes plus checks on
-// boot, focus, visibility, and reconnect. Manual controls stay authoritative:
-// auto never pulls into a dirty browser and never resolves conflicts.
+// Owns: background Drive sync and the SyncSnapshot the sidebar and Data page read.
+// Invariants: manual controls stay authoritative; auto never pulls into a dirty browser or resolves
+// a conflict; only a restore or a conflict is announced (D-098).
 
 import { db } from "@/data/db"
 import { SYNC_TABLES } from "@/data/export-import"
@@ -8,7 +8,6 @@ import {
 	AuthNeededError,
 	ensureDriveTokenSilent,
 	findBackupFile,
-	getClockSkewMs,
 	getFileMeta,
 	hasFreshDriveToken,
 	isDriveConfigured,
@@ -17,13 +16,13 @@ import {
 	type DriveSyncResult,
 	driveLocalDirty,
 	driveStatus,
+	driveSyncDecision,
 	driveSyncPaused,
 	markDriveChecked,
 	pullDrive,
 	pushDrive,
 	setDriveSyncPaused,
 } from "@/logic/drive-sync"
-import { isRemoteNewer } from "@/logic/shared"
 
 export type SyncActivity = "checking" | "pushing" | "pulling" | null
 
@@ -46,7 +45,6 @@ export type SyncSnapshot = {
 	remoteModifiedTime: string | null
 	lastCheckAt: string | null
 	localDirty: boolean
-	/** Background sync is paused in this browser; changes wait until it is resumed. */
 	paused: boolean
 	conflictAt: string | null
 	error: string | null
@@ -74,6 +72,55 @@ let snapshot: SyncSnapshot = {
 
 const snapshotListeners = new Set<() => void>()
 const eventListeners = new Set<(event: SyncEvent) => void>()
+
+/**
+ * Starts background sync in this tab once. Returns a stop function that admits no new background
+ * work, removes every hook, listener and timer the engine added, waits until every cycle and
+ * flush it admitted has settled, and only then leaves the engine ready to start again. A call
+ * that finds it already started returns a no-op.
+ */
+export function startAutoSync(): () => Promise<void> {
+	if (engine.state !== "stopped" || typeof window === "undefined") return async () => undefined
+	engine.state = "started"
+	const dirty = () => markDirty()
+	for (const table of SYNC_TABLES) {
+		db.table(table).hook("creating", dirty)
+		db.table(table).hook("updating", dirty)
+		db.table(table).hook("deleting", dirty)
+	}
+	const tab = window
+	const page = document
+	const online = () => void background("online")
+	const focus = () => void background("focus")
+	const visible = () => {
+		if (!page.hidden) void background("focus")
+	}
+	tab.addEventListener("online", online)
+	tab.addEventListener("focus", focus)
+	page.addEventListener("visibilitychange", visible)
+	tab.addEventListener("pagehide", flushOnHide)
+	track(refreshSyncDisplay())
+	const boot = tab.setTimeout(() => void background("boot"), 4000)
+	return async () => {
+		engine.state = "stopping"
+		for (const table of SYNC_TABLES) {
+			db.table(table).hook("creating").unsubscribe(dirty)
+			db.table(table).hook("updating").unsubscribe(dirty)
+			db.table(table).hook("deleting").unsubscribe(dirty)
+		}
+		tab.removeEventListener("online", online)
+		tab.removeEventListener("focus", focus)
+		page.removeEventListener("visibilitychange", visible)
+		tab.removeEventListener("pagehide", flushOnHide)
+		clearTimeout(boot)
+		while (engine.work.size) await Promise.allSettled([...engine.work])
+		if (engine.pushTimer) clearTimeout(engine.pushTimer)
+		engine.pushTimer = null
+		pendingPush = false
+		lastCycleAt = 0
+		engine.state = "stopped"
+	}
+}
 
 function sameSnapshot(a: SyncSnapshot, b: SyncSnapshot): boolean {
 	return (
@@ -128,18 +175,25 @@ export function subscribeSyncEvents(listener: (event: SyncEvent) => void): () =>
 	}
 }
 
-let started = false
+type EngineLifetime = "stopped" | "started" | "stopping"
+
+const engine: {
+	state: EngineLifetime
+	pushTimer: number | null
+	work: Set<Promise<unknown>>
+} = { state: "stopped", pushTimer: null, work: new Set() }
 let running = false
 let pendingPush = false
 let writeSeq = 0
-let pushTimer: number | null = null
+let pauseSeq = 0
 let lastCycleAt = 0
 
 function armPushTimer(): void {
-	if (pushTimer) clearTimeout(pushTimer)
-	pushTimer = window.setTimeout(() => {
-		pushTimer = null
-		void cycle("dirty")
+	if (engine.state !== "started") return
+	if (engine.pushTimer) clearTimeout(engine.pushTimer)
+	engine.pushTimer = window.setTimeout(() => {
+		engine.pushTimer = null
+		void background("dirty")
 	}, PUSH_DEBOUNCE_MS)
 }
 
@@ -148,7 +202,6 @@ function markDirty(): void {
 	writeSeq++
 	armPushTimer()
 	if (snapshot.configured && !snapshot.localDirty) {
-		// Only a settled display changes kind: states that need the user stay put.
 		set({
 			localDirty: true,
 			...(snapshot.kind === "up-to-date" && {
@@ -166,12 +219,8 @@ type Locks = {
 	) => Promise<R>
 }
 
-/**
- * The one way Drive work runs: under the cross-tab lock and this tab's `running` flag, so
- * two pieces of work never write the Drive keys together. Resolves "skipped" when work is
- * already running in this tab, or in another tab unless `wait` is set. Work that succeeds
- * settles the pending push: only a write made after it started still needs one.
- */
+const unpaused = async () => !(await driveSyncPaused().catch(() => snapshot.paused))
+
 async function exclusive<R>(wait: boolean, work: () => Promise<R>): Promise<R | "skipped"> {
 	const guarded = async () => {
 		if (running) return "skipped" as const
@@ -179,6 +228,7 @@ async function exclusive<R>(wait: boolean, work: () => Promise<R>): Promise<R | 
 		const seenWrites = writeSeq
 		try {
 			const result = await work()
+			if (result === "paused") return result
 			pendingPush = writeSeq !== seenWrites
 			if (pendingPush) armPushTimer()
 			return result
@@ -214,8 +264,7 @@ async function refreshTimes(): Promise<{
 	}
 }
 
-/** Cheap local-only refresh: no network, safe to call after any write burst. */
-export async function refreshSyncDisplay(): Promise<void> {
+async function refreshSyncDisplay(): Promise<void> {
 	if (!isDriveConfigured()) {
 		set({
 			configured: false,
@@ -226,11 +275,14 @@ export async function refreshSyncDisplay(): Promise<void> {
 		})
 		return
 	}
-	const [times, dirty, paused] = await Promise.all([
+	const seen = { writes: writeSeq, pauses: pauseSeq }
+	const [times, storedDirty, storedPaused] = await Promise.all([
 		refreshTimes(),
 		driveLocalDirty().catch(() => snapshot.localDirty),
 		driveSyncPaused().catch(() => snapshot.paused),
 	])
+	const dirty = writeSeq === seen.writes ? storedDirty : snapshot.localDirty
+	const paused = pauseSeq === seen.pauses ? storedPaused : snapshot.paused
 	const kind =
 		snapshot.kind === "conflict" || snapshot.kind === "needs-auth" || snapshot.kind === "error"
 			? snapshot.kind
@@ -256,7 +308,6 @@ async function finishCycle(outcome: DriveSyncResult, announced: boolean): Promis
 	await markDriveChecked().catch(() => undefined)
 	const times = await refreshTimes()
 	if (outcome.outcome === "pushed" || outcome.outcome === "pulled") {
-		// A write made while the transfer ran is not in it, so ask instead of assuming.
 		const dirty = await driveLocalDirty().catch(() => false)
 		set({
 			kind: dirty ? "local-changes" : "up-to-date",
@@ -286,7 +337,7 @@ async function finishCycle(outcome: DriveSyncResult, announced: boolean): Promis
 		if (announced) {
 			emit({
 				key: `conflict-${outcome.remoteModifiedTime}`,
-				title: "Both sides changed — choose which to keep.",
+				title: "Both sides changed - choose which to keep.",
 				detail: "Open Data and choose which copy to keep.",
 			})
 		}
@@ -327,7 +378,6 @@ export async function runManualDrive(
 	return result
 }
 
-/** Forget Drive state on this device (after disconnect). */
 export async function resetSyncDisplay(): Promise<void> {
 	pendingPush = false
 	set({
@@ -341,12 +391,52 @@ export async function resetSyncDisplay(): Promise<void> {
 /** Pause or resume background sync in this browser. Resuming checks Drive straight away. */
 export async function setSyncPaused(paused: boolean): Promise<void> {
 	await setDriveSyncPaused(paused)
+	pauseSeq++
 	set({ paused })
-	if (!paused) await cycle("boot")
+	if (!paused) await background("boot")
 }
 
-/** An early return must not clear the activity of a cycle that is still running. */
 const idle = () => (running ? {} : { activity: null })
+
+async function checkDrive(): Promise<DriveSyncResult | "paused"> {
+	set({ configured: true, activity: "checking", error: null })
+	const token = await ensureDriveTokenSilent()
+	const [status, localDirty] = await Promise.all([driveStatus(), driveLocalDirty()])
+	let remote =
+		status.fileId != null ? await getFileMeta(token, status.fileId).catch(() => null) : null
+	remote ??= await findBackupFile(token)
+	if (!remote) {
+		if (!localDirty) return { outcome: "up-to-date" }
+		set({ activity: "pushing" })
+		return (await pushDrive(unpaused)) ? { outcome: "pushed" } : "paused"
+	}
+	const decision = driveSyncDecision(localDirty, remote.modifiedTime, status.lastSyncAt)
+	if (decision === "nothing") return { outcome: "up-to-date" }
+	if (decision === "conflict")
+		return { outcome: "conflict", remoteModifiedTime: remote.modifiedTime }
+	if (decision === "pull") {
+		set({ activity: "pulling" })
+		const pulled = await pullDrive({ admit: unpaused, keepLocalChanges: true })
+		if (pulled === "paused") return "paused"
+		return {
+			outcome: pulled === "pulled" ? "pulled" : "conflict",
+			remoteModifiedTime: remote.modifiedTime,
+		}
+	}
+	set({ activity: "pushing" })
+	return (await pushDrive(unpaused)) ? { outcome: "pushed" } : "paused"
+}
+
+const checkAndSettle = () =>
+	exclusive(false, async () => {
+		try {
+			const result = await checkDrive()
+			if (result !== "paused") await finishCycle(result, true)
+			return result
+		} finally {
+			set({ activity: null })
+		}
+	})
 
 async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<void> {
 	if (!isDriveConfigured()) {
@@ -358,7 +448,6 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
 		return
 	}
 	if (typeof document !== "undefined" && document.hidden && reason !== "boot") return
-	// Read each time, so a pause set in another tab holds here too. Pending writes stay pending.
 	if (await driveSyncPaused().catch(() => snapshot.paused)) {
 		await refreshSyncDisplay()
 		return
@@ -367,42 +456,9 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
 		await refreshSyncDisplay()
 		return
 	}
-	const check = async (): Promise<DriveSyncResult> => {
-		set({ configured: true, activity: "checking", error: null })
-		const token = await ensureDriveTokenSilent()
-		const [status, localDirty] = await Promise.all([driveStatus(), driveLocalDirty()])
-		let remote =
-			status.fileId != null ? await getFileMeta(token, status.fileId).catch(() => null) : null
-		remote ??= await findBackupFile(token)
-		if (!remote) {
-			if (!localDirty) return { outcome: "up-to-date" }
-			set({ activity: "pushing" })
-			await pushDrive()
-			return { outcome: "pushed" }
-		}
-		const remoteDirty = isRemoteNewer(remote.modifiedTime, status.lastSyncAt, getClockSkewMs())
-		if (!localDirty && !remoteDirty) return { outcome: "up-to-date" }
-		if (localDirty && remoteDirty)
-			return { outcome: "conflict", remoteModifiedTime: remote.modifiedTime }
-		if (remoteDirty) {
-			// The restore's own writes count as writes here, so one more check follows.
-			set({ activity: "pulling" })
-			await pullDrive()
-			return { outcome: "pulled", remoteModifiedTime: remote.modifiedTime }
-		}
-		set({ activity: "pushing" })
-		await pushDrive()
-		return { outcome: "pushed" }
-	}
-	let outcome: DriveSyncResult | "skipped"
+	let outcome: DriveSyncResult | "paused" | "skipped"
 	try {
-		// Settling stays inside the lock: a later operation must not start, and have its
-		// activity cleared, while this one is still writing its result.
-		outcome = await exclusive(false, async () => {
-			const result = await check()
-			await finishCycle(result, true)
-			return result
-		})
+		outcome = await checkAndSettle()
 	} catch (cause) {
 		lastCycleAt = Date.now()
 		if (cause instanceof AuthNeededError) {
@@ -433,7 +489,7 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
 		if (pendingPush) armPushTimer()
 		return
 	}
-	set({ activity: null })
+	if (outcome === "paused") await refreshSyncDisplay()
 }
 
 function flushOnHide(): void {
@@ -446,25 +502,17 @@ function flushOnHide(): void {
 		!isDriveConfigured()
 	)
 		return
-	// Best effort: the pending flag survives for the next visit. Skipped when another tab is
-	// syncing, so two uploads cannot overwrite each other.
-	void exclusive(false, pushDrive).catch(() => undefined)
+	track(checkAndSettle().catch(() => undefined))
 }
 
-export function startAutoSync(): void {
-	if (started || typeof window === "undefined") return
-	started = true
-	for (const table of SYNC_TABLES) {
-		db.table(table).hook("creating", () => markDirty())
-		db.table(table).hook("updating", () => markDirty())
-		db.table(table).hook("deleting", () => markDirty())
-	}
-	window.addEventListener("online", () => void cycle("online"))
-	window.addEventListener("focus", () => void cycle("focus"))
-	document.addEventListener("visibilitychange", () => {
-		if (!document.hidden) void cycle("focus")
-	})
-	window.addEventListener("pagehide", flushOnHide)
-	void refreshSyncDisplay()
-	window.setTimeout(() => void cycle("boot"), 4000)
+function track(promise: Promise<unknown>): void {
+	engine.work.add(promise)
+	void promise.finally(() => engine.work.delete(promise))
+}
+
+function background(reason: "boot" | "dirty" | "focus" | "online"): Promise<void> {
+	if (engine.state === "stopping") return Promise.resolve()
+	const run = cycle(reason)
+	if (engine.state !== "stopped") track(run)
+	return run
 }

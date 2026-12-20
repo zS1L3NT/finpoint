@@ -1,4 +1,6 @@
-// Whole-workspace operations behind the Data page: backup, restore, reset, demo data.
+// Owns: whole-workspace operations behind the Data page: backup, restore, reset, demo data.
+// Invariants: a backup that fails validation replaces nothing (data/export-import); clearing keeps
+// Settings and seeds the starter lists again.
 
 import { db } from "@/data/db"
 import {
@@ -9,16 +11,13 @@ import {
 	parseImportFile,
 	tableCounts,
 } from "@/data/export-import"
-import { seedIfEmpty } from "@/data/seed"
+import { seedStarterDataOnce } from "@/data/seed"
 import { generateTestData } from "@/data/test-data"
 
 export async function countWorkspaceRows() {
-	// Re-run whenever any table changes by depending on a cheap aggregate.
-	await db.statements.toCollection().count()
 	return tableCounts()
 }
 
-/** False until the user has accounts, Statements, or Records: the Overview then offers demo data. */
 export async function hasWorkspaceActivity() {
 	const counts = await Promise.all([
 		db.accounts.count(),
@@ -38,7 +37,7 @@ export async function importWorkspace(text: string) {
 
 export async function clearWorkspace() {
 	await clearAllData()
-	await seedIfEmpty()
+	await seedStarterDataOnce()
 }
 
 export async function loadDemoWorkspace() {
