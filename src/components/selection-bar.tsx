@@ -111,7 +111,7 @@ export default function SelectionBar({
 										</Button>
 									) : null}
 								</div>
-								<div className="grid auto-cols-fr grid-flow-col gap-2 sm:flex sm:items-center">
+								<div className="grid gap-2 sm:flex sm:items-center">
 									{children}
 									{onClear ? (
 										<Button

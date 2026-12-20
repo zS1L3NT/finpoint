@@ -282,6 +282,28 @@ test("Allocate to Records: the selection card offers no Replace pending action, 
 	}
 })
 
+test("Allocate to Records: on a phone, each Selection Bar action shows its whole label inside the bar", async ({
+	page,
+}) => {
+	await seed(page, populatedWith({}))
+	await page.setViewportSize({ width: 390, height: 844 })
+	await page.goto("/allocator")
+	await checkbox(page, sheng).click()
+	await expectSelection(page, /^1 selected · /)
+	const edge = await bar(page).boundingBox()
+	for (const name of ["Create Record", "Allocate to Incomplete Record"]) {
+		const action = bar(page).getByRole("button", { name, exact: true })
+		await expect(action).toBeVisible()
+		const fits = await action.evaluate(button => button.scrollWidth <= button.clientWidth)
+		expect(fits, `${name}: label fits its button`).toBe(true)
+		const box = await action.boundingBox()
+		expect(
+			box && edge && box.x + box.width <= edge.x + edge.width,
+			`${name}: inside the bar`,
+		).toBe(true)
+	}
+})
+
 test("Allocate to Records: a selection made by keyboard opens the Record creator, survives Escape and clears from the keyboard", async ({
 	page,
 }) => {
