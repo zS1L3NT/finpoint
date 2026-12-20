@@ -7,26 +7,17 @@ import { useMemo, useState } from "react"
 import RecordCreatorDialog from "@/components/dialogs/record-creator"
 import RecordEditorDialog from "@/components/dialogs/record-editor"
 import StatementDialog from "@/components/dialogs/statement"
-import DateRange from "@/components/form/date-range"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
 import SelectionBar from "@/components/selection-bar"
 import RecordSearchSheet from "@/components/sheets/record-search"
-import AmountFilter from "@/components/table/amount-filter"
-import {
-	ClearFiltersButton,
-	FilterBar,
-	FilterField,
-	FilterSelect,
-	filterControlClass,
-} from "@/components/table/filter-bar"
 import PaginatedDataTable from "@/components/table/paginated-data-table"
 import { byDay, dayLabel } from "@/components/table/row-groups"
 import { useStatementColumns, useStatementMobileRow } from "@/components/table/statement-columns"
+import StatementFilterBar from "@/components/table/statement-filter-bar"
 import { useTableSelection } from "@/components/table/use-table-selection"
 import { Button } from "@/components/ui/button"
-import { SelectItem } from "@/components/ui/select"
 import WorkflowTabs from "@/components/workflow-tabs"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { useRecordEditor } from "@/hooks/use-record-editor"
@@ -34,7 +25,7 @@ import { useDefaultFilterEndDateToday, useDefaultFilterStartDate } from "@/hooks
 import { formatCurrency, pluralize } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
 import { listCategories } from "@/logic/categories"
-import { clearParams, countFilters, parseFilters, rawParams } from "@/logic/filter-params"
+import { parseFilters } from "@/logic/filter-params"
 import { ALLOCATOR_FILTERS, listStatements } from "@/logic/statements"
 import type { Statement } from "@/types"
 
@@ -42,18 +33,9 @@ export default function AllocatorPage() {
 	const searchParams = useSearchParams()
 	const defaultFilterStartDate = useDefaultFilterStartDate()
 	const defaultFilterEndDateToday = useDefaultFilterEndDateToday()
-	const {
-		account_id,
-		is_pending: isPending,
-		start_date: startDate,
-		end_date: endDate,
-		min_amount: minAmount,
-		max_amount: maxAmount,
-	} = rawParams(ALLOCATOR_FILTERS, searchParams)
-	const accountId = account_id ?? "all"
 	const filters = parseFilters(ALLOCATOR_FILTERS, searchParams)
 
-	const { query, pageSize, paginate, handleQueryChange, setParams } = usePaginatedTableState()
+	const { query, pageSize, paginate, handleQueryChange } = usePaginatedTableState()
 
 	const accounts = useLiveQuery(() => listAccounts(), []) ?? []
 	const categories = useLiveQuery(() => listCategories(), []) ?? []
@@ -95,11 +77,6 @@ export default function AllocatorPage() {
 	const [isAttachingRecord, setIsAttachingRecord] = useState(false)
 	const [openStatement, setOpenStatement] = useState<Statement | null>(null)
 	const { editingRecord, handleEdit, setEditingRecord } = useRecordEditor()
-	const updateFilters = (changes: { [key: string]: string | null }) => {
-		setParams({ ...changes, page: null })
-	}
-	const activeFilterCount = countFilters(ALLOCATOR_FILTERS, searchParams)
-	const clearFilters = () => setParams(clearParams(ALLOCATOR_FILTERS))
 
 	const selectedAmount = selectedStatements.reduce(
 		(sum, statement) => sum + statement.allocable_amount,
@@ -152,65 +129,11 @@ export default function AllocatorPage() {
 						onQueryChange: handleQueryChange,
 						searchPlaceholder: "Search descriptions...",
 						filters: (
-							<FilterBar>
-								<FilterSelect
-									name="Account"
-									icon="lucide:landmark"
-									value={accountId === "all" ? null : accountId}
-									onValueChange={value => updateFilters({ account_id: value })}
-								>
-									<SelectItem value="all">All Accounts</SelectItem>
-									{accounts.map(account => (
-										<SelectItem key={account.id} value={account.id}>
-											{account.name}
-										</SelectItem>
-									))}
-								</FilterSelect>
-								<FilterSelect
-									name="status"
-									icon="lucide:circle-check-big"
-									value={isPending}
-									onValueChange={value => updateFilters({ is_pending: value })}
-								>
-									<SelectItem value="all">Any status</SelectItem>
-									<SelectItem value="true">Pending</SelectItem>
-									<SelectItem value="false">Confirmed</SelectItem>
-								</FilterSelect>
-								<FilterField
-									name="date"
-									active={!!(startDate ?? endDate)}
-									onClear={() =>
-										updateFilters({ start_date: null, end_date: null })
-									}
-								>
-									<DateRange
-										id="allocator_date_range"
-										value={{ start: startDate, end: endDate }}
-										triggerClassName={filterControlClass(
-											!!(startDate ?? endDate),
-										)}
-										onChange={range =>
-											updateFilters({
-												start_date: range.start,
-												end_date: range.end,
-											})
-										}
-									/>
-								</FilterField>
-								<AmountFilter
-									value={{ min: minAmount, max: maxAmount }}
-									onChange={value =>
-										updateFilters({
-											min_amount: value.min,
-											max_amount: value.max,
-										})
-									}
-								/>
-								<ClearFiltersButton
-									count={activeFilterCount}
-									onClear={clearFilters}
-								/>
-							</FilterBar>
+							<StatementFilterBar
+								spec={ALLOCATOR_FILTERS}
+								accounts={accounts}
+								dateRangeId="allocator_date_range"
+							/>
 						),
 						className: "gap-2",
 					}}
