@@ -29,8 +29,8 @@ import { ValidationError } from "@/logic/validate"
 import { IDS } from "../fixtures"
 import { workspace } from "../support/database"
 import { createRecord } from "../support/record-writes"
-import { writeRace } from "../support/write-race"
 import { validationFields as refused } from "../support/validation-errors"
+import { writeRace } from "../support/write-race"
 
 workspace("populated")
 
@@ -105,7 +105,6 @@ const record = (
 	})
 const inCard = async (filters: Parameters<typeof listStatements>[0] = {}) =>
 	(await listStatements({ account_id: "card", ...filters })).map(s => s.id)
-
 
 beforeEach(async () => {
 	await db.accounts.bulkAdd([

@@ -8,7 +8,10 @@ import { createRecord } from "../support/record-writes"
 
 workspace("empty")
 
-const PENDING_ONE = { label: "Pending", reason: "Awaiting confirmation of a Pending Statement" } as const
+const PENDING_ONE = {
+	label: "Pending",
+	reason: "Awaiting confirmation of a Pending Statement",
+} as const
 
 beforeEach(async () => {
 	await db.accounts.add({ id: "dbs", name: "DBS", balance: 0, bank: "DBS" })

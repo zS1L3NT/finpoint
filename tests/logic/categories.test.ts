@@ -15,8 +15,11 @@ import { deleteFailureMessage, ValidationError } from "@/logic/validate"
 import { fixture } from "../fixtures"
 import { seed, workspace } from "../support/database"
 import { createRecord } from "../support/record-writes"
+import {
+	validationErrors as messages,
+	validationFields as refused,
+} from "../support/validation-errors"
 import { writeRace } from "../support/write-race"
-import { validationFields as refused, validationErrors as messages } from "../support/validation-errors"
 
 workspace("empty")
 
@@ -246,8 +249,6 @@ test("Category: deleting one while a Record is created in it, or a child is crea
 	)
 	await noOrphans()
 })
-
-
 
 test("Category: needs a name with letters or numbers, an icon and a colour, and its id follows the name", async () => {
 	expect(await messages(() => createCategory({ name: " ", icon: "", color: " " }))).toEqual({

@@ -23,8 +23,8 @@ import {
 	type TestRecord,
 	updateRecord,
 } from "../support/record-writes"
-import { writeRace } from "../support/write-race"
 import { validationErrors as refused } from "../support/validation-errors"
+import { writeRace } from "../support/write-race"
 
 workspace("populated")
 

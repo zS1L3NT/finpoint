@@ -14,9 +14,9 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import ts from "typescript"
-import { assertLocalCompiler, read, ROOT, run } from "./baseline"
 import type { SyncSnapshot } from "../../src/logic/auto-sync"
 import { formatRelativeTime } from "../../src/logic/shared"
+import { assertLocalCompiler, ROOT, read, run } from "./baseline"
 
 export const BASE_FILE = "tests/logic/sync-presentation.base.json"
 export const NOW = Date.UTC(2026, 11, 16, 12, 0, 0)
@@ -167,7 +167,6 @@ const SIDEBAR_TONES: Record<string, Tone> = {
 	"bg-red-500": "danger",
 	"bg-emerald-500": "good",
 }
-
 
 function sidebarChain(file: ts.SourceFile) {
 	const fn = file.statements.find(

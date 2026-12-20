@@ -23,7 +23,12 @@ import { workspace } from "../support/database"
 workspace("populated")
 
 type Row = Record<string, unknown>
-type Backup = { app: string; version: number; settings: Row; tables: Record<keyof FinpointExport["tables"], Row[]> & Record<string, Row[]> }
+type Backup = {
+	app: string
+	version: number
+	settings: Row
+	tables: Record<keyof FinpointExport["tables"], Row[]> & Record<string, Row[]>
+}
 
 const download = async (): Promise<Backup> => JSON.parse(JSON.stringify(await exportData()))
 const restore = (backup: Backup) => importWorkspace(JSON.stringify(backup))

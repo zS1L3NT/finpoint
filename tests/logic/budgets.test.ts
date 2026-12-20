@@ -15,8 +15,8 @@ import { createCategory, listCategories } from "@/logic/categories"
 import { deleteRecord, listRecords } from "@/logic/records"
 import { workspace } from "../support/database"
 import { createRecord } from "../support/record-writes"
-import { type RaceOutcome, writeRace } from "../support/write-race"
 import { validationErrors } from "../support/validation-errors"
+import { type RaceOutcome, writeRace } from "../support/write-race"
 
 workspace("empty")
 

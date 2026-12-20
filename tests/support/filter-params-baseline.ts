@@ -12,7 +12,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import ts from "typescript"
-import { assertLocalCompiler, js, read, ROOT, run } from "./baseline"
+import { assertLocalCompiler, js, ROOT, read, run } from "./baseline"
 
 export const BASE_FILE = "tests/logic/filter-params.base.json"
 
@@ -105,7 +105,6 @@ class Spy extends URLSearchParams {
 		return super.has(name, value)
 	}
 }
-
 
 function fail(message: string): never {
 	throw new Error(message)

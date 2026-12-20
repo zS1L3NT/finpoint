@@ -12,8 +12,8 @@ import { deleteStatementRule, saveStatementRule } from "@/logic/statement-rules"
 import { ValidationError } from "@/logic/validate"
 import { workspace } from "../support/database"
 import { createRecord, type TestRecord, updateRecord } from "../support/record-writes"
-import { writeRace } from "../support/write-race"
 import { validationFields as refused } from "../support/validation-errors"
+import { writeRace } from "../support/write-race"
 
 workspace("empty")
 

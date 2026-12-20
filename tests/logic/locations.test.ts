@@ -49,7 +49,6 @@ async function tree() {
 		.sort()
 }
 
-
 test("Location tree: typed parts become Place, Area, City and Country with parents, one name can sit under several parents, and the city list types Cities (D-069)", async () => {
 	await save("Lunch", "McDonald's, East Coast Park")
 	await save("Lunch", "McDonald's, Jurong")

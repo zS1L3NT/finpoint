@@ -19,8 +19,6 @@ const defaults = {
 	default_location_city: "Singapore",
 }
 
-
-
 beforeEach(async () => {
 	await db.categories.add({
 		id: "fun",

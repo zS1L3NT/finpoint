@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { db, type CategoryRow } from "@/data/db"
+import { type CategoryRow, db } from "@/data/db"
 import { getDashboardView } from "@/logic/dashboard"
 import { parseMonthlyFilters } from "@/logic/monthly"
 import { upsertMonthlyBudget } from "@/logic/monthly-budgets"
