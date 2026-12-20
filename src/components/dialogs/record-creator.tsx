@@ -35,7 +35,11 @@ import { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import { formChoices } from "@/logic/record-choices"
 import { inferRecordDatetime } from "@/logic/record-defaults"
 import { createMatchingRecords, createRecord, recordCompletions } from "@/logic/records"
-import { type RuleRecommendation, statementRecommendations } from "@/logic/statement-rules"
+import {
+	type RuleRecommendation,
+	statementRecommendations,
+	winningRecommendations,
+} from "@/logic/statement-rules"
 import type { RecordSuggestion } from "@/logic/suggestion-engine"
 import { prepareSuggestions, recordSuggestions, similarStatements } from "@/logic/suggestions"
 import { ValidationError } from "@/logic/validate"
@@ -272,6 +276,7 @@ export default function RecordCreatorDialog({
 		if (recommendations === undefined || appliedAutofill.current) return
 		appliedAutofill.current = true
 		const applied: Partial<Record<RuleField, string>> = {}
+		const winners = winningRecommendations(recommendations)
 		for (const field of [
 			"category_id",
 			"analytics_treatment",
@@ -280,7 +285,7 @@ export default function RecordCreatorDialog({
 			"people",
 			"location",
 		] as const) {
-			const recommendation = recommendations.find(item => item.field === field)
+			const recommendation = winners.get(field)
 			if (!recommendation || touchedFields.current.has(field)) continue
 			if (field === "monthly_budget_id") {
 				const category = categoriesFlat.find(

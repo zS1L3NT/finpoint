@@ -225,9 +225,15 @@ export async function statementRecommendations(
 	return result
 }
 
+export function winningRecommendations(recommendations: RuleRecommendation[]) {
+	const winners = new Map<RuleField, RuleRecommendation>()
+	for (const item of recommendations) if (!winners.has(item.field)) winners.set(item.field, item)
+	return winners
+}
+
 export function recommendationAutofill(recommendations: RuleRecommendation[]) {
 	const values: { [F in RuleField]?: RuleValue<F> } = {}
-	for (const item of recommendations)
-		if (!(item.field in values)) Object.assign(values, { [item.field]: item.value })
+	for (const item of winningRecommendations(recommendations).values())
+		Object.assign(values, { [item.field]: item.value })
 	return values
 }
