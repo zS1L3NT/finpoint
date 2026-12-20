@@ -53,6 +53,7 @@ test("bench report: a change reads as a percentage, or as the count when nothing
 	expect(change(200, 100)).toBe("-50%")
 	expect(change(0, 40)).toBe("+40")
 	expect(change(12.2, 11.8)).toBe("0")
+	expect(change(0.3, 10)).toBe("+10")
 })
 
 const measure = (settle: number, tbt: number) => ({
@@ -104,4 +105,13 @@ test("bench report: a row that could not be driven is listed and reads n/a", () 
 	const text = report({ samples, meta: { ...meta, repeat: 1 } })
 	expect(text).toContain("| Workflows | n/a |")
 	expect(text).toContain("- base Workflows: locator not found")
+})
+
+test("bench report: a row that failed on one side is left out of the largest gaps", () => {
+	const samples: Sample[] = [
+		{ side: "base", row: "Workflows", kind: "route", error: "locator not found" },
+		{ side: "head", row: "Workflows", kind: "route", measure: measure(500, 0) },
+	]
+	const text = report({ samples, meta: { ...meta, repeat: 1 } })
+	expect(text).not.toContain("- Workflows, settle")
 })
