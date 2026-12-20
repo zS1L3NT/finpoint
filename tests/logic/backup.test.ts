@@ -25,11 +25,8 @@ workspace("populated")
 type Row = Record<string, unknown>
 type Backup = { app: string; version: number; settings: Row; tables: Record<keyof FinpointExport["tables"], Row[]> & Record<string, Row[]> }
 
-/** The backup file the Data page would download now, as plain JSON to edit. */
 const download = async (): Promise<Backup> => JSON.parse(JSON.stringify(await exportData()))
-/** Restores a backup file through the Data page's restore. */
 const restore = (backup: Backup) => importWorkspace(JSON.stringify(backup))
-/** Every stored row, as a backup would carry it. */
 const stored = async () => (await exportData()).tables as Backup["tables"]
 
 /**
@@ -147,7 +144,6 @@ test("Backup: an export is one snapshot, even when a Statement, its Record and t
 	]).toSatisfy((seen: boolean[]) => seen.every(Boolean) || !seen.some(Boolean))
 })
 
-/** What the Data page's restore answers: the refusal's message, or "restored". */
 const outcome = (backup: Backup) =>
 	restore(backup).then(
 		() => "restored",
@@ -333,7 +329,6 @@ test("Backup: version 6 to 8 backups drop retired Monthly Budget fields and rest
 })
 
 test("Backup: a version 6 backup's treatment and Monthly Budget fields become the same Record choices", async () => {
-	// One Record of each Monthly Budget choice.
 	const current = await download()
 	current.tables.records[0]!.monthly_budget_choice = {
 		kind: "explicit",

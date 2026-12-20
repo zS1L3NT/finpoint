@@ -98,7 +98,6 @@ export function decode(row: Row, set: typeof SET = SET): SyncSnapshot {
 	}
 }
 
-/** Fails unless the rows cover the cases the chains branch on. */
 export function assertCoverage(base: Baseline): void {
 	const inputs = base.rows.map(row => decode(row, base.set))
 	const outputs = base.rows.map(row => base.outputs[row[10]])
@@ -161,7 +160,6 @@ const PAGE_CHAINS = [
 	"link",
 	"status",
 ]
-// The sidebar dot's classes, back to the tone each stands for.
 const SIDEBAR_TONES: Record<string, Tone> = {
 	"bg-sky-500": "busy",
 	"bg-amber-500": "warning",
@@ -171,7 +169,6 @@ const SIDEBAR_TONES: Record<string, Tone> = {
 }
 
 
-/** `useSyncIndicator` from the sidebar, with `useSyncStatus` returning whatever `sync` holds. */
 function sidebarChain(file: ts.SourceFile) {
 	const fn = file.statements.find(
 		(s): s is ts.FunctionDeclaration =>
@@ -193,7 +190,6 @@ function sidebarChain(file: ts.SourceFile) {
 	}
 }
 
-/** The statements in the page that build `driveState`, `link` and `status`, in source order. */
 function pageChain(file: ts.SourceFile) {
 	const found = new Map<string, string>()
 	const visit = (node: ts.Node) => {
@@ -280,7 +276,6 @@ export function generate(rev?: string): Baseline {
 	}
 }
 
-/** One line per output and per row, so a change to either reads as a small diff. */
 export function serialize(base: Baseline): string {
 	const lines = (items: unknown[]) => items.map(item => `\t\t${JSON.stringify(item)}`).join(",\n")
 	return `{\n\t"now": ${base.now},\n\t"fields": ${JSON.stringify(base.fields)},\n\t"set": ${JSON.stringify(base.set)},\n\t"outputs": [\n${lines(base.outputs)}\n\t],\n\t"rows": [\n${lines(base.rows)}\n\t]\n}\n`

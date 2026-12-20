@@ -94,13 +94,10 @@ test("Fix Duplicates and Replace Pending: both rank reworded bank text with the 
 		statement("pending", "dse service", { is_pending: 1, datetime: "2026-10-04 12:00" }),
 		statement("same-amount", "NETS QR DING JI 91594501", { datetime: "2026-10-04 12:00" }),
 	)
-	// Reordered wording is the same activity; another recipient is not.
 	expect(await grouped()).toEqual([["kept", "reordered"]])
 	// A handwritten placeholder finds the bank text that names it first, ahead of an exact-amount
 	// stranger, though neither description equals it.
 	const ranked = (await replacementCandidates("pending")).data.map(c => c.id)
-	// Both wordings of the named recipient lead (as alike as each other, in either order), then the
-	// other recipient, then the exact-amount stranger. A missing candidate fails here.
 	expect(ranked.slice(0, 2).sort()).toEqual(["kept", "reordered"])
 	expect(ranked.slice(2, 4)).toEqual(["other", "same-amount"])
 })
@@ -141,7 +138,6 @@ test("Duplicates: spacing-only differences group, and dismissing one pair hides 
 	expect((await dismissedDuplicatePairs()).map(p => p.statements.map(s => s.id))).toEqual([
 		["a", "b"],
 	])
-	// Dismissing it again, either way round, changes nothing.
 	await dismissDuplicatePair("a", "b")
 	expect(await dismissedDuplicatePairs()).toHaveLength(1)
 	await restoreDuplicatePair("b", "a")
@@ -357,7 +353,6 @@ test("Fix Duplicates: a stale selection, a wrong-direction Allocation or a bad r
 		"delete_ids",
 	])
 	expect(await refused(fixDuplicates({ keep_id: "a", delete_ids: [] }))).toEqual(["delete_ids"])
-	// The other Statement moved to another day since the review opened.
 	await db.statements.update("b", { datetime: "2026-10-04 12:00" })
 	expect(await refused(fixDuplicates({ keep_id: "a", delete_ids: ["b"] }))).toEqual([
 		"statements",

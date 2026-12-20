@@ -37,7 +37,6 @@ test("rows per page: lists offer 25, 50 and 100, and one Settings value, 25 unti
 	expect(PAGE_SIZES).toEqual([25, 50, 100])
 	expect((await getSettings()).default_page_size).toBe(25)
 	const rows = Array.from({ length: 120 }, (_, i) => i)
-	// A table without a size in its URL takes the Settings value.
 	expect(parsePageSize(null, (await getSettings()).default_page_size)).toBe(25)
 	expect(paginateItems(rows, 1, parsePageSize(null)).data).toHaveLength(25)
 
@@ -48,7 +47,6 @@ test("rows per page: lists offer 25, 50 and 100, and one Settings value, 25 unti
 		per_page: 37,
 		last_page: 4,
 	})
-	// A size in the URL, one of the offered ones or a custom number, wins over the default.
 	expect(parsePageSize("100", saved)).toBe(100)
 	expect(parsePageSize("40", saved)).toBe(40)
 })
@@ -65,7 +63,6 @@ test("rows per page: must be a whole number from 1 to 250, and a bad value leave
 	expect((await getSettings()).default_page_size).toBe(1)
 	await updateSettings({ ...defaults, default_page_size: 250 })
 	expect((await getSettings()).default_page_size).toBe(250)
-	// A size typed into the URL is held to the same range.
 	expect(parsePageSize("400")).toBe(250)
 	expect(parsePageSize("0")).toBe(1)
 	expect(parsePageSize("abc", 50)).toBe(50)
@@ -83,7 +80,6 @@ test("rows per page: saving it keeps the default filters", async () => {
 })
 
 test("rows per page: a custom number survives a backup round trip", async () => {
-	// 37 is not an offered size, so a restore that snaps to one would show.
 	await updateSettings({ ...defaults, default_page_size: 37 })
 	const backup = parseImportFile(JSON.stringify(await exportData()))
 	await updateSettings({ ...defaults, default_page_size: 25 })
@@ -135,13 +131,11 @@ test("default Location: the default country and city stay hidden, and changing t
 		default_location_city: "Johor Bahru",
 	})
 	expect((await getRecord(climb)).location).toBe("Camp5, Paradigm Mall")
-	// Singapore's city shares its country's name, so it shows once away from home.
 	expect((await getRecord(bugis)).location).toBe("Bugis, Singapore")
 	expect((await listStatementRules())[0]?.actions.location?.value).toEqual({
 		from: "Camp5, Paradigm Mall",
 		to: null,
 	})
-	// New text now lands under the new defaults.
 	const dinner = await at("Dinner", "Din Tai Fung, Paradigm Mall")
 	expect((await getRecord(dinner)).location_parts.map(part => part.name)).toEqual([
 		"Din Tai Fung",

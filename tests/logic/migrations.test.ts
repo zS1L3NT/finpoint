@@ -88,7 +88,6 @@ async function upgradeFrom(
 	await db.open()
 }
 
-/** Whether the sync badge says this browser holds changes Drive does not have. */
 async function localChanges() {
 	await resetSyncDisplay()
 	return getSyncSnapshot().localDirty
@@ -408,7 +407,6 @@ const v10 = (records: Row[], rules: Row[] = []): Rows => {
 		statement_rules: rules,
 	}
 }
-/** The Location tree, each node as `name (type) < parent`. */
 async function tree() {
 	const { nodes } = await listLocationTree()
 	const name = new Map(nodes.map(n => [n.id, n.name]))

@@ -156,10 +156,8 @@ export function parsePlaywright(
 export const changesInstall = (paths: string[]) =>
 	paths.some(path => path === "package.json" || path === "bun.lock" || path.startsWith("patches/"))
 
-/** The tests a run actually ran; a test filtered out or skipped is not selected. */
 const ran = (run: Run) => run.tests.filter(t => t.status !== "skipped")
 
-/** Identities reported more than once; a duplicate would let one result stand in for another. */
 function duplicates(run: Run, name: string): string[] {
 	const counts = new Map<string, number>()
 	for (const t of run.tests) counts.set(t.id, (counts.get(t.id) ?? 0) + 1)
@@ -168,7 +166,6 @@ function duplicates(run: Run, name: string): string[] {
 		.map(([id, count]) => `${name}: ${count} tests share the identity ${id}; give each test a unique title`)
 }
 
-/** Why the green run is not a clean pass of a non-empty set of tests; empty when it is. */
 export function judgeGreen(green: Run): string[] {
 	const problems = [...duplicates(green, "green run"), ...green.errors.map(error => `green run: ${error}`)]
 	if (ran(green).length === 0) problems.push("green run: no tests were selected (or every selected test is skipped)")
@@ -178,14 +175,12 @@ export function judgeGreen(green: Run): string[] {
 	return problems
 }
 
-/** Why the two runs do not prove the tests red; empty when they do. */
 export function judge(green: Run, red: Run, expectText?: string): string[] {
 	const problems = judgeGreen(green)
 	if (problems.length) return problems
 	problems.push(...duplicates(red, "red run"))
 	for (const error of red.errors) problems.push(`red run: ${error}`)
 	const selected = new Set(ran(green).map(t => t.id))
-	// Every red result is judged; with duplicates rejected above, none can be dropped.
 	const redById = new Map<string, Outcome[]>()
 	for (const t of red.tests) redById.set(t.id, [...(redById.get(t.id) ?? []), t])
 	for (const id of selected) {
@@ -276,7 +271,6 @@ async function main() {
 	const work = mkdtempSync(join(tmpdir(), "finpoint-prove-red-"))
 	const tree = join(work, "checkout")
 	let status = 1
-	// Every process this run starts stays here until it exits, so cleanup can stop it.
 	const active = new Set<Subprocess>()
 	let cancelled = false
 	const start = (command: string[], options: Parameters<typeof spawn>[1]) => {
@@ -286,7 +280,6 @@ async function main() {
 		child.exited.then(() => active.delete(child))
 		return child
 	}
-	/** Runs a command to the end, failing with its error output when it exits non-zero. */
 	const runStep = async (command: string[], failure: string) => {
 		const child = start(command, { cwd: tree, stdout: "ignore", stderr: "pipe" })
 		const err = await new Response(child.stderr as ReadableStream).text()
@@ -332,13 +325,11 @@ async function main() {
 	}
 
 	try {
-		// The diff to apply, checked before anything is built.
 		const diffFile = join(work, "break.diff")
 		if (existsSync(resolve(patch))) {
 			writeFileSync(diffFile, await Bun.file(resolve(patch)).text())
 		} else {
 			const sha = git(ROOT, "rev-parse", "--verify", `${patch}^{commit}`).trim()
-			// The reverse of the fix, minus its tests: the app as it was before the fix.
 			const unfix = git(ROOT, "diff", "--binary", sha, `${sha}^`, "--", ".", ":(exclude)tests")
 			if (!unfix.trim()) throw new Error(`${patch} changes nothing outside tests/.`)
 			writeFileSync(diffFile, unfix)

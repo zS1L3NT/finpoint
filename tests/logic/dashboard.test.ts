@@ -7,7 +7,6 @@ import { listRecords, parseRecordFilters } from "@/logic/records"
 import { workspace } from "../support/database"
 import { createRecord } from "../support/record-writes"
 
-// Today is 15 October 2026 (NOW): 15 days of October have passed and 16 remain.
 const FOOD = "cat-food"
 const GENERAL = "cat-general"
 const category = (id: string, name: string, treatment: CategoryRow["analytics_treatment"]) => ({
@@ -55,7 +54,6 @@ test("Spending forecast: rises by a scheduled payment on its day and marks that 
 
 	const { pace } = await getDashboardView({ ...october, scope: food.id })
 	const points = pace.forecast[0]!.points
-	// Net 120 over 15 days is 8 a day; day 20 adds its 8 and the scheduled 40.
 	expect(points[18]!.projected_spending).toBe(152)
 	expect(points[19]!.projected_spending).toBe(200)
 	expect(points[19]!.scheduled_spending).toBe(40)
@@ -76,7 +74,6 @@ test("Spending forecast: projects from the net pace after refunds, and Projected
 	expect(points[14]!.spending).toBe(120)
 	expect(points[14]!.projected_spending).toBe(120)
 	expect(points[15]!.projected_spending).toBe(128)
-	// 120 spent + 40 scheduled + 8 a day for the 16 days left.
 	expect(pace.projection.daily_spending).toBe(8)
 	expect(pace.projection.projected_spending).toBe(288)
 	expect(pace.projection.monthly_budget).toMatchObject({
@@ -143,7 +140,6 @@ test("Spending forecast: each Monthly Budget and Unbudgeted get a line, and the 
 	const [total, ...lines] = all.forecast
 	expect(lines.map(line => line.points[14]!.spending)).toEqual([30, 20, 10])
 	expect(total!.points[14]!.spending).toBe(60)
-	// 60 over 15 days is 4 a day, for 16 more days.
 	expect(total!.points[30]!.projected_spending).toBe(124)
 	expect(lines[0]!.points[30]!.projected_spending).toBe(62)
 	const ends = lines.map(line => line.points[30]!.projected_spending ?? 0)
@@ -350,7 +346,6 @@ test("Overview: the current month compares with the same days of each included m
 	await overview()
 	const { dashboard, trend } = await getDashboardView({ ...october, scope: "all" })
 
-	// October through the 15th: spent 120 + 15 + 45 - 20 = 160 (180 out, 20 back), earned 1100.
 	expect(dashboard.period).toEqual({
 		is_current: true,
 		is_future: false,
@@ -366,8 +361,6 @@ test("Overview: the current month compares with the same days of each included m
 		pending_statements: 1,
 		unallocated_statements: 2,
 	})
-	// September to the 15th: 1200 in, 120 out. August to the 15th: 60 out (pay came on the 20th).
-	// July is marked incomplete and June is excluded, so neither counts.
 	const { surplus_rate, ...comparison } = dashboard.comparison
 	expect(comparison).toEqual({
 		count: 2,
@@ -458,7 +451,6 @@ test("Overview: projects the month from today's pace plus what is scheduled, for
 		scope: "all",
 	})
 
-	// 160 over 15 days is 10.67 a day; 16 days remain and the Party (50) is scheduled.
 	const monthEnd = {
 		available: true,
 		daily_spending: 10.67,
@@ -633,7 +625,6 @@ test("Overview: earlier months show why each one counts or not, with their outgo
 			included: true,
 			reason: "Selected month",
 			current: true,
-			// The refund is not outgoing spending, so October's Food reads 120 + 45.
 			categories: [
 				[
 					"cat-food",
@@ -677,7 +668,6 @@ test("Overview: a past month reads as a full month with its completed totals, he
 		label: "Full month",
 	})
 	expect(dashboard.projection.available).toBe(false)
-	// Only August counts (July is incomplete): 1000 in, 60 out. September: 1200 in, 160 out.
 	expect(dashboard.comparison.count).toBe(1)
 	expect(dashboard.comparison.income).toEqual({ average: 1000, difference: 200 })
 	expect(dashboard.comparison.spending).toEqual({ average: 60, difference: 100 })
@@ -743,7 +733,6 @@ test("Overview: a future month has nothing spent yet and compares with the two f
 
 	expect(dashboard.period.label).toBe("Future month")
 	expect(dashboard.period.is_future).toBe(true)
-	// October in full spent 210 (with the Party) and September 160.
 	expect(dashboard.comparison.spending).toEqual({ average: 185, difference: -185 })
 	expect(dashboard.comparison.income).toEqual({ average: 1150, difference: -1150 })
 	expect(dashboard.comparison.surplus_rate.difference).toBeNull()

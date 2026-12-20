@@ -62,7 +62,6 @@ test("Pending Statement: changing its amount leaves its Records' amounts unchang
 	expect(saved.statements.map(s => [s.id, s.pivot.amount])).toEqual([[pending.id, -25]])
 })
 
-// The rest of this file works in its own Account, "card", beside the populated workspace.
 const RAW = "POS 4111-2222-3333-4444 COFFEE"
 const MASKED = "POS XXXX-XXXX-XXXX-4444 COFFEE"
 const row = (id: string, overrides: Partial<StatementRow> = {}): StatementRow => ({
@@ -213,7 +212,6 @@ test("Pending Statement: needs an Account that exists, a real date, a non-zero a
 		is_pending: true,
 		amount: -10,
 	})
-	// Moving it to another Account that exists is allowed.
 	await updatePendingStatement(
 		p,
 		pendingInput({ account_id: "other", datetime: "2026-10-04T08:30", amount: -12.5 }),
@@ -316,7 +314,6 @@ test("Statement list: filters by dates, amounts, Pending, allocation and exclusi
 	expect(await inCard({ min_amount: -30, max_amount: -0.5 })).toEqual(["nov", p, "sep"])
 	expect(await inCard({ is_pending: true })).toEqual([p])
 	expect(await inCard({ is_pending: false })).toEqual(["nov", "oct-31", "oct-1", "sep"])
-	// A partly allocated Statement still has an amount left, so it is Unallocated (CONTEXT.md).
 	expect(await inCard({ is_unallocated: true })).toEqual(["nov", "oct-31", p, "oct-1"])
 	expect(await inCard({ is_unallocated: false })).toEqual(["sep"])
 	expect((await getStatement("oct-1")).is_unallocated).toBe(true)
@@ -357,7 +354,6 @@ test("unallocated count: the Dashboard, the Account and the Allocator list agree
 	await record(-99.5, [{ statementId: "partly-2", amount: -99.5 }])
 	await record(-100, [{ statementId: "full", amount: -100 }])
 
-	// Three untouched, two partly allocated and the Pending Statement.
 	expect(await inCard({ is_allocable: true })).toHaveLength(6)
 	expect((await getAccount("card")).unallocated_count).toBe(6)
 	const october = { start_date: "2026-10-01", end_date: "2026-10-31", is_allocable: true }
@@ -521,7 +517,6 @@ test("Pending Statement: deleting or editing it while a Record allocates it leav
 		await writeRace(first, second)
 		const sum = await covered()
 		if (sum) allocated++
-		// An Allocation beyond the Statement's amount (more negative) would over-cover it.
 		expect(sum).toBeGreaterThanOrEqual((await getStatement("p")).amount)
 	}
 	expect(allocated).toBeGreaterThan(0)

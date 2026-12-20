@@ -45,7 +45,6 @@ test("Records list: a row shows a Location's first two or last two levels, never
 	expect(subtitles.get("Beach day")).toBe("@ Phuket, Thailand")
 })
 
-// Below, tests add their own Categories, Records and an Account "card" beside the populated rows.
 const { daily, recurring } = IDS.monthlyBudgets
 const food = { name: "Food", icon: "utensils", color: "#123456" }
 let category = ""
@@ -99,7 +98,6 @@ test("Record: a new one inherits its Category's choices; explicit choices stay w
 	const explicit = await createRecord(
 		lunch({ title: "Explicit", treatment: "income", monthlyBudget: { id: recurring } }),
 	)
-	// Income cannot take a Monthly Budget: the choice is kept but none shows.
 	expect(await getRecord(explicit)).toMatchObject({
 		analytics_treatment: "income",
 		monthly_budget_id: null,
@@ -154,7 +152,6 @@ test("Record: Automatic spends a negative amount under a Monthly Budget, treats 
 	const refund = await getRecord(await createRecord(lunch({ title: "Refund", amount: 20 })))
 	expect(refund.monthly_budget_id).toBe(daily)
 	expect(contribution(refund.analytics_treatment, refund.amount).spending).toBe(-2000)
-	// Under Spending, the refund and the cashback both reduce spending; nothing is income.
 	expect((await mine({ effective_spending: true })).sort()).toEqual([
 		"Cashback",
 		"Lunch",
@@ -229,7 +226,6 @@ test("Record: one restored from an older backup with its Category's treatment co
 			datetime: "2026-07-24 12:00",
 			amount: -20,
 			category_id: "taxi",
-			// Saved while Taxi was Automatic; the Category is Saving / investment now.
 			analytics_treatment: "automatic",
 			analytics_treatment_source: "category",
 			monthly_budget_id: null,
@@ -297,7 +293,6 @@ test("Record: an Allocation must name a Statement, run its direction and fit wha
 	expect(await errors([{ statementId: "pay", amount: -8.01 }])).toEqual([
 		["statements.0.amount", ["This amount exceeds what can be allocated."]],
 	])
-	// Editing a Record counts its own Allocation as still free.
 	await updateRecord(id, lunch({ allocations: [{ statementId: "pay", amount: -20 }] }))
 	expect((await getStatement("pay")).allocable_amount).toBe(0)
 	expect(await mine()).toEqual(["Lunch"])
@@ -377,7 +372,6 @@ test("Record: saves each person once and both ends of a trip, or one place; a bl
 	const names = async () => (await listLocationTree()).nodes.map(n => n.name)
 	expect(await names()).toEqual(expect.arrayContaining(["Home", "Changi"]))
 
-	// Turning the switch off sends no "to"; the place stays optional, and unused Locations go.
 	await updateRecord(trip, lunch({ title: "Taxi", people: [], location: "", toLocation: null }))
 	expect(await getRecord(trip)).toMatchObject({
 		people: [],
@@ -387,7 +381,6 @@ test("Record: saves each person once and both ends of a trip, or one place; a bl
 	})
 	expect(await names()).not.toContain("Home")
 	expect(await names()).not.toContain("Changi")
-	// The populated Locations still in use stay.
 	expect(await names()).toContain("Bedok")
 })
 
@@ -412,7 +405,6 @@ test("Record search and Location filter: reach a Record through either trip end 
 		country: node("Singapore", "country")?.id!,
 		city: node("Singapore", "city")?.id!,
 	})
-	// Five populated Records in Singapore, plus Trip, Other and Taxi.
 	expect(node("Singapore", "country")).toMatchObject({ count: 8, hidden: true })
 	expect(node("Malaysia")).toMatchObject({ count: 2, hidden: false })
 	expect(node("Paradigm Mall")).toMatchObject({
@@ -430,7 +422,6 @@ test("People: listed and offered by how often the workspace names them, and a Re
 	await createRecord(lunch({ people: ["Alex"] }))
 	await createRecord(lunch({ people: ["Jo", "Alex"] }))
 	await createRecord(lunch({ people: ["Jo", "Bea"] }))
-	// Alex 3; Jo and the populated Jia Le 2; then Bea, Rong Xin and Sam once each.
 	expect((await recordCompletions()).people).toEqual([
 		"Alex",
 		"Jia Le",

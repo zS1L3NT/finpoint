@@ -84,13 +84,11 @@ async function resume(pending: PendingDriveRedirect | null) {
 	return { activity: pending.activity, result: await pending.resume() }
 }
 
-/** What the sync badge reads: whether this browser holds changes Drive does not have. */
 async function localChanges() {
 	await resetSyncDisplay()
 	return getSyncSnapshot().localDirty
 }
 const minutes = (n: number) => new Date(NOW.getTime() + n * 60_000).toISOString()
-/** Another device's backup: this workspace with its first Category renamed. */
 async function renamedElsewhere(name: string) {
 	const backup = await exportData()
 	const target = (await firstCategory()).id
@@ -135,7 +133,6 @@ test("Drive: once synced, the last sync and not the starter rows is what changes
 	await pushDrive()
 	expect(await localChanges()).toBe(false)
 
-	// Back to exactly the starter rows, which Drive no longer holds.
 	const synced = (await listCategories()).find(c => c.name === "Synced name")
 	await updateCategory(synced?.id ?? "", {
 		name: starter.name,
@@ -164,7 +161,6 @@ test("Drive: sync uploads a first backup, then finds nothing to do while neither
 	await rename("Mine")
 	expect(await syncDrive()).toEqual({ outcome: "pushed" })
 	expect(drive.uploads).toBe(1)
-	// Drive stamps the upload at the very moment this browser recorded the sync.
 	expect(await syncDrive()).toEqual({ outcome: "up-to-date" })
 	expect(drive.uploads).toBe(1)
 })
@@ -422,7 +418,6 @@ test("Drive: pausing is remembered in this browser, and the check on resume is s
 test("Drive: returning from Google sign-in resumes the action that sent the page there", async () => {
 	const page = openSyncPage()
 
-	// A sync with nothing here and nothing on Drive finds nothing to do, and uploads nothing.
 	drive.signedIn = false
 	const checked = await resume(await returnFromGoogle(page, syncDrive, "sync-code"))
 	expect(checked).toEqual({ activity: "checking", result: { outcome: "empty" } })
@@ -434,7 +429,6 @@ test("Drive: returning from Google sign-in resumes the action that sent the page
 	await disconnectDriveSync()
 	await clearWorkspace()
 	await rename("Mine")
-	// Drive holds another device's newer backup, which a sync would call a conflict.
 	drive.file = {
 		id: "backup",
 		modifiedTime: minutes(1),

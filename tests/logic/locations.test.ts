@@ -41,7 +41,6 @@ const save = (title: string, location: string, extra: Partial<TestRecord> = {}) 
 		location,
 		...extra,
 	})
-/** Each Location as `name (type) < parent`, so a test reads the tree at a glance. */
 async function tree() {
 	const { nodes } = await listLocationTree()
 	const name = new Map(nodes.map(n => [n.id, n.name]))
@@ -71,7 +70,6 @@ test("Location tree: typed parts become Place, Area, City and Country with paren
 		"Singapore (country)",
 		"Thailand (country)",
 	])
-	// Four parts at most: there is no Region level.
 	expect(await refusal(save("Deep", "A, B, C, Johor Bahru, Malaysia"))).toEqual({
 		location: ["Use at most four parts: Place, Area, City and Country."],
 	})
@@ -102,13 +100,10 @@ test("Location: typed parts match existing Locations by name from the outside in
 	})
 	expect(taxi.to_location_parts[0]?.id).toBe(climb.location_parts[1]?.id)
 
-	// A branch alone finds the Area that already exists.
 	await save("Lunch", "McDonald's, East Coast Park")
 	const park = await getRecord(await save("Walk", "East Coast Park"))
 	expect(park.location_parts).toMatchObject([{ name: "East Coast Park", type: "area" }])
 
-	// Typed alone, Serangoon is a Place; the preview of something inside it already shows it as
-	// the Area, and saving makes it one, its own Records moving with it.
 	const errand = await save("Errand", "Serangoon")
 	expect(await tree()).toContain("Serangoon (place) < Singapore")
 	const nex = (await loadLocations()).preview("NEX, Serangoon")
@@ -223,12 +218,10 @@ test("Location completions: every Location is offered as typed, and typing a sho
 		{ name: "Bukit Timah", type: "area" },
 	])
 
-	// "Paradigm" puts the malls ahead of a venue inside one.
 	expect(locationInputSuggestions("Paradigm", texts).slice(0, 2)).toEqual([
 		"Paradigm Mall, Johor Bahru, Malaysia",
 		"Paradigm Mall, Petaling Jaya, Malaysia",
 	])
-	// A new shop and a comma continue into outer Locations that start with the next part.
 	const continuations = locationInputSuggestions("Din Tai Fung, Par", texts)
 	expect(continuations[0]).toBe("Din Tai Fung, Paradigm Mall, Johor Bahru, Malaysia")
 	expect(continuations).not.toContain("Din Tai Fung, Camp5, Paradigm Mall, Johor Bahru, Malaysia")
@@ -237,7 +230,6 @@ test("Location completions: every Location is offered as typed, and typing a sho
 		"Din Tai Fung, Paradigm Mall, Petaling Jaya, Malaysia",
 	])
 
-	// Same-day activity offers both the venue and its outer Location for another Record that day.
 	const { ranked } = await recordSuggestions({ statementIds: [], datetime: "2026-10-01T17:00" })
 	expect(ranked.location).toContain("Camp5, Paradigm Mall, Johor Bahru, Malaysia")
 	expect(ranked.location).toContain("Paradigm Mall, Johor Bahru, Malaysia")
@@ -302,7 +294,6 @@ test("Location tree: counts each Record once at every level it reaches, lists pa
 	expect(await listLocationTree()).toEqual({ nodes: [], home: { country: null, city: null } })
 	await save("Dinner", "Din Tai Fung, Paradigm Mall, Johor Bahru, Malaysia")
 	await save("Movie", "GSV, Paradigm Mall, Johor Bahru, Malaysia")
-	// Both ends inside one mall still count once for it.
 	await save("Walk", "GSV, Paradigm Mall, Johor Bahru, Malaysia", {
 		toLocation: "Din Tai Fung, Paradigm Mall, Johor Bahru, Malaysia",
 	})
@@ -318,7 +309,6 @@ test("Location tree: counts each Record once at every level it reaches, lists pa
 		"Malaysia",
 		"Johor Bahru",
 		"Paradigm Mall",
-		// Two Records each: a tie reads alphabetically.
 		"Din Tai Fung",
 		"GSV",
 		"Singapore",
@@ -349,7 +339,6 @@ test("Location tree: a Location no Record uses and nothing sits inside goes, wit
 	const cafe = await save("Coffee", "Tiny Cafe, Paradigm Mall, Johor Bahru, Malaysia")
 	const mall = await save("Shopping", "Paradigm Mall, Johor Bahru, Malaysia")
 	const home = await save("Nap", "Home")
-	// Moving the cafe Record away leaves the mall, which another Record uses.
 	await updateRecord(cafe, {
 		title: "Coffee",
 		amount: -25,

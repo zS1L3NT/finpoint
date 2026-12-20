@@ -55,7 +55,6 @@ const ocbc = (...files: File[]) => importStatements({ bank: "OCBC", files })
 const revolut = (file: File, accountId = "revolut-1") =>
 	importStatements({ bank: "Revolut", file, accountId, accountName: "Account" })
 
-/** The error an import was refused with. */
 const refusal = (promise: Promise<unknown>) =>
 	promise.then(
 		() => null,

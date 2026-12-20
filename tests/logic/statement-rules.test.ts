@@ -252,7 +252,6 @@ test("Statement Rule: renaming the Category it fills keeps the rule filling that
 })
 
 test("Statement Rule: matches on the description only and only autofills, while Record suggestions come from past Records (D-094)", async () => {
-	// "Card" is in the Account's name and "5" in the amount, never in any description.
 	await saveStatementRule(
 		coffee({
 			name: "Card",
@@ -278,7 +277,6 @@ test("Statement Rule: matches on the description only and only autofills, while 
 	const { chips } = await recordSuggestions({ statementIds: ["new"] })
 	expect(chips.filter(chip => chip.value === "Coffee from the rule")).toEqual([])
 
-	// A history that disagrees with the rule: the same shop's past Statements became lattes.
 	const drinks = await createCategory({ name: "Drinks", icon: "circle", color: "#0000ff" })
 	for (const day of [1, 2, 3]) {
 		const id = `past-${day}`
@@ -296,7 +294,6 @@ test("Statement Rule: matches on the description only and only autofills, while 
 	expect(values("title")).toEqual(["Morning latte"])
 	expect(values("category_id")[0]).toBe(drinks.id)
 	expect(learned.filter(chip => chip.value === "Coffee from the rule")).toEqual([])
-	// The rule still fills its own title in, whatever the history says.
 	expect(recommendationAutofill(await statementRecommendations(["new"]))).toEqual({
 		title: "Coffee from the rule",
 	})

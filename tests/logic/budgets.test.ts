@@ -53,12 +53,10 @@ test("Budget: spent sums its attached Records under the Dashboard treatment rule
 		await add("Kettle", -100, shop.id), // Spending
 		await add("Kettle refund", 130, shop.id), // a Spending refund subtracts
 	])
-	// 1500 + 100 - 130
 	expect((await getBudget(budget.id)).used_amount).toBe(1470)
 	expect((await listBudgets()).find(b => b.id === budget.id)?.used_amount).toBe(1470)
 })
 
-/** The rows the Budget page draws in its Category mix, for a Budget holding `records`. */
 const categorySpending = async (records: Awaited<ReturnType<typeof add>>[]) => {
 	const budget = await manualBudget()
 	await attachBudgetRecords(budget.id, records)
@@ -180,7 +178,6 @@ test("Budget: a negative amount is refused on create and update, and the stored 
 	const budget = await manualBudget("Good", 2000)
 	expect(Object.keys(await validationErrors(updateBudget(budget.id, input)))).toEqual(["amount"])
 	expect((await getBudget(budget.id)).amount).toBe(2000)
-	// Zero is allowed.
 	expect((await updateBudget(budget.id, { ...input, amount: 0 })).amount).toBe(0)
 })
 
@@ -255,7 +252,6 @@ test("Budget: attaching a Record to a deleted Budget, or to a Record being delet
 	const reason = (outcome: RaceOutcome) =>
 		outcome.status === "rejected" ? (outcome.reason as Error).message : "saved"
 
-	// A Budget deleted before the attach.
 	const record = await add("Lunch", -10)
 	const deleted = await manualBudget("Deleted")
 	await deleteBudget(deleted.id)
@@ -318,11 +314,9 @@ test("Budget progress: Records outside the window keep their own points and neve
 	expect(progress.points[0]?.usage).toBe(100)
 	expect(progress.points[5]?.usage).toBe(130)
 	expect(progress.points[6]?.usage).toBeNull()
-	// $30 over five elapsed days; the $100 before the window is not pace.
 	expect(progress.pace).toBe(6)
 	expect(progress).toMatchObject({ dayCount: 10, elapsedDays: 5, remainingDays: 5, spent: 130 })
 	expect(progress.scheduled).toBe(50)
-	// 130 spent + 5 days × 6 + 50 scheduled after the window.
 	expect(progress.points.at(-1)).toMatchObject({ projection: 210, scheduled: 50 })
 	expect(progress.projected).toBe(210)
 })
@@ -334,7 +328,6 @@ test("Budget progress: a scheduled Record steps the projection up on its day", (
 		"2026-10-05",
 		"2026-10-02",
 	)
-	// 40 spent by the 2nd at a pace of 20 a day, plus 200 on the 4th.
 	expect(points.map(p => p.projection)).toEqual([null, 40, 60, 280, 300])
 	expect(points.map(p => p.scheduled)).toEqual([0, 0, 0, 200, 0])
 	expect(points.map(p => p.usage)).toEqual([40, 40, null, null, null])

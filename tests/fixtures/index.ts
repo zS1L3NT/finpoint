@@ -21,7 +21,6 @@ export function fixture(scenario: Scenario, stores: Record<string, Row[]> = {}):
 	return copy
 }
 
-// Ids in the populated scenario that tests name. Each is a row in populated.json.
 export const IDS = {
 	accounts: { dbs: "t1-acc-dbs", uob: "t1-acc-uob", revolut: "t1-acc-revolut" },
 	monthlyBudgets: {

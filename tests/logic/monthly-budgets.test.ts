@@ -151,17 +151,14 @@ test("Monthly Budget: has no group, whether created, edited or restored from an 
 		expect(row).not.toHaveProperty("group")
 })
 
-/** Saves Daily's amount for a month as the editor does. */
 const plan = (month: string, amount: unknown, scope: string) =>
 	upsertMonthlyBudget({ id: live, name: "Daily", color: "#123456", month, amount, scope })
 const amountNow = async () => (await listMonthlyBudgets()).find(b => b.id === live)?.amount
 
 test("Monthly Budget amount: a month amount covers only its month, a default carries forward until the next, and inherit clears both", async () => {
-	// The beforeEach saved 100 for October only.
 	expect(await amountNow()).toBe(100)
 	await plan("2026-08-01", 300, "default")
 	await plan("2026-10-01", null, "inherit")
-	// October now inherits August's default.
 	expect(await amountNow()).toBe(300)
 	await plan("2026-09-01", 250, "month")
 	expect(await amountNow()).toBe(300)
@@ -182,7 +179,6 @@ test("Monthly Budget amount: a month amount covers only its month, a default car
 		previousDefault: { effective_month: "2026-08-01" },
 		nextDefault: { effective_month: "2026-10-01" },
 	})
-	// An empty amount with a default scope stores no amount for the month.
 	await plan("2026-10-01", "", "default")
 	expect(await amountNow()).toBeNull()
 })
@@ -252,7 +248,6 @@ test("Monthly Budgets list: in the order they were made, each new one after the 
 	expect(orders).toEqual([...orders].sort((a, b) => a - b))
 	expect(new Set(orders).size).toBe(3)
 	expect(listed.find(b => b.id === later.id)?.amount).toBeNull()
-	// Renaming keeps its place, colour changes are saved, and its own name is not a clash.
 	await upsertMonthlyBudget({
 		id: live,
 		name: "Daily",

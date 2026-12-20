@@ -74,7 +74,6 @@ test("Category treatment: Automatic is the default and is named Automatic; clear
 		(await updateCategory(category.id, { ...food, analytics_treatment: "" }))
 			.analytics_treatment,
 	).toBe("automatic")
-	// A Record in it inherits Automatic: negative spends, positive is income.
 	expect((await getRecord(await lunch(category.id))).analytics_treatment).toBe("automatic")
 })
 
@@ -300,7 +299,6 @@ test("Categories list: top level then children, each by name, with the default M
 test("Category: a parent stays top level, a Category cannot be its own parent, and saving a missing one fails", async () => {
 	const top = await createCategory(food)
 	const other = await createCategory({ name: "Other", icon: "x", color: "#1" })
-	// The editor offers no parent for a top-level Category; one sent anyway is ignored.
 	expect(
 		(await updateCategory(top.id, { ...food, parent_category_id: other.id }))
 			.parent_category_id,
@@ -328,7 +326,6 @@ test("Category: a parent stays top level, a Category cannot be its own parent, a
 		color: "#1",
 		parent_category_id: top.id,
 	})
-	// A child may move under another top-level Category, but not be renamed onto an existing one.
 	expect(
 		(
 			await updateCategory(child.id, {

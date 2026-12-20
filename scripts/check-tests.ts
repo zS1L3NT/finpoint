@@ -63,8 +63,6 @@ const BROWSER = files("tests/features/**/*.e2e.ts")
 const DOMAIN = files("tests/logic/**/*.test.ts")
 const NEW_FILES = [...BROWSER, ...DOMAIN]
 
-// The two frame-sampler modules. painted.ts follows Locators; motion.ts holds the row-cascade
-// and popup-entrance measurements, which tests call with Locators or no selector at all.
 const MOTION = "tests/support/motion.ts"
 const PAINTED = "tests/support/painted.ts"
 const MODAL_MOTION = "tests/support/modal-motion.ts#expectModalMotion"
@@ -90,7 +88,6 @@ const DATA_SEAMS = new Set([
 	"src/data/google-drive.ts",
 	"src/data/snapshot-hash.ts",
 ])
-// Calls whose first argument is a CSS selector string.
 const SELECTOR_METHODS = new Set([
 	"locator",
 	"frameLocator",
@@ -107,8 +104,6 @@ const SELECTOR_METHODS = new Set([
 // An ARIA attribute selector: [role="row"], [aria-selected=true], optionally chained.
 const ARIA = /^(\s*\[(role|aria-[a-z]+)(\s*[~|^$*]?=\s*("[^"]*"|'[^']*'|[\w-]+))?\])+\s*$/
 
-// ---------------------------------------------------------------------------------------------
-// Modules: imports, exports and top-level functions, resolved to repository files.
 
 type Target = { file?: string; external?: string; unresolved?: string }
 type Binding = Target & { name: string; typeOnly: boolean }
@@ -289,7 +284,6 @@ function bindingNames(name: ts.BindingName): string[] {
 	)
 }
 
-/** The file and name that finally define an export, following re-exports. */
 function definition(file: string, name: string, seen = new Set<string>()): string {
 	const key = `${file}#${name}`
 	const m = mod(file)
@@ -311,7 +305,6 @@ function definition(file: string, name: string, seen = new Set<string>()): strin
 	return key
 }
 
-/** True when an identifier names a local declaration rather than the module-level binding. */
 function shadowed(id: ts.Identifier): boolean {
 	const name = id.text
 	for (let node: ts.Node | undefined = id.parent; node && !ts.isSourceFile(node); node = node.parent) {
@@ -338,7 +331,6 @@ function shadowed(id: ts.Identifier): boolean {
 }
 
 const RUNNERS = new Set(["bun:test", "@playwright/test"])
-/** True when a module exposes `test` or `describe`, directly or through its star re-exports. */
 function exposesRunner(target: Target, seen = new Set<string>()): boolean {
 	if (target.external !== undefined) return RUNNERS.has(target.external)
 	if (!target.file || seen.has(target.file)) return false
@@ -350,7 +342,6 @@ function exposesRunner(target: Target, seen = new Set<string>()): boolean {
 	return m.stars.some(star => exposesRunner(star, seen))
 }
 
-/** The definition a callee refers to: a local function, an import, or a namespace member. */
 function resolveCallee(m: Mod, callee: ts.Expression): string | undefined {
 	if (ts.isIdentifier(callee)) {
 		if (shadowed(callee)) return undefined
@@ -367,7 +358,6 @@ function resolveCallee(m: Mod, callee: ts.Expression): string | undefined {
 }
 
 const testOwned = (target: Target) => /^tests\/.*\.tsx?$/.test(target.file ?? "")
-/** Test-owned modules a file reaches through imports, with the chain that reaches each. */
 function reach(start: string, stop: (file: string) => boolean): Map<string, string[]> {
 	const found = new Map<string, string[]>([[start, [start]]])
 	const queue = [start]
@@ -388,8 +378,6 @@ function walk(node: ts.Node, visit: (node: ts.Node) => void) {
 	ts.forEachChild(node, child => walk(child, visit))
 }
 
-// ---------------------------------------------------------------------------------------------
-// Tests: every test and describe call, with its suite ancestry, options and body.
 
 type Suite = { title: string; skipped: boolean; tags: string[]; parent?: Suite }
 type Test = {
@@ -422,7 +410,6 @@ const running = (t: Test) => {
 	for (let suite = t.suite; suite; suite = suite.parent) if (suite.skipped) return false
 	return true
 }
-/** A guard held back until its decision is restored: test.fixme or test.todo, nothing else skipping it. */
 const pendingGuard = (t: Test) => {
 	const skipping = t.modifiers.filter(m => SKIPPING.has(m))
 	if (t.runtimeSkip || skipping.length !== 1 || !["fixme", "todo"].includes(skipping[0] as string)) return false
@@ -494,8 +481,6 @@ function discover(file: string): Test[] {
 	const fileSuite: Suite = { title: "", skipped: false, tags: [] }
 	const fail = (node: ts.Node, message: string) => report(file, message, lineOf(node))
 
-	// Tests register only as statements of the module or of a describe callback, so the checker
-	// counts exactly the tests that run: not ones inside helpers, loops or conditionals.
 	const placed = (call: ts.CallExpression, container: ts.Node) => {
 		if (ts.isArrowFunction(container) && container.body === call) return true
 		const statement = call.parent
@@ -512,13 +497,11 @@ function discover(file: string): Test[] {
 	}
 
 	const visit = (node: ts.Node, suite: Suite, inTest: Test | undefined, container: ts.Node = m.source) => {
-		// A test root used as a value would declare tests the checker cannot see.
 		if (ts.isIdentifier(node) && roots.has(node.text) && !shadowed(node)) {
 			const parent = node.parent
 			const used =
 				(ts.isCallExpression(parent) && parent.expression === node) ||
 				(ts.isPropertyAccessExpression(parent) && parent.expression === node) ||
-				// A member name such as /x/.test(value) is not the imported test.
 				(ts.isPropertyAccessExpression(parent) && parent.name === node) ||
 				ts.isImportSpecifier(parent) ||
 				ts.isImportClause(parent)
@@ -618,8 +601,6 @@ function checkSuiteTitle(file: string, title: string, line: number) {
 		report(file, `describe titles carry no bracketed codes; a decision id ends its test's own title: "${title}"`, line)
 }
 
-// ---------------------------------------------------------------------------------------------
-// What the new suite calls: frame samplers and functions that take a selector.
 
 const NEW_TESTS = NEW_FILES.flatMap(discover)
 // The new suite's files and the test helpers they reach, minus the audited internals.
@@ -627,7 +608,6 @@ const SCANNED = [...new Set(NEW_FILES.flatMap(file => [...reach(file, f => f in 
 	file => !(file in AUDITED),
 )
 
-// Every exported function of a frame-sampler module is a sampler.
 const samplers = new Set(
 	[MOTION, PAINTED].flatMap(file =>
 		[...(mod(file)?.functions.keys() ?? [])]
@@ -651,7 +631,6 @@ const innermostFunction = (node: ts.Node) => {
 	for (let n = node.parent; n; n = n.parent) if (ts.isFunctionLike(n)) return n
 	return undefined
 }
-/** The index of the enclosing function's parameter this identifier refers to, if any. */
 function parameterIndex(id: ts.Identifier, fn: ts.FunctionLikeDeclaration): number {
 	for (let n: ts.Node | undefined = id.parent; n && n !== fn; n = n.parent)
 		if (ts.isFunctionLike(n) && n.parameters.some(p => bindingNames(p.name).includes(id.text))) return -1
@@ -666,7 +645,6 @@ function selectorArguments(m: Mod, call: ts.CallExpression): ts.Expression[] {
 	return out
 }
 
-// Helpers that sample frames or forward a selector, found by following calls to a fixed point.
 for (let changed = true; changed; ) {
 	changed = false
 	for (const file of SCANNED) {
@@ -692,7 +670,6 @@ for (let changed = true; changed; ) {
 	}
 }
 
-// ---------------------------------------------------------------------------------------------
 
 const checks: Record<string, () => void> = {
 	guards() {
@@ -787,7 +764,6 @@ const checks: Record<string, () => void> = {
 		for (const file of SCANNED) {
 			const m = mod(file) as Mod
 			walk(m.source, node => {
-				// x.name and x["name"] are the same member.
 				const member = ts.isPropertyAccessExpression(node)
 					? node.name.text
 					: ts.isElementAccessExpression(node)
@@ -828,8 +804,6 @@ const checks: Record<string, () => void> = {
 			const m = mod(file) as Mod
 			const tests = NEW_TESTS.filter(t => t.file === file)
 			const helpers = new Set<ts.Node>(m.functions.values())
-			// A call inside one of the file's own top-level helpers is part of a definition: the
-			// fixed point above made that helper a sampler, so the tests calling it are checked.
 			const inHelper = (node: ts.Node) => {
 				for (let n = node.parent; n; n = n.parent) if (helpers.has(n)) return true
 				return false
@@ -842,8 +816,6 @@ const checks: Record<string, () => void> = {
 				else if (!effectiveTags(owner).includes("@motion"))
 					report(file, `"${owner.title}" samples animation frames; tag it { tag: "@motion" }`, owner.line)
 			}
-			// A sampler passed as a value (to test.step, a hook or anything else) runs where the
-			// checker cannot follow it; only a direct call is checked against its test's tags.
 			walk(m.source, node => {
 				const reference = ts.isIdentifier(node)
 					? !(ts.isPropertyAccessExpression(node.parent) && node.parent.name === node)
@@ -857,7 +829,6 @@ const checks: Record<string, () => void> = {
 					ts.isImportClause(parent) ||
 					ts.isNamespaceImport(parent) ||
 					ts.isExportSpecifier(parent) ||
-					// Names that declare a helper or label an object key are not uses of the sampler.
 					((ts.isFunctionDeclaration(parent) ||
 						ts.isFunctionExpression(parent) ||
 						ts.isVariableDeclaration(parent) ||
@@ -946,8 +917,6 @@ const checks: Record<string, () => void> = {
 
 	proofs() {
 		const register = read("docs/decisions.md")
-		// <id>, then kebab-case words naming what the patch breaks; a last word "control" marks a
-		// patch the guard must survive. "behaviour" proofs have no id, so they need the words.
 		const name = /^(?:(D-\d{3}|B[BD]-\d{3})(-[a-z0-9]+)*|behaviour(-[a-z0-9]+)+)\.diff$/
 		for (const file of files("tests/proofs/*")) {
 			const base = file.slice("tests/proofs/".length)
@@ -967,7 +936,6 @@ const checks: Record<string, () => void> = {
 			for (const path of new Set(paths))
 				if (path.startsWith("tests/")) report(file, `the patch changes ${path}; a proof breaks app code, never the tests`)
 			if (!paths.length) continue
-			// A proof the code has outgrown proves nothing: prove-red could not apply it.
 			const apply = Bun.spawnSync(["git", "apply", "--check", file], { cwd: ROOT, stdout: "ignore", stderr: "pipe" })
 			if (apply.exitCode !== 0)
 				report(file, `the patch no longer applies to the working tree; rebuild it against today's code (git apply --check: ${apply.stderr.toString().trim().replaceAll("\n", " | ")})`)
@@ -975,11 +943,9 @@ const checks: Record<string, () => void> = {
 	},
 
 	pages() {
-		// The static content pages stay server components; every other route is interactive.
 		const SERVER_PAGES = new Set(["app/privacy/page.tsx", "app/terms/page.tsx"])
 		for (const file of files("app/**/page.tsx")) {
 			const source = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
-			// A directive is a string statement in the prologue: the statements before the first import.
 			const prologue = []
 			for (const statement of source.statements) {
 				if (!ts.isExpressionStatement(statement) || !ts.isStringLiteral(statement.expression)) break
@@ -991,7 +957,6 @@ const checks: Record<string, () => void> = {
 			else if (!SERVER_PAGES.has(file) && !directive)
 				report(file, 'an interactive page starts with "use client" (AGENTS.md: static content pages are the only server components)', 1)
 
-			// The default export, found as a declaration, an expression, or an identifier declared here.
 			const hasDefault = (node: ts.Node) =>
 				ts.canHaveModifiers(node) &&
 				(ts.getModifiers(node) ?? []).some(m => m.kind === ts.SyntaxKind.DefaultKeyword)
@@ -1021,7 +986,6 @@ const checks: Record<string, () => void> = {
 			}
 			const line = source.getLineAndCharacterOfPosition(page.getStart(source)).line + 1
 			const [first, ...rest] = page.parameters
-			// `{ params }` (or `{ params: renamed }`) and nothing else: pages take no data props.
 			const onlyParams =
 				first &&
 				!rest.length &&
@@ -1047,8 +1011,6 @@ const checks: Record<string, () => void> = {
 					report(t.file, `${source} renders no Dialog, Sheet or AlertDialog; fix the modal annotation`, t.line)
 					continue
 				}
-				// An awaited call that is itself a statement of the test body, so it runs whenever the
-				// test does: not in a callback, a branch, a loop or a helper.
 				const body = t.body.body
 				const statements = body && ts.isBlock(body) ? body.statements : []
 				const awaited = statements.some(

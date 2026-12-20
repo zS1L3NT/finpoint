@@ -23,7 +23,6 @@ beforeEach(async () => {
 	})
 })
 
-/** A confirmed (imported) Statement. */
 async function confirmed(id: string, amount: number) {
 	await db.statements.add({
 		id,
@@ -79,7 +78,6 @@ test("Record status: Mismatch for none, partial or over allocation, Pending for 
 		{ label: "Mismatch", reason: "-$14.50 of -$60.00 allocated" },
 		PENDING_ONE,
 	])
-	// The Complete / Incomplete filter reads the same status.
 	expect((await listRecords({ is_allocated: true })).map(r => r.id)).toEqual([tally])
 	expect((await listRecords({ is_allocated: false })).map(r => r.id).sort()).toEqual(
 		[none, partial, over, waiting, both].sort(),
@@ -127,13 +125,11 @@ test("Record badge: several Pending Statements are counted, and an overshoot rea
 test("Record badge: Allocations that sum to zero stay distinct from no Allocations", async () => {
 	const refund = await confirmed("refund", 10)
 	const leg = await pending(-10)
-	// Two legs that cancel: a $0.00 Record waits only on its Pending Statement...
 	const zero = await record(0, [
 		{ statementId: refund, amount: 10 },
 		{ statementId: leg, amount: -10 },
 	])
 	expect(await badgesOf(zero)).toEqual([PENDING_ONE])
-	// ...while a -$20.00 Record with the same legs is $0.00 of -$20.00, not "no statements".
 	const short = await record(-20, [
 		{ statementId: await confirmed("refund-2", 10), amount: 10 },
 		{ statementId: await pending(-10), amount: -10 },

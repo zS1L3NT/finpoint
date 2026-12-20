@@ -64,7 +64,6 @@ function diagnosticsAt(path: string, source: string): Diagnostic[] {
 const lintAt = (path: string, source: string) =>
 	diagnosticsAt(path, source).filter(d => d.category === "plugin")
 
-/** The diagnostics of one built-in rule, such as `lint/style/useImportType`. */
 const ruleAt = (category: string, path: string, source: string) =>
 	diagnosticsAt(path, source).filter(d => d.category === category)
 
@@ -102,11 +101,6 @@ describe("lint rules", () => {
 	}
 })
 
-/**
- * Spellings of each rule's mistake that no past commit shows, written for this test (not lifted from
- * history, unlike the fixtures above). Each line is one case. `flagged` lines must carry a plugin
- * diagnostic and the others must carry none, so a rule that drifts into over-matching goes red too.
- */
 const WRITTEN: {
 	id: string
 	path: string
@@ -748,7 +742,6 @@ describe("layer rule", () => {
 			expect(ruleAt(LAYER, file, readFileSync(join(ROOT, file), "utf8"))).toEqual([])
 		})
 
-	/** Each line is one case; `flagged` lines must carry the diagnostic and the others must not. */
 	const cases = (path: string, list: [boolean, string][]) => {
 		const found = ruleAt(LAYER, path, list.map(([, code]) => code).join("\n") + "\n")
 		const want = list.flatMap(([flagged], index) => (flagged ? [index + 1] : []))
@@ -964,7 +957,6 @@ describe("route strings", () => {
 		const code = `export const pathImporter = () => "/importer"\nexport const a = pathname === "/x"\n`
 		expect(lintAt("src/routes.ts", code)).toEqual([])
 		expect(lintAt("src/lib/x.ts", code)).toEqual([])
-		// The typed "/importer" and the compared "/x" are two diagnostics.
 		expect(lintAt("src/components/x.tsx", code).length).toBe(2)
 		expect(lintAt("app/x/page.tsx", code).length).toBe(2)
 	})

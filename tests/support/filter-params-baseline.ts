@@ -40,7 +40,6 @@ const VALUES = [
 	"Infinity",
 	"-5.5",
 ]
-/** The coupled params try every pair of these. */
 const PAIR_VALUES = [null, "", "true", "false", "1", "0", "abc", "42", "all"]
 /** Params no list reads, tried too: Clear and the count must leave them alone. The Allocator also gets `is_unallocated`, which its filters must ignore. */
 const UNRELATED = ["per_page", "record", "month"]
@@ -72,7 +71,6 @@ const PATHS = {
 	allocatorPage: "app/allocator/page.tsx",
 	sheet: "src/hooks/use-records-sheet.ts",
 }
-// The pairs whose params change each other's count, so every combination of their values is tried.
 const PAIRS: Record<ListName, [string, string][]> = {
 	records: [
 		["start_date", "end_date"],
@@ -113,7 +111,6 @@ function fail(message: string): never {
 	throw new Error(message)
 }
 
-/** A top-level function by name, without its `export`. */
 function functionNamed(file: ts.SourceFile, name: string): string {
 	const fn = file.statements.find(
 		(s): s is ts.FunctionDeclaration => ts.isFunctionDeclaration(s) && s.name?.text === name,
@@ -125,7 +122,6 @@ function functionNamed(file: ts.SourceFile, name: string): string {
 const declaredName = (s: ts.Statement) =>
 	ts.isVariableStatement(s) ? s.declarationList.declarations[0]?.name.getText() : undefined
 
-/** The statements of a file's default-exported component that declare `names`, in source order. */
 function componentStatements(file: ts.SourceFile, names: string[]) {
 	const component = file.statements.find(
 		(s): s is ts.FunctionDeclaration =>
@@ -140,7 +136,6 @@ function componentStatements(file: ts.SourceFile, names: string[]) {
 	return found
 }
 
-/** Pages are lifted by variable name, as L05 lifted its chains. */
 const PAGE_NAMES = {
 	recordsPage: [
 		"startDate",
@@ -208,7 +203,6 @@ function parsers(rev?: string): Parsers {
 	}
 }
 
-/** A page's raw reads, `filters`, count and clear set, evaluated for one URL. */
 function page(path: keyof typeof PAGE_NAMES, parse: Parsers, rev?: string): Page {
 	const statements = componentStatements(read(PATHS[path], rev), [...PAGE_NAMES[path]])
 	const chain = run<
@@ -237,7 +231,6 @@ function page(path: keyof typeof PAGE_NAMES, parse: Parsers, rev?: string): Page
 	}
 }
 
-/** The Allocator's `listStatements` filters, the object literal as the page writes it. */
 function allocatorFilters(parse: Parsers, rev?: string) {
 	const file = read(PATHS.allocatorPage, rev)
 	const statement = componentStatements(file, ["statementsQuery"])[0] as ts.VariableStatement
@@ -261,7 +254,6 @@ function allocatorFilters(parse: Parsers, rev?: string) {
 	return (params: URLSearchParams) => evaluate(params, "", parse)
 }
 
-/** The Records sheet's `FILTER_KEYS`, `cleared` and `filters`, lifted from `use-records-sheet.ts`. */
 function sheet(rev?: string): { chain: Sheet; keys: string[] } {
 	const file = read(PATHS.sheet, rev)
 	const keys = file.statements.find(s => declaredName(s) === "FILTER_KEYS")
@@ -303,7 +295,6 @@ export function applyChanges(
 const url = (entries: [string, string | null][]) =>
 	new URLSearchParams(entries.filter((e): e is [string, string] => e[1] !== null)).toString()
 
-/** The inputs one list is tried with: each name alone, each coupled pair crossed, three full sets. */
 function inputs(names: string[], pairs: [string, string][]): string[] {
 	const all = new Set<string>([""])
 	for (const name of names) for (const value of VALUES) all.add(url([[name, value]]))
@@ -361,7 +352,6 @@ export function generate(rev?: string): Baseline {
 	const lists = {} as Baseline
 	const varied = new Set<string>([...UNRELATED, "query", "page", "records"])
 	for (const name of ["records", "statements", "allocator"] as const) {
-		// The clear set is where the old page names its params; the parse and the count read only these.
 		const names = Object.keys(pages[name](new Spy("")).clear)
 		for (const n of names) varied.add(n)
 		lists[name] = table(
@@ -410,7 +400,6 @@ export function generate(rev?: string): Baseline {
 	return base
 }
 
-/** Fails unless the rows cover what the lists branch on. */
 export function assertCoverage(base: Baseline): void {
 	const missing: string[] = []
 	for (const name of LISTS) {
@@ -442,7 +431,6 @@ export function assertCoverage(base: Baseline): void {
 	if (missing.length) fail(`The baseline lacks rows for: ${missing.slice(0, 20).join("; ")}.`)
 }
 
-/** One line per output and per row, so a change to either reads as a small diff. */
 export function serialize(base: Baseline): string {
 	const lines = (items: unknown[]) =>
 		items.map(item => `\t\t\t${JSON.stringify(item)}`).join(",\n")
