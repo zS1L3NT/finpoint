@@ -1,7 +1,7 @@
 diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
 --- a/src/logic/auto-sync.ts
 +++ b/src/logic/auto-sync.ts
-@@ -501,7 +501,11 @@ function flushOnHide(): void {
+@@ -502,7 +502,11 @@
  		!isDriveConfigured()
  	)
  		return
@@ -13,4 +13,4 @@ diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
 +	)
  }
  
- const work = new Set<Promise<unknown>>()
+ function track(promise: Promise<unknown>): void {

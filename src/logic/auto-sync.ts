@@ -80,8 +80,8 @@ const eventListeners = new Set<(event: SyncEvent) => void>()
  * that finds it already started returns a no-op.
  */
 export function startAutoSync(): () => Promise<void> {
-	if (started || typeof window === "undefined") return async () => undefined
-	started = true
+	if (engine.state !== "stopped" || typeof window === "undefined") return async () => undefined
+	engine.state = "started"
 	const dirty = () => markDirty()
 	for (const table of SYNC_TABLES) {
 		db.table(table).hook("creating", dirty)
@@ -102,7 +102,7 @@ export function startAutoSync(): () => Promise<void> {
 	track(refreshSyncDisplay())
 	const boot = tab.setTimeout(() => void background("boot"), 4000)
 	return async () => {
-		stopping = true
+		engine.state = "stopping"
 		for (const table of SYNC_TABLES) {
 			db.table(table).hook("creating").unsubscribe(dirty)
 			db.table(table).hook("updating").unsubscribe(dirty)
@@ -113,13 +113,12 @@ export function startAutoSync(): () => Promise<void> {
 		page.removeEventListener("visibilitychange", visible)
 		tab.removeEventListener("pagehide", flushOnHide)
 		clearTimeout(boot)
-		while (work.size) await Promise.allSettled([...work])
-		if (pushTimer) clearTimeout(pushTimer)
-		pushTimer = null
+		while (engine.work.size) await Promise.allSettled([...engine.work])
+		if (engine.pushTimer) clearTimeout(engine.pushTimer)
+		engine.pushTimer = null
 		pendingPush = false
 		lastCycleAt = 0
-		started = false
-		stopping = false
+		engine.state = "stopped"
 	}
 }
 
@@ -176,20 +175,24 @@ export function subscribeSyncEvents(listener: (event: SyncEvent) => void): () =>
 	}
 }
 
-let started = false
-let stopping = false
+type EngineLifetime = "stopped" | "started" | "stopping"
+
+const engine: {
+	state: EngineLifetime
+	pushTimer: number | null
+	work: Set<Promise<unknown>>
+} = { state: "stopped", pushTimer: null, work: new Set() }
 let running = false
 let pendingPush = false
 let writeSeq = 0
 let pauseSeq = 0
-let pushTimer: number | null = null
 let lastCycleAt = 0
 
 function armPushTimer(): void {
-	if (!started || stopping) return
-	if (pushTimer) clearTimeout(pushTimer)
-	pushTimer = window.setTimeout(() => {
-		pushTimer = null
+	if (engine.state !== "started") return
+	if (engine.pushTimer) clearTimeout(engine.pushTimer)
+	engine.pushTimer = window.setTimeout(() => {
+		engine.pushTimer = null
 		void background("dirty")
 	}, PUSH_DEBOUNCE_MS)
 }
@@ -502,15 +505,14 @@ function flushOnHide(): void {
 	track(checkAndSettle().catch(() => undefined))
 }
 
-const work = new Set<Promise<unknown>>()
 function track(promise: Promise<unknown>): void {
-	work.add(promise)
-	void promise.finally(() => work.delete(promise))
+	engine.work.add(promise)
+	void promise.finally(() => engine.work.delete(promise))
 }
 
 function background(reason: "boot" | "dirty" | "focus" | "online"): Promise<void> {
-	if (stopping) return Promise.resolve()
+	if (engine.state === "stopping") return Promise.resolve()
 	const run = cycle(reason)
-	if (started) track(run)
+	if (engine.state !== "stopped") track(run)
 	return run
 }

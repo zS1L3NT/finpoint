@@ -6,8 +6,8 @@ index 12771696..16d8d228 100644
  }
  
  function background(reason: "boot" | "dirty" | "focus" | "online"): Promise<void> {
--	if (stopping) return Promise.resolve()
+-	if (engine.state === "stopping") return Promise.resolve()
 +	// admission removed
  	const run = cycle(reason)
- 	if (started) track(run)
+ 	if (engine.state !== "stopped") track(run)
  	return run
