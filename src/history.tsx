@@ -136,6 +136,7 @@ export const HistoryProvider = ({ children }: { children: React.ReactNode }) => 
 				return
 			if (link.closest(TAB_LINKS)) {
 				pendingLink.current = null
+				// Sidebar and monthly tabs clear the stack in their own onClick; Workflow tabs have none.
 				if (link.closest(WORKFLOW_TABS)) stack.update([])
 				return
 			}

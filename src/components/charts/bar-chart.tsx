@@ -30,6 +30,7 @@ export default function BarChart({
 	label: string
 	labels: string[]
 	series: BarSeries[]
+	/** `stack` piles series per index with negatives below $0, `group` sets them side by side, `share` stacks each index to 100%. */
 	layout: "stack" | "group" | "share"
 	tick: (index: number) => React.ReactNode
 	/** Indices that get a tick; every index by default. */
