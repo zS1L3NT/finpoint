@@ -1,0 +1,210 @@
+import { expect, type Page } from "@playwright/test"
+import { OVERVIEW, sheet } from "../tests/support/dashboard"
+
+// Each Interaction starts on `path`, once the page has settled; `prepare` then sets up the state
+// the measured `act` starts from, so a close is measured without its open. Roles and labels
+// are the ones tests/features use.
+export type Route = { name: string; path: string }
+export type Interaction = {
+	name: string
+	path: string
+	prepare?: (page: Page) => Promise<void>
+	act: (page: Page) => Promise<void>
+}
+
+const TITLE = "Coffee break"
+const RECORD_SEARCH = "Search title, People, Location, description..."
+const STATEMENT_SEARCH = "Search descriptions..."
+const BUDGET = "/budgets/t1-d-b-01"
+
+export const ROUTES: Route[] = [
+	{ name: "Dashboard", path: OVERVIEW },
+	{ name: "Dashboard with Records sheet", path: `${OVERVIEW}&records=1` },
+	{ name: "Records", path: "/records" },
+	{ name: "Statements", path: "/statements" },
+	{ name: "Workflows", path: "/allocator" },
+	{ name: "Workflows: Replace Pending", path: "/allocator/pending" },
+	{ name: "Workflows: Fix Duplicates", path: "/allocator/duplicates" },
+	{ name: "Accounts", path: "/accounts" },
+	{ name: "Account detail", path: "/accounts/t1-d-acc-01" },
+	{ name: "Budgets", path: "/budgets" },
+	{ name: "Budget detail", path: BUDGET },
+	{ name: "Categories", path: "/categories" },
+	{ name: "Statement Rules", path: "/statement-rules" },
+	{ name: "Data", path: "/sync" },
+]
+
+const creator = (page: Page) => page.getByRole("dialog", { name: "Create Record", exact: true })
+const editor = (page: Page) => page.getByRole("dialog", { name: "Edit Record", exact: true })
+const title = (dialog: ReturnType<typeof creator>) => dialog.getByLabel("Title", { exact: true })
+
+async function openCreator(page: Page) {
+	await page.getByRole("button", { name: "Create Record", exact: true }).click()
+	await expect(creator(page)).toBeVisible()
+}
+
+async function openEditor(page: Page) {
+	await page
+		.getByRole("dialog", { name: "Record", exact: true })
+		.getByRole("button", { name: "Edit", exact: true })
+		.click()
+	await expect(editor(page)).toBeVisible()
+}
+
+async function drill(page: Page) {
+	await page
+		.getByRole("group", { name: "Categories in Oct 2026", exact: true })
+		.getByRole("link")
+		.first()
+		.click()
+	await expect(sheet(page)).toBeVisible()
+}
+
+const next = (page: Page) => page.getByRole("link", { name: "Go to next page" })
+const tick = (page: Page, name: RegExp) =>
+	page.getByRole("main").getByRole("checkbox", { name }).filter({ visible: true }).first()
+
+async function scroll(page: Page) {
+	for (let i = 0; i < 12; i++) {
+		await page.mouse.wheel(0, 400)
+		await page.waitForTimeout(60)
+	}
+}
+
+export const INTERACTIONS: Interaction[] = [
+	{
+		name: "Record creator: type Title",
+		path: "/records",
+		prepare: openCreator,
+		act: page => title(creator(page)).pressSequentially(TITLE, { delay: 80 }),
+	},
+	{
+		name: "Record editor: type Title",
+		path: "/records?record=t1-d-r-01",
+		prepare: openEditor,
+		act: page => title(editor(page)).pressSequentially(TITLE, { delay: 80 }),
+	},
+	{ name: "Record creator: open", path: "/records", act: openCreator },
+	{
+		name: "Record creator: close",
+		path: "/records",
+		prepare: openCreator,
+		act: async page => {
+			await creator(page).getByRole("button", { name: "Close", exact: true }).click()
+			await expect(creator(page)).toHaveCount(0)
+		},
+	},
+	{ name: "Records sheet: open (Dashboard drill)", path: OVERVIEW, act: drill },
+	{
+		name: "Records sheet: close",
+		path: OVERVIEW,
+		prepare: drill,
+		act: async page => {
+			await sheet(page).getByRole("button", { name: "Close", exact: true }).click()
+			await expect(page.getByRole("dialog")).toHaveCount(0)
+		},
+	},
+	{
+		name: "Dashboard: previous month",
+		path: OVERVIEW,
+		act: async page => {
+			await page.getByRole("button", { name: "Previous month", exact: true }).click()
+			await expect(page).toHaveURL(/month=September/)
+		},
+	},
+	{
+		name: "Dashboard: next month",
+		path: "/?month=September&year=2026",
+		act: async page => {
+			await page.getByRole("button", { name: "Next month", exact: true }).click()
+			await expect(page).toHaveURL(/month=October/)
+		},
+	},
+	{
+		name: "Records: filter by Category",
+		path: "/records",
+		prepare: async page => {
+			await page.getByRole("button", { name: "Any Category", exact: true }).click()
+			await expect(page.getByRole("option").first()).toBeVisible()
+		},
+		act: async page => {
+			await page.getByRole("option").first().click()
+			await page.keyboard.press("Escape")
+			await expect(page).toHaveURL(/category_ids=/)
+		},
+	},
+	{
+		name: "Records: search",
+		path: "/records",
+		act: async page => {
+			await page.getByPlaceholder(RECORD_SEARCH).pressSequentially("Dense 1", { delay: 80 })
+			await expect(page).toHaveURL(/query=Dense/)
+		},
+	},
+	{
+		name: "Records: next page",
+		path: "/records",
+		act: async page => {
+			await next(page).click()
+			await expect(page).toHaveURL(/page=2/)
+		},
+	},
+	{
+		name: "Statements: filter by Account",
+		path: "/statements",
+		prepare: async page => {
+			await page.getByRole("combobox").filter({ hasText: "All Accounts" }).click()
+			await expect(page.getByRole("option").nth(1)).toBeVisible()
+		},
+		act: async page => {
+			const option = page.getByRole("option").nth(1)
+			await option.hover()
+			await option.click()
+			await expect(page).toHaveURL(/account_ids?=/)
+		},
+	},
+	{
+		name: "Statements: search",
+		path: "/statements",
+		act: async page => {
+			await page.getByPlaceholder(STATEMENT_SEARCH).pressSequentially("Dense 1", { delay: 80 })
+			await expect(page).toHaveURL(/query=Dense/)
+		},
+	},
+	{
+		name: "Statements: next page",
+		path: "/statements",
+		act: async page => {
+			await next(page).click()
+			await expect(page).toHaveURL(/page=2/)
+		},
+	},
+	{
+		name: "Workflows: tick first Statement",
+		path: "/allocator?select=1",
+		act: async page => {
+			await tick(page, /^Select Statement /).click()
+			await expect(page.getByText(/^1 selected ·/)).toBeVisible()
+		},
+	},
+	{
+		name: "Budget detail: tick a Record",
+		path: BUDGET,
+		act: async page => {
+			await tick(page, /^Select (?!all)/).click()
+			await expect(page.getByText(/^1 selected ·/)).toBeVisible()
+		},
+	},
+	{
+		name: "Budget detail: scroll",
+		path: BUDGET,
+		prepare: page => page.mouse.move(640, 400),
+		act: scroll,
+	},
+	{
+		name: "Records: scroll (100 a page)",
+		path: "/records?per_page=100",
+		prepare: page => page.mouse.move(640, 400),
+		act: scroll,
+	},
+]

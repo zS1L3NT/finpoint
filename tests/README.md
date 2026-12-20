@@ -443,6 +443,8 @@ prints the case counts by kind from that file.
   `test-results/.equivalence-run.lock`. Each lock is taken in one atomic step (`lock.ts`:
   the owner record is written first, then hard-linked into place) and released only by the
   holder of its token; `tests/tools/equivalence-lock.test.ts` races two processes on it.
+  `tests/equivalence/base.ts` holds the base build, the servers and the locks, which
+  `bun run bench` (see `docs/agents/verify/README.md`) shares.
 - Both apps run `next start` on 127.0.0.1, on the production app port that
   `tests/support/servers.ts` derives for each checkout's path. Both port blocks are checked
   before anything is built: `checkPortBase` refuses any block, derived or set through
