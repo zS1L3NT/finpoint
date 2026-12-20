@@ -401,9 +401,9 @@ test("Record search and Location filter: reach a Record through either trip end 
 		(await listRecords({ location: node(name)?.id })).map(r => r.id).sort()
 	expect(await within("Paradigm Mall")).toEqual([climb, taxi].sort())
 	expect(await within("Home")).toEqual([taxi, trip].sort())
-	expect(home).toEqual({
-		country: node("Singapore", "country")?.id!,
-		city: node("Singapore", "city")?.id!,
+	expect<unknown>(home).toEqual({
+		country: node("Singapore", "country")?.id,
+		city: node("Singapore", "city")?.id,
 	})
 	expect(node("Singapore", "country")).toMatchObject({ count: 8, hidden: true })
 	expect(node("Malaysia")).toMatchObject({ count: 2, hidden: false })

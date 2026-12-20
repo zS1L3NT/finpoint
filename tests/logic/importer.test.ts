@@ -492,6 +492,6 @@ test("Import: a row stored once and then exported twice keeps the stored Stateme
 		["Coffee #1", 1],
 		["Coffee #2", 2],
 	])
-	expect(after.map(s => s.id)).toContain(stored!.id)
+	expect(after.map(s => s.id)).toContain(stored.id)
 	expect(await uob(coffee(2))).toEqual(added(0, 2))
 })

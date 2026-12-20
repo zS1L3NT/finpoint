@@ -53,12 +53,12 @@ test("Spending forecast: rises by a scheduled payment on its day and marks that 
 	await spend("Insurance", -40, "2026-10-20T12:00", food.id)
 
 	const { pace } = await getDashboardView({ ...october, scope: food.id })
-	const points = pace.forecast[0]!.points
-	expect(points[18]!.projected_spending).toBe(152)
-	expect(points[19]!.projected_spending).toBe(200)
-	expect(points[19]!.scheduled_spending).toBe(40)
-	expect(points[18]!.scheduled_spending).toBe(0)
-	expect(points[30]!.projected_spending).toBe(288)
+	const points = pace.forecast[0].points
+	expect(points[18].projected_spending).toBe(152)
+	expect(points[19].projected_spending).toBe(200)
+	expect(points[19].scheduled_spending).toBe(40)
+	expect(points[18].scheduled_spending).toBe(0)
+	expect(points[30].projected_spending).toBe(288)
 	expect(pace.projection.scheduled_spending).toBe(40)
 })
 
@@ -69,11 +69,11 @@ test("Spending forecast: projects from the net pace after refunds, and Projected
 	await spend("Insurance", -40, "2026-10-20T12:00", food.id)
 
 	const { pace } = await getDashboardView({ ...october, scope: "all" })
-	const points = pace.forecast[0]!.points
-	expect(points[4]!.spending).toBe(120)
-	expect(points[14]!.spending).toBe(120)
-	expect(points[14]!.projected_spending).toBe(120)
-	expect(points[15]!.projected_spending).toBe(128)
+	const points = pace.forecast[0].points
+	expect(points[4].spending).toBe(120)
+	expect(points[14].spending).toBe(120)
+	expect(points[14].projected_spending).toBe(120)
+	expect(points[15].projected_spending).toBe(128)
 	expect(pace.projection.daily_spending).toBe(8)
 	expect(pace.projection.projected_spending).toBe(288)
 	expect(pace.projection.monthly_budget).toMatchObject({
@@ -138,21 +138,21 @@ test("Spending forecast: each Monthly Budget and Unbudgeted get a line, and the 
 	expect(all.forecast.map(line => line.color).slice(1, 3)).toEqual(["#111111", "#222222"])
 	expect(all.paceMonthlyBudget?.amount).toBe(200)
 	const [total, ...lines] = all.forecast
-	expect(lines.map(line => line.points[14]!.spending)).toEqual([30, 20, 10])
-	expect(total!.points[14]!.spending).toBe(60)
-	expect(total!.points[30]!.projected_spending).toBe(124)
-	expect(lines[0]!.points[30]!.projected_spending).toBe(62)
-	const ends = lines.map(line => line.points[30]!.projected_spending ?? 0)
+	expect(lines.map(line => line.points[14].spending)).toEqual([30, 20, 10])
+	expect(total.points[14].spending).toBe(60)
+	expect(total.points[30].projected_spending).toBe(124)
+	expect(lines[0].points[30].projected_spending).toBe(62)
+	const ends = lines.map(line => line.points[30].projected_spending ?? 0)
 	expect(Math.round(ends.reduce((sum, end) => sum + end, 0) * 100) / 100).toBe(124)
 	expect(ends[1]).toBeCloseTo(41.33, 0)
 	expect(ends[2]).toBeCloseTo(20.67, 0)
-	expect(total!.previous?.spending).toEqual(Array(30).fill(120))
+	expect(total.previous?.spending).toEqual(Array(30).fill(120))
 	for (const line of lines) expect(line.previous).toBeUndefined()
 
 	const scoped = (await getDashboardView({ ...october, scope: food.id })).pace
 	expect(scoped.forecast.map(line => line.name)).toEqual(["Food"])
-	expect(scoped.forecast[0]!.points[14]!.spending).toBe(20)
-	expect(scoped.forecast[0]!.previous?.spending.at(-1)).toBe(40)
+	expect(scoped.forecast[0].points[14].spending).toBe(20)
+	expect(scoped.forecast[0].previous?.spending.at(-1)).toBe(40)
 })
 
 test("Spending forecast: Total's previous month counts Monthly Budgets with no spending this month and Unbudgeted", async () => {
@@ -161,7 +161,7 @@ test("Spending forecast: Total's previous month counts Monthly Budgets with no s
 	await spend("Taxi", -25, "2026-09-01T12:00", null)
 
 	const { pace } = await getDashboardView({ ...october, scope: "all" })
-	expect(pace.forecast[0]!.previous?.spending.at(-1)).toBe(50)
+	expect(pace.forecast[0].previous?.spending.at(-1)).toBe(50)
 })
 
 test("Spending forecast: lists a planned Monthly Budget at zero and hides one with neither an amount nor spending", async () => {
@@ -172,7 +172,7 @@ test("Spending forecast: lists a planned Monthly Budget at zero and hides one wi
 	const { pace } = await getDashboardView({ ...october, scope: "all" })
 	expect(pace.paceMonthlyBudget?.amount).toBe(100)
 	expect(pace.forecast.map(line => line.name)).toEqual(["Total", "Travel", "Zero"])
-	for (const line of pace.forecast) expect(line.points[0]!.spending).toBe(0)
+	for (const line of pace.forecast) expect(line.points[0].spending).toBe(0)
 })
 
 test("Dashboard: a retired group scope falls back to Total", async () => {
@@ -506,8 +506,8 @@ test("Overview: projects the month from today's pace plus what is scheduled, for
 		["mb-trip", "Trip", "#00ff00"],
 		["unbudgeted", "Unbudgeted", "#94a3b8"],
 	])
-	expect(pace.forecast[0]!.previous?.month).toBe("Sep 2026")
-	expect(pace.forecast[1]!.previous).toBeUndefined()
+	expect(pace.forecast[0].previous?.month).toBe("Sep 2026")
+	expect(pace.forecast[1].previous).toBeUndefined()
 	expect(line("mb-food", [3, 10, 15, 16])).toEqual([
 		[120, null, 0],
 		[100, null, 0],
@@ -523,7 +523,7 @@ test("Overview: projects the month from today's pace plus what is scheduled, for
 	expect(
 		Math.abs(
 			(end("mb-food")?.projected_spending ?? 0) -
-				dashboard.projection.monthly_budget!.projected,
+				(dashboard.projection.monthly_budget?.projected ?? Number.NaN),
 		),
 	).toBeLessThanOrEqual(drift)
 	expect(line("mb-trip", [7, 15, 31])).toEqual([
@@ -535,9 +535,9 @@ test("Overview: projects the month from today's pace plus what is scheduled, for
 		[15, null, 0],
 		[null, 31, 0],
 	])
-	const total = pace.forecast[0]!.points
-	expect(total[6]!.spending).toBe(180)
-	expect(total[15]!.projected_spending).toBeCloseTo(170.67)
+	const total = pace.forecast[0].points
+	expect(total[6].spending).toBe(180)
+	expect(total[15].projected_spending).toBeCloseTo(170.67)
 
 	expect(
 		dashboard.series
@@ -552,7 +552,10 @@ test("Overview: projects the month from today's pace plus what is scheduled, for
 	const seriesEnd = dashboard.series.at(-1)
 	expect(seriesEnd?.day).toBe(31)
 	expect(
-		Math.abs((seriesEnd?.projected_spending ?? 0) - dashboard.projection.projected_spending!),
+		Math.abs(
+			(seriesEnd?.projected_spending ?? 0) -
+				(dashboard.projection.projected_spending ?? Number.NaN),
+		),
 	).toBeLessThanOrEqual(drift)
 
 	expect(monthlyBudgetDaily.monthlyBudgets.map(b => b.id)).toEqual([
@@ -643,11 +646,11 @@ test("Overview: earlier months show why each one counts or not, with their outgo
 		["Aug 2026", 2],
 		["Sep 2026", 1],
 	])
-	expect(august!.spending).toHaveLength(31)
-	expect([august!.spending[1], august!.spending[2], august!.spending[30]]).toEqual([0, 60, 60])
-	expect([august!.surplus[18], august!.surplus[19]]).toEqual([-60, 940])
-	expect(september!.spending).toHaveLength(30)
-	expect([0, 4, 9, 24, 29].map(i => [september!.spending[i], september!.surplus[i]])).toEqual([
+	expect(august.spending).toHaveLength(31)
+	expect([august.spending[1], august.spending[2], august.spending[30]]).toEqual([0, 60, 60])
+	expect([august.surplus[18], august.surplus[19]]).toEqual([-60, 940])
+	expect(september.spending).toHaveLength(30)
+	expect([0, 4, 9, 24, 29].map(i => [september.spending[i], september.surplus[i]])).toEqual([
 		[0, 1200],
 		[90, 1110],
 		[120, 1080],
@@ -700,9 +703,9 @@ test("Overview: a past month reads as a full month with its completed totals, he
 	})
 	expect(pace.projection.monthly_budget).toBeNull()
 	expect(pace.forecast.map(f => f.id)).toEqual(["mb-food"])
-	expect(pace.forecast[0]!.previous?.month).toBe("Aug 2026")
-	expect(pace.forecast[0]!.previous?.spending.at(-1)).toBe(60)
-	expect(pace.forecast[0]!.points[29]).toMatchObject({ spending: 130, projected_spending: null })
+	expect(pace.forecast[0].previous?.month).toBe("Aug 2026")
+	expect(pace.forecast[0].previous?.spending.at(-1)).toBe(60)
+	expect(pace.forecast[0].points[29]).toMatchObject({ spending: 130, projected_spending: null })
 
 	expect(view).toMatchObject({
 		scope: "mb-food",
@@ -752,9 +755,9 @@ test("Overview: a future month has nothing spent yet and compares with the two f
 		highestSpendingDay: null,
 	})
 	expect(pace.forecast.map(f => f.id)).toEqual(["total", "mb-food"])
-	expect(pace.forecast[0]!.previous?.spending.at(-1)).toBe(210)
+	expect(pace.forecast[0].previous?.spending.at(-1)).toBe(210)
 	expect(
-		pace.forecast[0]!.points.every(p => p.spending === null && p.projected_spending === null),
+		pace.forecast[0].points.every(p => p.spending === null && p.projected_spending === null),
 	).toBe(true)
 	expect(view.monthlyBudgetDaily.monthlyBudgets).toEqual([])
 	expect(view.trend.map(t => [t.key, t.spending, t.partial, t.current])).toEqual([

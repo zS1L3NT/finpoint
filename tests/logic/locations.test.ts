@@ -276,12 +276,12 @@ test("Location suggestion: only ever one Location or a from-to pair, never a thi
 		.filter(c => c.field === "location")
 		.map(c => {
 			const { from, to } = c.value as { from: string; to: string | null }
-			return { location: from, to_location: to ?? "", label: locationLabel(from, to)! }
+			return { location: from, to_location: to ?? "", label: locationLabel(from, to) }
 		})
 	expect(applied[0]).toEqual({ location: "Home", to_location: "Office", label: "Home → Office" })
 	// Each chip is a place someone saved whole: one Location, or one from-to pair. Never a third
 	// Location, and never the start of one trip with the end of another.
-	const saved = [
+	const saved: typeof applied = [
 		{ location: "Home", to_location: "Office", label: "Home → Office" },
 		{ location: "Home", to_location: "", label: "Home" },
 		{ location: "Gym", to_location: "Pool", label: "Gym → Pool" },
@@ -328,8 +328,12 @@ test("Location tree: counts each Record once at every level it reaches, lists pa
 	expect(row("Din Tai Fung")?.count).toBe(2)
 	expect(row("Singapore", "country")).toEqual({ count: 1, hidden: true, text: "Singapore" })
 	expect(row("Bugis")).toEqual({ count: 1, hidden: false, text: "Bugis" })
-	expect(home.country).toBe(nodes.find(n => n.name === "Singapore" && n.type === "country")?.id!)
-	expect(home.city).toBe(nodes.find(n => n.name === "Singapore" && n.type === "city")?.id!)
+	expect<unknown>(home.country).toBe(
+		nodes.find(n => n.name === "Singapore" && n.type === "country")?.id,
+	)
+	expect<unknown>(home.city).toBe(
+		nodes.find(n => n.name === "Singapore" && n.type === "city")?.id,
+	)
 	expect(nodes.find(n => n.name === "Bugis")?.parent_id).toBe(home.city)
 })
 

@@ -67,22 +67,22 @@ test("Backup: a backup with a reference to a missing row is refused and leaves t
 	const before = await stored()
 	const breaks: ((t: Backup["tables"]) => void)[] = [
 		t => {
-			t.statements[0]!.account_id = "missing"
+			t.statements[0].account_id = "missing"
 		},
 		t => {
-			t.records[0]!.category_id = "missing"
+			t.records[0].category_id = "missing"
 		},
 		t => {
-			t.allocations[0]!.record_id = "missing"
+			t.allocations[0].record_id = "missing"
 		},
 		t => {
-			t.allocations[0]!.statement_id = "missing"
+			t.allocations[0].statement_id = "missing"
 		},
 		t => {
-			t.budget_records[0]!.record_id = "missing"
+			t.budget_records[0].record_id = "missing"
 		},
 		t => {
-			t.budget_records[0]!.budget_id = "missing"
+			t.budget_records[0].budget_id = "missing"
 		},
 		t => {
 			const groceries = t.categories.find(c => c.id === IDS.categories.groceries) as Row
@@ -117,8 +117,8 @@ test("Backup: an export is one snapshot, even when a Statement, its Record and t
 				if (writing) return rows
 				writing = Dexie.ignoreTransaction(() =>
 					db.transaction("rw", [db.statements, db.records, db.allocations], async () => {
-						await db.statements.add({ ...statement!, id: "written-statement" })
-						await db.records.add({ ...record!, id: "written-record" })
+						await db.statements.add({ ...statement, id: "written-statement" })
+						await db.records.add({ ...record, id: "written-record" })
 						await db.allocations.add({
 							statement_id: "written-statement",
 							record_id: "written-record",
@@ -175,7 +175,7 @@ test("Backup: a backup with a wrongly typed field is refused and leaves the curr
 	]
 	for (const [index, [label, table, field, value]] of breaks.entries()) {
 		const backup = await download()
-		backup.tables[table]![0]![field] = value
+		backup.tables[table][0][field] = value
 		expect({ index, answer: await outcome(backup) }).toEqual({
 			index,
 			answer: `This backup contains an invalid ${label}.`,
@@ -191,7 +191,7 @@ test("Backup: a backup with a malformed Statement Rule is refused and leaves the
 		["numeric name", rule => (rule.name = 7)],
 		["text enabled", rule => (rule.enabled = "yes")],
 		["no conditions", rule => delete (rule as Partial<Rule>).conditions],
-		["numeric condition value", rule => ((rule.conditions.items as Row[])[0]!.value = 7)],
+		["numeric condition value", rule => ((rule.conditions.items as Row[])[0].value = 7)],
 		["no condition list", rule => (rule.conditions.items = "starbucks")],
 		["numeric title action", rule => (rule.actions = { title: { value: 7 } })],
 		["text People action", rule => (rule.actions = { people: { value: "Mum" } })],
@@ -233,7 +233,7 @@ test("Backup: a backup missing a required reference is refused and leaves the cu
 	]
 	for (const [index, [table, field, value, missing]] of breaks.entries()) {
 		const backup = await download()
-		backup.tables[table]![0]![field] = value
+		backup.tables[table][0][field] = value
 		expect({ index, answer: await outcome(backup) }).toEqual({
 			index,
 			answer: `This backup refers to rows that are not in it: ${missing}. Nothing was changed.`,
@@ -335,11 +335,11 @@ test("Backup: version 6 to 8 backups drop retired Monthly Budget fields and rest
 
 test("Backup: a version 6 backup's treatment and Monthly Budget fields become the same Record choices", async () => {
 	const current = await download()
-	current.tables.records[0]!.monthly_budget_choice = {
+	current.tables.records[0].monthly_budget_choice = {
 		kind: "explicit",
 		id: IDS.monthlyBudgets.daily,
 	}
-	current.tables.records[1]!.monthly_budget_choice = { kind: "unbudgeted" }
+	current.tables.records[1].monthly_budget_choice = { kind: "unbudgeted" }
 	await restore(current)
 	const records = (await download()).tables.records
 	const old = await older(6)
@@ -403,7 +403,7 @@ test("Backup: an older backup turns Location and People text into a Location and
 	current.tables.locations = []
 	await expect(restore(current)).rejects.toThrow("missing Location")
 	const text = await download()
-	text.tables.records[0]!.location = "Home"
+	text.tables.records[0].location = "Home"
 	await expect(restore(text)).rejects.toThrow("invalid Record People or Location")
 })
 
