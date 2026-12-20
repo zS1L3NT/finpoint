@@ -291,6 +291,42 @@ test("Record preview: closing one opened from its address drops it from the URL,
 	await expect(levels(page)).toHaveCount(0)
 })
 
+test("Record and Statement previews: Back closes one opened from its address, and the editor over it, discarding unsaved edits (D-104)", async ({
+	page,
+}) => {
+	await page.goto("/records")
+	await expect(rowLink(page, "FairPrice Run")).toBeVisible()
+	await moveTo(page, `/records?record=${IDS.records.groceries}`)
+	await expect(recordPreview(page)).toContainText("FairPrice Run")
+	await recordPreview(page).getByRole("button", { name: "Edit", exact: true }).click()
+	await page
+		.getByRole("dialog", { name: "Edit Record", exact: true })
+		.getByLabel("Title", { exact: true })
+		.fill("Not saved")
+
+	await page.goBack()
+	await expect(page).toHaveURL(/\/records$/)
+	await expect(levels(page)).toHaveCount(0)
+	await expect(rowLink(page, "FairPrice Run")).toBeVisible()
+	await expect(page.getByText("Not saved")).toHaveCount(0)
+
+	await page.goto("/statements")
+	await expect(
+		page.getByRole("main").getByText("Pasar malam snacks").filter({ visible: true }),
+	).toBeVisible()
+	await moveTo(page, `/statements?statement=${IDS.statements.pending}`)
+	await statementPreview(page).getByRole("button", { name: "Edit", exact: true }).click()
+	await page
+		.getByRole("dialog", { name: "Edit Pending Statement", exact: true })
+		.getByLabel("Description", { exact: true })
+		.fill("Not saved")
+
+	await page.goBack()
+	await expect(page).toHaveURL(/\/statements$/)
+	await expect(levels(page)).toHaveCount(0)
+	await expect(page.getByText("Not saved")).toHaveCount(0)
+})
+
 test("Statement preview: an imported one is read-only; a Pending one edits in place, lists its Records read-only and warns that Delete removes them", async ({
 	page,
 }) => {

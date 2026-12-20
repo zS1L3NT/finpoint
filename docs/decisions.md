@@ -83,6 +83,7 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 - **D-055** In the preview, Location is plain non-clickable text showing the full Location, flush with Description; an empty Location shows -. *holds; browser test.*
 - **D-056** Analytics is a divider section, not a card, in previews and editors, with Treatment and Monthly Budget side by side and Set by X on its own line under the value. *holds; review.*
 - **D-057** The date fact is labelled Date & time. *holds; browser test.*
+- **D-104** Back closes a Record or Statement preview opened from its address, with any editor over it; unsaved edits are discarded. *holds; browser test.*
 
 ## Record editor
 

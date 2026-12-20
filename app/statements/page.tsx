@@ -15,6 +15,7 @@ import { useStatementColumns, useStatementMobileRow } from "@/components/table/s
 import StatementFilterBar from "@/components/table/statement-filter-bar"
 import { Button } from "@/components/ui/button"
 import { useHistory } from "@/history"
+import { useCloseWhenUnlinked } from "@/hooks/use-close-when-unlinked"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { pluralize } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
@@ -48,6 +49,7 @@ export default function StatementsPage() {
 			isLinked = false
 		}
 	}, [linked])
+	useCloseWhenUnlinked(linked, () => setOpenStatement(null))
 	const closeStatement = () => {
 		setOpenStatement(null)
 		if (linked) setParams({ statement: null }, { replace: true })

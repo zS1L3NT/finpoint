@@ -31,6 +31,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select"
+import { useCloseWhenUnlinked } from "@/hooks/use-close-when-unlinked"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { useRecordEditor } from "@/hooks/use-record-editor"
 import { TREATMENTS } from "@/lib/analytics"
@@ -75,6 +76,7 @@ export default function RecordsPage() {
 		void handleEdit({ id: linked })
 		return dropPendingEdit
 	}, [linked, handleEdit, dropPendingEdit])
+	useCloseWhenUnlinked(linked, () => setEditingRecord(null))
 	const closeRecord = () => {
 		setEditingRecord(null)
 		if (linked) setParams({ record: null }, { replace: true })
