@@ -175,3 +175,4 @@ What fails when a rule is broken. *review* means nothing mechanical checks it, s
 | A refactor changes no screen | `bun run equivalence` (run by hand, not in CI) | a difference no `--allow` entry explains |
 | The test tools do what they claim | `bun test tests/tools` (in CI's `domain` job) | a planted spoof stops failing |
 | Commit, branch and PR rules (`COMMIT.md`); a failing test is fixed in the code, not the test | *review*: whether an edited test reflects a behaviour change on purpose needs the requirement and the diff, and the commit, branch and PR workflow happens outside the source tree | nothing |
+| Domain tests, test tools and scripts pass strict TypeScript checking | `bun types:check` (`tsconfig.tests.json`), in CI’s `checks` job | a type error in `tests/logic`, `tests/tools`, their imports or `scripts` (historical lint fixtures are read as text) |

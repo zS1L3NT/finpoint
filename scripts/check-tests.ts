@@ -649,6 +649,7 @@ const callsIn = (node: ts.Node) => {
 }
 const innermostFunction = (node: ts.Node) => {
 	for (let n = node.parent; n; n = n.parent) if (ts.isFunctionLike(n)) return n
+	return undefined
 }
 /** The index of the enclosing function's parameter this identifier refers to, if any. */
 function parameterIndex(id: ts.Identifier, fn: ts.FunctionLikeDeclaration): number {
@@ -661,7 +662,7 @@ function selectorArguments(m: Mod, call: ts.CallExpression): ts.Expression[] {
 	if (ts.isPropertyAccessExpression(call.expression) && SELECTOR_METHODS.has(call.expression.name.text) && call.arguments[0])
 		out.push(call.arguments[0])
 	const def = resolveCallee(m, call.expression)
-	for (const index of (def && selectorHelpers.get(def)) ?? []) if (call.arguments[index]) out.push(call.arguments[index])
+	for (const index of (def ? selectorHelpers.get(def) : undefined) ?? []) if (call.arguments[index]) out.push(call.arguments[index])
 	return out
 }
 
@@ -1003,6 +1004,7 @@ const checks: Record<string, () => void> = {
 						if (ts.isIdentifier(d.name) && d.name.text === name && init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) return init
 					}
 				}
+				return undefined
 			}
 			let page: ts.FunctionLikeDeclaration | undefined
 			for (const statement of source.statements) {

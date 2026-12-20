@@ -219,8 +219,8 @@ test("Upgrade: a version 2 database's buckets become Monthly Budgets with their 
 	expect(tables.monthly_budget_amounts).toEqual([
 		{ monthly_budget_id: "travel", month: "2026-10-01", amount: 350 },
 	])
-	expect((tables.categories as Row[])[0].default_monthly_budget_id).toBe("travel")
-	expect((tables.records as Row[])[0].monthly_budget_choice).toEqual({
+	expect((tables.categories as Row[])[0]!.default_monthly_budget_id).toBe("travel")
+	expect((tables.records as Row[])[0]!.monthly_budget_choice).toEqual({
 		kind: "explicit",
 		id: "travel",
 	})
@@ -233,7 +233,7 @@ test("Upgrade: a version 4 database keeps its financial rows, and its Drive base
 
 		const { tables } = await exportData()
 		for (const name of unchanged)
-			expect(tables[name as keyof typeof tables]).toEqual(rows[name])
+			expect(tables[name as keyof typeof tables]).toEqual(rows[name]!)
 		expect(tables.duplicate_dismissals).toEqual([])
 		expect(tables.statement_rules).toEqual([])
 		expect(await localChanges()).toBe(!clean)
@@ -242,7 +242,7 @@ test("Upgrade: a version 4 database keeps its financial rows, and its Drive base
 
 test("Upgrade: a version 5 database keeps its rows and dismissed pairs, and its Drive baseline stays clean or dirty", async () => {
 	for (const clean of [true, false]) {
-		const rows = {
+		const rows: Record<string, Row[]> = {
 			...financial(),
 			duplicate_dismissals: [{ statement_id: "s1", other_statement_id: "s2" }],
 		}
@@ -250,7 +250,7 @@ test("Upgrade: a version 5 database keeps its rows and dismissed pairs, and its 
 
 		const { tables } = await exportData()
 		for (const name of [...unchanged, "duplicate_dismissals"])
-			expect(tables[name as keyof typeof tables]).toEqual(rows[name])
+			expect(tables[name as keyof typeof tables]).toEqual(rows[name]!)
 		expect(await localChanges()).toBe(!clean)
 	}
 })
@@ -454,7 +454,7 @@ test("Upgrade: a version 10 database turns Location text into Locations under th
 			"Singapore (city) < Singapore",
 			"Singapore (country)",
 		])
-		expect((await listStatementRules())[0].actions).toEqual({
+		expect((await listStatementRules())[0]!.actions).toEqual({
 			people: { value: ["Sam"] },
 			location: { value: { from: "Home", to: null } },
 		})

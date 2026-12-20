@@ -953,7 +953,7 @@ describe("route strings", () => {
 
 	test("lint/routes.grit: the segments the plugin flags anywhere are the first segments of src/routes.ts (routes)", () => {
 		const table = readFileSync(join(ROOT, "src/routes.ts"), "utf8")
-		const inTable = new Set([...table.matchAll(/"\/([a-z-]+)/g)].map(match => match[1]))
+		const inTable = new Set([...table.matchAll(/"\/([a-z-]+)/g)].map(match => match[1]!))
 		const plugin = readFileSync(join(ROOT, "lint/routes.grit"), "utf8")
 		const listed = plugin.match(/\^\[\\"'`\]\/\(\?:([a-z|-]+)\)\(\?:/)?.[1]?.split("|")
 		expect(listed).toBeDefined()

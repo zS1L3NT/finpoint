@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import Dexie, { liveQuery } from "dexie"
 import { db } from "@/data/db"
-import { exportData, parseImportFile } from "@/data/export-import"
+import { exportData, type FinpointExport, parseImportFile } from "@/data/export-import"
 import { dismissedDuplicatePairs } from "@/logic/duplicates"
 import { getRecord, listRecords } from "@/logic/records"
 import { getSettings } from "@/logic/settings"
@@ -23,14 +23,14 @@ import { workspace } from "../support/database"
 workspace("populated")
 
 type Row = Record<string, unknown>
-type Backup = { app: string; version: number; settings: Row; tables: Record<string, Row[]> }
+type Backup = { app: string; version: number; settings: Row; tables: Record<keyof FinpointExport["tables"], Row[]> & Record<string, Row[]> }
 
 /** The backup file the Data page would download now, as plain JSON to edit. */
 const download = async (): Promise<Backup> => JSON.parse(JSON.stringify(await exportData()))
 /** Restores a backup file through the Data page's restore. */
 const restore = (backup: Backup) => importWorkspace(JSON.stringify(backup))
 /** Every stored row, as a backup would carry it. */
-const stored = async () => (await exportData()).tables
+const stored = async () => (await exportData()).tables as Backup["tables"]
 
 /**
  * The same workspace as an older app version wrote it: no Locations table, each Record's place
@@ -65,22 +65,22 @@ test("Backup: a backup with a reference to a missing row is refused and leaves t
 	const before = await stored()
 	const breaks: ((t: Backup["tables"]) => void)[] = [
 		t => {
-			t.statements[0].account_id = "missing"
+			t.statements[0]!.account_id = "missing"
 		},
 		t => {
-			t.records[0].category_id = "missing"
+			t.records[0]!.category_id = "missing"
 		},
 		t => {
-			t.allocations[0].record_id = "missing"
+			t.allocations[0]!.record_id = "missing"
 		},
 		t => {
-			t.allocations[0].statement_id = "missing"
+			t.allocations[0]!.statement_id = "missing"
 		},
 		t => {
-			t.budget_records[0].record_id = "missing"
+			t.budget_records[0]!.record_id = "missing"
 		},
 		t => {
-			t.budget_records[0].budget_id = "missing"
+			t.budget_records[0]!.budget_id = "missing"
 		},
 		t => {
 			const groceries = t.categories.find(c => c.id === IDS.categories.groceries) as Row
@@ -115,8 +115,8 @@ test("Backup: an export is one snapshot, even when a Statement, its Record and t
 				if (writing) return rows
 				writing = Dexie.ignoreTransaction(() =>
 					db.transaction("rw", [db.statements, db.records, db.allocations], async () => {
-						await db.statements.add({ ...statement, id: "written-statement" })
-						await db.records.add({ ...record, id: "written-record" })
+						await db.statements.add({ ...statement!, id: "written-statement" })
+						await db.records.add({ ...record!, id: "written-record" })
 						await db.allocations.add({
 							statement_id: "written-statement",
 							record_id: "written-record",
@@ -174,7 +174,7 @@ test("Backup: a backup with a wrongly typed field is refused and leaves the curr
 	]
 	for (const [index, [label, table, field, value]] of breaks.entries()) {
 		const backup = await download()
-		backup.tables[table][0][field] = value
+		backup.tables[table]![0]![field] = value
 		expect({ index, answer: await outcome(backup) }).toEqual({
 			index,
 			answer: `This backup contains an invalid ${label}.`,
@@ -189,8 +189,8 @@ test("Backup: a backup with a malformed Statement Rule is refused and leaves the
 	const breaks: [string, (rule: Rule) => void][] = [
 		["numeric name", rule => (rule.name = 7)],
 		["text enabled", rule => (rule.enabled = "yes")],
-		["no conditions", rule => delete rule.conditions],
-		["numeric condition value", rule => ((rule.conditions.items as Row[])[0].value = 7)],
+		["no conditions", rule => delete (rule as Partial<Rule>).conditions],
+		["numeric condition value", rule => ((rule.conditions.items as Row[])[0]!.value = 7)],
 		["no condition list", rule => (rule.conditions.items = "starbucks")],
 		["numeric title action", rule => (rule.actions = { title: { value: 7 } })],
 		["text People action", rule => (rule.actions = { people: { value: "Mum" } })],
@@ -232,7 +232,7 @@ test("Backup: a backup missing a required reference is refused and leaves the cu
 	]
 	for (const [index, [table, field, value, missing]] of breaks.entries()) {
 		const backup = await download()
-		backup.tables[table][0][field] = value
+		backup.tables[table]![0]![field] = value
 		expect({ index, answer: await outcome(backup) }).toEqual({
 			index,
 			answer: `This backup refers to rows that are not in it: ${missing}. Nothing was changed.`,
@@ -258,7 +258,7 @@ test("Backup: a backup without rows per page restores 25, and an invalid rows pe
 test("Backup: restore, earlier backups and reset all carry the dismissed duplicate pairs", async () => {
 	const backup = await download()
 	expect(backup.tables.duplicate_dismissals).toHaveLength(1)
-	const pairs = async () =>
+	const pairs = async (): Promise<(readonly string[])[]> =>
 		(await dismissedDuplicatePairs()).map(p => p.statements.map(s => s.id))
 
 	await clearWorkspace()
@@ -335,11 +335,11 @@ test("Backup: version 6 to 8 backups drop retired Monthly Budget fields and rest
 test("Backup: a version 6 backup's treatment and Monthly Budget fields become the same Record choices", async () => {
 	// One Record of each Monthly Budget choice.
 	const current = await download()
-	current.tables.records[0].monthly_budget_choice = {
+	current.tables.records[0]!.monthly_budget_choice = {
 		kind: "explicit",
 		id: IDS.monthlyBudgets.daily,
 	}
-	current.tables.records[1].monthly_budget_choice = { kind: "unbudgeted" }
+	current.tables.records[1]!.monthly_budget_choice = { kind: "unbudgeted" }
 	await restore(current)
 	const records = (await download()).tables.records
 	const old = await older(6)
@@ -403,7 +403,7 @@ test("Backup: an older backup turns Location and People text into a Location and
 	current.tables.locations = []
 	await expect(restore(current)).rejects.toThrow("missing Location")
 	const text = await download()
-	text.tables.records[0].location = "Home"
+	text.tables.records[0]!.location = "Home"
 	await expect(restore(text)).rejects.toThrow("invalid Record People or Location")
 })
 

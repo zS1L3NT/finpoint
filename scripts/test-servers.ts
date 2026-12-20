@@ -36,7 +36,7 @@ const [code, index] = await Promise.race(children.map((child, i) => child.exited
 stop()
 await Promise.all(children.map(child => child.exited))
 // A server that failed while something else holds its port says how to free it.
-if (code && (await listening(servers[index].port))) console.error(portAdvice(servers[index].port))
+if (code && (await listening(servers[index]!.port))) console.error(portAdvice(servers[index]!.port))
 process.exit(code)
 
 function listening(port: number) {

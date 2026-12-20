@@ -100,7 +100,7 @@ async function renamedElsewhere(name: string) {
 	if (row) row.name = name
 	return JSON.stringify(backup)
 }
-const firstCategory = async () => (await listCategories())[0]
+const firstCategory = async () => (await listCategories())[0]!
 const categoryNames = async () => (await listCategories()).map(c => c.name)
 const rename = async (name: string) => {
 	const category = await firstCategory()
@@ -384,7 +384,7 @@ test("Drive: a device that forgot Drive updates the backup already there instead
 	await disconnectDriveSync()
 	const uploads: string[] = []
 	drive.onRequest = path => {
-		if (path.startsWith("/upload/")) uploads.push(path.split("?")[0])
+		if (path.startsWith("/upload/")) uploads.push(path.split("?")[0]!)
 	}
 
 	await rename("After forgetting")

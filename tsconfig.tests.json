@@ -1,0 +1,9 @@
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"incremental": false,
+		"types": ["bun"]
+	},
+	"include": ["tests/logic/**/*.ts", "tests/tools/**/*.ts", "scripts/**/*.ts"],
+	"exclude": ["node_modules", "tests/tools/lint-fixtures"]
+}

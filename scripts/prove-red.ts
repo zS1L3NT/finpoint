@@ -323,7 +323,7 @@ async function main() {
 			stderr: "pipe",
 			env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_FILE: report, FORCE_COLOR: "0", NO_COLOR: "1" },
 		})
-		const [out, err] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()])
+		const [out, err] = await Promise.all([new Response(child.stdout as ReadableStream).text(), new Response(child.stderr as ReadableStream).text()])
 		const exitCode = await child.exited
 		const output = `${out}\n${err}`
 		process.stdout.write(output.split("\n").slice(-40).join("\n"))

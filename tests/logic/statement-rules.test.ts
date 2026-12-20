@@ -126,9 +126,9 @@ test("Statement Rule: stores its condition and action text trimmed", async () =>
 	)
 
 	const [listed] = await listStatementRules()
-	expect(listed.id).toBe(saved.id)
-	expect(listed.conditions.items[0].value).toBe("COFFEE")
-	expect(listed.actions.title).toEqual({ value: "Coffee break" })
+	expect(listed!.id).toBe(saved.id)
+	expect(listed!.conditions.items[0]!.value).toBe("COFFEE")
+	expect(listed!.actions.title).toEqual({ value: "Coffee break" })
 })
 
 test("Statement Rule: applies to every matching Statement whatever its date, counts them, and creates no Record", async () => {
@@ -139,7 +139,7 @@ test("Statement Rule: applies to every matching Statement whatever its date, cou
 		"old",
 		"pending",
 	])
-	expect((await listStatementRules())[0].matches).toBe(3)
+	expect((await listStatementRules())[0]!.matches).toBe(3)
 	const fills = { title: "Coffee", category_id: FOOD }
 	expect(recommendationAutofill(await statementRecommendations(["old"]))).toEqual(fills)
 	expect(recommendationAutofill(await statementRecommendations(["new"]))).toEqual(fills)
@@ -463,7 +463,7 @@ test("Statement Rules: rules of the same name list in the order they were made",
 
 	const listed = await listStatementRules()
 	expect(listed.slice(0, 2).map(r => r.actions.title?.value)).not.toContain("made second")
-	expect(listed[2].actions.title?.value).toBe("made second")
+	expect(listed[2]!.actions.title?.value).toBe("made second")
 })
 
 const deleteAll = async () => {

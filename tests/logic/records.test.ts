@@ -409,8 +409,8 @@ test("Record search and Location filter: reach a Record through either trip end 
 	expect(await within("Paradigm Mall")).toEqual([climb, taxi].sort())
 	expect(await within("Home")).toEqual([taxi, trip].sort())
 	expect(home).toEqual({
-		country: node("Singapore", "country")?.id,
-		city: node("Singapore", "city")?.id,
+		country: node("Singapore", "country")?.id!,
+		city: node("Singapore", "city")?.id!,
 	})
 	// Five populated Records in Singapore, plus Trip, Other and Taxi.
 	expect(node("Singapore", "country")).toMatchObject({ count: 8, hidden: true })
