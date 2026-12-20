@@ -127,20 +127,18 @@ export function buildPaceView(
 		series,
 		projection,
 		paceMonthlyBudget: pace ? { id: pace.id, name: pace.name, amount: pace.amount } : null,
-		spending: Math.round(summary.spending * 100) / 100,
-		remaining:
-			pace?.amount == null ? null : Math.round((pace.amount - summary.spending) * 100) / 100,
+		spending: round2(summary.spending),
+		remaining: pace?.amount == null ? null : round2(pace.amount - summary.spending),
 		completedMonth:
 			!isCurrent && !isFuture
 				? {
-						spending: Math.round(summary.spending * 100) / 100,
-						spending_per_day:
-							Math.round((summary.spending / (date.daysInMonth ?? 30)) * 100) / 100,
+						spending: round2(summary.spending),
+						spending_per_day: round2(summary.spending / (date.daysInMonth ?? 30)),
 						amount: pace?.amount ?? null,
 						amount_difference:
 							pace?.amount === null || pace?.amount === undefined
 								? null
-								: Math.round((pace.amount - pace.spending) * 100) / 100,
+								: round2(pace.amount - pace.spending),
 					}
 				: null,
 		highestSpendingDay: highestSpendingDay
@@ -281,11 +279,11 @@ export function getMonthlyBudgetDaily(
 			point[monthly_budget.id] =
 				day > elapsed
 					? null
-					: Math.round(
-							(monthly_budget.id === "unbudgeted"
+					: round2(
+							monthly_budget.id === "unbudgeted"
 								? (unbudgeted.get(day) ?? 0)
-								: (spent.get(`${monthly_budget.id}|${day}`) ?? 0)) * 100,
-						) / 100
+								: (spent.get(`${monthly_budget.id}|${day}`) ?? 0),
+						)
 		}
 		return point
 	})
@@ -313,8 +311,8 @@ export function buildCashflowHistory(
 					spending += entry?.spending ?? 0
 					income += entry?.income ?? 0
 					return {
-						spending: Math.round(spending * 100) / 100,
-						surplus: Math.round((income - spending) * 100) / 100,
+						spending: round2(spending),
+						surplus: round2(income - spending),
 					}
 				},
 			)
@@ -367,18 +365,18 @@ export function buildSeries(
 		}
 		return {
 			day,
-			scheduled_spending: Math.round(scheduled * 100) / 100,
-			income: isActual ? Math.round(income * 100) / 100 : null,
-			spending: isActual ? Math.round(spending * 100) / 100 : null,
+			scheduled_spending: round2(scheduled),
+			income: isActual ? round2(income) : null,
+			spending: isActual ? round2(spending) : null,
 			projected_spending:
 				projectedDailySpending !== null && day >= actualDays
-					? Math.round(projectedSpending * 100) / 100
+					? round2(projectedSpending)
 					: null,
-			surplus: isActual ? Math.round((income - spending) * 100) / 100 : null,
+			surplus: isActual ? round2(income - spending) : null,
 			average_spending:
 				!included.length || !isActual
 					? null
-					: Math.round(((comparisonCumulative[day] ?? 0) / included.length) * 100) / 100,
+					: round2((comparisonCumulative[day] ?? 0) / included.length),
 		}
 	})
 }
@@ -419,12 +417,11 @@ export function buildProjection(
 		: 0
 	return {
 		available: true,
-		daily_spending: Math.round(dailySpending * 100) / 100,
-		projected_spending:
-			Math.round(
-				(summary.spending + futureSummary.spending + dailySpending * remainingDays) * 100,
-			) / 100,
-		scheduled_spending: Math.round(futureSummary.spending * 100) / 100,
+		daily_spending: round2(dailySpending),
+		projected_spending: round2(
+			summary.spending + futureSummary.spending + dailySpending * remainingDays,
+		),
+		scheduled_spending: round2(futureSummary.spending),
 		remaining_days: remainingDays,
 		monthly_budget:
 			paceMonthlyBudget && paceAmount !== null
@@ -438,27 +435,23 @@ export function buildProjection(
 						),
 						spent: paceMonthlyBudget.spending,
 						amount: paceAmount,
-						projected:
-							Math.round(
-								(paceMonthlyBudget.spending +
-									scheduledMonthlyBudgetSpending +
-									(paceMonthlyBudget.spending / elapsedDays) * remainingDays) *
-									100,
-							) / 100,
-						usage_pace:
-							Math.round((paceMonthlyBudget.spending / elapsedDays) * 100) / 100,
-						amount_pace:
-							Math.round((paceAmount / (date.daysInMonth ?? 30)) * 100) / 100,
+						projected: round2(
+							paceMonthlyBudget.spending +
+								scheduledMonthlyBudgetSpending +
+								(paceMonthlyBudget.spending / elapsedDays) * remainingDays,
+						),
+						usage_pace: round2(paceMonthlyBudget.spending / elapsedDays),
+						amount_pace: round2(paceAmount / (date.daysInMonth ?? 30)),
 						recommended_pace: remainingDays
-							? Math.round(
+							? round2(
 									Math.max(
 										(paceAmount -
 											paceMonthlyBudget.spending -
 											scheduledMonthlyBudgetSpending) /
 											remainingDays,
 										0,
-									) * 100,
-								) / 100
+									),
+								)
 							: null,
 					}
 				: null,
