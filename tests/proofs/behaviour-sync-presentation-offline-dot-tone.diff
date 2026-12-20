@@ -1,15 +1,13 @@
 diff --git a/src/logic/sync-presentation.ts b/src/logic/sync-presentation.ts
-index e31351d5..bc06d89d 100644
+index 44031b31..ef3f65bc 100644
 --- a/src/logic/sync-presentation.ts
 +++ b/src/logic/sync-presentation.ts
-@@ -31,8 +31,8 @@ export function syncSidebar(sync: SyncSnapshot): SyncPresentation["sidebar"] {
- 						? "danger"
- 						: sync.kind === "offline"
- 							? sync.localDirty
--								? "warning"
--								: "neutral"
-+								? "neutral"
-+								: "warning"
- 							: sync.kind === "local-changes" || sync.kind === "never-synced"
- 								? "busy"
- 								: "good"
+@@ -29,7 +29,7 @@ function sidebarState(sync: SyncSnapshot): SyncState {
+ 	if (sync.paused) return { tone: "neutral", title: "Sync paused" }
+ 	if (sync.kind === "needs-auth") return { tone: "danger", title: "Reconnect Google Drive" }
+ 	if (sync.kind === "offline")
+-		return { tone: sync.localDirty ? "warning" : "neutral", title: "Offline" }
++		return { tone: sync.localDirty ? "neutral" : "warning", title: "Offline" }
+ 	if (sync.kind === "local-changes") return { tone: "busy", title: "Changes waiting to sync" }
+ 	if (sync.kind === "never-synced") return { tone: "busy", title: "Not connected yet" }
+ 	if (sync.kind === "error") return { tone: "danger", title: sync.error ?? "Sync failed" }

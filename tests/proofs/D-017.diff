@@ -1,10 +1,10 @@
 diff --git a/src/components/sheets/records-sheet.tsx b/src/components/sheets/records-sheet.tsx
-index 704dc751..255f7c34 100644
+index f875f14e..f07a1970 100644
 --- a/src/components/sheets/records-sheet.tsx
 +++ b/src/components/sheets/records-sheet.tsx
-@@ -110,7 +110,7 @@ export default function RecordsSheet() {
+@@ -107,7 +107,7 @@ export default function RecordsSheet() {
+ 			<SheetContent
  				ref={setContent}
- 				// Escape closes the open Record editor first, not the sheet under it.
  				onEscapeKeyDown={event => editingRecord && event.preventDefault()}
 -				side={isMobile ? "bottom" : "right"}
 +				side="right"
