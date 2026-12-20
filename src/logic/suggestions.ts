@@ -19,7 +19,6 @@ import {
 } from "@/logic/suggestion-engine"
 import { loadSuggestionTables } from "@/logic/suggestion-tables"
 
-/** Learns this workspace's weights ahead of time, so the Record creator opens without the wait. */
 export async function prepareSuggestions() {
 	const tables = await loadSuggestionTables()
 	await workspaceWeights(createModel(tables), tables)
@@ -66,18 +65,20 @@ export async function similarStatements(statementIds: string[]) {
 		.slice(0, 20)
 }
 
-let cachedWeights: { key: string; weights: LearnedWeights } | undefined
+const workspaceWeights = (() => {
+	let cachedWeights: { key: string; weights: LearnedWeights } | undefined
 
-async function workspaceWeights(model: Model, tables: SuggestionTables) {
-	const key = await hashText(JSON.stringify(tables))
-	if (cachedWeights?.key !== key)
-		cachedWeights = {
-			key,
-			weights: learnWeights(
-				model,
-				byDate(tables.records).slice(-LEARN_SAMPLE),
-				allocatedStatements(tables),
-			),
-		}
-	return cachedWeights.weights
-}
+	return async (model: Model, tables: SuggestionTables) => {
+		const key = await hashText(JSON.stringify(tables))
+		if (cachedWeights?.key !== key)
+			cachedWeights = {
+				key,
+				weights: learnWeights(
+					model,
+					byDate(tables.records).slice(-LEARN_SAMPLE),
+					allocatedStatements(tables),
+				),
+			}
+		return cachedWeights.weights
+	}
+})()
