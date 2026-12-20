@@ -89,7 +89,14 @@ export function downloadExport(data: FinpointExport): void {
 	URL.revokeObjectURL(url)
 }
 
-type Backup = Partial<FinpointExport> & Pick<FinpointExport, "tables">
+type RawBackup = Partial<Omit<FinpointExport, "settings">> & {
+	settings?: Partial<FinpointSettings>
+}
+
+type UpgradedBackup = RawBackup & Pick<FinpointExport, "tables">
+
+declare const validatedBackup: unique symbol
+export type ValidatedBackup = FinpointExport & { readonly [validatedBackup]: true }
 
 const isText = (value: unknown) => typeof value === "string"
 const isRow = (value: unknown): value is Record<string, unknown> =>
@@ -221,8 +228,8 @@ const ROW_FIELDS: Partial<
  * Upgrades, then validates, the whole file before anything is replaced. The order of the stages
  * is the order of the errors: a backup that fails two checks reports the first one.
  */
-export function parseImportFile(text: string): FinpointExport {
-	const parsed = JSON.parse(text) as Partial<FinpointExport>
+export function parseImportFile(text: string): ValidatedBackup {
+	const parsed = JSON.parse(text) as RawBackup
 	const originalVersion = parsed?.version ?? 0
 	upgradeLegacyBackup(parsed, originalVersion)
 	validateBackupEnvelope(parsed)
@@ -247,11 +254,11 @@ export function parseImportFile(text: string): FinpointExport {
 			duplicate_dismissals: dismissals,
 		},
 		settings,
-	}
+	} as ValidatedBackup
 }
 
 /** Brings a backup written by version 1 to 9 up to `EXPORT_VERSION`, for the tables that changed. */
-function upgradeLegacyBackup(parsed: Partial<FinpointExport>, originalVersion: number): void {
+function upgradeLegacyBackup(parsed: RawBackup, originalVersion: number): void {
 	if (parsed && [1, 2, 3].includes(parsed.version ?? 0) && parsed.tables) {
 		parsed.tables.duplicate_dismissals ??= []
 		if (parsed.version === 3) parsed.version = 7
@@ -304,7 +311,7 @@ function upgradeLegacyBackup(parsed: Partial<FinpointExport>, originalVersion: n
 	}
 }
 
-function validateBackupEnvelope(parsed: Partial<FinpointExport>): asserts parsed is Backup {
+function validateBackupEnvelope(parsed: RawBackup): asserts parsed is UpgradedBackup {
 	if (parsed?.app !== "finpoint" || typeof parsed !== "object" || !parsed.tables) {
 		throw new Error("This file is not a Finpoint backup.")
 	}
@@ -319,7 +326,7 @@ function validateBackupEnvelope(parsed: Partial<FinpointExport>): asserts parsed
 	}
 }
 
-function upgradeRecordRows(parsed: Backup, originalVersion: number): void {
+function upgradeRecordRows(parsed: UpgradedBackup, originalVersion: number): void {
 	parsed.tables.monthly_budgets = (
 		parsed.tables.monthly_budgets as Record<string, unknown>[]
 	).map(monthlyBudgetFields)
@@ -569,6 +576,7 @@ export async function importData(
 	data: FinpointExport,
 	canReplace?: (current: FinpointExport, hash: string) => Promise<boolean>,
 ): Promise<FinpointExport> {
+	// Restore compatibility includes JSON number normalisation: -0 becomes 0 and overflow becomes null.
 	data = parseImportFile(JSON.stringify(data))
 	return db.transaction(
 		"rw",
