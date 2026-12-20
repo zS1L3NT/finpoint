@@ -13,10 +13,10 @@ import {
 } from "@/logic/budgets"
 import { createCategory, listCategories } from "@/logic/categories"
 import { deleteRecord, listRecords } from "@/logic/records"
-import { ValidationError } from "@/logic/validate"
 import { workspace } from "../support/database"
 import { createRecord } from "../support/record-writes"
 import { type RaceOutcome, writeRace } from "../support/write-race"
+import { validationErrors } from "../support/validation-errors"
 
 workspace("empty")
 
@@ -174,15 +174,11 @@ test("Budgets list: newest start date first (D-089)", async () => {
 
 test("Budget: a negative amount is refused on create and update, and the stored amount is kept", async () => {
 	const input = { name: "Bad", amount: -500, ...october }
-	const errorsOf = async (run: Promise<unknown>) =>
-		run.then(
-			() => ({}),
-			error => (error instanceof ValidationError ? error.errors : Promise.reject(error)),
-		)
-	expect(Object.keys(await errorsOf(createBudget(input)))).toEqual(["amount"])
+
+	expect(Object.keys(await validationErrors(createBudget(input)))).toEqual(["amount"])
 	expect(await listBudgets()).toEqual([])
 	const budget = await manualBudget("Good", 2000)
-	expect(Object.keys(await errorsOf(updateBudget(budget.id, input)))).toEqual(["amount"])
+	expect(Object.keys(await validationErrors(updateBudget(budget.id, input)))).toEqual(["amount"])
 	expect((await getBudget(budget.id)).amount).toBe(2000)
 	// Zero is allowed.
 	expect((await updateBudget(budget.id, { ...input, amount: 0 })).amount).toBe(0)
@@ -190,10 +186,7 @@ test("Budget: a negative amount is refused on create and update, and the stored 
 
 test("Budget: an end date before the start date or an impossible date is refused", async () => {
 	const errorsOf = (input: { start_date: string; end_date: string }) =>
-		createBudget({ name: "Odd", amount: 10, ...input }).then(
-			() => ({}),
-			(error: ValidationError) => error.errors,
-		)
+		validationErrors(createBudget({ name: "Odd", amount: 10, ...input }))
 	expect(
 		Object.keys(await errorsOf({ start_date: "2026-10-10", end_date: "2026-10-09" })),
 	).toEqual(["end_date"])

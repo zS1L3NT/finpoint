@@ -15,9 +15,9 @@ import {
 } from "@/logic/statement-rules"
 import { updatePendingStatement } from "@/logic/statements"
 import { recordSuggestions } from "@/logic/suggestions"
-import { ValidationError } from "@/logic/validate"
 import { NOW, workspace } from "../support/database"
 import { createRecord } from "../support/record-writes"
+import { validationErrors } from "../support/validation-errors"
 
 const ACCOUNT = "acc-dbs"
 const FOOD = "food"
@@ -69,14 +69,7 @@ const coffee = (overrides: Partial<RuleInput> = {}): RuleInput => ({
 	...overrides,
 })
 
-const errorsOf = async (promise: Promise<unknown>) => {
-	const cause = await promise.then(
-		() => null,
-		(error: unknown) => error,
-	)
-	expect(cause).toBeInstanceOf(ValidationError)
-	return (cause as ValidationError).errors
-}
+const errorsOf = (promise: Promise<unknown>) => validationErrors(promise, { required: true })
 
 test("Statement Rule: conditions compare the description as literal, case-insensitive text, with all or any of them", () => {
 	const shop = { description: "Some coffee shop" }

@@ -13,9 +13,9 @@ import { deleteRecord, getRecord, recordCompletions } from "@/logic/records"
 import { getSettings, updateSettings } from "@/logic/settings"
 import { listStatementRules, saveStatementRule } from "@/logic/statement-rules"
 import { recordSuggestions } from "@/logic/suggestions"
-import { ValidationError } from "@/logic/validate"
 import { workspace } from "../support/database"
 import { createRecord, type TestRecord, updateRecord } from "../support/record-writes"
+import { validationErrors as refusal } from "../support/validation-errors"
 
 workspace("empty")
 
@@ -49,15 +49,7 @@ async function tree() {
 		.map(n => `${n.name} (${n.type})${n.parent_id ? ` < ${name.get(n.parent_id)}` : ""}`)
 		.sort()
 }
-async function refusal(run: Promise<unknown>) {
-	try {
-		await run
-	} catch (error) {
-		if (error instanceof ValidationError) return error.errors
-		throw error
-	}
-	return {}
-}
+
 
 test("Location tree: typed parts become Place, Area, City and Country with parents, one name can sit under several parents, and the city list types Cities (D-069)", async () => {
 	await save("Lunch", "McDonald's, East Coast Park")

@@ -5,9 +5,9 @@ import { PAGE_SIZES, paginateItems, parsePage, parsePageSize } from "@/logic/pag
 import { getRecord } from "@/logic/records"
 import { getSettings, updateSettings } from "@/logic/settings"
 import { listStatementRules, saveStatementRule } from "@/logic/statement-rules"
-import { ValidationError } from "@/logic/validate"
 import { workspace } from "../support/database"
 import { createRecord } from "../support/record-writes"
+import { validationErrors as fieldErrors } from "../support/validation-errors"
 
 workspace("empty")
 
@@ -19,15 +19,7 @@ const defaults = {
 	default_location_city: "Singapore",
 }
 
-async function fieldErrors(run: Promise<unknown>) {
-	try {
-		await run
-	} catch (error) {
-		if (error instanceof ValidationError) return error.errors
-		throw error
-	}
-	return {}
-}
+
 
 beforeEach(async () => {
 	await db.categories.add({

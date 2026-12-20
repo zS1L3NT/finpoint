@@ -13,6 +13,7 @@ import { ValidationError } from "@/logic/validate"
 import { workspace } from "../support/database"
 import { createRecord, type TestRecord, updateRecord } from "../support/record-writes"
 import { writeRace } from "../support/write-race"
+import { validationFields as refused } from "../support/validation-errors"
 
 workspace("empty")
 
@@ -35,16 +36,6 @@ beforeEach(async () => {
 	cafe = (await createCategory({ name: "Cafe", icon: "x", color: "#000000" })).id
 })
 
-/** The fields a save was refused on, or [] when it saved. */
-async function refused(run: () => Promise<unknown>) {
-	try {
-		await run()
-	} catch (error) {
-		if (error instanceof ValidationError) return Object.keys(error.errors)
-		throw error
-	}
-	return []
-}
 const coffee = (monthlyBudget: TestRecord["monthlyBudget"], title = "Coffee"): TestRecord => ({
 	title,
 	amount: -10,

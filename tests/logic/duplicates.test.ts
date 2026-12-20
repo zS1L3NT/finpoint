@@ -12,9 +12,9 @@ import {
 import { getRecord } from "@/logic/records"
 import { replacementCandidates, replacePendingStatement } from "@/logic/replacements"
 import { deletePendingStatement, getStatement, listStatements } from "@/logic/statements"
-import { ValidationError } from "@/logic/validate"
 import { workspace } from "../support/database"
 import { createRecord } from "../support/record-writes"
+import { validationFields as refused } from "../support/validation-errors"
 
 workspace("empty")
 
@@ -57,15 +57,7 @@ const lunch = (amount: number, allocations: { statementId: string; amount: numbe
 	})
 const allocationsOf = async (record: string) =>
 	(await getRecord(record)).statements.map(s => [s.id, s.pivot.amount])
-async function refused(run: Promise<unknown>) {
-	try {
-		await run
-	} catch (error) {
-		if (error instanceof ValidationError) return Object.keys(error.errors)
-		throw error
-	}
-	return []
-}
+
 const ids = async () => (await listStatements()).map(s => s.id).sort()
 
 beforeEach(async () => {

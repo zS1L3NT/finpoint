@@ -30,6 +30,7 @@ import { IDS } from "../fixtures"
 import { workspace } from "../support/database"
 import { createRecord } from "../support/record-writes"
 import { writeRace } from "../support/write-race"
+import { validationFields as refused } from "../support/validation-errors"
 
 workspace("populated")
 
@@ -105,15 +106,7 @@ const record = (
 	})
 const inCard = async (filters: Parameters<typeof listStatements>[0] = {}) =>
 	(await listStatements({ account_id: "card", ...filters })).map(s => s.id)
-async function refused(run: Promise<unknown>) {
-	try {
-		await run
-	} catch (error) {
-		if (error instanceof ValidationError) return Object.keys(error.errors)
-		throw error
-	}
-	return []
-}
+
 
 beforeEach(async () => {
 	await db.accounts.bulkAdd([

@@ -15,7 +15,6 @@ import {
 	recordCompletions,
 } from "@/logic/records"
 import { getStatement } from "@/logic/statements"
-import { ValidationError } from "@/logic/validate"
 import { IDS } from "../fixtures"
 import { workspace } from "../support/database"
 import {
@@ -25,6 +24,7 @@ import {
 	updateRecord,
 } from "../support/record-writes"
 import { writeRace } from "../support/write-race"
+import { validationErrors as refused } from "../support/validation-errors"
 
 workspace("populated")
 
@@ -84,15 +84,7 @@ const bank = (id: string, amount: number, datetime = "2026-10-01 12:00", descrip
 		index: 0,
 		is_pending: 0,
 	})
-async function refused(run: Promise<unknown>) {
-	try {
-		await run
-	} catch (error) {
-		if (error instanceof ValidationError) return error.errors
-		throw error
-	}
-	return {}
-}
+
 const mine = async (filters: Parameters<typeof listRecords>[0] = {}) =>
 	(await listRecords({ category_ids: [category], ...filters })).map(r => r.title)
 

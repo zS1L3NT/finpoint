@@ -5,6 +5,7 @@ import { listStatements } from "@/logic/statements"
 import { ValidationError } from "@/logic/validate"
 import { workspace } from "../support/database"
 import { importStatements } from "../support/import-statements"
+import { validationErrors } from "../support/validation-errors"
 
 // Bank exports as the banks write them, each with one 0.12 deposit on 31 July 2026.
 function dbsFile(reference: string, clientReference = "", count = 1) {
@@ -311,11 +312,7 @@ test("Import: identical Revolut rows in one file all import, a re-import adds no
 
 const csv = (name: string, lines: string[]) =>
 	new File([lines.join("\n")], name, { type: "text/csv" })
-const fieldErrors = async (promise: Promise<unknown>) => {
-	const error = await refusal(promise)
-	expect(error).toBeInstanceOf(ValidationError)
-	return (error as ValidationError).errors
-}
+const fieldErrors = (promise: Promise<unknown>) => validationErrors(promise, { required: true })
 const accounts = async () =>
 	(await listAccounts())
 		.map(a => [a.id, a.name, a.bank])

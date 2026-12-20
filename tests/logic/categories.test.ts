@@ -16,6 +16,7 @@ import { fixture } from "../fixtures"
 import { seed, workspace } from "../support/database"
 import { createRecord } from "../support/record-writes"
 import { writeRace } from "../support/write-race"
+import { validationFields as refused, validationErrors as messages } from "../support/validation-errors"
 
 workspace("empty")
 
@@ -46,15 +47,6 @@ beforeEach(async () => {
 	})
 })
 
-async function refused(run: () => Promise<unknown>) {
-	try {
-		await run()
-	} catch (error) {
-		if (error instanceof ValidationError) return Object.keys(error.errors)
-		throw error
-	}
-	return []
-}
 const flat = async () => (await listCategories()).flatMap(c => [c, ...c.children])
 const lunch = (categoryId: string) =>
 	createRecord({ title: "Lunch", amount: -10, datetime: "2026-10-01T12:00", categoryId })
@@ -256,15 +248,7 @@ test("Category: deleting one while a Record is created in it, or a child is crea
 	await noOrphans()
 })
 
-async function messages(run: () => Promise<unknown>) {
-	try {
-		await run()
-	} catch (error) {
-		if (error instanceof ValidationError) return error.errors
-		throw error
-	}
-	return {}
-}
+
 
 test("Category: needs a name with letters or numbers, an icon and a colour, and its id follows the name", async () => {
 	expect(await messages(() => createCategory({ name: " ", icon: "", color: " " }))).toEqual({
