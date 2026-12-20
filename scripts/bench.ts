@@ -55,7 +55,7 @@ for (const [flag, value] of [
 	if (!Number.isInteger(value) || value < 1) fail(`${flag} must be a whole number of at least 1.`)
 
 const QUIET = 1_500
-const CAP = 60_000
+const CAP = 300_000
 const VIEWPORT = { width: 1280, height: 800 }
 guardProcess()
 
@@ -185,8 +185,7 @@ async function visit(browser: Browser, side: Sample["side"], baseURL: string) {
 /** Opens `path` and measures from navigation start until the page stops changing. */
 async function load(page: Page, path: string) {
 	await page.goto(path)
-	await settled(page)
-	return page.evaluate(() => window.__bench.end())
+	return finish(page)
 }
 
 /** Measures `act` from the input until the page stops changing, after `prepare` has settled. */
@@ -199,6 +198,10 @@ async function interact(page: Page, { path, prepare, act }: Interaction) {
 	}
 	await page.evaluate(() => window.__bench.begin())
 	await act(page)
+	return finish(page)
+}
+
+async function finish(page: Page) {
 	const quiet = await settled(page)
 	return { ...(await page.evaluate(() => window.__bench.end())), ...(quiet ? {} : { busy: true }) }
 }
