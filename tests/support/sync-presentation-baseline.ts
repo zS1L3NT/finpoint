@@ -10,12 +10,11 @@
 //
 // The chains format dates and relative times with the default locale and time zone, so both are
 // pinned here, in code, and `pinLocale` gives the test the same pin.
-import { execFileSync } from "node:child_process"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
-import { createRequire } from "node:module"
-import { dirname, join, resolve } from "node:path"
+import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import ts from "typescript"
+import { assertLocalCompiler, read, ROOT, run } from "./baseline"
 import type { SyncSnapshot } from "../../src/logic/auto-sync"
 import { formatRelativeTime } from "../../src/logic/shared"
 
@@ -150,7 +149,6 @@ export function pinLocale(): () => void {
 	}
 }
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const SIDEBAR = "src/components/layout/app-sidebar.tsx"
 const PAGE = "app/sync/page.tsx"
 const PAGE_CHAINS = [
@@ -172,22 +170,6 @@ const SIDEBAR_TONES: Record<string, Tone> = {
 	"bg-emerald-500": "good",
 }
 
-function read(path: string, rev?: string): ts.SourceFile {
-	const text = rev
-		? execFileSync("git", ["show", `${rev}:${path}`], { cwd: ROOT, encoding: "utf8" })
-		: readFileSync(join(ROOT, path), "utf8")
-	return ts.createSourceFile(path, text, ts.ScriptTarget.ESNext, true, ts.ScriptKind.TSX)
-}
-
-function js(code: string): string {
-	return ts.transpileModule(code, {
-		compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-	}).outputText
-}
-
-function run<T>(code: string, ...args: [string, unknown][]): T {
-	return new Function(...args.map(a => a[0]), js(code))(...args.map(a => a[1]))
-}
 
 /** `useSyncIndicator` from the sidebar, with `useSyncStatus` returning whatever `sync` holds. */
 function sidebarChain(file: ts.SourceFile) {
@@ -244,11 +226,7 @@ function pageChain(file: ts.SourceFile) {
 }
 
 export function generate(rev?: string): Baseline {
-	for (const pkg of ["typescript"]) {
-		const path = createRequire(join(ROOT, "package.json")).resolve(pkg)
-		if (!path.startsWith(join(ROOT, "node_modules")))
-			throw new Error(`${pkg} loads from ${path}.`)
-	}
+	assertLocalCompiler()
 	const unpin = pinLocale()
 	try {
 		const sidebar = sidebarChain(read(SIDEBAR, rev))

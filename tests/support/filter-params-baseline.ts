@@ -8,12 +8,11 @@
 // reads: the three `parse*Filters`, each page's active-count array and clear set, the Allocator's
 // `listStatements` filters, and the Records sheet's `FILTER_KEYS`, `cleared` and `filters`. The
 // output is the old behaviour, recorded; the domain test holds the spec functions to it row for row.
-import { execFileSync } from "node:child_process"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
-import { createRequire } from "node:module"
-import { dirname, join, resolve } from "node:path"
+import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import ts from "typescript"
+import { assertLocalCompiler, js, read, ROOT, run } from "./baseline"
 
 export const BASE_FILE = "tests/logic/filter-params.base.json"
 
@@ -63,7 +62,6 @@ const EVERYTHING: Record<string, string> = {
 	records: "1",
 }
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const PATHS = {
 	helpers: "src/logic/filter-params.ts",
 	records: "src/logic/records.ts",
@@ -110,22 +108,6 @@ class Spy extends URLSearchParams {
 	}
 }
 
-function read(path: string, rev?: string): ts.SourceFile {
-	const text = rev
-		? execFileSync("git", ["show", `${rev}:${path}`], { cwd: ROOT, encoding: "utf8" })
-		: readFileSync(join(ROOT, path), "utf8")
-	return ts.createSourceFile(path, text, ts.ScriptTarget.ESNext, true, ts.ScriptKind.TSX)
-}
-
-function js(code: string): string {
-	return ts.transpileModule(code, {
-		compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-	}).outputText
-}
-
-function run<T>(code: string, ...args: [string, unknown][]): T {
-	return new Function(...args.map(a => a[0]), js(code))(...args.map(a => a[1]))
-}
 
 function fail(message: string): never {
 	throw new Error(message)
@@ -360,10 +342,7 @@ function table(rows: [string, unknown, string][]): { outputs: unknown[]; rows: R
 const plain = (value: unknown) => JSON.parse(JSON.stringify(value ?? null))
 
 export function generate(rev?: string): Baseline {
-	for (const pkg of ["typescript"]) {
-		const path = createRequire(join(ROOT, "package.json")).resolve(pkg)
-		if (!path.startsWith(join(ROOT, "node_modules"))) fail(`${pkg} loads from ${path}.`)
-	}
+	assertLocalCompiler()
 	Spy.reads.clear()
 	const parse = parsers(rev)
 	const pages = {
