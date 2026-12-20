@@ -243,13 +243,17 @@ A refactor that must keep every old answer records those answers first. Two exam
 `tests/logic/sync-presentation.base.json`). Each script lifts the old rules out of the old sources as
 written, strips their types with `typescript.transpileModule`, runs them over every input the old code
 read, and writes the answers as JSON. Its domain test then holds the new code to each recorded row.
+A third, `tests/support/suggestions-baseline.ts` (the learned Record suggestions:
+`tests/logic/suggestions.base.json`), has too much logic to lift: it runs the old sources whole, from a
+scratch `git archive` of the commit, over the workspaces and questions of
+`tests/support/suggestions-recording.ts`, which the domain test asks of the new code.
 
 - At the base commit, `bun tests/support/<name>-baseline.ts` writes the recording.
 - After the refactor, `--rev <sha>` reads the old sources from git instead, so the recording can be
   rebuilt without checking the old commit out.
 - `--check` regenerates the recording in memory and fails when the committed file differs, so a recording
   cannot drift from the commit it names.
-- Both scripts are in the `ADAPTERS` set of `scripts/check-tests.ts`, which lets them import changing logic.
+- The scripts are in the `ADAPTERS` set of `scripts/check-tests.ts`, which lets them import changing logic.
 
 ## Prove-red
 
