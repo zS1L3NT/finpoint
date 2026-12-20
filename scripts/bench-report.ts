@@ -58,7 +58,7 @@ export const whole = (value: number) => Math.round(value).toLocaleString("en-US"
 /** The change from `base` to `head`: a percentage, or the count when there was nothing before. */
 export function change(base: number, head: number) {
 	if (Math.round(base) === Math.round(head)) return "0"
-	if (!base) return `+${whole(head)}`
+	if (!Math.round(base)) return `+${whole(head)}`
 	const percent = Math.round(((head - base) / base) * 100)
 	return `${percent > 0 ? "+" : ""}${percent}%`
 }
@@ -95,11 +95,12 @@ export function report({ samples, meta }: { samples: Sample[]; meta: Meta }) {
 			.join(" / ")
 	const gaps = (["route", "interaction"] as const).flatMap(kind =>
 		rows(kind).flatMap(row =>
-			HEADLINE[kind].map(({ key }) => {
-				const [b, h] = (["base", "head"] as const).map(side =>
-					median(values(kind, row, side, key)),
-				) as [number, number]
-				return { row, key, b, h, gap: b || h ? Math.abs(h - b) / Math.max(b, h) : 0 }
+			HEADLINE[kind].flatMap(({ key }) => {
+				const sides = (["base", "head"] as const).map(side => values(kind, row, side, key))
+				// A side with no samples failed; its gap would read as 100%.
+				if (sides.some(v => !v.length)) return []
+				const [b, h] = sides.map(median) as [number, number]
+				return [{ row, key, b, h, gap: b || h ? Math.abs(h - b) / Math.max(b, h) : 0 }]
 			}),
 		),
 	)
