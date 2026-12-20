@@ -27,5 +27,5 @@ const TREATMENT_LABELS: Record<AnalyticsTreatment, string> = {
 export const TREATMENTS = TREATMENT_VALUES.map(value => ({ value, label: TREATMENT_LABELS[value] }))
 
 export function treatmentLabel(treatment: AnalyticsTreatment | null | undefined) {
-	return TREATMENT_LABELS[treatment ?? "automatic"]
+	return TREATMENTS.find(item => item.value === (treatment ?? "automatic"))?.label ?? ""
 }

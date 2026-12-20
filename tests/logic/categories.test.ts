@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "bun:test"
 import { db } from "@/data/db"
-import { treatmentLabel } from "@/lib/analytics"
+import { type AnalyticsTreatment, treatmentLabel } from "@/lib/analytics"
 import {
 	createCategory,
 	deleteCategory,
@@ -58,6 +58,12 @@ async function refused(run: () => Promise<unknown>) {
 const flat = async () => (await listCategories()).flatMap(c => [c, ...c.children])
 const lunch = (categoryId: string) =>
 	createRecord({ title: "Lunch", amount: -10, datetime: "2026-10-01T12:00", categoryId })
+
+test("Treatment label: a Treatment the app does not know, as from a URL, has no label", () => {
+	for (const unknown of ["constructor", "toString", "bogus"]) {
+		expect(treatmentLabel(unknown as AnalyticsTreatment)).toBe("")
+	}
+})
 
 test("Category treatment: Automatic is the default and is named Automatic; clearing a treatment returns to it (D-092)", async () => {
 	const category = await createCategory(food)
