@@ -19,7 +19,6 @@ export function newId(): string {
 	return crypto.randomUUID()
 }
 
-/** "yyyy-MM-ddTHH:mm" (form input) -> "yyyy-MM-dd HH:mm" (stored). */
 export function inputToStored(input: string): string {
 	return input.replace("T", " ")
 }

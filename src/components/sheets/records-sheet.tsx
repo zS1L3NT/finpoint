@@ -31,12 +31,10 @@ import type { Record } from "@/types"
 
 const byRecordDay = byDay<Record>("Record")
 
-/** The Records behind whatever was clicked on the Dashboard, without leaving it. */
 export default function RecordsSheet() {
 	const router = useRouter()
 	const { month, year } = useMonthParams()
 	const { filters, close } = useRecordsSheet()
-	// Phones get a bottom sheet; wider screens keep the side sheet.
 	const isMobile = useIsMobile()
 	const categories = useLiveQuery(() => listCategories(), [])
 	const { editingRecord, handleEdit, setEditingRecord } = useRecordEditor()

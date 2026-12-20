@@ -57,14 +57,11 @@ export default function DashboardPage() {
 	const { params, setParams } = useUrlParams()
 	const storedScope = params.get("scope") ?? "all"
 	const active = useLiveQuery(() => hasWorkspaceActivity(), [])
-	// One live query, one table load: the three separate queries this replaced
-	// each re-scanned every table whenever anything changed.
 	const view = useLiveQuery(
 		() => getDashboardView({ month, year, scope: storedScope }),
 		[month, year, storedScope],
 	)
 	const data = view?.dashboard
-	// Until the new month's query lands, the live query keeps the previous month's data.
 	const dataKey = data ? `${data.month}-${data.year}` : null
 	const stale = dataKey !== null && dataKey !== `${month}-${year}`
 	const dim = useStaleDim(stale)
@@ -90,8 +87,6 @@ export default function DashboardPage() {
 		paceFilters,
 	} = view
 	const { period, summary, series, future_records_count } = data
-	// Everything below shows the loaded data, so it takes the data's own month: while the next
-	// month loads, labels and links stay with the numbers on screen.
 	const dataMonth = data.month ?? month
 	const dataYear = data.year
 	const comparison = data.comparison
@@ -475,7 +470,6 @@ function SummaryBand({
 	summary: AnalyticsSummary
 	comparison: Comparison
 	trend: TrendMonth[]
-	/** Last actual day while the month is running; trend points then cover days 1 to it. */
 	through: string | null
 }) {
 	const sheet = useRecordsSheet()
@@ -686,7 +680,6 @@ function PaceSummary({
 						detail: "Full-month total ÷ calendar days",
 					},
 				]
-	// Four across only when the card is wide enough for the values; two by two otherwise.
 	return (
 		<div className="@container mt-3">
 			<MetricGrid className="lg:grid-cols-2 @[52rem]:grid-cols-4 lg:@[52rem]:grid-cols-4">
@@ -780,7 +773,6 @@ function ReviewLinks({ data, month, year }: { data: DashboardData; month: string
 	)
 }
 
-/** Signed change vs the comparison average; `better` says which direction is good. */
 function deltaOf(value: ComparisonValue, count: number, better: "up" | "down"): Delta | undefined {
 	if (!count || value.difference === null || Math.abs(value.difference) < 0.005) return undefined
 	const up = value.difference > 0

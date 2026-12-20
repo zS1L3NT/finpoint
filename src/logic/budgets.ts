@@ -15,7 +15,6 @@ type BudgetDetail = Budget & { records: AppRecord[] }
 
 type BudgetFilters = { query?: string | null }
 
-/** A Budget's spent: the Dashboard's rule (Treatment-aware, refunds subtract, no clamp at zero). */
 export function budgetSpent(records: Pick<AppRecord, "amount" | "analytics_treatment">[]) {
 	return fromCents(
 		records.reduce((sum, r) => sum + contribution(r.analytics_treatment, r.amount).spending, 0),

@@ -27,7 +27,6 @@ export default function StatementSearchSheet({
 	title: string
 	placeholder?: string
 	filters?: StatementFilters
-	/** Amount the record still needs; statements whose allocable amount equals it are surfaced first. */
 	target?: number
 	isOpen: boolean
 	setIsOpen: (isOpen: boolean) => void

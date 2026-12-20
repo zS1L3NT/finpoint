@@ -23,7 +23,6 @@ export type AnalyticsRecord = {
 	} | null
 }
 
-/** The Records list order: newest first, then the same tie-breaks wherever Records are listed. */
 export function compareRecords(
 	a: {
 		datetime: string

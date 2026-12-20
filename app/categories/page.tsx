@@ -32,8 +32,6 @@ export default function CategoriesPage() {
 	const categories = (categoriesQuery ?? []) as CategoryWithChildren[]
 	const { query, handleQueryChange } = usePaginatedTableState()
 	const needle = query.trim().toLowerCase()
-	// A Category found by name keeps all its subcategories; one found through a subcategory
-	// keeps only the matching ones.
 	const visible = needle
 		? categories.flatMap(category => {
 				if (category.name.toLowerCase().includes(needle)) return [category]
@@ -154,11 +152,9 @@ const SECTIONS = (
 	["spending", "income", "saving_investment", "neutral", "automatic"] as AnalyticsTreatment[]
 ).map(value => ({ value, label: treatmentLabel(value) }))
 
-// Every row shares one set of tracks, so the actions line up down the list.
 const ROW_GRID =
 	"grid-cols-[minmax(0,1fr)_2rem] items-center gap-x-3 px-3 sm:grid-cols-[minmax(0,1fr)_12rem_2rem] sm:px-4"
 
-/** A Category and its subcategories: one row each, the subcategories hanging off a guide line. */
 function CategoryGroup({
 	category,
 	onEdit,
@@ -252,7 +248,6 @@ function CategoryRow({
 	)
 }
 
-/** The Monthly Budget a Category's Records default to, or Unbudgeted where one can apply. */
 function DefaultMonthlyBudget({ category }: { category: Category | CategoryWithChildren }) {
 	if (!canUseDefaultMonthlyBudget(category.analytics_treatment)) return null
 	const monthlyBudget = category.default_monthly_budget

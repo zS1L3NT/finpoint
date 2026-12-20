@@ -24,7 +24,6 @@ export const RULE_OPERATORS: { value: RuleCondition["operator"]; label: string }
 	{ value: "regex", label: "matches regex" },
 ]
 
-/** Case-insensitive pattern for a condition; null while it is blank or an invalid regex. */
 export function conditionPattern({ operator, value }: RuleCondition) {
 	const text = value.trim()
 	if (!text) return null

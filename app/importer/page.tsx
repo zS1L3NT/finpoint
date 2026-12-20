@@ -43,7 +43,6 @@ function Step({
 	number: number
 	title: string
 	children: React.ReactNode
-	/** Fade the step in when it appears conditionally after the first paint. */
 	animate?: boolean
 }) {
 	const Section = animate ? motion.section : "section"

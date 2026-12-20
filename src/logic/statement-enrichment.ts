@@ -13,7 +13,6 @@ export function maskDescription(description: string): string {
 	return description.replace(CARD_NUMBER, "XXXX-XXXX-XXXX-$1")
 }
 
-/** A description edited from its masked form gets the stored card number back. */
 export function unmaskDescription(edited: string, stored: string): string {
 	return (stored.match(CARD_NUMBER) ?? []).reduce(
 		(text, card) => text.replace(`XXXX-XXXX-XXXX-${card.slice(-4)}`, card),
