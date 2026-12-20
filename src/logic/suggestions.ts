@@ -60,7 +60,7 @@ export async function similarStatements(statementIds: string[]) {
 			.map(s => s.id),
 	)
 	if (!ids.size) return []
-	return (await listStatements({ is_allocable: true }))
+	return (await listStatements({ is_unallocated: true }))
 		.filter(s => ids.has(s.id) && !s.is_duplicate)
 		.slice(0, 20)
 }
