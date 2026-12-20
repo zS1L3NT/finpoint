@@ -80,6 +80,8 @@ const ADAPTERS = new Set([
 	"tests/support/database.ts",
 	"tests/support/sync-presentation-baseline.ts",
 	"tests/support/filter-params-baseline.ts",
+	"tests/support/suggestions-recording.ts",
+	"tests/support/suggestions-baseline.ts",
 ])
 // db, the backup functions and the snapshot hash (stored as the Drive baseline) are frozen seams; no Phase 3 unit owns google-drive.ts.
 const DATA_SEAMS = new Set([

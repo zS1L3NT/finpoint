@@ -12,6 +12,8 @@ import { recordSuggestions, similarStatements } from "@/logic/suggestions"
 import { importWorkspace, loadDemoWorkspace } from "@/logic/workspace"
 import { workspace } from "../support/database"
 import { createMatchingRecords } from "../support/record-writes"
+import { record as recordAnswers, serialize } from "../support/suggestions-recording"
+import recorded from "./suggestions.base.json"
 
 // Today is 15 October 2026 (NOW). Each test starts from a workspace with one Account, four
 // Categories and a Recurring Monthly Budget, and adds the history it learns from.
@@ -1182,3 +1184,56 @@ test("Suggestions: similar Statements need a selection and never include money c
 	expect((await similarStatements([refund])).map(s => s.amount)).toEqual([9])
 	expect(await similarStatements([spend])).toEqual([])
 })
+
+/**
+ * Every answer the learned suggestions gave at dfc4e416, recorded by
+ * tests/support/suggestions-baseline.ts: the Record chips and ranked titles and Locations, the
+ * similar Statements, the proposed rules and the accuracy readout, in values, order, reasons and ties.
+ */
+async function answersAsRecorded(name: keyof typeof recorded) {
+	const want = recorded[name]
+	const got = JSON.parse(serialize(await recordAnswers([name])))[name]
+
+	expect(got.records).toBe(want.records)
+	expect(got.statements).toBe(want.statements)
+	expect(got.suggestions).toEqual(want.suggestions)
+	expect(got.similar).toEqual(want.similar)
+	expect(got.rules).toEqual(want.rules)
+	expect(got.accuracy).toEqual(want.accuracy)
+}
+
+test("Suggestions: the empty workspace answers as recorded", { timeout: 120_000 }, () =>
+	answersAsRecorded("empty"),
+)
+
+test("Suggestions: the edge workspace answers as recorded", { timeout: 120_000 }, () =>
+	answersAsRecorded("edge"),
+)
+
+test("Suggestions: the fuzz-small workspace answers as recorded", { timeout: 120_000 }, () =>
+	answersAsRecorded("fuzz-small"),
+)
+
+test("Suggestions: the fuzz-medium workspace answers as recorded", { timeout: 120_000 }, () =>
+	answersAsRecorded("fuzz-medium"),
+)
+
+test("Suggestions: the fuzz-large workspace answers as recorded", { timeout: 120_000 }, () =>
+	answersAsRecorded("fuzz-large"),
+)
+
+test("Suggestions: the fuzz-dst workspace answers as recorded", { timeout: 120_000 }, () =>
+	answersAsRecorded("fuzz-dst"),
+)
+
+test("Suggestions: the fuzz-wide workspace answers as recorded", { timeout: 120_000 }, () =>
+	answersAsRecorded("fuzz-wide"),
+)
+
+test("Suggestions: the dense-10 workspace answers as recorded", { timeout: 120_000 }, () =>
+	answersAsRecorded("dense-10"),
+)
+
+test("Suggestions: the dense-80 workspace answers as recorded", { timeout: 120_000 }, () =>
+	answersAsRecorded("dense-80"),
+)
