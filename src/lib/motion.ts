@@ -92,13 +92,6 @@ export const cardEnter = (index: number) => ({
 	transition: { ...TRANSITION.base, delay: cascadeDelay(index) },
 })
 
-export const cardEnterProps = (
-	index: number,
-): { className: string; style: React.CSSProperties } => ({
-	className: "card-enter-cascade",
-	style: { "--row-delay": `${cascadeDelay(index) * 1000}ms` } as React.CSSProperties,
-})
-
 /**
  * Motion props for a block that collapses to nothing: height and margin close together. It
  * clips only while moving, so focus rings of the fields inside stay whole once it is open.

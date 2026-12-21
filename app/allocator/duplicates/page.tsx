@@ -2,8 +2,9 @@
 
 import { useWindowVirtualizer } from "@tanstack/react-virtual"
 import { useLiveQuery } from "dexie-react-hooks"
+import { AnimatePresence, motion } from "framer-motion"
 import Link from "next/link"
-import { Fragment, useMemo, useRef, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import DuplicateReviewDialog from "@/components/dialogs/duplicate-review"
 import UrlSearchInput from "@/components/form/url-search-input"
@@ -35,7 +36,7 @@ import WorkflowTabs from "@/components/workflow-tabs"
 import { useDefaultPageSize } from "@/hooks/use-settings"
 import { useUrlParams } from "@/hooks/use-url-params"
 import { useVirtualScrollMargin } from "@/hooks/use-virtual-scroll-margin"
-import { cardEnterProps } from "@/lib/motion"
+import { cardEnter, SPRING, TRANSITION } from "@/lib/motion"
 import { classForCurrency, cn, formatCurrency, pluralize, selectableAccounts } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
 import {
@@ -249,7 +250,12 @@ export default function FixDuplicatesPage() {
 			dismissals === undefined ||
 			accounts === undefined ||
 			defaultPageSize === undefined ? null : (
-				<div className="grid gap-4">
+				<motion.div
+					initial={{ opacity: 0, y: 6 }}
+					animate={{ opacity: 1, y: 0 }}
+					transition={TRANSITION.base}
+					className="grid gap-4"
+				>
 					{page.kind === "pairs" ? (
 						page.data.length ? (
 							<VirtualizedDuplicateList
@@ -258,7 +264,19 @@ export default function FixDuplicatesPage() {
 								getKey={dismissedPairKey}
 								estimateSize={() => 156}
 								renderItem={(pair, index, itemProps) => (
-									<section
+									<motion.section
+										key={dismissedPairKey(pair)}
+										{...cardEnter(index)}
+										layout="position"
+										exit={{
+											opacity: 0,
+											scale: 0.97,
+											transition: TRANSITION.fast,
+										}}
+										transition={{
+											...cardEnter(index).transition,
+											layout: SPRING.snappy,
+										}}
 										{...itemProps}
 										data-slot="duplicate-group-item"
 										className={cn(
@@ -299,7 +317,7 @@ export default function FixDuplicatesPage() {
 											/>
 											Restore suggestion
 										</Button>
-									</section>
+									</motion.section>
 								)}
 							/>
 						) : null
@@ -309,11 +327,26 @@ export default function FixDuplicatesPage() {
 							listKey={listKey}
 							getKey={group => groupKey(view, group)}
 							estimateSize={group => 124 + group.statements.length * 82}
-							renderItem={(group, _index, itemProps) => {
+							renderItem={(group, index, itemProps) => {
 								const key = groupKey(view, group)
 								const selection = selections[key] ?? EMPTY_SELECTION
 								return (
-									<div {...itemProps} data-slot="duplicate-group-item">
+									<motion.div
+										key={key}
+										{...cardEnter(index)}
+										{...itemProps}
+										layout="position"
+										exit={{
+											opacity: 0,
+											scale: 0.97,
+											transition: TRANSITION.fast,
+										}}
+										transition={{
+											...cardEnter(index).transition,
+											layout: SPRING.snappy,
+										}}
+										data-slot="duplicate-group-item"
+									>
 										<DuplicateGroupCard
 											group={group}
 											ignoreDescriptions={view === "all"}
@@ -329,7 +362,7 @@ export default function FixDuplicatesPage() {
 												action(() => dismissDuplicatePair(a, b))
 											}
 										/>
-									</div>
+									</motion.div>
 								)
 							}}
 						/>
@@ -354,7 +387,7 @@ export default function FixDuplicatesPage() {
 						page={page.current_page}
 						lastPage={page.last_page}
 					/>
-				</div>
+				</motion.div>
 			)}
 			<DuplicateReviewDialog
 				input={review}
@@ -369,6 +402,7 @@ export default function FixDuplicatesPage() {
 }
 
 type VirtualItemProps = {
+	initial?: false
 	ref: (node: HTMLElement | null) => void
 	"data-index": number
 	role?: string
@@ -394,19 +428,14 @@ function VirtualizedDuplicateList<T>({
 	if (items.length <= GROUP_VIRTUAL_THRESHOLD) {
 		return (
 			<div className="grid gap-4">
-				{items.map((item, index) => {
-					const enter = cardEnterProps(index)
-					return (
-						<Fragment key={getKey(item)}>
-							{renderItem(item, index, {
-								ref: () => undefined,
-								"data-index": index,
-								className: enter.className,
-								style: enter.style,
-							})}
-						</Fragment>
-					)
-				})}
+				<AnimatePresence mode="popLayout">
+					{items.map((item, index) =>
+						renderItem(item, index, {
+							ref: () => undefined,
+							"data-index": index,
+						}),
+					)}
+				</AnimatePresence>
 			</div>
 		)
 	}
@@ -485,27 +514,24 @@ function WindowedDuplicateList<T>({
 	const rendered = (
 		<div ref={listRef} role={isWindowed ? "list" : undefined} className="grid gap-4">
 			{topPad > 0 ? <div aria-hidden="true" style={{ height: topPad }} /> : null}
-			{virtualItems.map(vItem => {
-				const item = items[vItem.index]
-				if (!item) return null
-				const key = getKey(item)
-				nextMounted.add(key)
-				const skipEnter = mount.scrolled && !prevMounted.has(key)
-				const enter = skipEnter ? undefined : cardEnterProps(vItem.index)
-				return (
-					<Fragment key={key}>
-						{renderItem(item, vItem.index, {
-							ref: virtualizer.measureElement,
-							"data-index": vItem.index,
-							role: isWindowed ? "listitem" : undefined,
-							"aria-setsize": isWindowed ? items.length : undefined,
-							"aria-posinset": isWindowed ? vItem.index + 1 : undefined,
-							className: enter?.className,
-							style: enter?.style,
-						})}
-					</Fragment>
-				)
-			})}
+			<AnimatePresence mode="popLayout">
+				{virtualItems.map(vItem => {
+					const item = items[vItem.index]
+					if (!item) return null
+					const key = getKey(item)
+					nextMounted.add(key)
+					const skipEnter = mount.scrolled && !prevMounted.has(key)
+
+					return renderItem(item, vItem.index, {
+						ref: virtualizer.measureElement,
+						"data-index": vItem.index,
+						role: isWindowed ? "listitem" : undefined,
+						"aria-setsize": isWindowed ? items.length : undefined,
+						"aria-posinset": isWindowed ? vItem.index + 1 : undefined,
+						...(skipEnter ? { initial: false as const } : {}),
+					})
+				})}
+			</AnimatePresence>
 			{bottomPad > 0 ? <div aria-hidden="true" style={{ height: bottomPad }} /> : null}
 		</div>
 	)
