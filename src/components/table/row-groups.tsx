@@ -66,6 +66,8 @@ export function GroupHeaderRow<TData>({
 	rows,
 	columns,
 	enter,
+	dataIndex,
+	ariaRowIndex,
 }: {
 	ref?: React.Ref<HTMLTableRowElement>
 	group: RowGroup<TData>
@@ -73,13 +75,21 @@ export function GroupHeaderRow<TData>({
 	rows: TData[]
 	columns: { id: string; className?: string }[]
 	enter?: { className?: string; style?: React.CSSProperties }
+	dataIndex?: number
+	ariaRowIndex?: number
 }) {
 	const hasTotal = !!group.total && columns.some(column => column.id === "amount")
 	const labelIndex = group.leading ? 1 : 0
 	const className = cn("bg-muted/40 hover:bg-muted/40", enter?.className)
 	if (!hasTotal) {
 		return (
-			<TableRow ref={ref} style={enter?.style} className={className}>
+			<TableRow
+				ref={ref}
+				data-index={dataIndex}
+				aria-rowindex={ariaRowIndex}
+				style={enter?.style}
+				className={className}
+			>
 				{group.leading ? (
 					<TableCell className={cn("py-1.5", columns[0]?.className)}>
 						<div className="flex justify-center">{group.leading(groupKey, rows)}</div>
@@ -92,7 +102,13 @@ export function GroupHeaderRow<TData>({
 		)
 	}
 	return (
-		<TableRow ref={ref} style={enter?.style} className={className}>
+		<TableRow
+			ref={ref}
+			data-index={dataIndex}
+			aria-rowindex={ariaRowIndex}
+			style={enter?.style}
+			className={className}
+		>
 			{columns.map((column, index) => (
 				<TableCell
 					key={column.id}
@@ -146,6 +162,10 @@ export function MobileGroupHeader<TData>({
 	index,
 	entrance,
 	skipEnter,
+	dataIndex,
+	role,
+	ariaSetsize,
+	ariaPosinset,
 }: {
 	ref?: React.Ref<HTMLDivElement>
 	group: RowGroup<TData>
@@ -154,11 +174,19 @@ export function MobileGroupHeader<TData>({
 	index: number
 	entrance: RowEntrance
 	skipEnter?: boolean
+	dataIndex?: number
+	role?: string
+	ariaSetsize?: number
+	ariaPosinset?: number
 }) {
 	const enter = skipEnter ? undefined : rowEnter(index, entrance)
 	return (
 		<div
 			ref={ref}
+			data-index={dataIndex}
+			role={role}
+			aria-setsize={ariaSetsize}
+			aria-posinset={ariaPosinset}
 			style={enter?.style}
 			className={cn(
 				MOBILE_ROW_CLASS,

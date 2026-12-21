@@ -1,11 +1,13 @@
+diff --git a/src/components/sheets/budget-records-sheet.tsx b/src/components/sheets/budget-records-sheet.tsx
 --- a/src/components/sheets/budget-records-sheet.tsx
 +++ b/src/components/sheets/budget-records-sheet.tsx
-@@ -91,7 +91,7 @@
- 					<SheetTitle className="text-base">{shown.title}</SheetTitle>
- 					<SheetDescription>{shown.description}</SheetDescription>
+@@ -89,7 +89,8 @@ export default function BudgetRecordsSheet({
  				</SheetHeader>
--				<div className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto p-4 md:px-6">
-+				<div style={{ opacity: 0 }} className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto p-4 md:px-6">
+ 				<div
+ 					ref={setScrollElement}
+-					className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto p-4 md:px-6"
++					style={{ opacity: 0 }}
++					className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto p-4 md:px-6"
+ 				>
  					{shown.records.length ? (
  						<DataTable
- 							data={shown.records}

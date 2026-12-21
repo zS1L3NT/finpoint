@@ -1,36 +1,12 @@
 diff --git a/src/components/sheets/records-sheet.tsx b/src/components/sheets/records-sheet.tsx
 --- a/src/components/sheets/records-sheet.tsx
 +++ b/src/components/sheets/records-sheet.tsx
-@@ -1,6 +1,7 @@
- "use client"
- 
- import { useLiveQuery } from "dexie-react-hooks"
-+import { MotionConfig } from "framer-motion"
- import { DateTime } from "luxon"
- import Link from "next/link"
- import { useRouter } from "next/navigation"
-@@ -156,14 +157,16 @@ export default function RecordsSheet() {
+@@ -161,7 +161,7 @@ export default function RecordsSheet() {
+ 											Excluded from actual totals.
  										</p>
  									</div>
- 									<div className="opacity-80">
--										<DataTable
--											data={later}
--											columns={columns}
--											mobileRow={mobileRow}
--											groupBy={byRecordDay}
--											layout="list"
--											onRowClick={handleEdit}
--										/>
-+										<MotionConfig reducedMotion="never">
-+											<DataTable
-+												data={later}
-+												columns={columns}
-+												mobileRow={mobileRow}
-+												groupBy={byRecordDay}
-+												layout="list"
-+												onRowClick={handleEdit}
-+											/>
-+										</MotionConfig>
- 									</div>
- 								</section>
- 							) : null}
+-									<div className="opacity-80">
++									<div className="opacity-80 [&_.row-enter-cascade]:[animation-name:row-cascade]!">
+ 										<DataTable
+ 											data={later}
+ 											columns={columns}
