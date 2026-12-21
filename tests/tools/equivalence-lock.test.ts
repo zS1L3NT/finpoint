@@ -3,7 +3,7 @@ import { spawn } from "node:child_process"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { abandoned, acquire, owner, release } from "../equivalence/lock"
+import { abandoned, acquire, acquireWaiting, owner, release } from "../equivalence/lock"
 
 const LOCK = join(import.meta.dir, "../equivalence/lock.ts")
 
@@ -95,6 +95,52 @@ describe("equivalence lock", () => {
 			expect(owner(path)).toBe(held.token)
 			expect(release(held)).toBe(true)
 			expect(owner(path)).toBeUndefined()
+		} finally {
+			done()
+		}
+	})
+})
+
+describe("equivalence lock waiting", () => {
+	test("waits until the live holder releases and takes ownership", async () => {
+		const { path, done } = scratch()
+		try {
+			const first = acquire(path)
+			if (!first) throw new Error("not acquired")
+			const waiting = acquireWaiting(path, 2_000)
+			expect(owner(path)).toBe(first.token)
+			release(first)
+			const second = await waiting
+			expect(second.token).not.toBe(first.token)
+			expect(owner(path)).toBe(second.token)
+			expect(release(second)).toBe(true)
+		} finally {
+			done()
+		}
+	})
+
+	for (const waitMs of [0, 20])
+		test(`refuses after ${waitMs} ms without removing the live holder`, async () => {
+			const { path, done } = scratch()
+			try {
+				const held = acquire(path)
+				const started = Date.now()
+				await expect(acquireWaiting(path, waitMs)).rejects.toThrow("Timed out waiting")
+				expect(Date.now() - started).toBeGreaterThanOrEqual(waitMs)
+				expect(owner(path)).toBe(held?.token)
+			} finally {
+				done()
+			}
+		})
+
+	test("reports a stale holder immediately and preserves its lock", async () => {
+		const { path, done } = scratch()
+		try {
+			writeFileSync(path, "999999 dead")
+			await expect(acquireWaiting(path, 60_000)).rejects.toThrow(
+				"was left by a run (PID 999999)",
+			)
+			expect(owner(path)).toBe("999999 dead")
 		} finally {
 			done()
 		}

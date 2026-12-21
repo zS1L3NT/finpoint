@@ -11,7 +11,7 @@ import {
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
-import { abandoned, acquire, type Lock, release } from "./lock"
+import { abandoned, acquire, acquireWaiting, type Lock, release } from "./lock"
 
 // What `bun run equivalence` and `bun run bench` share: the base ref's production build (a
 // detached worktree cached per commit outside the checkout), the servers for built checkouts and
@@ -47,6 +47,22 @@ export function lock(path: string) {
 	return !!held
 }
 
+/** Takes a shared lock for this run, bounded by the CLI wait budget. */
+export async function waitLock(path: string, waitMs: number) {
+	try {
+		locks.push(await acquireWaiting(path, waitMs))
+	} catch (error) {
+		fail((error as Error).message)
+	}
+}
+
+export function waitBudget(minutes: string) {
+	const value = Number(minutes)
+	if (!minutes.trim() || !Number.isFinite(value) || value < 0 || !Number.isFinite(value * 60_000))
+		fail("--wait must be a finite number of minutes of at least 0.")
+	return value * 60_000
+}
+
 // A lock is never taken over automatically (see lock.ts); one whose holder has exited stops
 // the run with the file to delete.
 export function leftOver(path: string) {
@@ -80,20 +96,14 @@ export function run(cwd: string, ...command: string[]) {
  * holder of the commit's lock prepares or deletes it, and `.equivalence-ready` appears (by
  * rename) only once the build succeeded, so a run never serves or removes a half-made base.
  */
-export async function prepareBase(checkout: string, ref: string, sha: string) {
+export async function prepareBase(checkout: string, ref: string, sha: string, waitMs = 3_600_000) {
 	const dir = baseDir(sha)
 	const ready = join(dir, ".equivalence-ready")
 	const guard = join(CACHE, `${sha}.prepare.lock`)
-	for (let waited = 0; !existsSync(ready); waited++) {
-		if (!lock(guard)) {
-			const left = leftOver(guard)
-			if (left) fail(left)
-			if (waited === 0) console.log(`Waiting for another run to prepare ${sha.slice(0, 8)}…`)
-			await sleep(5_000)
-			continue
-		}
+	if (!existsSync(ready)) {
+		await waitLock(guard, waitMs)
 		try {
-			if (existsSync(ready)) break
+			if (existsSync(ready)) return
 			console.log(`Preparing the base ${ref} (${sha.slice(0, 8)}) in ${dir}`)
 			if (existsSync(dir)) {
 				spawnSync("git", ["worktree", "remove", "--force", dir], { cwd: checkout })
