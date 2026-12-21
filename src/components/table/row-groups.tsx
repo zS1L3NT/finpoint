@@ -1,4 +1,3 @@
-import { AnimatePresence, LayoutGroup, motion } from "framer-motion"
 import { DateTime } from "luxon"
 import { TableCell, TableRow } from "@/components/ui/table"
 import { type RowEntrance, rowEnter } from "@/lib/motion"
@@ -43,23 +42,26 @@ function GroupTotal({ value, label }: { value: number; label?: string }) {
 }
 
 export function GroupHeaderRow<TData>({
+	ref,
 	group,
 	groupKey,
 	rows,
 	columns,
 	enter,
 }: {
+	ref?: React.Ref<HTMLTableRowElement>
 	group: RowGroup<TData>
 	groupKey: string
 	rows: TData[]
 	columns: { id: string; className?: string }[]
-	enter?: Partial<React.ComponentProps<typeof TableRow>>
+	enter?: { className?: string; style?: React.CSSProperties }
 }) {
 	const hasTotal = !!group.total && columns.some(column => column.id === "amount")
 	const labelIndex = group.leading ? 1 : 0
+	const className = cn("bg-muted/40 hover:bg-muted/40", enter?.className)
 	if (!hasTotal) {
 		return (
-			<TableRow className="bg-muted/40 hover:bg-muted/40" {...enter}>
+			<TableRow ref={ref} style={enter?.style} className={className}>
 				{group.leading ? (
 					<TableCell className={cn("py-1.5", columns[0]?.className)}>
 						<div className="flex justify-center">{group.leading(groupKey, rows)}</div>
@@ -72,7 +74,7 @@ export function GroupHeaderRow<TData>({
 		)
 	}
 	return (
-		<TableRow className="bg-muted/40 hover:bg-muted/40" {...enter}>
+		<TableRow ref={ref} style={enter?.style} className={className}>
 			{columns.map((column, index) => (
 				<TableCell
 					key={column.id}
@@ -95,49 +97,47 @@ export function GroupHeaderRow<TData>({
 	)
 }
 
-export function LeavingRows({ children }: { children: React.ReactNode }) {
-	return (
-		<LayoutGroup>
-			<AnimatePresence>{children}</AnimatePresence>
-		</LayoutGroup>
-	)
-}
-
 export function MobileRow({
 	index,
 	entrance,
+	skipEnter,
 	className,
+	style,
 	...props
-}: React.ComponentProps<typeof motion.div> & { index: number; entrance: RowEntrance }) {
+}: React.ComponentProps<"div"> & { index: number; entrance: RowEntrance; skipEnter?: boolean }) {
+	const enter = skipEnter ? undefined : rowEnter(index, entrance)
 	return (
-		<motion.div
-			{...rowEnter(index, entrance)}
+		<div
 			{...props}
-			className={cn(MOBILE_ROW_CLASS, className)}
+			style={enter?.style ? { ...enter.style, ...style } : style}
+			className={cn(MOBILE_ROW_CLASS, enter?.className, className)}
 		/>
 	)
 }
 
 export function MobileGroupHeader<TData>({
+	ref,
 	group,
 	groupKey,
 	rows,
 	index,
 	entrance,
-	leave,
+	skipEnter,
 }: {
+	ref?: React.Ref<HTMLDivElement>
 	group: RowGroup<TData>
 	groupKey: string
 	rows: TData[]
 	index: number
 	entrance: RowEntrance
-	leave?: Partial<React.ComponentProps<typeof motion.div>>
+	skipEnter?: boolean
 }) {
+	const enter = skipEnter ? undefined : rowEnter(index, entrance)
 	return (
-		<motion.div
-			{...rowEnter(index, entrance)}
-			{...leave}
-			className={cn(MOBILE_ROW_CLASS, "bg-muted/50 px-3 py-1.5 text-sm")}
+		<div
+			ref={ref}
+			style={enter?.style}
+			className={cn(MOBILE_ROW_CLASS, "bg-muted/50 px-3 py-1.5 text-sm", enter?.className)}
 		>
 			<div className="flex min-w-0 items-center gap-3">
 				{group.leading?.(groupKey, rows)}
@@ -149,7 +149,7 @@ export function MobileGroupHeader<TData>({
 				<span />
 			)}
 			<span />
-		</motion.div>
+		</div>
 	)
 }
 
@@ -165,14 +165,74 @@ export function isInteractiveTarget(target: EventTarget | null) {
 	)
 }
 
+const SHORT_MONTHS = [
+	"Jan",
+	"Feb",
+	"Mar",
+	"Apr",
+	"May",
+	"Jun",
+	"Jul",
+	"Aug",
+	"Sep",
+	"Oct",
+	"Nov",
+	"Dec",
+] as const
+const SHORT_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const
+const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/
+const MS_PER_DAY = 86_400_000
+
+let cachedTodayEpoch = Number.NaN
+let cachedTodayYear = 0
+const dayLabelCache = new Map<string, string>()
+
 export function dayLabel(day: string) {
-	const date = DateTime.fromISO(day)
-	if (!date.isValid) return day
-	const today = DateTime.now().startOf("day")
-	const diff = Math.round(today.diff(date.startOf("day"), "days").days)
-	if (diff === 0) return "Today"
-	if (diff === 1) return "Yesterday"
-	return date.toFormat(date.year === today.year ? "ccc, d MMM" : "ccc, d MMM yyyy")
+	const now = new Date()
+	const todayYear = now.getFullYear()
+	const todayEpoch = Date.UTC(todayYear, now.getMonth(), now.getDate()) / MS_PER_DAY
+	if (todayEpoch !== cachedTodayEpoch) {
+		cachedTodayEpoch = todayEpoch
+		cachedTodayYear = todayYear
+		dayLabelCache.clear()
+	}
+	const cached = dayLabelCache.get(day)
+	if (cached !== undefined) return cached
+	const match = ISO_DAY.exec(day)
+	let label: string
+	if (!match) {
+		const date = DateTime.fromISO(day)
+		if (!date.isValid) return day
+		const today = DateTime.now().startOf("day")
+		const diff = Math.round(today.diff(date.startOf("day"), "days").days)
+		label =
+			diff === 0
+				? "Today"
+				: diff === 1
+					? "Yesterday"
+					: date.toFormat(date.year === today.year ? "ccc, d MMM" : "ccc, d MMM yyyy")
+	} else {
+		const year = Number(match[1])
+		const month = Number(match[2])
+		const date = Number(match[3])
+		const utc = new Date(Date.UTC(year, month - 1, date))
+		if (
+			utc.getUTCFullYear() !== year ||
+			utc.getUTCMonth() !== month - 1 ||
+			utc.getUTCDate() !== date
+		) {
+			return day
+		}
+		const diff = todayEpoch - utc.getTime() / MS_PER_DAY
+		if (diff === 0) label = "Today"
+		else if (diff === 1) label = "Yesterday"
+		else {
+			const base = `${SHORT_WEEKDAYS[utc.getUTCDay()]}, ${date} ${SHORT_MONTHS[month - 1]}`
+			label = year === cachedTodayYear ? base : `${base} ${match[1]}`
+		}
+	}
+	dayLabelCache.set(day, label)
+	return label
 }
 
 export function byDay<TData extends { datetime: string; amount: number }>(
