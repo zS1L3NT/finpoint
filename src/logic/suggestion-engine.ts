@@ -175,8 +175,8 @@ export async function createModel(
 	}
 	const examples: Example[] = []
 	const postings = new Map<string, Example[]>()
-	for (const [i, allocation] of allocations.entries()) {
-		if (i % 512 === 0) await turn()
+	for (const allocation of allocations) {
+		await turn()
 		const statement = statementsById.get(allocation.statement_id)
 		const recordIndex = recordIndexes.get(allocation.record_id)
 		const record = recordIndex === undefined ? undefined : records[recordIndex]
@@ -258,8 +258,8 @@ export async function createModel(
 	const direct = Settings.defaultZone.type === "system"
 	const ms: number[] = []
 	const hours: (number | null)[] = []
-	for (const [i, record] of records.entries()) {
-		if (i % 1024 === 0) await turn()
+	for (const record of records) {
+		await turn()
 		const clock = clockOf(record.datetime, direct)
 		ms.push(clock.ms)
 		hours.push(clock.hour)

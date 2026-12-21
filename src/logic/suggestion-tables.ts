@@ -21,8 +21,8 @@ export async function loadSuggestionTables(turn: Turn = noSlices): Promise<Sugge
 		])
 	const categoryOf = new Map(categories.map(c => [c.id, c]))
 	const learned: LearnedRecord[] = []
-	for (const [i, r] of records.entries()) {
-		if (i % 512 === 0) await turn()
+	for (const r of records) {
+		await turn()
 		learned.push({
 			...resolveRecordChoices(r, categoryOf.get(r.category_id)),
 			location: locations.text(r.location_id),
