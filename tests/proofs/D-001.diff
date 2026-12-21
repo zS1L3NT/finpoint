@@ -1,27 +1,21 @@
 diff --git a/src/components/table/data-table.tsx b/src/components/table/data-table.tsx
 --- a/src/components/table/data-table.tsx
 +++ b/src/components/table/data-table.tsx
-@@ -672,9 +672,7 @@ function DataTable<TData extends { id: string }, TValue>({
- 											entrance={mountEntrance}
- 											skipEnter={itemSkipEnter}
- 											data-state={selectedIds?.includes(row.id) && "selected"}
--											onClick={
--												onRowClick ? clickRow(row.original) : undefined
--											}
-+											onClick={undefined}
- 											className={cn(
- 												"px-3 py-2.5 text-sm transition-colors duration-150 ease-out data-[state=selected]:bg-muted",
- 												onRowClick &&
-@@ -817,11 +815,7 @@ function DataTable<TData extends { id: string }, TValue>({
- 													data-state={
- 														selectedIds?.includes(row.id) && "selected"
- 													}
--													onClick={
--														onRowClick
--															? clickRow(row.original)
--															: undefined
--													}
-+													onClick={undefined}
- 													className={cn(
- 														enter?.className,
- 														onRowClick &&
+@@ -442,7 +442,7 @@
+ 			entrance={entrance}
+ 			skipEnter={skipEnter}
+ 			data-state={selected && "selected"}
+-			onClick={clickRow(row.original, onRowClick)}
++			onClick={undefined}
+ 			className={cn(
+ 				"px-3 py-2.5 text-sm transition-colors duration-150 ease-out data-[state=selected]:bg-muted",
+ 				onRowClick && "cursor-pointer hover:bg-muted/50 active:bg-muted/60",
+@@ -482,7 +482,7 @@
+ 			aria-rowindex={ariaRowIndex}
+ 			style={enter?.style}
+ 			data-state={selected && "selected"}
+-			onClick={clickRow(row.original, onRowClick)}
++			onClick={undefined}
+ 			className={cn(
+ 				enter?.className,
+ 				onRowClick && "cursor-pointer hover:bg-muted/50 active:bg-muted/60",

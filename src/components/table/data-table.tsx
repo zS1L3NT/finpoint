@@ -6,7 +6,7 @@ import {
 	useReactTable,
 } from "@tanstack/react-table"
 import { useVirtualizer, useWindowVirtualizer } from "@tanstack/react-virtual"
-import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import {
 	GroupHeaderRow,
 	groupStarts,
@@ -213,12 +213,12 @@ function WindowVirtualWindow<TData>({
 }
 
 function useLeavingItems<TData>(
-	enabled: boolean,
 	rowsKey: string,
 	mode: TreeMode | null,
 	items: DisplayItem<TData>[],
-	selectedIds: string[] | undefined,
+	selected: Set<string> | undefined,
 ) {
+	const enabled = selected !== undefined
 	const [, setTick] = useState(0)
 	const contextKey = `${mode ?? ""}|${rowsKey}`
 	const contextKeyRef = useRef("")
@@ -377,7 +377,7 @@ function useLeavingItems<TData>(
 			rowsKey,
 			mode,
 			items: displayItems,
-			selected: new Set(selectedIds),
+			selected: selected ?? new Set(),
 		}
 	})
 
@@ -396,6 +396,120 @@ function useLeavingItems<TData>(
 
 	return { displayItems, refFor }
 }
+
+const clickRow = <TData,>(row: TData, onRowClick?: (row: TData) => void) =>
+	onRowClick
+		? (event: React.MouseEvent) => {
+				if (!isInteractiveTarget(event.target)) onRowClick(row)
+			}
+		: undefined
+
+function ListRowView<TData>({
+	ref,
+	row,
+	mobileRow,
+	selected,
+	onRowClick,
+	index,
+	entrance,
+	skipEnter,
+	dataIndex,
+	role,
+	ariaSetsize,
+	ariaPosinset,
+}: {
+	ref?: React.Ref<HTMLDivElement>
+	row: Row<TData>
+	mobileRow: (row: Row<TData>) => React.ReactNode
+	selected?: boolean
+	onRowClick?: (row: TData) => void
+	index: number
+	entrance: RowEntrance
+	skipEnter: boolean
+	dataIndex?: number
+	role?: string
+	ariaSetsize?: number
+	ariaPosinset?: number
+}) {
+	return (
+		<MobileRow
+			ref={ref}
+			data-index={dataIndex}
+			role={role}
+			aria-setsize={ariaSetsize}
+			aria-posinset={ariaPosinset}
+			index={index}
+			entrance={entrance}
+			skipEnter={skipEnter}
+			data-state={selected && "selected"}
+			onClick={clickRow(row.original, onRowClick)}
+			className={cn(
+				"px-3 py-2.5 text-sm transition-colors duration-150 ease-out data-[state=selected]:bg-muted",
+				onRowClick && "cursor-pointer hover:bg-muted/50 active:bg-muted/60",
+			)}
+		>
+			{mobileRow(row)}
+		</MobileRow>
+	)
+}
+
+function TableRowView<TData>({
+	ref,
+	row,
+	selected,
+	onRowClick,
+	index,
+	entrance,
+	skipEnter,
+	dataIndex,
+	ariaRowIndex,
+}: {
+	ref?: React.Ref<HTMLTableRowElement>
+	row: Row<TData>
+	selected?: boolean
+	onRowClick?: (row: TData) => void
+	index: number
+	entrance: RowEntrance
+	skipEnter: boolean
+	dataIndex?: number
+	ariaRowIndex?: number
+}) {
+	const enter = skipEnter ? undefined : rowEnter(index, entrance)
+	return (
+		<TableRow
+			ref={ref}
+			data-index={dataIndex}
+			aria-rowindex={ariaRowIndex}
+			style={enter?.style}
+			data-state={selected && "selected"}
+			onClick={clickRow(row.original, onRowClick)}
+			className={cn(
+				enter?.className,
+				onRowClick && "cursor-pointer hover:bg-muted/50 active:bg-muted/60",
+			)}
+		>
+			{row.getVisibleCells().map(cell => (
+				<TableCell
+					key={cell.id}
+					className={
+						cell.column.columnDef.meta && "width" in cell.column.columnDef.meta
+							? `${cell.column.columnDef.meta?.width}`
+							: undefined
+					}
+				>
+					{flexRender(cell.column.columnDef.cell, cell.getContext())}
+				</TableCell>
+			))}
+		</TableRow>
+	)
+}
+
+// DataTable renders every row again on a selection or scroll update, so the rows bail out on
+// their own props: a tick re-renders the rows whose `selected` changed, a scroll only mounts rows.
+const ListRowItem = memo(ListRowView) as typeof ListRowView
+const TableRowItem = memo(TableRowView) as typeof TableRowView
+const TableGroupItem = memo(GroupHeaderRow) as typeof GroupHeaderRow
+const ListGroupItem = memo(MobileGroupHeader) as typeof MobileGroupHeader
 
 function DataTable<TData extends { id: string }, TValue>({
 	data,
@@ -515,19 +629,17 @@ function DataTable<TData extends { id: string }, TValue>({
 	const mountEntrance = mount?.entrance ?? entrance
 	const skipEnter = mount?.skip ?? false
 
-	const starts =
-		activeMode === null || loading
-			? null
-			: groupStarts(
-					rows.map(row => row.original),
-					groupBy,
-				)
-	const rawItems: DisplayItem<TData>[] = []
-	if (activeMode !== null && !loading) {
+	const rawItems = useMemo(() => {
+		const items: DisplayItem<TData>[] = []
+		if (activeMode === null || loading) return items
+		const starts = groupStarts(
+			rows.map(row => row.original),
+			groupBy,
+		)
 		rows.forEach((row, index) => {
-			const group = starts?.get(index)
+			const group = starts.get(index)
 			if (group && groupBy) {
-				rawItems.push({
+				items.push({
 					kind: "group",
 					key: `group-${group.key}`,
 					ids: group.rows.map(r => r.id),
@@ -536,7 +648,7 @@ function DataTable<TData extends { id: string }, TValue>({
 					index,
 				})
 			}
-			rawItems.push({
+			items.push({
 				kind: "row",
 				key: row.id,
 				ids: [row.id],
@@ -544,14 +656,10 @@ function DataTable<TData extends { id: string }, TValue>({
 				index,
 			})
 		})
-	}
-	const { displayItems, refFor } = useLeavingItems(
-		Boolean(selectedIds),
-		rowsKey,
-		activeMode,
-		rawItems,
-		selectedIds,
-	)
+		return items
+	}, [activeMode, loading, rows, groupBy])
+	const selected = useMemo(() => (selectedIds ? new Set(selectedIds) : undefined), [selectedIds])
+	const { displayItems, refFor } = useLeavingItems(rowsKey, activeMode, rawItems, selected)
 	const refForRef = useRef(refFor)
 	refForRef.current = refFor
 
@@ -568,19 +676,19 @@ function DataTable<TData extends { id: string }, TValue>({
 		return callback
 	}
 
-	const columnInfo =
-		activeMode === "table"
-			? table.getVisibleLeafColumns().map(column => ({
-					id: column.id,
-					className:
-						column.columnDef.meta && "width" in column.columnDef.meta
-							? `${column.columnDef.meta.width}`
-							: undefined,
-				}))
-			: null
-	const clickRow = (row: TData) => (event: React.MouseEvent) => {
-		if (onRowClick && !isInteractiveTarget(event.target)) onRowClick(row)
-	}
+	const columnInfo = useMemo(
+		() =>
+			activeMode === "table"
+				? table.getVisibleLeafColumns().map(column => ({
+						id: column.id,
+						className:
+							column.columnDef.meta && "width" in column.columnDef.meta
+								? `${column.columnDef.meta.width}`
+								: undefined,
+					}))
+				: null,
+		[activeMode, table, columns],
+	)
 
 	const shouldVirtualize =
 		virtualize && activeMode !== null && !loading && displayItems.length > VIRTUAL_THRESHOLD
@@ -639,7 +747,7 @@ function DataTable<TData extends { id: string }, TValue>({
 									return (
 										<Fragment key={item.key}>
 											{spacer}
-											<MobileGroupHeader
+											<ListGroupItem
 												ref={combinedRefFor(item.key)}
 												dataIndex={win ? itemIndex : undefined}
 												role={isWindowed ? "listitem" : undefined}
@@ -658,31 +766,23 @@ function DataTable<TData extends { id: string }, TValue>({
 									)
 								}
 								if (item.kind !== "row") return null
-								const row = item.row
 								return (
 									<Fragment key={item.key}>
 										{spacer}
-										<MobileRow
+										<ListRowItem
 											ref={combinedRefFor(item.key)}
-											data-index={win ? itemIndex : undefined}
-											role={isWindowed ? "listitem" : undefined}
-											aria-setsize={isWindowed ? totalCount : undefined}
-											aria-posinset={isWindowed ? itemIndex + 1 : undefined}
+											row={item.row}
+											mobileRow={mobileRow}
+											selected={selected && selected.has(item.row.id)}
+											onRowClick={onRowClick}
 											index={index}
 											entrance={mountEntrance}
 											skipEnter={itemSkipEnter}
-											data-state={selectedIds?.includes(row.id) && "selected"}
-											onClick={
-												onRowClick ? clickRow(row.original) : undefined
-											}
-											className={cn(
-												"px-3 py-2.5 text-sm transition-colors duration-150 ease-out data-[state=selected]:bg-muted",
-												onRowClick &&
-													"cursor-pointer hover:bg-muted/50 active:bg-muted/60",
-											)}
-										>
-											{mobileRow(row)}
-										</MobileRow>
+											dataIndex={win ? itemIndex : undefined}
+											role={isWindowed ? "listitem" : undefined}
+											ariaSetsize={isWindowed ? totalCount : undefined}
+											ariaPosinset={isWindowed ? itemIndex + 1 : undefined}
+										/>
 									</Fragment>
 								)
 							})}
@@ -766,9 +866,6 @@ function DataTable<TData extends { id: string }, TValue>({
 											skipEnter ||
 											Boolean(mount?.scrolled && !prevMounted?.has(item.key))
 										const index = enterIndexFor(item.key, item.index)
-										const enter = itemSkipEnter
-											? undefined
-											: rowEnter(index, mountEntrance)
 										const ariaRowIndex = virtualize
 											? headerRowCount + itemIndex + 1
 											: undefined
@@ -791,7 +888,7 @@ function DataTable<TData extends { id: string }, TValue>({
 											return (
 												<Fragment key={item.key}>
 													{spacer}
-													<GroupHeaderRow
+													<TableGroupItem
 														ref={combinedRefFor(item.key)}
 														dataIndex={win ? itemIndex : undefined}
 														ariaRowIndex={ariaRowIndex}
@@ -799,53 +896,28 @@ function DataTable<TData extends { id: string }, TValue>({
 														groupKey={item.groupKey}
 														rows={item.rows}
 														columns={columnInfo}
-														enter={enter}
+														index={index}
+														entrance={mountEntrance}
+														skipEnter={itemSkipEnter}
 													/>
 												</Fragment>
 											)
 										}
 										if (item.kind !== "row") return null
-										const row = item.row
 										return (
 											<Fragment key={item.key}>
 												{spacer}
-												<TableRow
+												<TableRowItem
 													ref={combinedRefFor(item.key)}
-													data-index={win ? itemIndex : undefined}
-													aria-rowindex={ariaRowIndex}
-													style={enter?.style}
-													data-state={
-														selectedIds?.includes(row.id) && "selected"
-													}
-													onClick={
-														onRowClick
-															? clickRow(row.original)
-															: undefined
-													}
-													className={cn(
-														enter?.className,
-														onRowClick &&
-															"cursor-pointer hover:bg-muted/50 active:bg-muted/60",
-													)}
-												>
-													{row.getVisibleCells().map(cell => (
-														<TableCell
-															key={cell.id}
-															className={
-																cell.column.columnDef.meta &&
-																"width" in
-																	cell.column.columnDef.meta
-																	? `${cell.column.columnDef.meta?.width}`
-																	: undefined
-															}
-														>
-															{flexRender(
-																cell.column.columnDef.cell,
-																cell.getContext(),
-															)}
-														</TableCell>
-													))}
-												</TableRow>
+													row={item.row}
+													selected={selected && selected.has(item.row.id)}
+													onRowClick={onRowClick}
+													index={index}
+													entrance={mountEntrance}
+													skipEnter={itemSkipEnter}
+													dataIndex={win ? itemIndex : undefined}
+													ariaRowIndex={ariaRowIndex}
+												/>
 											</Fragment>
 										)
 									})}
