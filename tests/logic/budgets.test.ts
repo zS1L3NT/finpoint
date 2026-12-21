@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from "bun:test"
+import { liveQuery } from "dexie"
 import { db } from "@/data/db"
 import {
 	attachBudgetRecords,
@@ -356,4 +357,88 @@ test("Budget progress: a finished Budget with nothing scheduled has no projectio
 	expect(progress.points.every(p => p.projection === null)).toBe(true)
 	expect(progress.points.at(-1)).toMatchObject({ key: "after", usage: 50 })
 	expect(progress.remainingDays).toBe(0)
+})
+
+test("Budgets: live queries refresh when Records, Categories, Allocations or links change", async () => {
+	const budget = await manualBudget("Live", 200)
+	await db.accounts.put({ id: "acc", name: "Card", balance: 0, bank: "DBS" })
+
+	const listSeen: Awaited<ReturnType<typeof listBudgets>>[] = []
+	const detailSeen: Awaited<ReturnType<typeof getBudget>>[] = []
+	const wakes: Array<() => boolean> = []
+	const notify = () => {
+		for (let i = wakes.length - 1; i >= 0; i--) {
+			const wake = wakes[i]
+			if (wake?.()) wakes.splice(i, 1)
+		}
+	}
+	const waitFor = <T>(history: T[], predicate: (value: T) => boolean, label: string) =>
+		new Promise<void>((resolve, reject) => {
+			const check = () => {
+				const latest = history.at(-1)
+				if (latest === undefined || !predicate(latest)) return false
+				clearTimeout(timer)
+				resolve()
+				return true
+			}
+			const timer = setTimeout(
+				() => reject(new Error(`timed out waiting for ${label}`)),
+				1000,
+			)
+			if (!check()) wakes.push(check)
+		})
+	const listSub = liveQuery(() => listBudgets()).subscribe(v => {
+		listSeen.push(v)
+		notify()
+	})
+	const detailSub = liveQuery(() => getBudget(budget.id)).subscribe(v => {
+		detailSeen.push(v)
+		notify()
+	})
+	try {
+		await Promise.all([
+			waitFor(listSeen, rows => rows[0]?.used_amount === 0, "initial list"),
+			waitFor(
+				detailSeen,
+				b => b.used_amount === 0 && b.records.length === 0,
+				"initial detail",
+			),
+		])
+
+		const rec = await add("Dinner", -40)
+		await attachBudgetRecords(budget.id, [rec])
+		await Promise.all([
+			waitFor(listSeen, rows => rows[0]?.used_amount === 40, "list after attach"),
+			waitFor(
+				detailSeen,
+				b => b.used_amount === 40 && b.records[0]?.is_incomplete === true,
+				"detail after attach",
+			),
+		])
+
+		await db.statements.put({
+			id: "s-b",
+			account_id: "acc",
+			description: "Dinner",
+			datetime: "2026-10-05 12:00",
+			amount: -40,
+			index: 0,
+			is_pending: 0,
+		})
+		await db.allocations.put({ statement_id: "s-b", record_id: rec, amount: -40 })
+		await waitFor(
+			detailSeen,
+			b => b.records[0]?.is_incomplete === false,
+			"detail after allocation",
+		)
+
+		await db.categories.update(food, { analytics_treatment: "neutral" })
+		await Promise.all([
+			waitFor(listSeen, rows => rows[0]?.used_amount === 0, "list after category change"),
+			waitFor(detailSeen, b => b.used_amount === 0, "detail after category change"),
+		])
+	} finally {
+		listSub.unsubscribe()
+		detailSub.unsubscribe()
+	}
 })

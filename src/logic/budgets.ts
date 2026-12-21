@@ -6,6 +6,7 @@ import { DateTime } from "luxon"
 import { db } from "@/data/db"
 import { round2 } from "@/lib/utils"
 import { compareRecords, contribution } from "@/logic/analytics"
+import { effectiveTreatment } from "@/logic/record-choices"
 import { enrichRecords } from "@/logic/records"
 import { fromCents, inPeriod, newId } from "@/logic/shared"
 import { Validator } from "@/logic/validate"
@@ -55,27 +56,46 @@ export function budgetCategorySpending(
 }
 
 export async function listBudgets(filters: BudgetFilters = {}) {
-	let rows = await db.budgets.toArray()
+	const [allBudgets, links, categories, records] = await db.transaction(
+		"r",
+		[db.budgets, db.budget_records, db.categories, db.records],
+		() =>
+			Promise.all([
+				db.budgets.toArray(),
+				db.budget_records.toArray(),
+				db.categories.toArray(),
+				db.records.toArray(),
+			]),
+	)
 	const q = (filters.query ?? "").trim().toLowerCase()
-	if (q) {
-		rows = rows.filter(
-			budget => budget.name.toLowerCase().includes(q) || String(budget.amount).includes(q),
-		)
-	}
-	const links = await db.budget_records.toArray()
-	const recordIdsByBudget = new Map<string, string[]>()
+	const rows = q
+		? allBudgets.filter(
+				budget =>
+					budget.name.toLowerCase().includes(q) || String(budget.amount).includes(q),
+			)
+		: allBudgets
+	const matchingIds = new Set(rows.map(budget => budget.id))
+	const categoryById = new Map(categories.map(c => [c.id, c]))
+	const recordById = new Map(records.map(r => [r.id, r]))
+	const recordsByBudget = new Map<string, Pick<AppRecord, "amount" | "analytics_treatment">[]>()
 	for (const link of links) {
-		const list = recordIdsByBudget.get(link.budget_id) ?? []
-		list.push(link.record_id)
-		recordIdsByBudget.set(link.budget_id, list)
+		if (!matchingIds.has(link.budget_id)) continue
+		const record = recordById.get(link.record_id)
+		if (!record) continue
+		const analytics_treatment = effectiveTreatment(
+			record.treatment_choice,
+			categoryById.get(record.category_id)?.analytics_treatment,
+		)
+		let list = recordsByBudget.get(link.budget_id)
+		if (!list) {
+			list = []
+			recordsByBudget.set(link.budget_id, list)
+		}
+		list.push({ amount: record.amount, analytics_treatment })
 	}
-	const enrichedRecords = await enrichRecords(await db.records.toArray())
-	const recordById = new Map(enrichedRecords.map(r => [r.id, r]))
 	const enriched = rows.map(budget => ({
 		...budget,
-		used_amount: budgetSpent(
-			(recordIdsByBudget.get(budget.id) ?? []).flatMap(id => recordById.get(id) ?? []),
-		),
+		used_amount: budgetSpent(recordsByBudget.get(budget.id) ?? []),
 	}))
 	enriched.sort((a, b) => b.start_date.localeCompare(a.start_date))
 
@@ -83,14 +103,15 @@ export async function listBudgets(filters: BudgetFilters = {}) {
 }
 
 export async function getBudget(id: string): Promise<BudgetDetail> {
-	const budget = await db.budgets.get(id)
+	const [budget, links] = await db.transaction("r", [db.budgets, db.budget_records], () =>
+		Promise.all([
+			db.budgets.get(id),
+			db.budget_records.where("budget_id").equals(id).toArray(),
+		]),
+	)
 	if (!budget) throw new Error("Budget not found.")
-	const links = await db.budget_records.where("budget_id").equals(id).toArray()
 	const records = links.length
-		? await db.records
-				.where("id")
-				.anyOf(links.map(l => l.record_id))
-				.toArray()
+		? (await db.records.bulkGet(links.map(l => l.record_id))).filter(r => r !== undefined)
 		: []
 	const enriched = (await enrichRecords(records)).sort(compareRecords)
 
