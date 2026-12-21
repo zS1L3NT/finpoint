@@ -391,6 +391,11 @@ function edge(): Rows {
 			},
 			day(d, "07:30"),
 		)
+	// Times that are not on the calendar: Records the old code could place in no day.
+	decided("BROKEN CLOCK SHOP", { title: "Clocked", category_id: "fun" }, "2026-02-30 10:00")
+	decided("BROKEN CLOCK SHOP", { title: "Clocked", category_id: "fun" }, "2026-09-31 09:00")
+	decided("BROKEN CLOCK SHOP", { title: "Wound", category_id: "health" }, "2026-09-10 25:00")
+	decided("BROKEN CLOCK SHOP", { title: "Wound", category_id: "health" }, day(9, "10:15"))
 	// Companions and a person named in the bank text.
 	for (let d = 1; d <= 6; d++)
 		decided(
@@ -462,6 +467,7 @@ function edge(): Rows {
 		statementRow("UNTITLED SHOP", "garbage", -15),
 		statementRow("REFUNDABLE STORE", "2026-10-14 12:00", 60),
 		statementRow("BRAND NEW MERCHANT", "2026-10-14 12:00", -15),
+		statementRow("BROKEN CLOCK SHOP", "2026-10-14 10:00", -15),
 		statementRow("SIMILAR CAFE 1", "2026-10-12 09:00", -6),
 		statementRow("SIMILAR CAFE 2", "2026-10-13 09:00", -6.5),
 		statementRow("SIMILAR CAFE 3", "2026-10-13 09:00", 6),
