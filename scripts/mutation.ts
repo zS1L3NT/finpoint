@@ -40,7 +40,7 @@ export const TARGETS: Record<string, string[]> = {
 	"record-choices": ["records", "categories"],
 	"record-currency": ["record-currency"],
 	"record-defaults": ["record-defaults"],
-	records: ["records"],
+	records: ["records", "records-search"],
 	replacements: ["statements", "duplicates", "pending-copies"],
 	"rule-suggestions": ["suggestions"],
 	settings: ["settings"],

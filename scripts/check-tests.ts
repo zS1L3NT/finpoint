@@ -1040,7 +1040,7 @@ const checks: Record<string, () => void> = {
 // The logic functions Phase 3 keeps (research architecture-v2 §4, ruling D10). tests/logic
 // imports only these from src/logic, plus db and the backup functions from src/data.
 const STABLE = new Set(
-	`listRecords getRecord deleteRecord recordCompletions parseRecordFilters ConflictError enrichRecords
+	`searchRecords listRecords getRecord deleteRecord recordCompletions parseRecordFilters ConflictError enrichRecords
 	resolveRecordChoices pendingStatementIds tallyAllocations isIncompleteRecord incompleteBadges inferRecordDatetime
 	listStatements filterStatements getStatement parseStatementFilters createStatement createManualRecord updateStatement
 	deleteStatement replacePendingStatement replacementCandidates suggestedReplacementCounts
