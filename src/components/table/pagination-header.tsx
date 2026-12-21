@@ -28,6 +28,7 @@ export default function PaginationHeader({
 					/>
 					<UrlSearchInput
 						type="search"
+						data-search-input
 						aria-label={searchPlaceholder.replace(/\.+$/, "")}
 						className={cn("pl-8", filterControlClass(!!query))}
 						placeholder={searchPlaceholder}

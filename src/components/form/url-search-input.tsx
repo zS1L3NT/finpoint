@@ -26,5 +26,5 @@ export default function UrlSearchInput({
 		return () => window.removeEventListener("popstate", restore)
 	}, [param])
 
-	return <Input {...props} ref={input} defaultValue={value} />
+	return <Input {...props} data-search-input ref={input} defaultValue={value} />
 }

@@ -1,0 +1,11 @@
+diff --git a/app/providers.tsx b/app/providers.tsx
+--- a/app/providers.tsx
++++ b/app/providers.tsx
+@@ -22,7 +22,6 @@ import { listCategoryIconNames } from "@/logic/categories"
+ 
+ function Boot() {
+ 	useSyncToasts()
+-	useSearchShortcut()
+ 	const [failed, setFailed] = useState<string | null>(null)
+ 
+ 	useEffect(() => {

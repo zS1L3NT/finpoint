@@ -16,6 +16,7 @@ import { seedStarterDataOnce } from "@/data/seed"
 import { HistoryProvider } from "@/history"
 import { useAppUpdateToast } from "@/hooks/use-app-update"
 import { initializeAppearance } from "@/hooks/use-appearance"
+import { useSearchShortcut } from "@/hooks/use-search-shortcut"
 import { useBaseCurrency } from "@/hooks/use-settings"
 import { useSyncToasts } from "@/hooks/use-sync-toasts"
 import { UrlParamsProvider } from "@/hooks/use-url-params"
@@ -27,6 +28,7 @@ import { pathAccount, pathBudget } from "@/routes"
 function Boot() {
 	useSyncToasts()
 	useAppUpdateToast()
+	useSearchShortcut()
 	const [failed, setFailed] = useState<string | null>(null)
 
 	useEffect(() => {
