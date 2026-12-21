@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from "bun:test"
+import { liveQuery } from "dexie"
 import { db, type StatementRow } from "@/data/db"
 import { exportData } from "@/data/export-import"
 import {
@@ -6,6 +7,7 @@ import {
 	dismissedDuplicatePairs,
 	duplicateGroups,
 	duplicateReview,
+	duplicateStatementIds,
 	fixDuplicates,
 	restoreDuplicatePair,
 } from "@/logic/duplicates"
@@ -475,4 +477,143 @@ test("Fix Duplicates: Allocations that together exceed the kept Statement, or a 
 		["a", -6],
 		["a", -4],
 	])
+})
+
+function observe<T>(read: () => Promise<T>) {
+	let current: T | undefined
+	const subscription = liveQuery(read).subscribe(value => {
+		current = value
+	})
+	return {
+		async wait(expected: T) {
+			for (let i = 0; i < 100; i++) {
+				if (JSON.stringify(current) === JSON.stringify(expected)) break
+				await new Promise(resolve => setTimeout(resolve, 10))
+			}
+			expect(current).toEqual(expected)
+		},
+		close: () => subscription.unsubscribe(),
+	}
+}
+
+test("Duplicates: independent warm observers follow Statement edits, Separate pairs and fixing", async () => {
+	await add(statement("a"), statement("b"))
+	const first = observe(async () => [...(await duplicateStatementIds())])
+	await first.wait(["a", "b"])
+	const second = observe(async () => [...(await duplicateStatementIds())])
+	try {
+		await second.wait(["a", "b"])
+		await db.statements.update("b", { description: "Unrelated bookshop" })
+		await first.wait([])
+		await second.wait([])
+		await db.statements.update("b", { description: SHENG_SIONG })
+		await first.wait(["a", "b"])
+		await second.wait(["a", "b"])
+		for (const change of [
+			{ is_pending: 1 },
+			{ is_pending: 0, amount: -11 },
+			{ amount: -10, account_id: "b" },
+			{ account_id: "a", datetime: "2026-10-04 12:00" },
+		]) {
+			await db.statements.update("b", change)
+			await first.wait([])
+			await second.wait([])
+		}
+		await db.statements.update("b", { datetime: "2026-10-03 12:00" })
+		await first.wait(["a", "b"])
+		await second.wait(["a", "b"])
+		await dismissDuplicatePair("a", "b")
+		await first.wait([])
+		await second.wait([])
+		await restoreDuplicatePair("a", "b")
+		await first.wait(["a", "b"])
+		await second.wait(["a", "b"])
+		await fixDuplicates({ keep_id: "a", delete_ids: ["b"] })
+		await first.wait([])
+		await second.wait([])
+	} finally {
+		first.close()
+		second.close()
+	}
+})
+
+test("Duplicates: group and Statement observers follow Allocation creation, moves and removal", async () => {
+	await add(statement("a"), statement("b"))
+	const groups = observe(async () => (await duplicateGroups()).map(g => g.allocationCounts))
+	const lists = observe(async () =>
+		(await listStatements()).map(s => [s.id, s.allocation_count, s.account.name]),
+	)
+	try {
+		await groups.wait([{ a: 0, b: 0 }])
+		await lists.wait([
+			["a", 0, "FRANK"],
+			["b", 0, "FRANK"],
+		])
+		const record = await lunch(-4, [{ statementId: "b", amount: -4 }])
+		await groups.wait([{ a: 0, b: 1 }])
+		await lists.wait([
+			["a", 0, "FRANK"],
+			["b", 1, "FRANK"],
+		])
+		await db.transaction("rw", db.allocations, async () => {
+			await db.allocations.delete(["b", record])
+			await db.allocations.add({ statement_id: "a", record_id: record, amount: -4 })
+		})
+		await groups.wait([{ a: 1, b: 0 }])
+		await lists.wait([
+			["a", 1, "FRANK"],
+			["b", 0, "FRANK"],
+		])
+		await db.accounts.update("a", { name: "Renamed" })
+		await lists.wait([
+			["a", 1, "Renamed"],
+			["b", 0, "Renamed"],
+		])
+		await db.allocations.delete(["a", record])
+		await groups.wait([{ a: 0, b: 0 }])
+		await lists.wait([
+			["a", 0, "Renamed"],
+			["b", 0, "Renamed"],
+		])
+	} finally {
+		groups.close()
+		lists.close()
+	}
+})
+
+test("Duplicates: an unrelated Statement corpus refreshes similarity for both warm observers", async () => {
+	await add(statement("a", "Orchid coffee"), statement("b", "Orchid coffee breakfast lunch"))
+	const first = observe(async () => [...(await duplicateStatementIds())])
+	await first.wait([])
+	const second = observe(async () => [...(await duplicateStatementIds())])
+	try {
+		await second.wait([])
+		await add(
+			...Array.from({ length: 20 }, (_, i) =>
+				statement(`corpus-${i}`, "breakfast lunch unrelated", {
+					account_id: "b",
+					amount: -100 - i,
+				}),
+			),
+		)
+		await first.wait(["a", "b"])
+		await second.wait(["a", "b"])
+		await db.statements.where("account_id").equals("b").delete()
+		await first.wait([])
+		await second.wait([])
+	} finally {
+		first.close()
+		second.close()
+	}
+})
+
+test("Duplicates: newest groups determine id iteration after component discovery", async () => {
+	await add(
+		statement("a-old", SHENG_SIONG, { datetime: "2026-10-01 12:00" }),
+		statement("b-old", SHENG_SIONG, { datetime: "2026-10-01 12:00" }),
+		statement("z-new-a"),
+		statement("z-new-b"),
+	)
+	expect((await duplicateGroups()).map(g => g.id)).toEqual(["z-new-a", "a-old"])
+	expect([...(await duplicateStatementIds())]).toEqual(["z-new-a", "z-new-b", "a-old", "b-old"])
 })
