@@ -40,6 +40,7 @@ export default function RecordsSheet() {
 	const { editingRecord, handleEdit, setEditingRecord } = useRecordEditor()
 	// The Record editor mounts inside the sheet, so the sheet keeps focus and pointer input on it.
 	const [content, setContent] = useState<HTMLDivElement | null>(null)
+	const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null)
 	const columns = useRecordColumns<Record>({ onOpen: handleEdit, grouped: true })
 	const mobileRow = useRecordMobileRow<Record>({ onOpen: handleEdit, grouped: true })
 
@@ -124,7 +125,10 @@ export default function RecordsSheet() {
 						{data ? ` · ${pluralize(records.length + later.length, "Record")}` : ""}
 					</SheetDescription>
 				</SheetHeader>
-				<div className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto p-4 md:px-6">
+				<div
+					ref={setScrollElement}
+					className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto p-4 md:px-6"
+				>
 					{data === null ? (
 						<p className="text-muted-foreground">These Records could not be loaded.</p>
 					) : data ? (
@@ -136,6 +140,8 @@ export default function RecordsSheet() {
 									mobileRow={mobileRow}
 									groupBy={byRecordDay}
 									layout="list"
+									virtualize
+									scrollElement={scrollElement}
 									onRowClick={handleEdit}
 								/>
 							) : later.length ? null : (
@@ -160,6 +166,8 @@ export default function RecordsSheet() {
 											mobileRow={mobileRow}
 											groupBy={byRecordDay}
 											layout="list"
+											virtualize
+											scrollElement={scrollElement}
 											onRowClick={handleEdit}
 										/>
 									</div>

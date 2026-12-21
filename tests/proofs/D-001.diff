@@ -1,23 +1,27 @@
 diff --git a/src/components/table/data-table.tsx b/src/components/table/data-table.tsx
 --- a/src/components/table/data-table.tsx
 +++ b/src/components/table/data-table.tsx
-@@ -440,7 +440,7 @@ function DataTable<TData extends { id: string }, TValue>({
- 										entrance={mountEntrance}
- 										skipEnter={skipEnter}
- 										data-state={selectedIds?.includes(row.id) && "selected"}
--										onClick={onRowClick ? clickRow(row.original) : undefined}
-+										onClick={undefined}
- 										className={cn(
- 											"px-3 py-2.5 text-sm transition-colors duration-150 ease-out data-[state=selected]:bg-muted",
- 											onRowClick &&
-@@ -519,9 +519,7 @@ function DataTable<TData extends { id: string }, TValue>({
- 												data-state={
- 													selectedIds?.includes(row.id) && "selected"
- 												}
--												onClick={
--													onRowClick ? clickRow(row.original) : undefined
--												}
-+												onClick={undefined}
- 												className={cn(
- 													enter?.className,
- 													onRowClick &&
+@@ -672,9 +672,7 @@ function DataTable<TData extends { id: string }, TValue>({
+ 											entrance={mountEntrance}
+ 											skipEnter={itemSkipEnter}
+ 											data-state={selectedIds?.includes(row.id) && "selected"}
+-											onClick={
+-												onRowClick ? clickRow(row.original) : undefined
+-											}
++											onClick={undefined}
+ 											className={cn(
+ 												"px-3 py-2.5 text-sm transition-colors duration-150 ease-out data-[state=selected]:bg-muted",
+ 												onRowClick &&
+@@ -817,11 +815,7 @@ function DataTable<TData extends { id: string }, TValue>({
+ 													data-state={
+ 														selectedIds?.includes(row.id) && "selected"
+ 													}
+-													onClick={
+-														onRowClick
+-															? clickRow(row.original)
+-															: undefined
+-													}
++													onClick={undefined}
+ 													className={cn(
+ 														enter?.className,
+ 														onRowClick &&

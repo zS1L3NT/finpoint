@@ -377,6 +377,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 								</>
 							}
 							groupBy={dayGroups}
+							virtualize
 							onRowClick={handleEdit}
 							emptyMessage="No Records attached."
 						/>

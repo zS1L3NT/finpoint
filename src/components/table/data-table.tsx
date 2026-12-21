@@ -5,6 +5,7 @@ import {
 	type Row,
 	useReactTable,
 } from "@tanstack/react-table"
+import { useVirtualizer, useWindowVirtualizer } from "@tanstack/react-virtual"
 import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
 	GroupHeaderRow,
@@ -24,11 +25,14 @@ import {
 	TableRow,
 } from "@/components/ui/table"
 import { useRowEntrance } from "@/hooks/use-row-cascade"
+import { useVirtualScrollMargin } from "@/hooks/use-virtual-scroll-margin"
 import { animateRowLeave, animateRowSlide, type RowEntrance, rowEnter } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 
 // Matches Tailwind's @5xl/table container query (--container-5xl: 64rem).
 const TABLE_BREAKPOINT_REM = 64
+const VIRTUAL_THRESHOLD = 40
+const VIRTUAL_OVERSCAN = 8
 
 type TableLayout = "auto" | "list" | "table"
 type TreeMode = "list" | "table"
@@ -50,9 +54,162 @@ type DisplayItem<TData> =
 			index: number
 	  }
 
+type VirtualWindow = {
+	entries: { index: number; gapBefore: number }[]
+	bottomPad: number
+	isWindowed: boolean
+	scrollOffset: number
+	measure: (node: HTMLElement | null) => void
+}
+
 function modeForWidth(width: number): TreeMode {
 	const root = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
 	return width >= TABLE_BREAKPOINT_REM * root ? "table" : "list"
+}
+
+function pinnedRangeExtractor(
+	pinCount: number,
+	range: { startIndex: number; endIndex: number; overscan: number; count: number },
+) {
+	const start = Math.max(range.startIndex - range.overscan, 0)
+	const end = Math.min(range.endIndex + range.overscan, range.count - 1)
+	const indices: number[] = []
+	const pinned = Math.min(pinCount, range.count)
+	for (let i = 0; i < pinned && i < start; i++) indices.push(i)
+	for (let i = start; i <= end; i++) indices.push(i)
+	return indices
+}
+
+function toVirtualWindow(
+	count: number,
+	scrollMargin: number,
+	scrollOffset: number,
+	totalSize: number,
+	items: { index: number; start: number; end: number }[],
+	measure: (node: HTMLElement | null) => void,
+): VirtualWindow {
+	const entries = items.map((item, pos) => {
+		const prev = pos > 0 ? items[pos - 1] : undefined
+		const gapBefore = prev
+			? item.index > prev.index + 1
+				? Math.max(0, item.start - prev.end)
+				: 0
+			: item.index > 0
+				? Math.max(0, item.start - scrollMargin)
+				: 0
+		return { index: item.index, gapBefore }
+	})
+	const last = items.at(-1)
+	const bottomPad =
+		last && last.index < count - 1 ? Math.max(0, totalSize - (last.end - scrollMargin)) : 0
+	return {
+		entries,
+		bottomPad,
+		isWindowed: items.length < count,
+		scrollOffset,
+		measure,
+	}
+}
+
+function ElementVirtualWindow<TData>({
+	items,
+	mode,
+	scrollElement,
+	targetRef,
+	extraOffsetRef,
+	children,
+}: {
+	items: DisplayItem<TData>[]
+	mode: TreeMode
+	scrollElement: HTMLElement | null
+	targetRef: React.RefObject<HTMLElement | null>
+	extraOffsetRef?: React.RefObject<HTMLElement | null>
+	children: (win: VirtualWindow) => React.ReactNode
+}) {
+	"use no memo"
+	const scrollMargin = useVirtualScrollMargin(targetRef, scrollElement, extraOffsetRef)
+	const pinCount = items[0]?.kind === "group" ? 2 : 1
+	const virtualizer = useVirtualizer({
+		count: items.length,
+		getScrollElement: () => scrollElement,
+		getItemKey: index => items[index]?.key ?? index,
+		estimateSize: index =>
+			items[index]?.kind === "group"
+				? mode === "table"
+					? 33
+					: 32
+				: mode === "table"
+					? 56
+					: 60,
+		overscan: VIRTUAL_OVERSCAN,
+		rangeExtractor: range => pinnedRangeExtractor(pinCount, range),
+		scrollMargin,
+		useFlushSync: false,
+		initialRect: {
+			width: scrollElement?.clientWidth || 576,
+			height:
+				scrollElement?.clientHeight ||
+				(typeof window !== "undefined" ? window.innerHeight : 900),
+		},
+	})
+	return children(
+		toVirtualWindow(
+			items.length,
+			scrollMargin,
+			virtualizer.scrollOffset ?? 0,
+			virtualizer.getTotalSize(),
+			virtualizer.getVirtualItems(),
+			virtualizer.measureElement,
+		),
+	)
+}
+
+function WindowVirtualWindow<TData>({
+	items,
+	mode,
+	targetRef,
+	extraOffsetRef,
+	children,
+}: {
+	items: DisplayItem<TData>[]
+	mode: TreeMode
+	targetRef: React.RefObject<HTMLElement | null>
+	extraOffsetRef?: React.RefObject<HTMLElement | null>
+	children: (win: VirtualWindow) => React.ReactNode
+}) {
+	"use no memo"
+	const scrollMargin = useVirtualScrollMargin(targetRef, undefined, extraOffsetRef)
+	const pinCount = items[0]?.kind === "group" ? 2 : 1
+	const virtualizer = useWindowVirtualizer({
+		count: items.length,
+		getItemKey: index => items[index]?.key ?? index,
+		estimateSize: index =>
+			items[index]?.kind === "group"
+				? mode === "table"
+					? 33
+					: 32
+				: mode === "table"
+					? 56
+					: 60,
+		overscan: VIRTUAL_OVERSCAN,
+		rangeExtractor: range => pinnedRangeExtractor(pinCount, range),
+		scrollMargin,
+		useFlushSync: false,
+		initialRect: {
+			width: typeof window !== "undefined" ? window.innerWidth : 1280,
+			height: typeof window !== "undefined" ? window.innerHeight : 900,
+		},
+	})
+	return children(
+		toVirtualWindow(
+			items.length,
+			scrollMargin,
+			virtualizer.scrollOffset ?? 0,
+			virtualizer.getTotalSize(),
+			virtualizer.getVirtualItems(),
+			virtualizer.measureElement,
+		),
+	)
 }
 
 function useLeavingItems<TData>(
@@ -253,6 +410,8 @@ function DataTable<TData extends { id: string }, TValue>({
 	pageKey,
 	groupBy,
 	layout = "auto",
+	virtualize = false,
+	scrollElement,
 	onRowClick,
 }: {
 	data: TData[]
@@ -267,9 +426,17 @@ function DataTable<TData extends { id: string }, TValue>({
 	pageKey?: string
 	groupBy?: RowGroup<TData>
 	layout?: TableLayout
+	virtualize?: boolean
+	scrollElement?: HTMLElement | null
 	onRowClick?: (row: TData) => void
 }) {
 	const containerRef = useRef<HTMLDivElement>(null)
+	const listBodyRef = useRef<HTMLDivElement>(null)
+	const listHeaderRef = useRef<HTMLDivElement>(null)
+	const tableBodyRef = useRef<HTMLTableSectionElement>(null)
+	const measureRef = useRef<((node: HTMLElement | null) => void) | null>(null)
+	const itemRefsRef = useRef<Map<string, (node: HTMLElement | null) => void>>(new Map())
+
 	const fixedMode: TreeMode | null = !mobileRow ? "table" : layout === "auto" ? null : layout
 	const [measuredMode, setMeasuredMode] = useState<TreeMode | null>(null)
 	const activeMode = fixedMode ?? measuredMode
@@ -303,12 +470,14 @@ function DataTable<TData extends { id: string }, TValue>({
 	)
 
 	// Freeze each rowsKey's entrance mode and per-row index so CSS @keyframes play only on mount,
-	// never replaying on pure removals, selection updates, or container breakpoint switches.
+	// never replaying on pure removals, selection updates, scroll, or container breakpoint switches.
 	const mountRef = useRef<{
 		rowsKey: string
 		mode: TreeMode
 		entrance: RowEntrance
 		skip: boolean
+		scrolled: boolean
+		mountedKeys: Set<string>
 		indices: Map<string, number>
 	} | null>(null)
 	if (activeMode !== null) {
@@ -319,6 +488,8 @@ function DataTable<TData extends { id: string }, TValue>({
 				mode: activeMode,
 				entrance,
 				skip: false,
+				scrolled: false,
+				mountedKeys: new Set(),
 				indices: new Map(),
 			}
 		} else if (prev.mode !== activeMode) {
@@ -327,6 +498,8 @@ function DataTable<TData extends { id: string }, TValue>({
 				mode: activeMode,
 				entrance: prev.entrance,
 				skip: true,
+				scrolled: prev.scrolled,
+				mountedKeys: new Set(),
 				indices: new Map(),
 			}
 		}
@@ -379,6 +552,21 @@ function DataTable<TData extends { id: string }, TValue>({
 		rawItems,
 		selectedIds,
 	)
+	const refForRef = useRef(refFor)
+	refForRef.current = refFor
+
+	const combinedRefFor = (key: string) => {
+		if (!virtualize) return refFor(key)
+		let callback = itemRefsRef.current.get(key)
+		if (!callback) {
+			callback = (node: HTMLElement | null) => {
+				refForRef.current(key)?.(node)
+				measureRef.current?.(node)
+			}
+			itemRefsRef.current.set(key, callback)
+		}
+		return callback
+	}
 
 	const columnInfo =
 		activeMode === "table"
@@ -394,172 +582,340 @@ function DataTable<TData extends { id: string }, TValue>({
 		if (onRowClick && !isInteractiveTarget(event.target)) onRowClick(row)
 	}
 
-	return (
-		<div ref={containerRef} className="@container/table flex min-w-0 flex-col gap-4">
-			{header ? header : null}
+	const shouldVirtualize =
+		virtualize && activeMode !== null && !loading && displayItems.length > VIRTUAL_THRESHOLD
+	const headerGroups = activeMode === "table" ? table.getHeaderGroups() : []
 
-			{activeMode === "list" && mobileRow ? (
-				<div
-					className={cn(
-						MOBILE_LIST_CLASS,
-						"min-w-0 divide-y overflow-hidden rounded-lg border bg-card",
-					)}
-				>
-					{listHeader ? (
-						<div className="col-span-full flex h-10 items-center gap-3 px-3 text-sm font-medium">
-							{listHeader}
-						</div>
-					) : null}
-					<Fragment key={rowsKey}>
-						{loading ? null : displayItems.length ? (
-							displayItems.map(item => {
+	const renderList = (win: VirtualWindow | null) => {
+		if (!mobileRow) return null
+		measureRef.current = win?.measure ?? null
+		if (mount && win && win.scrollOffset > 0) mount.scrolled = true
+		const sliceEntries = win
+			? win.entries
+			: displayItems.map((_, index) => ({ index, gapBefore: 0 }))
+		const prevMounted = mount?.mountedKeys
+		const nextMounted = new Set<string>()
+		const isWindowed = win?.isWindowed ?? false
+		const totalCount = displayItems.length
+
+		const content = (
+			<div
+				ref={listBodyRef}
+				role={isWindowed ? "list" : undefined}
+				className={cn(
+					MOBILE_LIST_CLASS,
+					"min-w-0 divide-y overflow-hidden rounded-lg border bg-card",
+				)}
+			>
+				{listHeader ? (
+					<div
+						ref={listHeaderRef}
+						className="col-span-full flex h-10 items-center gap-3 px-3 text-sm font-medium"
+					>
+						{listHeader}
+					</div>
+				) : null}
+				<Fragment key={rowsKey}>
+					{loading ? null : displayItems.length ? (
+						<>
+							{sliceEntries.map(({ index: itemIndex, gapBefore }) => {
+								const item = displayItems[itemIndex]
+								if (!item) return null
+								nextMounted.add(item.key)
+								const itemSkipEnter =
+									skipEnter ||
+									Boolean(mount?.scrolled && !prevMounted?.has(item.key))
 								const index = enterIndexFor(item.key, item.index)
+								const spacer =
+									gapBefore > 0 ? (
+										<div
+											key={`gap-${itemIndex}`}
+											aria-hidden="true"
+											className="col-span-full"
+											style={{ height: gapBefore, borderBottomWidth: 0 }}
+										/>
+									) : null
 								if (item.kind === "group" && groupBy) {
 									return (
-										<MobileGroupHeader
-											key={item.key}
-											ref={refFor(item.key)}
-											group={groupBy}
-											groupKey={item.groupKey}
-											rows={item.rows}
-											index={index}
-											entrance={mountEntrance}
-											skipEnter={skipEnter}
-										/>
+										<Fragment key={item.key}>
+											{spacer}
+											<MobileGroupHeader
+												ref={combinedRefFor(item.key)}
+												dataIndex={win ? itemIndex : undefined}
+												role={isWindowed ? "listitem" : undefined}
+												ariaSetsize={isWindowed ? totalCount : undefined}
+												ariaPosinset={
+													isWindowed ? itemIndex + 1 : undefined
+												}
+												group={groupBy}
+												groupKey={item.groupKey}
+												rows={item.rows}
+												index={index}
+												entrance={mountEntrance}
+												skipEnter={itemSkipEnter}
+											/>
+										</Fragment>
 									)
 								}
 								if (item.kind !== "row") return null
 								const row = item.row
 								return (
-									<MobileRow
-										key={item.key}
-										ref={refFor(item.key)}
-										index={index}
-										entrance={mountEntrance}
-										skipEnter={skipEnter}
-										data-state={selectedIds?.includes(row.id) && "selected"}
-										onClick={onRowClick ? clickRow(row.original) : undefined}
-										className={cn(
-											"px-3 py-2.5 text-sm transition-colors duration-150 ease-out data-[state=selected]:bg-muted",
-											onRowClick &&
-												"cursor-pointer hover:bg-muted/50 active:bg-muted/60",
-										)}
-									>
-										{mobileRow(row)}
-									</MobileRow>
-								)
-							})
-						) : (
-							<div
-								key="empty"
-								className="col-span-full p-8 text-center text-sm text-muted-foreground"
-							>
-								{emptyMessage}
-							</div>
-						)}
-					</Fragment>
-				</div>
-			) : activeMode === "table" && columnInfo ? (
-				<div className="overflow-hidden rounded-lg border bg-card">
-					<Table className="table-fixed overflow-hidden">
-						<TableHeader>
-							{table.getHeaderGroups().map(headerGroup => (
-								<TableRow key={headerGroup.id}>
-									{headerGroup.headers.map(header => (
-										<TableHead
-											key={header.id}
-											className={
-												header.column.columnDef.meta &&
-												"width" in header.column.columnDef.meta
-													? `${header.column.columnDef.meta?.width}`
-													: undefined
+									<Fragment key={item.key}>
+										{spacer}
+										<MobileRow
+											ref={combinedRefFor(item.key)}
+											data-index={win ? itemIndex : undefined}
+											role={isWindowed ? "listitem" : undefined}
+											aria-setsize={isWindowed ? totalCount : undefined}
+											aria-posinset={isWindowed ? itemIndex + 1 : undefined}
+											index={index}
+											entrance={mountEntrance}
+											skipEnter={itemSkipEnter}
+											data-state={selectedIds?.includes(row.id) && "selected"}
+											onClick={
+												onRowClick ? clickRow(row.original) : undefined
 											}
+											className={cn(
+												"px-3 py-2.5 text-sm transition-colors duration-150 ease-out data-[state=selected]:bg-muted",
+												onRowClick &&
+													"cursor-pointer hover:bg-muted/50 active:bg-muted/60",
+											)}
 										>
-											{header.isPlaceholder
-												? null
-												: flexRender(
-														header.column.columnDef.header,
-														header.getContext(),
-													)}
-										</TableHead>
-									))}
-								</TableRow>
-							))}
-						</TableHeader>
-						<TableBody key={loading ? "loading" : "rows"}>
-							<Fragment key={rowsKey}>
-								{loading ? null : displayItems.length ? (
-									displayItems.map(item => {
+											{mobileRow(row)}
+										</MobileRow>
+									</Fragment>
+								)
+							})}
+							{win && win.bottomPad > 0 ? (
+								<div
+									aria-hidden="true"
+									className="col-span-full"
+									style={{ height: win.bottomPad, borderBottomWidth: 0 }}
+								/>
+							) : null}
+						</>
+					) : (
+						<div
+							key="empty"
+							className="col-span-full p-8 text-center text-sm text-muted-foreground"
+						>
+							{emptyMessage}
+						</div>
+					)}
+				</Fragment>
+			</div>
+		)
+		if (mount && !loading && displayItems.length) mount.mountedKeys = nextMounted
+		return content
+	}
+
+	const renderTable = (win: VirtualWindow | null) => {
+		if (!columnInfo) return null
+		measureRef.current = win?.measure ?? null
+		if (mount && win && win.scrollOffset > 0) mount.scrolled = true
+		const sliceEntries = win
+			? win.entries
+			: displayItems.map((_, index) => ({ index, gapBefore: 0 }))
+		const prevMounted = mount?.mountedKeys
+		const nextMounted = new Set<string>()
+		const headerRowCount = headerGroups.length
+		const totalRowCount = headerRowCount + displayItems.length
+
+		const content = (
+			<div className="overflow-hidden rounded-lg border bg-card">
+				<Table
+					className="table-fixed overflow-hidden"
+					aria-rowcount={virtualize && !loading ? totalRowCount : undefined}
+				>
+					<TableHeader>
+						{headerGroups.map((headerGroup, headerIndex) => (
+							<TableRow
+								key={headerGroup.id}
+								aria-rowindex={virtualize ? headerIndex + 1 : undefined}
+							>
+								{headerGroup.headers.map(header => (
+									<TableHead
+										key={header.id}
+										className={
+											header.column.columnDef.meta &&
+											"width" in header.column.columnDef.meta
+												? `${header.column.columnDef.meta?.width}`
+												: undefined
+										}
+									>
+										{header.isPlaceholder
+											? null
+											: flexRender(
+													header.column.columnDef.header,
+													header.getContext(),
+												)}
+									</TableHead>
+								))}
+							</TableRow>
+						))}
+					</TableHeader>
+					<TableBody ref={tableBodyRef} key={loading ? "loading" : "rows"}>
+						<Fragment key={rowsKey}>
+							{loading ? null : displayItems.length ? (
+								<>
+									{sliceEntries.map(({ index: itemIndex, gapBefore }) => {
+										const item = displayItems[itemIndex]
+										if (!item) return null
+										nextMounted.add(item.key)
+										const itemSkipEnter =
+											skipEnter ||
+											Boolean(mount?.scrolled && !prevMounted?.has(item.key))
 										const index = enterIndexFor(item.key, item.index)
-										const enter = skipEnter
+										const enter = itemSkipEnter
 											? undefined
 											: rowEnter(index, mountEntrance)
+										const ariaRowIndex = virtualize
+											? headerRowCount + itemIndex + 1
+											: undefined
+										const spacer =
+											gapBefore > 0 ? (
+												<tr
+													key={`gap-${itemIndex}`}
+													aria-hidden="true"
+													role="presentation"
+													className="border-0"
+												>
+													<td
+														colSpan={columns.length}
+														className="p-0"
+														style={{ height: gapBefore }}
+													/>
+												</tr>
+											) : null
 										if (item.kind === "group" && groupBy) {
 											return (
-												<GroupHeaderRow
-													key={item.key}
-													ref={refFor(item.key)}
-													group={groupBy}
-													groupKey={item.groupKey}
-													rows={item.rows}
-													columns={columnInfo}
-													enter={enter}
-												/>
+												<Fragment key={item.key}>
+													{spacer}
+													<GroupHeaderRow
+														ref={combinedRefFor(item.key)}
+														dataIndex={win ? itemIndex : undefined}
+														ariaRowIndex={ariaRowIndex}
+														group={groupBy}
+														groupKey={item.groupKey}
+														rows={item.rows}
+														columns={columnInfo}
+														enter={enter}
+													/>
+												</Fragment>
 											)
 										}
 										if (item.kind !== "row") return null
 										const row = item.row
 										return (
-											<TableRow
-												key={item.key}
-												ref={refFor(item.key)}
-												style={enter?.style}
-												data-state={
-													selectedIds?.includes(row.id) && "selected"
-												}
-												onClick={
-													onRowClick ? clickRow(row.original) : undefined
-												}
-												className={cn(
-													enter?.className,
-													onRowClick &&
-														"cursor-pointer hover:bg-muted/50 active:bg-muted/60",
-												)}
-											>
-												{row.getVisibleCells().map(cell => (
-													<TableCell
-														key={cell.id}
-														className={
-															cell.column.columnDef.meta &&
-															"width" in cell.column.columnDef.meta
-																? `${cell.column.columnDef.meta?.width}`
-																: undefined
-														}
-													>
-														{flexRender(
-															cell.column.columnDef.cell,
-															cell.getContext(),
-														)}
-													</TableCell>
-												))}
-											</TableRow>
+											<Fragment key={item.key}>
+												{spacer}
+												<TableRow
+													ref={combinedRefFor(item.key)}
+													data-index={win ? itemIndex : undefined}
+													aria-rowindex={ariaRowIndex}
+													style={enter?.style}
+													data-state={
+														selectedIds?.includes(row.id) && "selected"
+													}
+													onClick={
+														onRowClick
+															? clickRow(row.original)
+															: undefined
+													}
+													className={cn(
+														enter?.className,
+														onRowClick &&
+															"cursor-pointer hover:bg-muted/50 active:bg-muted/60",
+													)}
+												>
+													{row.getVisibleCells().map(cell => (
+														<TableCell
+															key={cell.id}
+															className={
+																cell.column.columnDef.meta &&
+																"width" in
+																	cell.column.columnDef.meta
+																	? `${cell.column.columnDef.meta?.width}`
+																	: undefined
+															}
+														>
+															{flexRender(
+																cell.column.columnDef.cell,
+																cell.getContext(),
+															)}
+														</TableCell>
+													))}
+												</TableRow>
+											</Fragment>
 										)
-									})
-								) : (
-									<TableRow key="empty">
-										<TableCell
-											colSpan={columns.length}
-											className="h-24 text-center text-muted-foreground"
+									})}
+									{win && win.bottomPad > 0 ? (
+										<tr
+											aria-hidden="true"
+											role="presentation"
+											className="border-0"
 										>
-											{emptyMessage}
-										</TableCell>
-									</TableRow>
-								)}
-							</Fragment>
-						</TableBody>
-					</Table>
-				</div>
-			) : null}
+											<td
+												colSpan={columns.length}
+												className="p-0"
+												style={{ height: win.bottomPad }}
+											/>
+										</tr>
+									) : null}
+								</>
+							) : (
+								<TableRow key="empty">
+									<TableCell
+										colSpan={columns.length}
+										className="h-24 text-center text-muted-foreground"
+									>
+										{emptyMessage}
+									</TableCell>
+								</TableRow>
+							)}
+						</Fragment>
+					</TableBody>
+				</Table>
+			</div>
+		)
+		if (mount && !loading && displayItems.length) mount.mountedKeys = nextMounted
+		return content
+	}
+
+	const renderBody = (win: VirtualWindow | null) =>
+		activeMode === "list" ? renderList(win) : activeMode === "table" ? renderTable(win) : null
+
+	const targetRef = activeMode === "list" ? listBodyRef : tableBodyRef
+	const extraOffsetRef = activeMode === "list" && listHeader ? listHeaderRef : undefined
+
+	return (
+		<div ref={containerRef} className="@container/table flex min-w-0 flex-col gap-4">
+			{header ? header : null}
+
+			{shouldVirtualize ? (
+				scrollElement !== undefined ? (
+					<ElementVirtualWindow
+						items={displayItems}
+						mode={activeMode}
+						scrollElement={scrollElement}
+						targetRef={targetRef}
+						extraOffsetRef={extraOffsetRef}
+					>
+						{renderBody}
+					</ElementVirtualWindow>
+				) : (
+					<WindowVirtualWindow
+						items={displayItems}
+						mode={activeMode}
+						targetRef={targetRef}
+						extraOffsetRef={extraOffsetRef}
+					>
+						{renderBody}
+					</WindowVirtualWindow>
+				)
+			) : (
+				renderBody(null)
+			)}
 
 			{footer}
 		</div>
