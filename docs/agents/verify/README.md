@@ -48,6 +48,8 @@ Climb as far as the change needs, in this order, and stop at the first red.
 8. **Equivalence, for a refactor.** `bun run equivalence -- --base <ref>` compares every route, first-click state and notification against `<ref>` (default `main`). Add `--grep "<case text>"` to narrow to cases, `--workers 4` on a busy machine, and `--allow <file>` for differences the change owes. Exit 0 means no unexplained difference; 1 means a difference; 2 means a case or the run failed. The report is `test-results/equivalence/report.md`. Case ids read `route accounts · populated · desktop-dark`, so `--grep "route accounts"` runs one route. Scoped tests assert little copy and layout, so a copy edit can pass steps 1 to 4 and still show here.
 9. **Baselines, for a refactor that must keep old answers.** `bun tests/support/<name>-baseline.ts --check --rev <base sha>` regenerates the recording from the old sources in git and fails when the committed `tests/logic/*.base.json` differs.
 
+Both `equivalence` and `bench` accept `--wait <minutes>` (default 60) for shared base locks; `--wait 0` refuses immediately when held.
+
 ## Bench
 
 `bun run bench -- --base <ref>` measures lag on a large workspace: the dense scenario repeated 80 times (4,800 Records, 5,040 Statements), seeded into production builds of `<ref>` (default `main`, built and cached like the equivalence base) and of this checkout. It drives every route and the interactions in `scripts/bench-scenarios.ts` one at a time and prints a markdown table, base → head (change), also written with every sample to `test-results/bench/`. Run it with nothing else using the machine, and report it for any change that claims to make the app faster.

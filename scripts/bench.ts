@@ -5,6 +5,7 @@ import { parseArgs } from "node:util"
 import { type Browser, chromium, type Page } from "@playwright/test"
 import {
 	baseDir,
+	CACHE,
 	fail,
 	git,
 	guardProcess,
@@ -14,6 +15,8 @@ import {
 	run,
 	serve,
 	stop,
+	waitBudget,
+	waitLock,
 } from "../tests/equivalence/base"
 import { NOW, seed } from "../tests/support/browser"
 import { setDateOnly } from "../tests/support/date-only"
@@ -23,7 +26,7 @@ import { instrument } from "./bench-probe"
 import { report, type Sample } from "./bench-report"
 
 // `bun run bench -- [--base <ref>] [--scale <copies>] [--cpu <rate>] [--repeat <n>]
-// [--only <regex>] [--no-build] [--out <dir>]`
+// [--only <regex>] [--no-build] [--out <dir>] [--wait <minutes>]`
 // Builds the base ref (cached per commit, shared with `bun run equivalence`) and this checkout for
 // production, serves both, seeds each with the dense scenario repeated `--scale` times, and drives
 // every route and interaction in bench-scenarios.ts one at a time, base and head alternating
@@ -36,6 +39,7 @@ const { values: args } = parseArgs({
 	args: process.argv.slice(2).filter(arg => arg !== "--"),
 	options: {
 		base: { type: "string", default: "main" },
+		wait: { type: "string", default: "60" },
 		scale: { type: "string", default: "80" },
 		cpu: { type: "string", default: "1" },
 		repeat: { type: "string", default: "1" },
@@ -59,6 +63,7 @@ const CAP = 300_000
 const VIEWPORT = { width: 1280, height: 800 }
 guardProcess()
 
+const waitMs = waitBudget(args.wait)
 // Imported only now, so a refused port block (servers.ts checks it on import) is a failed run.
 const { CHECKOUT, checkPortBase, PORT_BASE, portAdvice, portBase, productionPort } = await import(
 	"../tests/support/servers"
@@ -93,7 +98,8 @@ if (!lock(RUN_LOCK))
 rmSync(OUT, { recursive: true, force: true })
 mkdirSync(OUT, { recursive: true })
 
-await prepareBase(CHECKOUT, args.base, sha)
+await waitLock(join(CACHE, `${sha}.serve.lock`), waitMs)
+await prepareBase(CHECKOUT, args.base, sha, waitMs)
 if (!args["no-build"]) run(CHECKOUT, "bun", "run", "build")
 
 const workspace = denseWorkspace(SCALE)

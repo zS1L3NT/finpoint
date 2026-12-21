@@ -4,6 +4,7 @@ import { join, relative } from "node:path"
 import { parseArgs, stripVTControlCharacters } from "node:util"
 import {
 	baseDir,
+	CACHE,
 	fail,
 	git,
 	guardProcess,
@@ -13,11 +14,13 @@ import {
 	run,
 	serve,
 	stop,
+	waitBudget,
+	waitLock,
 } from "./base"
 import { CASES } from "./cases"
 
 // `bun run equivalence -- --base <ref> [--allow <file>] [--workers <n>] [--no-build] [--grep <re>]
-// [--timeout <ms>]`
+// [--timeout <ms>] [--wait <minutes>]`
 // Builds the base ref (cached per commit outside the checkout) and this checkout for
 // production, serves both, captures every case in tests/equivalence/cases.ts in both apps and
 // compares them. Exit 0: every selected case ran and every difference is allowed. Exit 1:
@@ -28,6 +31,7 @@ const { values: args } = parseArgs({
 	args: process.argv.slice(2).filter(arg => arg !== "--"),
 	options: {
 		base: { type: "string", default: "main" },
+		wait: { type: "string", default: "60" },
 		allow: { type: "string" },
 		workers: { type: "string", default: "6" },
 		"no-build": { type: "boolean", default: false },
@@ -40,6 +44,7 @@ type Kind = (typeof KINDS)[number]
 const started = Date.now()
 guardProcess()
 
+const waitMs = waitBudget(args.wait)
 // Imported only now, so a refused port block (servers.ts checks it on import) is a failed run.
 const { CHECKOUT, checkPortBase, PORT_BASE, portAdvice, portBase, productionPort } = await import(
 	"../support/servers"
@@ -72,7 +77,8 @@ if (!lock(RUN_LOCK))
 rmSync(OUT, { recursive: true, force: true })
 mkdirSync(OUT, { recursive: true })
 
-await prepareBase(CHECKOUT, args.base, sha)
+await waitLock(join(CACHE, `${sha}.serve.lock`), waitMs)
+await prepareBase(CHECKOUT, args.base, sha, waitMs)
 if (!args["no-build"]) run(CHECKOUT, "bun", "run", "build")
 
 let status = 2
