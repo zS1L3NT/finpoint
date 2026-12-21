@@ -8,6 +8,7 @@ import { scrollToSection } from "@/components/dialogs/item-preview"
 import {
 	AllocationsJump,
 	focusMissing,
+	type Learned,
 	LearnedContext,
 	LearnedLocationContext,
 	RECORD_FIELDS,
@@ -76,6 +77,10 @@ import type {
 	Statement,
 	TreatmentChoice,
 } from "@/types"
+
+const EMPTY_AUTOFILL: Partial<Record<RuleField, string>> = {}
+const EMPTY_LEARNED: Learned = { chips: [], title: [] }
+const EMPTY_LOCATIONS: string[] = []
 
 export default function RecordCreatorDialog({
 	statements: statementsProp,
@@ -149,14 +154,15 @@ export default function RecordCreatorDialog({
 	}, [isOpen])
 	const statementKey = statements.map(s => s.id).join(",")
 	const similar = useLiveQuery(
-		() => (ready ? similarStatements(statementKey.split(",").filter(Boolean)) : []),
+		() => (ready && statementKey ? similarStatements(statementKey.split(",")) : []),
 		[ready, statementKey],
 	)
 	const [includeSimilar, setIncludeSimilar] = useState(false)
 	const ruleSession = useRef("")
 	const appliedAutofill = useRef(false)
 	const touchedFields = useRef(new Set<RuleField>())
-	const [autofilledBy, setAutofilledBy] = useState<Partial<Record<RuleField, string>>>({})
+	const [autofilledBy, setAutofilledBy] =
+		useState<Partial<Record<RuleField, string>>>(EMPTY_AUTOFILL)
 	const [autofillSettled, setAutofillSettled] = useState(false)
 
 	const [submitError, setSubmitError] = useState("")
@@ -277,24 +283,25 @@ export default function RecordCreatorDialog({
 		else form.setFieldValue(item.field, item.value ?? "")
 		api.clearApiError(item.field)
 	}
+	const resetSession = (session: string) => {
+		ruleSession.current = session
+		appliedAutofill.current = false
+		touchedFields.current.clear()
+		setAutofilledBy(EMPTY_AUTOFILL)
+		setAutofillSettled(false)
+		setIncludeSimilar(false)
+		setAccountId("")
+		setTypedBase(false)
+		setFollows(!!statements.length)
+		form.reset()
+	}
 	useEffect(() => {
 		if (!isOpen) {
 			ruleSession.current = ""
 			return
 		}
-		const session = statements.map(s => s.id).join(",") || "empty"
-		if (ruleSession.current !== session) {
-			ruleSession.current = session
-			appliedAutofill.current = false
-			setAutofilledBy({})
-			touchedFields.current.clear()
-			setAutofillSettled(false)
-			setIncludeSimilar(false)
-			setAccountId("")
-			setTypedBase(false)
-			setFollows(!!statements.length)
-			form.reset()
-		}
+		const session = statementKey || "empty"
+		if (ruleSession.current !== session) resetSession(session)
 		if (recommendations === undefined || appliedAutofill.current) return
 		appliedAutofill.current = true
 		const applied: Partial<Record<RuleField, string>> = {}
@@ -327,9 +334,17 @@ export default function RecordCreatorDialog({
 			applyRecommendation(recommendation)
 			applied[field] = recommendation.rule_name
 		}
-		setAutofilledBy(applied)
+		setAutofilledBy(Object.keys(applied).length ? applied : EMPTY_AUTOFILL)
 		setAutofillSettled(true)
-	}, [isOpen, statements, recommendations, form, categoriesFlat, applyRecommendation])
+	}, [
+		isOpen,
+		statementKey,
+		recommendations,
+		form,
+		categoriesFlat,
+		applyRecommendation,
+		resetSession,
+	])
 	const chooseAccount = (id: string) => {
 		const account = manualAccounts.find(account => account.id === id)
 		setAccountId(id)
@@ -353,7 +368,7 @@ export default function RecordCreatorDialog({
 
 			const next = { ...current }
 			delete next[field]
-			return next
+			return Object.keys(next).length ? next : EMPTY_AUTOFILL
 		})
 	}
 	const autofillNote = (field: RuleField) =>
@@ -363,18 +378,19 @@ export default function RecordCreatorDialog({
 	const autofill = {
 		note: autofillNote,
 		touch,
-		suggestions: (field: RuleField) => (
-			<FieldSuggestions
-				store={form.store}
-				field={field}
-				categories={categories}
-				monthlyBudgets={monthlyBudgets}
-				onApply={item => {
-					touch(field)
-					applyRecommendation(item)
-				}}
-			/>
-		),
+		suggestions: (field: RuleField) =>
+			ready ? (
+				<FieldSuggestions
+					store={form.store}
+					field={field}
+					categories={categories}
+					monthlyBudgets={monthlyBudgets}
+					onApply={item => {
+						touch(field)
+						applyRecommendation(item)
+					}}
+				/>
+			) : null,
 		datetime: statements.length ? datetimeNote : undefined,
 		datetimeSuggestions: (
 			<DatetimeSuggestions
@@ -401,7 +417,7 @@ export default function RecordCreatorDialog({
 			onOpenChange={isOpen => {
 				setIsOpen(isOpen)
 				if (isOpen) {
-					form.reset()
+					resetSession(statementKey || "empty")
 					api.resetApiErrors()
 					setSubmitError("")
 				}
@@ -517,80 +533,80 @@ export default function RecordCreatorDialog({
 								</LearnedSuggestions>
 							</div>
 
-							<div
-								ref={allocationsSection}
-								className={cn(
-									"flex flex-col gap-4",
-									!statements.length && "hidden",
-								)}
-							>
-								<h3 className="text-sm leading-7 font-semibold">
-									Statement Allocations
-								</h3>
+							{statements.length ? (
+								<div ref={allocationsSection} className="flex flex-col gap-4">
+									<h3 className="text-sm leading-7 font-semibold">
+										Statement Allocations
+									</h3>
 
-								<ScrollArea className="h-fit max-h-200">
-									<RecordAllocations
-										form={form}
-										fields={RECORD_FIELDS}
-										rows={rows}
-										api={api}
-									/>
-								</ScrollArea>
+									<ScrollArea className="h-fit max-h-200">
+										<RecordAllocations
+											form={form}
+											fields={RECORD_FIELDS}
+											rows={rows}
+											api={api}
+										/>
+									</ScrollArea>
 
-								<AnimatePresence initial={false}>
-									{similar?.length ? (
-										<motion.div
-											className="overflow-hidden"
-											{...COLLAPSE_MOTION}
-										>
-											<div className="grid gap-3 rounded-lg border border-dashed p-3">
-												<label
-													htmlFor="include-similar"
-													className="flex cursor-pointer items-start gap-2.5 text-sm"
-												>
-													<Checkbox
-														id="include-similar"
-														className="mt-0.5"
-														checked={includeSimilar}
-														onCheckedChange={checked =>
-															setIncludeSimilar(checked === true)
-														}
-													/>
-													<span className="grid gap-0.5">
-														<span className="font-medium">
-															Also create a Record for{" "}
-															{similar.length === 1
-																? "1 similar Statement"
-																: `each of ${similar.length} similar Statements`}
-														</span>
-														<span className="text-xs text-muted-foreground">
-															Each takes these details with its own
-															amount and date.
-														</span>
-													</span>
-												</label>
-												<ul className="grid gap-1 text-xs">
-													{similar.map(statement => (
-														<li
-															key={statement.id}
-															className="flex min-w-0 items-baseline justify-between gap-3"
-														>
-															<span className="min-w-0 truncate">
-																{statement.description}
+									<AnimatePresence initial={false}>
+										{similar?.length ? (
+											<motion.div
+												className="overflow-hidden"
+												{...COLLAPSE_MOTION}
+											>
+												<div className="grid gap-3 rounded-lg border border-dashed p-3">
+													<label
+														htmlFor="include-similar"
+														className="flex cursor-pointer items-start gap-2.5 text-sm"
+													>
+														<Checkbox
+															id="include-similar"
+															className="mt-0.5"
+															checked={includeSimilar}
+															onCheckedChange={checked =>
+																setIncludeSimilar(checked === true)
+															}
+														/>
+														<span className="grid gap-0.5">
+															<span className="font-medium">
+																Also create a Record for{" "}
+																{similar.length === 1
+																	? "1 similar Statement"
+																	: `each of ${similar.length} similar Statements`}
 															</span>
-															<span className="shrink-0 text-muted-foreground tabular-nums">
-																{formatDatetime(statement.datetime)}{" "}
-																·{" "}
-																{formatMoney(moneyLeft(statement))}
+															<span className="text-xs text-muted-foreground">
+																Each takes these details with its
+																own amount and date.
 															</span>
-														</li>
-													))}
-												</ul>
-											</div>
-										</motion.div>
-									) : null}
-								</AnimatePresence>
-							</div>
+														</span>
+													</label>
+													<ul className="grid gap-1 text-xs">
+														{similar.map(statement => (
+															<li
+																key={statement.id}
+																className="flex min-w-0 items-baseline justify-between gap-3"
+															>
+																<span className="min-w-0 truncate">
+																	{statement.description}
+																</span>
+																<span className="shrink-0 text-muted-foreground tabular-nums">
+																	{formatDatetime(
+																		statement.datetime,
+																	)}{" "}
+																	·{" "}
+																	{formatMoney(
+																		moneyLeft(statement),
+																	)}
+																</span>
+															</li>
+														))}
+													</ul>
+												</div>
+											</motion.div>
+										) : null}
+									</AnimatePresence>
+								</div>
+							) : null}
 						</form>
 					</DialogBody>
 
@@ -754,32 +770,69 @@ function LearnedSuggestions({
 	settled: boolean
 	children: React.ReactNode
 }) {
+	const [learned, setLearned] = useState<Learned>(EMPTY_LEARNED)
+	const [location, setLocation] = useState<string[]>(EMPTY_LOCATIONS)
+	if (!ready && (learned !== EMPTY_LEARNED || location !== EMPTY_LOCATIONS)) {
+		setLearned(EMPTY_LEARNED)
+		setLocation(EMPTY_LOCATIONS)
+	}
+
+	return (
+		<LearnedContext.Provider value={ready ? learned : EMPTY_LEARNED}>
+			<LearnedLocationContext.Provider value={ready ? location : EMPTY_LOCATIONS}>
+				{ready ? (
+					<LearnedSuggestionsQuery
+						store={store}
+						statementKey={statementKey}
+						settled={settled}
+						onLearned={setLearned}
+						onLocation={setLocation}
+					/>
+				) : null}
+				{children}
+			</LearnedLocationContext.Provider>
+		</LearnedContext.Provider>
+	)
+}
+
+function LearnedSuggestionsQuery({
+	store,
+	statementKey,
+	settled,
+	onLearned,
+	onLocation,
+}: {
+	store: FormStore
+	statementKey: string
+	settled: boolean
+	onLearned: (value: Learned) => void
+	onLocation: (value: string[]) => void
+}) {
 	const title = useStore(store, state => state.values.title)
 	const datetime = useStore(store, state => state.values.datetime)
 	const people = useStore(store, state => state.values.people)
 	const learned = useLiveQuery(
 		() =>
-			ready
-				? recordSuggestions({
-						statementIds: statementKey.split(",").filter(Boolean),
-						title,
-						datetime,
-						people,
-					})
-				: undefined,
-		[ready, statementKey, title, datetime, people.join("\n")],
+			recordSuggestions({
+				statementIds: statementKey.split(",").filter(Boolean),
+				title,
+				datetime,
+				people,
+			}),
+		[statementKey, title, datetime, people.join("\n")],
 	)
 	const chips = useSame(settled ? (learned?.chips ?? []) : [])
 	const ranked = useSame(learned?.ranked.title ?? [])
 	const location = useSame(learned?.ranked.location ?? [])
 
-	return (
-		<LearnedContext.Provider value={{ chips, title: ranked }}>
-			<LearnedLocationContext.Provider value={location}>
-				{children}
-			</LearnedLocationContext.Provider>
-		</LearnedContext.Provider>
-	)
+	useEffect(() => {
+		onLearned(chips.length || ranked.length ? { chips, title: ranked } : EMPTY_LEARNED)
+	}, [chips, ranked, onLearned])
+	useEffect(() => {
+		onLocation(location.length ? location : EMPTY_LOCATIONS)
+	}, [location, onLocation])
+
+	return null
 }
 
 function ruleFieldValue(
