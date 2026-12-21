@@ -36,45 +36,55 @@ export const SPRING = {
  */
 export type RowEntrance = "cascade" | "refilter" | "fade"
 
-const ROW_FADE_DURATION = 0.18
-const ROW_REFILTER_DURATION = 0.24
-const ROW_CASCADE_DURATION = 0.28
 const cascadeDelay = (index: number) => (0.45 * index) / (index + 15)
-const ROW_REFILTER_RISE = 6
-const ROW_CASCADE_RISE = 10
 
-export const rowEnter = (index: number, entrance: RowEntrance) => {
-	if (entrance === "fade") {
-		return {
-			initial: { opacity: 0 },
-			animate: { opacity: 1, y: 0 },
-			transition: { duration: ROW_FADE_DURATION, ease: EASE_OUT, layout: SPRING.snappy },
-		}
-	}
-	const refilter = entrance === "refilter"
+const ROW_ENTER_CLASS: Record<RowEntrance, string> = {
+	cascade: "row-enter-cascade",
+	refilter: "row-enter-refilter",
+	fade: "row-enter-fade",
+}
+
+export const rowEnter = (
+	index: number,
+	entrance: RowEntrance,
+): { className: string; style?: React.CSSProperties } => {
+	const className = ROW_ENTER_CLASS[entrance]
+	if (entrance === "fade") return { className }
+	const delay = cascadeDelay(index) * (entrance === "refilter" ? 2 / 3 : 1)
 	return {
-		initial: { opacity: 0, y: refilter ? ROW_REFILTER_RISE : ROW_CASCADE_RISE },
-		animate: { opacity: 1, y: 0 },
-		transition: {
-			duration: refilter ? ROW_REFILTER_DURATION : ROW_CASCADE_DURATION,
-			ease: EASE_OUT,
-			delay: cascadeDelay(index) * (refilter ? 2 / 3 : 1),
-			layout: SPRING.snappy,
-		},
+		className,
+		style: { "--row-delay": `${delay * 1000}ms` } as React.CSSProperties,
 	}
 }
 
+// Critically damped spring matching SPRING.snappy (duration 0.3, bounce 0), sampled at 5ms steps
+// so WAAPI compositor slides follow Framer Motion's exact trajectory within sub-pixel bounds.
+const ROW_LEAVE_FADE_MS = DURATION.fast * 1000
+const ROW_LEAVE_EASE = `cubic-bezier(${EASE_OUT.join(", ")})`
+const ROW_SLIDE_MS = DURATION.slow * 1000
+const ROW_SLIDE_EASING =
+	"linear(0,0.0107,0.0387,0.0788,0.1271,0.1803,0.2361,0.2926,0.3486,0.403,0.4551,0.5045,0.5509,0.5941,0.6342,0.6711,0.7049,0.7357,0.7638,0.7892,0.8122,0.8329,0.8515,0.8682,0.8832,0.8966,0.9085,0.9191,0.9286,0.937,0.9445,0.9511,0.957,0.9621,0.9667,0.9708,0.9743,0.9775,0.9802,0.9827,0.9848,0.9867,0.9884,0.9898,0.9911,0.9922,0.9932,0.9941,0.9948,0.9955,0.996,0.9965,0.997,0.9974,0.9977,0.998,0.9983,0.9985,0.9987,0.9989,1)"
+
 /**
- * Motion props for rows of a selectable table: a selected row that leaves the list (it was
- * allocated, replaced or turned into a Record) fades out, then the rows below slide up into its
- * place. Unselected rows leave instantly, so search and filtering stay quick. Layout stays on
- * without a selection too: the selection clears as the leaving row goes, before the rest move.
+ * Plays the exit fade of a leaving selected row while it holds layout space.
  */
-export const rowLeave = (selected: boolean) =>
-	({
-		layout: "position",
-		exit: selected ? { opacity: 0, transition: TRANSITION.fast } : undefined,
-	}) as const
+export function animateRowLeave(element: HTMLElement) {
+	return element.animate([{ opacity: 1 }, { opacity: 0 }], {
+		duration: ROW_LEAVE_FADE_MS,
+		easing: ROW_LEAVE_EASE,
+		fill: "forwards",
+	})
+}
+
+/**
+ * Slides a remaining row up into the gap closed by a leaving selected row, following SPRING.snappy.
+ */
+export function animateRowSlide(element: HTMLElement, dy: number) {
+	return element.animate([{ transform: `translateY(${dy}px)` }, { transform: "translateY(0)" }], {
+		duration: ROW_SLIDE_MS,
+		easing: ROW_SLIDE_EASING,
+	})
+}
 
 export const cardEnter = (index: number) => ({
 	initial: { opacity: 0, y: 6 },

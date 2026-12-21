@@ -263,6 +263,49 @@
     }
 }
 
+/*
+ * Table and list row entrances. Matches src/lib/motion.ts timings and rise distances;
+ * under reduced motion only the fade plays, with no vertical travel.
+ */
+@keyframes row-cascade {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+}
+
+@keyframes row-refilter {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+}
+
+@keyframes row-fade {
+    from {
+        opacity: 0;
+    }
+}
+
+.row-enter-cascade {
+    animation: row-cascade 280ms var(--ease-out) var(--row-delay, 0ms) backwards;
+}
+
+.row-enter-refilter {
+    animation: row-refilter 240ms var(--ease-out) var(--row-delay, 0ms) backwards;
+}
+
+.row-enter-fade {
+    animation: row-fade 180ms var(--ease-out) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .row-enter-cascade,
+    .row-enter-refilter {
+        animation-name: row-fade;
+    }
+}
+
 @layer base {
     * {
         @apply border-border outline-ring/50;
