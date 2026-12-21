@@ -1,6 +1,6 @@
 import { createFormHook, createFormHookContexts, useStore } from "@tanstack/react-form"
 import { AnimatePresence, motion } from "framer-motion"
-import { useEffect } from "react"
+import { createContext, useContext, useEffect } from "react"
 import { AllocationMismatch } from "@/components/allocate-bar"
 import {
 	AllocationEditCard,
@@ -44,6 +44,7 @@ import {
 	sumMoney,
 } from "@/logic/record-currency"
 import { isOverAllocated } from "@/logic/statement-enrichment"
+import type { RecordSuggestion } from "@/logic/suggestion-engine"
 import type {
 	CategoryWithChildren,
 	MonthlyBudgetChoice,
@@ -52,7 +53,7 @@ import type {
 	TreatmentChoice,
 } from "@/types"
 
-type RecordFormValues = {
+export type RecordFormValues = {
 	title: string
 	people: string[]
 	location: string
@@ -109,6 +110,32 @@ export const RECORD_FIELDS = {
 	statements: "statements",
 } as const
 
+export type Learned = { chips: RecordSuggestion[]; title: string[] }
+
+// The creator's learned suggestions reach the fields that show them through context, so a
+// keystroke re-renders those fields alone, not the dialog that owns the form. Location has its own
+// context because its list rarely changes while the Title does.
+export const LearnedContext = createContext<Learned>({ chips: [], title: [] })
+export const LearnedLocationContext = createContext<string[]>([])
+
+function LearnedTitleField({
+	base,
+	...props
+}: Omit<React.ComponentProps<typeof TextField>, "suggestions"> & { base: string[] }) {
+	const { title } = useContext(LearnedContext)
+
+	return <TextField {...props} suggestions={[...title, ...base]} />
+}
+
+function LearnedLocationField({
+	base,
+	...props
+}: Omit<React.ComponentProps<typeof LocationField>, "suggestions"> & { base: string[] }) {
+	const ranked = useContext(LearnedLocationContext)
+
+	return <LocationField {...props} suggestions={[...new Set([...ranked, ...base])]} />
+}
+
 const { fieldContext, formContext } = createFormHookContexts()
 
 export const { useAppForm, withFieldGroup } = createFormHook({
@@ -133,12 +160,16 @@ export const RecordFields = withFieldGroup<
 			account_id: string
 			convert: (native: number, currency: ForeignCurrency) => number | undefined
 			/** Says why the base value was filled in, while the user has not entered their own. */
-			autopopulated?: string
-			hint?: React.ReactNode
+			autopopulated: (money: Money) => string | undefined
+			hint: (money: Money) => React.ReactNode
 		}
 		rows: AllocationRow[]
-		/** Told whether the Amount was the Allocations' total, so it can stay so. */
-		onCurrencyChange: (tallied: boolean, currency?: ForeignCurrency) => void
+		/** Told whether the Amount was the Allocations' total, so it can stay so, and the figure typed before. */
+		onCurrencyChange: (
+			tallied: boolean,
+			currency: ForeignCurrency | undefined,
+			typed: number,
+		) => void
 		/** Keeps Amount at the Allocations' total. */
 		follows?: boolean
 		/** Told whether the base value was typed, rather than worked out. */
@@ -162,13 +193,14 @@ export const RecordFields = withFieldGroup<
 		onAmountChange,
 		autofill,
 	}) => {
-		const place = useStore(group.store, state => ({
-			location: state.values.location,
-			to_location: state.values.to_location,
-			split_location: state.values.split_location,
-		}))
-		const values = useStore(group.store, state => state.values)
-		const { amount, currency, native_amount, statements } = values
+		const location = useStore(group.store, state => state.values.location)
+		const to_location = useStore(group.store, state => state.values.to_location)
+		const split_location = useStore(group.store, state => state.values.split_location)
+		const amount = useStore(group.store, state => state.values.amount)
+		const currency = useStore(group.store, state => state.values.currency)
+		const native_amount = useStore(group.store, state => state.values.native_amount)
+		const statements = useStore(group.store, state => state.values.statements)
+		const money = { amount, ...(currency && { currency, native_amount }) }
 		const missing = missingAmounts(statements, currency).length > 0
 		const allocated = {
 			...sumMoney(statements, currency),
@@ -202,7 +234,7 @@ export const RecordFields = withFieldGroup<
 			group.setFieldValue("statements", items)
 			group.setFieldValue("currency", next)
 			group.setFieldValue("native_amount", tallied ? (total.native_amount ?? 0) : 0)
-			onCurrencyChange(tallied, next)
+			onCurrencyChange(tallied, next, native_amount || amount)
 		}
 		const currencySelect = (
 			<CurrencySelect
@@ -236,13 +268,13 @@ export const RecordFields = withFieldGroup<
 					"title",
 					<group.Field name="title">
 						{field => (
-							<TextField
+							<LearnedTitleField
 								id={field.name}
 								label="Title"
 								placeholder="What was this for?"
 								autopopulated={autofill?.note("title")}
 								value={field.state.value}
-								suggestions={titleSuggestions}
+								base={titleSuggestions}
 								errors={api.mergeErrors(field.state.meta.errors, field.name)}
 								onChange={value => {
 									autofill?.touch("title")
@@ -276,14 +308,14 @@ export const RecordFields = withFieldGroup<
 				)}
 				{grouped(
 					"location",
-					<LocationField
+					<LearnedLocationField
 						id="location"
 						label="Location"
 						placeholder="e.g. Shop, Area, City"
-						value={place}
+						value={{ location, to_location, split_location }}
 						places={completions.locations}
 						tree={completions.locationTree}
-						suggestions={locationSuggestions}
+						base={locationSuggestions}
 						autopopulated={autofill?.note("location")}
 						errors={{
 							location: api.getApiFieldErrors("location"),
@@ -333,13 +365,20 @@ export const RecordFields = withFieldGroup<
 									usualSign={allocated.amount < 0 ? -1 : 1}
 									incomplete={isIncompleteAmount}
 									autopopulated={
-										spending?.autopopulated ??
+										spending?.autopopulated(money) ??
 										(field.state.meta.isDirty ? undefined : autofill?.amount)
 									}
 									currency={currency}
 									amount={field.state.value}
-									native={isUnknown(values, follows) ? undefined : native_amount}
-									hint={spending?.hint}
+									native={
+										isUnknown(
+											{ amount, currency, native_amount, statements },
+											follows,
+										)
+											? undefined
+											: native_amount
+									}
+									hint={spending?.hint(money)}
 									errors={api.mergeErrors(field.state.meta.errors, field.name)}
 									nativeErrors={api.getApiFieldErrors("native_amount")}
 									onNativeChange={(native = 0) => {
@@ -451,24 +490,22 @@ export const RecordAnalytics = withFieldGroup<
 	}
 >({
 	render: ({ group, categories, monthlyBudgets, autofill }) => {
-		const analytics = useStore(group.store, state => ({
-			treatment: state.values.treatment,
-			categoryId: state.values.category_id,
-			amount: state.values.amount,
-			monthlyBudget: state.values.monthly_budget,
-		}))
+		const treatment = useStore(group.store, state => state.values.treatment)
+		const categoryId = useStore(group.store, state => state.values.category_id)
+		const amount = useStore(group.store, state => state.values.amount)
+		const monthlyBudget = useStore(group.store, state => state.values.monthly_budget)
 		const category = categories
 			.flatMap(category => [category, ...category.children])
-			.find(category => category.id === analytics.categoryId)
+			.find(category => category.id === categoryId)
 
 		return (
 			<div>
 				<RecordAnalyticsFields
-					treatment={analytics.treatment}
+					treatment={treatment}
 					categoryTreatment={category?.analytics_treatment}
 					categoryName={category?.name}
-					amount={analytics.amount}
-					monthlyBudget={analytics.monthlyBudget}
+					amount={amount}
+					monthlyBudget={monthlyBudget}
 					categoryMonthlyBudgetId={category?.default_monthly_budget_id}
 					monthlyBudgets={monthlyBudgets}
 					treatmentSuggestions={autofill?.suggestions("analytics_treatment")}
@@ -518,7 +555,12 @@ export function focusMissing(statements: FormStatements, currency?: ForeignCurre
 
 /** Whether a Record in another currency has a base value but no amount in its own yet. */
 const isUnknown = (
-	{ amount, currency, native_amount, statements }: RecordFormValues,
+	{
+		amount,
+		currency,
+		native_amount,
+		statements,
+	}: Pick<RecordFormValues, "amount" | "currency" | "native_amount" | "statements">,
 	follows?: boolean,
 ) =>
 	!!currency &&
@@ -527,12 +569,14 @@ const isUnknown = (
 /** The Record's total as the form stands. */
 export const RecordTotal = withFieldGroup<RecordFormValues, unknown, { follows: boolean }>({
 	render: ({ group, follows }) => {
-		const values = useStore(group.store, state => state.values)
-		const { amount, currency, native_amount } = values
+		const amount = useStore(group.store, state => state.values.amount)
+		const currency = useStore(group.store, state => state.values.currency)
+		const native_amount = useStore(group.store, state => state.values.native_amount)
+		const statements = useStore(group.store, state => state.values.statements)
 		return (
 			<PreviewAmount
 				money={{ amount, ...(currency && { currency, native_amount }) }}
-				unknown={isUnknown(values, follows)}
+				unknown={isUnknown({ amount, currency, native_amount, statements }, follows)}
 			/>
 		)
 	},
@@ -541,7 +585,8 @@ export const RecordTotal = withFieldGroup<RecordFormValues, unknown, { follows: 
 /** On a narrow screen, the way down to a Record's Allocations. */
 export const AllocationsJump = withFieldGroup<RecordFormValues, unknown, { onShow: () => void }>({
 	render: ({ group, onShow }) => {
-		const { currency, statements } = useStore(group.store, state => state.values)
+		const currency = useStore(group.store, state => state.values.currency)
+		const statements = useStore(group.store, state => state.values.statements)
 		const missing = missingAmounts(statements, currency).length
 		return (
 			<Button
@@ -571,7 +616,8 @@ export const RecordAllocations = withFieldGroup<
 	{ rows: AllocationRow[]; api: Api }
 >({
 	render: ({ group, rows, api }) => {
-		const { currency, statements } = useStore(group.store, state => state.values)
+		const currency = useStore(group.store, state => state.values.currency)
+		const statements = useStore(group.store, state => state.values.statements)
 		return (
 			<div className="relative flex flex-col gap-2">
 				<AnimatePresence initial={false} mode="popLayout">
