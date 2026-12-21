@@ -32,6 +32,7 @@ import {
 	SelectValue,
 } from "@/components/ui/select"
 import { useCloseWhenUnlinked } from "@/hooks/use-close-when-unlinked"
+import { useDeferredList } from "@/hooks/use-deferred-list"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { useRecordEditor } from "@/hooks/use-record-editor"
 import { TREATMENTS } from "@/lib/analytics"
@@ -56,7 +57,7 @@ export default function RecordsPage() {
 		treatment,
 		location,
 	} = rawParams(RECORD_FILTERS, searchParams)
-	const filters = parseRecordFilters(searchParams)
+	const filters = useMemo(() => parseRecordFilters(searchParams), [searchParams])
 	const showUnbudgeted = !!filters.show_unbudgeted
 	const categoryIds = filters.category_ids ?? []
 
@@ -92,8 +93,16 @@ export default function RecordsPage() {
 	const activeFilterCount = countFilters(RECORD_FILTERS, searchParams)
 
 	const recordsQuery = useLiveQuery(() => listRecords(filters), [JSON.stringify(filters)])
-	const records = searchRecords(recordsQuery ?? [], query)
-	const paginated = useMemo(() => paginate(records), [paginate, records])
+	const records = useMemo(() => searchRecords(recordsQuery ?? [], query), [recordsQuery, query])
+	const paginated = useDeferredList(
+		useMemo(
+			() =>
+				recordsQuery === undefined || pageSize === undefined
+					? undefined
+					: paginate(records),
+			[recordsQuery, pageSize, paginate, records],
+		),
+	)
 	const columns = useRecordColumns<Record>({ onOpen: handleEdit, grouped: true })
 	const mobileRow = useRecordMobileRow<Record>({ onOpen: handleEdit, grouped: true })
 	const tableHeader = useMemo(
@@ -146,12 +155,14 @@ export default function RecordsPage() {
 	)
 	const tableFooter = useMemo(
 		() => ({
-			summary: `Showing ${paginated.data.length} of ${pluralize(paginated.total, "Record")}.`,
+			summary: paginated
+				? `Showing ${paginated.data.length} of ${pluralize(paginated.total, "Record")}.`
+				: null,
 		}),
 		[paginated],
 	)
 
-	if (recordsQuery === undefined || pageSize === undefined) return null
+	if (recordsQuery === undefined || pageSize === undefined || paginated === undefined) return null
 
 	return (
 		<>
