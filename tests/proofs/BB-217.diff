@@ -1,7 +1,7 @@
 diff --git a/src/components/table/data-table.tsx b/src/components/table/data-table.tsx
 --- a/src/components/table/data-table.tsx
 +++ b/src/components/table/data-table.tsx
-@@ -340,7 +340,7 @@ function DataTable<TData extends { id: string }, TValue>({
+@@ -626,7 +626,7 @@
  		mount.indices.set(key, fallback)
  		return fallback
  	}
@@ -9,7 +9,7 @@ diff --git a/src/components/table/data-table.tsx b/src/components/table/data-tab
 +	const mountEntrance = entrance
  	const skipEnter = mount?.skip ?? false
  
- 	const starts =
+ 	const rawItems = useMemo(() => {
 diff --git a/src/lib/motion.ts b/src/lib/motion.ts
 --- a/src/lib/motion.ts
 +++ b/src/lib/motion.ts

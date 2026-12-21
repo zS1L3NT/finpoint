@@ -47,7 +47,9 @@ export function GroupHeaderRow<TData>({
 	groupKey,
 	rows,
 	columns,
-	enter,
+	index,
+	entrance,
+	skipEnter,
 	dataIndex,
 	ariaRowIndex,
 }: {
@@ -56,10 +58,13 @@ export function GroupHeaderRow<TData>({
 	groupKey: string
 	rows: TData[]
 	columns: { id: string; className?: string }[]
-	enter?: { className?: string; style?: React.CSSProperties }
+	index: number
+	entrance: RowEntrance
+	skipEnter?: boolean
 	dataIndex?: number
 	ariaRowIndex?: number
 }) {
+	const enter = skipEnter ? undefined : rowEnter(index, entrance)
 	const hasTotal = !!group.total && columns.some(column => column.id === "amount")
 	const labelIndex = group.leading ? 1 : 0
 	const className = cn("bg-muted/40 hover:bg-muted/40", enter?.className)
