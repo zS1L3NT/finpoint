@@ -3,7 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks"
 import { AnimatePresence, motion } from "framer-motion"
 import Link from "next/link"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import DuplicateReviewDialog from "@/components/dialogs/duplicate-review"
 import { UiIcon as IconifyIcon } from "@/components/icon"
@@ -571,9 +571,22 @@ function DuplicateGroupDetail({
 }) {
 	const [kept, setKept] = useState("")
 	const [deleted, setDeleted] = useState<string[]>([])
+	const highlights = useMemo(
+		() => highlightDescriptions(group.statements.map(s => s.description)),
+		[group.statements],
+	)
+	const neighbours = useMemo(() => {
+		const result = new Map<string, Set<string>>()
+		for (const [a, b] of group.pairs) {
+			if (!result.has(a)) result.set(a, new Set())
+			if (!result.has(b)) result.set(b, new Set())
+			result.get(a)?.add(b)
+			result.get(b)?.add(a)
+		}
+		return result
+	}, [group.pairs])
 	const canDelete = (keepId: string, id: string) =>
-		keepId !== id &&
-		(ignoreDescriptions || group.pairs.some(p => pairKey(...p) === pairKey(keepId, id)))
+		keepId !== id && (ignoreDescriptions || neighbours.get(keepId)?.has(id) === true)
 
 	return (
 		<>
@@ -584,7 +597,7 @@ function DuplicateGroupDetail({
 			/>
 
 			<div className="divide-y overflow-hidden rounded-xl border bg-card">
-				{group.statements.map(s => {
+				{group.statements.map((s, index) => {
 					const time = formatRowTime(s.datetime, true)
 					const allocCount = group.allocationCounts[s.id] ?? 0
 					return (
@@ -607,10 +620,7 @@ function DuplicateGroupDetail({
 											"text-muted-foreground line-through",
 									)}
 								>
-									{highlightDifferences(
-										s.description,
-										group.statements.map(row => row.description),
-									)}
+									{highlights[index]}
 								</Link>
 								{time || allocCount ? (
 									<p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
@@ -725,6 +735,11 @@ function SeparatePairDetail({
 	busy: boolean
 	onRestore: () => void
 }) {
+	const highlights = useMemo(
+		() => highlightDescriptions(pair.statements.map(s => s.description)),
+		[pair.statements],
+	)
+
 	return (
 		<>
 			<DetailHeader
@@ -734,7 +749,7 @@ function SeparatePairDetail({
 			/>
 
 			<div className="divide-y overflow-hidden rounded-xl border bg-card">
-				{pair.statements.map(s => {
+				{pair.statements.map((s, index) => {
 					const time = formatRowTime(s.datetime, true)
 					return (
 						<div key={s.id} className="px-3.5 py-3">
@@ -742,10 +757,7 @@ function SeparatePairDetail({
 								href={pathStatement(s.id)}
 								className="block min-w-0 break-words text-sm font-medium underline-offset-4 hover:underline"
 							>
-								{highlightDifferences(
-									s.description,
-									pair.statements.map(p => p.description),
-								)}
+								{highlights[index]}
 							</Link>
 							{time ? (
 								<p className="mt-1 text-xs text-muted-foreground tabular-nums">
@@ -766,15 +778,20 @@ function SeparatePairDetail({
 	)
 }
 
-function highlightDifferences(description: string, descriptions: string[]) {
+function highlightDescriptions(descriptions: string[]) {
 	const words = descriptions.map(text => new Set(text.toLowerCase().split(/\s+/)))
-	return description.split(/(\s+)/).map((word, index) =>
-		word.trim() && !words.every(wordSet => wordSet.has(word.toLowerCase())) ? (
-			<span key={`${index}-${word}`} className="rounded-sm bg-muted px-1 text-foreground">
-				{word}
-			</span>
-		) : (
-			word
+	const common = new Set(
+		[...(words[0] ?? [])].filter(word => words.every(words => words.has(word))),
+	)
+	return descriptions.map(description =>
+		description.split(/(\s+)/).map((word, index) =>
+			word.trim() && !common.has(word.toLowerCase()) ? (
+				<span key={`${index}-${word}`} className="rounded-sm bg-muted px-1 text-foreground">
+					{word}
+				</span>
+			) : (
+				word
+			),
 		),
 	)
 }
