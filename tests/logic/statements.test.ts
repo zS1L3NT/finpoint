@@ -21,17 +21,21 @@ import {
 	createManualRecord,
 	createStatement,
 	deleteStatement,
+	filterStatements,
 	getStatement,
 	listStatements,
 	parseStatementFilters,
+	type StatementFilters,
 	updateStatement,
 } from "@/logic/statements"
 import { ValidationError } from "@/logic/validate"
 import { IDS } from "../fixtures"
-import { workspace } from "../support/database"
+import { seed, workspace } from "../support/database"
 import { createRecord } from "../support/record-writes"
+import { type Baseline, workspaces } from "../support/statements-baseline"
 import { validationFields as refused } from "../support/validation-errors"
 import { writeRace } from "../support/write-race"
+import recorded from "./statements.base.json"
 
 workspace("populated")
 
@@ -882,5 +886,25 @@ test("replacement suggestion counts: live queries refresh when Statements, Alloc
 	} finally {
 		sub1.unsubscribe()
 		sub2.unsubscribe()
+	}
+})
+
+test("Statement filters: pure snapshots equal database filters on every recorded workspace", async () => {
+	const base = recorded as Baseline
+	for (const [name, data] of Object.entries(workspaces())) {
+		await seed(data)
+		const statements = await listStatements()
+		const original = structuredClone(statements)
+		for (const call of base.workspaces[name]) {
+			if (call.method !== "listStatements") continue
+			const filters = (call.args[0] ?? {}) as StatementFilters
+			if (filters.ids || filters.exclude_ids) continue
+			expect({
+				workspace: name,
+				filter: call.name,
+				rows: filterStatements(statements, filters),
+			}).toEqual({ workspace: name, filter: call.name, rows: await listStatements(filters) })
+		}
+		expect(statements).toEqual(original)
 	}
 })

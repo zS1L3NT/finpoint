@@ -20,6 +20,7 @@ import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { pluralize, selectableAccounts } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
 import {
+	filterStatements,
 	getStatement,
 	listStatements,
 	parseStatementFilters,
@@ -56,16 +57,12 @@ export default function StatementsPage() {
 	}
 
 	const accounts = useLiveQuery(() => listAccounts(), [])
-	const statementsQuery = useLiveQuery(
-		() =>
-			listStatements({
-				...filters,
-				query: query || null,
-				exclude_closed: true,
-			}),
-		[query, JSON.stringify(filters)],
-	)
-	const statements = statementsQuery ?? []
+	const statementsQuery = useLiveQuery(() => listStatements(), [])
+	const statements = filterStatements(statementsQuery ?? [], {
+		...filters,
+		query: query || null,
+		exclude_closed: true,
+	})
 	const paginated = useMemo(() => paginate(statements), [paginate, statements])
 	const columns = useStatementColumns<Statement>({
 		onOpen: setOpenStatement,

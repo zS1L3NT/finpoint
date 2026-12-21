@@ -1040,7 +1040,7 @@ const checks: Record<string, () => void> = {
 const STABLE = new Set(
 	`listRecords getRecord deleteRecord recordCompletions parseRecordFilters ConflictError enrichRecords
 	resolveRecordChoices pendingStatementIds tallyAllocations isIncompleteRecord incompleteBadges inferRecordDatetime
-	listStatements getStatement parseStatementFilters createStatement createManualRecord updateStatement
+	listStatements filterStatements getStatement parseStatementFilters createStatement createManualRecord updateStatement
 	deleteStatement replacePendingStatement replacementCandidates suggestedReplacementCounts
 	replacementReview tallyStatementAllocations hasAllocable enrichStatement compareStatements maskDescription
 	unmaskDescription replacementReason replacementComparison ensureCanReplace
