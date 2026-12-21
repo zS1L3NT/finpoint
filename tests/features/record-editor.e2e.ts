@@ -449,6 +449,42 @@ test("Record creator: similar Statements each get their own Record with the same
 	await expect(rowLink(page, "Grab to work")).toHaveCount(2)
 })
 
+test("Record creator: a long similar Statement description never narrows the Record fields", async ({
+	page,
+}) => {
+	const description = (day: string) =>
+		`BAT ANTHROPIC* CLAUDE SUB AN USA ${day}DEC, XXXX-XXXX-XXXX-2124, 000003823104481`
+	const statement = (id: string, day: string, index: number) => ({
+		id,
+		account_id: "t1-acc-revolut",
+		datetime: `2026-12-${day} 00:00`,
+		description: description(day),
+		amount: -30.84,
+		index,
+		is_pending: 0,
+	})
+	await seed(
+		page,
+		populatedWith({
+			statements: [statement("long-a", "11", 90), statement("long-b", "12", 91)],
+		}),
+	)
+
+	const dialog = await createRecordFor(page, ["long-a"])
+	await expect(dialog.getByLabel("Also create a Record for 1 similar Statement")).toBeVisible()
+	// Each column's heading spans its column.
+	const fields = await box(dialog.getByRole("heading", { name: "Record information" }))
+	const allocations = await box(dialog.getByRole("heading", { name: "Statement Allocations" }))
+	const width = allocations.x + allocations.width - fields.x
+	expect(width).toBeLessThan((await box(dialog)).width)
+	// Two columns from lg (2fr and 3fr around a 2rem gap); one column below it.
+	const wide = (page.viewportSize()?.width ?? 0) >= 1024
+	expect(fields.width).toBeCloseTo(wide ? ((width - 32) * 2) / 5 : width, 0)
+	// The similar Statement's description truncates, so its date and amount stay in view.
+	const date = await box(dialog.getByText(/12 Dec 2026/))
+	expect(date.x + date.width).toBeLessThan(allocations.x + allocations.width)
+})
+
 // ---------------------------------------------------------------------------------------------
 // Fields, validation and persistence
 

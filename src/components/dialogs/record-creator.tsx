@@ -494,7 +494,7 @@ export default function RecordCreatorDialog({
 													{similar.map(statement => (
 														<li
 															key={statement.id}
-															className="flex items-baseline justify-between gap-3"
+															className="flex min-w-0 items-baseline justify-between gap-3"
 														>
 															<span className="min-w-0 truncate">
 																{statement.description}
