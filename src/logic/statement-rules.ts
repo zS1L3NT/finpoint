@@ -185,6 +185,7 @@ export async function previewStatementRule(rule: Pick<StatementRule, "conditions
 	const ids = new Set(
 		(await db.statements.toArray()).filter(s => matchesStatement(rule, s)).map(s => s.id),
 	)
+	if (!ids.size) return []
 	return (await listStatements()).filter(s => ids.has(s.id))
 }
 

@@ -47,7 +47,7 @@ export const TARGETS: Record<string, string[]> = {
 	shared: ["records", "budgets", "categories", "drive-sync", "auto-sync"],
 	similarity: ["suggestions", "duplicates", "pending-copies"],
 	"statement-enrichment": ["statements", "incomplete-records", "record-currency"],
-	"statement-rules": ["statement-rules"],
+	"statement-rules": ["statement-rules", "secondary-baseline"],
 	statements: ["statements"],
 	"suggestion-accuracy": ["suggestions"],
 	"suggestion-engine": ["suggestions"],
