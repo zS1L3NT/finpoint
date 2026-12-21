@@ -135,6 +135,7 @@ export default function RecordsSheet() {
 									columns={columns}
 									mobileRow={mobileRow}
 									groupBy={byRecordDay}
+									layout="list"
 									onRowClick={handleEdit}
 								/>
 							) : later.length ? null : (
@@ -158,6 +159,7 @@ export default function RecordsSheet() {
 											columns={columns}
 											mobileRow={mobileRow}
 											groupBy={byRecordDay}
+											layout="list"
 											onRowClick={handleEdit}
 										/>
 									</div>

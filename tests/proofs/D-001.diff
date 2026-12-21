@@ -1,10 +1,9 @@
 diff --git a/src/components/table/data-table.tsx b/src/components/table/data-table.tsx
-index e7b785eb..29c684a1 100644
 --- a/src/components/table/data-table.tsx
 +++ b/src/components/table/data-table.tsx
-@@ -127,9 +127,7 @@ function DataTable<TData extends { id: string }, TValue>({
- 											entrance={entrance}
+@@ -178,9 +178,7 @@ function DataTable<TData extends { id: string }, TValue>({
  											{...leave([row.id])}
+ 											{...noEnter}
  											data-state={selectedIds?.includes(row.id) && "selected"}
 -											onClick={
 -												onRowClick ? clickRow(row.original) : undefined
@@ -13,14 +12,16 @@ index e7b785eb..29c684a1 100644
  											className={cn(
  												"px-3 py-2.5 text-sm transition-colors duration-150 ease-out data-[state=selected]:bg-muted",
  												onRowClick &&
-@@ -211,9 +209,7 @@ function DataTable<TData extends { id: string }, TValue>({
- 												data-state={
- 													selectedIds?.includes(row.id) && "selected"
- 												}
--												onClick={
--													onRowClick ? clickRow(row.original) : undefined
--												}
-+												onClick={undefined}
- 												className={cn(
- 													onRowClick &&
- 														"cursor-pointer hover:bg-muted/50 active:bg-muted/60",
+@@ -260,11 +258,7 @@ function DataTable<TData extends { id: string }, TValue>({
+ 													data-state={
+ 														selectedIds?.includes(row.id) && "selected"
+ 													}
+-													onClick={
+-														onRowClick
+-															? clickRow(row.original)
+-															: undefined
+-													}
++													onClick={undefined}
+ 													className={cn(
+ 														onRowClick &&
+ 															"cursor-pointer hover:bg-muted/50 active:bg-muted/60",

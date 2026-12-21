@@ -91,6 +91,7 @@ export default function BudgetRecordsSheet({
 							columns={columns}
 							mobileRow={mobileRow}
 							groupBy={byRecordDay}
+							layout="list"
 							onRowClick={handleEdit}
 						/>
 					) : (
