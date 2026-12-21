@@ -119,6 +119,26 @@ test("Allocate to Records: checkboxes pick Statements, a row click previews with
 	await expectSelection(page, /^\d+ selected · /)
 })
 
+test("Allocate to Records: a checkbox picks its Statement with Space, ignores Enter, and keeps focus", async ({
+	page,
+}) => {
+	await page.goto("/allocator")
+	const target = checkbox(page, starbucks)
+	await expect(target).toBeVisible()
+	await target.focus()
+	await page.keyboard.press("Enter")
+	await expect(target).not.toBeChecked()
+	await expect(bar(page)).toHaveCount(0)
+	await page.keyboard.press("Space")
+	await expect(target).toBeChecked()
+	await expect(target).toBeFocused()
+	await expectSelection(page, /^1 selected · -\$6\.80$/)
+	await page.keyboard.press("Space")
+	await expect(target).not.toBeChecked()
+	await expect(target).toBeFocused()
+	await expect(bar(page)).toHaveCount(0)
+})
+
 test("Allocate to Records: every row shows its checkbox with no Select mode, and a row click opens the Statement preview without changing the pick", async ({
 	page,
 }) => {
