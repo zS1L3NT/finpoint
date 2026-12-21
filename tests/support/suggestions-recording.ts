@@ -574,6 +574,7 @@ async function writeStores(rows: Stores) {
 
 async function recordWorkspace({ zone, build, light }: Workspace): Promise<WorkspaceRecording> {
 	process.env.TZ = zone
+	serial = 0
 	await db.delete()
 	await db.open()
 	const rows = await build()
