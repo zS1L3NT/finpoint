@@ -108,6 +108,7 @@ export default function SearchSheetShell<T extends { id: string }, F extends obj
 						/>
 						<Input
 							type="search"
+							data-search-input
 							autoFocus
 							aria-label={searchLabel}
 							placeholder={placeholder}

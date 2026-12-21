@@ -915,6 +915,107 @@ test("list refilter: rows narrowed mid-rise settle back in line", { tag: "@motio
 	)
 })
 
+test("search shortcut: Cmd+F and Ctrl+F focus and select the open sheet or page search box, and leave pages without one to browser find (D-105)", async ({
+	page,
+}) => {
+	const pressFind = async (shortcut: "Control+f" | "Meta+f") => {
+		await page.evaluate(() => {
+			Reflect.set(window, "__findPrevented", null)
+			const onKey = (event: KeyboardEvent) => {
+				if (event.key.toLowerCase() === "f" && (event.metaKey || event.ctrlKey)) {
+					Reflect.set(window, "__findPrevented", event.defaultPrevented)
+					window.removeEventListener("keydown", onKey)
+				}
+			}
+			window.addEventListener("keydown", onKey)
+		})
+		await page.keyboard.press(shortcut)
+		return page.evaluate(() => Reflect.get(window, "__findPrevented") as boolean | null)
+	}
+
+	const selectedText = (locator: ReturnType<Page["getByRole"]>) =>
+		locator.evaluate(element => {
+			const input = element as HTMLInputElement
+			return input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0)
+		})
+
+	await test.step("focuses and selects the page search box on Records", async () => {
+		await page.goto("/records")
+		const search = page.getByPlaceholder(RECORD_SEARCH)
+		await expect(search).toBeVisible()
+		await search.fill("Fair")
+		await page.getByRole("button", { name: "Create Record", exact: true }).focus()
+		expect(await pressFind("Control+f")).toBe(true)
+		await expect(search).toBeFocused()
+		expect(await selectedText(search)).toBe("Fair")
+
+		await page.getByRole("button", { name: "Create Record", exact: true }).focus()
+		expect(await pressFind("Meta+f")).toBe(true)
+		await expect(search).toBeFocused()
+		expect(await selectedText(search)).toBe("Fair")
+	})
+
+	await test.step("focuses the open sheet search box over a page that also has one", async () => {
+		await page.goto("/allocator")
+		await page
+			.getByRole("main")
+			.getByRole("checkbox", { name: /^Select Statement / })
+			.filter({ visible: true })
+			.first()
+			.click()
+		await page
+			.getByRole("button", { name: "Allocate to Incomplete Record", exact: true })
+			.click()
+		const sheet = page.getByRole("dialog", {
+			name: "Allocate to Incomplete Record",
+			exact: true,
+		})
+		const sheetSearch = sheet.getByRole("searchbox", { name: "Search Records", exact: true })
+		await expect(sheetSearch).toBeVisible()
+		await sheetSearch.fill("Grocer")
+		await sheet.getByRole("button", { name: "Close", exact: true }).focus()
+		expect(await pressFind("Meta+f")).toBe(true)
+		await expect(sheetSearch).toBeFocused()
+		expect(await selectedText(sheetSearch)).toBe("Grocer")
+	})
+
+	await test.step("focuses the open sheet search box on Budget detail, then lets browser find run once closed", async () => {
+		await page.goto(`/budgets/${IDS.budgets.manual}`)
+		await page.getByRole("button", { name: "Attach Records", exact: true }).click()
+		const sheet = page.getByRole("dialog", { name: "Attach Records to Budget", exact: true })
+		const sheetSearch = sheet.getByRole("searchbox", { name: "Search Records", exact: true })
+		await expect(sheetSearch).toBeVisible()
+		await sheetSearch.fill("Hawker")
+		await sheet.getByRole("button", { name: "Close", exact: true }).focus()
+		expect(await pressFind("Control+f")).toBe(true)
+		await expect(sheetSearch).toBeFocused()
+		expect(await selectedText(sheetSearch)).toBe("Hawker")
+
+		await sheet.getByRole("button", { name: "Close", exact: true }).click()
+		await expect(sheet).toHaveCount(0)
+		expect(await pressFind("Control+f")).toBe(false)
+	})
+
+	await test.step("focuses Fix Duplicates search box and leaves Dashboard without one to browser find", async () => {
+		await page.goto("/allocator/duplicates")
+		const dupSearch = page.getByRole("textbox", {
+			name: "Search Statement descriptions",
+			exact: true,
+		})
+		await expect(dupSearch).toBeVisible()
+		await dupSearch.fill("DONKI")
+		await page.getByRole("combobox", { name: "Duplicate view", exact: true }).focus()
+		expect(await pressFind("Control+f")).toBe(true)
+		await expect(dupSearch).toBeFocused()
+		expect(await selectedText(dupSearch)).toBe("DONKI")
+
+		await page.goto("/")
+		await expect(pageHeading(page)).toBeVisible()
+		expect(await pressFind("Control+f")).toBe(false)
+		expect(await pressFind("Meta+f")).toBe(false)
+	})
+})
+
 /** Where each visible Record link sits, and the opacity a person sees, by its title. */
 async function restingBoxes(page: Page) {
 	const links = page.getByRole("link", { name: /^Open / }).filter({ visible: true })

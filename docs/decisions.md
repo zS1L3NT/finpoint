@@ -21,6 +21,7 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 - **D-008** Start and end date filters sit side by side on phones. *retired; review.*
 - **D-009** Bank account and card numbers are masked wherever a Statement description shows (lists, allocation cards, Duplicates, search). *holds; domain test.*
 - **D-010** While local data loads, pages render nothing: no skeletons, spinners, empty-state, "no matches" or not-found copy; the reveal plays once data arrives. *holds; browser test.*
+- **D-105** Pressing Cmd+F or Ctrl+F focuses and selects the search box of the open sheet or dialog if it has one, else the page's search box if it has one, and otherwise lets the browser's own find run. *holds; browser test.*
 
 ## Navigation and shell
 
