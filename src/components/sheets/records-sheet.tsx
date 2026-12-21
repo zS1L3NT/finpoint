@@ -75,22 +75,22 @@ export default function RecordsSheet() {
 	)
 
 	const categoryIds = shown?.category_ids?.split(",") ?? []
-	const title =
-		[
-			...(categories ?? [])
-				.flatMap(category => [category, ...category.children])
-				.filter(category => categoryIds.includes(category.id))
-				.map(category => category.name),
-			data?.monthlyBudget?.name,
-			shown?.show_unbudgeted === "true" ? "Unbudgeted" : null,
-			shown?.treatment ? treatmentLabel(shown.treatment as AnalyticsTreatment) : null,
-			shown?.effective_income === "true" ? "Income" : null,
-			shown?.effective_contributions === "true" ? "Contributions" : null,
-			shown?.effective_withdrawals === "true" ? "Withdrawals" : null,
-			shown?.is_allocated === "false" ? "Incomplete" : null,
-		]
-			.filter(Boolean)
-			.join(" · ") || "Records"
+	const titleText = [
+		...(categories ?? [])
+			.flatMap(category => [category, ...category.children])
+			.filter(category => categoryIds.includes(category.id))
+			.map(category => category.name),
+		data?.monthlyBudget?.name,
+		shown?.show_unbudgeted === "true" ? "Unbudgeted" : null,
+		shown?.treatment ? treatmentLabel(shown.treatment as AnalyticsTreatment) : null,
+		shown?.effective_income === "true" ? "Income" : null,
+		shown?.effective_contributions === "true" ? "Contributions" : null,
+		shown?.effective_withdrawals === "true" ? "Withdrawals" : null,
+		shown?.is_allocated === "false" ? "Incomplete" : null,
+	]
+		.filter(Boolean)
+		.join(" · ")
+	const title = titleText || "Records"
 	const period =
 		start?.isValid &&
 		end?.isValid &&
