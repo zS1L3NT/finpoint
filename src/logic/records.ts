@@ -124,7 +124,6 @@ function locationCache(index: LocationIndex) {
 		string,
 		{
 			text: string | null
-			lower: string
 			parts: ReturnType<LocationIndex["parts"]>
 			short: string | null
 		}
@@ -137,7 +136,6 @@ function locationCache(index: LocationIndex) {
 			const parts = index.parts(id)
 			cached = {
 				text,
-				lower: (text ?? "").toLowerCase(),
 				parts,
 				short: partsText(shortParts(parts)),
 			}
@@ -338,17 +336,6 @@ export async function listRecords(filters: RecordFilters = {}) {
 	const byRecord = tallyAllocations(allocations, pending)
 
 	let raw = fetched
-	const q = (filters.query ?? "").trim().toLowerCase()
-	if (q) {
-		raw = raw.filter(
-			record =>
-				record.title.toLowerCase().includes(q) ||
-				record.people.some(person => person.toLowerCase().includes(q)) ||
-				(loc(record.location_id)?.lower ?? "").includes(q) ||
-				(loc(record.to_location_id)?.lower ?? "").includes(q) ||
-				(record.description ?? "").toLowerCase().includes(q),
-		)
-	}
 	const scope = filters.location
 	if (scope)
 		raw = raw.filter(
@@ -403,7 +390,22 @@ export async function listRecords(filters: RecordFilters = {}) {
 	const enriched = hydrateRecords(rows, { loc, categories, monthlyBudgets, byRecord })
 	enriched.sort(compareRecords)
 
-	return enriched
+	return searchRecords(enriched, filters.query)
+}
+
+/** Searches an enriched snapshot in its existing order, without another database read. */
+export function searchRecords(records: AppRecord[], query?: string | null) {
+	const q = (query ?? "").trim().toLowerCase()
+	return q
+		? records.filter(
+				record =>
+					record.title.toLowerCase().includes(q) ||
+					record.people.some(person => person.toLowerCase().includes(q)) ||
+					(record.location ?? "").toLowerCase().includes(q) ||
+					(record.to_location ?? "").toLowerCase().includes(q) ||
+					(record.description ?? "").toLowerCase().includes(q),
+			)
+		: records
 }
 
 export async function getRecord(id: string): Promise<RecordDetail> {

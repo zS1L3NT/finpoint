@@ -38,7 +38,7 @@ export const TARGETS: Record<string, string[]> = {
 	pagination: ["filter-params", "statements", "settings"],
 	"record-choices": ["records", "categories"],
 	"record-defaults": ["record-defaults"],
-	records: ["records"],
+	records: ["records", "records-search"],
 	replacements: ["statements", "duplicates"],
 	"rule-suggestions": ["suggestions"],
 	settings: ["settings"],

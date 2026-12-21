@@ -41,7 +41,7 @@ import { listCategories } from "@/logic/categories"
 import { clearParams, countFilters, rawParams } from "@/logic/filter-params"
 import { listLocationTree } from "@/logic/locations"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
-import { listRecords, parseRecordFilters, RECORD_FILTERS } from "@/logic/records"
+import { listRecords, parseRecordFilters, RECORD_FILTERS, searchRecords } from "@/logic/records"
 import type { CategoryWithChildren, MonthlyBudget, Record } from "@/types"
 
 export default function RecordsPage() {
@@ -91,11 +91,8 @@ export default function RecordsPage() {
 	const clearFilters = useCallback(() => setParams(clearParams(RECORD_FILTERS)), [setParams])
 	const activeFilterCount = countFilters(RECORD_FILTERS, searchParams)
 
-	const recordsQuery = useLiveQuery(
-		() => listRecords({ ...filters, query: query || null }),
-		[query, JSON.stringify(filters)],
-	)
-	const records = recordsQuery ?? []
+	const recordsQuery = useLiveQuery(() => listRecords(filters), [JSON.stringify(filters)])
+	const records = searchRecords(recordsQuery ?? [], query)
 	const paginated = useMemo(() => paginate(records), [paginate, records])
 	const columns = useRecordColumns<Record>({ onOpen: handleEdit, grouped: true })
 	const mobileRow = useRecordMobileRow<Record>({ onOpen: handleEdit, grouped: true })
