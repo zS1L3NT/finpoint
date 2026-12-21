@@ -112,12 +112,11 @@ export default function RecordCreatorDialog({
 	)
 	const recommendations =
 		recommendationQuery?.key === recommendationKey ? recommendationQuery.items : undefined
-	// Learning this workspace's suggestion weights takes a moment, so it happens while the creator
-	// is closed and the page has settled, never during its entrance; reopening after a create
-	// relearns from the new Record (Safari lacks requestIdleCallback).
+	// Learning this workspace's suggestion weights takes a moment, so it happens in idle time while
+	// the creator is closed; reopening after a create relearns from the new Record.
 	useEffect(() => {
 		if (isOpen) return
-		const id = setTimeout(() => void prepareSuggestions(), 1000)
+		const id = setTimeout(() => void prepareSuggestions(), 100)
 		return () => clearTimeout(id)
 	}, [isOpen])
 	const statementKey = statements.map(s => s.id).join(",")
