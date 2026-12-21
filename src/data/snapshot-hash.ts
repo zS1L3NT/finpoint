@@ -62,7 +62,9 @@ export async function hashSnapshot(snapshot: Snapshot): Promise<string> {
 						.sort(([a], [b]) => a.localeCompare(b)),
 				),
 			)
-			.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
+			.map(row => ({ row, key: JSON.stringify(row) }))
+			.sort((a, b) => a.key.localeCompare(b.key))
+			.map(({ row }) => row)
 	}
 	return digestSnapshot(normalized)
 }
