@@ -26,7 +26,7 @@ type AccountRow = Account & AccountActivity
 export default function AccountsPage() {
 	const [editingAccount, setEditingAccount] = useState<Account | null>(null)
 	const { query, handleQueryChange } = usePaginatedTableState()
-	const accounts = useLiveQuery(() => listAccounts(query), [query])
+	const accounts = useLiveQuery(() => listAccounts({ query }), [query])
 
 	return (
 		<>

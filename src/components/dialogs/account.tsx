@@ -43,7 +43,11 @@ export default function AccountDialog({
 		event.preventDefault()
 		await run(async () => {
 			try {
-				await updateAccount(account.id, { name })
+				await updateAccount(account.id, {
+					name,
+					opening_balance: account.opening_balance,
+					closed: !!account.closed_at,
+				})
 				setIsOpen(false)
 				return true
 			} catch (cause) {
