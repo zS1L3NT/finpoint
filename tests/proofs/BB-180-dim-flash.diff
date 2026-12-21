@@ -1,8 +1,6 @@
-diff --git a/app/(month)/page.tsx b/app/(month)/page.tsx
-index 82268e71..368cd1ee 100644
 --- a/app/(month)/page.tsx
 +++ b/app/(month)/page.tsx
-@@ -31,7 +31,7 @@ import {
+@@ -31,7 +31,7 @@
  } from "@/components/ui/select"
  import { useHistory } from "@/history"
  import { useMonthParams } from "@/hooks/use-month-params"
@@ -11,12 +9,12 @@ index 82268e71..368cd1ee 100644
  import { useRecordsSheet } from "@/hooks/use-records-sheet"
  import { useStagedMount } from "@/hooks/use-staged-mount"
  import { useUrlParams } from "@/hooks/use-url-params"
-@@ -118,7 +118,7 @@ export default function DashboardPage() {
+@@ -69,7 +69,7 @@
  		<div
  			ref={contentRef}
  			aria-busy={stale}
 -			className={cn("reveal grid gap-5 md:gap-6", dim && STALE_MONTH_CLASS)}
 +			className={cn("reveal grid gap-5 md:gap-6", stale && "opacity-50 transition-opacity delay-150 duration-200 ease-out")}
  		>
- 			{active === false ? <DemoOffer /> : null}
- 			{period.is_future ? (
+ 			<DashboardBody
+ 				view={view}
