@@ -1341,6 +1341,53 @@ test("Suggestions: warming them up waits for an idle browser, and an answer bein
 	}
 })
 
+test("Suggestions: an idle warm-up slice yields immediately when user input is pending", {
+	timeout: 30_000,
+}, async () => {
+	const statements = Array.from({ length: 80 }, (_, i) =>
+		statement(`NOODLE HOUSE ${i}`, { datetime: "2026-05-01 12:00" }),
+	)
+	const records = statements.map(s => record({ title: "Noodles", datetime: s.datetime }))
+	await db.statements.bulkAdd(statements)
+	await db.records.bulkAdd(records)
+	await db.allocations.bulkAdd(
+		records.map((r, i) => ({
+			statement_id: statements[i]?.id ?? "",
+			record_id: r.id,
+			amount: -15,
+		})),
+	)
+	let idleCalls = 0
+	let pendingRemaining = 3
+	const optionsSeen: Array<{ includeContinuous?: boolean } | undefined> = []
+	Object.assign(globalThis, {
+		requestIdleCallback: (run: (idle: { timeRemaining: () => number }) => void) => {
+			idleCalls++
+			setTimeout(() => run({ timeRemaining: () => 20 }))
+		},
+	})
+	Object.assign(globalThis.navigator, {
+		scheduling: {
+			isInputPending: (options?: { includeContinuous?: boolean }) => {
+				optionsSeen.push(options)
+				if (pendingRemaining > 0) {
+					pendingRemaining--
+					return true
+				}
+				return false
+			},
+		},
+	})
+	try {
+		await prepareSuggestions()
+		expect(idleCalls).toBeGreaterThanOrEqual(3)
+		expect(optionsSeen.some(o => o?.includeContinuous === true)).toBe(true)
+	} finally {
+		Reflect.deleteProperty(globalThis, "requestIdleCallback")
+		Reflect.deleteProperty(globalThis.navigator, "scheduling")
+	}
+})
+
 test("Suggestions: a live query over them shows a Record saved after its first answer", {
 	timeout: 15_000,
 }, async () => {
