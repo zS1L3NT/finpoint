@@ -1,13 +1,14 @@
 diff --git a/src/lib/motion.ts b/src/lib/motion.ts
-index 9b4bd404..f97d7a8a 100644
 --- a/src/lib/motion.ts
 +++ b/src/lib/motion.ts
-@@ -67,7 +67,7 @@ export const rowEnter = (index: number, entrance: RowEntrance) => {
- export const rowLeave = (selected: boolean) =>
- 	({
- 		layout: "position",
--		exit: selected ? { opacity: 0, transition: TRANSITION.fast } : undefined,
-+		exit: selected ? { opacity: 0, visibility: "hidden", transition: { duration: 5 } } : undefined,
- 	}) as const
- 
- export const cardEnter = (index: number) => ({
+@@ -68,8 +68,8 @@ const ROW_SLIDE_EASING =
+  * Plays the exit fade of a leaving selected row while it holds layout space.
+  */
+ export function animateRowLeave(element: HTMLElement) {
+-	return element.animate([{ opacity: 1 }, { opacity: 0 }], {
+-		duration: ROW_LEAVE_FADE_MS,
++	return element.animate([{ opacity: 1 }, { opacity: 0, visibility: "hidden" }], {
++		duration: 5000,
+ 		easing: ROW_LEAVE_EASE,
+ 		fill: "forwards",
+ 	})
