@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { canUseMonthlyBudget, treatmentLabel } from "@/lib/analytics"
 import { locationLabel, partsText, shortParts } from "@/lib/locations"
-import { classForCurrency, cn, formatCurrency, hasTime, parseDatetime } from "@/lib/utils"
+import { classForCurrency, cn, formatCurrency } from "@/lib/utils"
 import { pathRecord } from "@/routes"
 import type { Allocation, Record } from "@/types"
 
@@ -21,12 +21,48 @@ type RecordTableOptions<TRecord extends RecordRow> = {
 	grouped?: boolean
 }
 
+const SHORT_MONTHS = [
+	"Jan",
+	"Feb",
+	"Mar",
+	"Apr",
+	"May",
+	"Jun",
+	"Jul",
+	"Aug",
+	"Sep",
+	"Oct",
+	"Nov",
+	"Dec",
+] as const
+const ROW_DATETIME = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/
+const DAYS_IN_MONTH = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const
+
 export function formatRowTime(datetime: string, grouped: boolean) {
-	const date = parseDatetime(datetime)
-	if (!date.isValid) return datetime
-	const time = date.toFormat("h:mm a")
-	if (grouped) return hasTime(date) ? time : ""
-	return date.toFormat(hasTime(date) ? "d MMM, h:mm a" : "d MMM yyyy")
+	const match = ROW_DATETIME.exec(datetime)
+	if (!match) return datetime
+	const year = Number(match[1])
+	const month = Number(match[2])
+	const day = Number(match[3])
+	const hour = Number(match[4])
+	const minute = Number(match[5])
+	const leap = month === 2 && ((year % 4 === 0 && year % 100 !== 0) || year % 400 === 0)
+	if (
+		month < 1 ||
+		month > 12 ||
+		day < 1 ||
+		day > (DAYS_IN_MONTH[month] ?? 0) + (leap ? 1 : 0) ||
+		hour > 23 ||
+		minute > 59
+	) {
+		return datetime
+	}
+	const timed = hour !== 0 || minute !== 0
+	if (grouped && !timed) return ""
+	const time = `${hour % 12 || 12}:${match[5]} ${hour < 12 ? "AM" : "PM"}`
+	if (grouped) return time
+	const monthName = SHORT_MONTHS[month - 1]
+	return timed ? `${day} ${monthName}, ${time}` : `${day} ${monthName} ${match[1]}`
 }
 
 export function IncompleteBadge({ record }: { record: Record }) {
