@@ -1,13 +1,24 @@
+diff --git a/src/components/table/data-table.tsx b/src/components/table/data-table.tsx
+--- a/src/components/table/data-table.tsx
++++ b/src/components/table/data-table.tsx
+@@ -340,7 +340,7 @@ function DataTable<TData extends { id: string }, TValue>({
+ 		mount.indices.set(key, fallback)
+ 		return fallback
+ 	}
+-	const mountEntrance = mount?.entrance ?? entrance
++	const mountEntrance = entrance
+ 	const skipEnter = mount?.skip ?? false
+ 
+ 	const starts =
 diff --git a/src/lib/motion.ts b/src/lib/motion.ts
-index 6665ea30..7cb0deee 100644
 --- a/src/lib/motion.ts
 +++ b/src/lib/motion.ts
-@@ -59,7 +59,7 @@ export const rowEnter = (index: number, entrance: RowEntrance) => {
- 	if (entrance === "fade") {
- 		return {
- 			initial: { opacity: 0 },
--			animate: { opacity: 1, y: 0 },
-+			animate: { opacity: 1 },
- 			transition: { duration: ROW_FADE_DURATION, ease: EASE_OUT, layout: SPRING.snappy },
- 		}
- 	}
+@@ -48,7 +48,7 @@ export const rowEnter = (
+ 	entrance: RowEntrance,
+ ): { className: string; style?: React.CSSProperties } => {
+ 	const className = ROW_ENTER_CLASS[entrance]
+-	if (entrance === "fade") return { className }
++	if (entrance === "fade") return { className, style: { transform: "translateY(4px)" } }
+ 	const delay = cascadeDelay(index) * (entrance === "refilter" ? 2 / 3 : 1)
+ 	return {
+ 		className,
