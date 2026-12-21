@@ -1,7 +1,7 @@
 "use client"
 
 import { useSearchParams } from "next/navigation"
-import { createContext, useCallback, useContext, useRef } from "react"
+import { createContext, useCallback, useContext, useEffect, useRef } from "react"
 
 type Replace = boolean | ((committed: URLSearchParams) => boolean)
 
@@ -18,6 +18,29 @@ const UrlParamsContext = createContext<UrlParams | null>(null)
 export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 	const params = useSearchParams()
 	const pending = useRef<{ params: URLSearchParams; modes: Replace[] } | null>(null)
+	useEffect(() => {
+		const abandon = (event: MouseEvent) => {
+			if (
+				event.button !== 0 ||
+				event.metaKey ||
+				event.ctrlKey ||
+				event.shiftKey ||
+				event.altKey
+			)
+				return
+			const link = event.target instanceof Element ? event.target.closest("a[href]") : null
+			if (
+				!link ||
+				link.getAttribute("target") === "_blank" ||
+				link.hasAttribute("data-opens-in-place")
+			)
+				return
+			pending.current = null
+		}
+		document.addEventListener("click", abandon, true)
+		return () => document.removeEventListener("click", abandon, true)
+	}, [])
+
 	const setParams = useCallback<UrlParams["setParams"]>((changes, { replace = false } = {}) => {
 		const queued = pending.current
 		const next = new URLSearchParams(queued?.params ?? window.location.search)
