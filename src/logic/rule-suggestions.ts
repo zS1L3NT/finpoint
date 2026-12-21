@@ -34,7 +34,7 @@ type RuleSuggestion = {
  */
 export async function suggestedStatementRules(): Promise<RuleSuggestion[]> {
 	const tables = await loadSuggestionTables()
-	const model = createModel(tables)
+	const model = await createModel(tables)
 	const rules = await db.statement_rules.toArray()
 	const labelled = new Map<string, LearnedRecord>()
 	for (const example of model.examples) labelled.set(example.statement.id, example.record)

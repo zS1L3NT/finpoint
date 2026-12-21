@@ -14,17 +14,17 @@ import {
 	createModel,
 	LEARN_SAMPLE,
 	type LearnedWeights,
-	learnWeights,
 	type Model,
 	type SuggestionTables,
 	suggest,
 } from "@/logic/suggestion-engine"
+import { learnWeights } from "@/logic/suggestion-learner"
 import { loadSuggestionTables } from "@/logic/suggestion-tables"
 import type { Statement } from "@/types"
 
 export async function prepareSuggestions() {
 	const tables = await loadSuggestionTables()
-	await workspaceWeights(createModel(tables), tables)
+	await workspaceWeights(await createModel(tables), tables)
 }
 
 export async function recordSuggestions(input: {
@@ -34,7 +34,7 @@ export async function recordSuggestions(input: {
 	people?: string[]
 }) {
 	const tables = await loadSuggestionTables()
-	const model = createModel(tables)
+	const model = await createModel(tables)
 	const ids = new Set(input.statementIds)
 	return suggest(model, tables, await workspaceWeights(model, tables), {
 		statements: tables.statements.filter(s => ids.has(s.id)),
@@ -47,7 +47,7 @@ export async function recordSuggestions(input: {
 export async function similarStatements(statementIds: string[]) {
 	if (!statementIds.length) return []
 	const tables = await loadSuggestionTables()
-	const model = createModel(tables)
+	const model = await createModel(tables)
 	const selected = tables.statements.filter(s => statementIds.includes(s.id))
 	const ids = new Set(
 		tables.statements
@@ -77,7 +77,7 @@ const workspaceWeights = (() => {
 		if (cachedWeights?.key !== key)
 			cachedWeights = {
 				key,
-				weights: learnWeights(
+				weights: await learnWeights(
 					model,
 					byDate(tables.records).slice(-LEARN_SAMPLE),
 					allocatedStatements(tables),
