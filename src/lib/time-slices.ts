@@ -1,20 +1,16 @@
 // Owns: cooperative time slices for long loops on the main thread.
 // Invariants: a loop that awaits its `turn` after each small step never holds the thread longer
 // than SLICE_MS plus one step; a turn that runs out of time hands the thread back to the browser
-// (input, paint) before the loop resumes, and a loop nobody waits for resumes only when the
-// browser has nothing else to run.
+// (input, paint) before the loop resumes, and a loop nobody waits for resumes only in idle time,
+// for no longer than IDLE_MS of an idle period.
 
-export const SLICE_MS = 8
+export const SLICE_MS = 5
+export const IDLE_MS = 20
 
-type Scheduler = {
-	yield?: () => Promise<void>
-	postTask?: (task: () => void, options: { priority: "background" }) => Promise<void>
-}
+type Scheduler = { yield?: () => Promise<void> }
 
-function handBack(background: boolean): Promise<void> {
+function nextTask(): Promise<void> {
 	const scheduler = (globalThis as { scheduler?: Scheduler }).scheduler
-	if (background && scheduler?.postTask)
-		return scheduler.postTask(() => undefined, { priority: "background" })
 	if (scheduler?.yield) return scheduler.yield()
 	return new Promise(resolve => {
 		const { port1, port2 } = new MessageChannel()
@@ -23,17 +19,32 @@ function handBack(background: boolean): Promise<void> {
 	})
 }
 
+/** Resolves with how long the idle period lasts, at most IDLE_MS. */
+function idlePeriod(): Promise<number> {
+	if (typeof requestIdleCallback !== "function") return nextTask().then(() => SLICE_MS)
+	return new Promise(resolve =>
+		requestIdleCallback(idle => resolve(Math.min(IDLE_MS, idle.timeRemaining())), {
+			timeout: 2000,
+		}),
+	)
+}
+
 export type Turn = () => Promise<void>
 
 /**
  * `afterYield` runs each time the thread comes back, and may throw to stop the loop. While
- * `background()` holds, the loop waits for an idle browser instead of the next task.
+ * `background()` holds, the loop waits for an idle period instead of the next task.
  */
 export function timeSlices(afterYield?: () => void, background: () => boolean = () => false): Turn {
 	let started = performance.now()
+	let budget = SLICE_MS
 	return async () => {
-		if (performance.now() - started < SLICE_MS) return
-		await handBack(background())
+		if (performance.now() - started < budget) return
+		if (background()) budget = await idlePeriod()
+		else {
+			await nextTask()
+			budget = SLICE_MS
+		}
 		afterYield?.()
 		started = performance.now()
 	}

@@ -1336,9 +1336,10 @@ test("Suggestions: warming them up waits for an idle browser, and an answer bein
 	)
 	const calls = { idle: 0, next: 0 }
 	Object.assign(globalThis, {
-		scheduler: {
-			yield: () => Promise.resolve(calls.next++),
-			postTask: () => Promise.resolve(calls.idle++),
+		scheduler: { yield: () => Promise.resolve(calls.next++) },
+		requestIdleCallback: (run: (idle: { timeRemaining: () => number }) => void) => {
+			calls.idle++
+			setTimeout(() => run({ timeRemaining: () => 8 }))
 		},
 	})
 	try {
@@ -1351,6 +1352,7 @@ test("Suggestions: warming them up waits for an idle browser, and an answer bein
 		expect(calls.next).toBeGreaterThan(0)
 	} finally {
 		Reflect.deleteProperty(globalThis, "scheduler")
+		Reflect.deleteProperty(globalThis, "requestIdleCallback")
 	}
 })
 
