@@ -1,5 +1,4 @@
 diff --git a/src/components/sheets/records-sheet.tsx b/src/components/sheets/records-sheet.tsx
-index 809c27fe..4d51cb92 100644
 --- a/src/components/sheets/records-sheet.tsx
 +++ b/src/components/sheets/records-sheet.tsx
 @@ -1,6 +1,7 @@
@@ -10,7 +9,7 @@ index 809c27fe..4d51cb92 100644
  import { DateTime } from "luxon"
  import Link from "next/link"
  import { useRouter } from "next/navigation"
-@@ -156,13 +157,15 @@ export default function RecordsSheet() {
+@@ -156,14 +157,16 @@ export default function RecordsSheet() {
  										</p>
  									</div>
  									<div className="opacity-80">
@@ -19,6 +18,7 @@ index 809c27fe..4d51cb92 100644
 -											columns={columns}
 -											mobileRow={mobileRow}
 -											groupBy={byRecordDay}
+-											layout="list"
 -											onRowClick={handleEdit}
 -										/>
 +										<MotionConfig reducedMotion="never">
@@ -27,6 +27,7 @@ index 809c27fe..4d51cb92 100644
 +												columns={columns}
 +												mobileRow={mobileRow}
 +												groupBy={byRecordDay}
++												layout="list"
 +												onRowClick={handleEdit}
 +											/>
 +										</MotionConfig>
