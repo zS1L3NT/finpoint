@@ -1016,6 +1016,148 @@ test("search shortcut: Cmd+F and Ctrl+F focus and select the open sheet or page 
 	})
 })
 
+test("virtualised Records sheet: mounts only rows near the viewport, keeps accessible counts, and opens scrolled rows", async ({
+	page,
+}) => {
+	const base = fixture("populated")
+	const many = Array.from({ length: 120 }, (_, i) => {
+		const n = i + 1
+		const day = String((i % 15) + 1).padStart(2, "0")
+		const hour = String(8 + (i % 12)).padStart(2, "0")
+		const minute = String(i % 60).padStart(2, "0")
+		return {
+			id: `virt-r-${String(n).padStart(3, "0")}`,
+			title: `Virt Record ${String(n).padStart(3, "0")}`,
+			amount: -12.5,
+			datetime: `2026-10-${day} ${hour}:${minute}`,
+			category_id: IDS.categories.groceries,
+			description: "",
+			people: [],
+			location_id: null,
+			to_location_id: null,
+			treatment_choice: { kind: "category" },
+			monthly_budget_choice: { kind: "category" },
+			revision: 1,
+		}
+	})
+	await seed(page, {
+		...base,
+		stores: { ...base.stores, records: many, allocations: [], budget_records: [] },
+	})
+	await page.goto("/?month=October&year=2026&records=1")
+	const sheet = page.getByRole("dialog", { name: "Records", exact: true })
+	await expect(sheet).toContainText("120 Records")
+	const links = sheet.getByRole("link", { name: /^Open Virt Record / })
+	await expect(links.first()).toBeVisible()
+
+	const mounted = await links.count()
+	expect(mounted).toBeGreaterThan(5)
+	expect(mounted).toBeLessThan(60)
+
+	// 120 Records across 15 days = 135 listitems (15 day headers + 120 rows).
+	const items = sheet.getByRole("listitem")
+	await expect(items.first()).toHaveAttribute("aria-setsize", "135")
+	await expect(items.first()).toHaveAttribute("aria-posinset", "1")
+
+	// Scroll to the bottom of the sheet and open the oldest Record.
+	await sheet.getByRole("list").evaluate(el => {
+		let scroller: HTMLElement | null = el.parentElement
+		while (scroller && scroller.scrollHeight <= scroller.clientHeight) {
+			scroller = scroller.parentElement
+		}
+		if (scroller) scroller.scrollTop = scroller.scrollHeight
+	})
+	const oldest = sheet.getByRole("link", { name: "Open Virt Record 001", exact: true })
+	await expect(oldest).toBeVisible()
+	await oldest.click()
+	await expect(page.getByRole("dialog", { name: "Record", exact: true })).toContainText(
+		"Virt Record 001",
+	)
+})
+
+test("virtualised Budget detail and Budget Records sheet: mounts only rows near the viewport, keeps accessible counts and selection across off-screen rows", async ({
+	page,
+	isMobile,
+}) => {
+	const base = fixture("populated")
+	const many = Array.from({ length: 120 }, (_, i) => {
+		const n = i + 1
+		const day = String((i % 15) + 1).padStart(2, "0")
+		const hour = String(8 + (i % 12)).padStart(2, "0")
+		const minute = String(i % 60).padStart(2, "0")
+		return {
+			id: `bvirt-r-${String(n).padStart(3, "0")}`,
+			title: `Budget Virt ${String(n).padStart(3, "0")}`,
+			amount: -10,
+			datetime: `2026-10-${day} ${hour}:${minute}`,
+			category_id: IDS.categories.groceries,
+			description: "",
+			people: [],
+			location_id: null,
+			to_location_id: null,
+			treatment_choice: { kind: "category" },
+			monthly_budget_choice: { kind: "category" },
+			revision: 1,
+		}
+	})
+	await seed(page, {
+		...base,
+		stores: {
+			...base.stores,
+			records: many,
+			allocations: [],
+			budget_records: many.map(r => ({ budget_id: IDS.budgets.manual, record_id: r.id })),
+		},
+	})
+	await page.goto(`/budgets/${IDS.budgets.manual}`)
+	const main = page.getByRole("main")
+	const links = main.getByRole("link", { name: /^Open Budget Virt / })
+	await expect(links.first()).toBeVisible()
+
+	const mounted = await links.count()
+	expect(mounted).toBeGreaterThan(5)
+	expect(mounted).toBeLessThan(60)
+
+	// 120 Records across 15 days = 135 items (+ 1 header row in desktop table mode).
+	if (isMobile) {
+		await expect(main.getByRole("listitem").first()).toHaveAttribute("aria-setsize", "135")
+	} else {
+		await expect(main.getByRole("table")).toHaveAttribute("aria-rowcount", "136")
+	}
+
+	// Select all covers all 120 attached Records, including off-screen rows.
+	await main
+		.getByRole("checkbox", { name: "Select all attached Records", exact: true })
+		.filter({ visible: true })
+		.click()
+	await expect(page.getByText("120 selected · -$1,200.00", { exact: true })).toBeVisible()
+
+	// Scroll to the bottom of the page: the oldest row mounts already checked.
+	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+	const oldestBox = main.getByRole("checkbox", { name: "Select Budget Virt 001", exact: true })
+	await expect(oldestBox).toBeVisible()
+	await expect(oldestBox).toBeChecked()
+
+	// Budget Records sheet (category drill) also virtualises its 120 rows.
+	await page.evaluate(() => window.scrollTo(0, 0))
+	await main.getByRole("link", { name: /^Groceries / }).click()
+	const sheet = page.getByRole("dialog", { name: "Groceries", exact: true })
+	const sheetLinks = sheet.getByRole("link", { name: /^Open Budget Virt / })
+	await expect(sheetLinks.first()).toBeVisible()
+	expect(await sheetLinks.count()).toBeLessThan(60)
+	await expect(sheet.getByRole("listitem").first()).toHaveAttribute("aria-setsize", "135")
+	await sheet.getByRole("list").evaluate(el => {
+		let scroller: HTMLElement | null = el.parentElement
+		while (scroller && scroller.scrollHeight <= scroller.clientHeight) {
+			scroller = scroller.parentElement
+		}
+		if (scroller) scroller.scrollTop = scroller.scrollHeight
+	})
+	await expect(
+		sheet.getByRole("link", { name: "Open Budget Virt 001", exact: true }),
+	).toBeVisible()
+})
+
 /** Where each visible Record link sits, and the opacity a person sees, by its title. */
 async function restingBoxes(page: Page) {
 	const links = page.getByRole("link", { name: /^Open / }).filter({ visible: true })
