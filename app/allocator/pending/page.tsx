@@ -402,6 +402,7 @@ export default function AllocatorPendingPage() {
 													filterControlClass(!!candidateQuery),
 												)}
 												value={candidateQuery}
+												param="candidate_query"
 												onChange={event =>
 													handleCandidateQuery(event.target.value)
 												}
