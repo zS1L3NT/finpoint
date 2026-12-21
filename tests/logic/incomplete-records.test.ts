@@ -14,7 +14,13 @@ const PENDING_ONE = {
 } as const
 
 beforeEach(async () => {
-	await db.accounts.add({ id: "dbs", name: "DBS", balance: 0, bank: "DBS" })
+	await db.accounts.add({
+		id: "dbs",
+		name: "DBS",
+		opening_balance: 0,
+		closed_at: null,
+		bank: "DBS",
+	})
 	await db.categories.add({
 		id: "dining",
 		name: "Dining",

@@ -108,8 +108,8 @@ const inCard = async (filters: Parameters<typeof listStatements>[0] = {}) =>
 
 beforeEach(async () => {
 	await db.accounts.bulkAdd([
-		{ id: "card", name: "Card", balance: 0, bank: "DBS" },
-		{ id: "other", name: "Other", balance: 0, bank: "UOB" },
+		{ id: "card", name: "Card", opening_balance: 0, closed_at: null, bank: "DBS" },
+		{ id: "other", name: "Other", opening_balance: 0, closed_at: null, bank: "UOB" },
 	])
 })
 

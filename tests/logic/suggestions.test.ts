@@ -25,7 +25,7 @@ const category = (id: string, name: string, budget: string | null = null) => ({
 	default_monthly_budget_id: budget,
 })
 workspace("empty", {
-	accounts: [{ id: "a", name: "DBS", balance: 0, bank: "DBS" }],
+	accounts: [{ id: "a", name: "DBS", opening_balance: 0, closed_at: null, bank: "DBS" }],
 	categories: [
 		category("transport", "Transport"),
 		category("dining", "Dining"),

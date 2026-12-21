@@ -11,9 +11,9 @@ workspace("empty")
 
 beforeEach(async () => {
 	await db.accounts.bulkAdd([
-		{ id: "dbs", name: "Everyday", balance: 0, bank: "DBS" },
-		{ id: "uob", name: "One Card", balance: 0, bank: "UOB" },
-		{ id: "dbs-2", name: "Bonus", balance: 0, bank: "DBS" },
+		{ id: "dbs", name: "Everyday", opening_balance: 0, closed_at: null, bank: "DBS" },
+		{ id: "uob", name: "One Card", opening_balance: 0, closed_at: null, bank: "UOB" },
+		{ id: "dbs-2", name: "Bonus", opening_balance: 0, closed_at: null, bank: "DBS" },
 	])
 	await db.categories.add({
 		id: "misc",
@@ -104,6 +104,11 @@ test("Account: renaming needs a name, and an import adds a missing Account once 
 	await ensureAccount("ocbc", "360", "OCBC")
 	await ensureAccount("ocbc", "Renamed", "OCBC")
 	await ensureAccount("dbs", "Other", "DBS")
-	expect(await getAccount("ocbc")).toMatchObject({ name: "360", bank: "OCBC", balance: 0 })
+	expect(await getAccount("ocbc")).toMatchObject({
+		name: "360",
+		bank: "OCBC",
+		opening_balance: 0,
+		closed_at: null,
+	})
 	expect((await getAccount("dbs")).name).toBe("Daily")
 })

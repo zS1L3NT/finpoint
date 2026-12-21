@@ -27,7 +27,7 @@ import { TREATMENT_VALUES } from "@/lib/analytics"
 import { fitsInside, LOCATION_TYPES, type LocationType } from "@/lib/locations"
 import type { RuleField } from "@/types"
 
-export const EXPORT_VERSION = 10
+export const EXPORT_VERSION = 11
 
 const TABLES = [
 	"statement_rules",
@@ -155,7 +155,13 @@ const ROW_FIELDS: Partial<
 	},
 	accounts: {
 		label: "Account",
-		fields: { id: "text", name: "text", balance: "number", bank: "text" },
+		fields: {
+			id: "text",
+			name: "text",
+			opening_balance: "number",
+			closed_at: "text or null",
+			bank: "text",
+		},
 	},
 	statements: {
 		label: "Statement",
@@ -257,7 +263,7 @@ export function parseImportFile(text: string): ValidatedBackup {
 	} as ValidatedBackup
 }
 
-/** Brings a backup written by version 1 to 9 up to `EXPORT_VERSION`, for the tables that changed. */
+/** Brings a backup written by version 1 to 10 up to `EXPORT_VERSION`, for the tables that changed. */
 function upgradeLegacyBackup(parsed: RawBackup, originalVersion: number): void {
 	if (parsed && [1, 2, 3].includes(parsed.version ?? 0) && parsed.tables) {
 		parsed.tables.duplicate_dismissals ??= []
@@ -307,6 +313,16 @@ function upgradeLegacyBackup(parsed: RawBackup, originalVersion: number): void {
 	if (parsed?.version === 6) parsed.version = 7
 	if (parsed?.version === 7 || parsed?.version === 8 || parsed?.version === 9) {
 		if (parsed.tables) (parsed.tables as Record<string, unknown[]>).locations = []
+		parsed.version = 10
+	}
+	if (parsed?.version === 10) {
+		if (Array.isArray(parsed.tables?.accounts))
+			parsed.tables.accounts = parsed.tables.accounts.map(value => {
+				if (!isRow(value)) return value
+				const { balance, ...row } = value
+				// A row that already holds an opening balance keeps it.
+				return { opening_balance: balance, closed_at: null, ...row }
+			})
 		parsed.version = EXPORT_VERSION
 	}
 }

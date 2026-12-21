@@ -5,193 +5,225 @@
 			{
 				"id": "t1-d-acc-01",
 				"name": "Dense Account 1",
-				"balance": -376.55,
+				"opening_balance": -376.55,
+				"closed_at": null,
 				"bank": "DBS"
 			},
 			{
 				"id": "t1-d-acc-02",
 				"name": "Dense Account 2",
-				"balance": -253.1,
+				"opening_balance": -253.1,
+				"closed_at": null,
 				"bank": "UOB"
 			},
 			{
 				"id": "t1-d-acc-03",
 				"name": "Dense Account 3",
-				"balance": -129.65,
+				"opening_balance": -129.65,
+				"closed_at": null,
 				"bank": "Revolut"
 			},
 			{
 				"id": "t1-d-acc-04",
 				"name": "Dense Account 4",
-				"balance": -6.2,
+				"opening_balance": -6.2,
+				"closed_at": null,
 				"bank": "OCBC"
 			},
 			{
 				"id": "t1-d-acc-05",
 				"name": "Dense Account 5",
-				"balance": 117.25,
+				"opening_balance": 117.25,
+				"closed_at": null,
 				"bank": "DBS"
 			},
 			{
 				"id": "t1-d-acc-06",
 				"name": "Dense Account 6",
-				"balance": 240.7,
+				"opening_balance": 240.7,
+				"closed_at": null,
 				"bank": "UOB"
 			},
 			{
 				"id": "t1-d-acc-07",
 				"name": "Dense Account 7",
-				"balance": 364.15,
+				"opening_balance": 364.15,
+				"closed_at": null,
 				"bank": "Revolut"
 			},
 			{
 				"id": "t1-d-acc-08",
 				"name": "Dense Account 8",
-				"balance": 487.6,
+				"opening_balance": 487.6,
+				"closed_at": null,
 				"bank": "OCBC"
 			},
 			{
 				"id": "t1-d-acc-09",
 				"name": "Dense Account 9",
-				"balance": 611.05,
+				"opening_balance": 611.05,
+				"closed_at": null,
 				"bank": "DBS"
 			},
 			{
 				"id": "t1-d-acc-10",
 				"name": "Dense Account 10",
-				"balance": 734.5,
+				"opening_balance": 734.5,
+				"closed_at": null,
 				"bank": "UOB"
 			},
 			{
 				"id": "t1-d-acc-11",
 				"name": "Dense Account 11",
-				"balance": 857.95,
+				"opening_balance": 857.95,
+				"closed_at": null,
 				"bank": "Revolut"
 			},
 			{
 				"id": "t1-d-acc-12",
 				"name": "Dense Account 12",
-				"balance": 981.4,
+				"opening_balance": 981.4,
+				"closed_at": null,
 				"bank": "OCBC"
 			},
 			{
 				"id": "t1-d-acc-13",
 				"name": "Dense Account 13",
-				"balance": 1104.85,
+				"opening_balance": 1104.85,
+				"closed_at": null,
 				"bank": "DBS"
 			},
 			{
 				"id": "t1-d-acc-14",
 				"name": "Dense Account 14",
-				"balance": 1228.3,
+				"opening_balance": 1228.3,
+				"closed_at": null,
 				"bank": "UOB"
 			},
 			{
 				"id": "t1-d-acc-15",
 				"name": "Dense Account 15",
-				"balance": 1351.75,
+				"opening_balance": 1351.75,
+				"closed_at": null,
 				"bank": "Revolut"
 			},
 			{
 				"id": "t1-d-acc-16",
 				"name": "Dense Account 16",
-				"balance": 1475.2,
+				"opening_balance": 1475.2,
+				"closed_at": null,
 				"bank": "OCBC"
 			},
 			{
 				"id": "t1-d-acc-17",
 				"name": "Dense Account 17",
-				"balance": 1598.65,
+				"opening_balance": 1598.65,
+				"closed_at": null,
 				"bank": "DBS"
 			},
 			{
 				"id": "t1-d-acc-18",
 				"name": "Dense Account 18",
-				"balance": 1722.1,
+				"opening_balance": 1722.1,
+				"closed_at": null,
 				"bank": "UOB"
 			},
 			{
 				"id": "t1-d-acc-19",
 				"name": "Dense Account 19",
-				"balance": 1845.55,
+				"opening_balance": 1845.55,
+				"closed_at": null,
 				"bank": "Revolut"
 			},
 			{
 				"id": "t1-d-acc-20",
 				"name": "Dense Account 20",
-				"balance": 1969,
+				"opening_balance": 1969,
+				"closed_at": null,
 				"bank": "OCBC"
 			},
 			{
 				"id": "t1-d-acc-21",
 				"name": "Dense Account 21",
-				"balance": 2092.45,
+				"opening_balance": 2092.45,
+				"closed_at": null,
 				"bank": "DBS"
 			},
 			{
 				"id": "t1-d-acc-22",
 				"name": "Dense Account 22",
-				"balance": 2215.9,
+				"opening_balance": 2215.9,
+				"closed_at": null,
 				"bank": "UOB"
 			},
 			{
 				"id": "t1-d-acc-23",
 				"name": "Dense Account 23",
-				"balance": 2339.35,
+				"opening_balance": 2339.35,
+				"closed_at": null,
 				"bank": "Revolut"
 			},
 			{
 				"id": "t1-d-acc-24",
 				"name": "Dense Account 24",
-				"balance": 2462.8,
+				"opening_balance": 2462.8,
+				"closed_at": null,
 				"bank": "OCBC"
 			},
 			{
 				"id": "t1-d-acc-25",
 				"name": "Dense Account 25",
-				"balance": 2586.25,
+				"opening_balance": 2586.25,
+				"closed_at": null,
 				"bank": "DBS"
 			},
 			{
 				"id": "t1-d-acc-26",
 				"name": "Dense Account 26",
-				"balance": 2709.7,
+				"opening_balance": 2709.7,
+				"closed_at": null,
 				"bank": "UOB"
 			},
 			{
 				"id": "t1-d-acc-27",
 				"name": "Dense Account 27",
-				"balance": 2833.15,
+				"opening_balance": 2833.15,
+				"closed_at": null,
 				"bank": "Revolut"
 			},
 			{
 				"id": "t1-d-acc-28",
 				"name": "Dense Account 28",
-				"balance": 2956.6,
+				"opening_balance": 2956.6,
+				"closed_at": null,
 				"bank": "OCBC"
 			},
 			{
 				"id": "t1-d-acc-29",
 				"name": "Dense Account 29",
-				"balance": 3080.05,
+				"opening_balance": 3080.05,
+				"closed_at": null,
 				"bank": "DBS"
 			},
 			{
 				"id": "t1-d-acc-30",
 				"name": "Dense Account 30",
-				"balance": 3203.5,
+				"opening_balance": 3203.5,
+				"closed_at": null,
 				"bank": "UOB"
 			},
 			{
 				"id": "t1-d-acc-31",
 				"name": "Dense Account 31",
-				"balance": 3326.95,
+				"opening_balance": 3326.95,
+				"closed_at": null,
 				"bank": "Revolut"
 			},
 			{
 				"id": "t1-d-acc-32",
 				"name": "Dense Account 32",
-				"balance": 3450.4,
+				"opening_balance": 3450.4,
+				"closed_at": null,
 				"bank": "OCBC"
 			}
 		],

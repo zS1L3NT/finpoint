@@ -20,7 +20,13 @@ import { validationErrors as refusal } from "../support/validation-errors"
 workspace("empty")
 
 beforeEach(async () => {
-	await db.accounts.add({ id: "dbs", name: "DBS", balance: 0, bank: "DBS" })
+	await db.accounts.add({
+		id: "dbs",
+		name: "DBS",
+		opening_balance: 0,
+		closed_at: null,
+		bank: "DBS",
+	})
 	await db.categories.add({
 		id: "out",
 		name: "Out",

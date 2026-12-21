@@ -290,7 +290,13 @@ const overview = async () => {
 			excluded_from_comparisons: true,
 		},
 	])
-	await db.accounts.put({ id: "acc", name: "Card", balance: 0, bank: "DBS" })
+	await db.accounts.put({
+		id: "acc",
+		name: "Card",
+		opening_balance: 0,
+		closed_at: null,
+		bank: "DBS",
+	})
 	await db.statements.bulkPut([
 		{
 			id: "s1",

@@ -159,7 +159,8 @@ test("Backup: a backup with a wrongly typed field is refused and leaves the curr
 	const before = await stored()
 	const breaks: [string, keyof Backup["tables"], string, unknown][] = [
 		["Account", "accounts", "name", 7],
-		["Account", "accounts", "balance", "12"],
+		["Account", "accounts", "opening_balance", "12"],
+		["Account", "accounts", "closed_at", 20261015],
 		["Statement", "statements", "description", 12345],
 		["Statement", "statements", "amount", "-4.5"],
 		["Statement", "statements", "is_pending", true],
@@ -329,7 +330,7 @@ test("Backup: version 6 to 8 backups drop retired Monthly Budget fields and rest
 		}))
 		await restore(old)
 		expect((await stored()).monthly_budgets).toEqual(current)
-		expect((await exportData()).version).toBe(10)
+		expect((await exportData()).version).toBe(11)
 	}
 })
 
@@ -405,6 +406,28 @@ test("Backup: an older backup turns Location and People text into a Location and
 	const text = await download()
 	text.tables.records[0].location = "Home"
 	await expect(restore(text)).rejects.toThrow("invalid Record People or Location")
+})
+
+test("Backup: a version 10 backup's Account balance restores as its opening balance, and every Account restores open", async () => {
+	const balances = [120.5, -42, 0]
+	const old = await download()
+	old.version = 10
+	old.tables.accounts = old.tables.accounts.map(
+		({ opening_balance: _, closed_at: __, ...row }, index) => ({
+			...row,
+			balance: balances[index],
+		}),
+	)
+
+	await restore(old)
+
+	const accounts = (await stored()).accounts
+	expect(accounts.map(account => account.opening_balance)).toEqual(balances)
+	expect(accounts.every(account => account.closed_at === null && !("balance" in account))).toBe(
+		true,
+	)
+	delete old.tables.accounts[0].balance
+	await expect(restore(old)).rejects.toThrow("This backup contains an invalid Account.")
 })
 
 test("Backup: restore, a version 4 backup without rules, and reset all carry Statement Rules", async () => {

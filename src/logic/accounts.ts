@@ -100,6 +100,6 @@ export async function updateAccount(id: string, input: { name: string }) {
 export async function ensureAccount(id: string, name: string, bank: string) {
 	const existing = await db.accounts.get(id)
 	if (!existing) {
-		await db.accounts.add({ id, name, balance: 0, bank })
+		await db.accounts.add({ id, name, opening_balance: 0, closed_at: null, bank })
 	}
 }
