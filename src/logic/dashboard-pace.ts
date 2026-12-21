@@ -190,6 +190,26 @@ function forecastBudgets(
 	return budgets
 }
 
+function bucketByBudget(records: AnalyticsRecord[]) {
+	const map = new Map<string, AnalyticsRecord[]>()
+	for (const record of records) {
+		const id = record.monthly_budget_id ?? "unbudgeted"
+		let list = map.get(id)
+		if (!list) {
+			list = []
+			map.set(id, list)
+		}
+		list.push(record)
+	}
+	return map
+}
+
+function dailyByDay(daily: AnalyticsSummary["daily"]) {
+	const byDay: (AnalyticsSummary["daily"][number] | undefined)[] = Array(32)
+	for (const item of daily) byDay[Number(item.date.slice(-2))] = item
+	return byDay
+}
+
 function budgetForecasts(
 	date: DateTime,
 	today: DateTime,
@@ -198,10 +218,11 @@ function budgetForecasts(
 	budgets: ReturnType<typeof forecastBudgets>,
 ) {
 	const { scope, isCurrent, isFuture, actualEnd, actualRecords, futureRecords } = month
+	const actualByBudget = bucketByBudget(actualRecords)
+	const futureByBudget = bucketByBudget(futureRecords)
 	return budgets.map(budget => {
-		const matches = (r: AnalyticsRecord) => (r.monthly_budget_id ?? "unbudgeted") === budget.id
-		const actual = summarize(actualRecords.filter(matches))
-		const future = summarize(futureRecords.filter(matches))
+		const actual = summarize(actualByBudget.get(budget.id) ?? [])
+		const future = summarize(futureByBudget.get(budget.id) ?? [])
 		const projected = buildProjection(
 			date,
 			actual,
@@ -248,9 +269,9 @@ export function getMonthlyBudgetDaily(
 	const active = tables.monthlyBudgetRows
 	const spent = new Map<string, number>()
 	const unbudgeted = new Map<number, number>()
-	for (const record of tables.records) {
+	for (const record of tables.byMonth.get(monthKey) ?? []) {
 		const day = Number(record.datetime.slice(8, 10))
-		if (record.datetime.slice(0, 7) !== monthKey || day > elapsed) continue
+		if (day > elapsed) continue
 		const outflow = contribution(record.analytics_treatment, record.amount).spending / 100
 		if (outflow === 0) continue
 		if (record.monthly_budget_id) {
@@ -302,12 +323,11 @@ export function buildCashflowHistory(
 			if (!month.included) return []
 			let spending = 0
 			let income = 0
+			const days = dailyByDay(month.summary.daily)
 			const cumulative = Array.from(
 				{ length: DateTime.fromISO(month.start).daysInMonth ?? 30 },
 				(_, day) => {
-					const entry = month.summary.daily.find(
-						item => Number(item.date.slice(-2)) === day + 1,
-					)
+					const entry = days[day + 1]
 					spending += entry?.spending ?? 0
 					income += entry?.income ?? 0
 					return {
@@ -341,25 +361,25 @@ export function buildSeries(
 	const comparisonCumulative: Record<number, number> = {}
 	for (let d = 1; d <= days; d++) comparisonCumulative[d] = 0
 	for (const month of included) {
+		const monthDays = dailyByDay(month.summary.daily)
 		let monthTotal = 0
 		for (let day = 1; day <= days; day++) {
-			const entry = month.summary.daily.find(item => Number(item.date.slice(-2)) === day)
-			monthTotal += entry?.spending ?? 0
+			monthTotal += monthDays[day]?.spending ?? 0
 			comparisonCumulative[day] = (comparisonCumulative[day] ?? 0) + monthTotal
 		}
 	}
+	const actualDaysMap = dailyByDay(summary.daily)
+	const futureDaysMap = dailyByDay(futureSummary.daily)
 	let projectedSpending = summary.spending
 	return Array.from({ length: days }, (_, i) => {
 		const day = i + 1
 		const isActual = day <= actualDays
 		if (isActual) {
-			const entry = summary.daily.find(item => Number(item.date.slice(-2)) === day)
+			const entry = actualDaysMap[day]
 			income += entry?.income ?? 0
 			spending += entry?.spending ?? 0
 		}
-		const scheduled = isActual
-			? 0
-			: (futureSummary.daily.find(item => Number(item.date.slice(-2)) === day)?.spending ?? 0)
+		const scheduled = isActual ? 0 : (futureDaysMap[day]?.spending ?? 0)
 		if (!isActual && projectedDailySpending !== null) {
 			projectedSpending += projectedDailySpending + scheduled
 		}

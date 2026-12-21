@@ -1,10 +1,9 @@
 diff --git a/src/logic/dashboard-pace.ts b/src/logic/dashboard-pace.ts
-index 5796453a..2a9cd579 100644
 --- a/src/logic/dashboard-pace.ts
 +++ b/src/logic/dashboard-pace.ts
-@@ -364,7 +364,7 @@ export function buildSeries(
- 			? 0
- 			: (futureSummary.daily.find(item => Number(item.date.slice(-2)) === day)?.spending ?? 0)
+@@ -380,7 +380,7 @@ export function buildSeries(
+ 		}
+ 		const scheduled = isActual ? 0 : (futureDaysMap[day]?.spending ?? 0)
  		if (!isActual && projectedDailySpending !== null) {
 -			projectedSpending += projectedDailySpending + scheduled
 +			projectedSpending += projectedDailySpending
