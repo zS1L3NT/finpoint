@@ -2,13 +2,16 @@ import { useStore } from "@tanstack/react-form"
 import { useLiveQuery } from "dexie-react-hooks"
 import { AnimatePresence, motion } from "framer-motion"
 import { DateTime } from "luxon"
-import { useEffect, useRef, useState } from "react"
+import { useContext, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import {
+	LearnedContext,
+	LearnedLocationContext,
 	RECORD_FIELDS,
 	RecordAllocations,
 	RecordAnalytics,
 	RecordFields,
+	type RecordFormValues,
 	useAppForm,
 } from "@/components/dialogs/record-form-fields"
 import RuleSuggestions, { ruleValueLabel } from "@/components/form/rule-suggestions"
@@ -51,6 +54,7 @@ import type {
 	CategoryWithChildren,
 	MonthlyBudgetChoice,
 	RuleField,
+	RuleValue,
 	Statement,
 	TreatmentChoice,
 } from "@/types"
@@ -89,7 +93,6 @@ export default function RecordCreatorDialog({
 			[isOpen, statements.length],
 		) ?? []
 	const [accountId, setAccountId] = useState("")
-	const selectedAccount = manualAccounts.find(account => account.id === accountId)
 	const completions = useLiveQuery(() => recordCompletions(), []) ?? {
 		titles: [],
 		locations: [],
@@ -173,33 +176,13 @@ export default function RecordCreatorDialog({
 				amount: round2(statement.allocable_amount),
 			})),
 		},
-		onSubmit: ({ value }) =>
-			run(async () => {
+		onSubmit: ({ value }) => {
+			const similarIds = includeSimilar ? (similar ?? []).map(s => s.id) : []
+
+			return run(async () => {
 				setSubmitError("")
 				try {
-					const details = {
-						title: value.title,
-						people: value.people,
-						location: value.location,
-						to_location: value.split_location ? value.to_location : null,
-						description: value.description,
-						category_id: value.category_id,
-						treatment: value.treatment,
-						monthly_budget: value.monthly_budget,
-					}
-					const draft = { ...details, datetime: value.datetime, amount: value.amount }
-					if (accountId && !statements.length) await createManualRecord(accountId, draft)
-					else await createRecord({ ...draft, statements: value.statements })
-					// The selected Record already exists, so a failed batch must not invite a resubmit.
-					if (includeSimilar && similar?.length)
-						await createMatchingRecords(
-							details,
-							similar.map(s => s.id),
-						).then(
-							created =>
-								toast.success(`Created ${pluralize(created + 1, "Record")}.`),
-							() => toast.error("Created this Record, but not the similar ones."),
-						)
+					await saveRecord(value, similarIds, statements.length ? "" : accountId)
 					created.current = true
 					setIsOpen(false)
 					return true
@@ -215,31 +198,11 @@ export default function RecordCreatorDialog({
 					}
 					return false
 				}
-			}),
+			})
+		},
 		onSubmitInvalid: () => setSubmitError("Correct the highlighted fields, then save again."),
 	})
 
-	const analytics = useStore(form.store, state => ({
-		treatment: state.values.treatment,
-		categoryId: state.values.category_id,
-		amount: state.values.amount,
-		monthlyBudget: state.values.monthly_budget,
-	}))
-	const analyticsCategory = categoriesFlat.find(category => category.id === analytics.categoryId)
-
-	const current = useStore(form.store, state => state.values)
-	const learned = useLiveQuery(
-		() =>
-			ready
-				? recordSuggestions({
-						statementIds: statementKey.split(",").filter(Boolean),
-						title: current.title,
-						datetime: current.datetime,
-						people: current.people,
-					})
-				: undefined,
-		[ready, statementKey, current.title, current.datetime, current.people.join("\n")],
-	)
 	const applyRecommendation = (item: RecordSuggestion | RuleRecommendation) => {
 		if (item.field === "people")
 			form.setFieldValue(
@@ -321,9 +284,19 @@ export default function RecordCreatorDialog({
 		setAutofilledBy(applied)
 		setAutofillSettled(true)
 	}, [isOpen, statements, recommendations, form, categoriesFlat, applyRecommendation])
+	const chooseAccount = (id: string) => {
+		setAccountId(id)
+		if (id && !form.getFieldValue("datetime")) {
+			form.setFieldValue("datetime", DateTime.now().toFormat("yyyy-MM-dd'T'HH:mm"))
+			api.clearApiError("datetime")
+		}
+		api.clearApiError("account_id")
+	}
 	const touch = (field: RuleField) => {
 		touchedFields.current.add(field)
 		setAutofilledBy(current => {
+			if (!(field in current)) return current
+
 			const next = { ...current }
 			delete next[field]
 			return next
@@ -333,46 +306,21 @@ export default function RecordCreatorDialog({
 		autofilledBy[field]
 			? `Autofilled by the “${autofilledBy[field]}” Statement Rule.`
 			: undefined
-	const ruleSuggestions = (field: RuleField) => (
-		<RuleSuggestions
-			field={field}
-			value={
-				field === "location"
-					? {
-							from: current.location.trim(),
-							to: current.split_location ? current.to_location.trim() : null,
-						}
-					: field === "analytics_treatment"
-						? current.treatment.kind === "explicit"
-							? current.treatment.value
-							: ""
-						: field === "monthly_budget_id"
-							? current.monthly_budget.kind === "explicit"
-								? current.monthly_budget.id
-								: current.monthly_budget.kind === "category"
-									? (analyticsCategory?.default_monthly_budget_id ?? "")
-									: ""
-							: current[field]
-			}
-			suggestions={autofillSettled ? (learned?.chips ?? []) : []}
-			label={value => ruleValueLabel(field, value, categories, monthlyBudgets)}
-			disabled={
-				field === "monthly_budget_id" &&
-				!canUseMonthlyBudget(
-					effectiveTreatment(analytics.treatment, analyticsCategory?.analytics_treatment),
-					analytics.amount,
-				)
-			}
-			onApply={item => {
-				touch(field)
-				applyRecommendation(item)
-			}}
-		/>
-	)
 	const autofill = {
 		note: autofillNote,
 		touch,
-		suggestions: ruleSuggestions,
+		suggestions: (field: RuleField) => (
+			<FieldSuggestions
+				store={form.store}
+				field={field}
+				categories={categories}
+				monthlyBudgets={monthlyBudgets}
+				onApply={item => {
+					touch(field)
+					applyRecommendation(item)
+				}}
+			/>
+		),
 		datetime: statements.length ? datetimeNote : undefined,
 		amount: statements.length
 			? "Autopopulated from the available Statement amounts."
@@ -420,69 +368,45 @@ export default function RecordCreatorDialog({
 									<h3 className="text-sm font-semibold">Record information</h3>
 								) : null}
 
-								<RecordFields
-									accountField={
-										!statements.length &&
-										(manualAccounts.length > 0 || accountId) ? (
-											<SelectField
-												id="account_id"
-												label="Account"
-												placeholder="None (allocate later)"
-												value={accountId}
-												errors={api.getApiFieldErrors("account_id")}
-												items={[
-													{ value: "", label: "None (allocate later)" },
-													...manualAccounts.map(a => ({
-														value: a.id,
-														label: `${a.name} · ${formatCurrency(a.balance)}`,
-														short: a.name,
-													})),
-												]}
-												onChange={id => {
-													setAccountId(id)
-													if (id && !form.getFieldValue("datetime")) {
-														form.setFieldValue(
-															"datetime",
-															DateTime.now().toFormat(
-																"yyyy-MM-dd'T'HH:mm",
-															),
-														)
-														api.clearApiError("datetime")
-													}
-													api.clearApiError("account_id")
-												}}
-												hint={
-													selectedAccount &&
-													`Balance after saving ${formatCurrency(round2(selectedAccount.balance + current.amount))}`
-												}
-											/>
-										) : null
-									}
-									manual={!statements.length && !!accountId}
-									form={form}
-									fields={RECORD_FIELDS}
-									categories={categories}
-									completions={completions}
-									titleSuggestions={[
-										...(learned?.ranked.title ?? []),
-										...completions.titles,
-									]}
-									locationSuggestions={[
-										...new Set([
-											...(learned?.ranked.location ?? []),
-											...completions.locations.map(option => option.text),
-										]),
-									]}
-									api={api}
-									autofill={autofill}
-								/>
-								<RecordAnalytics
-									form={form}
-									fields={RECORD_FIELDS}
-									categories={categories}
-									monthlyBudgets={monthlyBudgets}
-									autofill={autofill}
-								/>
+								<LearnedSuggestions
+									store={form.store}
+									ready={ready}
+									statementKey={statementKey}
+									settled={autofillSettled}
+								>
+									<RecordFields
+										accountField={
+											!statements.length &&
+											(manualAccounts.length > 0 || accountId) ? (
+												<ManualAccountField
+													store={form.store}
+													accounts={manualAccounts}
+													accountId={accountId}
+													errors={api.getApiFieldErrors("account_id")}
+													onChange={chooseAccount}
+												/>
+											) : null
+										}
+										manual={!statements.length && !!accountId}
+										form={form}
+										fields={RECORD_FIELDS}
+										categories={categories}
+										completions={completions}
+										titleSuggestions={completions.titles}
+										locationSuggestions={completions.locations.map(
+											option => option.text,
+										)}
+										api={api}
+										autofill={autofill}
+									/>
+									<RecordAnalytics
+										form={form}
+										fields={RECORD_FIELDS}
+										categories={categories}
+										monthlyBudgets={monthlyBudgets}
+										autofill={autofill}
+									/>
+								</LearnedSuggestions>
 							</div>
 
 							<div
@@ -589,5 +513,201 @@ export default function RecordCreatorDialog({
 				</DialogContent>
 			)}
 		</Dialog>
+	)
+}
+
+async function saveRecord(value: RecordFormValues, similarIds: string[], accountId: string) {
+	const details = {
+		title: value.title,
+		people: value.people,
+		location: value.location,
+		to_location: value.split_location ? value.to_location : null,
+		description: value.description,
+		category_id: value.category_id,
+		treatment: value.treatment,
+		monthly_budget: value.monthly_budget,
+	}
+	const draft = { ...details, datetime: value.datetime, amount: value.amount }
+	if (accountId) await createManualRecord(accountId, draft)
+	else await createRecord({ ...draft, statements: value.statements })
+	// The selected Record already exists, so a failed batch must not invite a resubmit.
+	if (similarIds.length)
+		await createMatchingRecords(details, similarIds).then(
+			created => toast.success(`Created ${pluralize(created + 1, "Record")}.`),
+			() => toast.error("Created this Record, but not the similar ones."),
+		)
+}
+
+type FormStore = NonNullable<Parameters<typeof useStore>[0]> & {
+	get: () => { values: RecordFormValues }
+}
+
+/** Picks the Manual Account that pays; only its balance preview follows the Amount being typed. */
+function ManualAccountField({
+	store,
+	accounts,
+	accountId,
+	errors,
+	onChange,
+}: {
+	store: FormStore
+	accounts: Awaited<ReturnType<typeof listAccounts>>
+	accountId: string
+	errors: React.ComponentProps<typeof SelectField>["errors"]
+	onChange: (id: string) => void
+}) {
+	const amount = useStore(store, state => state.values.amount)
+	const selected = accounts.find(account => account.id === accountId)
+	return (
+		<SelectField
+			id="account_id"
+			label="Account"
+			placeholder="None (allocate later)"
+			value={accountId}
+			errors={errors}
+			items={[
+				{ value: "", label: "None (allocate later)" },
+				...accounts.map(a => ({
+					value: a.id,
+					label: `${a.name} · ${formatCurrency(a.balance)}`,
+					short: a.name,
+				})),
+			]}
+			onChange={onChange}
+			hint={
+				selected &&
+				`Balance after saving ${formatCurrency(round2(selected.balance + amount))}`
+			}
+		/>
+	)
+}
+
+/** The value the last render held, while the new one reads the same, so what depends on it holds still. */
+function useSame<T>(next: T) {
+	const [kept, setKept] = useState(next)
+	const same = JSON.stringify(kept) === JSON.stringify(next)
+	if (!same) setKept(next)
+	return same ? kept : next
+}
+
+/** Learns from the Title, date and People as they change, and hands the result to the fields below. */
+function LearnedSuggestions({
+	store,
+	ready,
+	statementKey,
+	settled,
+	children,
+}: {
+	store: FormStore
+	ready: boolean
+	statementKey: string
+	settled: boolean
+	children: React.ReactNode
+}) {
+	const title = useStore(store, state => state.values.title)
+	const datetime = useStore(store, state => state.values.datetime)
+	const people = useStore(store, state => state.values.people)
+	const learned = useLiveQuery(
+		() =>
+			ready
+				? recordSuggestions({
+						statementIds: statementKey.split(",").filter(Boolean),
+						title,
+						datetime,
+						people,
+					})
+				: undefined,
+		[ready, statementKey, title, datetime, people.join("\n")],
+	)
+	const chips = useSame(settled ? (learned?.chips ?? []) : [])
+	const ranked = useSame(learned?.ranked.title ?? [])
+	const location = useSame(learned?.ranked.location ?? [])
+
+	return (
+		<LearnedContext.Provider value={{ chips, title: ranked }}>
+			<LearnedLocationContext.Provider value={location}>
+				{children}
+			</LearnedLocationContext.Provider>
+		</LearnedContext.Provider>
+	)
+}
+
+function ruleFieldValue(
+	field: RuleField,
+	values: RecordFormValues,
+	categories: CategoryWithChildren[],
+): RuleValue {
+	if (field === "location")
+		return {
+			from: values.location.trim(),
+			to: values.split_location ? values.to_location.trim() : null,
+		}
+	if (field === "analytics_treatment")
+		return values.treatment.kind === "explicit" ? values.treatment.value : ""
+	if (field === "monthly_budget_id")
+		return values.monthly_budget.kind === "explicit"
+			? values.monthly_budget.id
+			: values.monthly_budget.kind === "category"
+				? (flatCategory(categories, values.category_id)?.default_monthly_budget_id ?? "")
+				: ""
+	return values[field]
+}
+
+const flatCategory = (categories: CategoryWithChildren[], id: string) =>
+	categories.flatMap(category => [category, ...category.children]).find(c => c.id === id)
+
+const sameRuleValue = (a: RuleValue, b: RuleValue) =>
+	a === b ||
+	(typeof a === "object" &&
+		typeof b === "object" &&
+		a !== null &&
+		b !== null &&
+		"from" in a &&
+		"from" in b &&
+		a.from === b.from &&
+		a.to === b.to)
+
+/** The chips for one field, reading only that field's value so other fields' typing leaves it alone. */
+function FieldSuggestions({
+	store,
+	field,
+	categories,
+	monthlyBudgets,
+	onApply,
+}: {
+	store: FormStore
+	field: RuleField
+	categories: CategoryWithChildren[]
+	monthlyBudgets: Awaited<ReturnType<typeof listMonthlyBudgets>> | undefined
+	onApply: (item: RecordSuggestion) => void
+}) {
+	const { chips } = useContext(LearnedContext)
+	const value = useStore(
+		store,
+		state => ruleFieldValue(field, state.values, categories),
+		sameRuleValue,
+	)
+	const disabled = useStore(
+		store,
+		state =>
+			field === "monthly_budget_id" &&
+			!canUseMonthlyBudget(
+				effectiveTreatment(
+					state.values.treatment,
+					flatCategory(categories, state.values.category_id)?.analytics_treatment,
+				),
+				state.values.amount,
+			),
+	)
+
+	return (
+		<RuleSuggestions
+			field={field}
+			value={value}
+			suggestions={chips}
+			label={item => ruleValueLabel(field, item, categories, monthlyBudgets)}
+			disabled={disabled}
+			onApply={onApply}
+		/>
 	)
 }
