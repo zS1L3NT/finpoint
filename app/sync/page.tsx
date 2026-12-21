@@ -8,6 +8,7 @@ import DriveOverwriteConfirmation from "@/components/dialogs/drive-overwrite-con
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
+import OfflineAppCard from "@/components/offline-app-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -19,7 +20,9 @@ import {
 	CardTitle,
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { useAppUpdate, useOnline } from "@/hooks/use-app-update"
 import { useSyncStatus } from "@/hooks/use-sync-status"
+import { applyUpdate, checkForUpdate } from "@/lib/app-update"
 import { cn } from "@/lib/utils"
 import {
 	resetSyncDisplay,
@@ -67,6 +70,7 @@ type BusyKey =
 	| "drive-pull"
 	| "drive-pause"
 	| "drive-disconnect"
+	| "app-update"
 
 type Op<T = void> = {
 	busy: BusyKey
@@ -259,6 +263,8 @@ export default function DataSettingsPage() {
 	const [now, setNow] = useState(() => Date.now())
 	const [dragging, setDragging] = useState(false)
 	const sync = useSyncStatus()
+	const appUpdate = useAppUpdate()
+	const online = useOnline()
 	const fileInputRef = useRef<HTMLInputElement>(null)
 	const counts = useLiveQuery(() => countWorkspaceRows(), []) ?? null
 
@@ -366,6 +372,14 @@ export default function DataSettingsPage() {
 				toast.success("Google Drive disconnected on this device.")
 			},
 			fail: "Could not disconnect.",
+		}),
+		checkUpdate: op({
+			busy: "app-update",
+			run: checkForUpdate,
+			done: hasUpdate => {
+				if (!hasUpdate) toast.success("Finpoint is up to date.")
+			},
+			fail: "Could not check for updates.",
 		}),
 	}
 
@@ -817,6 +831,15 @@ export default function DataSettingsPage() {
 							</CardContent>
 						</Card>
 					</div>
+
+					<OfflineAppCard
+						update={appUpdate}
+						online={online}
+						checking={appUpdate.checking || busy === "app-update"}
+						disabled={busy !== null}
+						onCheckUpdate={() => void perform(ops.checkUpdate)}
+						onApplyUpdate={applyUpdate}
+					/>
 
 					<Card className="gap-0 py-0">
 						<CardHeader className="border-b py-4">

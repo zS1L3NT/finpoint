@@ -13,14 +13,18 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { db } from "@/data/db"
 import { seedStarterDataOnce } from "@/data/seed"
 import { HistoryProvider } from "@/history"
+import { useAppUpdateToast } from "@/hooks/use-app-update"
 import { initializeAppearance } from "@/hooks/use-appearance"
 import { useSyncToasts } from "@/hooks/use-sync-toasts"
 import { UrlParamsProvider } from "@/hooks/use-url-params"
+import { registerAppWorker } from "@/lib/app-update"
 import { startAutoSync } from "@/logic/auto-sync"
 import { listCategoryIconNames } from "@/logic/categories"
+import { pathAccount, pathBudget } from "@/routes"
 
 function Boot() {
 	useSyncToasts()
+	useAppUpdateToast()
 	const [failed, setFailed] = useState<string | null>(null)
 
 	useEffect(() => {
@@ -32,6 +36,20 @@ function Boot() {
 			.then(preloadCategoryIcons)
 			.then(() => {
 				if (!cancelled) startAutoSync()
+			})
+			// Detail pages are rendered per id, so the worker saves each one up front for offline use.
+			.then(() =>
+				Promise.all([
+					db.accounts.toCollection().primaryKeys(),
+					db.budgets.toCollection().primaryKeys(),
+				]),
+			)
+			.then(([accounts, budgets]) => {
+				if (!cancelled)
+					void registerAppWorker([
+						...accounts.map(pathAccount),
+						...budgets.map(pathBudget),
+					])
 			})
 			.catch((cause: unknown) => {
 				if (!cancelled) {
