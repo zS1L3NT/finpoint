@@ -3,9 +3,10 @@
 // Invariants: same Account, a confirmed Statement with no Allocations, the same direction, and room
 // for the pending Allocations; the pending Allocations move to the replacement and the Pending
 // Statement is deleted in one transaction; candidates rank by the Statement similarity model
-// (D-082), and suggestions follow the description or an equal amount, never a date window.
+// (D-082), suggestions follow the description or an equal amount, never a date window, and
+// suggestion counts apply that same eligibility rule over one full-corpus snapshot.
 
-import { db, type StatementRow } from "@/data/db"
+import { type AllocationRow, db, type StatementRow } from "@/data/db"
 import { duplicateStatementIds, removeStatementDismissals } from "@/logic/duplicates"
 import { paginateItems } from "@/logic/pagination"
 import { getRecord } from "@/logic/records"
@@ -141,49 +142,106 @@ type ReplacementOptions = {
 	per_page?: number
 }
 
-async function replacementSimilarity() {
+type ReplacementSnapshot = {
+	statementsById: Map<string, StatementRow>
+	unallocatedConfirmedByAccount: Map<string, StatementRow[]>
+	allocationsByStatement: Map<string, AllocationRow[]>
+	similarity: (pendingId: string) => (statementId: string) => number
+}
+
+function isSuggestedReplacement(
+	candidate: ReplacementStatement,
+	pending: ReplacementStatement,
+	pendingAllocations: ReplacementAllocation[],
+	similarityScore: () => number,
+): boolean {
+	if (!(pending.amount > 0 ? candidate.amount > 0 : candidate.amount < 0)) return false
+	if (replacementReason(candidate, pending, pendingAllocations, []) !== null) return false
+	return (
+		toCents(candidate.amount) === toCents(pending.amount) || similarityScore() >= SAME_ACTIVITY
+	)
+}
+
+async function replacementSnapshot(): Promise<ReplacementSnapshot> {
 	const [statements, allocations, records] = await Promise.all([
 		db.statements.toArray(),
 		db.allocations.toArray(),
 		db.records.toArray(),
 	])
-	const similarity = descriptionSimilarity(statements)
+	const statementsById = new Map<string, StatementRow>()
+	for (const statement of statements) statementsById.set(statement.id, statement)
 	const titles = new Map(records.map(r => [r.id, r.title.toLowerCase()]))
-	const pendingIds = new Set(statements.filter(s => s.is_pending === 1).map(s => s.id))
+	const allocationsByStatement = new Map<string, AllocationRow[]>()
 	const byTitle = new Map<string, string[]>()
-	for (const a of allocations) {
-		const title = titles.get(a.record_id)
-		if (title === undefined || pendingIds.has(a.statement_id)) continue
-		const list = byTitle.get(title)
-		if (list) list.push(a.statement_id)
-		else byTitle.set(title, [a.statement_id])
+	for (const allocation of allocations) {
+		const list = allocationsByStatement.get(allocation.statement_id)
+		if (list) list.push(allocation)
+		else allocationsByStatement.set(allocation.statement_id, [allocation])
+
+		const title = titles.get(allocation.record_id)
+		if (title === undefined || statementsById.get(allocation.statement_id)?.is_pending === 1)
+			continue
+		const history = byTitle.get(title)
+		if (history) history.push(allocation.statement_id)
+		else byTitle.set(title, [allocation.statement_id])
+	}
+	const unallocatedConfirmedByAccount = new Map<string, StatementRow[]>()
+	for (const statement of statements) {
+		if (statement.is_pending !== 0 || allocationsByStatement.has(statement.id)) continue
+		const list = unallocatedConfirmedByAccount.get(statement.account_id)
+		if (list) list.push(statement)
+		else unallocatedConfirmedByAccount.set(statement.account_id, [statement])
 	}
 
-	return (pendingId: string) => {
-		const examples = [
-			pendingId,
-			...allocations
-				.filter(a => a.statement_id === pendingId)
-				.flatMap(a => byTitle.get(titles.get(a.record_id) ?? "") ?? []),
-		]
-		return (statementId: string) =>
-			Math.max(...examples.map(id => similarity.compare(id, statementId)))
+	const similarity = descriptionSimilarity(statements)
+
+	return {
+		statementsById,
+		unallocatedConfirmedByAccount,
+		allocationsByStatement,
+		similarity: (pendingId: string) => {
+			const examples = [
+				...new Set([
+					pendingId,
+					...(allocationsByStatement.get(pendingId) ?? []).flatMap(
+						a => byTitle.get(titles.get(a.record_id) ?? "") ?? [],
+					),
+				]),
+			]
+			return (statementId: string) =>
+				Math.max(...examples.map(id => similarity.compare(id, statementId)))
+		},
 	}
 }
 
 export async function replacementCandidates(pendingId: string, options: ReplacementOptions = {}) {
-	return rankReplacements(pendingId, options, await replacementSimilarity())
+	return rankReplacements(pendingId, options, await replacementSnapshot())
 }
 
 export async function suggestedReplacementCounts(pendingIds: string[]) {
+	if (!pendingIds.length) return {}
+	const snapshot = await replacementSnapshot()
 	const counts: Record<string, number> = {}
-	const similarity = await replacementSimilarity()
 	for (const id of pendingIds) {
-		const pending = await db.statements.get(id)
+		const pending = snapshot.statementsById.get(id)
 		if (pending?.is_pending !== 1) continue
-		counts[id] = (
-			await rankReplacements(id, { scope: "suggested", per_page: 1 }, similarity)
-		).total
+		const pendingShape = { ...pending, is_pending: true }
+		const pendingAllocations = snapshot.allocationsByStatement.get(id) ?? []
+		const candidates = snapshot.unallocatedConfirmedByAccount.get(pending.account_id) ?? []
+		const similarTo = snapshot.similarity(id)
+		let count = 0
+		for (const candidate of candidates) {
+			if (
+				isSuggestedReplacement(
+					{ ...candidate, is_pending: false },
+					pendingShape,
+					pendingAllocations,
+					() => similarTo(candidate.id),
+				)
+			)
+				count++
+		}
+		counts[id] = count
 	}
 	return counts
 }
@@ -191,65 +249,45 @@ export async function suggestedReplacementCounts(pendingIds: string[]) {
 async function rankReplacements(
 	pendingId: string,
 	options: ReplacementOptions,
-	similarity: Awaited<ReturnType<typeof replacementSimilarity>>,
+	snapshot: ReplacementSnapshot,
 ) {
-	const pending = await db.statements.get(pendingId)
+	const pending = snapshot.statementsById.get(pendingId)
 	if (!pending) throw new Error("Statement not found.")
 	if (pending.is_pending !== 1)
 		throw new ValidationError({ pending_statement: ["Choose a Pending Statement to replace."] })
 
 	const scope = options.scope ?? "suggested"
-	const pendingAllocations = await db.allocations
-		.where("statement_id")
-		.equals(pendingId)
-		.toArray()
+	const pendingShape = { ...pending, is_pending: true }
+	const pendingAllocations = snapshot.allocationsByStatement.get(pendingId) ?? []
+	const similarTo = snapshot.similarity(pendingId)
 
-	let rows = await db.statements.where("account_id").equals(pending.account_id).toArray()
-	rows = rows.filter(s => s.is_pending === 0)
-	const allocatedIds = new Set(
-		(
-			await db.allocations
-				.where("statement_id")
-				.anyOf(rows.map(s => s.id))
-				.toArray()
-		).map(a => a.statement_id),
-	)
-	rows = rows.filter(s => !allocatedIds.has(s.id))
-
-	if (scope === "suggested")
-		rows = rows.filter(s => (pending.amount > 0 ? s.amount > 0 : s.amount < 0))
+	let rows = snapshot.unallocatedConfirmedByAccount.get(pending.account_id) ?? []
 	if (options.query?.trim()) {
 		const q = options.query.trim().toLowerCase()
 		rows = rows.filter(s => maskDescription(s.description).toLowerCase().includes(q))
 	}
-
-	const pendingShape = { ...pending, is_pending: true }
-	const similarTo = similarity(pendingId)
-
-	let candidates = (await enrich(rows)).map(candidate => {
-		const reason = replacementReason(
-			{ ...candidate, account_id: pending.account_id, is_pending: false },
-			pendingShape,
-			pendingAllocations,
-			[],
-		)
-		return {
-			...candidate,
-			...replacementComparison(
-				{ ...candidate, account_id: pending.account_id, is_pending: false },
+	if (scope === "suggested")
+		rows = rows.filter(s =>
+			isSuggestedReplacement(
+				{ ...s, is_pending: false },
 				pendingShape,
 				pendingAllocations,
+				() => similarTo(s.id),
 			),
+		)
+
+	const candidates = (await enrich(rows)).map(candidate => {
+		const candidateShape = { ...candidate, account_id: pending.account_id, is_pending: false }
+		const reason = replacementReason(candidateShape, pendingShape, pendingAllocations, [])
+		return {
+			...candidate,
+			...replacementComparison(candidateShape, pendingShape, pendingAllocations),
 			similarity: similarTo(candidate.id),
 			can_replace: reason === null,
 			disabled_reason: reason,
 		}
 	})
 
-	if (scope === "suggested")
-		candidates = candidates.filter(
-			c => c.can_replace && (c.similarity >= SAME_ACTIVITY || c.is_exact_amount),
-		)
 	candidates.sort(
 		(a, b) =>
 			Number(b.similarity >= SAME_ACTIVITY) - Number(a.similarity >= SAME_ACTIVITY) ||

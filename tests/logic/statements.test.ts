@@ -772,3 +772,115 @@ test("Statement created by hand: its Account decides the status, and a Closed Ac
 	await updateAccount(bank.account_id, { name: "Bank", closed: true })
 	expect(await refused(createStatement(bank))).toEqual(["account_id"])
 })
+
+test("replacement suggestion counts: match ranked totals across exact amounts, similarity, history and exclusions", async () => {
+	expect(await suggestedReplacementCounts([])).toEqual({})
+
+	const outgoing = await placeholder({ description: "Orchid coffee", amount: -20 })
+	const incoming = await placeholder({ description: "Shop refund", amount: 30 })
+	const otherAccount = await placeholder({
+		account_id: "other",
+		description: "Orchid coffee",
+		amount: -20,
+	})
+	await record(-10, [{ statementId: outgoing, amount: -10 }], "Koufu Lunch")
+	await record(-5, [{ statementId: outgoing, amount: -5 }], "Extra")
+	await imported(
+		row("past-history-a", { description: "NETS QR KOUFU PTE LTD", amount: -8 }),
+		row("past-history-b", { description: "NETS QR BAKERY PTE LTD", amount: -8 }),
+		row("zero-pending", { description: "Orchid coffee", amount: 0, is_pending: 1 }),
+		row("zero-confirmed", { description: "Orchid coffee", amount: 0 }),
+		row("zero-refund", { description: "Shop refund", amount: 0 }),
+		row("exact-cents", { description: "Unrelated shop", amount: -20.009 }),
+		row("off-cents", { description: "Unrelated shop", amount: -20.01 }),
+		row("similar-fit", { description: "Orchid coffee", amount: -25 }),
+		row("similar-small", { description: "Orchid coffee", amount: -12 }),
+		row("history-fit", { description: "NETS QR KOUFU PTE LTD", amount: -18 }),
+		row("allocated-fit", { description: "Orchid coffee", amount: -20 }),
+		row("opposite", { description: "Orchid coffee", amount: 20 }),
+		row("refund-fit", { description: "Shop refund", amount: 30 }),
+		row("refund-out", { description: "Shop refund", amount: -30 }),
+		row("other-fit", { account_id: "other", description: "Orchid coffee", amount: -20 }),
+	)
+	await record(-8, [{ statementId: "past-history-a", amount: -8 }], "koufu lunch")
+	await record(-8, [{ statementId: "past-history-b", amount: -8 }], "koufu lunch")
+	await record(-20, [{ statementId: "allocated-fit", amount: -20 }])
+
+	const counts = await suggestedReplacementCounts([
+		outgoing,
+		"missing",
+		"exact-cents",
+		outgoing,
+		incoming,
+		otherAccount,
+		"zero-pending",
+	])
+	expect(counts).toEqual({
+		[outgoing]: 3,
+		[incoming]: 1,
+		[otherAccount]: 1,
+		"zero-pending": 2,
+	})
+	expect(Object.keys(counts)).toEqual([outgoing, incoming, otherAccount, "zero-pending"])
+	for (const id of [outgoing, incoming, otherAccount, "zero-pending"]) {
+		expect(counts[id]).toBe((await replacementCandidates(id)).total)
+	}
+})
+
+test("replacement suggestion counts: live queries refresh when Statements, Allocations or historical Record titles change", async () => {
+	const p = await placeholder({ description: "Lunch note", amount: -20 })
+	await record(-10, [{ statementId: p, amount: -10 }], "Koufu lunch")
+	await imported(row("past", { description: "NETS QR KOUFU PTE LTD", amount: -8 }))
+	const historyRecord = await record(-8, [{ statementId: "past", amount: -8 }], "Other meal")
+
+	const first: Record<string, number>[] = []
+	const second: Record<string, number>[] = []
+	const wakes: Array<() => boolean> = []
+	const waitFor = (history: Record<string, number>[], expected: number) =>
+		new Promise<void>((resolve, reject) => {
+			const check = () => {
+				if (history.at(-1)?.[p] !== expected) return false
+				clearTimeout(timer)
+				resolve()
+				return true
+			}
+			const timer = setTimeout(
+				() => reject(new Error(`expected ${expected}, saw ${JSON.stringify(history)}`)),
+				1000,
+			)
+			if (!check()) wakes.push(check)
+		})
+	const notify = () => {
+		for (let i = wakes.length - 1; i >= 0; i--) {
+			const wake = wakes[i]
+			if (wake && wake()) wakes.splice(i, 1)
+		}
+	}
+	const sub1 = liveQuery(() => suggestedReplacementCounts([p])).subscribe(counts => {
+		first.push(counts)
+		notify()
+	})
+	const sub2 = liveQuery(() => suggestedReplacementCounts([p])).subscribe(counts => {
+		second.push(counts)
+		notify()
+	})
+	try {
+		await Promise.all([waitFor(first, 0), waitFor(second, 0)])
+
+		await imported(row("exact", { description: "Unrelated", amount: -20 }))
+		await Promise.all([waitFor(first, 1), waitFor(second, 1)])
+
+		await record(-20, [{ statementId: "exact", amount: -20 }])
+		await Promise.all([waitFor(first, 0), waitFor(second, 0)])
+
+		await imported(row("koufu", { description: "NETS QR KOUFU PTE LTD", amount: -12 }))
+		await db.records.update(historyRecord, { title: "Koufu Lunch" })
+		await Promise.all([waitFor(first, 1), waitFor(second, 1)])
+
+		await record(-5, [{ statementId: p, amount: -5 }], "Extra")
+		await Promise.all([waitFor(first, 0), waitFor(second, 0)])
+	} finally {
+		sub1.unsubscribe()
+		sub2.unsubscribe()
+	}
+})
