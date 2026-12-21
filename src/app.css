@@ -299,9 +299,14 @@
     animation: row-fade 180ms var(--ease-out) backwards;
 }
 
+.card-enter-cascade {
+    animation: row-refilter 220ms var(--ease-out) var(--row-delay, 0ms) backwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .row-enter-cascade,
-    .row-enter-refilter {
+    .row-enter-refilter,
+    .card-enter-cascade {
         animation-name: row-fade;
     }
 }

@@ -1,9 +1,9 @@
 "use client"
 
+import { useWindowVirtualizer } from "@tanstack/react-virtual"
 import { useLiveQuery } from "dexie-react-hooks"
-import { AnimatePresence, motion } from "framer-motion"
 import Link from "next/link"
-import { useMemo, useState } from "react"
+import { Fragment, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import DuplicateReviewDialog from "@/components/dialogs/duplicate-review"
 import UrlSearchInput from "@/components/form/url-search-input"
@@ -34,7 +34,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import WorkflowTabs from "@/components/workflow-tabs"
 import { useDefaultPageSize } from "@/hooks/use-settings"
 import { useUrlParams } from "@/hooks/use-url-params"
-import { cardEnter, SPRING, TRANSITION } from "@/lib/motion"
+import { useVirtualScrollMargin } from "@/hooks/use-virtual-scroll-margin"
+import { cardEnterProps } from "@/lib/motion"
 import { classForCurrency, cn, formatCurrency, pluralize, selectableAccounts } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
 import {
@@ -49,6 +50,13 @@ import {
 } from "@/logic/duplicates"
 import { paginateItems, parsePage, parsePageSize } from "@/logic/pagination"
 import { pathStatement } from "@/routes"
+
+const GROUP_GAP_PX = 16
+const STATEMENT_GAP_PX = 8
+const GROUP_OVERSCAN = 2
+const STATEMENT_OVERSCAN = 6
+const GROUP_VIRTUAL_THRESHOLD = 6
+const STATEMENT_VIRTUAL_THRESHOLD = 16
 
 const VIEWS = {
 	suggested: {
@@ -74,10 +82,19 @@ const VIEWS = {
 	},
 } as const
 
-const CARD_MOTION = {
-	layout: "position",
-	exit: { opacity: 0, scale: 0.97, transition: TRANSITION.fast },
-} as const
+type GroupSelection = { kept: string; deleted: string[] }
+
+const EMPTY_SELECTION: GroupSelection = { kept: "", deleted: [] }
+
+function groupKey(view: string, group: DuplicateGroup) {
+	return `${view}-${group.statements.map(s => s.id).join(",")}-${group.pairs.map(p => pairKey(...p)).join(",")}`
+}
+
+type DismissedPair = Awaited<ReturnType<typeof dismissedDuplicatePairs>>[number]
+
+function dismissedPairKey(pair: DismissedPair) {
+	return `dismissed-${pairKey(pair.statements[0].id, pair.statements[1].id)}`
+}
 
 export default function FixDuplicatesPage() {
 	const { params, setParams } = useUrlParams()
@@ -107,8 +124,13 @@ export default function FixDuplicatesPage() {
 			),
 		[dismissals],
 	)
+	const accountNames = useMemo(
+		() => new Map(accounts?.map(account => [account.id, account.name])),
+		[accounts],
+	)
 	const [review, setReview] = useState<FixDuplicatesInput | null>(null)
 	const [busy, setBusy] = useState(false)
+	const [selections, setSelections] = useState<Record<string, GroupSelection>>({})
 
 	const updateParams = (changes: Record<string, string>) => setParams({ ...changes, page: null })
 	const updateQuery = (value: string) =>
@@ -151,7 +173,8 @@ export default function FixDuplicatesPage() {
 				}
 	const filterCount = [query, accountId].filter(Boolean).length
 	const accountName = (statement?: DuplicateStatement) =>
-		accounts?.find(a => a.id === statement?.account_id)?.name ?? "Account"
+		(statement?.account_id ? accountNames.get(statement.account_id) : undefined) ?? "Account"
+	const listKey = `${view}:${page.current_page}:${page.per_page}:${query}:${accountId}`
 
 	return (
 		<PageContent>
@@ -226,37 +249,34 @@ export default function FixDuplicatesPage() {
 			dismissals === undefined ||
 			accounts === undefined ||
 			defaultPageSize === undefined ? null : (
-				<motion.div
-					initial={{ opacity: 0, y: 6 }}
-					animate={{ opacity: 1, y: 0 }}
-					transition={TRANSITION.base}
-					className="grid gap-4"
-				>
-					<AnimatePresence mode="popLayout">
-						{page.kind === "pairs"
-							? page.data.map((pair, index) => (
-									<motion.section
-										key={`dismissed-${pairKey(pair.statements[0].id, pair.statements[1].id)}`}
-										{...CARD_MOTION}
-										{...cardEnter(index)}
+				<div className="grid gap-4">
+					{page.kind === "pairs" ? (
+						page.data.length ? (
+							<VirtualizedDuplicateList
+								items={page.data}
+								listKey={listKey}
+								getKey={dismissedPairKey}
+								estimateSize={() => 156}
+								renderItem={(pair, index, itemProps) => (
+									<section
+										{...itemProps}
 										data-slot="duplicate-group-item"
-										transition={{
-											...cardEnter(index).transition,
-											layout: SPRING.snappy,
-										}}
-										className="grid gap-3 rounded-xl border bg-card p-4"
+										className={cn(
+											"grid gap-3 rounded-xl border bg-card p-4",
+											itemProps.className,
+										)}
 									>
 										<GroupHeader
 											accountName={accountName(pair.statements[0])}
 											statement={pair.statements[0]}
 										/>
-										{pair.statements.map((s, index) => (
+										{pair.statements.map((s, statementIndex) => (
 											<Link
 												key={s.id}
 												href={pathStatement(s.id)}
 												className="min-w-0 break-words text-sm font-medium underline-offset-4 hover:underline"
 											>
-												{dismissedHighlights.get(pair)?.[index]}
+												{dismissedHighlights.get(pair)?.[statementIndex]}
 											</Link>
 										))}
 										<Button
@@ -279,32 +299,41 @@ export default function FixDuplicatesPage() {
 											/>
 											Restore suggestion
 										</Button>
-									</motion.section>
-								))
-							: page.data.map((group, index) => (
-									<motion.div
-										key={`${view}-${group.statements.map(s => s.id).join(",")}-${group.pairs.map(p => pairKey(...p)).join(",")}`}
-										{...CARD_MOTION}
-										{...cardEnter(index)}
-										data-slot="duplicate-group-item"
-										transition={{
-											...cardEnter(index).transition,
-											layout: SPRING.snappy,
-										}}
-									>
+									</section>
+								)}
+							/>
+						) : null
+					) : page.data.length ? (
+						<VirtualizedDuplicateList
+							items={page.data}
+							listKey={listKey}
+							getKey={group => groupKey(view, group)}
+							estimateSize={group => 124 + group.statements.length * 82}
+							renderItem={(group, _index, itemProps) => {
+								const key = groupKey(view, group)
+								const selection = selections[key] ?? EMPTY_SELECTION
+								return (
+									<div {...itemProps} data-slot="duplicate-group-item">
 										<DuplicateGroupCard
 											group={group}
 											ignoreDescriptions={view === "all"}
 											accountName={accountName(group.statements[0])}
 											busy={busy}
+											kept={selection.kept}
+											deleted={selection.deleted}
+											onSelectionChange={next =>
+												setSelections(prev => ({ ...prev, [key]: next }))
+											}
 											onReview={setReview}
 											onDismiss={(a, b) =>
 												action(() => dismissDuplicatePair(a, b))
 											}
 										/>
-									</motion.div>
-								))}
-					</AnimatePresence>
+									</div>
+								)
+							}}
+						/>
+					) : null}
 					{!page.total ? (
 						<Empty className="border">
 							<EmptyHeader>
@@ -325,7 +354,7 @@ export default function FixDuplicatesPage() {
 						page={page.current_page}
 						lastPage={page.last_page}
 					/>
-				</motion.div>
+				</div>
 			)}
 			<DuplicateReviewDialog
 				input={review}
@@ -337,6 +366,151 @@ export default function FixDuplicatesPage() {
 			/>
 		</PageContent>
 	)
+}
+
+type VirtualItemProps = {
+	ref: (node: HTMLElement | null) => void
+	"data-index": number
+	role?: string
+	"aria-setsize"?: number
+	"aria-posinset"?: number
+	className?: string
+	style?: React.CSSProperties
+}
+
+function VirtualizedDuplicateList<T>({
+	items,
+	listKey,
+	getKey,
+	estimateSize,
+	renderItem,
+}: {
+	items: T[]
+	listKey: string
+	getKey: (item: T) => string
+	estimateSize: (item: T) => number
+	renderItem: (item: T, index: number, props: VirtualItemProps) => React.ReactNode
+}) {
+	if (items.length <= GROUP_VIRTUAL_THRESHOLD) {
+		return (
+			<div className="grid gap-4">
+				{items.map((item, index) => {
+					const enter = cardEnterProps(index)
+					return (
+						<Fragment key={getKey(item)}>
+							{renderItem(item, index, {
+								ref: () => undefined,
+								"data-index": index,
+								className: enter.className,
+								style: enter.style,
+							})}
+						</Fragment>
+					)
+				})}
+			</div>
+		)
+	}
+	return (
+		<WindowedDuplicateList
+			items={items}
+			listKey={listKey}
+			getKey={getKey}
+			estimateSize={estimateSize}
+			renderItem={renderItem}
+		/>
+	)
+}
+
+function WindowedDuplicateList<T>({
+	items,
+	listKey,
+	getKey,
+	estimateSize,
+	renderItem,
+}: {
+	items: T[]
+	listKey: string
+	getKey: (item: T) => string
+	estimateSize: (item: T) => number
+	renderItem: (item: T, index: number, props: VirtualItemProps) => React.ReactNode
+}) {
+	"use no memo"
+	const listRef = useRef<HTMLDivElement>(null)
+	const scrollMargin = useVirtualScrollMargin(listRef)
+	const virtualizer = useWindowVirtualizer({
+		count: items.length,
+		getItemKey: index => {
+			const item = items[index]
+			return item ? getKey(item) : index
+		},
+		estimateSize: index => {
+			const item = items[index]
+			return item ? estimateSize(item) : 220
+		},
+		gap: GROUP_GAP_PX,
+		overscan: GROUP_OVERSCAN,
+		scrollMargin,
+		useFlushSync: false,
+		initialRect: {
+			width: typeof window !== "undefined" ? window.innerWidth : 1280,
+			height: typeof window !== "undefined" ? window.innerHeight : 900,
+		},
+	})
+
+	const mountRef = useRef<{
+		listKey: string
+		scrolled: boolean
+		mountedKeys: Set<string>
+	} | null>(null)
+	if (!mountRef.current || mountRef.current.listKey !== listKey) {
+		mountRef.current = { listKey, scrolled: false, mountedKeys: new Set() }
+	}
+	const mount = mountRef.current
+	if ((virtualizer.scrollOffset ?? 0) > 0) mount.scrolled = true
+
+	const virtualItems = virtualizer.getVirtualItems()
+	const first = virtualItems[0]
+	const last = virtualItems.at(-1)
+	const totalSize = virtualizer.getTotalSize()
+	const topPad =
+		first && first.index > 0 ? Math.max(0, first.start - scrollMargin - GROUP_GAP_PX) : 0
+	const bottomPad =
+		last && last.index < items.length - 1
+			? Math.max(0, totalSize - (last.end - scrollMargin) - GROUP_GAP_PX)
+			: 0
+	const isWindowed = virtualItems.length < items.length
+	const prevMounted = mount.mountedKeys
+	const nextMounted = new Set<string>()
+
+	const rendered = (
+		<div ref={listRef} role={isWindowed ? "list" : undefined} className="grid gap-4">
+			{topPad > 0 ? <div aria-hidden="true" style={{ height: topPad }} /> : null}
+			{virtualItems.map(vItem => {
+				const item = items[vItem.index]
+				if (!item) return null
+				const key = getKey(item)
+				nextMounted.add(key)
+				const skipEnter = mount.scrolled && !prevMounted.has(key)
+				const enter = skipEnter ? undefined : cardEnterProps(vItem.index)
+				return (
+					<Fragment key={key}>
+						{renderItem(item, vItem.index, {
+							ref: virtualizer.measureElement,
+							"data-index": vItem.index,
+							role: isWindowed ? "listitem" : undefined,
+							"aria-setsize": isWindowed ? items.length : undefined,
+							"aria-posinset": isWindowed ? vItem.index + 1 : undefined,
+							className: enter?.className,
+							style: enter?.style,
+						})}
+					</Fragment>
+				)
+			})}
+			{bottomPad > 0 ? <div aria-hidden="true" style={{ height: bottomPad }} /> : null}
+		</div>
+	)
+	mount.mountedKeys = nextMounted
+	return rendered
 }
 
 function GroupHeader({
@@ -373,6 +547,9 @@ function DuplicateGroupCard({
 	ignoreDescriptions,
 	accountName,
 	busy,
+	kept,
+	deleted,
+	onSelectionChange,
 	onReview,
 	onDismiss,
 }: {
@@ -380,11 +557,12 @@ function DuplicateGroupCard({
 	ignoreDescriptions: boolean
 	accountName: string
 	busy: boolean
+	kept: string
+	deleted: string[]
+	onSelectionChange: (next: GroupSelection) => void
 	onReview: (input: FixDuplicatesInput) => void
 	onDismiss: (a: string, b: string) => void
 }) {
-	const [kept, setKept] = useState("")
-	const [deleted, setDeleted] = useState<string[]>([])
 	const highlights = useMemo(
 		() => highlightDescriptions(group.statements.map(s => s.description)),
 		[group.statements],
@@ -401,6 +579,103 @@ function DuplicateGroupCard({
 	}, [group.pairs])
 	const canDelete = (keepId: string, id: string) =>
 		keepId !== id && (ignoreDescriptions || neighbours.get(keepId)?.has(id) === true)
+
+	const renderStatement = (
+		s: DuplicateStatement,
+		index: number,
+		extra?: {
+			ref?: (node: HTMLElement | null) => void
+			"data-index"?: number
+			role?: string
+			"aria-setsize"?: number
+			"aria-posinset"?: number
+		},
+	) => (
+		<div
+			key={s.id}
+			{...extra}
+			className={cn(
+				"grid min-w-0 gap-3 rounded-lg border p-3 transition-colors duration-150 ease-out sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start",
+				kept === s.id && "border-emerald-500/40 bg-emerald-500/5",
+				deleted.includes(s.id) && "border-destructive/40 bg-destructive/5",
+				kept && kept !== s.id && !canDelete(kept, s.id) && "opacity-60",
+			)}
+		>
+			<div className="min-w-0">
+				<Link
+					href={pathStatement(s.id)}
+					className={cn(
+						"break-words whitespace-pre-wrap text-sm font-medium underline-offset-4 hover:underline",
+						deleted.includes(s.id) &&
+							"text-muted-foreground line-through decoration-destructive/40",
+					)}
+				>
+					{highlights[index]}
+				</Link>
+				<p className="mt-1 text-xs text-muted-foreground">
+					{formatRowTime(s.datetime, true) && `${formatRowTime(s.datetime, true)} · `}
+					{group.allocationCounts[s.id]
+						? pluralize(group.allocationCounts[s.id] ?? 0, "Allocation")
+						: "No Allocations"}
+				</p>
+				{kept && kept !== s.id && !canDelete(kept, s.id) ? (
+					<p className="mt-1.5 text-xs text-muted-foreground">
+						Not suggested as a duplicate of the kept Statement
+					</p>
+				) : null}
+			</div>
+			<div className="flex flex-wrap items-center gap-2 sm:flex-col sm:items-end">
+				<ToggleGroup
+					type="single"
+					aria-label={`Action for ${s.description}`}
+					value={kept === s.id ? "keep" : deleted.includes(s.id) ? "delete" : ""}
+					disabled={busy}
+					className="border bg-transparent"
+					onValueChange={value => {
+						if (value === "keep") {
+							onSelectionChange({
+								kept: s.id,
+								deleted: deleted.filter(id => canDelete(s.id, id)),
+							})
+						} else if (kept === s.id) {
+							onSelectionChange(EMPTY_SELECTION)
+						} else {
+							onSelectionChange({
+								kept,
+								deleted:
+									value === "delete"
+										? [...deleted, s.id]
+										: deleted.filter(id => id !== s.id),
+							})
+						}
+					}}
+				>
+					<ToggleGroupItem value="keep" aria-label={`Keep ${s.description}`}>
+						Keep
+					</ToggleGroupItem>
+					<ToggleGroupItem
+						value="delete"
+						aria-label={`Delete ${s.description}`}
+						disabled={!kept || !canDelete(kept, s.id)}
+					>
+						Delete
+					</ToggleGroupItem>
+				</ToggleGroup>
+				{!ignoreDescriptions && kept && canDelete(kept, s.id) ? (
+					<Button
+						variant="ghost"
+						size="sm"
+						disabled={busy}
+						onClick={() => onDismiss(kept, s.id)}
+					>
+						<IconifyIcon icon="lucide:split" data-icon="inline-start" />
+						Not a duplicate
+					</Button>
+				) : null}
+			</div>
+		</div>
+	)
+
 	return (
 		<section className="grid gap-4 rounded-xl border bg-card p-4">
 			<GroupHeader accountName={accountName} statement={group.statements[0]}>
@@ -408,91 +683,16 @@ function DuplicateGroupCard({
 					<Badge variant="outline">{group.statements.length} Statements</Badge>
 				) : null}
 			</GroupHeader>
-			<div className="grid gap-2">
-				{group.statements.map((s, index) => (
-					<div
-						key={s.id}
-						className={cn(
-							"grid min-w-0 gap-3 rounded-lg border p-3 transition-colors duration-150 ease-out sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start",
-							kept === s.id && "border-emerald-500/40 bg-emerald-500/5",
-							deleted.includes(s.id) && "border-destructive/40 bg-destructive/5",
-							kept && kept !== s.id && !canDelete(kept, s.id) && "opacity-60",
-						)}
-					>
-						<div className="min-w-0">
-							<Link
-								href={pathStatement(s.id)}
-								className={cn(
-									"break-words whitespace-pre-wrap text-sm font-medium underline-offset-4 hover:underline",
-									deleted.includes(s.id) &&
-										"text-muted-foreground line-through decoration-destructive/40",
-								)}
-							>
-								{highlights[index]}
-							</Link>
-							<p className="mt-1 text-xs text-muted-foreground">
-								{formatRowTime(s.datetime, true) &&
-									`${formatRowTime(s.datetime, true)} · `}
-								{group.allocationCounts[s.id]
-									? pluralize(group.allocationCounts[s.id] ?? 0, "Allocation")
-									: "No Allocations"}
-							</p>
-							{kept && kept !== s.id && !canDelete(kept, s.id) ? (
-								<p className="mt-1.5 text-xs text-muted-foreground">
-									Not suggested as a duplicate of the kept Statement
-								</p>
-							) : null}
-						</div>
-						<div className="flex flex-wrap items-center gap-2 sm:flex-col sm:items-end">
-							<ToggleGroup
-								type="single"
-								aria-label={`Action for ${s.description}`}
-								value={
-									kept === s.id ? "keep" : deleted.includes(s.id) ? "delete" : ""
-								}
-								disabled={busy}
-								className="border bg-transparent"
-								onValueChange={value => {
-									if (value === "keep") {
-										setKept(s.id)
-										setDeleted(deleted.filter(id => canDelete(s.id, id)))
-									} else if (kept === s.id) {
-										setKept("")
-										setDeleted([])
-									} else
-										setDeleted(
-											value === "delete"
-												? [...deleted, s.id]
-												: deleted.filter(id => id !== s.id),
-										)
-								}}
-							>
-								<ToggleGroupItem value="keep" aria-label={`Keep ${s.description}`}>
-									Keep
-								</ToggleGroupItem>
-								<ToggleGroupItem
-									value="delete"
-									aria-label={`Delete ${s.description}`}
-									disabled={!kept || !canDelete(kept, s.id)}
-								>
-									Delete
-								</ToggleGroupItem>
-							</ToggleGroup>
-							{!ignoreDescriptions && kept && canDelete(kept, s.id) ? (
-								<Button
-									variant="ghost"
-									size="sm"
-									disabled={busy}
-									onClick={() => onDismiss(kept, s.id)}
-								>
-									<IconifyIcon icon="lucide:split" data-icon="inline-start" />
-									Not a duplicate
-								</Button>
-							) : null}
-						</div>
-					</div>
-				))}
-			</div>
+			{group.statements.length > STATEMENT_VIRTUAL_THRESHOLD ? (
+				<VirtualizedGroupStatements
+					statements={group.statements}
+					renderStatement={renderStatement}
+				/>
+			) : (
+				<div className="grid gap-2">
+					{group.statements.map((s, index) => renderStatement(s, index))}
+				</div>
+			)}
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<div className="flex flex-wrap items-center gap-2">
 					<p className="text-xs text-muted-foreground">
@@ -525,6 +725,70 @@ function DuplicateGroupCard({
 				</Button>
 			</div>
 		</section>
+	)
+}
+
+function VirtualizedGroupStatements({
+	statements,
+	renderStatement,
+}: {
+	statements: DuplicateStatement[]
+	renderStatement: (
+		statement: DuplicateStatement,
+		index: number,
+		extra?: {
+			ref?: (node: HTMLElement | null) => void
+			"data-index"?: number
+			role?: string
+			"aria-setsize"?: number
+			"aria-posinset"?: number
+		},
+	) => React.ReactNode
+}) {
+	"use no memo"
+	const listRef = useRef<HTMLDivElement>(null)
+	const scrollMargin = useVirtualScrollMargin(listRef)
+	const virtualizer = useWindowVirtualizer({
+		count: statements.length,
+		getItemKey: index => statements[index]?.id ?? index,
+		estimateSize: () => 82,
+		gap: STATEMENT_GAP_PX,
+		overscan: STATEMENT_OVERSCAN,
+		scrollMargin,
+		useFlushSync: false,
+		initialRect: {
+			width: typeof window !== "undefined" ? window.innerWidth : 1280,
+			height: typeof window !== "undefined" ? window.innerHeight : 900,
+		},
+	})
+	const virtualItems = virtualizer.getVirtualItems()
+	const first = virtualItems[0]
+	const last = virtualItems.at(-1)
+	const totalSize = virtualizer.getTotalSize()
+	const topPad =
+		first && first.index > 0 ? Math.max(0, first.start - scrollMargin - STATEMENT_GAP_PX) : 0
+	const bottomPad =
+		last && last.index < statements.length - 1
+			? Math.max(0, totalSize - (last.end - scrollMargin) - STATEMENT_GAP_PX)
+			: 0
+	const isWindowed = virtualItems.length < statements.length
+
+	return (
+		<div ref={listRef} role={isWindowed ? "list" : undefined} className="grid gap-2">
+			{topPad > 0 ? <div aria-hidden="true" style={{ height: topPad }} /> : null}
+			{virtualItems.map(vItem => {
+				const statement = statements[vItem.index]
+				if (!statement) return null
+				return renderStatement(statement, vItem.index, {
+					ref: virtualizer.measureElement,
+					"data-index": vItem.index,
+					role: isWindowed ? "listitem" : undefined,
+					"aria-setsize": isWindowed ? statements.length : undefined,
+					"aria-posinset": isWindowed ? vItem.index + 1 : undefined,
+				})
+			})}
+			{bottomPad > 0 ? <div aria-hidden="true" style={{ height: bottomPad }} /> : null}
+		</div>
 	)
 }
 
