@@ -302,23 +302,31 @@ export async function learnWeights(
 		const train = relevant.slice(0, Math.floor(relevant.length * 0.75))
 		const check = relevant.slice(train.length)
 		const titled = field !== "title" && train.some(({ columns }) => columns.titledSize > 0)
-		let weights = startingWeights(field)
+		const starting = startingWeights(field)
+		let weights = starting
 		if (train.length >= MIN_CASES) {
+			const scored = new Map<string, number>()
 			let best = await hits(train, weights)
 			const margin = Math.max(2, train.length * 0.02)
 			for (let pass = 0; pass < 2; pass++)
 				for (const key of Object.keys(CHOICES) as (keyof Weights)[])
 					for (const choice of CHOICES[key]) {
+						if (best + margin >= train.length) break
 						if (choice === weights[key] || (key === "title" && !titled)) continue
 						const trial = { ...weights, [key]: choice }
-						const score = await hits(train, trial)
+						const tried = Object.values(trial).join()
+						const score = scored.get(tried) ?? (await hits(train, trial))
+						scored.set(tried, score)
 						if (score > best + margin) {
 							best = score
 							weights = trial
 						}
 					}
-			if ((await hits(check, weights)) < (await hits(check, startingWeights(field))))
-				weights = startingWeights(field)
+			if (
+				weights !== starting &&
+				(await hits(check, weights)) < (await hits(check, starting))
+			)
+				weights = starting
 		}
 		fields[field] = weights
 	}
