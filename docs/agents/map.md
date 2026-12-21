@@ -28,7 +28,7 @@ Every route string comes from `src/routes.ts` (`pathDashboard`, `pathAllocator`,
 
 ## Where a module sits
 
-- **Suggestions** are three features, each imported from its own module: Record chips (`suggestions.ts`: `prepareSuggestions`, `recordSuggestions`, `similarStatements`), Statement Rule mining (`rule-suggestions.ts`) and the accuracy replay (`suggestion-accuracy.ts`). The learner is `suggestion-engine.ts`, with no Dexie; `suggestion-tables.ts` is the one Dexie read that feeds it.
+- **Suggestions** are three features, each imported from its own module: Record chips (`suggestions.ts`: `prepareSuggestions`, `recordSuggestions`, `similarStatements`), Statement Rule mining (`rule-suggestions.ts`) and the accuracy replay (`suggestion-accuracy.ts`). The model and chip ranking are `suggestion-engine.ts` and the weight fit is `suggestion-learner.ts`, with no Dexie; `suggestion-tables.ts` is the one Dexie read that feeds them, and `suggestion-snapshot.ts` keeps their result until a table changes.
 - **Incomplete Record** logic lives in `incomplete-records.ts` (`isIncompleteRecord`, `incompleteBadges`); **Pending Statement** replacement is in `replacements.ts`; card-number masking (D-009) is in `statement-enrichment.ts`.
 - **Selectable tables** (the checkboxes, Shift+click ranges, select-all and Escape to clear of Workflows > Allocate to Records and a Budget's Records) share `src/components/table/use-table-selection.tsx`; each page keeps its own `selectedIds`. The Records Location filter is `src/components/table/location-filter.tsx`.
 - **Layers:** `app/**/page.tsx` and `src/components/*` render and call `src/logic/*`; only `src/logic/*` imports `src/data/*` (`AGENTS.md`).
