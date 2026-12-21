@@ -1,0 +1,14 @@
+--- a/src/logic/duplicates.ts
++++ b/src/logic/duplicates.ts
+@@ -188,8 +188,10 @@
+ 	})
+ }
+ 
++let cachedIds: Set<string> | undefined
++
+ export async function duplicateStatementIds() {
+-	return new Set((await duplicateStructure()).flatMap(group => group.statements.map(s => s.id)))
++	return (cachedIds ??= new Set((await duplicateStructure()).flatMap(group => group.statements.map(s => s.id))))
+ }
+ 
+ export async function dismissDuplicatePair(first: string, second: string) {

@@ -1,7 +1,9 @@
 // Owns: finding Duplicate Statements, marking a Separate pair, and Fix Duplicates.
 // Invariants: only confirmed imported Statements of one Account, day and amount pair up, and their text must
 // match under the shared similarity model (D-082); text shown is masked (D-009); the kept
-// Statement's own Allocations win. A pair with a Pending Statement belongs to Replace Pending.
+// Statement's own Allocations win. A pair with a Pending Statement belongs to Replace Pending. Graphs
+// and ordered comparison reuse are invocation-local; group discovery, pair order and newest-first
+// ordering also determine duplicate id iteration.
 
 import { type AccountRow, db, type StatementRow } from "@/data/db"
 import { pairIds, pairKey, toCents } from "@/logic/shared"
@@ -19,18 +21,6 @@ function descriptionAnchors(description: string) {
 	]
 		.sort()
 		.join("|")}`
-}
-
-function strongMatch(
-	a: StatementRow,
-	b: StatementRow,
-	similarity: ReturnType<typeof descriptionSimilarity>,
-) {
-	return (
-		descriptionAnchors(a.description) === descriptionAnchors(b.description) &&
-		[a, b].every(s => namesActivity(s.description)) &&
-		similarity.compare(a.id, b.id) >= SAME_ACTIVITY
-	)
 }
 
 function sameDayKey(row: StatementRow) {
@@ -58,32 +48,55 @@ export type DuplicateGroup = {
 	allocationCounts: Record<string, number>
 }
 
-export async function duplicateGroups(ignoreDescriptions = false): Promise<DuplicateGroup[]> {
-	return findGroups(await db.accounts.toArray(), ignoreDescriptions)
-}
+type StructuralGroup = Omit<DuplicateGroup, "allocationCounts">
 
-async function findGroups(
+async function duplicateStructure(
 	accounts: AccountRow[],
-	ignoreDescriptions: boolean,
-): Promise<DuplicateGroup[]> {
+	ignoreDescriptions = false,
+): Promise<StructuralGroup[]> {
 	const manual = new Set(accounts.filter(a => a.origin === "manual").map(a => a.id))
 	const statements = (await db.statements.toArray()).filter(s => !manual.has(s.account_id))
+	const prepared = statements.map(statement => {
+		const description = spaced(statement.description)
+		return {
+			statement,
+			key: sameDayKey(statement),
+			description,
+			anchors: descriptionAnchors(statement.description),
+			strong: namesActivity(statement.description),
+		}
+	})
 	const similarity = descriptionSimilarity(
-		statements.map(s => ({ id: s.id, description: spaced(s.description) })),
+		prepared.map(s => ({ id: s.statement.id, description: s.description })),
 	)
-	const rows = statements.filter(s => s.is_pending === 0).sort((a, b) => a.id.localeCompare(b.id))
+	const comparisons = new Map<string, Map<string, boolean>>()
+	const strongMatch = (left: (typeof prepared)[number], right: (typeof prepared)[number]) => {
+		if (left.anchors !== right.anchors || !left.strong || !right.strong) return false
+		const matches = comparisons.get(left.description) ?? new Map<string, boolean>()
+		let match = matches.get(right.description)
+		if (match === undefined) {
+			match = similarity.compare(left.statement.id, right.statement.id) >= SAME_ACTIVITY
+			matches.set(right.description, match)
+			comparisons.set(left.description, matches)
+		}
+		return match
+	}
+	const rows = prepared
+		.filter(s => s.statement.is_pending === 0)
+		.sort((a, b) => a.statement.id.localeCompare(b.statement.id))
 	const dismissed = new Set(
 		(await db.duplicate_dismissals.toArray()).map(p =>
 			pairKey(p.statement_id, p.other_statement_id),
 		),
 	)
-	const buckets = new Map<string, StatementRow[]>()
+	const buckets = new Map<string, typeof prepared>()
 	for (const row of rows) {
-		const bucket = buckets.get(sameDayKey(row)) ?? []
+		const key = row.key
+		const bucket = buckets.get(key) ?? []
 		bucket.push(row)
-		buckets.set(sameDayKey(row), bucket)
+		buckets.set(key, bucket)
 	}
-	const groups: DuplicateGroup[] = []
+	const groups: StructuralGroup[] = []
 	for (const bucket of buckets.values()) {
 		const pairs: [string, string][] = []
 		for (let i = 0; i < bucket.length; i++)
@@ -94,19 +107,28 @@ async function findGroups(
 					a &&
 					b &&
 					(ignoreDescriptions ||
-						(!dismissed.has(pairKey(a.id, b.id)) && strongMatch(a, b, similarity)))
+						(!dismissed.has(pairKey(a.statement.id, b.statement.id)) &&
+							strongMatch(a, b)))
 				)
-					pairs.push(pairIds(a.id, b.id))
+					pairs.push(pairIds(a.statement.id, b.statement.id))
 			}
-		const unseen = new Set(pairs.flat())
+		const adjacency = new Map<string, string[]>()
+		for (const [a, b] of pairs) {
+			const left = adjacency.get(a) ?? []
+			left.push(b)
+			adjacency.set(a, left)
+			const right = adjacency.get(b) ?? []
+			right.push(a)
+			adjacency.set(b, right)
+		}
+		const unseen = new Set(adjacency.keys())
 		while (unseen.size) {
 			const first = unseen.values().next().value as string
 			const connected = new Set([first])
 			unseen.delete(first)
 			const queue = [first]
 			for (const id of queue)
-				for (const [a, b] of pairs) {
-					const next = a === id ? b : b === id ? a : null
+				for (const next of adjacency.get(id) ?? []) {
 					if (next && !connected.has(next)) {
 						connected.add(next)
 						unseen.delete(next)
@@ -115,22 +137,30 @@ async function findGroups(
 				}
 			groups.push({
 				id: first,
-				statements: bucket.filter(s => connected.has(s.id)).map(masked),
+				statements: bucket.filter(s => connected.has(s.statement.id)).map(s => s.statement),
 				pairs: pairs.filter(([a, b]) => connected.has(a) && connected.has(b)),
-				allocationCounts: {},
 			})
 		}
 	}
-	const grouped = groups.flatMap(g => g.statements.map(s => s.id))
-	const counts: Record<string, number> = {}
-	if (grouped.length)
-		for (const a of await db.allocations.where("statement_id").anyOf(grouped).toArray())
-			counts[a.statement_id] = (counts[a.statement_id] ?? 0) + 1
-	for (const g of groups)
-		g.allocationCounts = Object.fromEntries(g.statements.map(s => [s.id, counts[s.id] ?? 0]))
 	return groups.sort((a, b) =>
 		(b.statements[0]?.datetime ?? "").localeCompare(a.statements[0]?.datetime ?? ""),
 	)
+}
+
+export async function duplicateGroups(ignoreDescriptions = false): Promise<DuplicateGroup[]> {
+	const groups = await duplicateStructure(await db.accounts.toArray(), ignoreDescriptions)
+	const grouped = new Set(groups.flatMap(g => g.statements.map(s => s.id)))
+	const counts: Record<string, number> = {}
+	if (grouped.size)
+		for (const a of await db.allocations.toArray())
+			if (grouped.has(a.statement_id))
+				counts[a.statement_id] = (counts[a.statement_id] ?? 0) + 1
+	return groups.map(g => ({
+		id: g.id,
+		statements: g.statements.map(masked),
+		pairs: g.pairs,
+		allocationCounts: Object.fromEntries(g.statements.map(s => [s.id, counts[s.id] ?? 0])),
+	}))
 }
 
 export async function dismissedDuplicatePairs() {
@@ -145,11 +175,8 @@ export async function dismissedDuplicatePairs() {
 }
 
 export async function duplicateStatementIds(accounts?: AccountRow[]) {
-	return new Set(
-		(await findGroups(accounts ?? (await db.accounts.toArray()), false)).flatMap(group =>
-			group.statements.map(s => s.id),
-		),
-	)
+	const groups = await duplicateStructure(accounts ?? (await db.accounts.toArray()))
+	return new Set(groups.flatMap(group => group.statements.map(s => s.id)))
 }
 
 export async function dismissDuplicatePair(first: string, second: string) {

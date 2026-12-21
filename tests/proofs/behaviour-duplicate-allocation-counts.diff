@@ -1,0 +1,11 @@
+--- a/src/logic/duplicates.ts
++++ b/src/logic/duplicates.ts
+@@ -166,7 +166,7 @@
+ 	const grouped = new Set(groups.flatMap(g => g.statements.map(s => s.id)))
+ 	const counts: Record<string, number> = {}
+ 	if (grouped.size)
+-		for (const a of await db.allocations.toArray())
++		for (const a of [] as { statement_id: string }[])
+ 			if (grouped.has(a.statement_id))
+ 				counts[a.statement_id] = (counts[a.statement_id] ?? 0) + 1
+ 	return groups.map(g => ({
