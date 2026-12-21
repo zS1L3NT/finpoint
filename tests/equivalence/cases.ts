@@ -579,7 +579,7 @@ const CLICKS: Screen[] = [
 	]),
 	click("statement", PD, "open-record", { role: "button", name: /^Open / }, [dialog("Record")]),
 	// Accounts
-	click("accounts", P, "rename", { role: "button", name: "Rename Vault" }, [
+	click("accounts", P, "edit", { role: "button", name: /^(Rename|Edit) Vault$/ }, [
 		dialog("Edit Account"),
 	]),
 	click("accounts", P, "unallocated-link", { role: "link", name: "4 unallocated" }, [

@@ -1,6 +1,8 @@
 import { useState } from "react"
+import AmountField from "@/components/form/amount-field"
 import TextField from "@/components/form/text-field"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
 	Dialog,
 	DialogClose,
@@ -10,6 +12,7 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "@/components/ui/dialog"
+import { Field, FieldLabel } from "@/components/ui/field"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useSeed } from "@/hooks/use-seed"
@@ -30,12 +33,16 @@ export default function AccountDialog({
 }) {
 	const { open, setIsOpen, onOpenChangeComplete } = useDialogCloseAnimation(isOpen, onOpenChange)
 	const [name, setName] = useState(account.name)
+	const [openingBalance, setOpeningBalance] = useState(account.opening_balance)
+	const [closed, setClosed] = useState(!!account.closed_at)
 	const { getApiFieldErrors, clearApiError, resetApiErrors, failSave } = useApiFormErrors()
 
 	const { locked, run } = useSubmitLock(isOpen)
 
 	useSeed(isOpen ? account.id : null, () => {
 		setName(account.name)
+		setOpeningBalance(account.opening_balance)
+		setClosed(!!account.closed_at)
 		resetApiErrors()
 	})
 
@@ -43,11 +50,7 @@ export default function AccountDialog({
 		event.preventDefault()
 		await run(async () => {
 			try {
-				await updateAccount(account.id, {
-					name,
-					opening_balance: account.opening_balance,
-					closed: !!account.closed_at,
-				})
+				await updateAccount(account.id, { name, opening_balance: openingBalance, closed })
 				setIsOpen(false)
 				return true
 			} catch (cause) {
@@ -75,6 +78,30 @@ export default function AccountDialog({
 							clearApiError("name")
 						}}
 					/>
+					<AmountField
+						id="opening_balance"
+						label="Opening balance"
+						description="What it held before its first Statement."
+						value={openingBalance}
+						errors={getApiFieldErrors("opening_balance")}
+						onChange={value => {
+							setOpeningBalance(value)
+							clearApiError("opening_balance")
+						}}
+					/>
+					<Field orientation="horizontal" className="border-t pt-4">
+						<Checkbox
+							id="account-closed"
+							checked={closed}
+							onCheckedChange={value => setClosed(value === true)}
+						/>
+						<div>
+							<FieldLabel htmlFor="account-closed">Close Account</FieldLabel>
+							<p className="text-xs text-muted-foreground">
+								Its Statements and balance stay.
+							</p>
+						</div>
+					</Field>
 				</form>
 
 				<DialogFooter>

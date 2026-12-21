@@ -2,73 +2,114 @@
 
 import { useLiveQuery } from "dexie-react-hooks"
 import { motion } from "framer-motion"
-import { useRouter } from "next/navigation"
+import { DateTime } from "luxon"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
 import AccountDialog from "@/components/dialogs/account"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
+import { ClearFiltersButton, FilterBar, FilterSelect } from "@/components/table/filter-bar"
+import PaginationHeader from "@/components/table/pagination-header"
 import { dayLabel, isInteractiveTarget } from "@/components/table/row-groups"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { SelectItem } from "@/components/ui/select"
 import { useHistory } from "@/history"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { bankMeta } from "@/lib/banks"
 import { cardEnter } from "@/lib/motion"
 import { themeColor } from "@/lib/palette"
 import { cn, formatCurrency, pluralize } from "@/lib/utils"
-import { type AccountActivity, listAccounts } from "@/logic/accounts"
+import {
+	ACCOUNT_FILTERS,
+	type AccountActivity,
+	listAccounts,
+	parseAccountFilters,
+} from "@/logic/accounts"
+import { clearParams, countFilters } from "@/logic/filter-params"
 import { pathAccount, pathAllocator } from "@/routes"
 import type { Account } from "@/types"
 
 type AccountRow = Account & AccountActivity
 
+const ACCOUNT_STATES = [
+	{ label: "Open", closed: false },
+	{ label: "Closed", closed: true },
+]
+
 export default function AccountsPage() {
 	const [editingAccount, setEditingAccount] = useState<Account | null>(null)
-	const { query, handleQueryChange } = usePaginatedTableState()
-	const accounts = useLiveQuery(() => listAccounts({ query }), [query])
+	const searchParams = useSearchParams()
+	const { is_closed } = parseAccountFilters(searchParams)
+
+	const { query, handleQueryChange, setParams } = usePaginatedTableState()
+
+	const accounts = useLiveQuery(() => listAccounts({ query, is_closed }), [query, is_closed])
 
 	return (
 		<>
 			<PageContent>
 				<PageHeader title="Accounts" subtitle="Created automatically by the Importer." />
 
-				<div className="relative max-w-sm">
-					<IconifyIcon
-						icon="lucide:search"
-						className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-					/>
-					<Input
-						type="search"
-						aria-label="Search Accounts"
-						placeholder="Search Accounts..."
-						className="pl-8"
-						value={query}
-						onChange={event => handleQueryChange(event.target.value)}
-					/>
-				</div>
+				<PaginationHeader
+					query={query}
+					onQueryChange={handleQueryChange}
+					searchPlaceholder="Search Accounts..."
+					filters={
+						<FilterBar>
+							<FilterSelect
+								name="status"
+								icon="lucide:archive"
+								value={is_closed === undefined ? null : String(is_closed)}
+								onValueChange={value => setParams({ is_closed: value })}
+							>
+								<SelectItem value="all">Any status</SelectItem>
+								<SelectItem value="false">Open</SelectItem>
+								<SelectItem value="true">Closed</SelectItem>
+							</FilterSelect>
+							<ClearFiltersButton
+								count={countFilters(ACCOUNT_FILTERS, searchParams)}
+								onClear={() => setParams(clearParams(ACCOUNT_FILTERS))}
+							/>
+						</FilterBar>
+					}
+				/>
 
 				{accounts === undefined ? null : accounts.length === 0 ? (
 					<p className="rounded-xl border border-dashed p-10 text-center text-xs text-muted-foreground">
 						{query
 							? "No Accounts match your search."
-							: "No Accounts yet. Import a bank export to create one."}
+							: is_closed !== undefined
+								? "No Accounts match your filters."
+								: "No Accounts yet. Import a bank export to create one."}
 					</p>
 				) : (
-					<div className="grid gap-4 @2xl/page:grid-cols-2 @5xl/page:grid-cols-3">
-						{accounts.map((account, index) => (
-							<motion.div
-								key={account.id}
-								className="grid min-w-0 grid-cols-1"
-								{...cardEnter(index)}
-							>
-								<AccountCard
-									account={account}
-									onEdit={() => setEditingAccount(account)}
-								/>
-							</motion.div>
-						))}
-					</div>
+					ACCOUNT_STATES.map(({ label, closed }) => {
+						const items = accounts.filter(account => !!account.closed_at === closed)
+						const offset = closed ? accounts.length - items.length : 0
+						return items.length ? (
+							<section key={label} className="grid gap-3">
+								<h3 className="text-sm font-semibold text-muted-foreground">
+									{label} · {items.length}
+								</h3>
+								<div className="grid gap-4 @2xl/page:grid-cols-2 @5xl/page:grid-cols-3">
+									{items.map((account, index) => (
+										<motion.div
+											key={account.id}
+											className="grid min-w-0 grid-cols-1"
+											{...cardEnter(offset + index)}
+										>
+											<AccountCard
+												account={account}
+												onEdit={() => setEditingAccount(account)}
+											/>
+										</motion.div>
+									))}
+								</div>
+							</section>
+						) : null
+					})
 				)}
 			</PageContent>
 
@@ -89,7 +130,11 @@ function AccountCard({ account, onEdit }: { account: AccountRow; onEdit: () => v
 	const router = useRouter()
 	const { handlePush } = useHistory()
 	const bank = bankMeta(account.bank)
-	const net = account.inflow_30d - account.outflow_30d
+	const flows = [
+		{ label: "In", amount: account.inflow_30d },
+		{ label: "Out", amount: -account.outflow_30d },
+		{ label: "Net", amount: account.inflow_30d - account.outflow_30d },
+	]
 	const open = () => {
 		handlePush("Accounts")()
 		router.push(pathAccount(account.id))
@@ -97,7 +142,10 @@ function AccountCard({ account, onEdit }: { account: AccountRow; onEdit: () => v
 
 	return (
 		<article
-			className="group grid min-w-0 grid-cols-1 cursor-pointer content-start gap-4 rounded-xl border bg-card p-4 transition-[box-shadow,transform] duration-150 ease-out hover:shadow-md active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100"
+			className={cn(
+				"group grid min-w-0 grid-cols-1 cursor-pointer content-start gap-4 rounded-xl border p-4 transition-[box-shadow,transform] duration-150 ease-out hover:shadow-md active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100",
+				account.closed_at ? "bg-muted/30" : "bg-card",
+			)}
 			onClick={event => {
 				if (!isInteractiveTarget(event.target)) open()
 			}}
@@ -108,25 +156,30 @@ function AccountCard({ account, onEdit }: { account: AccountRow; onEdit: () => v
 		>
 			<header className="flex items-start gap-3">
 				<span
-					className="grid size-10 shrink-0 place-items-center rounded-lg text-xs font-bold text-white"
+					className={cn(
+						"grid size-10 shrink-0 place-items-center rounded-lg text-xs font-bold text-white",
+						account.closed_at && "opacity-50 grayscale",
+					)}
 					style={{ backgroundColor: themeColor(bank.color) }}
 				>
 					{bank.short}
 				</span>
 				<div className="min-w-0 flex-1">
-					<h3 className="truncate text-sm font-semibold">{account.name}</h3>
+					<h4 className="truncate text-sm font-semibold">{account.name}</h4>
 					<p className="truncate text-xs text-muted-foreground">
 						{bank.label}
-						{account.last_activity
-							? ` · last activity ${dayLabel(account.last_activity.slice(0, 10)).toLowerCase()}`
-							: " · no activity yet"}
+						{account.closed_at
+							? ` · closed ${DateTime.fromISO(account.closed_at).toFormat("d MMM yyyy")}`
+							: account.last_activity
+								? ` · last activity ${dayLabel(account.last_activity.slice(0, 10)).toLowerCase()}`
+								: " · no activity yet"}
 					</p>
 				</div>
 				<Button
 					variant="ghost"
 					size="icon-sm"
-					title="Rename"
-					aria-label={`Rename ${account.name}`}
+					title="Edit"
+					aria-label={`Edit ${account.name}`}
 					className="-mt-1 -mr-1 opacity-60 group-hover:opacity-100"
 					onClick={onEdit}
 				>
@@ -134,31 +187,38 @@ function AccountCard({ account, onEdit }: { account: AccountRow; onEdit: () => v
 				</Button>
 			</header>
 
-			<div className="grid grid-cols-2 gap-3 rounded-lg bg-muted/40 p-3 text-xs">
-				<div>
-					<p className="text-muted-foreground">In · 30 days</p>
-					<p className="mt-0.5 text-sm font-semibold text-creative tabular-nums whitespace-nowrap">
-						{formatCurrency(account.inflow_30d)}
-					</p>
-				</div>
-				<div>
-					<p className="text-muted-foreground">Out · 30 days</p>
-					<p className="mt-0.5 text-sm font-semibold text-destructive tabular-nums whitespace-nowrap">
-						{formatCurrency(-account.outflow_30d)}
-					</p>
-				</div>
-				<div className="col-span-2 flex items-center justify-between border-t pt-2">
-					<span className="text-muted-foreground">Net</span>
-					<span
+			<div className="flex items-end justify-between gap-3">
+				<div className="min-w-0">
+					<p className="text-xs text-muted-foreground">Balance</p>
+					<p
 						className={cn(
-							"font-medium tabular-nums",
-							net < 0 ? "text-destructive" : net > 0 ? "text-creative" : undefined,
+							"mt-0.5 text-2xl font-semibold tracking-tight tabular-nums",
+							account.closed_at && "text-muted-foreground",
 						)}
 					>
-						{formatCurrency(net)}
-					</span>
+						{formatCurrency(account.balance)}
+					</p>
 				</div>
+				{account.closed_at ? <Badge variant="secondary">Closed</Badge> : null}
 			</div>
+
+			{account.closed_at ? null : (
+				<dl className="grid grid-cols-3 gap-3 rounded-lg bg-muted/40 p-3 text-xs">
+					{flows.map(({ label, amount }) => (
+						<div key={label} className="min-w-0">
+							<dt className="text-muted-foreground">{label} · 30 days</dt>
+							<dd
+								className={cn(
+									"mt-0.5 truncate text-sm font-semibold tabular-nums",
+									amount < 0 ? "text-destructive" : amount > 0 && "text-creative",
+								)}
+							>
+								{formatCurrency(amount)}
+							</dd>
+						</div>
+					))}
+				</dl>
+			)}
 
 			<footer className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
 				<span>

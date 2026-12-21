@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
-import { IDS } from "../fixtures"
-import { expect, test } from "../support/browser"
+import { fixture, IDS } from "../fixtures"
+import { expect, seed, test } from "../support/browser"
 import { expectModalMotion } from "../support/modal-motion"
 import { expectVisibleRowCascade } from "../support/motion"
 import { asRowSamples, expectPaintedStill, paintedRows } from "../support/painted"
@@ -11,10 +11,10 @@ test("Account editor: opens and closes with motion, and without movement under r
 	annotation: { type: "modal", description: "src/components/dialogs/account.tsx" },
 }, async ({ page }) => {
 	await page.goto("/accounts")
-	const rename = page.getByRole("button", { name: "Rename Everyday Savings" })
-	await expect(rename).toBeVisible()
+	const edit = page.getByRole("button", { name: "Edit Everyday Savings" })
+	await expect(edit).toBeVisible()
 	await expectModalMotion(page, page.getByRole("dialog", { name: "Edit Account", exact: true }), {
-		open: () => rename.click(),
+		open: () => edit.click(),
 		close: () => page.keyboard.press("Escape"),
 	})
 })
@@ -29,7 +29,7 @@ test("Account editor: refuses an empty name and keeps a long Unicode name after 
 	page,
 }) => {
 	await page.goto("/accounts")
-	await page.getByRole("button", { name: "Rename Everyday Savings", exact: true }).click()
+	await page.getByRole("button", { name: "Edit Everyday Savings", exact: true }).click()
 	const dialog = page.getByRole("dialog", { name: "Edit Account", exact: true })
 	const name = dialog.getByLabel("Name", { exact: true })
 	await name.fill("")
@@ -41,7 +41,7 @@ test("Account editor: refuses an empty name and keeps a long Unicode name after 
 	await page.reload()
 	await expect(page.getByRole("heading", { name: longName, exact: true })).toBeVisible()
 	// The long name can push the button off screen, so reopen it from the keyboard.
-	await page.getByRole("button", { name: `Rename ${longName}`, exact: true }).focus()
+	await page.getByRole("button", { name: `Edit ${longName}`, exact: true }).focus()
 	await page.keyboard.press("Enter")
 	await expect(name).toHaveValue(longName)
 })
@@ -60,6 +60,81 @@ test("Accounts page: each card shows the last 30 days' In, Out and Net, its Stat
 	const savings = accountCard(page, "Everyday Savings")
 	for (const text of ["$5,203.50", "-$415.70", "$4,787.80", "10 Statements"])
 		await expect(savings.getByText(text, { exact: true })).toBeVisible()
+})
+
+test("Accounts page: each card shows its balance, the opening balance plus every one of its Statements", async ({
+	page,
+}) => {
+	await page.goto("/accounts")
+	// Everyday Savings: 12,480.55 + 3,342.80; One Card: -842.20 - 111.80; Vault: 2,310 - 127.13.
+	for (const [name, balance] of [
+		["Everyday Savings", "$15,823.35"],
+		["One Card", "-$954.00"],
+		["Vault", "$2,182.87"],
+	] as const)
+		await expect(accountCard(page, name).getByText(balance, { exact: true })).toBeVisible()
+})
+
+test("Account editor: an opening balance moves the card's balance, and closing moves the Account under Closed with its closing date until it opens again", async ({
+	page,
+}) => {
+	await page.goto("/accounts")
+	await page.getByRole("button", { name: "Edit Everyday Savings", exact: true }).click()
+	const dialog = page.getByRole("dialog", { name: "Edit Account", exact: true })
+	const opening = dialog.getByLabel("Opening balance", { exact: true })
+	const close = dialog.getByRole("checkbox", { name: "Close Account", exact: true })
+	await expect(opening).toHaveValue("12480.55")
+	await opening.fill("1000")
+	await close.check()
+	await dialog.getByRole("button", { name: "Save changes", exact: true }).click()
+	await expect(dialog).toHaveCount(0)
+
+	await page.reload()
+	const savings = accountCard(page, "Everyday Savings")
+	await expect(savings.getByText("$4,342.80", { exact: true })).toBeVisible()
+	await expect(savings.getByText("Closed", { exact: true })).toBeVisible()
+	await expect(savings.getByText("DBS · closed 15 Oct 2026", { exact: true })).toBeVisible()
+	for (const heading of ["Open · 2", "Closed · 1"])
+		await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible()
+
+	await page.getByRole("button", { name: "Edit Everyday Savings", exact: true }).click()
+	await expect(close).toBeChecked()
+	await close.uncheck()
+	await dialog.getByRole("button", { name: "Save changes", exact: true }).click()
+	await expect(page.getByRole("heading", { name: "Open · 3", exact: true })).toBeVisible()
+	await expect(page.getByRole("heading", { name: /^Closed/ })).toHaveCount(0)
+	await expect(savings.getByText(/^DBS · last activity/)).toBeVisible()
+})
+
+test("Accounts page: the status filter shows only Open or only Closed Accounts, and Clear shows them all again", async ({
+	page,
+}) => {
+	await seed(
+		page,
+		fixture("populated", {
+			accounts: (fixture("populated").stores.accounts ?? []).map(account =>
+				account.id === IDS.accounts.revolut
+					? { ...account, closed_at: "2026-10-02T03:00:00.000Z" }
+					: account,
+			),
+		}),
+	)
+	await page.goto("/accounts")
+	const names = page.getByRole("article").getByRole("heading")
+	await expect(names).toHaveText(["Everyday Savings", "One Card", "Vault"])
+
+	for (const [status, shown] of [
+		["Closed", ["Vault"]],
+		["Open", ["Everyday Savings", "One Card"]],
+	] as const) {
+		await page.getByRole("main").getByRole("combobox").first().click()
+		await page.getByRole("option", { name: status, exact: true }).click()
+		await expect(names).toHaveText(shown)
+		await expect(page).toHaveURL(`/accounts?is_closed=${status === "Closed"}`)
+	}
+	await page.getByRole("button", { name: /^Clear/ }).click()
+	await expect(names).toHaveText(["Everyday Savings", "One Card", "Vault"])
+	await expect(page).toHaveURL("/accounts")
 })
 
 test("Record preview: a zero-amount Record shows $0.00 and Mismatch, as no Statement backs it", async ({

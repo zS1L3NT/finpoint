@@ -324,7 +324,7 @@ test("editor popups: each shows its backdrop and values, has pointer buttons, fi
 }) => {
 	test.setTimeout(120_000)
 	const editors = [
-		["/accounts", "Rename Everyday Savings", "Edit Account", "Name", "Everyday Savings"],
+		["/accounts", "Edit Everyday Savings", "Edit Account", "Name", "Everyday Savings"],
 		["/budgets", "Create Budget", "Create Budget", "Name", ""],
 		["/categories", "Create Category", "Create Category", "Name", ""],
 		["/categories", "Edit Groceries", "Edit Category", "Name", "Groceries"],
