@@ -49,6 +49,7 @@ export const TARGETS: Record<string, string[]> = {
 	statements: ["statements"],
 	"suggestion-accuracy": ["suggestions"],
 	"suggestion-engine": ["suggestions"],
+	"suggestion-learner": ["suggestions"],
 	"suggestion-tables": ["suggestions"],
 	suggestions: ["suggestions"],
 	"sync-presentation": ["sync-presentation"],

@@ -3,6 +3,7 @@
 // its last Record's day (asOf), so a Record is never scored with itself; it uses the same
 // learnWeights and suggest as the live suggestions.
 
+import { timeSlices } from "@/lib/time-slices"
 import {
 	allocatedStatements,
 	byDate,
@@ -10,13 +11,13 @@ import {
 	FIELD_VALUES,
 	keyLabel,
 	LEARN_SAMPLE,
-	learnWeights,
 	MIN_CASES,
 	placeKey,
 	type SuggestionTables,
 	suggest,
 	type Weights,
 } from "@/logic/suggestion-engine"
+import { learnWeights } from "@/logic/suggestion-learner"
 import { loadSuggestionTables } from "@/logic/suggestion-tables"
 import type { RuleField } from "@/types"
 
@@ -51,15 +52,17 @@ function asOf(tables: SuggestionTables, before: string, through = before): Sugge
  * title and time filled in. Chips offered for a field the user left empty count against it.
  */
 export async function suggestionAccuracy(): Promise<SuggestionAccuracy> {
-	const tables = await loadSuggestionTables()
+	const turn = timeSlices()
+	const tables = await loadSuggestionTables(turn)
 	const allocated = allocatedStatements(tables)
 	const replayed = byDate(tables.records.filter(record => allocated.has(record.id)))
 	const split = replayed.length >= MIN_CASES * 3 ? Math.floor((replayed.length * 2) / 3) : 0
 	const history = asOf(tables, replayed[split]?.datetime ?? "")
-	const weights = learnWeights(
-		createModel(history),
+	const weights = await learnWeights(
+		await createModel(history, turn),
 		byDate(history.records).slice(-LEARN_SAMPLE),
 		allocatedStatements(history),
+		turn,
 	)
 	const scored = replayed.slice(split)
 	const fields = (["title", "people", "location", "category_id"] as const).map(field => ({
@@ -79,8 +82,9 @@ export async function suggestionAccuracy(): Promise<SuggestionAccuracy> {
 		const [first] = chunk
 		if (!first) continue
 		const known = asOf(tables, first.datetime, chunk.at(-1)?.datetime)
-		const model = createModel(known)
+		const model = await createModel(known, turn)
 		for (const record of chunk) {
+			await turn()
 			const { chips } = suggest(model, known, weights, {
 				statements: allocated.get(record.id) ?? [],
 				title: record.title,
