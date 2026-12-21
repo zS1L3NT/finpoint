@@ -16,6 +16,7 @@ import StatementFilterBar from "@/components/table/statement-filter-bar"
 import { Button } from "@/components/ui/button"
 import { useHistory } from "@/history"
 import { useCloseWhenUnlinked } from "@/hooks/use-close-when-unlinked"
+import { useDeferredList } from "@/hooks/use-deferred-list"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { pluralize, selectableAccounts } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
@@ -32,7 +33,7 @@ export default function StatementsPage() {
 	const { latest } = useHistory()
 	const [isCreatingStatement, setIsCreatingStatement] = useState(false)
 	const searchParams = useSearchParams()
-	const filters = parseStatementFilters(searchParams)
+	const filters = useMemo(() => parseStatementFilters(searchParams), [searchParams])
 
 	const { query, pageSize, paginate, handleQueryChange, setParams } = usePaginatedTableState()
 
@@ -58,12 +59,24 @@ export default function StatementsPage() {
 
 	const accounts = useLiveQuery(() => listAccounts(), [])
 	const statementsQuery = useLiveQuery(() => listStatements(), [])
-	const statements = filterStatements(statementsQuery ?? [], {
-		...filters,
-		query: query || null,
-		exclude_closed: true,
-	})
-	const paginated = useMemo(() => paginate(statements), [paginate, statements])
+	const statements = useMemo(
+		() =>
+			filterStatements(statementsQuery ?? [], {
+				...filters,
+				query: query || null,
+				exclude_closed: true,
+			}),
+		[statementsQuery, filters, query],
+	)
+	const paginated = useDeferredList(
+		useMemo(
+			() =>
+				statementsQuery === undefined || pageSize === undefined
+					? undefined
+					: paginate(statements),
+			[statementsQuery, pageSize, paginate, statements],
+		),
+	)
 	const columns = useStatementColumns<Statement>({
 		onOpen: setOpenStatement,
 		grouped: true,
@@ -73,7 +86,12 @@ export default function StatementsPage() {
 		grouped: true,
 	})
 
-	if (accounts === undefined || statementsQuery === undefined || pageSize === undefined)
+	if (
+		accounts === undefined ||
+		statementsQuery === undefined ||
+		pageSize === undefined ||
+		paginated === undefined
+	)
 		return null
 
 	return (
