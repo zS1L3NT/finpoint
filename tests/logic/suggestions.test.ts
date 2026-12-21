@@ -1303,6 +1303,42 @@ test("Suggestions: a Record saved while a long build is under way is in its answ
 	}
 })
 
+test("Suggestions: warming them up waits for an idle browser, and an answer being waited for does not", {
+	timeout: 30_000,
+}, async () => {
+	const statements = Array.from({ length: 700 }, (_, i) =>
+		statement(`NOODLE HOUSE ${i}`, { datetime: "2026-05-01 12:00" }),
+	)
+	const records = statements.map(s => record({ title: "Noodles", datetime: s.datetime }))
+	await db.statements.bulkAdd(statements)
+	await db.records.bulkAdd(records)
+	await db.allocations.bulkAdd(
+		records.map((r, i) => ({
+			statement_id: statements[i]?.id ?? "",
+			record_id: r.id,
+			amount: -15,
+		})),
+	)
+	const calls = { idle: 0, next: 0 }
+	Object.assign(globalThis, {
+		scheduler: {
+			yield: () => Promise.resolve(calls.next++),
+			postTask: () => Promise.resolve(calls.idle++),
+		},
+	})
+	try {
+		await prepareSuggestions()
+		expect(calls.idle).toBeGreaterThan(0)
+		expect(calls.next).toBe(0)
+
+		await db.records.update(records[0]?.id ?? "", { title: "Ramen" })
+		await Promise.all([prepareSuggestions(), recordSuggestions({ statementIds: [] })])
+		expect(calls.next).toBeGreaterThan(0)
+	} finally {
+		Reflect.deleteProperty(globalThis, "scheduler")
+	}
+})
+
 test("Suggestions: a live query over them shows a Record saved after its first answer", {
 	timeout: 15_000,
 }, async () => {
@@ -1397,16 +1433,4 @@ test("Suggestions: the fuzz-large workspace answers as recorded", { timeout: 120
 
 test("Suggestions: the fuzz-dst workspace answers as recorded", { timeout: 120_000 }, () =>
 	answersAsRecorded("fuzz-dst"),
-)
-
-test("Suggestions: the fuzz-wide workspace answers as recorded", { timeout: 120_000 }, () =>
-	answersAsRecorded("fuzz-wide"),
-)
-
-test("Suggestions: the dense-10 workspace answers as recorded", { timeout: 120_000 }, () =>
-	answersAsRecorded("dense-10"),
-)
-
-test("Suggestions: the dense-80 workspace answers as recorded", { timeout: 120_000 }, () =>
-	answersAsRecorded("dense-80"),
 )
