@@ -13,12 +13,12 @@ diff --git a/app/(month)/page.tsx b/app/(month)/page.tsx
 diff --git a/src/components/sheets/records-sheet.tsx b/src/components/sheets/records-sheet.tsx
 --- a/src/components/sheets/records-sheet.tsx
 +++ b/src/components/sheets/records-sheet.tsx
-@@ -89,7 +89,7 @@ export default function RecordsSheet() {
- 			shown?.effective_income === "true" ? "Income" : null,
- 			shown?.effective_contributions === "true" ? "Contributions" : null,
- 			shown?.effective_withdrawals === "true" ? "Withdrawals" : null,
--			shown?.is_allocated === "false" ? "Incomplete" : null,
-+			shown?.is_allocated === "false" ? "Pending" : null,
- 		]
- 			.filter(Boolean)
- 			.join(" · ") || "Records"
+@@ -86,7 +86,7 @@ export default function RecordsSheet() {
+ 		shown?.effective_income === "true" ? "Income" : null,
+ 		shown?.effective_contributions === "true" ? "Contributions" : null,
+ 		shown?.effective_withdrawals === "true" ? "Withdrawals" : null,
+-		shown?.is_allocated === "false" ? "Incomplete" : null,
++		shown?.is_allocated === "false" ? "Pending" : null,
+ 	]
+ 		.filter(Boolean)
+ 		.join(" · ")
