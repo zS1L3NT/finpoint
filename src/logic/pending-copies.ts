@@ -58,8 +58,11 @@ export type PendingPair = { pending_id: string; copy_id: string }
 
 /** Every pair, under the ids of both its Statements. */
 export async function pendingPairs() {
-	const statements = await db.statements.toArray()
-	const separate = await separatePairs()
+	return pairStatements(await db.statements.toArray(), await separatePairs())
+}
+
+/** `pendingPairs` over all the Statements and separate pairs a caller has read. */
+export function pairStatements(statements: StatementRow[], separate: Set<string>) {
 	const pairs = new Map<string, PendingPair>()
 	const close = closeInTime(statements)
 	if (!close.length) return pairs
