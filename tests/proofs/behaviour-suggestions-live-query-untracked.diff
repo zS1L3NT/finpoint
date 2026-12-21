@@ -1,0 +1,12 @@
+diff --git a/src/logic/suggestion-snapshot.ts b/src/logic/suggestion-snapshot.ts
+--- a/src/logic/suggestion-snapshot.ts
++++ b/src/logic/suggestion-snapshot.ts
+@@ -83,7 +83,7 @@
+ 
+ /** Reads the watched tables, so a live query depends on them, whether or not the snapshot is built. */
+ export const watchWorkspace = (extra: string[] = []) =>
+-	Promise.all([...WATCHED, ...extra].map(table => db.table(table).count()))
++	Promise.all([...WATCHED, ...extra].map(table => Promise.resolve(table)))
+ 
+ /**
+  * Runs `read` on the snapshot of the workspace as it is now, building it first when it changed.
