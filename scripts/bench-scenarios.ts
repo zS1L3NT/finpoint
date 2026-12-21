@@ -188,6 +188,16 @@ export const INTERACTIONS: Interaction[] = [
 		},
 	},
 	{
+		name: "Settings: measure accuracy",
+		path: "/settings",
+		act: async page => {
+			await page.getByRole("button", { name: "Measure accuracy", exact: true }).click()
+			await expect(page.getByRole("button", { name: "Measure again", exact: true })).toBeVisible({
+				timeout: 300_000,
+			})
+		},
+	},
+	{
 		name: "Budget detail: tick a Record",
 		path: BUDGET,
 		act: async page => {
