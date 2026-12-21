@@ -227,6 +227,7 @@ function RecordEditForm({
 		onSubmit: ({ value }) =>
 			run(async () => {
 				setSubmitError("")
+				const to_location = value.split_location ? value.to_location : null
 				try {
 					await updateRecord(
 						record.id,
@@ -234,7 +235,7 @@ function RecordEditForm({
 							title: value.title,
 							people: value.people,
 							location: value.location,
-							to_location: value.split_location ? value.to_location : null,
+							to_location,
 							description: value.description,
 							datetime: value.datetime,
 							amount: value.amount,
@@ -284,10 +285,12 @@ function RecordEditForm({
 		})
 	}
 
-	const mismatch = useStore(form.store, state => ({
-		amount: round2(state.values.amount),
-		allocated: round2(state.values.statements.reduce((acc, el) => acc + el.amount, 0)),
-	}))
+	const unallocated = useStore(form.store, state =>
+		round2(
+			round2(state.values.amount) -
+				round2(state.values.statements.reduce((acc, el) => acc + el.amount, 0)),
+		),
+	)
 	const formStatements = useStore(form.store, state => state.values.statements)
 	const known = new Map([...attached, ...statements].map(statement => [statement.id, statement]))
 	const rows = formStatements.map(({ id }) => {
@@ -323,7 +326,7 @@ function RecordEditForm({
 		<StatementSearchSheet
 			title="Allocate Statements to Record"
 			placeholder="Search Statements with amounts available to allocate..."
-			target={round2(mismatch.amount - mismatch.allocated)}
+			target={unallocated}
 			filters={{
 				is_unallocated: true,
 				exclude_ids: formStatements.map(s => s.id),
