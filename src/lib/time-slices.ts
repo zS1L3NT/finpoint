@@ -1,13 +1,26 @@
 // Owns: cooperative time slices for long loops on the main thread.
 // Invariants: a loop that awaits its `turn` after each small step never holds the thread longer
-// than SLICE_MS plus one step; a turn that runs out of time hands the thread back to the browser
-// (input, paint) before the loop resumes, and a loop nobody waits for resumes only in idle time,
-// for no longer than IDLE_MS of an idle period.
+// than SLICE_MS plus one step (or until pending user input); a turn that runs out of time or sees
+// pending input hands the thread back to the browser (input, paint) before the loop resumes, and a
+// loop nobody waits for resumes only in idle time, for no longer than IDLE_MS of an idle period.
 
 export const SLICE_MS = 5
 export const IDLE_MS = 20
 
 type Scheduler = { yield?: () => Promise<void> }
+type InputScheduling = {
+	isInputPending?: (options?: { includeContinuous?: boolean }) => boolean
+}
+
+function inputPending(includeContinuous: boolean): boolean {
+	return (
+		(
+			globalThis.navigator as { scheduling?: InputScheduling } | undefined
+		)?.scheduling?.isInputPending?.(
+			includeContinuous ? { includeContinuous: true } : undefined,
+		) ?? false
+	)
+}
 
 function nextTask(): Promise<void> {
 	const scheduler = (globalThis as { scheduler?: Scheduler }).scheduler
@@ -39,8 +52,9 @@ export function timeSlices(afterYield?: () => void, background: () => boolean = 
 	let started = performance.now()
 	let budget = SLICE_MS
 	return async () => {
-		if (performance.now() - started < budget) return
-		if (background()) budget = await idlePeriod()
+		const inBackground = background()
+		if (performance.now() - started < budget && !inputPending(inBackground)) return
+		if (inBackground) budget = await idlePeriod()
 		else {
 			await nextTask()
 			budget = SLICE_MS
