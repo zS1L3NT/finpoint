@@ -7,6 +7,7 @@ import StatementDialog from "@/components/dialogs/statement"
 import StatementReplacementReviewDialog, {
 	dateDifferenceLabel,
 } from "@/components/dialogs/statement-replacement-review"
+import UrlSearchInput from "@/components/form/url-search-input"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
@@ -22,7 +23,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { Input } from "@/components/ui/input"
 import {
 	Select,
 	SelectContent,
@@ -60,8 +60,6 @@ type CandidatePage = Paginated<StatementReplacementCandidate>
 
 export default function AllocatorPendingPage() {
 	const { params, setParams } = useUrlParams()
-	// The params are optimistic, so the inputs and every change below build on what the user
-	// sees, never on a navigation that has not committed yet.
 	const queueQuery = params.get("query") ?? ""
 	const candidateQuery = params.get("candidate_query") ?? ""
 	const accountId = params.get("account_id") ?? "all"
@@ -222,7 +220,7 @@ export default function AllocatorPendingPage() {
 						aria-label="Pending Statements"
 					>
 						<div className="flex flex-col gap-2">
-							<Input
+							<UrlSearchInput
 								placeholder="Search descriptions..."
 								value={queueQuery}
 								onChange={event => handleQueueQuery(event.target.value)}
@@ -397,7 +395,7 @@ export default function AllocatorPendingPage() {
 												icon="lucide:search"
 												className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
 											/>
-											<Input
+											<UrlSearchInput
 												placeholder="Search descriptions..."
 												className={cn(
 													"pl-8",

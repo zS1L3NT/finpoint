@@ -6,6 +6,7 @@ import Link from "next/link"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import DuplicateReviewDialog from "@/components/dialogs/duplicate-review"
+import UrlSearchInput from "@/components/form/url-search-input"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
@@ -22,7 +23,6 @@ import { dayLabel } from "@/components/table/row-groups"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { Input } from "@/components/ui/input"
 import {
 	Select,
 	SelectContent,
@@ -166,7 +166,7 @@ export default function FixDuplicatesPage() {
 						icon="lucide:search"
 						className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
 					/>
-					<Input
+					<UrlSearchInput
 						aria-label="Search Statement descriptions"
 						className={cn("pl-8", filterControlClass(!!query))}
 						placeholder="Search descriptions..."
