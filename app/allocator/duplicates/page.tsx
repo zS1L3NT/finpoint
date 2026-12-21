@@ -257,71 +257,69 @@ export default function FixDuplicatesPage() {
 					className="grid gap-4"
 				>
 					{page.kind === "pairs" ? (
-						page.data.length ? (
-							<VirtualizedDuplicateList
-								items={page.data}
-								listKey={listKey}
-								getKey={dismissedPairKey}
-								estimateSize={() => 156}
-								renderItem={(pair, index, itemProps) => (
-									<motion.section
-										key={dismissedPairKey(pair)}
-										{...cardEnter(index)}
-										layout="position"
-										exit={{
-											opacity: 0,
-											scale: 0.97,
-											transition: TRANSITION.fast,
-										}}
-										transition={{
-											...cardEnter(index).transition,
-											layout: SPRING.snappy,
-										}}
-										{...itemProps}
-										data-slot="duplicate-group-item"
-										className={cn(
-											"grid gap-3 rounded-xl border bg-card p-4",
-											itemProps.className,
-										)}
-									>
-										<GroupHeader
-											accountName={accountName(pair.statements[0])}
-											statement={pair.statements[0]}
-										/>
-										{pair.statements.map((s, statementIndex) => (
-											<Link
-												key={s.id}
-												href={pathStatement(s.id)}
-												className="min-w-0 break-words text-sm font-medium underline-offset-4 hover:underline"
-											>
-												{dismissedHighlights.get(pair)?.[statementIndex]}
-											</Link>
-										))}
-										<Button
-											variant="ghost"
-											size="sm"
-											className="w-fit justify-self-end"
-											disabled={busy}
-											onClick={() =>
-												action(() =>
-													restoreDuplicatePair(
-														pair.statements[0].id,
-														pair.statements[1].id,
-													),
-												)
-											}
+						<VirtualizedDuplicateList
+							items={page.data}
+							listKey={listKey}
+							getKey={dismissedPairKey}
+							estimateSize={() => 156}
+							renderItem={(pair, index, itemProps) => (
+								<motion.section
+									key={dismissedPairKey(pair)}
+									{...cardEnter(index)}
+									layout="position"
+									exit={{
+										opacity: 0,
+										scale: 0.97,
+										transition: TRANSITION.fast,
+									}}
+									transition={{
+										...cardEnter(index).transition,
+										layout: SPRING.snappy,
+									}}
+									{...itemProps}
+									data-slot="duplicate-group-item"
+									className={cn(
+										"grid gap-3 rounded-xl border bg-card p-4",
+										itemProps.className,
+									)}
+								>
+									<GroupHeader
+										accountName={accountName(pair.statements[0])}
+										statement={pair.statements[0]}
+									/>
+									{pair.statements.map((s, statementIndex) => (
+										<Link
+											key={s.id}
+											href={pathStatement(s.id)}
+											className="min-w-0 break-words text-sm font-medium underline-offset-4 hover:underline"
 										>
-											<IconifyIcon
-												icon="lucide:undo-2"
-												data-icon="inline-start"
-											/>
-											Restore suggestion
-										</Button>
-									</motion.section>
-								)}
-							/>
-						) : null
-					) : page.data.length ? (
+											{dismissedHighlights.get(pair)?.[statementIndex]}
+										</Link>
+									))}
+									<Button
+										variant="ghost"
+										size="sm"
+										className="w-fit justify-self-end"
+										disabled={busy}
+										onClick={() =>
+											action(() =>
+												restoreDuplicatePair(
+													pair.statements[0].id,
+													pair.statements[1].id,
+												),
+											)
+										}
+									>
+										<IconifyIcon
+											icon="lucide:undo-2"
+											data-icon="inline-start"
+										/>
+										Restore suggestion
+									</Button>
+								</motion.section>
+							)}
+						/>
+					) : (
 						<VirtualizedDuplicateList
 							items={page.data}
 							listKey={listKey}
@@ -366,7 +364,7 @@ export default function FixDuplicatesPage() {
 								)
 							}}
 						/>
-					) : null}
+					)}
 					{!page.total ? (
 						<Empty className="border">
 							<EmptyHeader>
@@ -425,48 +423,11 @@ function VirtualizedDuplicateList<T>({
 	estimateSize: (item: T) => number
 	renderItem: (item: T, index: number, props: VirtualItemProps) => React.ReactNode
 }) {
-	if (items.length <= GROUP_VIRTUAL_THRESHOLD) {
-		return (
-			<div className="grid gap-4">
-				<AnimatePresence mode="popLayout">
-					{items.map((item, index) =>
-						renderItem(item, index, {
-							ref: () => undefined,
-							"data-index": index,
-						}),
-					)}
-				</AnimatePresence>
-			</div>
-		)
-	}
-	return (
-		<WindowedDuplicateList
-			items={items}
-			listKey={listKey}
-			getKey={getKey}
-			estimateSize={estimateSize}
-			renderItem={renderItem}
-		/>
-	)
-}
-
-function WindowedDuplicateList<T>({
-	items,
-	listKey,
-	getKey,
-	estimateSize,
-	renderItem,
-}: {
-	items: T[]
-	listKey: string
-	getKey: (item: T) => string
-	estimateSize: (item: T) => number
-	renderItem: (item: T, index: number, props: VirtualItemProps) => React.ReactNode
-}) {
 	"use no memo"
 	const listRef = useRef<HTMLDivElement>(null)
 	const scrollMargin = useVirtualScrollMargin(listRef)
 	const virtualizer = useWindowVirtualizer({
+		enabled: items.length > GROUP_VIRTUAL_THRESHOLD,
 		count: items.length,
 		getItemKey: index => {
 			const item = items[index]
@@ -489,15 +450,24 @@ function WindowedDuplicateList<T>({
 	const mountRef = useRef<{
 		listKey: string
 		scrolled: boolean
+		offset: number
 		mountedKeys: Set<string>
 	} | null>(null)
 	if (!mountRef.current || mountRef.current.listKey !== listKey) {
-		mountRef.current = { listKey, scrolled: false, mountedKeys: new Set() }
+		mountRef.current = {
+			listKey,
+			scrolled: false,
+			offset: virtualizer.scrollOffset ?? 0,
+			mountedKeys: new Set(),
+		}
 	}
 	const mount = mountRef.current
-	if ((virtualizer.scrollOffset ?? 0) > 0) mount.scrolled = true
+	if ((virtualizer.scrollOffset ?? 0) !== mount.offset) mount.scrolled = true
 
-	const virtualItems = virtualizer.getVirtualItems()
+	const virtualItems =
+		items.length > GROUP_VIRTUAL_THRESHOLD
+			? virtualizer.getVirtualItems()
+			: items.map((_, index) => ({ index, start: 0, end: 0 }))
 	const first = virtualItems[0]
 	const last = virtualItems.at(-1)
 	const totalSize = virtualizer.getTotalSize()
@@ -512,7 +482,11 @@ function WindowedDuplicateList<T>({
 	const nextMounted = new Set<string>()
 
 	const rendered = (
-		<div ref={listRef} role={isWindowed ? "list" : undefined} className="grid gap-4">
+		<div
+			ref={listRef}
+			role={isWindowed ? "list" : undefined}
+			className={items.length ? "grid gap-4" : "contents"}
+		>
 			{topPad > 0 ? <div aria-hidden="true" style={{ height: topPad }} /> : null}
 			<AnimatePresence mode="popLayout">
 				{virtualItems.map(vItem => {
