@@ -1238,6 +1238,71 @@ test("Suggestions: questions asked together get the answer asked alone", async (
 	expect(second).toEqual(await recordSuggestions({ statementIds: [next], title: "Noodles" }))
 })
 
+test("Suggestions: an answer is worked out again only after a table it reads changes", async () => {
+	for (let day = 1; day <= 4; day++)
+		await decided(`NOODLE HOUSE ${day}`, { title: "Noodles" }, `2026-09-0${day} 12:00`)
+	const next = await arrives("NOODLE HOUSE 9", { datetime: "2026-10-09 12:00" })
+	let read = 0
+	const count = (row: unknown) => {
+		read++
+		return row
+	}
+	db.records.hook("reading", count)
+	try {
+		await recordSuggestions({ statementIds: [next] })
+		expect(read).toBeGreaterThan(0)
+
+		read = 0
+		await recordSuggestions({ statementIds: [next], title: "Noodles" })
+		await db.accounts.update("a", { name: "Renamed" })
+		await recordSuggestions({ statementIds: [next] })
+		expect(read).toBe(0)
+
+		await db.records.update((await db.records.toCollection().first())?.id ?? "", {
+			title: "Ramen",
+		})
+		read = 0
+		await recordSuggestions({ statementIds: [next] })
+		expect(read).toBeGreaterThan(0)
+	} finally {
+		db.records.hook("reading").unsubscribe(count)
+	}
+})
+
+test("Suggestions: a Record saved while a long build is under way is in its answer", {
+	timeout: 30_000,
+}, async () => {
+	const statements = Array.from({ length: 700 }, (_, i) =>
+		statement(`NOODLE HOUSE ${i}`, { datetime: "2026-05-01 12:00" }),
+	)
+	const records = statements.map(s => record({ title: "Noodles", datetime: s.datetime }))
+	await db.statements.bulkAdd(statements)
+	await db.records.bulkAdd(records)
+	await db.allocations.bulkAdd(
+		records.map((r, i) => ({
+			statement_id: statements[i]?.id ?? "",
+			record_id: r.id,
+			amount: -15,
+		})),
+	)
+	const next = await arrives("NOODLE HOUSE 9999", { datetime: "2026-10-09 12:00" })
+	let yields = 0
+	const scheduler = {
+		yield: async () => {
+			if (!yields++) await db.records.toCollection().modify({ title: "Ramen" })
+		},
+	}
+	Object.assign(globalThis, { scheduler })
+	try {
+		const answer = await recordSuggestions({ statementIds: [next] })
+
+		expect(yields).toBeGreaterThan(1)
+		expect(chip(answer.chips, "title")[0]).toBe("Ramen")
+	} finally {
+		Reflect.deleteProperty(globalThis, "scheduler")
+	}
+})
+
 test("Suggestions: a live query over them shows a Record saved after its first answer", {
 	timeout: 15_000,
 }, async () => {
