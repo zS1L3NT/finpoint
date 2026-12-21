@@ -3,7 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks"
 import { AnimatePresence, motion } from "framer-motion"
 import Link from "next/link"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import DuplicateReviewDialog from "@/components/dialogs/duplicate-review"
 import { UiIcon as IconifyIcon } from "@/components/icon"
@@ -96,6 +96,16 @@ export default function FixDuplicatesPage() {
 	const dismissals = useLiveQuery(
 		async () => (view === "dismissed" ? dismissedDuplicatePairs() : []),
 		[view],
+	)
+	const dismissedHighlights = useMemo(
+		() =>
+			new Map(
+				dismissals?.map(pair => [
+					pair,
+					highlightDescriptions(pair.statements.map(s => s.description)),
+				]),
+			),
+		[dismissals],
 	)
 	const [review, setReview] = useState<FixDuplicatesInput | null>(null)
 	const [busy, setBusy] = useState(false)
@@ -240,16 +250,13 @@ export default function FixDuplicatesPage() {
 											accountName={accountName(pair.statements[0])}
 											statement={pair.statements[0]}
 										/>
-										{pair.statements.map(s => (
+										{pair.statements.map((s, index) => (
 											<Link
 												key={s.id}
 												href={pathStatement(s.id)}
 												className="min-w-0 break-words text-sm font-medium underline-offset-4 hover:underline"
 											>
-												{highlightDifferences(
-													s.description,
-													pair.statements.map(s => s.description),
-												)}
+												{dismissedHighlights.get(pair)?.[index]}
 											</Link>
 										))}
 										<Button
@@ -378,9 +385,22 @@ function DuplicateGroupCard({
 }) {
 	const [kept, setKept] = useState("")
 	const [deleted, setDeleted] = useState<string[]>([])
+	const highlights = useMemo(
+		() => highlightDescriptions(group.statements.map(s => s.description)),
+		[group.statements],
+	)
+	const neighbours = useMemo(() => {
+		const result = new Map<string, Set<string>>()
+		for (const [a, b] of group.pairs) {
+			if (!result.has(a)) result.set(a, new Set())
+			if (!result.has(b)) result.set(b, new Set())
+			result.get(a)?.add(b)
+			result.get(b)?.add(a)
+		}
+		return result
+	}, [group.pairs])
 	const canDelete = (keepId: string, id: string) =>
-		keepId !== id &&
-		(ignoreDescriptions || group.pairs.some(p => pairKey(...p) === pairKey(keepId, id)))
+		keepId !== id && (ignoreDescriptions || neighbours.get(keepId)?.has(id) === true)
 	return (
 		<section className="grid gap-4 rounded-xl border bg-card p-4">
 			<GroupHeader accountName={accountName} statement={group.statements[0]}>
@@ -389,7 +409,7 @@ function DuplicateGroupCard({
 				) : null}
 			</GroupHeader>
 			<div className="grid gap-2">
-				{group.statements.map(s => (
+				{group.statements.map((s, index) => (
 					<div
 						key={s.id}
 						className={cn(
@@ -408,10 +428,7 @@ function DuplicateGroupCard({
 										"text-muted-foreground line-through decoration-destructive/40",
 								)}
 							>
-								{highlightDifferences(
-									s.description,
-									group.statements.map(s => s.description),
-								)}
+								{highlights[index]}
 							</Link>
 							<p className="mt-1 text-xs text-muted-foreground">
 								{formatRowTime(s.datetime, true) &&
@@ -511,18 +528,23 @@ function DuplicateGroupCard({
 	)
 }
 
-function highlightDifferences(description: string, descriptions: string[]) {
+function highlightDescriptions(descriptions: string[]) {
 	const words = descriptions.map(text => new Set(text.toLowerCase().split(/\s+/)))
-	return description.split(/(\s+)/).map((word, index) =>
-		word.trim() && !words.every(words => words.has(word.toLowerCase())) ? (
-			<span
-				key={`${index}-${word}`}
-				className="rounded-sm bg-amber-500/15 px-0.5 text-amber-800 dark:text-amber-300"
-			>
-				{word}
-			</span>
-		) : (
-			word
+	const common = new Set(
+		[...(words[0] ?? [])].filter(word => words.every(words => words.has(word))),
+	)
+	return descriptions.map(description =>
+		description.split(/(\s+)/).map((word, index) =>
+			word.trim() && !common.has(word.toLowerCase()) ? (
+				<span
+					key={`${index}-${word}`}
+					className="rounded-sm bg-amber-500/15 px-0.5 text-amber-800 dark:text-amber-300"
+				>
+					{word}
+				</span>
+			) : (
+				word
+			),
 		),
 	)
 }
