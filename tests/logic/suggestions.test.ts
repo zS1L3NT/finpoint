@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { liveQuery } from "dexie"
 import { DateTime } from "luxon"
 import { type AllocationRow, db, type RecordRow, type StatementRow } from "@/data/db"
 import { exportData } from "@/data/export-import"
@@ -8,7 +9,7 @@ import { suggestedStatementRules } from "@/logic/rule-suggestions"
 import { descriptionTokens } from "@/logic/similarity"
 import { saveStatementRule } from "@/logic/statement-rules"
 import { suggestionAccuracy } from "@/logic/suggestion-accuracy"
-import { recordSuggestions, similarStatements } from "@/logic/suggestions"
+import { prepareSuggestions, recordSuggestions, similarStatements } from "@/logic/suggestions"
 import { importWorkspace, loadDemoWorkspace } from "@/logic/workspace"
 import { workspace } from "../support/database"
 import { createMatchingRecords } from "../support/record-writes"
@@ -1183,6 +1184,113 @@ test("Suggestions: similar Statements need a selection and never include money c
 
 	expect((await similarStatements([refund])).map(s => s.amount)).toEqual([9])
 	expect(await similarStatements([spend])).toEqual([])
+})
+
+const settled = async (done: () => boolean) => {
+	for (let waited = 0; waited < 1000 && !done(); waited += 10)
+		await new Promise(resolve => setTimeout(resolve, 10))
+	return done()
+}
+
+test("Suggestions: a Record saved after an answer is learned from in the next one", async () => {
+	for (let day = 1; day <= 4; day++)
+		await decided(`NOODLE HOUSE ${day}`, { title: "Noodles" }, `2026-09-0${day} 12:00`)
+	const next = await arrives("NOODLE HOUSE 9", { datetime: "2026-10-09 12:00" })
+	expect(chip((await recordSuggestions({ statementIds: [next] })).chips, "title")).toEqual([
+		"Noodles",
+	])
+
+	for (let day = 1; day <= 9; day++)
+		await decided(`NOODLE HOUSE ${day}`, { title: "Ramen" }, `2026-10-0${day} 12:00`)
+
+	expect(chip((await recordSuggestions({ statementIds: [next] })).chips, "title")[0]).toBe(
+		"Ramen",
+	)
+})
+
+test("Suggestions: a Record saved while the first answer is being worked out is in the next one", async () => {
+	for (let day = 1; day <= 4; day++)
+		await decided(`NOODLE HOUSE ${day}`, { title: "Noodles" }, `2026-09-0${day} 12:00`)
+	const next = await arrives("NOODLE HOUSE 9", { datetime: "2026-10-09 12:00" })
+
+	const preparing = prepareSuggestions()
+	for (let day = 1; day <= 9; day++)
+		await decided(`NOODLE HOUSE ${day}`, { title: "Ramen" }, `2026-10-0${day} 12:00`)
+	await preparing
+
+	expect(chip((await recordSuggestions({ statementIds: [next] })).chips, "title")[0]).toBe(
+		"Ramen",
+	)
+})
+
+test("Suggestions: questions asked together get the answer asked alone", async () => {
+	for (let day = 1; day <= 6; day++)
+		await decided(`NOODLE HOUSE ${day}`, { title: "Noodles" }, `2026-09-0${day} 12:00`)
+	const next = await arrives("NOODLE HOUSE 9", { datetime: "2026-10-09 12:00" })
+
+	const [first, second] = await Promise.all([
+		recordSuggestions({ statementIds: [next] }),
+		recordSuggestions({ statementIds: [next], title: "Noodles" }),
+		prepareSuggestions(),
+	])
+
+	expect(first).toEqual(await recordSuggestions({ statementIds: [next] }))
+	expect(second).toEqual(await recordSuggestions({ statementIds: [next], title: "Noodles" }))
+})
+
+test("Suggestions: a live query over them shows a Record saved after its first answer", {
+	timeout: 15_000,
+}, async () => {
+	for (let day = 1; day <= 4; day++)
+		await decided(`NOODLE HOUSE ${day}`, { title: "Noodles" }, `2026-09-0${day} 12:00`)
+	const next = await arrives("NOODLE HOUSE 9", { datetime: "2026-10-09 12:00" })
+	const titles: unknown[] = []
+	const watching = liveQuery(
+		async () => chip((await recordSuggestions({ statementIds: [next] })).chips, "title")[0],
+	).subscribe({
+		next: title => titles.push(title),
+	})
+	expect(await settled(() => titles.at(-1) === "Noodles")).toBe(true)
+
+	for (let day = 1; day <= 9; day++)
+		await decided(`NOODLE HOUSE ${day}`, { title: "Ramen" }, `2026-10-0${day} 12:00`)
+
+	expect(await settled(() => titles.at(-1) === "Ramen")).toBe(true)
+	watching.unsubscribe()
+})
+
+test("Suggestions: a live query that finds them ready still runs again after a write to any table they read", {
+	timeout: 15_000,
+}, async () => {
+	for (let day = 1; day <= 4; day++)
+		await decided(`NOODLE HOUSE ${day}`, { title: "Noodles" }, `2026-09-0${day} 12:00`)
+	const next = await arrives("NOODLE HOUSE 9", { datetime: "2026-10-09 12:00" })
+	const writes: Record<string, () => Promise<unknown>> = {
+		statements: () => arrives("ANOTHER SHOP"),
+		records: () => db.records.add(record({ title: "Loose" })),
+		allocations: () =>
+			db.allocations.add({ statement_id: next, record_id: "none", amount: -1 }),
+		categories: () => db.categories.update("transport", { name: "Getting around" }),
+		monthly_budgets: () => db.monthly_budgets.update("recurring", { archived: true }),
+		locations: () => place("Elsewhere"),
+		settings: () => db.settings.put({ key: "default_location_country", value: "Japan" }),
+	}
+	await recordSuggestions({ statementIds: [next] })
+	const answers: unknown[] = []
+	const watching = liveQuery(() => recordSuggestions({ statementIds: [next] })).subscribe({
+		next: answer => answers.push(answer),
+	})
+	expect(await settled(() => answers.length === 1)).toBe(true)
+
+	const reran: Record<string, boolean> = {}
+	for (const [table, write] of Object.entries(writes)) {
+		const before = answers.length
+		await write()
+		reran[table] = await settled(() => answers.length > before)
+	}
+	watching.unsubscribe()
+
+	expect(reran).toEqual(Object.fromEntries(Object.keys(writes).map(table => [table, true])))
 })
 
 /**
