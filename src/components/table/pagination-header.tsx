@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import { filterControlClass } from "@/components/table/filter-bar"
 import { Input } from "@/components/ui/input"
@@ -18,6 +19,11 @@ export default function PaginationHeader({
 	actions?: React.ReactNode
 	className?: string
 }) {
+	const input = useRef<HTMLInputElement>(null)
+	useLayoutEffect(() => {
+		if (input.current && input.current.value !== query) input.current.value = query
+	}, [query])
+
 	return (
 		<div className={cn("flex flex-col gap-4", className)}>
 			<div className="flex min-w-0 flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -31,7 +37,8 @@ export default function PaginationHeader({
 						aria-label={searchPlaceholder.replace(/\.+$/, "")}
 						className={cn("pl-8", filterControlClass(!!query))}
 						placeholder={searchPlaceholder}
-						value={query}
+						ref={input}
+						defaultValue={query}
 						onChange={e => onQueryChange(e.target.value)}
 					/>
 				</div>

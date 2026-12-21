@@ -24,8 +24,7 @@ export function usePaginatedTableState() {
 		[page, pageSize],
 	)
 
-	// Keystrokes before the first commit keep pushing: the router lets the latest supersede the
-	// pending push, so a burst still adds one entry, whereas a replace would supersede it and add none.
+	// The first search pushes; subsequent keystrokes replace that entry.
 	const handleQueryChange = (value: string) =>
 		setParams({ query: value || null, page: null }, { replace: url => !!url.get("query") })
 
