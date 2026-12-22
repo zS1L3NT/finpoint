@@ -265,6 +265,7 @@ test("filter specs: a param reads back as the URL holds it, null when absent, an
 		end_date: null,
 		min_amount: "",
 		max_amount: null,
+		include_closed: null,
 	})
 	expect(rawParams(MONTHLY_FILTERS, new Map([["treatment", "spending"]])).treatment).toBe(
 		"spending",
@@ -304,7 +305,9 @@ test("filter specs: the count reads a pair through its first param present, even
 	expect(count(RECORD_FILTERS, "effective_income=1&effective_withdrawals=false")).toBe(1)
 	expect(count(STATEMENT_FILTERS, "account_id=all&is_pending=1")).toBe(1)
 	expect(count(STATEMENT_FILTERS, "account_id=dbs&query=a")).toBe(2)
-	expect(count(ALLOCATOR_FILTERS, "is_unallocated=true")).toBe(0)
+	expect(count(STATEMENT_FILTERS, "include_closed=true")).toBe(1)
+	expect(count(STATEMENT_FILTERS, "include_closed=false")).toBe(0)
+	expect(count(ALLOCATOR_FILTERS, "is_unallocated=true&include_closed=true")).toBe(0)
 	// The Records sheet shows no filter count.
 	expect(count(MONTHLY_FILTERS, "treatment=x&start_date=2026-10-01&records=1")).toBe(0)
 })

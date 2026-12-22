@@ -60,3 +60,8 @@ export const selectableMonthlyBudgets = <T extends { id: string; archived: boole
 	monthlyBudgets.filter(
 		monthlyBudget => !monthlyBudget.archived || monthlyBudget.id === currentId,
 	)
+
+export const selectableAccounts = <T extends { id: string; closed_at: string | null }>(
+	accounts: T[],
+	currentId?: string | null,
+) => accounts.filter(account => !account.closed_at || account.id === currentId)

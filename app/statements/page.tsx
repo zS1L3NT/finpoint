@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button"
 import { useHistory } from "@/history"
 import { useCloseWhenUnlinked } from "@/hooks/use-close-when-unlinked"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
-import { pluralize } from "@/lib/utils"
+import { pluralize, selectableAccounts } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
 import {
 	getStatement,
@@ -57,7 +57,12 @@ export default function StatementsPage() {
 
 	const accounts = useLiveQuery(() => listAccounts(), [])
 	const statementsQuery = useLiveQuery(
-		() => listStatements({ ...filters, query: query || null }),
+		() =>
+			listStatements({
+				...filters,
+				query: query || null,
+				include_closed: !!filters.include_closed,
+			}),
 		[query, JSON.stringify(filters)],
 	)
 	const statements = statementsQuery ?? []
@@ -99,7 +104,7 @@ export default function StatementsPage() {
 						),
 						actions: (
 							<PendingStatementDialog
-								accounts={accounts}
+								accounts={selectableAccounts(accounts)}
 								isOpen={isCreatingStatement}
 								setIsOpen={setIsCreatingStatement}
 								trigger={

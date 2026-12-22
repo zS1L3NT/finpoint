@@ -572,6 +572,18 @@ test("Statement list: date filters compare calendar days, so a late-evening Stat
 	expect(parseStatementFilters(new URLSearchParams("account_id=card")).account_id).toBe("card")
 })
 
+test("Statement filters: a Closed Account's Statements are left out only when asked, and never when the filter names that Account", async () => {
+	await imported(row("open"), row("shut", { account_id: "other" }))
+	await db.accounts.update("other", { closed_at: "2026-10-02T03:00:00.000Z" })
+	const listed = async (filters: Parameters<typeof listStatements>[0]) =>
+		(await listStatements({ ids: ["open", "shut"], ...filters })).map(s => s.id).sort()
+
+	expect(await listed({})).toEqual(["open", "shut"])
+	expect(await listed({ include_closed: true })).toEqual(["open", "shut"])
+	expect(await listed({ include_closed: false })).toEqual(["open"])
+	expect(await listed({ include_closed: false, account_id: "other" })).toEqual(["shut"])
+})
+
 test("replacement suggestions: an incoming placeholder suggests only incoming imports", async () => {
 	const p = await placeholder({ amount: 30, description: "Refund from shop" })
 	await imported(

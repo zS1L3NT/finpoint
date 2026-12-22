@@ -37,6 +37,7 @@ import { useStagedMount } from "@/hooks/use-staged-mount"
 import { useUrlParams } from "@/hooks/use-url-params"
 import { themeColor } from "@/lib/palette"
 import { cn, formatCurrency, pluralize } from "@/lib/utils"
+import { listAccounts } from "@/logic/accounts"
 import type { AnalyticsSummary } from "@/logic/analytics"
 import { getDashboardView, type TrendMonth } from "@/logic/dashboard"
 import { hasWorkspaceActivity, loadDemoWorkspace } from "@/logic/workspace"
@@ -694,6 +695,7 @@ function PaceSummary({
 function ReviewLinks({ data, month, year }: { data: DashboardData; month: string; year: number }) {
 	const { handlePush } = useHistory()
 	const sheet = useRecordsSheet()
+	const closedAccounts = useLiveQuery(() => listAccounts({ is_closed: true }), [])
 	const date = DateTime.fromFormat(`${month} ${year}`, "MMMM yyyy")
 	const start = date.startOf("month").toISODate() ?? ""
 	const end = date.endOf("month").toISODate() ?? ""
@@ -727,6 +729,7 @@ function ReviewLinks({ data, month, year }: { data: DashboardData; month: string
 							start_date: start,
 							end_date: end,
 							is_pending: "true",
+							include_closed: closedAccounts?.length ? "true" : undefined,
 						})}
 					>
 						<IconifyIcon icon="lucide:circle-dashed" />

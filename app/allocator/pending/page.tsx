@@ -42,6 +42,7 @@ import {
 	formatDatetime,
 	pluralize,
 	round2,
+	selectableAccounts,
 } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
 import { paginateItems, parsePage, parsePageSize } from "@/logic/pagination"
@@ -238,7 +239,7 @@ export default function AllocatorPendingPage() {
 									}
 								>
 									<SelectItem value="all">All Accounts</SelectItem>
-									{accounts.map(account => (
+									{selectableAccounts(accounts, accountId).map(account => (
 										<SelectItem key={account.id} value={account.id}>
 											{account.name}
 										</SelectItem>
