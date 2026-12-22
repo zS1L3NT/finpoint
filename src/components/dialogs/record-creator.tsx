@@ -89,6 +89,7 @@ export default function RecordCreatorDialog({
 			[isOpen, statements.length],
 		) ?? []
 	const [accountId, setAccountId] = useState("")
+	const selectedAccount = manualAccounts.find(account => account.id === accountId)
 	const completions = useLiveQuery(() => recordCompletions(), []) ?? {
 		titles: [],
 		locations: [],
@@ -421,6 +422,58 @@ export default function RecordCreatorDialog({
 								) : null}
 
 								<RecordFields
+									accountField={
+										!statements.length &&
+										(manualAccounts.length > 0 || accountId) ? (
+											<SelectField
+												id="account_id"
+												label="Account"
+												placeholder="Allocate later"
+												value={accountId}
+												errors={api.getApiFieldErrors("account_id")}
+												items={[
+													{ value: "", label: "Allocate later" },
+													...manualAccounts.map(a => ({
+														value: a.id,
+														label: `${a.name} · ${formatCurrency(a.balance)}`,
+														short: a.name,
+													})),
+												]}
+												onChange={id => {
+													setAccountId(id)
+													if (id && !form.getFieldValue("datetime")) {
+														form.setFieldValue(
+															"datetime",
+															DateTime.now().toFormat(
+																"yyyy-MM-dd'T'HH:mm",
+															),
+														)
+														api.clearApiError("datetime")
+													}
+													api.clearApiError("account_id")
+												}}
+												hint={
+													selectedAccount ? (
+														<span className="grid gap-1">
+															<span className="font-medium tabular-nums text-foreground">
+																Balance after saving{" "}
+																{formatCurrency(
+																	round2(
+																		selectedAccount.balance +
+																			current.amount,
+																	),
+																)}
+															</span>
+															Saving creates a confirmed Statement and
+															allocates it to this Record.
+														</span>
+													) : (
+														"Choose a Manual Account to update its balance now, or allocate a Statement later."
+													)
+												}
+											/>
+										) : null
+									}
 									manual={!statements.length && !!accountId}
 									form={form}
 									fields={RECORD_FIELDS}
@@ -439,38 +492,6 @@ export default function RecordCreatorDialog({
 									api={api}
 									autofill={autofill}
 								/>
-								{!statements.length && (manualAccounts.length > 0 || accountId) ? (
-									<SelectField
-										id="account_id"
-										label="Manual Account"
-										placeholder="None"
-										value={accountId}
-										errors={api.getApiFieldErrors("account_id")}
-										items={[
-											{ value: "", label: "None" },
-											...manualAccounts.map(a => ({
-												value: a.id,
-												label: `${a.name} · ${formatCurrency(a.balance)}`,
-											})),
-										]}
-										onChange={id => {
-											setAccountId(id)
-											if (id && !form.getFieldValue("datetime")) {
-												form.setFieldValue(
-													"datetime",
-													DateTime.now().toFormat("yyyy-MM-dd'T'HH:mm"),
-												)
-												api.clearApiError("datetime")
-											}
-											api.clearApiError("account_id")
-										}}
-										hint={
-											accountId
-												? "Saves a confirmed Statement and allocates it to this Record."
-												: undefined
-										}
-									/>
-								) : null}
 								<RecordAnalytics
 									form={form}
 									fields={RECORD_FIELDS}
