@@ -1075,10 +1075,8 @@ test("virtualised Records sheet: mounts only rows near the viewport, keeps acces
 	)
 })
 
-test("virtualised Budget detail and Budget Records sheet: mounts only rows near the viewport, keeps accessible counts and selection across off-screen rows", async ({
-	page,
-	isMobile,
-}) => {
+/** Attaches 120 Records over 15 days to the manual Budget, enough to virtualise its table. */
+async function seedLongBudget(page: Page) {
 	const base = fixture("populated")
 	const many = Array.from({ length: 120 }, (_, i) => {
 		const n = i + 1
@@ -1109,6 +1107,13 @@ test("virtualised Budget detail and Budget Records sheet: mounts only rows near 
 			budget_records: many.map(r => ({ budget_id: IDS.budgets.manual, record_id: r.id })),
 		},
 	})
+}
+
+test("virtualised Budget detail and Budget Records sheet: mounts only rows near the viewport, keeps accessible counts and selection across off-screen rows", async ({
+	page,
+	isMobile,
+}) => {
+	await seedLongBudget(page)
 	await page.goto(`/budgets/${IDS.budgets.manual}`)
 	const main = page.getByRole("main")
 	const links = main.getByRole("link", { name: /^Open Budget Virt / })
@@ -1156,6 +1161,35 @@ test("virtualised Budget detail and Budget Records sheet: mounts only rows near 
 	await expect(
 		sheet.getByRole("link", { name: "Open Budget Virt 001", exact: true }),
 	).toBeVisible()
+})
+
+test("virtualised Budget detail: rows that scroll into view appear in place, without replaying the list's entrance", async ({
+	page,
+}) => {
+	await seedLongBudget(page)
+	await page.goto(`/budgets/${IDS.budgets.manual}`)
+	const main = page.getByRole("main")
+	await expect(main.getByRole("link", { name: /^Open Budget Virt / }).first()).toBeVisible()
+	await settle(page)
+
+	const entrances = await page.evaluate(async () => {
+		const seen: string[] = []
+		const record = (event: AnimationEvent) => {
+			if (event.animationName.startsWith("row-")) seen.push(event.animationName)
+		}
+		const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
+		document.addEventListener("animationstart", record, true)
+		// Small steps, so each row that mounts is rendered again while it is still on screen.
+		for (let step = 0; step < 40; step++) {
+			window.scrollBy(0, 60)
+			await frame()
+			await frame()
+		}
+		document.removeEventListener("animationstart", record, true)
+		return { seen, scrolled: window.scrollY }
+	})
+	expect(entrances.scrolled, "the page scrolled past its first rows").toBeGreaterThan(1000)
+	expect(entrances.seen).toEqual([])
 })
 
 /** Where each visible Record link sits, and the opacity a person sees, by its title. */
