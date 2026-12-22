@@ -443,18 +443,18 @@ export default function DataSettingsPage() {
 						type="button"
 						variant="outline"
 						disabled={busy !== null || sync.activity !== null}
-						onClick={() => void perform(ops.pull)}
-					>
-						<IconifyIcon icon="lucide:cloud-download" />
-						{busy === "drive-pull" ? "Reading…" : "Keep Drive copy"}
-					</Button>
-					<Button
-						type="button"
-						disabled={busy !== null || sync.activity !== null}
 						onClick={() => setConfirmingPush(true)}
 					>
 						<IconifyIcon icon="lucide:monitor-check" />
 						{busy === "drive-push" ? "Writing…" : "Keep this browser"}
+					</Button>
+					<Button
+						type="button"
+						disabled={busy !== null || sync.activity !== null}
+						onClick={() => void perform(ops.pull)}
+					>
+						<IconifyIcon icon="lucide:cloud-download" />
+						{busy === "drive-pull" ? "Reading…" : "Keep Drive copy"}
 					</Button>
 				</>
 			) : (
