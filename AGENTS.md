@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ## Project Shape
-- Next.js App Router app; mostly client-side, plus a tiny auth broker. `npm run dev` is the only thing needed to start.
+- Next.js App Router app; mostly client-side, plus a tiny auth broker.
 - `app/layout.tsx` holds the metadata and a blocking theme script (it reads the `appearance` cookie; no `cookies()` call, so routes stay static) and wraps `app/providers.tsx`, which renders the shell while IndexedDB (Dexie) opens and seeds in the background. No boot gate: live queries populate the UI as data arrives.
 - Layer segregation (UI must not cross it):
   - `app/**/page.tsx` + `src/components/*` are UI only: render, read domain data via `useLiveQuery`, and call `logic/*`. Tables fed by a live query receive `loading={query === undefined}`; reserve silent `?? []` fallbacks for auxiliary lookup lists. Local reads show no spinner or loading copy. While a live query is still `undefined`, render nothing (no `Skeleton` placeholders, no empty-state or "not found" copy) and let the content's reveal animation play once the data arrives; never use blocking loaders. Interactive routes are `"use client"` (search params via `next/navigation`, covered by the root `Suspense` so routes stay static); static content pages (privacy, terms) stay server components.
@@ -17,7 +17,7 @@
 ## Conventions
 - Code style lives in `STYLE.md`: read it before writing code, and add new style rules there.
 - Commit, branch, and pull request rules live in `COMMIT.md`: read it before any commit, branch, or PR.
-- `STYLE.md` ends with the rule → enforcer table: what fails when a rule is broken, or *review* when nothing does. Add a row when you add a rule or an enforcer.
+- `docs/agents/enforcers.md` lists what fails when a rule is broken, or *review* when nothing does. Read it, and add a row, when you add a rule or an enforcer.
 - `docs/decisions.md` is the operator's register of product decisions. A decision changes only when the operator says so, in the same commit as its guard.
 
 ## Patterns
@@ -26,38 +26,26 @@ Reuse these before inventing a shape. Each is one file to copy from.
 - **FilterSpec:** a list names its URL params once in a `FilterSpec` (`src/logic/filter-params.ts`); its parse, Clear set and active count derive from it. Never write them by hand.
 - **Operation table:** a page with many busy/try/toast handlers lists them as `op({ busy, run, done, fail })` rows that one `perform` runs (`app/sync/page.tsx`).
 - **Baseline from git:** a refactor that must keep old answers records them with `tests/support/*-baseline.ts` (`--rev <sha>` reads the old sources from git, `--check` fails when the committed `tests/logic/*.base.json` differs), and a domain test holds the new code to the recording.
-- **Lint plugin:** a decision guarded by a *lint rule* gets `lint/D-NNN.grit`, wired in `biome.json`, with a message ending in `(D-NNN)`. `bun run guards` demands one; proof lives in `tests/tools/lint-rules.test.ts`. The layer rule, the page checks and the other `lint/*.grit` plugins (routes, double-cast, spelling and the rest) are enforced the same way without a decision id (STYLE.md table).
+- **Lint plugin:** a decision guarded by a *lint rule* gets `lint/D-NNN.grit`, wired in `biome.json`, with a message ending in `(D-NNN)`. `bun run guards` demands one; proof lives in `tests/tools/lint-rules.test.ts`. The layer rule, the page checks and the other `lint/*.grit` plugins (routes, double-cast, spelling and the rest) are enforced the same way without a decision id (`docs/agents/enforcers.md`).
 
 ## Commands
-- Use `bun install` for a fresh clone.
-- Use `npm run dev` for normal local work (Next.js on port 5173, preserving the Google OAuth origin).
+- `npm run dev` is the operator's server on port 5173, which preserves the Google OAuth origin: run it only when asked. For your own look at a route, use `bun run test:servers`.
 - `bun lint` is write-mode (`biome check --write`); read-only checks are `bun lint:check`, `bun types:check` and `bun run types:e2e` (browser tests and their helpers); `bun run build` builds the app.
 - `bun run check:tests` checks the test suite's structure (`bun run guards` runs its `guards` check alone). CI runs it with the three read-only checks in its `checks` job.
 
 ## Generated / Ignored Files
-- Biome ignores `src/components/ui/**/*`.
 - `src/lib/city-list.ts` is generated from GeoNames (CC BY 4.0) by `bun scripts/city-list.ts <cities15000.txt>`; regenerate it rather than editing it.
 
 ## Codebase Map
 - `docs/agents/map.md` maps each visible name or `CONTEXT.md` term to its route, page file, logic modules and tests. Read it first to find which files and tests a feature is. It covers every route in `src/routes.ts`; the non-obvious ones: Data is `app/sync`, Workflows are `app/allocator/*`, Overview is the sidebar group of the Dashboard at `app/(month)`, and the Records sheet opens over the Dashboard from its URL.
-- Every `src/logic/*.ts` and `src/data/*.ts` file opens with a header (Owns, Invariants) that states only what the exports and types cannot: what the module owns and its invariants. Read it before the body.
 
-## Project Graph
-- T3 builds `graphify-out/` on every new worktree through the Finpoint project's run-on-worktree-create script, `graphify update .`. In a T3 worktree, query it first (`graphify path`, `graphify explain`, or `graphify-out/graph.json`) for symbol, dependency and change-impact questions. For "which files and tests is this feature", use the Codebase Map instead.
-- The graph is a snapshot from when the worktree was created and is never committed. Rerun `graphify update .` (structural only, no API key, a few seconds) after moving or renaming files, or when the graph disagrees with the source.
-- A checkout made outside T3 (a plain clone, CI, another tool) has no graph until it runs that command.
-- Check every graph finding against the current source.
-- If `graphify` is missing or fails to run, say so in your report and carry on with search. A broken graph tool never blocks a task.
-
-## Refactor Traps
-- `scripts/check-tests.ts` `STABLE` is the list of `src/logic` function names that `tests/logic` may import. It matches the name where a function is defined, following re-exports, so moving a function between modules is fine, but renaming one, or a test importing a name not on the list, fails `bun run check:tests` (`imports`).
-- `tests/proofs/*.diff` are sabotage patches that `check:tests` (`proofs`) must `git apply --check` against the working tree. A rename, a moved function or edited context lines in a patched file breaks its patch: rebuild the patch against the new code, and prove it red again with `bun run prove-red` (`verify` docs, step 5).
-- `scripts/mutation.ts` `TARGETS` maps every `src/logic/<module>.ts` to the test files that cover it, and `tests/tools/mutation.test.ts` requires its keys to equal the module list: add, rename or delete a logic module and its entry together.
+## Refactoring
+- Before you move, rename or delete a file, function or module, read `docs/agents/refactoring.md`: test allow-lists, sabotage patches and the mutation map name them and break. Read it too when `bun run check:tests` fails on `imports` or `proofs`.
+- For symbol, dependency and change-impact questions, query `graphify-out/` when the checkout has one (same file), and check each finding against the source.
 - `docs/decisions.md` is the operator's register. Never edit a decision to fit a change, and keep each `(D-NNN)` guard test, `tests/proofs` name and `lint/D-NNN.grit` plugin it names where `bun run guards` expects them. Cite a `D-NNN` in code only after reading that line.
 
 ## Domain Language
 - Read `CONTEXT.md` for canonical domain terms and avoided aliases.
-- Most domain tables use string primary keys, not auto-increment integers.
 
 ## Agent Behavior
 - Before changing the shape of a shared helper API in a meaningful way, such as converting a plain column factory into a hook, consult the user first unless they explicitly asked for that refactor.
@@ -65,7 +53,7 @@ Reuse these before inventing a shape. Each is one file to copy from.
 ## Verification
 - `docs/agents/verify/README.md` holds the full recipe: the feature map from each route to its tests and CI group (`docs/agents/verify/features/README.md`), scoped runs, prove-red, equivalence, mutation and the flaky-repeat rule. Read it before verifying a change. Claude's `verify-finpoint` skill is a pointer to it.
 - Run `bun test` for the domain tests (`tests/logic/`) and the self-tests of the test tools (`tests/tools/`). The domain tests use Dexie with in-memory IndexedDB.
-- Browser verification (`tests/features/`, Playwright) is scoped to every component, route and helper touched. Follow `docs/agents/verify/README.md` and `tests/README.md` for commands, ports and motion runs; each checkout tests against its own servers (`tests/support/servers.ts`). Never use ports 5173, 5174, 5273 or 5274 for tests. New browser files join exactly one core CI group, and one animations group if they contain `@motion` tests; CI selects jobs by changed paths.
+- Browser verification (`tests/features/`, Playwright) is scoped to every component, route and helper touched. Follow `docs/agents/verify/README.md` for commands, ports and motion runs, and open only the section of `tests/README.md` you need; each checkout tests against its own servers (`tests/support/servers.ts`). Never use ports 5173, 5174, 5273 or 5274 for tests. New browser files join exactly one core CI group, and one animations group if they contain `@motion` tests; CI selects jobs by changed paths.
 - When asked to verify with `npm run dev`, run it directly, smoke-test the relevant local route, and stop the dev server afterwards.
 - A failing test your change was not meant to affect is a regression: fix the code and keep the test exactly as it was. Edit a test only where its behaviour changed on purpose, and name each edited test in your report. A test you loosen must still go red when the feature is broken on purpose. Before calling a failure flaky, repeat it on the branch and on `main` and report both counts.
 
