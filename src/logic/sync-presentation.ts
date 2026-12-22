@@ -42,7 +42,7 @@ export function syncSidebar(sync: SyncSnapshot): SyncPresentation["sidebar"] {
 }
 
 function driveCopyOf(sync: SyncSnapshot): SyncPresentation["driveCopy"] {
-	if (sync.kind === "conflict") return { tone: "warning", label: "Needs your decision" }
+	if (sync.kind === "conflict") return { tone: "warning", label: "Changed" }
 	if (sync.paused) return { tone: "neutral", label: "Paused" }
 	if (sync.kind === "needs-auth") return { tone: "danger", label: "Reconnect needed" }
 	if (sync.kind === "offline") return { tone: "neutral", label: "Offline" }
@@ -99,7 +99,7 @@ function bannerOf(sync: SyncSnapshot, now: number): SyncPresentation["banner"] {
 			tone: "warning",
 			icon: "lucide:git-compare-arrows",
 			title: "Needs your decision",
-			detail: `This browser and Google Drive both changed${sync.conflictAt ? ` (Drive copy from ${new Date(sync.conflictAt).toLocaleString()})` : ""}. Keep one; the other is replaced.`,
+			detail: "Both copies changed. Keep one; the other is replaced.",
 		}
 	if (sync.paused)
 		return {

@@ -320,6 +320,26 @@ test("Drive overwrite confirmation: it takes focus when it opens, and closing it
 	}
 })
 
+test("Drive conflict: Keep Drive copy takes in the Drive copy at once, and the duplicate footer buttons are hidden", async ({
+	page,
+}) => {
+	const { drive } = await openConflict(page)
+	const remote = drive.backup
+	const keepDrive = page.getByRole("button", { name: "Keep Drive copy", exact: true })
+	// Drive changed 15 minutes ago; the last sync saw a change from two hours ago.
+	expect((await driveTimes(page))["Last Drive change"]).toMatch(/^15 ?min/)
+	await expect(page.getByRole("button", { name: "Overwrite Drive" })).toHaveCount(0)
+	await expect(page.getByRole("button", { name: "Restore from Drive" })).toHaveCount(0)
+
+	await keepDrive.click()
+	await expect(page.getByText("Restored data from your Drive.", { exact: true })).toBeVisible()
+	await expect(keepDrive).toHaveCount(0)
+	// The Drive copy holds one Record this browser never had.
+	expect(await recordCount(page)).toBe(16)
+	expect(drive.backup).toBe(remote)
+	expect(drive.rejected).toEqual([])
+})
+
 // Broken today, and not a register decision: the confirmation opens from state (`confirmingPush`
 // in app/sync/page.tsx), not from an AlertDialogTrigger, so Radix has no trigger to return focus to.
 // Measured at 54640bcd, on desktop and mobile, after opening it by keyboard from Keep this browser:

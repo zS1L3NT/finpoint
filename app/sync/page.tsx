@@ -401,6 +401,7 @@ export default function DataSettingsPage() {
 	const driveConnected = sync.lastSyncAt != null
 	const driveTeaser = sync.configured && sync.kind === "never-synced"
 	const syncConflict = sync.kind === "conflict"
+	const lastDriveChange = (syncConflict && sync.conflictAt) || sync.remoteModifiedTime
 	const { driveCopy, link, banner } = syncPresentation(sync, now)
 
 	const driveStatus = (
@@ -567,15 +568,23 @@ export default function DataSettingsPage() {
 										<div className="grid gap-4">
 											{driveStatus}
 											{driveActions}
-											<dl className="grid grid-cols-[minmax(6.5rem,auto)_minmax(2.5rem,1fr)_minmax(6.5rem,auto)] items-start gap-2 px-2 pt-1 sm:px-6">
+											<dl className="grid grid-cols-[minmax(0,1fr)_minmax(2.5rem,0.6fr)_minmax(0,1fr)] items-start gap-2 pt-1">
 												<SyncEndpoint
 													icon="lucide:monitor"
 													label="This browser"
-													tone={sync.localDirty ? "busy" : "good"}
+													tone={
+														syncConflict
+															? "warning"
+															: sync.localDirty
+																? "busy"
+																: "good"
+													}
 													value={
-														sync.localDirty
-															? "Changes waiting to sync"
-															: "Saved locally"
+														syncConflict
+															? "Changed"
+															: sync.localDirty
+																? "Waiting to sync"
+																: "Saved locally"
 													}
 												/>
 												<div
@@ -616,7 +625,7 @@ export default function DataSettingsPage() {
 											<dl className="grid grid-cols-2 divide-x rounded-lg border bg-background/60 text-center">
 												{[
 													["Last synced", sync.lastSyncAt],
-													["Last Drive change", sync.remoteModifiedTime],
+													["Last Drive change", lastDriveChange],
 												].map(([label, at]) => (
 													<div
 														key={label}
@@ -646,43 +655,49 @@ export default function DataSettingsPage() {
 							)}
 							{driveUnconfigured || driveTeaser ? null : (
 								<CardFooter className="flex flex-wrap gap-2 border-t py-3">
-									<Button
-										type="button"
-										variant="outline"
-										size="sm"
-										disabled={
-											busy !== null ||
-											sync.activity !== null ||
-											!driveConnected
-										}
-										onClick={() => setConfirmingPush(true)}
-									>
-										<IconifyIcon icon="lucide:cloud-upload" />
-										{busy === "drive-push" ? "Writing…" : "Overwrite Drive"}
-									</Button>
-									<Button
-										type="button"
-										variant="outline"
-										size="sm"
-										disabled={
-											busy !== null ||
-											sync.activity !== null ||
-											!driveConnected
-										}
-										onClick={() => void arm(ops.pull)}
-									>
-										<IconifyIcon icon="lucide:cloud-download" />
-										{busy === "drive-pull"
-											? "Reading…"
-											: armed === "drive-pull"
-												? "Click again to replace this browser"
-												: "Restore from Drive"}
-									</Button>
+									{syncConflict ? null : (
+										<>
+											<Button
+												type="button"
+												variant="outline"
+												size="sm"
+												disabled={
+													busy !== null ||
+													sync.activity !== null ||
+													!driveConnected
+												}
+												onClick={() => setConfirmingPush(true)}
+											>
+												<IconifyIcon icon="lucide:cloud-upload" />
+												{busy === "drive-push"
+													? "Writing…"
+													: "Overwrite Drive"}
+											</Button>
+											<Button
+												type="button"
+												variant="outline"
+												size="sm"
+												disabled={
+													busy !== null ||
+													sync.activity !== null ||
+													!driveConnected
+												}
+												onClick={() => void arm(ops.pull)}
+											>
+												<IconifyIcon icon="lucide:cloud-download" />
+												{busy === "drive-pull"
+													? "Reading…"
+													: armed === "drive-pull"
+														? "Click again to replace this browser"
+														: "Restore from Drive"}
+											</Button>
+										</>
+									)}
 									<Button
 										type="button"
 										variant="ghost"
 										size="sm"
-										className="sm:ml-auto"
+										className="ml-auto"
 										disabled={
 											busy !== null ||
 											sync.activity !== null ||
