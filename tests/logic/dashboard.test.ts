@@ -797,7 +797,13 @@ test("Dashboard: refuses a month it cannot read", async () => {
 
 test("Dashboard: live queries refresh when Records, Statements, Allocations, Monthly Budgets or coverage change", async () => {
 	const food = await budget("Food", 200)
-	await db.accounts.put({ id: "acc", name: "Card", balance: 0, bank: "DBS" })
+	await db.accounts.put({
+		id: "acc",
+		name: "Card",
+		opening_balance: 0,
+		closed_at: null,
+		bank: "DBS",
+	})
 
 	const seen: Awaited<ReturnType<typeof getDashboardView>>[] = []
 	const wakes: Array<() => boolean> = []
