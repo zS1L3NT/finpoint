@@ -9,5 +9,5 @@ index 19e6053b..fc39b81e 100644
 -			<AlertDialogContent>
 +			<AlertDialogContent onOpenAutoFocus={event => event.preventDefault()}>
  				<AlertDialogHeader>
- 					<AlertDialogTitle>Replace the Google Drive backup?</AlertDialogTitle>
+ 					<AlertDialogTitle>Overwrite the Google Drive copy?</AlertDialogTitle>
  					<AlertDialogDescription>

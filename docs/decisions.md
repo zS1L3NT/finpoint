@@ -147,7 +147,7 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 
 ## Drive sync and Settings
 
-- **D-097** The Drive card shows Last synced and Last Drive change (no technical Last checked time), has a Pause button, and hides Pause while sign-in has expired. *holds; browser test.*
+- **D-097** The Drive card says how sync stands in one status line, with one time (Last synced) while in sync and never a Last Drive change or Last checked time. It has no Sync now button; a Pause button sits beside Disconnect, and Reconnect takes its place while sign-in has expired. *holds; browser test.*
 - **D-098** Saving to Drive shows no toast; background sync only announces a restore or a conflict. *holds; domain test.*
 - **D-099** The default data start date is 1 Jan 2026. *retired; review.*
 

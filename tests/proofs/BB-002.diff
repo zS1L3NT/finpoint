@@ -8,6 +8,6 @@ index 19e6053b..fa8246bd 100644
  					<AlertDialogCancel>Cancel</AlertDialogCancel>
 -					<AlertDialogAction variant="destructive" onClick={onConfirm}>
 +					<AlertDialogAction variant="destructive" tabIndex={-1} onClick={onConfirm}>
- 						Replace Drive backup
+ 						Overwrite Drive
  					</AlertDialogAction>
  				</AlertDialogFooter>

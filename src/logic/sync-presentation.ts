@@ -4,6 +4,7 @@
 // (offline with changes waiting warns in the sidebar but stays neutral on the card).
 
 import type { SyncActivity, SyncSnapshot } from "@/logic/auto-sync"
+import { formatRelativeTime } from "@/logic/shared"
 
 export type SyncTone = "good" | "busy" | "warning" | "danger" | "neutral"
 
@@ -56,7 +57,7 @@ function linkOf(sync: SyncSnapshot): SyncPresentation["link"] {
 	return { tone: "good", icon: "lucide:check", label: "In sync" }
 }
 
-function bannerOf(sync: SyncSnapshot): SyncPresentation["banner"] {
+function bannerOf(sync: SyncSnapshot, now: number): SyncPresentation["banner"] {
 	if (!sync.configured)
 		return {
 			tone: "neutral",
@@ -83,7 +84,7 @@ function bannerOf(sync: SyncSnapshot): SyncPresentation["banner"] {
 			tone: "warning",
 			icon: "lucide:git-compare-arrows",
 			title: "Both copies changed",
-			detail: "Which copy do you want to keep?",
+			detail: "Overwrite this browser to keep the Drive copy, or Drive to keep this one.",
 		}
 	if (sync.paused)
 		return {
@@ -128,14 +129,16 @@ function bannerOf(sync: SyncSnapshot): SyncPresentation["banner"] {
 		tone: "good",
 		icon: "lucide:cloud-check",
 		title: "In sync",
-		detail: "",
+		detail: sync.lastSyncAt
+			? `Last synced ${formatRelativeTime(sync.lastSyncAt, now)}`
+			: "Everything is backed up.",
 	}
 }
 
-export function syncPresentation(sync: SyncSnapshot): SyncPresentation {
+export function syncPresentation(sync: SyncSnapshot, now: number): SyncPresentation {
 	return {
 		sidebar: syncSidebar(sync),
 		link: linkOf(sync),
-		banner: bannerOf(sync),
+		banner: bannerOf(sync, now),
 	}
 }

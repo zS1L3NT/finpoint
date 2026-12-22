@@ -1,11 +1,12 @@
-diff --git a/app/sync/page.tsx b/app/sync/page.tsx
---- a/app/sync/page.tsx
-+++ b/app/sync/page.tsx
-@@ -627,6 +627,7 @@
- 												{[
- 													["Last synced", sync.lastSyncAt],
- 													["Last Drive change", lastDriveChange],
-+													["Last checked", sync.lastSyncAt],
- 												].map(([label, at]) => (
- 													<div
- 														key={label}
+diff --git a/src/logic/sync-presentation.ts b/src/logic/sync-presentation.ts
+--- a/src/logic/sync-presentation.ts
++++ b/src/logic/sync-presentation.ts
+@@ -130,7 +130,7 @@
+ 		icon: "lucide:cloud-check",
+ 		title: "In sync",
+ 		detail: sync.lastSyncAt
+-			? `Last synced ${formatRelativeTime(sync.lastSyncAt, now)}`
++			? `Last checked ${formatRelativeTime(sync.lastSyncAt, now)}`
+ 			: "Everything is backed up.",
+ 	}
+ }

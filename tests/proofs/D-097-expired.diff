@@ -1,12 +1,12 @@
 diff --git a/app/sync/page.tsx b/app/sync/page.tsx
 --- a/app/sync/page.tsx
 +++ b/app/sync/page.tsx
-@@ -460,7 +460,7 @@
- 			) : (
- 				<>
- 					{/* Pausing means nothing while sign-in has expired: sync has stopped already. */}
--					{driveConnected && (sync.paused || sync.kind !== "needs-auth") ? (
-+					{driveConnected ? (
- 						<Button
- 							type="button"
- 							variant={sync.paused ? "default" : "outline"}
+@@ -592,7 +592,7 @@
+ 										</Button>
+ 									) : null}
+ 									{/* Pausing means nothing while sign-in has expired: sync has stopped already. */}
+-									{needsAuth ? (
++									{!sync.kind ? (
+ 										<Button
+ 											type="button"
+ 											className="h-9 w-26 sm:h-7"

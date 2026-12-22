@@ -26,7 +26,7 @@ test("sync presentation: the recording covers every kind, activity, pause and di
 })
 
 /** Card copy simplified since the recording, by the title recorded; every other status is unchanged. */
-const SIMPLIFIED: Record<string, { title: string; detail: string }> = {
+const SIMPLIFIED: Record<string, { title: string; detail?: string }> = {
 	"Checking Drive…": { title: "Checking Drive…", detail: "" },
 	"Writing to Drive…": { title: "Writing to Drive…", detail: "" },
 	"Reading from Drive…": { title: "Reading from Drive…", detail: "" },
@@ -36,13 +36,13 @@ const SIMPLIFIED: Record<string, { title: string; detail: string }> = {
 	},
 	"Needs your decision": {
 		title: "Both copies changed",
-		detail: "Which copy do you want to keep?",
+		detail: "Overwrite this browser to keep the Drive copy, or Drive to keep this one.",
 	},
 	"Reconnect Google Drive": {
 		title: "Sign-in expired",
 		detail: "Reconnect to resume syncing.",
 	},
-	"In sync with Google Drive": { title: "In sync", detail: "" },
+	"In sync with Google Drive": { title: "In sync" },
 }
 
 /** The recording as the app shows it now: simpler card copy and no separate Drive state line. */
@@ -53,7 +53,7 @@ function simplified({ sidebar, link, banner }: Presentation) {
 test("sync presentation: every recorded snapshot shows what the app showed at a3b43bf9, apart from the simplified card copy", () => {
 	const wrong = base.rows.flatMap((row, index) => {
 		const input = decode(row, base.set)
-		const actual = syncPresentation(input)
+		const actual = syncPresentation(input, base.now)
 		const shown = base.outputs[row[10]]
 		const expected = shown && simplified(shown)
 		return isDeepStrictEqual(actual, expected) ? [] : [{ index, input, expected, actual }]

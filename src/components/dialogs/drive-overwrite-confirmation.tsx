@@ -22,16 +22,16 @@ export default function DriveOverwriteConfirmation({
 		<AlertDialog open={isOpen} onOpenChange={setIsOpen}>
 			<AlertDialogContent>
 				<AlertDialogHeader>
-					<AlertDialogTitle>Replace the Google Drive backup?</AlertDialogTitle>
+					<AlertDialogTitle>Overwrite the Google Drive copy?</AlertDialogTitle>
 					<AlertDialogDescription>
-						This replaces the Finpoint data in Google Drive with the data on this
+						This replaces the Finpoint data in Google Drive with the data in this
 						browser. Changes that exist only in Drive will be lost.
 					</AlertDialogDescription>
 				</AlertDialogHeader>
 				<AlertDialogFooter>
 					<AlertDialogCancel>Cancel</AlertDialogCancel>
 					<AlertDialogAction variant="destructive" onClick={onConfirm}>
-						Replace Drive backup
+						Overwrite Drive
 					</AlertDialogAction>
 				</AlertDialogFooter>
 			</AlertDialogContent>
