@@ -5,6 +5,7 @@ import {
 	assertCoverage,
 	type Baseline,
 	decode,
+	type Presentation,
 	pinLocale,
 } from "../support/sync-presentation-baseline"
 import recorded from "./sync-presentation.base.json"
@@ -24,11 +25,37 @@ test("sync presentation: the recording covers every kind, activity, pause and di
 	assertCoverage(base)
 })
 
-test("sync presentation: every recorded snapshot shows what the app showed at a3b43bf9", () => {
+/** Card copy simplified since the recording, by the title recorded; every other status is unchanged. */
+const SIMPLIFIED: Record<string, { title: string; detail?: string }> = {
+	"Checking Drive…": { title: "Checking Drive…", detail: "" },
+	"Writing to Drive…": { title: "Writing to Drive…", detail: "" },
+	"Reading from Drive…": { title: "Reading from Drive…", detail: "" },
+	"Not backed up yet": {
+		title: "Sync across devices",
+		detail: "Keep a copy in your Google Drive.",
+	},
+	"Needs your decision": {
+		title: "Both copies changed",
+		detail: "Overwrite this browser to keep the Drive copy, or Drive to keep this one.",
+	},
+	"Reconnect Google Drive": {
+		title: "Sign-in expired",
+		detail: "Reconnect to resume syncing.",
+	},
+	"In sync with Google Drive": { title: "In sync" },
+}
+
+/** The recording as the app shows it now: simpler card copy and no separate Drive state line. */
+function simplified({ sidebar, link, banner }: Presentation) {
+	return { sidebar, link, banner: { ...banner, ...SIMPLIFIED[banner.title] } }
+}
+
+test("sync presentation: every recorded snapshot shows what the app showed at a3b43bf9, apart from the simplified card copy", () => {
 	const wrong = base.rows.flatMap((row, index) => {
 		const input = decode(row, base.set)
 		const actual = syncPresentation(input, base.now)
-		const expected = base.outputs[row[10]]
+		const shown = base.outputs[row[10]]
+		const expected = shown && simplified(shown)
 		return isDeepStrictEqual(actual, expected) ? [] : [{ index, input, expected, actual }]
 	})
 	expect({ count: wrong.length, first: wrong.slice(0, 3) }).toEqual({ count: 0, first: [] })

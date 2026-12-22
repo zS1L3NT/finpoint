@@ -337,8 +337,8 @@ async function finishCycle(outcome: DriveSyncResult, announced: boolean): Promis
 		if (announced) {
 			emit({
 				key: `conflict-${outcome.remoteModifiedTime}`,
-				title: "Both sides changed - choose which to keep.",
-				detail: "Open Data and choose which copy to keep.",
+				title: "Both copies changed - choose which to overwrite.",
+				detail: "Open Data and choose which copy to overwrite.",
 			})
 		}
 	} else {

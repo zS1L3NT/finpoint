@@ -9,5 +9,5 @@ index 19e6053b..325ca230 100644
 -			<AlertDialogContent>
 +			<AlertDialogContent onCloseAutoFocus={() => document.body.setAttribute("inert", "")}>
  				<AlertDialogHeader>
- 					<AlertDialogTitle>Replace the Google Drive backup?</AlertDialogTitle>
+ 					<AlertDialogTitle>Overwrite the Google Drive copy?</AlertDialogTitle>
  					<AlertDialogDescription>

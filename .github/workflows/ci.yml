@@ -113,7 +113,7 @@ jobs:
             browsers: chromium webkit
             files: tests/features/workflows.e2e.ts tests/features/previews.e2e.ts tests/features/accounts.e2e.ts tests/features/test-helpers.e2e.ts
           - group: data-and-directories
-            files: tests/features/data.e2e.ts tests/features/statements.e2e.ts tests/features/statement-rules.e2e.ts tests/features/records.e2e.ts tests/features/categories.e2e.ts tests/features/settings.e2e.ts tests/features/charts.e2e.ts tests/features/importer.e2e.ts
+            files: tests/features/data.e2e.ts tests/features/offline.e2e.ts tests/features/statements.e2e.ts tests/features/statement-rules.e2e.ts tests/features/records.e2e.ts tests/features/categories.e2e.ts tests/features/settings.e2e.ts tests/features/charts.e2e.ts tests/features/importer.e2e.ts
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup

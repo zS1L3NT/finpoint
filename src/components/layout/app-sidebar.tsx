@@ -20,6 +20,7 @@ import {
 	useSidebar,
 } from "@/components/ui/sidebar"
 import { useHistory } from "@/history"
+import { useOnline } from "@/hooks/use-app-update"
 import { type Appearance, useAppearance } from "@/hooks/use-appearance"
 import { useDefaultFilterEndDateToday, useDefaultFilterStartDate } from "@/hooks/use-settings"
 import { useSyncStatus } from "@/hooks/use-sync-status"
@@ -59,6 +60,39 @@ function SyncDot() {
 				<span className="absolute inset-0 animate-ping rounded-full bg-sky-500/60 motion-reduce:hidden" />
 			) : null}
 		</span>
+	)
+}
+
+function OfflineNotice({ onNavigate }: { onNavigate: () => void }) {
+	const online = useOnline()
+	if (online) return null
+	return (
+		<>
+			<Link
+				href={pathDataSettings()}
+				onClick={onNavigate}
+				className="flex animate-in items-center gap-2 rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-700 transition-colors duration-150 ease-out fade-in-0 hover:bg-amber-500/15 dark:text-amber-400 group-data-[collapsible=icon]:hidden"
+			>
+				<IconifyIcon icon="lucide:wifi-off" className="size-3.5 shrink-0" />
+				<span className="font-medium">Offline</span>
+				<span className="ml-auto text-[0.6875rem] text-amber-700/80 dark:text-amber-400/80">
+					Saved locally
+				</span>
+			</Link>
+			<SidebarMenu className="hidden group-data-[collapsible=icon]:flex">
+				<SidebarMenuItem>
+					<SidebarMenuButton asChild tooltip="Offline - saved on this device">
+						<Link href={pathDataSettings()} onClick={onNavigate}>
+							<IconifyIcon
+								icon="lucide:wifi-off"
+								className="text-amber-600 dark:text-amber-400"
+							/>
+							<span>Offline</span>
+						</Link>
+					</SidebarMenuButton>
+				</SidebarMenuItem>
+			</SidebarMenu>
+		</>
 	)
 }
 
@@ -302,6 +336,7 @@ export default function AppSidebar(props: React.ComponentProps<typeof Sidebar>) 
 				))}
 			</SidebarContent>
 			<SidebarFooter>
+				<OfflineNotice onNavigate={handleSidebarLink} />
 				<AppearanceSwitch />
 				<p className="hidden px-2 text-[0.6875rem] text-sidebar-foreground/50 md:block group-data-[collapsible=icon]:hidden">
 					<kbd className="font-sans">Ctrl/⌘ B</kbd> to collapse

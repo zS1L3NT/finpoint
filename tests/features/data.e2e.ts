@@ -159,14 +159,18 @@ test("Data page: arming one destructive button disarms the other", async ({ page
 	expect(await recordCount(page)).toBe(15)
 })
 
-/** The text under each of the Drive card's time labels. */
-async function driveTimes(page: Page) {
-	const terms = (await page.getByRole("term").allInnerTexts()).map(text => text.trim())
-	const values = (await page.getByRole("definition").allInnerTexts()).map(text => text.trim())
-	return Object.fromEntries(terms.map((term, index) => [term, values[index]]))
-}
+test("Google Drive card: before connecting, it offers Connect Google Drive once and no sync controls", async ({
+	page,
+}) => {
+	await fakeDrive(page, { signedIn: false, modifiedTime: null })
+	await page.goto("/sync")
+	await expect(page.getByText("Sync across devices", { exact: true })).toBeVisible()
+	await expect(page.getByRole("button", { name: "Connect Google Drive" })).toHaveCount(1)
+	await expect(page.getByRole("button", { name: "Overwrite Drive" })).toHaveCount(0)
+	await expect(page.getByRole("button", { name: "Pause", exact: true })).toHaveCount(0)
+})
 
-test("Google Drive card: shows Last synced and Last Drive change but no Last checked time, offers Pause, and hides Pause while sign-in has expired (D-097)", async ({
+test("Google Drive card: says how sync stands in one line with one time, has no Sync now, and swaps Pause for Reconnect while sign-in has expired (D-097)", async ({
 	page,
 }) => {
 	const drive = await fakeDrive(page, {
@@ -176,26 +180,19 @@ test("Google Drive card: shows Last synced and Last Drive change but no Last che
 	})
 	await seed(page, synced())
 	await page.goto("/sync")
-	const pause = page.getByRole("button", { name: "Pause", exact: true })
-	await expect(pause).toBeVisible()
-	await expect(page.getByText("Connected", { exact: true })).toBeVisible()
-	await expect
-		.poll(async () => Object.keys(await driveTimes(page)))
-		.toEqual(expect.arrayContaining(["Last synced", "Last Drive change"]))
-	const times = await driveTimes(page)
-	expect(times["Last synced"]).not.toBe("Never")
-	expect(times["Last Drive change"]).not.toBe("Never")
-	// The background check at 03:30 is a technical detail the card never shows.
-	await expect(page.getByText(/last checked/i)).toHaveCount(0)
-	expect(Object.keys(times)).not.toContain("Last checked")
+	await expect(page.getByText("In sync", { exact: true })).toBeVisible()
+	await expect(page.getByText(/^Last synced /)).toBeVisible()
+	await expect(page.getByText(/last (drive change|checked)/i)).toHaveCount(0)
+	await expect(page.getByRole("button", { name: /^Sync/ })).toHaveCount(0)
+	await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible()
 
 	// The sign-in broker has lost the session: the card asks to reconnect and offers no Pause.
 	drive.signedIn = false
 	await page.reload()
-	await expect(page.getByText("Sign-in expired", { exact: false }).first()).toBeVisible()
+	await expect(page.getByText("Reconnect to resume syncing.", { exact: true })).toBeVisible()
 	await expect(page.getByRole("button", { name: "Reconnect", exact: true })).toBeVisible()
 	await expect(page.getByRole("button", { name: "Pause", exact: true })).toHaveCount(0)
-	await expect(page.getByText(/last checked/i)).toHaveCount(0)
+	await expect(page.getByRole("button", { name: "Overwrite browser" })).toBeDisabled()
 	// Every Google request went to the Drive API and was one the Drive answers.
 	expect(drive.rejected).toEqual([])
 	expect(
@@ -212,15 +209,15 @@ async function openConflict(page: Page) {
 	})
 	await seed(page, synced())
 	await page.goto("/sync")
-	const keep = page.getByRole("button", { name: "Keep this browser", exact: true })
-	await expect(keep).toBeVisible()
+	await expect(page.getByText("Both copies changed", { exact: true })).toBeVisible()
+	const keep = page.getByRole("button", { name: "Overwrite Drive", exact: true })
 	return { drive, keep }
 }
 
 const confirmation = (page: Page) =>
-	page.getByRole("alertdialog", { name: "Replace the Google Drive backup?", exact: true })
+	page.getByRole("alertdialog", { name: "Overwrite the Google Drive copy?", exact: true })
 
-test("Drive overwrite confirmation: Cancel keeps both copies, and Replace Drive backup writes this browser's copy to Drive", async ({
+test("Drive overwrite confirmation: Cancel keeps both copies, and Overwrite Drive writes this browser's copy to Drive", async ({
 	page,
 }) => {
 	const { drive, keep } = await openConflict(page)
@@ -235,12 +232,10 @@ test("Drive overwrite confirmation: Cancel keeps both copies, and Replace Drive 
 	expect(drive.modifiedTime).toBe("2026-10-15T03:45:00.000Z")
 
 	await keep.click()
-	await confirmation(page)
-		.getByRole("button", { name: "Replace Drive backup", exact: true })
-		.click()
+	await confirmation(page).getByRole("button", { name: "Overwrite Drive", exact: true }).click()
 	await expect(confirmation(page)).toHaveCount(0)
 	await expect(page.getByText("Saved data to your Drive.", { exact: true })).toBeVisible()
-	await expect(keep).toHaveCount(0)
+	await expect(page.getByText("Both copies changed", { exact: true })).toHaveCount(0)
 	// Drive now holds this browser's workspace: the populated scenario's 15 Records and 20
 	// Statements, and not the Record that existed only in Drive.
 	const stores = fixture("populated").stores
@@ -282,7 +277,7 @@ test("Drive overwrite confirmation: Tab and Shift+Tab cycle through its two butt
 			.toBe(true)
 		focused.add(await page.evaluate(() => document.activeElement?.textContent?.trim() ?? ""))
 	}
-	expect([...focused].sort()).toEqual(["Cancel", "Replace Drive backup"])
+	expect([...focused].sort()).toEqual(["Cancel", "Overwrite Drive"])
 	await page.keyboard.press("Escape")
 	await expect(dialog).toHaveCount(0)
 	await expect(keep).toBeVisible()
@@ -304,18 +299,88 @@ test("Drive overwrite confirmation: it takes focus when it opens, and closing it
 		await expect(dialog, `${close}: the dialog closes`).toHaveCount(0)
 		await expect(keep, `${close}: the page behind it is reachable again`).toBeVisible()
 		await keep.focus()
-		await expect(keep, `${close}: focus can move back to Keep this browser`).toBeFocused()
+		await expect(keep, `${close}: focus can move back to Overwrite Drive`).toBeFocused()
 	}
+})
+
+test("Drive conflict: Overwrite browser takes in the Drive copy at once, without a confirmation", async ({
+	page,
+}) => {
+	const { drive } = await openConflict(page)
+	const remote = drive.backup
+	await page.getByRole("button", { name: "Overwrite browser", exact: true }).click()
+	await expect(page.getByText("Restored data from your Drive.", { exact: true })).toBeVisible()
+	await expect(page.getByText("Both copies changed", { exact: true })).toHaveCount(0)
+	// The Drive copy holds one Record this browser never had.
+	expect(await recordCount(page)).toBe(16)
+	expect(drive.backup).toBe(remote)
+	expect(drive.rejected).toEqual([])
+})
+
+test("Google Drive card: with no connection it says Offline and disables the buttons that need Drive", async ({
+	page,
+	context,
+}) => {
+	await fakeDrive(page, {
+		signedIn: true,
+		modifiedTime: "2026-10-15T02:00:00.000Z",
+		backup: driveCopy(),
+	})
+	await seed(page, synced())
+	await page.goto("/sync")
+	await expect(page.getByText("In sync", { exact: true })).toBeVisible()
+
+	await context.setOffline(true)
+	await expect(page.getByRole("heading", { name: "Offline", exact: true })).toBeVisible()
+	await expect(page.getByText("In sync", { exact: true })).toHaveCount(0)
+	for (const name of ["Overwrite browser", "Overwrite Drive"])
+		await expect(page.getByRole("button", { name, exact: true })).toBeDisabled()
+	await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled()
+})
+
+test("Google Drive card: its buttons keep their places when sync is paused, in conflict or signed out", async ({
+	page,
+}) => {
+	const places = async (connection: string) => {
+		const names = ["Overwrite browser", "Overwrite Drive", connection, "Disconnect"]
+		const boxes = await Promise.all(
+			names.map(name => page.getByRole("button", { name, exact: true }).boundingBox()),
+		)
+		return boxes.map(box => box && [Math.round(box.x), Math.round(box.y)])
+	}
+	const drive = await fakeDrive(page, {
+		signedIn: true,
+		modifiedTime: "2026-10-15T02:00:00.000Z",
+		backup: driveCopy(),
+	})
+	await seed(page, synced())
+	await page.goto("/sync")
+	await expect(page.getByText("In sync", { exact: true })).toBeVisible()
+	const inSync = await places("Pause")
+
+	await page.getByRole("button", { name: "Pause", exact: true }).click()
+	await expect(page.getByText("Sync paused", { exact: true })).toBeVisible()
+	expect(await places("Resume")).toEqual(inSync)
+	await page.getByRole("button", { name: "Resume", exact: true }).click()
+	await expect(page.getByText("In sync", { exact: true })).toBeVisible()
+
+	drive.signedIn = false
+	await page.reload()
+	await expect(page.getByText("Reconnect to resume syncing.", { exact: true })).toBeVisible()
+	expect(await places("Reconnect")).toEqual(inSync)
+
+	await openConflict(page)
+	expect(await places("Pause")).toEqual(inSync)
 })
 
 // Broken today, and not a register decision: the confirmation opens from state (`confirmingPush`
 // in app/sync/page.tsx), not from an AlertDialogTrigger, so Radix has no trigger to return focus to.
-// Measured at 54640bcd, on desktop and mobile, after opening it by keyboard from Keep this browser:
+// Measured at 54640bcd, on desktop and mobile, after opening it by keyboard from Overwrite Drive:
 // closing with Cancel and closing with Escape both leave document.activeElement on <body>. The app
 // code is byte-identical at a289a8fb, so the first suite's alert-dialog check passed only because
 // its harness dialog had a trigger. Phase 2 changes no app code; when focus is restored, drop
 // `.fixme`.
-test.fixme("Drive overwrite confirmation: closing it with Cancel or Escape returns focus to Keep this browser", async ({
+test.fixme("Drive overwrite confirmation: closing it with Cancel or Escape returns focus to Overwrite Drive", async ({
 	page,
 }) => {
 	const { keep } = await openConflict(page)
@@ -328,7 +393,7 @@ test.fixme("Drive overwrite confirmation: closing it with Cancel or Escape retur
 			await dialog.getByRole("button", { name: "Cancel", exact: true }).click()
 		else await page.keyboard.press("Escape")
 		await expect(dialog, `${close}: the dialog closes`).toHaveCount(0)
-		await expect(keep, `${close}: focus is back on Keep this browser`).toBeFocused()
+		await expect(keep, `${close}: focus is back on Overwrite Drive`).toBeFocused()
 	}
 })
 
@@ -347,7 +412,7 @@ test("Drive overwrite confirmation: opens and closes on Cancel with motion, and 
 	})
 })
 
-test("Drive overwrite confirmation: closes on Replace Drive backup with motion, and without movement under reduced motion", {
+test("Drive overwrite confirmation: closes on Overwrite Drive with motion, and without movement under reduced motion", {
 	tag: "@motion",
 }, async ({ page }) => {
 	for (const reducedMotion of ["no-preference", "reduce"] as const) {
@@ -356,7 +421,7 @@ test("Drive overwrite confirmation: closes on Replace Drive backup with motion, 
 		await expectModalEntrance(page, confirmation(page), () => keep.click())
 		await expectModalExit(page, confirmation(page), () =>
 			confirmation(page)
-				.getByRole("button", { name: "Replace Drive backup", exact: true })
+				.getByRole("button", { name: "Overwrite Drive", exact: true })
 				.click(),
 		)
 		await expect(page.getByText("Saved data to your Drive.", { exact: true })).toBeVisible()
@@ -400,7 +465,7 @@ test("Drive sync: starter rows seeded beside an existing workspace still count a
 		backup: elsewhere,
 	})
 	await page.goto("/sync")
-	await expect(page.getByText("Needs your decision").first()).toBeVisible({ timeout: 20_000 })
+	await expect(page.getByText("Both copies changed").first()).toBeVisible({ timeout: 20_000 })
 	// While the conflict waits for a decision, Drive keeps the other device's copy.
 	expectDriveUntouched(drive)
 
@@ -425,7 +490,7 @@ test("Drive sync: a fresh workspace's untouched starter rows give way to the Dri
 		timeout: 20_000,
 	})
 	await page.goto("/sync")
-	await expect(page.getByText("Needs your decision")).toHaveCount(0)
+	await expect(page.getByText("Both copies changed")).toHaveCount(0)
 	// Taking in the Drive copy writes nothing back to Drive.
 	expectDriveUntouched(drive)
 })

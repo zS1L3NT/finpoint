@@ -43,6 +43,10 @@ export default defineConfig({
 		timezoneId: "Asia/Singapore",
 		trace: "retain-on-failure",
 		screenshot: "only-on-failure",
+		// Production bundles register a service worker that serves the app from its cache, which
+		// would hide requests from page.route and carry one test's cache into the next.
+		// tests/features/offline.e2e.ts turns it back on.
+		serviceWorkers: "block",
 	},
 	projects: animations
 		? [

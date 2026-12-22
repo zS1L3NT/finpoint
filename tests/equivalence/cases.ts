@@ -348,9 +348,6 @@ const ROUTES: Screen[] = [
 		scenarios: ALL,
 		ready: {
 			all: [heading("Data"), { role: "button", name: "Download backup" }],
-			empty: [{ role: "region", name: "Data in this browser", text: /Records\s*0/ }],
-			populated: [{ role: "region", name: "Data in this browser", text: /Records\s*15/ }],
-			dense: [{ role: "region", name: "Data in this browser", text: /Records\s*60/ }],
 		},
 	},
 	{

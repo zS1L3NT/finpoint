@@ -484,7 +484,7 @@ test("Auto sync: saving to Drive announces nothing, and background sync announce
 	await setSyncPaused(false)
 	expect(events.map(event => event.title)).toEqual([
 		"Restored from Drive.",
-		"Both sides changed - choose which to keep.",
+		"Both copies changed - choose which to overwrite.",
 	])
 })
 
@@ -609,8 +609,8 @@ test("Auto sync: a restore and a conflict are announced with keys of their own, 
 	await setSyncPaused(false)
 	expect(events[1]).toEqual({
 		key: `conflict-${theirs}`,
-		title: "Both sides changed - choose which to keep.",
-		detail: "Open Data and choose which copy to keep.",
+		title: "Both copies changed - choose which to overwrite.",
+		detail: "Open Data and choose which copy to overwrite.",
 	})
 	expect(snapshot()).toMatchObject({
 		kind: "conflict",
