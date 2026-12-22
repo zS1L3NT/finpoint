@@ -4,8 +4,8 @@ import { useLiveQuery } from "dexie-react-hooks"
 import { useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
-import PendingStatementDialog from "@/components/dialogs/pending-statement"
 import StatementDialog from "@/components/dialogs/statement"
+import StatementEntryDialog from "@/components/dialogs/statement-entry"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
@@ -103,15 +103,13 @@ export default function StatementsPage() {
 							/>
 						),
 						actions: (
-							<PendingStatementDialog
-								accounts={selectableAccounts(accounts).filter(
-									a => a.origin !== "manual",
-								)}
+							<StatementEntryDialog
+								accounts={selectableAccounts(accounts)}
 								isOpen={isCreatingStatement}
 								setIsOpen={setIsCreatingStatement}
 								trigger={
 									<Button className="w-full sm:w-auto">
-										<IconifyIcon icon="lucide:plus" /> Create Pending Statement
+										<IconifyIcon icon="lucide:plus" /> Create Statement
 									</Button>
 								}
 							/>

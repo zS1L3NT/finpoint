@@ -557,8 +557,8 @@ const CLICKS: Screen[] = [
 		dialog("Statement"),
 	]),
 	// Statements and their previews
-	click("statements", EP, "create", { role: "button", name: "Create Pending Statement" }, [
-		dialog("Create Pending Statement"),
+	click("statements", EP, "create", { role: "button", name: "Create Statement" }, [
+		dialog("Create Statement"),
 	]),
 	click("statements", P, "status-filter", { role: "combobox", text: "Any status" }, [listbox]),
 	click("statements", P, "allocation-filter", { role: "combobox", text: "Any allocation" }, [
@@ -570,7 +570,7 @@ const CLICKS: Screen[] = [
 	click("statements", P, "row", { role: "link", name: "STARBUCKS 4455" }, [dialog("Statement")]),
 	// Only a pending Statement has an editor; an imported one shows no Edit button.
 	click("statement", P, "edit", { role: "button", name: "Edit" }, [
-		dialog("Edit Pending Statement"),
+		dialog("Edit Statement"),
 		{ role: "textbox", name: "Amount" },
 		{ role: "textbox", name: "Description" },
 	]),

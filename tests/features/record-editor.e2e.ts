@@ -878,11 +878,11 @@ test("Record editor: a Statement attached but not saved survives a write from an
 
 	const other = await page.context().newPage()
 	await other.goto("/statements")
-	await other.getByRole("button", { name: "Create Pending Statement", exact: true }).click()
-	const otherDialog = other.getByRole("dialog", { name: "Create Pending Statement" })
+	await other.getByRole("button", { name: "Create Statement", exact: true }).click()
+	const otherDialog = other.getByRole("dialog", { name: "Create Statement" })
 	await otherDialog.getByLabel("Description", { exact: true }).fill("From another tab")
 	await otherDialog.getByLabel("Amount", { exact: true }).fill("-2")
-	await otherDialog.getByRole("button", { name: "Create Pending Statement", exact: true }).click()
+	await otherDialog.getByRole("button", { name: "Create Statement", exact: true }).click()
 	await expect(otherDialog).toHaveCount(0)
 	await other.close()
 

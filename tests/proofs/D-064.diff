@@ -1,17 +1,17 @@
 diff --git a/src/logic/statements.ts b/src/logic/statements.ts
 --- a/src/logic/statements.ts
 +++ b/src/logic/statements.ts
-@@ -205,7 +205,7 @@
- 	return updateStatement(id, input, false)
+@@ -194,7 +194,7 @@
  }
- async function updateStatement(id: string, input: StatementInput, manual: boolean) {
+ 
+ export async function updateStatement(id: string, input: StatementInput) {
 -	return db.transaction("rw", [db.statements, db.allocations, db.accounts], async () => {
 +	return db.transaction("rw", [db.statements, db.allocations, db.accounts, db.records], async () => {
- 		const existing = await editableStatement(id, manual)
+ 		const { statement, manual } = await editableStatement(id)
  		const dto = validateStatement(input)
- 		if (dto.account_id !== existing.account_id) await checkAccount(dto.account_id, manual)
-@@ -221,6 +221,8 @@
- 			description: unmaskDescription(dto.description, existing.description),
+ 		if (dto.account_id !== statement.account_id) await openAccount(dto.account_id, manual)
+@@ -210,6 +210,8 @@
+ 			description: unmaskDescription(dto.description, statement.description),
  			amount: dto.amount,
  		})
 +		for (const allocation of allocations)

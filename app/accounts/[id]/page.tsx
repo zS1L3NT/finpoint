@@ -3,8 +3,8 @@
 import { useLiveQuery } from "dexie-react-hooks"
 import { use, useMemo, useState } from "react"
 import AccountDialog from "@/components/dialogs/account"
-import StatementEntryDialog from "@/components/dialogs/pending-statement"
 import StatementDialog from "@/components/dialogs/statement"
+import StatementEntryDialog from "@/components/dialogs/statement-entry"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
@@ -70,9 +70,8 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 					}
 					actions={
 						<>
-							{account.origin === "manual" && !account.closed_at ? (
+							{account.closed_at ? null : (
 								<StatementEntryDialog
-									manual
 									accounts={[account]}
 									isOpen={creating}
 									setIsOpen={setCreating}
@@ -83,18 +82,13 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 										</Button>
 									}
 								/>
-							) : null}
+							)}
 							<AccountDialog
 								account={account}
 								isOpen={isEditingAccount}
 								setIsOpen={setIsEditingAccount}
 								trigger={
-									<Button
-										variant={
-											account.origin === "manual" ? "outline" : "default"
-										}
-										className="w-full sm:w-auto"
-									>
+									<Button variant="outline" className="w-full sm:w-auto">
 										<IconifyIcon icon="lucide:pencil" /> Edit Account
 									</Button>
 								}

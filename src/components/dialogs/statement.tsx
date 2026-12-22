@@ -8,8 +8,8 @@ import {
 	PreviewSection,
 	PreviewSections,
 } from "@/components/dialogs/item-preview"
-import { StatementEntryForm } from "@/components/dialogs/pending-statement"
 import RecordEditorDialog from "@/components/dialogs/record-editor"
+import { StatementEntryForm } from "@/components/dialogs/statement-entry"
 import Icon, { UiIcon as IconifyIcon } from "@/components/icon"
 import { formatRowTime, IncompleteBadge, RecordDetails } from "@/components/table/record-columns"
 import { StatementBadges } from "@/components/table/statement-columns"
@@ -91,16 +91,15 @@ export default function StatementDialog({
 						<>
 							<StatementDialogHeader
 								statement={current}
-								label={manual ? "Edit Statement" : "Edit Pending Statement"}
+								label="Edit Statement"
 								compact
 							/>
 							<StatementEntryForm
-								manual={manual}
 								statement={current}
 								accounts={accounts.filter(
 									a =>
 										(a.origin === "manual") === manual &&
-										(!manual || !a.closed_at || a.id === current.account.id),
+										(!a.closed_at || a.id === current.account.id),
 								)}
 								locked={locked}
 								run={run}
@@ -224,7 +223,7 @@ function StatementPreview({
 									<span className="grid gap-0.5">
 										Pending
 										<span className="text-xs text-muted-foreground">
-											Awaiting confirmation
+											Awaiting bank import
 										</span>
 									</span>
 								) : (

@@ -7,7 +7,7 @@ import {
 	listAccounts,
 	updateAccount,
 } from "@/logic/accounts"
-import { createPendingStatement } from "@/logic/statements"
+import { createStatement } from "@/logic/statements"
 import { ValidationError } from "@/logic/validate"
 import { NOW, workspace } from "../support/database"
 import { createRecord } from "../support/record-writes"
@@ -48,7 +48,7 @@ const imported = (id: string, datetime: string, amount: number, account_id = "db
 	})
 
 test("Account: the 30-day figures ignore future Pending Statements", async () => {
-	await createPendingStatement({
+	await createStatement({
 		account_id: "dbs",
 		datetime: "2026-11-04T12:00",
 		amount: -50,
@@ -127,7 +127,7 @@ test("Account: the balance is the opening balance plus every Statement, Pending 
 	await imported("salary", "2026-10-01 09:00", 5200)
 	await imported("rent", "2026-08-01 09:00", -1800.4)
 	await imported("elsewhere", "2026-10-10 12:00", -99, "uob")
-	await createPendingStatement({
+	await createStatement({
 		account_id: "dbs",
 		datetime: "2026-10-14T12:00",
 		amount: -12.35,

@@ -86,13 +86,11 @@ export default function AccountDialog({
 							id="balance"
 							label={account ? "Current balance" : "Opening balance"}
 							description={
-								!account
-									? "Enter the amount in SGD before the first Statement."
-									: account.origin === "manual"
-										? "Changing this balance adjusts the opening balance."
-										: account.last_activity
-											? `At your bank after its latest Statement here, ${DateTime.fromSQL(account.last_activity).toFormat("d MMM yyyy")}${account.pending_count ? ", counting Pending ones" : ""}.`
-											: "At your bank, before any Statement is imported."
+								!account || account.origin === "manual"
+									? undefined
+									: account.last_activity
+										? `At your bank after its latest Statement here, ${DateTime.fromSQL(account.last_activity).toFormat("d MMM yyyy")}${account.pending_count ? ", counting Pending ones" : ""}.`
+										: "At your bank, before any Statement is imported."
 							}
 							value={balance ?? account?.balance ?? 0}
 							errors={getApiFieldErrors("balance")}

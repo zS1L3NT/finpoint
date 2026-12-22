@@ -5,7 +5,7 @@ Finpoint tracks imported and manually entered account activity and the user-mana
 ## Language
 
 **Statement**:
-Activity on one Account. Manual Accounts have confirmed Statements entered by hand. Imported Accounts receive bank exports and can also have Pending Statements entered by hand. A statement may be allocated to one or more records.
+Activity on one Account, imported from a bank export or created by hand. The Account decides the status of one created by hand: Confirmed on a Manual Account, Pending on an Imported Account until its import replaces it. A statement may be allocated to one or more records.
 Date-only statements may preserve a same-day timing order inferred from the bank export.
 _Avoid_: Transaction, bank row, feed row
 

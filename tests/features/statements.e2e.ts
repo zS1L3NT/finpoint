@@ -20,8 +20,8 @@ async function expectOnScreen(page: Page, element: Locator) {
 
 async function openCreator(page: Page) {
 	await page.goto("/statements")
-	await page.getByRole("button", { name: "Create Pending Statement", exact: true }).click()
-	const dialog = page.getByRole("dialog", { name: "Create Pending Statement", exact: true })
+	await page.getByRole("button", { name: "Create Statement", exact: true }).click()
+	const dialog = page.getByRole("dialog", { name: "Create Statement", exact: true })
 	await expect(dialog).toBeVisible()
 	return dialog
 }
@@ -32,7 +32,7 @@ async function openPendingEditor(page: Page, id: string = pending.id) {
 		.getByRole("dialog", { name: "Statement", exact: true })
 		.getByRole("button", { name: "Edit", exact: true })
 		.click()
-	const dialog = page.getByRole("dialog", { name: "Edit Pending Statement", exact: true })
+	const dialog = page.getByRole("dialog", { name: "Edit Statement", exact: true })
 	await expect(dialog).toBeVisible()
 	return dialog
 }
@@ -41,7 +41,7 @@ test("Pending Statement creator: starts on the first Account, needs a descriptio
 	page,
 }) => {
 	const dialog = await openCreator(page)
-	await dialog.getByRole("button", { name: "Create Pending Statement", exact: true }).click()
+	await dialog.getByRole("button", { name: "Create Statement", exact: true }).click()
 	const account = dialog.getByLabel("Account", { exact: true })
 	await expect(account).toContainText("Everyday Savings")
 	await expect(account).not.toHaveAttribute("aria-invalid", "true")
@@ -52,7 +52,7 @@ test("Pending Statement creator: starts on the first Account, needs a descriptio
 	await select(page, dialog, "Account", "One Card · UOB")
 	await dialog.getByLabel("Description", { exact: true }).fill(longText)
 	await dialog.getByLabel("Amount", { exact: true }).fill("-0.01")
-	await dialog.getByRole("button", { name: "Create Pending Statement", exact: true }).click()
+	await dialog.getByRole("button", { name: "Create Statement", exact: true }).click()
 	await expect(dialog).toHaveCount(0)
 	await page.reload()
 	const link = statementLink(page, longText)
@@ -95,7 +95,7 @@ test("Pending Statement editor: deleting one with an Allocation removes it and i
 	// Pasar malam snacks carries one -14.50 Allocation to the Pasar Malam Record.
 	const dialog = await openPendingEditor(page)
 	await dialog.getByRole("button", { name: "Delete", exact: true }).click()
-	await dialog.getByRole("button", { name: "Yes, delete Pending Statement", exact: true }).click()
+	await dialog.getByRole("button", { name: "Yes, delete Statement", exact: true }).click()
 	await expect(page.getByRole("dialog")).toHaveCount(0)
 	await page.reload()
 
@@ -133,9 +133,9 @@ test("Pending Statement editor: deleting one opened from an Account page deletes
 		.getByRole("dialog", { name: "Statement", exact: true })
 		.getByRole("button", { name: "Edit", exact: true })
 		.click()
-	const editor = page.getByRole("dialog", { name: "Edit Pending Statement", exact: true })
+	const editor = page.getByRole("dialog", { name: "Edit Statement", exact: true })
 	await editor.getByRole("button", { name: "Delete", exact: true }).click()
-	await editor.getByRole("button", { name: "Yes, delete Pending Statement", exact: true }).click()
+	await editor.getByRole("button", { name: "Yes, delete Statement", exact: true }).click()
 	await expect(page.getByRole("dialog")).toHaveCount(0)
 	await expect(page).toHaveURL(new RegExp(`/accounts/${IDS.accounts.dbs}$`))
 	await expect(statementLink(page, "Pasar malam snacks")).toBeVisible()
@@ -165,7 +165,7 @@ test("Pending Statement dialog: creating and deleting one show no success toast"
 	const dialog = await openCreator(page)
 	await dialog.getByLabel("Description", { exact: true }).fill("No toast statement")
 	await dialog.getByLabel("Amount", { exact: true }).fill("-2")
-	await dialog.getByRole("button", { name: "Create Pending Statement", exact: true }).click()
+	await dialog.getByRole("button", { name: "Create Statement", exact: true }).click()
 	await expect(dialog).toHaveCount(0)
 	await expect(statementLink(page, "No toast statement")).toBeVisible()
 	await page.waitForTimeout(500)
@@ -176,9 +176,9 @@ test("Pending Statement dialog: creating and deleting one show no success toast"
 		.getByRole("dialog", { name: "Statement", exact: true })
 		.getByRole("button", { name: "Edit", exact: true })
 		.click()
-	const editor = page.getByRole("dialog", { name: "Edit Pending Statement", exact: true })
+	const editor = page.getByRole("dialog", { name: "Edit Statement", exact: true })
 	await editor.getByRole("button", { name: "Delete", exact: true }).click()
-	await editor.getByRole("button", { name: "Yes, delete Pending Statement", exact: true }).click()
+	await editor.getByRole("button", { name: "Yes, delete Statement", exact: true }).click()
 	await expect(page.getByRole("dialog")).toHaveCount(0)
 	await expect(statementLink(page, "No toast statement")).toHaveCount(0)
 	await page.waitForTimeout(500)
@@ -242,9 +242,7 @@ test("Account Statements: the Pending Statement is marked Pending and only its p
 	await expect(preview).toHaveCount(0)
 	await statementLink(page, pending.description).click()
 	await preview.getByRole("button", { name: "Edit", exact: true }).click()
-	await expect(
-		page.getByRole("dialog", { name: "Edit Pending Statement", exact: true }),
-	).toBeVisible()
+	await expect(page.getByRole("dialog", { name: "Edit Statement", exact: true })).toBeVisible()
 })
 
 test("Statements list: each row keeps its pending mark, signed amount, zero and what is left to allocate", async ({
@@ -339,20 +337,20 @@ test("Statement preview: a long pending description stays readable in the list, 
 	await link.click()
 	const preview = page.getByRole("dialog", { name: "Statement", exact: true })
 	await expect(preview).toContainText(description)
-	await expect(preview.getByText("Awaiting confirmation", { exact: true })).toBeVisible()
+	await expect(preview.getByText("Awaiting bank import", { exact: true })).toBeVisible()
 	await expectOnScreen(page, preview.getByRole("button", { name: "Edit", exact: true }))
 	await expect(
 		preview.getByRole("button", { name: "Open Pasar Malam", exact: true }),
 	).toBeVisible()
 	await preview.getByRole("button", { name: "Edit", exact: true }).click()
-	const editor = page.getByRole("dialog", { name: "Edit Pending Statement", exact: true })
+	const editor = page.getByRole("dialog", { name: "Edit Statement", exact: true })
 	await expect(editor.getByLabel("Description", { exact: true })).toHaveValue(description)
 	await expectOnScreen(page, editor.getByRole("button", { name: "Save changes", exact: true }))
 	await expectOnScreen(page, editor.getByRole("button", { name: "Cancel", exact: true }))
 
 	await page.goto(`/statements?statement=${IDS.statements.splitPair[0]}`)
 	await expect(preview.getByText("Confirmed", { exact: true })).toBeVisible()
-	await expect(preview.getByText("Awaiting confirmation", { exact: true })).toHaveCount(0)
+	await expect(preview.getByText("Awaiting bank import", { exact: true })).toHaveCount(0)
 	await expect(preview.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0)
 })
 
@@ -371,14 +369,14 @@ test("Statement preview: opens and closes with motion, and without movement unde
 
 test("Pending Statement editor: opens and closes with motion, and without movement under reduced motion", {
 	tag: "@motion",
-	annotation: { type: "modal", description: "src/components/dialogs/pending-statement.tsx" },
+	annotation: { type: "modal", description: "src/components/dialogs/statement-entry.tsx" },
 }, async ({ page }) => {
 	await page.goto("/statements")
-	const create = page.getByRole("button", { name: "Create Pending Statement", exact: true })
+	const create = page.getByRole("button", { name: "Create Statement", exact: true })
 	await expect(create).toBeVisible()
 	await expectModalMotion(
 		page,
-		page.getByRole("dialog", { name: "Create Pending Statement", exact: true }),
+		page.getByRole("dialog", { name: "Create Statement", exact: true }),
 		{
 			open: () => create.click(),
 			close: () => page.keyboard.press("Escape"),

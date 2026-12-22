@@ -19,15 +19,12 @@ import {
 } from "@/logic/replacements"
 import {
 	createManualRecord,
-	createManualStatement,
-	createPendingStatement,
-	deleteManualStatement,
-	deletePendingStatement,
+	createStatement,
+	deleteStatement,
 	getStatement,
 	listStatements,
 	parseStatementFilters,
-	updateManualStatement,
-	updatePendingStatement,
+	updateStatement,
 } from "@/logic/statements"
 import { ValidationError } from "@/logic/validate"
 import { IDS } from "../fixtures"
@@ -39,7 +36,7 @@ import { writeRace } from "../support/write-race"
 workspace("populated")
 
 test("Pending Statement: changing its amount leaves its Records' amounts unchanged (D-064)", async () => {
-	const pending = await createPendingStatement({
+	const pending = await createStatement({
 		account_id: IDS.accounts.dbs,
 		datetime: "2026-10-14T19:00",
 		amount: -40,
@@ -53,7 +50,7 @@ test("Pending Statement: changing its amount leaves its Records' amounts unchang
 		allocations: [{ statementId: pending.id, amount: -25 }],
 	})
 
-	await updatePendingStatement(pending.id, {
+	await updateStatement(pending.id, {
 		account_id: IDS.accounts.dbs,
 		datetime: "2026-10-14T19:00",
 		amount: -30,
@@ -94,7 +91,7 @@ const pendingInput = (
 	...overrides,
 })
 const placeholder = async (overrides: Parameters<typeof pendingInput>[0] = {}) =>
-	(await createPendingStatement(pendingInput(overrides))).id
+	(await createStatement(pendingInput(overrides))).id
 const record = (
 	amount: number,
 	allocations: { statementId: string; amount: number }[] = [],
@@ -166,11 +163,11 @@ test("Pending Statement: saving it from its masked description keeps the card nu
 	const stored = async () => (await db.statements.get(p))?.description
 	const shown = (await getStatement(p)).description
 	expect(shown).toBe(MASKED)
-	await updatePendingStatement(p, pendingInput({ description: shown }))
+	await updateStatement(p, pendingInput({ description: shown }))
 	expect(await stored()).toBe(RAW)
-	await updatePendingStatement(p, pendingInput({ description: "POS XXXX-XXXX-XXXX-4444 TEA" }))
+	await updateStatement(p, pendingInput({ description: "POS XXXX-XXXX-XXXX-4444 TEA" }))
 	expect(await stored()).toBe("POS 4111-2222-3333-4444 TEA")
-	await updatePendingStatement(p, pendingInput({ description: "Tea" }))
+	await updateStatement(p, pendingInput({ description: "Tea" }))
 	expect(await stored()).toBe("Tea")
 })
 
@@ -184,38 +181,38 @@ test("Statement description: every card number in one description is masked, sea
 	expect(await inCard({ query: "5555-6666" })).toEqual([])
 	expect((await inCard({ query: "XXXX-8888" })).sort()).toEqual(["x", p].sort())
 
-	await updatePendingStatement(p, pendingInput({ description: BOTH }))
+	await updateStatement(p, pendingInput({ description: BOTH }))
 	expect((await db.statements.get(p))?.description).toBe(TWO)
-	await updatePendingStatement(p, pendingInput({ description: "POS XXXX-XXXX-XXXX-8888 TEA" }))
+	await updateStatement(p, pendingInput({ description: "POS XXXX-XXXX-XXXX-8888 TEA" }))
 	expect((await db.statements.get(p))?.description).toBe("POS 5555-6666-7777-8888 TEA")
 })
 
 test("Pending Statement: needs an Account that exists, a real date, a non-zero amount and a description", async () => {
-	expect(await refused(createPendingStatement(pendingInput({ account_id: "ghost" })))).toEqual([
+	expect(await refused(createStatement(pendingInput({ account_id: "ghost" })))).toEqual([
 		"account_id",
 	])
 	expect(
 		await refused(
-			createPendingStatement(
+			createStatement(
 				pendingInput({ datetime: "2026-02-31T10:00", amount: 0, description: " " }),
 			),
 		),
 	).toEqual(["datetime", "amount", "description"])
-	expect(
-		await refused(createPendingStatement(pendingInput({ datetime: "2026-01-01T25:00" }))),
-	).toEqual(["datetime"])
+	expect(await refused(createStatement(pendingInput({ datetime: "2026-01-01T25:00" })))).toEqual([
+		"datetime",
+	])
 	expect(await inCard()).toEqual([])
 
 	const p = await placeholder()
-	expect(await refused(updatePendingStatement(p, pendingInput({ account_id: "ghost" })))).toEqual(
-		["account_id"],
-	)
+	expect(await refused(updateStatement(p, pendingInput({ account_id: "ghost" })))).toEqual([
+		"account_id",
+	])
 	expect(await getStatement(p)).toMatchObject({
 		account: { id: "card" },
 		is_pending: true,
 		amount: -10,
 	})
-	await updatePendingStatement(
+	await updateStatement(
 		p,
 		pendingInput({ account_id: "other", datetime: "2026-10-04T08:30", amount: -12.5 }),
 	)
@@ -228,31 +225,27 @@ test("Pending Statement: needs an Account that exists, a real date, a non-zero a
 
 test("imported Statement: cannot be edited or deleted as a Pending Statement", async () => {
 	await imported(row("bank"))
-	expect(await refused(updatePendingStatement("bank", pendingInput({ amount: -11 })))).toEqual([
+	expect(await refused(updateStatement("bank", pendingInput({ amount: -11 })))).toEqual([
 		"statement",
 	])
-	expect(await refused(deletePendingStatement("bank"))).toEqual(["statement"])
+	expect(await refused(deleteStatement("bank"))).toEqual(["statement"])
 	expect(await getStatement("bank")).toMatchObject({ amount: -10, is_pending: false })
 })
 
 test("Pending Statement: an edit that would over-allocate it, or flip its direction under its Allocations, is refused", async () => {
 	const p = await placeholder({ amount: -40 })
 	await record(-25, [{ statementId: p, amount: -25 }])
-	expect(await refused(updatePendingStatement(p, pendingInput({ amount: -20 })))).toEqual([
-		"amount",
-	])
-	expect(await refused(updatePendingStatement(p, pendingInput({ amount: 40 })))).toEqual([
-		"amount",
-	])
+	expect(await refused(updateStatement(p, pendingInput({ amount: -20 })))).toEqual(["amount"])
+	expect(await refused(updateStatement(p, pendingInput({ amount: 40 })))).toEqual(["amount"])
 	expect((await getStatement(p)).amount).toBe(-40)
-	await updatePendingStatement(p, pendingInput({ amount: -25 }))
+	await updateStatement(p, pendingInput({ amount: -25 }))
 	expect(await getStatement(p)).toMatchObject({ amount: -25, allocable_amount: 0 })
 })
 
 test("Pending Statement: deleting it takes its Allocations with it and leaves the Record, now Mismatch (D-083)", async () => {
 	const p = await placeholder({ amount: -40 })
 	const r = await record(-40, [{ statementId: p, amount: -40 }])
-	await deletePendingStatement(p)
+	await deleteStatement(p)
 	expect(await inCard()).toEqual([])
 	const left = await getRecord(r)
 	expect(left).toMatchObject({
@@ -498,8 +491,8 @@ test("Pending Statement: deleting or editing it while a Record allocates it leav
 	}
 	let deletedFirst = 0
 	for (const [first, second] of [
-		[allocate, () => deletePendingStatement("p")],
-		[() => deletePendingStatement("p"), allocate],
+		[allocate, () => deleteStatement("p")],
+		[() => deleteStatement("p"), allocate],
 	] as const) {
 		await reset()
 		await writeRace(first, second)
@@ -511,7 +504,7 @@ test("Pending Statement: deleting or editing it while a Record allocates it leav
 	}
 	expect(deletedFirst).toBe(2)
 
-	const edit = () => updatePendingStatement("p", pendingInput({ amount: -10 }))
+	const edit = () => updateStatement("p", pendingInput({ amount: -10 }))
 	let allocated = 0
 	for (const [first, second] of [
 		[allocate, edit],
@@ -529,14 +522,10 @@ test("Pending Statement: deleting or editing it while a Record allocates it leav
 test("Pending Statement: an incoming one is refused an edit below its Allocations or into an outgoing amount", async () => {
 	const p = await placeholder({ amount: 40, description: "Refund" })
 	await record(25, [{ statementId: p, amount: 25 }], "Refund")
-	expect(await refused(updatePendingStatement(p, pendingInput({ amount: 20 })))).toEqual([
-		"amount",
-	])
-	expect(await refused(updatePendingStatement(p, pendingInput({ amount: -40 })))).toEqual([
-		"amount",
-	])
+	expect(await refused(updateStatement(p, pendingInput({ amount: 20 })))).toEqual(["amount"])
+	expect(await refused(updateStatement(p, pendingInput({ amount: -40 })))).toEqual(["amount"])
 	expect((await getStatement(p)).amount).toBe(40)
-	await updatePendingStatement(p, pendingInput({ amount: 25 }))
+	await updateStatement(p, pendingInput({ amount: 25 }))
 	expect(await getStatement(p)).toMatchObject({ amount: 25, allocable_amount: 0 })
 })
 
@@ -738,11 +727,9 @@ test("Manual Account: one save confirms and fully allocates the purchase or roll
 	})
 	const id = saved.statements[0].id
 	expect(
-		await refused(
-			updateManualStatement(id, pendingInput({ account_id: wallet.id, amount: -3 })),
-		),
+		await refused(updateStatement(id, pendingInput({ account_id: wallet.id, amount: -3 }))),
 	).toEqual(["amount"])
-	await deleteManualStatement(id)
+	await deleteStatement(id)
 	expect((await getRecord(record.id)).is_incomplete).toBe(true)
 	expect((await getAccount(wallet.id)).balance).toBe(100)
 })
@@ -750,20 +737,38 @@ test("Manual Account: one save confirms and fully allocates the purchase or roll
 test("Manual Account: repeated purchases skip bank workflows and cannot move between Account types", async () => {
 	const wallet = await createManualAccount({ name: "Wallet", balance: 0 })
 	const input = pendingInput({ account_id: wallet.id })
-	const a = await createManualStatement(input)
-	const b = await createManualStatement(input)
+	const a = await createStatement(input)
+	const b = await createStatement(input)
 	expect((await duplicateGroups(true)).flatMap(g => g.statements.map(s => s.id))).not.toContain(
 		a.id,
 	)
 	expect(await refused(dismissDuplicatePair(a.id, b.id))).toEqual(["statements"])
-	expect(await refused(createPendingStatement(input))).toEqual(["account_id"])
-	expect(await refused(createManualStatement(pendingInput()))).toEqual(["account_id"])
-	expect(await refused(updateManualStatement(a.id, pendingInput()))).toEqual(["account_id"])
-	expect(await refused(updatePendingStatement(await placeholder(), input))).toEqual([
-		"account_id",
-	])
-	await updateManualStatement(a.id, { ...input, amount: -6 })
+	expect(await refused(updateStatement(a.id, pendingInput()))).toEqual(["account_id"])
+	expect(await refused(updateStatement(await placeholder(), input))).toEqual(["account_id"])
+	await updateStatement(a.id, { ...input, amount: -6 })
 	expect((await getAccount(wallet.id)).balance).toBe(-16)
 	await updateAccount(wallet.id, { name: "Wallet", closed: true })
-	expect(await refused(createManualStatement(input))).toEqual(["account_id"])
+	expect(await refused(createStatement(input))).toEqual(["account_id"])
+})
+
+test("Statement created by hand: its Account decides the status, and a Closed Account takes none", async () => {
+	const wallet = await createManualAccount({ name: "Wallet", balance: 0 })
+	const bank = pendingInput()
+	expect((await createStatement(bank)).is_pending).toBe(1)
+	expect((await createStatement({ ...bank, account_id: wallet.id })).is_pending).toBe(0)
+	const draft = {
+		title: "Coffee",
+		datetime: bank.datetime,
+		amount: -5,
+		category_id: IDS.categories.dining,
+		description: null,
+		people: [],
+		location: null,
+		to_location: null,
+		treatment: { kind: "category" as const },
+		monthly_budget: { kind: "category" as const },
+	}
+	expect(await refused(createManualRecord(bank.account_id, draft))).toEqual(["account_id"])
+	await updateAccount(bank.account_id, { name: "Bank", closed: true })
+	expect(await refused(createStatement(bank))).toEqual(["account_id"])
 })

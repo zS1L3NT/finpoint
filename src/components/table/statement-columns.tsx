@@ -37,11 +37,7 @@ export function StatementBadges({
 				</Badge>
 			) : null}
 			{statement.is_pending ? (
-				<Badge
-					variant="warning"
-					className="shrink-0"
-					title="Account activity awaiting confirmation"
-				>
+				<Badge variant="warning" className="shrink-0" title="Awaiting bank import">
 					Pending
 				</Badge>
 			) : null}

@@ -428,11 +428,11 @@ export default function RecordCreatorDialog({
 											<SelectField
 												id="account_id"
 												label="Account"
-												placeholder="Allocate later"
+												placeholder="None (allocate later)"
 												value={accountId}
 												errors={api.getApiFieldErrors("account_id")}
 												items={[
-													{ value: "", label: "Allocate later" },
+													{ value: "", label: "None (allocate later)" },
 													...manualAccounts.map(a => ({
 														value: a.id,
 														label: `${a.name} · ${formatCurrency(a.balance)}`,
@@ -453,23 +453,8 @@ export default function RecordCreatorDialog({
 													api.clearApiError("account_id")
 												}}
 												hint={
-													selectedAccount ? (
-														<span className="grid gap-1">
-															<span className="font-medium tabular-nums text-foreground">
-																Balance after saving{" "}
-																{formatCurrency(
-																	round2(
-																		selectedAccount.balance +
-																			current.amount,
-																	),
-																)}
-															</span>
-															Saving creates a confirmed Statement and
-															allocates it to this Record.
-														</span>
-													) : (
-														"Choose a Manual Account to update its balance now, or allocate a Statement later."
-													)
+													selectedAccount &&
+													`Balance after saving ${formatCurrency(round2(selectedAccount.balance + current.amount))}`
 												}
 											/>
 										) : null
