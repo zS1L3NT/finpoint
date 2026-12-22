@@ -109,14 +109,14 @@ function toastSyncResult(result: DriveSyncResult) {
 const STATUS_TONES: Record<SyncTone, { tile: string; ring: string }> = {
 	good: {
 		tile: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-		ring: "border-emerald-500/30",
+		ring: "",
 	},
-	busy: { tile: "bg-sky-500/10 text-sky-600 dark:text-sky-400", ring: "border-sky-500/30" },
+	busy: { tile: "bg-sky-500/10 text-sky-600 dark:text-sky-400", ring: "" },
 	warning: {
 		tile: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-		ring: "border-amber-500/40 bg-amber-500/5",
+		ring: "ring-amber-500/40",
 	},
-	danger: { tile: "bg-red-500/10 text-red-600 dark:text-red-400", ring: "border-red-500/40" },
+	danger: { tile: "bg-red-500/10 text-red-600 dark:text-red-400", ring: "ring-red-500/40" },
 	neutral: { tile: "bg-muted text-muted-foreground", ring: "" },
 }
 
@@ -403,6 +403,96 @@ export default function DataSettingsPage() {
 	const syncConflict = sync.kind === "conflict"
 	const { driveCopy, link, banner } = syncPresentation(sync, now)
 
+	const driveStatus = (
+		<div
+			aria-live="polite"
+			className={cn(
+				"flex gap-3",
+				driveTeaser ? "flex-col items-center text-center" : "items-center",
+			)}
+		>
+			<span
+				className={cn(
+					"grid size-9 shrink-0 place-items-center rounded-lg transition-colors duration-200 ease-out",
+					STATUS_TONES[banner.tone].tile,
+				)}
+			>
+				<IconifyIcon
+					icon={banner.icon}
+					className={cn(
+						"size-4",
+						sync.activity &&
+							"animate-spin [animation-duration:2s] motion-reduce:animate-none",
+					)}
+				/>
+			</span>
+			<div
+				key={banner.title}
+				className="min-w-0 animate-in duration-200 ease-out fade-in-0 motion-reduce:animate-none"
+			>
+				<h3 className="text-sm font-semibold">{banner.title}</h3>
+				<p className="mt-0.5 text-xs text-muted-foreground">{banner.detail}</p>
+			</div>
+		</div>
+	)
+	const driveActions = (
+		<div className={cn("flex flex-wrap gap-2", !driveTeaser && "*:flex-1")}>
+			{syncConflict ? (
+				<>
+					<Button
+						type="button"
+						variant="outline"
+						disabled={busy !== null || sync.activity !== null}
+						onClick={() => void perform(ops.pull)}
+					>
+						<IconifyIcon icon="lucide:cloud-download" />
+						{busy === "drive-pull" ? "Reading…" : "Keep Drive copy"}
+					</Button>
+					<Button
+						type="button"
+						disabled={busy !== null || sync.activity !== null}
+						onClick={() => setConfirmingPush(true)}
+					>
+						<IconifyIcon icon="lucide:monitor-check" />
+						{busy === "drive-push" ? "Writing…" : "Keep this browser"}
+					</Button>
+				</>
+			) : (
+				<>
+					{/* Pausing means nothing while sign-in has expired: sync has stopped already. */}
+					{driveConnected && (sync.paused || sync.kind !== "needs-auth") ? (
+						<Button
+							type="button"
+							variant={sync.paused ? "default" : "outline"}
+							disabled={busy !== null || sync.activity !== null}
+							onClick={() => void perform(sync.paused ? ops.resume : ops.pause)}
+						>
+							<IconifyIcon icon={sync.paused ? "lucide:play" : "lucide:pause"} />
+							{sync.paused ? "Resume sync" : "Pause"}
+						</Button>
+					) : null}
+					<Button
+						type="button"
+						variant={sync.paused ? "outline" : "default"}
+						disabled={busy !== null || sync.activity !== null}
+						onClick={() => void perform(ops.sync)}
+					>
+						<IconifyIcon icon={driveTeaser ? "lucide:link" : "lucide:refresh-cw"} />
+						{busy === "drive"
+							? "Syncing…"
+							: driveTeaser
+								? "Connect Google Drive"
+								: sync.kind === "needs-auth"
+									? "Reconnect"
+									: sync.paused
+										? "Sync once"
+										: "Sync now"}
+					</Button>
+				</>
+			)}
+		</div>
+	)
+
 	return (
 		<>
 			<PageContent>
@@ -412,117 +502,6 @@ export default function DataSettingsPage() {
 				/>
 
 				<div className="grid max-w-5xl gap-6">
-					{driveUnconfigured ? null : (
-						<section
-							aria-live="polite"
-							className={cn(
-								"grid gap-5 rounded-xl border bg-card p-5 transition-colors duration-200 ease-out md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:p-6",
-								STATUS_TONES[banner.tone].ring,
-							)}
-						>
-							<div className="flex items-start gap-4">
-								<span
-									className={cn(
-										"grid size-12 shrink-0 place-items-center rounded-xl transition-colors duration-200 ease-out",
-										STATUS_TONES[banner.tone].tile,
-									)}
-								>
-									<IconifyIcon
-										icon={banner.icon}
-										className={cn(
-											"size-6",
-											sync.activity &&
-												"animate-spin [animation-duration:2s] motion-reduce:animate-none",
-										)}
-									/>
-								</span>
-								<div
-									key={banner.title}
-									className="min-w-0 animate-in duration-200 ease-out fade-in-0 slide-in-from-bottom-1"
-								>
-									<h3 className="text-sm font-semibold">{banner.title}</h3>
-									<p className="mt-0.5 text-xs text-muted-foreground">
-										{banner.detail}
-									</p>
-								</div>
-							</div>
-							<div className="flex flex-wrap gap-2 md:justify-end">
-								{syncConflict ? (
-									<>
-										<Button
-											type="button"
-											variant="outline"
-											disabled={busy !== null || sync.activity !== null}
-											onClick={() => void perform(ops.pull)}
-										>
-											<IconifyIcon icon="lucide:cloud-download" />
-											{busy === "drive-pull" ? "Reading…" : "Keep Drive copy"}
-										</Button>
-										<Button
-											type="button"
-											disabled={busy !== null || sync.activity !== null}
-											onClick={() => setConfirmingPush(true)}
-										>
-											<IconifyIcon icon="lucide:monitor-check" />
-											{busy === "drive-push"
-												? "Writing…"
-												: "Keep this browser"}
-										</Button>
-									</>
-								) : (
-									<>
-										{/* Pausing means nothing while sign-in has expired: sync has stopped already. */}
-										{driveConnected &&
-										(sync.paused || sync.kind !== "needs-auth") ? (
-											<Button
-												type="button"
-												variant={sync.paused ? "default" : "outline"}
-												size="lg"
-												disabled={busy !== null || sync.activity !== null}
-												onClick={() =>
-													void perform(
-														sync.paused ? ops.resume : ops.pause,
-													)
-												}
-											>
-												<IconifyIcon
-													icon={
-														sync.paused ? "lucide:play" : "lucide:pause"
-													}
-												/>
-												{sync.paused ? "Resume sync" : "Pause"}
-											</Button>
-										) : null}
-										<Button
-											type="button"
-											variant={sync.paused ? "outline" : "default"}
-											size="lg"
-											disabled={busy !== null || sync.activity !== null}
-											onClick={() => void perform(ops.sync)}
-										>
-											<IconifyIcon
-												icon={
-													driveTeaser
-														? "lucide:link"
-														: "lucide:refresh-cw"
-												}
-											/>
-											{busy === "drive"
-												? "Syncing…"
-												: driveTeaser
-													? "Connect Google Drive"
-													: sync.kind === "needs-auth"
-														? "Reconnect"
-														: sync.paused
-															? "Sync once"
-															: "Sync now"}
-										</Button>
-									</>
-								)}
-							</div>
-						</section>
-					)}
-
 					<OfflineAppCard
 						update={appUpdate}
 						online={online}
@@ -535,7 +514,12 @@ export default function DataSettingsPage() {
 					/>
 
 					<div className="grid gap-6 lg:grid-cols-2">
-						<Card className="gap-0 py-0">
+						<Card
+							className={cn(
+								"gap-0 py-0 transition-colors duration-200 ease-out",
+								!driveUnconfigured && STATUS_TONES[banner.tone].ring,
+							)}
+						>
 							<MethodHeader
 								icon="lucide:cloud"
 								title="Google Drive"
@@ -549,7 +533,12 @@ export default function DataSettingsPage() {
 								}
 								active={!driveUnconfigured && !driveTeaser}
 							/>
-							{driveTeaser ? null : (
+							{driveTeaser ? (
+								<CardContent className="flex flex-1 flex-col items-center justify-center gap-4 py-6">
+									{driveStatus}
+									{driveActions}
+								</CardContent>
+							) : (
 								<CardContent className="grid flex-1 content-start gap-3 py-4 text-xs">
 									{driveUnconfigured ? (
 										process.env.NODE_ENV === "development" ? (
@@ -576,6 +565,8 @@ export default function DataSettingsPage() {
 										)
 									) : (
 										<div className="grid gap-4">
+											{driveStatus}
+											{driveActions}
 											<dl className="grid grid-cols-[minmax(6.5rem,auto)_minmax(2.5rem,1fr)_minmax(6.5rem,auto)] items-start gap-2 px-2 pt-1 sm:px-6">
 												<SyncEndpoint
 													icon="lucide:monitor"

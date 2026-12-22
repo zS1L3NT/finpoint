@@ -159,6 +159,18 @@ test("Data page: arming one destructive button disarms the other", async ({ page
 	expect(await recordCount(page)).toBe(15)
 })
 
+test("Google Drive card: before connecting, it offers Connect Google Drive once and no sync controls", async ({
+	page,
+}) => {
+	await fakeDrive(page, { signedIn: false, modifiedTime: null })
+	await page.goto("/sync")
+	await expect(page.getByText("Not connected", { exact: true })).toBeVisible()
+	await expect(page.getByText("Not backed up yet", { exact: true })).toBeVisible()
+	await expect(page.getByRole("button", { name: "Connect Google Drive" })).toHaveCount(1)
+	await expect(page.getByRole("button", { name: "Overwrite Drive" })).toHaveCount(0)
+	await expect(page.getByRole("button", { name: "Pause", exact: true })).toHaveCount(0)
+})
+
 /** The text under each of the Drive card's time labels. */
 async function driveTimes(page: Page) {
 	const terms = (await page.getByRole("term").allInnerTexts()).map(text => text.trim())

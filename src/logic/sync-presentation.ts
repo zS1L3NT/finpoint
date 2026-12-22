@@ -1,5 +1,5 @@
 // Owns: what the sync status looks like: copy, icon and tone for the sidebar dot, the Data page's
-// banner, its Drive state line and the link between the two copies. Pure: components own classes.
+// Drive card: its status (`banner`), Drive state line and the link between the two copies. Pure: components own classes.
 // Invariants: each of the four has its own precedence, so one snapshot can read differently in each
 // (pushing while up to date and pushing in conflict share a link but not a Drive state).
 
