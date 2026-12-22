@@ -14,6 +14,7 @@ export type Account = {
 	name: string
 	opening_balance: number
 	closed_at: string | null
+	readonly origin?: "imported" | "manual"
 	bank: string
 	statements_count?: number
 }

@@ -54,9 +54,12 @@ export async function hashSnapshot(snapshot: Snapshot): Promise<string> {
 		normalized[key] = rows
 			.map(row =>
 				Object.fromEntries(
-					Object.entries(row as Record<string, unknown>).sort(([a], [b]) =>
-						a.localeCompare(b),
-					),
+					Object.entries(row as Record<string, unknown>)
+						.filter(
+							([field, value]) =>
+								key !== "accounts" || field !== "origin" || value !== "imported",
+						)
+						.sort(([a], [b]) => a.localeCompare(b)),
 				),
 			)
 			.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))

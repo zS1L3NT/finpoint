@@ -19,6 +19,7 @@ export type AccountRow = {
 	opening_balance: number
 	/** ISO timestamp; null while the Account is open. */
 	closed_at: string | null
+	readonly origin?: "imported" | "manual"
 	bank: string
 }
 
@@ -691,6 +692,9 @@ class FinpointDB extends Dexie {
 					})
 				}
 			})
+		this.version(14).upgrade(async transaction => {
+			await transaction.table("accounts").toCollection().modify({ origin: "imported" })
+		})
 	}
 }
 

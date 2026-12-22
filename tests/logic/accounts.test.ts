@@ -1,6 +1,12 @@
 import { beforeEach, expect, setSystemTime, test } from "bun:test"
 import { db } from "@/data/db"
-import { ensureAccount, getAccount, listAccounts, updateAccount } from "@/logic/accounts"
+import {
+	createManualAccount,
+	ensureAccount,
+	getAccount,
+	listAccounts,
+	updateAccount,
+} from "@/logic/accounts"
 import { createPendingStatement } from "@/logic/statements"
 import { ValidationError } from "@/logic/validate"
 import { NOW, workspace } from "../support/database"
@@ -173,4 +179,17 @@ test("Account: the dialog needs a valid balance, and a closed Account keeps its 
 	expect((await getAccount("dbs")).closed_at).toBeNull()
 	await edit("dbs", { closed: true })
 	expect((await getAccount("dbs")).closed_at).toBe("2026-10-16T04:00:00.000Z")
+})
+
+test("Account: matching names and closing or reopening cannot change how an Account was created", async () => {
+	await ensureAccount("bank", "Wallet", "DBS")
+	const manual = await createManualAccount({ name: "Wallet", balance: 42 })
+	expect(manual.id).not.toBe("bank")
+	await expect(ensureAccount(manual.id, "Wallet", "DBS")).rejects.toThrow("Manual Account")
+	for (const closed of [true, false]) {
+		await edit(manual.id, { closed })
+		await edit("bank", { closed })
+		expect(await getAccount(manual.id)).toMatchObject({ origin: "manual", balance: 42 })
+		expect(await getAccount("bank")).toMatchObject({ origin: "imported", balance: 0 })
+	}
 })

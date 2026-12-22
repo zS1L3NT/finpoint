@@ -270,8 +270,9 @@ export default function ImporterPage() {
 													...accounts
 														.filter(
 															a =>
+																a.origin !== "manual" &&
 																a.bank.toLowerCase() ===
-																bank.toLowerCase(),
+																	bank.toLowerCase(),
 														)
 														.map(a => ({
 															label: a.name,

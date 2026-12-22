@@ -105,7 +105,14 @@ afterEach(() => {
 // Rows as versions 4 to 7 stored them: People and Location as text, treatment and Monthly
 // Budget as separate fields, and an Account's balance where it now keeps an opening balance.
 const account = { id: "acc", name: "DBS", balance: 0, bank: "DBS" }
-const openAccount = { id: "acc", name: "DBS", opening_balance: 0, closed_at: null, bank: "DBS" }
+const openAccount = {
+	id: "acc",
+	name: "DBS",
+	opening_balance: 0,
+	closed_at: null,
+	origin: "imported",
+	bank: "DBS",
+}
 const statement = (id: string) => ({
 	id,
 	account_id: "acc",
@@ -539,8 +546,22 @@ test("Upgrade: a version 12 database's Accounts keep their balance as an opening
 		await upgradeFrom(12, V12, rows, clean ? await syncedHash(SYNCED_V6, rows) : "dirty")
 
 		expect((await exportData()).tables.accounts).toEqual([
-			{ id: "acc", name: "DBS", opening_balance: 250.5, closed_at: null, bank: "DBS" },
-			{ id: "card", name: "Card", opening_balance: -42, closed_at: null, bank: "UOB" },
+			{
+				id: "acc",
+				name: "DBS",
+				opening_balance: 250.5,
+				closed_at: null,
+				origin: "imported",
+				bank: "DBS",
+			},
+			{
+				id: "card",
+				name: "Card",
+				opening_balance: -42,
+				closed_at: null,
+				origin: "imported",
+				bank: "UOB",
+			},
 		])
 		expect(await localChanges()).toBe(!clean)
 	}

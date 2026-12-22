@@ -9,8 +9,9 @@
 import { DateTime } from "luxon"
 import { type AccountRow, db } from "@/data/db"
 import { round2 } from "@/lib/utils"
+import { newId } from "@/logic/shared"
 import { hasAllocable, tallyStatementAllocations } from "@/logic/statement-enrichment"
-import { Validator } from "@/logic/validate"
+import { ValidationError, Validator } from "@/logic/validate"
 import type { Account } from "@/types"
 
 export type AccountActivity = {
@@ -116,9 +117,38 @@ export async function updateAccount(
 	})
 }
 
+export async function createManualAccount(input: { name: string; balance: number }) {
+	const v = new Validator()
+	const name = v.text(input.name, "name")
+	const opening_balance = v.amount(input.balance, "balance")
+	v.throwIfInvalid()
+
+	const account: AccountRow = {
+		id: newId(),
+		name,
+		opening_balance,
+		closed_at: null,
+		bank: "Manual",
+		origin: "manual",
+	}
+	await db.accounts.add(account)
+
+	return account
+}
+
 export async function ensureAccount(id: string, name: string, bank: string) {
 	const existing = await db.accounts.get(id)
+	if (existing?.origin === "manual") {
+		throw new ValidationError({ files: ["Cannot import Statements into a Manual Account."] })
+	}
 	if (!existing) {
-		await db.accounts.add({ id, name, opening_balance: 0, closed_at: null, bank })
+		await db.accounts.add({
+			id,
+			name,
+			opening_balance: 0,
+			closed_at: null,
+			bank,
+			origin: "imported",
+		})
 	}
 }

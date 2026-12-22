@@ -330,7 +330,7 @@ test("Backup: version 6 to 8 backups drop retired Monthly Budget fields and rest
 		}))
 		await restore(old)
 		expect((await stored()).monthly_budgets).toEqual(current)
-		expect((await exportData()).version).toBe(11)
+		expect((await exportData()).version).toBe(12)
 	}
 })
 
@@ -557,4 +557,17 @@ test("Backup: a Category with an unknown Treatment restores and counts as Automa
 	const spending = await listRecords({ effective_spending: true })
 
 	expect(spending.some(r => r.id === record?.id)).toBe(true)
+})
+
+test("Backup: Account origins survive restore and older Accounts are imported", async () => {
+	const backup = await download()
+	backup.tables.accounts[0].origin = "manual"
+	await restore(backup)
+	expect((await stored()).accounts).toEqual(backup.tables.accounts)
+	backup.tables.accounts[0].origin = "mixed"
+	await expect(restore(backup)).rejects.toThrow("invalid Account")
+	backup.version = 11
+	for (const row of backup.tables.accounts) delete row.origin
+	await restore(backup)
+	expect((await stored()).accounts.every(row => row.origin === "imported")).toBe(true)
 })

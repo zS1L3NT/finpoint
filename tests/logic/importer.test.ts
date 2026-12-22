@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import * as XLSX from "xlsx"
-import { listAccounts } from "@/logic/accounts"
+import { createManualAccount, listAccounts, updateAccount } from "@/logic/accounts"
 import { listStatements } from "@/logic/statements"
 import { ValidationError } from "@/logic/validate"
 import { workspace } from "../support/database"
@@ -494,4 +494,19 @@ test("Import: a row stored once and then exported twice keeps the stored Stateme
 	])
 	expect(after.map(s => s.id)).toContain(stored.id)
 	expect(await uob(coffee(2))).toEqual(added(0, 2))
+})
+
+test("Import: neither selecting a Manual Account nor reusing its ID admits bank Statements", async () => {
+	const wallet = await createManualAccount({ name: "Cash", balance: 10 })
+	await updateAccount(wallet.id, { name: "Revolut", closed: false })
+	const file = revolutFile([revolutRow("Coffee")])
+	const before = await descriptions()
+	expect(
+		await fieldErrors(importStatements({ bank: "Revolut", file, accountId: wallet.id })),
+	).toEqual({ account_select: ["Select an Account."] })
+	expect(await fieldErrors(revolut(file, wallet.id))).toEqual({
+		files: ["Cannot import Statements into a Manual Account."],
+	})
+	expect(await descriptions()).toEqual(before)
+	expect(await listAccounts("Revolut")).toMatchObject([{ origin: "manual", balance: 10 }])
 })

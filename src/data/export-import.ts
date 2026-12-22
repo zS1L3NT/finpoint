@@ -27,7 +27,7 @@ import { TREATMENT_VALUES } from "@/lib/analytics"
 import { fitsInside, LOCATION_TYPES, type LocationType } from "@/lib/locations"
 import type { RuleField } from "@/types"
 
-export const EXPORT_VERSION = 11
+export const EXPORT_VERSION = 12
 
 const TABLES = [
 	"statement_rules",
@@ -64,6 +64,10 @@ export async function exportData(): Promise<FinpointExport> {
 		for (const table of TABLES) {
 			tables[table] = await db.table(table).toArray()
 		}
+		tables.accounts = (tables.accounts as Record<string, unknown>[]).map(row => ({
+			origin: "imported",
+			...row,
+		}))
 		tables.monthly_budgets = (tables.monthly_budgets as Record<string, unknown>[]).map(
 			monthlyBudgetFields,
 		)
@@ -162,6 +166,7 @@ const ROW_FIELDS: Partial<
 			closed_at: "text or null",
 			bank: "text",
 		},
+		shape: row => row.origin === "imported" || row.origin === "manual",
 	},
 	statements: {
 		label: "Statement",
@@ -263,7 +268,7 @@ export function parseImportFile(text: string): ValidatedBackup {
 	} as ValidatedBackup
 }
 
-/** Brings a backup written by version 1 to 10 up to `EXPORT_VERSION`, for the tables that changed. */
+/** Brings a backup written by version 1 to 11 up to `EXPORT_VERSION`, for the tables that changed. */
 function upgradeLegacyBackup(parsed: RawBackup, originalVersion: number): void {
 	if (parsed && [1, 2, 3].includes(parsed.version ?? 0) && parsed.tables) {
 		parsed.tables.duplicate_dismissals ??= []
@@ -323,6 +328,13 @@ function upgradeLegacyBackup(parsed: RawBackup, originalVersion: number): void {
 				// A row that already holds an opening balance keeps it.
 				return { opening_balance: balance, closed_at: null, ...row }
 			})
+		parsed.version = 11
+	}
+	if (parsed?.version === 11) {
+		if (Array.isArray(parsed.tables?.accounts))
+			parsed.tables.accounts = parsed.tables.accounts.map(row =>
+				isRow(row) ? { ...row, origin: "imported" } : row,
+			)
 		parsed.version = EXPORT_VERSION
 	}
 }

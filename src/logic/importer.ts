@@ -141,8 +141,11 @@ async function selectedAccount(accountId: string, accountName: string | undefine
 			throw new ValidationError({ account_name: ["Enter an Account name."] })
 		}
 		await ensureAccount(id, accountName.trim(), bank)
-	} else if (!(await db.accounts.get(id))) {
-		throw new ValidationError({ account_select: ["Select an Account."] })
+	} else {
+		const account = await db.accounts.get(id)
+		if (!account || account.origin === "manual") {
+			throw new ValidationError({ account_select: ["Select an Account."] })
+		}
 	}
 
 	return id
