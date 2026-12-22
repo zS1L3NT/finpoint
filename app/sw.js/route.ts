@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join, relative } from "node:path"
+import { releaseName } from "./release"
 
 // Prerendered once per build, after compilation and before the pages are generated, so it reads
 // what the build has already written: the build id, the client chunks and the route list.
@@ -40,6 +41,7 @@ export function GET() {
 
 	const manifest = {
 		version,
+		release: releaseName(root, process.env) ?? version.slice(0, 7),
 		assets: [
 			...chunks.map(path => url("/_next/static", path)),
 			...publicFiles.map(path => url("", path)),

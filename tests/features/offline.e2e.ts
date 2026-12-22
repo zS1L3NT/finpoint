@@ -72,7 +72,8 @@ test("Data page: with no connection it says Finpoint is running locally and is s
 	await expect(page.getByRole("button", { name: "Check for updates" })).toHaveCount(0)
 
 	await context.setOffline(false)
-	await expect(page.getByText("Ready for offline use")).toBeVisible()
+	await expect(page.getByText("Saved in this browser, ready offline")).toBeVisible()
+	await expect(page.getByText("Version dev")).toBeVisible()
 	await expect(page.getByRole("button", { name: "Check for updates" })).toBeEnabled()
 })
 

@@ -1,6 +1,6 @@
 // biome-ignore-all lint/correctness/noUndeclaredVariables: route.ts declares MANIFEST above this file.
 // The service worker body. `route.ts` prepends `const MANIFEST = {...}` at build time:
-// version (changes with every build), assets (every chunk, style, font and public
+// version (changes with every build), release (the version people see), assets (every chunk, style, font and public
 // file), pages (static routes) and dynamic (route patterns such as /accounts/[id]).
 //
 // One cache per version keeps a page's HTML and the chunks it names together, so the app runs
@@ -37,7 +37,11 @@ self.addEventListener("message", event => {
 	if (event.data?.type === "SKIP_WAITING") self.skipWaiting()
 	if (event.data?.type === "WARM") event.waitUntil(warm(event.data.urls).catch(() => undefined))
 	if (event.data?.type === "VERSION")
-		event.source?.postMessage({ type: "VERSION", version: MANIFEST.version })
+		event.source?.postMessage({
+			type: "VERSION",
+			version: MANIFEST.version,
+			release: MANIFEST.release,
+		})
 })
 
 self.addEventListener("fetch", event => {

@@ -51,15 +51,6 @@ import {
 } from "@/logic/workspace"
 import { pathPrivacy, pathTerms } from "@/routes"
 
-const COUNT_ROWS = [
-	["accounts", "Accounts", "lucide:landmark"],
-	["statements", "Statements", "lucide:credit-card"],
-	["records", "Records", "lucide:receipt-text"],
-	["categories", "Categories", "lucide:tag"],
-	["budgets", "Budgets", "lucide:piggy-bank"],
-	["monthly_budgets", "Monthly Budgets", "lucide:wallet-cards"],
-] as const
-
 type BusyKey =
 	| "export"
 	| "import"
@@ -266,9 +257,8 @@ export default function DataSettingsPage() {
 	const appUpdate = useAppUpdate()
 	const online = useOnline()
 	const fileInputRef = useRef<HTMLInputElement>(null)
-	const counts = useLiveQuery(() => countWorkspaceRows(), []) ?? null
-
-	const total = counts ? Object.values(counts).reduce((sum, count) => sum + count, 0) : 0
+	const counts = useLiveQuery(() => countWorkspaceRows(), [])
+	const total = Object.values(counts ?? {}).reduce((sum, count) => sum + count, 0)
 
 	useEffect(() => {
 		const timer = window.setInterval(() => setNow(Date.now()), 1000)
@@ -422,40 +412,40 @@ export default function DataSettingsPage() {
 				/>
 
 				<div className="grid max-w-5xl gap-6">
-					<section
-						aria-live="polite"
-						className={cn(
-							"grid gap-5 rounded-xl border bg-card p-5 transition-colors duration-200 ease-out md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:p-6",
-							STATUS_TONES[banner.tone].ring,
-						)}
-					>
-						<div className="flex items-start gap-4">
-							<span
-								className={cn(
-									"grid size-12 shrink-0 place-items-center rounded-xl transition-colors duration-200 ease-out",
-									STATUS_TONES[banner.tone].tile,
-								)}
-							>
-								<IconifyIcon
-									icon={banner.icon}
+					{driveUnconfigured ? null : (
+						<section
+							aria-live="polite"
+							className={cn(
+								"grid gap-5 rounded-xl border bg-card p-5 transition-colors duration-200 ease-out md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:p-6",
+								STATUS_TONES[banner.tone].ring,
+							)}
+						>
+							<div className="flex items-start gap-4">
+								<span
 									className={cn(
-										"size-6",
-										sync.activity &&
-											"animate-spin [animation-duration:2s] motion-reduce:animate-none",
+										"grid size-12 shrink-0 place-items-center rounded-xl transition-colors duration-200 ease-out",
+										STATUS_TONES[banner.tone].tile,
 									)}
-								/>
-							</span>
-							<div
-								key={banner.title}
-								className="min-w-0 animate-in duration-200 ease-out fade-in-0 slide-in-from-bottom-1"
-							>
-								<h3 className="text-sm font-semibold">{banner.title}</h3>
-								<p className="mt-0.5 text-xs text-muted-foreground">
-									{banner.detail}
-								</p>
+								>
+									<IconifyIcon
+										icon={banner.icon}
+										className={cn(
+											"size-6",
+											sync.activity &&
+												"animate-spin [animation-duration:2s] motion-reduce:animate-none",
+										)}
+									/>
+								</span>
+								<div
+									key={banner.title}
+									className="min-w-0 animate-in duration-200 ease-out fade-in-0 slide-in-from-bottom-1"
+								>
+									<h3 className="text-sm font-semibold">{banner.title}</h3>
+									<p className="mt-0.5 text-xs text-muted-foreground">
+										{banner.detail}
+									</p>
+								</div>
 							</div>
-						</div>
-						{driveUnconfigured ? null : (
 							<div className="flex flex-wrap gap-2 md:justify-end">
 								{syncConflict ? (
 									<>
@@ -530,35 +520,13 @@ export default function DataSettingsPage() {
 									</>
 								)}
 							</div>
-						)}
-					</section>
-
-					<section
-						aria-label="Data in this browser"
-						className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3 lg:grid-cols-6"
-					>
-						{COUNT_ROWS.map(([key, label, icon]) => (
-							<div key={key} className="grid gap-1 bg-card px-4 py-3">
-								<span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-									<IconifyIcon icon={icon} className="size-3.5" />
-									{label}
-								</span>
-								{counts ? (
-									<span className="text-lg font-semibold tracking-tight tabular-nums">
-										{(counts[key] ?? 0).toLocaleString()}
-									</span>
-								) : (
-									<span className="invisible text-lg font-semibold tracking-tight">
-										0
-									</span>
-								)}
-							</div>
-						))}
-					</section>
+						</section>
+					)}
 
 					<OfflineAppCard
 						update={appUpdate}
 						online={online}
+						local={driveUnconfigured ? banner : null}
 						syncs={driveConnected && !sync.paused}
 						checking={appUpdate.checking || busy === "app-update"}
 						disabled={busy !== null}

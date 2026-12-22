@@ -16,8 +16,10 @@ export type AppUpdateSnapshot = {
 	/** A newer version is installed and waiting to take over. */
 	updateReady: boolean
 	checking: boolean
-	/** The running version's short hash, once the worker reports it. */
+	/** The running build's hash, once the worker reports it. */
 	version: string | null
+	/** The running version as people see it, such as `221226.1`. */
+	release: string | null
 }
 
 const CHECK_INTERVAL = 60 * 60 * 1000
@@ -29,6 +31,7 @@ let snapshot: AppUpdateSnapshot = {
 	updateReady: false,
 	checking: false,
 	version: null,
+	release: null,
 }
 const listeners = new Set<() => void>()
 let registration: ServiceWorkerRegistration | null = null
@@ -59,7 +62,12 @@ export async function registerAppWorker() {
 		.register("/sw.js", { updateViaCache: "none" })
 		.catch(() => null)
 	if (!registration) return set({ settled: true })
-	set({ settled: true, supported: true, updateReady: registration.waiting != null })
+	set({
+		settled: true,
+		supported: true,
+		offlineReady: navigator.serviceWorker.controller !== null,
+		updateReady: registration.waiting != null,
+	})
 
 	registration.addEventListener("updatefound", () => {
 		const installing = registration?.installing
@@ -72,7 +80,8 @@ export async function registerAppWorker() {
 		})
 	})
 	navigator.serviceWorker.addEventListener("message", event => {
-		if (event.data?.type === "VERSION") set({ version: event.data.version })
+		if (event.data?.type === "VERSION")
+			set({ version: event.data.version, release: event.data.release })
 	})
 	let controlled = navigator.serviceWorker.controller !== null
 	navigator.serviceWorker.addEventListener("controllerchange", () => {

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { useStandalone } from "@/hooks/use-app-update"
 import type { AppUpdateSnapshot } from "@/lib/app-update"
 import { cn } from "@/lib/utils"
+import type { SyncPresentation } from "@/logic/sync-presentation"
 
 const IS_DEV = process.env.NODE_ENV !== "production"
 
@@ -23,10 +24,12 @@ const TONES = {
 }
 
 type Status = { tone: keyof typeof TONES; icon: string; title: string; detail: string }
+type LocalStatus = SyncPresentation["banner"] | null
 
 function offlineStatus(
 	update: AppUpdateSnapshot,
 	online: boolean,
+	local: LocalStatus,
 	syncs: boolean,
 	standalone: boolean,
 ): Status {
@@ -46,6 +49,13 @@ function offlineStatus(
 			title: "Update ready",
 			detail: "Applies the next time you open Finpoint, or reload into it now.",
 		}
+	if (update.offlineReady && local)
+		return {
+			tone: "good",
+			icon: "lucide:circle-check",
+			title: "Saved in this browser, ready offline",
+			detail: `Opens without a connection, even on a flight. ${local.detail}`,
+		}
 	if (update.offlineReady)
 		return {
 			tone: "good",
@@ -62,6 +72,7 @@ function offlineStatus(
 			title: "Saving for offline use…",
 			detail: "Keep Finpoint open until this finishes.",
 		}
+	if (local) return { ...local, tone: "neutral" }
 	return {
 		tone: "neutral",
 		icon: "lucide:info",
@@ -75,6 +86,7 @@ function offlineStatus(
 export default function OfflineAppCard({
 	update,
 	online,
+	local,
 	syncs,
 	checking,
 	disabled,
@@ -83,6 +95,8 @@ export default function OfflineAppCard({
 }: {
 	update: AppUpdateSnapshot
 	online: boolean
+	/** Where the data is kept, when Drive is not available and this row is the only status. */
+	local: LocalStatus
 	syncs: boolean
 	checking: boolean
 	disabled: boolean
@@ -93,11 +107,11 @@ export default function OfflineAppCard({
 	const [updating, setUpdating] = useState(false)
 
 	if (online && !update.settled) return null
-	const { tone, icon, title, detail } = offlineStatus(update, online, syncs, standalone)
+	const { tone, icon, title, detail } = offlineStatus(update, online, local, syncs, standalone)
 
 	return (
 		<section
-			aria-label="Offline use and updates"
+			aria-label="Finpoint on this device"
 			className={cn(
 				"flex flex-col gap-3 rounded-xl border bg-card px-4 py-3 transition-colors duration-200 ease-out sm:flex-row sm:items-center sm:justify-between",
 				TONES[tone].ring,
@@ -122,11 +136,11 @@ export default function OfflineAppCard({
 			</div>
 			{update.supported && (online || update.updateReady) ? (
 				<div className="flex shrink-0 items-center justify-between gap-3 pl-12 sm:pl-0">
-					{update.version ? (
+					{update.release ? (
 						<span className="text-[0.6875rem] text-muted-foreground">
 							Version{" "}
-							<span className="font-mono" title={update.version}>
-								{update.version.slice(0, 7)}
+							<span className="font-mono" title={`Build ${update.version}`}>
+								{update.release}
 							</span>
 						</span>
 					) : null}
