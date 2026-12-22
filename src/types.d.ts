@@ -1,4 +1,5 @@
 import type { AnalyticsTreatment } from "@/lib/analytics"
+import type { Currency } from "@/lib/currencies"
 import type { LocationPart } from "@/lib/locations"
 
 export type Paginated<T> = {
@@ -12,7 +13,12 @@ export type Paginated<T> = {
 export type Account = {
 	id: string
 	name: string
+	/** The currency its money is in; SGD when absent. */
+	readonly currency?: Currency
+	/** SGD */
 	opening_balance: number
+	/** In `currency`; only on a foreign Account. */
+	native_opening_balance?: number
 	closed_at: string | null
 	readonly origin?: "imported" | "manual"
 	bank: string
@@ -24,7 +30,10 @@ export type Statement = {
 	datetime: string
 	index: number
 	description: string
+	/** SGD */
 	amount: number
+	/** In the Account's currency; only on a foreign Account. */
+	native_amount?: number
 	allocable_amount: number
 	allocation_count: number
 	is_pending: boolean

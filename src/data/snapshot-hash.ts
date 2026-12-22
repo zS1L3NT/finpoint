@@ -1,6 +1,7 @@
 // Owns: the hash of a workspace snapshot, which tells Drive sync whether there are local changes.
 // Invariants: a later table or setting joins the hash only once it differs from empty or default,
-// so hashes taken before it existed stay valid.
+// so hashes taken before it existed stay valid; the same holds for an Account's origin and
+// currency.
 
 import {
 	customLocation,
@@ -57,7 +58,11 @@ export async function hashSnapshot(snapshot: Snapshot): Promise<string> {
 					Object.entries(row as Record<string, unknown>)
 						.filter(
 							([field, value]) =>
-								key !== "accounts" || field !== "origin" || value !== "imported",
+								key !== "accounts" ||
+								!(
+									(field === "origin" && value === "imported") ||
+									(field === "currency" && value === "SGD")
+								),
 						)
 						.sort(([a], [b]) => a.localeCompare(b)),
 				),

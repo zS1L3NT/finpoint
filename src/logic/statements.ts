@@ -3,9 +3,12 @@
 // an Imported one until an import replaces it, so an edit never moves it between the two;
 // confirmed imported Statements are read-only; editing a Statement leaves Record amounts alone (D-064) and
 // deleting one takes its Allocations with it (D-083); search reads the masked text (D-009);
+// `amount` is always SGD, and a Statement on a foreign Account also keeps the amount in that
+// Account's currency, on the same side of zero;
 // `exclude_closed` hides Closed Accounts' Statements unless `account_id` names the Account.
 
 import { db, type StatementRow } from "@/data/db"
+import { type Currency, foreignCurrency, type Money } from "@/lib/currencies"
 import { round2 } from "@/lib/utils"
 import { compareRecords } from "@/logic/analytics"
 import { duplicateStatementIds, removeStatementDismissals } from "@/logic/duplicates"
@@ -109,29 +112,29 @@ export async function listStatements(filters: StatementFilters = {}) {
 	return enriched.sort(compareStatements)
 }
 
-type StatementInput = {
+type StatementInput = Money & {
 	account_id: string
 	datetime: string
-	amount: number
 	description: string
 }
 
-function validateStatement(input: StatementInput) {
+function validateStatement(input: StatementInput, currency: Currency | undefined) {
 	const v = new Validator()
 	const account_id = v.text(input.account_id, "account_id", "Select an Account.")
 	const datetime = v.datetime(input.datetime, "datetime")
-	const amount = v.amount(input.amount, "amount")
-	if (amount === 0 && v.errors.amount === undefined) {
-		v.reject("amount", "Amount must not be zero.")
+	const money = v.money(input, currency, { amount: "amount", native: "native_amount" })
+	const typed = currency ? "native_amount" : "amount"
+	if (money[typed] === 0 && v.errors[typed] === undefined) {
+		v.reject(typed, "Amount must not be zero.")
 	}
 	const description = v.text(input.description, "description", "Enter a description.")
 	v.throwIfInvalid()
-	return { ...input, account_id, datetime, amount, description }
+	return { account_id, datetime, description, ...money }
 }
 
 export async function createManualRecord(
 	accountId: string,
-	draft: Omit<RecordDraft, "statements">,
+	draft: Omit<RecordDraft, "statements"> & Money,
 ) {
 	const v = new Validator()
 	const description = v.text(draft.title, "title")
@@ -142,6 +145,7 @@ export async function createManualRecord(
 		const statement = await createStatement({
 			account_id: accountId,
 			amount: draft.amount,
+			native_amount: draft.native_amount,
 			datetime: draft.datetime,
 			description,
 		})
@@ -151,6 +155,8 @@ export async function createManualRecord(
 		})
 	})
 }
+
+const accountCurrency = async (id: string) => foreignCurrency(await db.accounts.get(id ?? ""))
 
 async function openAccount(id: string, manual?: boolean) {
 	const account = await db.accounts.get(id)
@@ -165,16 +171,13 @@ async function openAccount(id: string, manual?: boolean) {
 }
 
 export async function createStatement(input: StatementInput) {
-	const dto = validateStatement(input)
-
 	return db.transaction("rw", db.accounts, db.statements, async () => {
+		const dto = validateStatement(input, await accountCurrency(input.account_id))
 		const account = await openAccount(dto.account_id)
 		const row = {
 			id: newId(),
-			account_id: dto.account_id,
+			...dto,
 			datetime: inputToStored(dto.datetime),
-			description: dto.description,
-			amount: dto.amount,
 			index: 0,
 			is_pending: account.origin === "manual" ? 0 : 1,
 		}
@@ -197,7 +200,7 @@ async function editableStatement(id: string) {
 export async function updateStatement(id: string, input: StatementInput) {
 	return db.transaction("rw", [db.statements, db.allocations, db.accounts], async () => {
 		const { statement, manual } = await editableStatement(id)
-		const dto = validateStatement(input)
+		const dto = validateStatement(input, await accountCurrency(input.account_id))
 		if (dto.account_id !== statement.account_id) await openAccount(dto.account_id, manual)
 
 		const allocations = await db.allocations.where("statement_id").equals(id).toArray()
@@ -210,6 +213,7 @@ export async function updateStatement(id: string, input: StatementInput) {
 			datetime: inputToStored(dto.datetime),
 			description: unmaskDescription(dto.description, statement.description),
 			amount: dto.amount,
+			native_amount: dto.native_amount,
 		})
 		const saved = await db.statements.get(id)
 		if (!saved) throw new Error("Statement not found.")

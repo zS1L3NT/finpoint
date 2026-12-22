@@ -31,9 +31,10 @@ import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useRetainedWhileClosing } from "@/hooks/use-retained-while-closing"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { type AnalyticsTreatment, canUseMonthlyBudget } from "@/lib/analytics"
+import { foreignCurrency, formatMoney, moneyIn, roundCurrency, spentAtRate } from "@/lib/currencies"
 import { COLLAPSE_MOTION } from "@/lib/motion"
 import { cn, formatCurrency, formatDatetime, pluralize, round2 } from "@/lib/utils"
-import { listAccounts } from "@/logic/accounts"
+import { heldMoney, listAccounts } from "@/logic/accounts"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import { effectiveTreatment } from "@/logic/record-choices"
 import { inferRecordDatetime } from "@/logic/record-defaults"
@@ -89,7 +90,11 @@ export default function RecordCreatorDialog({
 			[isOpen, statements.length],
 		) ?? []
 	const [accountId, setAccountId] = useState("")
+	const [nativeAmount, setNativeAmount] = useState<number>()
 	const selectedAccount = manualAccounts.find(account => account.id === accountId)
+	const currency = foreignCurrency(selectedAccount)
+	const spent = (account: typeof selectedAccount) => (native: number) =>
+		account && spentAtRate(native, heldMoney(account))
 	const completions = useLiveQuery(() => recordCompletions(), []) ?? {
 		titles: [],
 		locations: [],
@@ -189,7 +194,11 @@ export default function RecordCreatorDialog({
 						monthly_budget: value.monthly_budget,
 					}
 					const draft = { ...details, datetime: value.datetime, amount: value.amount }
-					if (accountId && !statements.length) await createManualRecord(accountId, draft)
+					if (accountId && !statements.length)
+						await createManualRecord(accountId, {
+							...draft,
+							native_amount: nativeAmount,
+						})
 					else await createRecord({ ...draft, statements: value.statements })
 					// The selected Record already exists, so a failed batch must not invite a resubmit.
 					if (includeSimilar && similar?.length)
@@ -285,6 +294,7 @@ export default function RecordCreatorDialog({
 			setAutofillSettled(false)
 			setIncludeSimilar(false)
 			setAccountId("")
+			setNativeAmount(undefined)
 			form.reset()
 		}
 		if (recommendations === undefined || appliedAutofill.current) return
@@ -435,12 +445,25 @@ export default function RecordCreatorDialog({
 													{ value: "", label: "None (allocate later)" },
 													...manualAccounts.map(a => ({
 														value: a.id,
-														label: `${a.name} · ${formatCurrency(a.balance)}`,
+														label: `${a.name} · ${formatMoney(heldMoney(a), a)}`,
 														short: a.name,
 													})),
 												]}
 												onChange={id => {
+													const account = manualAccounts.find(
+														a => a.id === id,
+													)
+													const money = moneyIn(
+														nativeAmount ??
+															form.getFieldValue("amount"),
+														foreignCurrency(account),
+														spent(account),
+													)
 													setAccountId(id)
+													setNativeAmount(money.native_amount)
+													form.setFieldValue("amount", money.amount)
+													api.clearApiError("amount")
+													api.clearApiError("native_amount")
 													if (id && !form.getFieldValue("datetime")) {
 														form.setFieldValue(
 															"datetime",
@@ -454,12 +477,36 @@ export default function RecordCreatorDialog({
 												}}
 												hint={
 													selectedAccount &&
-													`Balance after saving ${formatCurrency(round2(selectedAccount.balance + current.amount))}`
+													`Balance after saving ${formatMoney(
+														{
+															amount: round2(
+																selectedAccount.balance +
+																	current.amount,
+															),
+															native_amount:
+																currency &&
+																roundCurrency(
+																	(selectedAccount.native_balance ??
+																		0) + (nativeAmount ?? 0),
+																	currency,
+																),
+														},
+														selectedAccount,
+													)}`
 												}
 											/>
 										) : null
 									}
 									manual={!statements.length && !!accountId}
+									foreign={
+										currency && {
+											account_id: accountId,
+											currency,
+											amount: nativeAmount ?? 0,
+											convert: spent(selectedAccount),
+											onChange: setNativeAmount,
+										}
+									}
 									form={form}
 									fields={RECORD_FIELDS}
 									categories={categories}

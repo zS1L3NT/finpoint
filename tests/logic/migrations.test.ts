@@ -111,6 +111,7 @@ const openAccount = {
 	opening_balance: 0,
 	closed_at: null,
 	origin: "imported",
+	currency: "SGD",
 	bank: "DBS",
 }
 const statement = (id: string) => ({
@@ -552,6 +553,7 @@ test("Upgrade: a version 12 database's Accounts keep their balance as an opening
 				opening_balance: 250.5,
 				closed_at: null,
 				origin: "imported",
+				currency: "SGD",
 				bank: "DBS",
 			},
 			{
@@ -560,6 +562,7 @@ test("Upgrade: a version 12 database's Accounts keep their balance as an opening
 				opening_balance: -42,
 				closed_at: null,
 				origin: "imported",
+				currency: "SGD",
 				bank: "UOB",
 			},
 		])

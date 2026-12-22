@@ -10,13 +10,19 @@ import {
 import { DEFAULT_LOCATION, DEFAULT_SETTINGS } from "@/data/settings"
 import { hashLegacySnapshot, hashSnapshot } from "@/data/snapshot-hash"
 import type { AnalyticsTreatment } from "@/lib/analytics"
+import type { Currency } from "@/lib/currencies"
 import type { LocationNode } from "@/lib/locations"
 import type { MonthlyBudgetChoice, StatementRule, TreatmentChoice } from "@/types"
 
 export type AccountRow = {
 	id: string
 	name: string
+	/** Fixed at creation; SGD when absent. */
+	readonly currency?: Currency
+	/** SGD */
 	opening_balance: number
+	/** In `currency`; only on a foreign Account. */
+	native_opening_balance?: number
 	/** ISO timestamp; null while the Account is open. */
 	closed_at: string | null
 	readonly origin?: "imported" | "manual"
@@ -29,7 +35,10 @@ export type StatementRow = {
 	/** "yyyy-MM-dd HH:mm" */
 	datetime: string
 	description: string
+	/** SGD */
 	amount: number
+	/** In the Account's currency; only on a foreign Account. */
+	native_amount?: number
 	index: number
 	/** 0 | 1 (boolean stored as number so it can be indexed) */
 	is_pending: number
@@ -694,6 +703,9 @@ class FinpointDB extends Dexie {
 			})
 		this.version(14).upgrade(async transaction => {
 			await transaction.table("accounts").toCollection().modify({ origin: "imported" })
+		})
+		this.version(15).upgrade(async transaction => {
+			await transaction.table("accounts").toCollection().modify({ currency: "SGD" })
 		})
 	}
 }

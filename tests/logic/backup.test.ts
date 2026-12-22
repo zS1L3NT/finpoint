@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import Dexie, { liveQuery } from "dexie"
 import { db } from "@/data/db"
 import { exportData, type FinpointExport, parseImportFile } from "@/data/export-import"
+import { createManualAccount } from "@/logic/accounts"
 import { dismissedDuplicatePairs } from "@/logic/duplicates"
 import { getRecord, listRecords } from "@/logic/records"
 import { getSettings } from "@/logic/settings"
@@ -10,6 +11,7 @@ import {
 	recommendationAutofill,
 	statementRecommendations,
 } from "@/logic/statement-rules"
+import { createStatement } from "@/logic/statements"
 import {
 	clearWorkspace,
 	countWorkspaceRows,
@@ -330,7 +332,7 @@ test("Backup: version 6 to 8 backups drop retired Monthly Budget fields and rest
 		}))
 		await restore(old)
 		expect((await stored()).monthly_budgets).toEqual(current)
-		expect((await exportData()).version).toBe(12)
+		expect((await exportData()).version).toBe(13)
 	}
 })
 
@@ -570,4 +572,57 @@ test("Backup: Account origins survive restore and older Accounts are imported", 
 	for (const row of backup.tables.accounts) delete row.origin
 	await restore(backup)
 	expect((await stored()).accounts.every(row => row.origin === "imported")).toBe(true)
+})
+
+test("Backup: a foreign Account and its Statements keep both amounts, and one that lacks or contradicts them is refused", async () => {
+	const wallet = await createManualAccount({
+		name: "Won wallet",
+		currency: "KRW",
+		balance: 100,
+		native_balance: 110000,
+	})
+	await createStatement({
+		account_id: wallet.id,
+		datetime: "2026-10-12T12:00",
+		amount: -10,
+		native_amount: -11000,
+		description: "Lunch",
+	})
+	const before = await stored()
+	const backup = await download()
+	await clearWorkspace()
+	await restore(backup)
+	expect(await stored()).toEqual(before)
+
+	const breaks: [string, (account: Row, statement: Row) => void][] = [
+		["Account", account => delete account.native_opening_balance],
+		["Account", account => Object.assign(account, { currency: "XXX" })],
+		["Account", account => Object.assign(account, { currency: "SGD" })],
+		["Statement", (_, statement) => delete statement.native_amount],
+		["Statement", (_, statement) => Object.assign(statement, { native_amount: 11000 })],
+	]
+	for (const [index, [label, sabotage]] of breaks.entries()) {
+		const broken = structuredClone(backup)
+		const account = broken.tables.accounts.find(row => row.id === wallet.id)
+		const statement = broken.tables.statements.find(row => row.account_id === wallet.id)
+		if (!account || !statement) throw new Error("The backup lost the wallet.")
+		sabotage(account, statement)
+		expect({ index, answer: await outcome(broken) }).toEqual({
+			index,
+			answer: `This backup contains an invalid ${label}.`,
+		})
+	}
+	const native = structuredClone(backup)
+	const bank = native.tables.statements.find(row => row.account_id !== wallet.id)
+	if (bank) bank.native_amount = 5
+	expect(await outcome(native)).toBe("This backup contains an invalid Statement.")
+	expect(await stored()).toEqual(before)
+})
+
+test("Backup: an Account from before currencies restores in SGD", async () => {
+	const backup = await download()
+	backup.version = 12
+	for (const row of backup.tables.accounts) delete row.currency
+	await restore(backup)
+	expect((await stored()).accounts.every(row => row.currency === "SGD")).toBe(true)
 })

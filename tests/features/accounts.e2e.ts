@@ -284,3 +284,99 @@ test("Create Statement: the chosen Account decides whether it is Pending, from t
 	await statementLink(page, "Card lunch").click()
 	await expect(page.getByRole("dialog").getByText("Awaiting bank import")).toBeVisible()
 })
+
+/** Creates a won wallet holding ₩110,000 that cost $100, and leaves the Accounts page open. */
+async function createWonWallet(page: Page) {
+	await page.goto("/accounts")
+	const action = "Create Manual Account"
+	await page.getByRole("button", { name: action }).click()
+	const dialog = page.getByRole("dialog", { name: action })
+	await dialog.getByLabel("Name", { exact: true }).fill("Won wallet")
+	await dialog.getByLabel("Currency", { exact: true }).click()
+	await pickOption(page.getByRole("option", { name: "KRW · South Korean Won" }))
+	await dialog.getByLabel("Opening balance", { exact: true }).fill("110000")
+	await dialog.getByRole("button", { name: action }).click()
+	await expect(dialog.getByText("Enter a positive SGD value.")).toBeVisible()
+	await dialog.getByLabel("SGD value", { exact: true }).fill("100")
+	await expect(dialog.getByText("$1 = ₩1,100.00", { exact: true })).toBeVisible()
+	await dialog.getByRole("button", { name: action }).click()
+	await expect(
+		accountCard(page, "Won wallet").getByText("₩110,000", { exact: true }),
+	).toBeVisible()
+	await expect(
+		accountCard(page, "Won wallet").getByText("$100.00", { exact: true }),
+	).toBeVisible()
+}
+
+test("Foreign Account: a purchase typed in won fills its SGD value at the rate paid and shows both on its Statement", async ({
+	page,
+}) => {
+	await createWonWallet(page)
+	const creator = await openRecordCreator(page)
+	await chooseCategory(page, creator)
+	await creator.getByLabel("Title", { exact: true }).fill("Tteokbokki")
+	const amount = creator.getByLabel("Amount", { exact: true })
+	const value = creator.getByLabel("SGD value", { exact: true })
+	await amount.fill("-5500")
+	await creator.getByLabel("Account", { exact: true }).click()
+	await pickOption(page.getByRole("option", { name: /Won wallet · ₩110,000 · \$100\.00/ }))
+	await expect(amount).toHaveValue("-5500")
+	await expect(value).toHaveValue("-5")
+	await expect(creator.getByText("Balance after saving ₩104,500 · $95.00")).toBeVisible()
+	await amount.fill("-11000")
+	await expect(value).toHaveValue("-10")
+	await amount.pressSequentially(".5")
+	await expect(amount).toHaveValue("-110005")
+	await amount.fill("-11000")
+	await creator.getByRole("button", { name: "Create Record", exact: true }).click()
+	await expect(creator).toHaveCount(0)
+
+	await page.goto("/accounts")
+	await page.getByRole("heading", { name: "Won wallet" }).click()
+	await expect(page.getByText("Manual Account · ₩99,000 · $90.00")).toBeVisible()
+	await statementLink(page, "Tteokbokki").click()
+	const preview = page.getByRole("dialog")
+	await expect(preview.getByText("-₩11,000", { exact: true })).toBeVisible()
+	await expect(preview.getByText("$1 = ₩1,100.00", { exact: true })).toBeVisible()
+	await preview.getByRole("button", { name: "Open Tteokbokki", exact: true }).click()
+	await expect(
+		page.getByRole("dialog").getByText("-₩11,000", { exact: true }).last(),
+	).toBeVisible()
+})
+
+test("Foreign Account: money in needs what it cost, an SGD value typed by hand stays, and an edit keeps the Statement's own rate", async ({
+	page,
+}) => {
+	await createWonWallet(page)
+	await page.getByRole("heading", { name: "Won wallet" }).click()
+	await page.getByRole("button", { name: "Create Statement" }).click()
+	const entry = page.getByRole("dialog")
+	const amount = entry.getByLabel("Amount", { exact: true })
+	const value = entry.getByLabel("SGD value", { exact: true })
+	await entry.getByLabel("Description", { exact: true }).fill("Exchange")
+	await amount.fill("240000")
+	await expect(value).toHaveValue("0")
+	await entry.getByRole("button", { name: "Create Statement" }).click()
+	await expect(entry.getByText("Enter a positive SGD value.")).toBeVisible()
+	await value.fill("212.50")
+	await amount.fill("250000")
+	await expect(value).toHaveValue("212.50")
+	await entry.getByRole("button", { name: "Create Statement" }).click()
+	await expect(page.getByText("Manual Account · ₩360,000 · $312.50")).toBeVisible()
+
+	await statementLink(page, "Exchange").click()
+	await entry.getByRole("button", { name: "Edit", exact: true }).click()
+	await amount.fill("125000")
+	await expect(value).toHaveValue("106.25")
+	await entry.getByRole("button", { name: "Save changes" }).click()
+	await expect(page.getByText("Manual Account · ₩235,000 · $206.25")).toBeVisible()
+	await page.keyboard.press("Escape")
+
+	await page.getByRole("button", { name: "Edit Account" }).click()
+	const dialog = page.getByRole("dialog", { name: "Edit Account", exact: true })
+	await expect(dialog.getByText("₩110,000 · $100.00", { exact: true })).toBeVisible()
+	await dialog.getByLabel("Current balance", { exact: true }).fill("0")
+	await expect(dialog.getByLabel("SGD value", { exact: true })).toHaveValue("0")
+	await dialog.getByRole("button", { name: "Save changes" }).click()
+	await expect(page.getByText("Manual Account · ₩0 · $0.00")).toBeVisible()
+})

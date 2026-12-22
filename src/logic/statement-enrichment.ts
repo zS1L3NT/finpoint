@@ -55,6 +55,7 @@ export function enrichStatement(
 		index: statement.index,
 		description: maskDescription(statement.description),
 		amount: statement.amount,
+		native_amount: statement.native_amount,
 		allocable_amount: allocable,
 		allocation_count: entry.count,
 		is_pending: statement.is_pending === 1,

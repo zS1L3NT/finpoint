@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { NativeAmount } from "@/components/dialogs/item-preview"
 import SearchSheetShell from "@/components/sheets/search-sheet-shell"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -164,6 +165,7 @@ function StatementOption({
 					{date.isValid
 						? date.toFormat(hasTime(date) ? "d MMM yyyy, h:mm a" : "d MMM yyyy")
 						: statement.datetime}
+					<NativeAmount statement={statement} />
 				</span>
 			</span>
 			<span className="grid justify-items-end gap-0.5">

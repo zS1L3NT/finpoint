@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import {
 	AllocationList,
 	allocatedOf,
+	NativeAmount,
 	PreviewHeader,
 	PreviewItem,
 	PreviewRoute,
@@ -677,6 +678,7 @@ function RecordPreview({
 										<span className="whitespace-nowrap">
 											{formatRowTime(statement.datetime, false)}
 										</span>
+										<NativeAmount statement={statement} />
 									</>
 								),
 								allocated: statement.pivot?.amount ?? 0,

@@ -81,6 +81,7 @@ const pendingInput = (
 		account_id: string
 		datetime: string
 		amount: number
+		native_amount: number
 		description: string
 	}> = {},
 ) => ({
@@ -771,4 +772,62 @@ test("Statement created by hand: its Account decides the status, and a Closed Ac
 	expect(await refused(createManualRecord(bank.account_id, draft))).toEqual(["account_id"])
 	await updateAccount(bank.account_id, { name: "Bank", closed: true })
 	expect(await refused(createStatement(bank))).toEqual(["account_id"])
+})
+
+test("Foreign Account: one purchase keeps the won spent on its Statement and counts its SGD value everywhere else", async () => {
+	const wallet = await createManualAccount({
+		name: "Won wallet",
+		currency: "KRW",
+		balance: 100,
+		native_balance: 110000,
+	})
+	const record = await createManualRecord(wallet.id, {
+		title: "Tteokbokki",
+		datetime: "2026-10-12T12:00",
+		amount: -5,
+		native_amount: -5500,
+		category_id: IDS.categories.dining,
+		description: null,
+		people: [],
+		location: null,
+		to_location: null,
+		treatment: { kind: "category" },
+		monthly_budget: { kind: "category" },
+	})
+	const saved = await getRecord(record.id)
+	expect(saved).toMatchObject({ amount: -5, is_incomplete: false })
+	expect(saved.statements).toMatchObject([
+		{ amount: -5, native_amount: -5500, allocable_amount: 0, pivot: { amount: -5 } },
+	])
+	expect(await getAccount(wallet.id)).toMatchObject({ balance: 95, native_balance: 104500 })
+
+	const id = saved.statements[0].id
+	const input = pendingInput({ account_id: wallet.id, amount: -6, native_amount: -6600 })
+	await updateStatement(id, input)
+	expect(await getAccount(wallet.id)).toMatchObject({ balance: 94, native_balance: 103400 })
+	expect((await getRecord(record.id)).amount).toBe(-5)
+})
+
+test("Foreign Account: a Statement needs both amounts on one side of zero, and drops the native one with its currency", async () => {
+	const wallet = await createManualAccount({
+		name: "Won wallet",
+		currency: "KRW",
+		balance: 0,
+		native_balance: 0,
+	})
+	const cash = await createManualAccount({ name: "Cash", balance: 0 })
+	const input = (amount: number, native_amount?: number) =>
+		pendingInput({ account_id: wallet.id, amount, native_amount })
+	expect(await refused(createStatement(input(-5)))).toEqual(["native_amount"])
+	expect(await refused(createStatement(input(-5, 0)))).toEqual(["native_amount"])
+	expect(await refused(createStatement(input(0, -5500)))).toEqual(["amount"])
+	expect(await refused(createStatement(input(5, -5500)))).toEqual(["amount"])
+
+	const { id } = await createStatement(input(-5, -5500))
+	await updateStatement(id, { ...input(-5, -5500), account_id: cash.id })
+	expect((await getStatement(id)).native_amount).toBeUndefined()
+	expect(await getAccount(cash.id)).toMatchObject({ balance: -5 })
+	expect(await getAccount(wallet.id)).toMatchObject({ balance: 0, native_balance: 0 })
+	const plain = await createStatement({ ...input(-5, -5500), account_id: cash.id })
+	expect(plain).not.toHaveProperty("native_amount")
 })

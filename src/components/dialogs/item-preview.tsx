@@ -2,9 +2,11 @@ import { UiIcon as IconifyIcon } from "@/components/icon"
 import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { bankMeta } from "@/lib/banks"
+import { formatNative } from "@/lib/currencies"
 import { headlineParts, type LocationPart, partsText } from "@/lib/locations"
 import { themeColor } from "@/lib/palette"
 import { classForCurrency, cn, formatCurrency, pluralize, round2 } from "@/lib/utils"
+import type { Statement } from "@/types"
 
 /**
  * Scrolls a dialog's body to a section. Only the body moves: scrollIntoView would also shift the
@@ -35,6 +37,17 @@ export function BankMark({ bank }: { bank: string }) {
 			{meta.short}
 		</span>
 	)
+}
+
+/** A foreign Account's own amount, after the other details of a Statement. */
+export function NativeAmount({ statement }: { statement: Statement }) {
+	const amount = formatNative(statement, statement.account)
+	return amount ? (
+		<>
+			{" "}
+			· <span className="whitespace-nowrap tabular-nums">{amount}</span>
+		</>
+	) : null
 }
 
 const EMPTY = <span className="text-muted-foreground">-</span>

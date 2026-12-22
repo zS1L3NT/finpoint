@@ -4,6 +4,7 @@ import { useMemo } from "react"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import { formatRowTime } from "@/components/table/record-columns"
 import { Badge } from "@/components/ui/badge"
+import { formatNative } from "@/lib/currencies"
 import { classForCurrency, cn, formatCurrency, round2 } from "@/lib/utils"
 import { pathAllocatorDuplicates, pathStatement } from "@/routes"
 import type { Allocation, Statement } from "@/types"
@@ -58,11 +59,17 @@ function StatementAmount({
 	amount: StatementTableOptions["amount"]
 }) {
 	const allocable = round2(statement.allocable_amount)
+	const native = formatNative(statement, statement.account)
 	return (
 		<span className="grid justify-items-end gap-0.5 text-right">
 			<span className={cn("font-medium tabular-nums", classForCurrency(statement.amount))}>
 				{formatCurrency(statement.amount)}
 			</span>
+			{native ? (
+				<span className="text-[0.6875rem] text-muted-foreground tabular-nums">
+					{native}
+				</span>
+			) : null}
 			{amount === "allocated" ? (
 				<span className="text-[0.6875rem] text-muted-foreground tabular-nums">
 					{formatCurrency(statement.pivot?.amount ?? 0)} here

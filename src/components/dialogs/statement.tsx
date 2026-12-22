@@ -19,6 +19,7 @@ import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useRecordEditor } from "@/hooks/use-record-editor"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { bankMeta } from "@/lib/banks"
+import { foreignCurrency, formatNative, formatRate } from "@/lib/currencies"
 import { themeColor } from "@/lib/palette"
 import { classForCurrency, cn, formatCurrency, hasTime, parseDatetime, round2 } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
@@ -139,6 +140,7 @@ function StatementDialogHeader({
 	compact?: boolean
 }) {
 	const bank = bankMeta(statement.account.bank)
+	const native = formatNative(statement, statement.account)
 	return (
 		<PreviewHeader
 			media={
@@ -154,8 +156,15 @@ function StatementDialogHeader({
 			title={statement.description || "No description"}
 			badge={<StatementBadges statement={statement} showUnallocated={false} />}
 			amount={
-				<span className={classForCurrency(statement.amount)}>
-					{formatCurrency(statement.amount)}
+				<span className="grid gap-1.5">
+					<span className={classForCurrency(statement.amount)}>
+						{formatCurrency(statement.amount)}
+					</span>
+					{native ? (
+						<span className="text-sm leading-none font-medium tracking-normal text-muted-foreground tabular-nums">
+							{native}
+						</span>
+					) : null}
 				</span>
 			}
 			compact={compact}
@@ -181,6 +190,8 @@ function StatementPreview({
 	}, [focusEdit, editButton])
 
 	const when = parseDatetime(statement.datetime)
+	const currency = foreignCurrency(statement.account)
+	const rate = currency && formatRate(statement, currency)
 	const time = when.isValid && hasTime(when) ? when.toFormat("h:mm a") : null
 
 	return (
@@ -215,6 +226,11 @@ function StatementPreview({
 									</span>
 								</span>
 							</PreviewItem>
+							{rate ? (
+								<PreviewItem icon="lucide:arrow-left-right" label="Exchange rate">
+									<span className="tabular-nums">{rate}</span>
+								</PreviewItem>
+							) : null}
 							<PreviewItem
 								icon={statement.is_pending ? "lucide:clock" : "lucide:circle-check"}
 								label="Status"

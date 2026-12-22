@@ -1,5 +1,6 @@
 import { beforeEach, expect, setSystemTime, test } from "bun:test"
 import { db } from "@/data/db"
+import { formatCurrency, formatRate, moneyIn, roundCurrency, spentAtRate } from "@/lib/currencies"
 import {
 	createManualAccount,
 	ensureAccount,
@@ -11,6 +12,7 @@ import { createStatement } from "@/logic/statements"
 import { ValidationError } from "@/logic/validate"
 import { NOW, workspace } from "../support/database"
 import { createRecord } from "../support/record-writes"
+import { validationFields } from "../support/validation-errors"
 
 // Today is 15 October 2026, so the last 30 days run from 15 September.
 workspace("empty")
@@ -192,4 +194,69 @@ test("Account: matching names and closing or reopening cannot change how an Acco
 		expect(await getAccount(manual.id)).toMatchObject({ origin: "manual", balance: 42 })
 		expect(await getAccount("bank")).toMatchObject({ origin: "imported", balance: 0 })
 	}
+})
+
+test("Foreign Account: keeps its balance in its own currency beside the SGD value, and reports flow in SGD", async () => {
+	const wallet = await createManualAccount({
+		name: "Won wallet",
+		currency: "KRW",
+		balance: 312.5,
+		native_balance: 350000.4,
+	})
+	const spend = { account_id: wallet.id, datetime: "2026-10-14T12:00", description: "Shopping" }
+	await createStatement({ ...spend, amount: -135.42, native_amount: -150000 })
+	const read = () => getAccount(wallet.id)
+	expect(await read()).toMatchObject({
+		currency: "KRW",
+		balance: 177.08,
+		native_balance: 200000,
+		outflow_30d: 135.42,
+	})
+	expect((await getAccount("dbs")).native_balance).toBeUndefined()
+
+	await edit(wallet.id, { name: "Won" })
+	expect(await read()).toMatchObject({ balance: 177.08, native_balance: 200000 })
+	await edit(wallet.id, { balance: 90, native_balance: 100000 })
+	expect(await read()).toMatchObject({
+		currency: "KRW",
+		opening_balance: 225.42,
+		native_opening_balance: 250000,
+		balance: 90,
+		native_balance: 100000,
+	})
+})
+
+test("Foreign Account: a balance needs an SGD value on its own side of zero, and an empty one has none", async () => {
+	const create = (balance: number, native_balance: number | undefined) =>
+		createManualAccount({ name: "Won wallet", currency: "KRW", balance, native_balance })
+	expect(await validationFields(create(0, 350000))).toEqual(["balance"])
+	expect(await validationFields(create(-5, 350000))).toEqual(["balance"])
+	expect(await validationFields(create(5, 0))).toEqual(["balance"])
+	expect(await validationFields(create(5, undefined))).toEqual(["native_balance"])
+	expect(
+		await validationFields(
+			createManualAccount({ name: "Odd", currency: "XXX" as "KRW", balance: 0 }),
+		),
+	).toContain("currency")
+	expect(await create(0, 0)).toMatchObject({ opening_balance: 0, native_opening_balance: 0 })
+	expect(await create(-5, -5500)).toMatchObject({ native_opening_balance: -5500 })
+})
+
+test("Currencies: whole-unit currencies round to whole units, and the rate paid converts to the last cent", () => {
+	expect(roundCurrency(1234.5, "KRW")).toBe(1235)
+	expect(roundCurrency(-0.2, "JPY")).toBe(0)
+	expect(roundCurrency(12.345, "MYR")).toBe(12.35)
+	expect(formatCurrency(-22000, "KRW")).toBe("-₩22,000")
+	const held = { amount: 177.08, native_amount: 200000 }
+	expect(spentAtRate(-200000, held)).toBe(-177.08)
+	expect(spentAtRate(-22000, held)).toBe(-19.48)
+	expect(spentAtRate(22000, held)).toBeUndefined()
+	expect(spentAtRate(-22000, { amount: 0, native_amount: 0 })).toBeUndefined()
+	expect(formatRate({ amount: -12.77, native_amount: -1571 }, "JPY")).toBe("$1 = JP¥123.023")
+	expect(formatRate({ amount: 0, native_amount: -5 }, "KRW")).toBeUndefined()
+	expect(moneyIn(-5000, "KRW", native => spentAtRate(native, held))).toEqual({
+		amount: -4.43,
+		native_amount: -5000,
+	})
+	expect(moneyIn(-5000, undefined, () => 1)).toEqual({ amount: -5000 })
 })

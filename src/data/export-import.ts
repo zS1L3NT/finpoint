@@ -1,14 +1,15 @@
 // Owns: the versioned JSON backup: export, validated import, clear, and the legacy upgrades.
 // Invariants: parseImportFile validates the whole file before importData clears a table, so a bad
 // backup replaces nothing; rows pointing at missing rows are rejected, never repaired; every row's
-// core fields have their stored type; a Monthly Budget keeps only id, name, colour, order and
+// core fields have their stored type; a Statement has a native amount exactly when its Account is
+// foreign, on the same side of zero as its SGD amount; a Monthly Budget keeps only id, name, colour, order and
 // archived, with no groups (D-091); an export reads every table in one transaction, so it is one
 // snapshot; a restore given a guard asks it inside the replacing transaction and, when refused,
 // replaces nothing.
 
 import Dexie from "dexie"
 import { DateTime } from "luxon"
-import { db, withoutActionModes } from "@/data/db"
+import { type AccountRow, db, type StatementRow, withoutActionModes } from "@/data/db"
 import { migrateRecordChoices } from "@/data/record-choices"
 import {
 	migrateRecordLocations,
@@ -24,10 +25,11 @@ import {
 } from "@/data/settings"
 import { hashSnapshot } from "@/data/snapshot-hash"
 import { TREATMENT_VALUES } from "@/lib/analytics"
+import { foreignCurrency, isCurrency } from "@/lib/currencies"
 import { fitsInside, LOCATION_TYPES, type LocationType } from "@/lib/locations"
 import type { RuleField } from "@/types"
 
-export const EXPORT_VERSION = 12
+export const EXPORT_VERSION = 13
 
 const TABLES = [
 	"statement_rules",
@@ -66,6 +68,7 @@ export async function exportData(): Promise<FinpointExport> {
 		}
 		tables.accounts = (tables.accounts as Record<string, unknown>[]).map(row => ({
 			origin: "imported",
+			currency: "SGD",
 			...row,
 		}))
 		tables.monthly_budgets = (tables.monthly_budgets as Record<string, unknown>[]).map(
@@ -166,7 +169,12 @@ const ROW_FIELDS: Partial<
 			closed_at: "text or null",
 			bank: "text",
 		},
-		shape: row => row.origin === "imported" || row.origin === "manual",
+		shape: row =>
+			(row.origin === "imported" || row.origin === "manual") &&
+			isCurrency(row.currency) &&
+			(row.currency === "SGD"
+				? row.native_opening_balance === undefined
+				: FIELD_KINDS.number(row.native_opening_balance)),
 	},
 	statements: {
 		label: "Statement",
@@ -247,6 +255,7 @@ export function parseImportFile(text: string): ValidatedBackup {
 	upgradeRecordRows(parsed, originalVersion)
 	validateRecordAndLocationRows(parsed.tables)
 	validateRowFields(parsed.tables)
+	validateNativeAmounts(parsed.tables)
 	const settings = parseBackupSettings(parsed.settings)
 	const dismissals = normalizeDismissals(parsed.tables)
 	const broken = brokenReferences(parsed.tables)
@@ -268,7 +277,7 @@ export function parseImportFile(text: string): ValidatedBackup {
 	} as ValidatedBackup
 }
 
-/** Brings a backup written by version 1 to 11 up to `EXPORT_VERSION`, for the tables that changed. */
+/** Brings a backup written by version 1 to 12 up to `EXPORT_VERSION`, for the tables that changed. */
 function upgradeLegacyBackup(parsed: RawBackup, originalVersion: number): void {
 	if (parsed && [1, 2, 3].includes(parsed.version ?? 0) && parsed.tables) {
 		parsed.tables.duplicate_dismissals ??= []
@@ -334,6 +343,13 @@ function upgradeLegacyBackup(parsed: RawBackup, originalVersion: number): void {
 		if (Array.isArray(parsed.tables?.accounts))
 			parsed.tables.accounts = parsed.tables.accounts.map(row =>
 				isRow(row) ? { ...row, origin: "imported" } : row,
+			)
+		parsed.version = 12
+	}
+	if (parsed?.version === 12) {
+		if (Array.isArray(parsed.tables?.accounts))
+			parsed.tables.accounts = parsed.tables.accounts.map(row =>
+				isRow(row) ? { ...row, currency: "SGD" } : row,
 			)
 		parsed.version = EXPORT_VERSION
 	}
@@ -467,6 +483,21 @@ function validateRowFields(tables: FinpointExport["tables"]): void {
 				(shape && !shape(row))
 			)
 				throw new Error(`This backup contains an invalid ${label}.`)
+}
+
+function validateNativeAmounts(tables: FinpointExport["tables"]): void {
+	const accounts = new Map((tables.accounts as AccountRow[]).map(row => [row.id, row]))
+	for (const row of tables.statements as StatementRow[]) {
+		const account = accounts.get(row.account_id)
+		if (
+			account &&
+			(foreignCurrency(account)
+				? !FIELD_KINDS.number(row.native_amount) ||
+					Math.sign(row.native_amount as number) !== Math.sign(row.amount)
+				: row.native_amount !== undefined)
+		)
+			throw new Error("This backup contains an invalid Statement.")
+	}
 }
 
 function parseBackupSettings(settings: Partial<FinpointSettings> | undefined): FinpointSettings {
