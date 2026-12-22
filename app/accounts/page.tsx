@@ -45,16 +45,18 @@ export default function AccountsPage() {
 					title="Accounts"
 					subtitle="Balances and activity across imported and manual Accounts."
 					actions={
-						<AccountDialog
-							isOpen={creating}
-							setIsOpen={setCreating}
-							trigger={
-								<Button className="w-full sm:w-auto">
-									<IconifyIcon icon="lucide:plus" />
-									Create Manual Account
-								</Button>
-							}
-						/>
+						accounts === undefined ? null : (
+							<AccountDialog
+								isOpen={creating}
+								setIsOpen={setCreating}
+								trigger={
+									<Button className="w-full sm:w-auto">
+										<IconifyIcon icon="lucide:plus" />
+										Create Manual Account
+									</Button>
+								}
+							/>
+						)
 					}
 				/>
 
