@@ -3,7 +3,8 @@
 // Invariants: an Account's balance is its opening balance plus every one of its Statement
 // amounts, Pending Statements included; unallocated and pending counts use
 // statement-enrichment's rule, so they agree with the Statements list; an Account keeps the time
-// it was first closed until it is opened again.
+// it was first closed until it is opened again; a balance the user enters is kept as the opening
+// balance that produces it, and an edit without one leaves the opening balance alone.
 
 import { DateTime } from "luxon"
 import { type AccountRow, db } from "@/data/db"
@@ -104,16 +105,24 @@ export async function getAccount(id: string) {
 
 export async function updateAccount(
 	id: string,
-	input: { name: string; opening_balance: number; closed: boolean },
+	input: { name: string; balance?: number; closed: boolean },
 ) {
 	const v = new Validator()
 	const name = v.text(input.name, "name")
-	const opening_balance = v.amount(input.opening_balance, "opening_balance")
+	const balance = input.balance === undefined ? undefined : v.amount(input.balance, "balance")
 	v.throwIfInvalid()
 
-	return db.transaction("rw", db.accounts, async () => {
+	const tables = balance === undefined ? [db.accounts] : [db.accounts, db.statements]
+	return db.transaction("rw", tables, async () => {
 		const account = await db.accounts.get(id)
 		if (!account) throw new Error("Account not found.")
+		const opening_balance =
+			balance === undefined
+				? account.opening_balance
+				: (await db.statements.where("account_id").equals(id).toArray()).reduce(
+						(left, statement) => round2(left - statement.amount),
+						balance,
+					)
 		const closed_at = input.closed ? (account.closed_at ?? new Date().toISOString()) : null
 		await db.accounts.update(id, { name, opening_balance, closed_at })
 

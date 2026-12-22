@@ -62,6 +62,32 @@ test("Accounts page: each card shows the last 30 days' In, Out and Net, its Stat
 		await expect(savings.getByText(text, { exact: true })).toBeVisible()
 })
 
+test("Accounts page: a card with no money in or out for 30 days says so, and one with only money in shows a plain zero out", async ({
+	page,
+}) => {
+	const { statements = [] } = fixture("populated").stores
+	await seed(
+		page,
+		fixture("populated", {
+			statements: statements.filter(
+				({ account_id, amount }) =>
+					account_id !== IDS.accounts.revolut &&
+					(account_id !== IDS.accounts.dbs || Number(amount) > 0),
+			),
+		}),
+	)
+	await page.goto("/accounts")
+	const vault = accountCard(page, "Vault")
+	await expect(vault.getByText("No money in or out for 30 days", { exact: true })).toBeVisible()
+	await expect(vault.getByText("Net · 30 days", { exact: true })).toHaveCount(0)
+	const savings = accountCard(page, "Everyday Savings")
+	await expect(savings.getByText("$0.00", { exact: true })).toBeVisible()
+	await expect(savings.getByText("-$0.00", { exact: true })).toHaveCount(0)
+	await expect(
+		savings.getByText(/last activity (today|yesterday|[A-Z][a-z]{2}, \d+ [A-Z][a-z]{2})$/),
+	).toBeVisible()
+})
+
 test("Accounts page: each card shows its balance, the opening balance plus every one of its Statements", async ({
 	page,
 }) => {
@@ -75,16 +101,18 @@ test("Accounts page: each card shows its balance, the opening balance plus every
 		await expect(accountCard(page, name).getByText(balance, { exact: true })).toBeVisible()
 })
 
-test("Account editor: an opening balance moves the card's balance, and closing moves the Account under Closed with its closing date until it opens again", async ({
+test("Account editor: a current balance is worked back to the opening balance and shows on the card, and closing moves the Account under Closed with its closing date until it opens again", async ({
 	page,
 }) => {
 	await page.goto("/accounts")
 	await page.getByRole("button", { name: "Edit Everyday Savings", exact: true }).click()
 	const dialog = page.getByRole("dialog", { name: "Edit Account", exact: true })
-	const opening = dialog.getByLabel("Opening balance", { exact: true })
+	const balance = dialog.getByLabel("Current balance", { exact: true })
 	const close = dialog.getByRole("checkbox", { name: "Close Account", exact: true })
-	await expect(opening).toHaveValue("12480.55")
-	await opening.fill("1000")
+	await expect(balance).toHaveValue("15823.35")
+	await expect(dialog.getByText("$12,480.55", { exact: true })).toBeVisible()
+	await balance.fill("4342.80")
+	await expect(dialog.getByText("$1,000.00", { exact: true })).toBeVisible()
 	await close.check()
 	await dialog.getByRole("button", { name: "Save changes", exact: true }).click()
 	await expect(dialog).toHaveCount(0)

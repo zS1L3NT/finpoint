@@ -26,7 +26,7 @@ An external financial account whose activity is imported into Finpoint. Accounts
 _Avoid_: User account, login account
 
 **Opening balance**:
-What an Account held before its first Statement, entered by the user; zero until set. An Account's balance is its opening balance plus every one of its Statement amounts, Pending Statements included.
+What an Account held before its first Statement, worked back from the current balance the user enters; zero until then. An Account's balance is its opening balance plus every one of its Statement amounts, Pending Statements included.
 _Avoid_: Initial balance, starting amount
 
 **Closed Account**:

@@ -36,7 +36,7 @@ beforeEach(async () => {
 
 /** Saves the Account dialog for `id` with `fields` over an open Account named Everyday. */
 const edit = (id: string, fields: Partial<Parameters<typeof updateAccount>[1]>) =>
-	updateAccount(id, { name: "Everyday", opening_balance: 0, closed: false, ...fields })
+	updateAccount(id, { name: "Everyday", closed: false, ...fields })
 
 const imported = (id: string, datetime: string, amount: number, account_id = "dbs") =>
 	db.statements.add({
@@ -137,7 +137,7 @@ test("Account: the balance is the opening balance plus every Statement, Pending 
 	})
 	expect((await getAccount("dbs")).balance).toBe(3387.25)
 
-	await edit("dbs", { opening_balance: 1000.1 })
+	await edit("dbs", { balance: 4387.35 })
 
 	expect((await getAccount("dbs")).balance).toBe(4387.35)
 	expect((await listAccounts()).map(a => [a.id, a.opening_balance, a.balance])).toEqual([
@@ -147,22 +147,37 @@ test("Account: the balance is the opening balance plus every Statement, Pending 
 	])
 })
 
-test("Account: the dialog needs a valid opening balance, and a closed Account keeps its first closing time until it opens again", async () => {
-	const invalid = await edit("dbs", { opening_balance: Number.NaN }).catch(cause => cause)
+test("Account: a current balance is worked back to the opening balance over the Statements held when it saves, and an edit without one keeps it", async () => {
+	await imported("rent", "2026-08-01 09:00", -1800.4)
+	await imported("elsewhere", "2026-10-10 12:00", -99, "uob")
+	await edit("dbs", { balance: 0 })
+	expect(await getAccount("dbs")).toMatchObject({ opening_balance: 1800.4, balance: 0 })
+
+	await imported("salary", "2026-10-01 09:00", 5200.15)
+	await edit("dbs", { name: "Daily" })
+	expect(await getAccount("dbs")).toMatchObject({ opening_balance: 1800.4, balance: 5200.15 })
+
+	await edit("dbs", { balance: 100.1 })
+	expect(await getAccount("dbs")).toMatchObject({ opening_balance: -3299.65, balance: 100.1 })
+	expect((await getAccount("uob")).opening_balance).toBe(0)
+})
+
+test("Account: the dialog needs a valid balance, and a closed Account keeps its first closing time until it opens again", async () => {
+	const invalid = await edit("dbs", { balance: Number.NaN }).catch(cause => cause)
 	expect(invalid).toBeInstanceOf(ValidationError)
 	expect((invalid as ValidationError).errors).toEqual({
-		opening_balance: ["Enter a valid amount."],
+		balance: ["Enter a valid amount."],
 	})
 	expect(await getAccount("dbs")).toMatchObject({ opening_balance: 0, closed_at: null })
 
-	await edit("dbs", { opening_balance: -250.5, closed: true })
+	await edit("dbs", { balance: -250.5, closed: true })
 	const closed = { opening_balance: -250.5, closed_at: NOW.toISOString() }
 	expect(await getAccount("dbs")).toMatchObject(closed)
 
 	setSystemTime(new Date(NOW.getTime() + 86_400_000))
-	await edit("dbs", { opening_balance: -250.5, closed: true })
+	await edit("dbs", { balance: -250.5, closed: true })
 	expect(await getAccount("dbs")).toMatchObject(closed)
-	await edit("dbs", { opening_balance: -250.5 })
+	await edit("dbs", { balance: -250.5 })
 	expect((await getAccount("dbs")).closed_at).toBeNull()
 	await edit("dbs", { closed: true })
 	expect((await getAccount("dbs")).closed_at).toBe("2026-10-16T04:00:00.000Z")

@@ -20,7 +20,7 @@ import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { bankMeta } from "@/lib/banks"
 import { cardEnter } from "@/lib/motion"
 import { themeColor } from "@/lib/palette"
-import { cn, formatCurrency, pluralize } from "@/lib/utils"
+import { classForCurrency, cn, formatCurrency, pluralize } from "@/lib/utils"
 import {
 	ACCOUNT_FILTERS,
 	type AccountActivity,
@@ -39,7 +39,7 @@ const ACCOUNT_STATES = [
 ]
 
 export default function AccountsPage() {
-	const [editingAccount, setEditingAccount] = useState<Account | null>(null)
+	const [editingAccount, setEditingAccount] = useState<AccountRow | null>(null)
 	const searchParams = useSearchParams()
 	const { is_closed } = parseAccountFilters(searchParams)
 
@@ -130,11 +130,8 @@ function AccountCard({ account, onEdit }: { account: AccountRow; onEdit: () => v
 	const router = useRouter()
 	const { handlePush } = useHistory()
 	const bank = bankMeta(account.bank)
-	const flows = [
-		{ label: "In", amount: account.inflow_30d },
-		{ label: "Out", amount: -account.outflow_30d },
-		{ label: "Net", amount: account.inflow_30d - account.outflow_30d },
-	]
+	const moved = account.inflow_30d + account.outflow_30d
+	const net = account.inflow_30d - account.outflow_30d
 	const open = () => {
 		handlePush("Accounts")()
 		router.push(pathAccount(account.id))
@@ -143,7 +140,7 @@ function AccountCard({ account, onEdit }: { account: AccountRow; onEdit: () => v
 	return (
 		<article
 			className={cn(
-				"group grid min-w-0 grid-cols-1 cursor-pointer content-start gap-4 rounded-xl border p-4 transition-[box-shadow,transform] duration-150 ease-out hover:shadow-md active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100",
+				"group flex min-w-0 cursor-pointer flex-col gap-4 rounded-xl border p-4 transition-[box-shadow,transform] duration-150 ease-out hover:shadow-md active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100",
 				account.closed_at ? "bg-muted/30" : "bg-card",
 			)}
 			onClick={event => {
@@ -171,7 +168,7 @@ function AccountCard({ account, onEdit }: { account: AccountRow; onEdit: () => v
 						{account.closed_at
 							? ` · closed ${DateTime.fromISO(account.closed_at).toFormat("d MMM yyyy")}`
 							: account.last_activity
-								? ` · last activity ${dayLabel(account.last_activity.slice(0, 10)).toLowerCase()}`
+								? ` · last activity ${dayLabel(account.last_activity.slice(0, 10)).replace(/^(Today|Yesterday)$/, day => day.toLowerCase())}`
 								: " · no activity yet"}
 					</p>
 				</div>
@@ -192,35 +189,61 @@ function AccountCard({ account, onEdit }: { account: AccountRow; onEdit: () => v
 					<p className="text-xs text-muted-foreground">Balance</p>
 					<p
 						className={cn(
-							"mt-0.5 text-2xl font-semibold tracking-tight tabular-nums",
+							"mt-0.5 truncate text-2xl font-semibold tracking-tight tabular-nums",
 							account.closed_at && "text-muted-foreground",
 						)}
 					>
 						{formatCurrency(account.balance)}
 					</p>
 				</div>
-				{account.closed_at ? <Badge variant="secondary">Closed</Badge> : null}
+				{account.closed_at ? (
+					<Badge variant="secondary">Closed</Badge>
+				) : moved ? (
+					<div className="shrink-0 text-right">
+						<p className="text-xs text-muted-foreground">Net · 30 days</p>
+						<p
+							className={cn(
+								"mt-0.5 text-sm font-semibold tabular-nums",
+								classForCurrency(net),
+							)}
+						>
+							{formatCurrency(net)}
+						</p>
+					</div>
+				) : null}
 			</div>
 
-			{account.closed_at ? null : (
-				<dl className="grid grid-cols-3 gap-3 rounded-lg bg-muted/40 p-3 text-xs">
-					{flows.map(({ label, amount }) => (
-						<div key={label} className="min-w-0">
-							<dt className="text-muted-foreground">{label} · 30 days</dt>
-							<dd
-								className={cn(
-									"mt-0.5 truncate text-sm font-semibold tabular-nums",
-									amount < 0 ? "text-destructive" : amount > 0 && "text-creative",
-								)}
-							>
-								{formatCurrency(amount)}
-							</dd>
-						</div>
-					))}
-				</dl>
+			{account.closed_at ? null : moved ? (
+				<div className="grid gap-2">
+					<div
+						aria-hidden="true"
+						className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-muted"
+					>
+						<span
+							className="bg-creative"
+							style={{ width: `${(account.inflow_30d / moved) * 100}%` }}
+						/>
+						<span className="flex-1 bg-destructive" />
+					</div>
+					<dl className="flex justify-between gap-3 text-xs">
+						{[
+							{ label: "In", amount: account.inflow_30d },
+							{ label: "Out", amount: 0 - account.outflow_30d },
+						].map(({ label, amount }) => (
+							<div key={label} className="flex min-w-0 gap-1.5">
+								<dt className="text-muted-foreground">{label}</dt>
+								<dd className="truncate font-medium tabular-nums">
+									{formatCurrency(amount)}
+								</dd>
+							</div>
+						))}
+					</dl>
+				</div>
+			) : (
+				<p className="text-xs text-muted-foreground">No money in or out for 30 days</p>
 			)}
 
-			<footer className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+			<footer className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
 				<span>
 					{pluralize(account.statements_count, "Statement").replace(
 						String(account.statements_count),
