@@ -18,16 +18,16 @@ Pull requests are the costlier mistake: a PR number is permanent and cannot be t
 
 - **Descriptive `t3/` name.** Name branches `t3/<short-kebab-description>` after the feature or fix. Never leave a branch named after an issue number (such as `t3/issue-63`): rename the part after `t3/` once you load the issue into context, before pushing or opening a PR.
 - **Rename, never fork.** When renaming a branch, rename it in place with `git branch -m t3/<short-kebab-description>` before the first push or PR so no extra branch is left behind.
-- **Stay on the thread's branch.** Follow-up work in a thread is committed to that thread's branch, including work handed to delegates. Branch from `main` unless the user explicitly asks otherwise.
+- **Stay on the thread's branch.** Follow-up work in a thread is committed to that thread's branch, including work handed to delegates. Branch off it only when the user explicitly asks. A new branch starts from `main`.
 
 ## Pull Requests
 
 - **Explicit only.** Open, close, retarget, or stack a PR only when the user explicitly asks or confirms.
 - **Target `main`** unless the user explicitly approves a stacked PR. Open it from the `t3/` branch.
 - **Assignee:** assign every PR to `zS1L3NT` (`gh pr create --assignee zS1L3NT`).
-- **Find the PR before you branch.** When work is tied to a PR the operator already opened, find it by the head commit (`gh pr list --state open --search <HEAD sha>`), not only by the current branch name, and push only to its head branch.
+- **Find the PR before you branch.** When work is tied to a PR the operator already opened, find it by the head commit (`gh pr list --state open --search <HEAD sha>`), not only by the current branch name, and push only to its head branch. Never open another PR for it.
 - **Title:** `type(scope): subject` (naming a real symbol when one carries the change).
-- **Body:** follow `pstack` (`poteto-mode`) — a one-minute briefing under 40 lines of prose with these `##` headings in order, dropping empty ones:
+- **Body:** use this template (pstack's), not the one in the `/pr` skill. Write a one-minute briefing under 40 lines of prose, with these `##` headings in order, dropping empty ones:
   - `## Why`
   - `## What changed`
   - `## Scope`
@@ -44,7 +44,8 @@ Pull requests are the costlier mistake: a PR number is permanent and cannot be t
 
 ### PR Evidence
 
-- **UI changes** need screenshots; **motion or timing changes** also need short clips (≤10s MP4).
+- **UI changes** need before and after screenshots; **motion or timing changes** also need before and after clips (≤10s MP4). New UI needs only the after.
+- **Match both sides.** Capture before and after at the same route, data, theme, viewport, scroll position and crop, so the change is the only difference.
 - **Keep the PR body clean.** Put screenshots, videos, and long verification logs in a **PR comment** and link that comment from `## Verification`.
 - **Upload to GitHub, never commit.** Open the PR first, upload via the `pr-evidence` skill (`https://github.com/user-attachments/assets/…`), and keep evidence out of the repository.
 - **Make the change obvious.** Crop tightly to the changed region (or annotate/highlight the exact element) with a one-line caption stating what moved or changed. Use the dark theme by default; add light only when the change depends on the theme.
@@ -54,4 +55,4 @@ Pull requests are the costlier mistake: a PR number is permanent and cannot be t
 
 - **Keep layers separate.** Native GitHub Issue Types (`Bug`, `Feature`, `Task`), Projects fields (`Status`, `Priority`, `Size`), and native Sub-issues/Blocked-by replace redundant labels.
 - **Respect readiness gates (`needs:*` vs `agent-ready`).** Stop and resolve `needs:*` with the user before writing code; never leave both `needs:*` and `agent-ready` on the same issue.
-- **Stay within `.github/labels.yml`** (1–3 labels per issue, 4 max with `risk:*`).
+- **Use the repo's existing labels** (`gh label list`): 1–3 per issue, 4 max with `risk:*`.
