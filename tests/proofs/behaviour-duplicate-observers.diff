@@ -1,14 +1,17 @@
+diff --git a/src/logic/duplicates.ts b/src/logic/duplicates.ts
 --- a/src/logic/duplicates.ts
 +++ b/src/logic/duplicates.ts
-@@ -188,8 +188,10 @@
+@@ -192,9 +192,12 @@ export async function dismissedDuplicatePairs() {
  	})
  }
  
 +let cachedIds: Set<string> | undefined
 +
- export async function duplicateStatementIds() {
--	return new Set((await duplicateStructure()).flatMap(group => group.statements.map(s => s.id)))
-+	return (cachedIds ??= new Set((await duplicateStructure()).flatMap(group => group.statements.map(s => s.id))))
+ export async function duplicateStatementIds(accounts?: AccountRow[]) {
++	if (cachedIds) return cachedIds
+ 	const groups = await duplicateStructure(accounts ?? (await db.accounts.toArray()))
+-	return new Set(groups.flatMap(group => group.statements.map(s => s.id)))
++	return (cachedIds = new Set(groups.flatMap(group => group.statements.map(s => s.id))))
  }
  
  export async function dismissDuplicatePair(first: string, second: string) {
