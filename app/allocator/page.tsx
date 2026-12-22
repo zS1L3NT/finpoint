@@ -2,7 +2,6 @@
 
 import { useLiveQuery } from "dexie-react-hooks"
 import { DateTime } from "luxon"
-import { useSearchParams } from "next/navigation"
 import { useMemo, useState } from "react"
 import RecordCreatorDialog from "@/components/dialogs/record-creator"
 import RecordEditorDialog from "@/components/dialogs/record-editor"
@@ -22,6 +21,7 @@ import WorkflowTabs from "@/components/workflow-tabs"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { useRecordEditor } from "@/hooks/use-record-editor"
 import { useDefaultFilterEndDateToday, useDefaultFilterStartDate } from "@/hooks/use-settings"
+import { useUrlParams } from "@/hooks/use-url-params"
 import { formatCurrency, pluralize } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
 import { listCategories } from "@/logic/categories"
@@ -30,7 +30,7 @@ import { ALLOCATOR_FILTERS, listStatements } from "@/logic/statements"
 import type { Statement } from "@/types"
 
 export default function AllocatorPage() {
-	const searchParams = useSearchParams()
+	const { params: searchParams } = useUrlParams()
 	const defaultFilterStartDate = useDefaultFilterStartDate()
 	const defaultFilterEndDateToday = useDefaultFilterEndDateToday()
 	const filters = parseFilters(ALLOCATOR_FILTERS, searchParams)

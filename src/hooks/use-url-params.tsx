@@ -1,9 +1,21 @@
 "use client"
 
-import { useSearchParams } from "next/navigation"
-import { createContext, useCallback, useContext, useEffect, useRef } from "react"
+import { usePathname, useSearchParams } from "next/navigation"
+import {
+	createContext,
+	startTransition,
+	useCallback,
+	useContext,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react"
+import { flushSync } from "react-dom"
 
 type Replace = boolean | ((committed: URLSearchParams) => boolean)
+
+type Override = { key: string; params: URLSearchParams }
 
 type UrlParams = {
 	params: URLSearchParams
@@ -16,10 +28,37 @@ type UrlParams = {
 const UrlParamsContext = createContext<UrlParams | null>(null)
 
 export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
-	const params = useSearchParams()
+	const pathname = usePathname()
+	const committed = useSearchParams()
+	const committedSearch = committed.toString()
+	const committedKey = `${pathname}?${committedSearch}`
+	const committedRef = useRef({ key: committedKey, search: committedSearch })
+	committedRef.current = { key: committedKey, search: committedSearch }
+
+	const [override, setOverride] = useState<Override | null>(null)
+	const [shownKey, setShownKey] = useState(committedKey)
+	// An override belongs to one visit: opening the same address again later starts clean.
+	if (shownKey !== committedKey) {
+		setShownKey(committedKey)
+		setOverride(null)
+	}
+	const hasOverride = override?.key === committedKey
+	const hasOverrideRef = useRef(hasOverride)
+	hasOverrideRef.current = hasOverride
+	const params = hasOverride ? override.params : committed
 	const pending = useRef<{ params: URLSearchParams; modes: Replace[] } | null>(null)
+	// The newest change in the address that the page does not show yet.
+	const unrendered = useRef<Override | null>(null)
+	useLayoutEffect(() => {
+		if (unrendered.current === override) unrendered.current = null
+	}, [override])
+
 	useEffect(() => {
 		const abandon = (event: MouseEvent) => {
+			// A click acts on what the address says, so links and handlers built from older params
+			// render first; otherwise a quick second click would undo the change before it.
+			const late = unrendered.current
+			if (late?.key === committedRef.current.key) flushSync(() => setOverride(late))
 			if (
 				event.button !== 0 ||
 				event.metaKey ||
@@ -32,13 +71,39 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 			if (
 				!link ||
 				link.getAttribute("target") === "_blank" ||
+				link.getAttribute("aria-disabled") === "true" ||
+				link.hasAttribute("download") ||
 				link.hasAttribute("data-opens-in-place")
 			)
 				return
 			pending.current = null
+			// If a link navigates back to the exact URL Next already holds, `committed` won't
+			// change reference, so clear our local override to match the link's query string.
+			if (hasOverrideRef.current && link instanceof HTMLAnchorElement) {
+				const destination = new URL(link.href, window.location.href)
+				if (
+					destination.origin === window.location.origin &&
+					destination.pathname === window.location.pathname &&
+					destination.searchParams.toString() === committedRef.current.search
+				) {
+					startTransition(() => setOverride(null))
+				}
+			}
+		}
+		const syncPopState = () => {
+			pending.current = null
+			unrendered.current = null
+			setOverride({
+				key: committedRef.current.key,
+				params: new URLSearchParams(window.location.search),
+			})
 		}
 		document.addEventListener("click", abandon, true)
-		return () => document.removeEventListener("click", abandon, true)
+		window.addEventListener("popstate", syncPopState)
+		return () => {
+			document.removeEventListener("click", abandon, true)
+			window.removeEventListener("popstate", syncPopState)
+		}
 	}, [])
 
 	const setParams = useCallback<UrlParams["setParams"]>((changes, { replace = false } = {}) => {
@@ -55,18 +120,25 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 			const waiting = pending.current
 			pending.current = null
 			if (!waiting) return
-			const committed = new URLSearchParams(window.location.search)
+			const current = new URLSearchParams(window.location.search)
 			const suffix = waiting.params.toString()
-			if (suffix === committed.toString()) return
+			if (suffix === current.toString()) return
 			const href = suffix ? `${window.location.pathname}?${suffix}` : window.location.pathname
 			const shouldReplace = waiting.modes.every(mode =>
-				typeof mode === "function" ? mode(committed) : mode,
+				typeof mode === "function" ? mode(current) : mode,
 			)
-			// Next copies its router state and synchronises useSearchParams for native history calls.
-			// Copying Next's private markers ourselves bypasses that integration.
-			const state = { finpointHistory: window.history.state?.finpointHistory }
+			// Preserve Next's history markers so pushState/replaceState skips Next's async
+			// ACTION_RESTORE (which drops startTransition and flushes synchronously before paint)
+			// while popstate still restores Next's router tree.
+			const state = {
+				...window.history.state,
+				finpointHistory: window.history.state?.finpointHistory,
+			}
 			if (shouldReplace) window.history.replaceState(state, "", href)
 			else window.history.pushState(state, "", href)
+			const next = { key: committedRef.current.key, params: waiting.params }
+			unrendered.current = next
+			startTransition(() => setOverride(next))
 		})
 	}, [])
 

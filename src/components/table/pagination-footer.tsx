@@ -1,6 +1,5 @@
 "use client"
 
-import { useSearchParams } from "next/navigation"
 import {
 	Pagination,
 	PaginationContent,
@@ -10,6 +9,7 @@ import {
 	PaginationNext,
 	PaginationPrevious,
 } from "@/components/ui/pagination"
+import { useUrlParams } from "@/hooks/use-url-params"
 
 function pageHref(searchParams: URLSearchParams, page: number): string {
 	const next = new URLSearchParams(searchParams)
@@ -44,7 +44,7 @@ export default function PaginationFooter({
 	lastPage: number
 	links?: unknown
 }) {
-	const searchParams = useSearchParams()
+	const { params: searchParams } = useUrlParams()
 	const current = Math.min(Math.max(1, page), Math.max(1, lastPage))
 	const atStart = current <= 1
 	const atEnd = current >= lastPage

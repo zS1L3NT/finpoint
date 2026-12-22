@@ -12,10 +12,15 @@ export default function UrlSearchInput({
 	param?: string
 }) {
 	const input = useRef<HTMLInputElement>(null)
-	// Next commits URL updates in a transition; a controlled input would restore stale text meanwhile.
+	// URL updates commit in a transition; a controlled input would restore stale text meanwhile.
 	useLayoutEffect(() => {
-		if (input.current && input.current.value !== value) input.current.value = value
-	}, [value])
+		const element = input.current
+		if (!element || element.value === value) return
+		// A commit older than the address would undo what is being typed; the newest one follows it.
+		const isStale = (new URLSearchParams(window.location.search).get(param) ?? "") !== value
+		if (isStale && document.activeElement === element) return
+		element.value = value
+	}, [value, param])
 
 	useEffect(() => {
 		const restore = () => {
