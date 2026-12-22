@@ -592,6 +592,7 @@ function DataTable<TData extends { id: string }, TValue>({
 		skip: boolean
 		scrolled: boolean
 		mountedKeys: Set<string>
+		silentKeys: Set<string>
 		indices: Map<string, number>
 	} | null>(null)
 	if (activeMode !== null) {
@@ -604,6 +605,7 @@ function DataTable<TData extends { id: string }, TValue>({
 				skip: false,
 				scrolled: false,
 				mountedKeys: new Set(),
+				silentKeys: new Set(),
 				indices: new Map(),
 			}
 		} else if (prev.mode !== activeMode) {
@@ -614,6 +616,7 @@ function DataTable<TData extends { id: string }, TValue>({
 				skip: true,
 				scrolled: prev.scrolled,
 				mountedKeys: new Set(),
+				silentKeys: new Set(),
 				indices: new Map(),
 			}
 		}
@@ -732,7 +735,9 @@ function DataTable<TData extends { id: string }, TValue>({
 								nextMounted.add(item.key)
 								const itemSkipEnter =
 									skipEnter ||
+									Boolean(mount?.silentKeys.has(item.key)) ||
 									Boolean(mount?.scrolled && !prevMounted?.has(item.key))
+								if (itemSkipEnter) mount?.silentKeys.add(item.key)
 								const index = enterIndexFor(item.key, item.index)
 								const spacer =
 									gapBefore > 0 ? (
@@ -864,7 +869,9 @@ function DataTable<TData extends { id: string }, TValue>({
 										nextMounted.add(item.key)
 										const itemSkipEnter =
 											skipEnter ||
+											Boolean(mount?.silentKeys.has(item.key)) ||
 											Boolean(mount?.scrolled && !prevMounted?.has(item.key))
+										if (itemSkipEnter) mount?.silentKeys.add(item.key)
 										const index = enterIndexFor(item.key, item.index)
 										const ariaRowIndex = virtualize
 											? headerRowCount + itemIndex + 1
