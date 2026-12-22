@@ -1,0 +1,11 @@
+diff --git a/src/hooks/use-url-params.tsx b/src/hooks/use-url-params.tsx
+--- a/src/hooks/use-url-params.tsx
++++ b/src/hooks/use-url-params.tsx
+@@ -40,7 +40,6 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
+ 	// An override belongs to one visit: opening the same address again later starts clean.
+ 	if (shownKey !== committedKey) {
+ 		setShownKey(committedKey)
+-		setOverride(null)
+ 	}
+ 	const hasOverride = override?.key === committedKey
+ 	const hasOverrideRef = useRef(hasOverride)

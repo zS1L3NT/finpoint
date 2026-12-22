@@ -1,0 +1,11 @@
+diff --git a/src/hooks/use-url-params.tsx b/src/hooks/use-url-params.tsx
+--- a/src/hooks/use-url-params.tsx
++++ b/src/hooks/use-url-params.tsx
+@@ -58,7 +58,6 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
+ 			// A click acts on what the address says, so links and handlers built from older params
+ 			// render first; otherwise a quick second click would undo the change before it.
+ 			const late = unrendered.current
+-			if (late?.key === committedRef.current.key) flushSync(() => setOverride(late))
+ 			if (
+ 				event.button !== 0 ||
+ 				event.metaKey ||

@@ -1176,3 +1176,47 @@ async function restingBoxes(page: Page) {
 		}),
 	)
 }
+
+test("list URL state: a search left behind by the sidebar stays gone when the list is opened again, and Back and Forward still restore it", async ({
+	page,
+	isMobile,
+}) => {
+	const search = page.getByPlaceholder(RECORD_SEARCH).filter({ visible: true })
+	const open = async (name: string) => {
+		if (isMobile) await page.getByRole("button", { name: "Toggle Sidebar" }).first().click()
+		await page.getByRole("link", { name, exact: true }).filter({ visible: true }).click()
+		await expect(pageHeading(page)).toHaveText(name)
+	}
+	const shows = async (query: string) => {
+		await expect(page).toHaveURL(
+			url => url.pathname === "/records" && (url.searchParams.get("query") ?? "") === query,
+		)
+		await expect(search).toHaveValue(query)
+		await expect(page.getByText("FairPrice Run").filter({ visible: true })).toHaveCount(
+			query ? 0 : 1,
+		)
+	}
+	// The sidebar's own address, so opening the list again lands on the one its search started from.
+	await page.goto("/accounts")
+	await open("Records")
+	await shows("")
+	await search.fill("zzz")
+	await shows("zzz")
+
+	await open("Accounts")
+	await open("Records")
+	await shows("")
+
+	await page.goBack()
+	await expect(pageHeading(page)).toHaveText("Accounts")
+	await page.goBack()
+	await shows("zzz")
+	await page.goForward()
+	await page.goForward()
+	await shows("")
+
+	await search.fill("zzz")
+	await shows("zzz")
+	await open("Records")
+	await shows("")
+})
