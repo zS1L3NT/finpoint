@@ -57,7 +57,13 @@ beforeEach(async () => {
 			default_monthly_budget_id: daily,
 		})
 	).id
-	await db.accounts.add({ id: "card", name: "Card", balance: 0, bank: "DBS" })
+	await db.accounts.add({
+		id: "card",
+		name: "Card",
+		opening_balance: 0,
+		closed_at: null,
+		bank: "DBS",
+	})
 })
 
 const lunch = (extra: Partial<TestRecord> = {}): TestRecord => ({

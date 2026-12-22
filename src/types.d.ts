@@ -12,7 +12,8 @@ export type Paginated<T> = {
 export type Account = {
 	id: string
 	name: string
-	balance: number
+	opening_balance: number
+	closed_at: string | null
 	bank: string
 	statements_count?: number
 }

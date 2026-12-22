@@ -1,16 +1,20 @@
-// Owns: Account reads and edits, with each Account's Statement activity (counts, last activity,
-// 30-day flow).
-// Invariants: unallocated and pending counts use statement-enrichment's rule, so they agree with
-// the Statements list.
+// Owns: Account reads and edits, with each Account's balance and Statement activity (counts,
+// last activity, 30-day flow).
+// Invariants: an Account's balance is its opening balance plus every one of its Statement
+// amounts, Pending Statements included; unallocated and pending counts use
+// statement-enrichment's rule, so they agree with the Statements list; an Account keeps the time
+// it was first closed until it is opened again; a balance the user enters is kept as the opening
+// balance that produces it, and an edit without one leaves the opening balance alone.
 
 import { DateTime } from "luxon"
-import { db } from "@/data/db"
+import { type AccountRow, db } from "@/data/db"
 import { round2 } from "@/lib/utils"
 import { hasAllocable, tallyStatementAllocations } from "@/logic/statement-enrichment"
 import { Validator } from "@/logic/validate"
 import type { Account } from "@/types"
 
 export type AccountActivity = {
+	balance: number
 	statements_count: number
 	unallocated_count: number
 	pending_count: number
@@ -19,7 +23,20 @@ export type AccountActivity = {
 	outflow_30d: number
 }
 
-async function accountActivity(accountId?: string): Promise<Map<string, AccountActivity>> {
+type Tally = Omit<AccountActivity, "balance"> & { total: number }
+
+const NO_ACTIVITY: Tally = {
+	total: 0,
+	statements_count: 0,
+	unallocated_count: 0,
+	pending_count: 0,
+	last_activity: null,
+	inflow_30d: 0,
+	outflow_30d: 0,
+}
+
+/** Reads the Statements (only `accountId`'s when given) and adds an Account's share to it. */
+async function accountActivity(accountId?: string) {
 	const statements = accountId
 		? await db.statements.where("account_id").equals(accountId).toArray()
 		: await db.statements.toArray()
@@ -27,16 +44,10 @@ async function accountActivity(accountId?: string): Promise<Map<string, AccountA
 	const today = DateTime.now()
 	const since = today.minus({ days: 30 }).toFormat("yyyy-MM-dd")
 	const until = today.toFormat("yyyy-MM-dd")
-	const map = new Map<string, AccountActivity>()
+	const tallies = new Map<string, Tally>()
 	for (const statement of statements) {
-		const entry = map.get(statement.account_id) ?? {
-			statements_count: 0,
-			unallocated_count: 0,
-			pending_count: 0,
-			last_activity: null,
-			inflow_30d: 0,
-			outflow_30d: 0,
-		}
+		const entry = tallies.get(statement.account_id) ?? { ...NO_ACTIVITY }
+		entry.total = round2(entry.total + statement.amount)
 		entry.statements_count++
 		if (hasAllocable(statement, totals)) entry.unallocated_count++
 		if (statement.is_pending === 1) entry.pending_count++
@@ -47,24 +58,18 @@ async function accountActivity(accountId?: string): Promise<Map<string, AccountA
 			if (statement.amount > 0) entry.inflow_30d = round2(entry.inflow_30d + statement.amount)
 			else entry.outflow_30d = round2(entry.outflow_30d - statement.amount)
 		}
-		map.set(statement.account_id, entry)
+		tallies.set(statement.account_id, entry)
 	}
-	return map
+	return (account: AccountRow): Account & AccountActivity => {
+		const { total, ...activity } = tallies.get(account.id) ?? NO_ACTIVITY
+		return { ...account, ...activity, balance: round2(account.opening_balance + total) }
+	}
 }
 
-const NO_ACTIVITY: AccountActivity = {
-	statements_count: 0,
-	unallocated_count: 0,
-	pending_count: 0,
-	last_activity: null,
-	inflow_30d: 0,
-	outflow_30d: 0,
-}
-
-export async function listAccounts(query?: string): Promise<(Account & AccountActivity)[]> {
+export async function listAccounts(query?: string | null): Promise<(Account & AccountActivity)[]> {
 	const q = (query ?? "").trim().toLowerCase()
 	const accounts = await db.accounts.toArray()
-	const activity = await accountActivity()
+	const withActivity = await accountActivity()
 	return accounts
 		.filter(
 			account =>
@@ -74,32 +79,46 @@ export async function listAccounts(query?: string): Promise<(Account & AccountAc
 				account.id.toLowerCase().includes(q),
 		)
 		.sort((a, b) => a.bank.localeCompare(b.bank) || a.name.localeCompare(b.name))
-		.map(account => ({ ...account, ...(activity.get(account.id) ?? NO_ACTIVITY) }))
+		.map(withActivity)
 }
 
 export async function getAccount(id: string) {
 	const account = await db.accounts.get(id)
 	if (!account) throw new Error("Account not found.")
-	const activity = (await accountActivity(id)).get(id) ?? NO_ACTIVITY
 
-	return { ...account, ...activity }
+	return (await accountActivity(id))(account)
 }
 
-export async function updateAccount(id: string, input: { name: string }) {
+export async function updateAccount(
+	id: string,
+	input: { name: string; balance?: number; closed: boolean },
+) {
 	const v = new Validator()
 	const name = v.text(input.name, "name")
+	const balance = input.balance === undefined ? undefined : v.amount(input.balance, "balance")
 	v.throwIfInvalid()
 
-	await db.accounts.update(id, { name })
-	const updated = await db.accounts.get(id)
-	if (!updated) throw new Error("Account not found.")
+	const tables = balance === undefined ? [db.accounts] : [db.accounts, db.statements]
+	return db.transaction("rw", tables, async () => {
+		const account = await db.accounts.get(id)
+		if (!account) throw new Error("Account not found.")
+		const opening_balance =
+			balance === undefined
+				? account.opening_balance
+				: (await db.statements.where("account_id").equals(id).toArray()).reduce(
+						(left, statement) => round2(left - statement.amount),
+						balance,
+					)
+		const closed_at = input.closed ? (account.closed_at ?? new Date().toISOString()) : null
+		await db.accounts.update(id, { name, opening_balance, closed_at })
 
-	return updated
+		return { ...account, name, opening_balance, closed_at }
+	})
 }
 
 export async function ensureAccount(id: string, name: string, bank: string) {
 	const existing = await db.accounts.get(id)
 	if (!existing) {
-		await db.accounts.add({ id, name, balance: 0, bank })
+		await db.accounts.add({ id, name, opening_balance: 0, closed_at: null, bank })
 	}
 }

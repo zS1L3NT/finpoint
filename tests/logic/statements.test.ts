@@ -108,8 +108,8 @@ const inCard = async (filters: Parameters<typeof listStatements>[0] = {}) =>
 
 beforeEach(async () => {
 	await db.accounts.bulkAdd([
-		{ id: "card", name: "Card", balance: 0, bank: "DBS" },
-		{ id: "other", name: "Other", balance: 0, bank: "UOB" },
+		{ id: "card", name: "Card", opening_balance: 0, closed_at: null, bank: "DBS" },
+		{ id: "other", name: "Other", opening_balance: 0, closed_at: null, bank: "UOB" },
 	])
 })
 
@@ -570,6 +570,17 @@ test("Statement list: date filters compare calendar days, so a late-evening Stat
 	expect(await inCard({ start_date: "2026-10-04" })).toEqual(["early"])
 	expect(parseStatementFilters(new URLSearchParams("account_id=all")).account_id).toBeUndefined()
 	expect(parseStatementFilters(new URLSearchParams("account_id=card")).account_id).toBe("card")
+})
+
+test("Statement filters: a Closed Account's Statements are left out only when asked, and never when the filter names that Account", async () => {
+	await imported(row("open"), row("shut", { account_id: "other" }))
+	await db.accounts.update("other", { closed_at: "2026-10-02T03:00:00.000Z" })
+	const listed = async (filters: Parameters<typeof listStatements>[0]) =>
+		(await listStatements({ ids: ["open", "shut"], ...filters })).map(s => s.id).sort()
+
+	expect(await listed({})).toEqual(["open", "shut"])
+	expect(await listed({ exclude_closed: true })).toEqual(["open"])
+	expect(await listed({ exclude_closed: true, account_id: "other" })).toEqual(["shut"])
 })
 
 test("replacement suggestions: an incoming placeholder suggests only incoming imports", async () => {

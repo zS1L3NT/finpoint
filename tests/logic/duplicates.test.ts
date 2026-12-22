@@ -62,8 +62,8 @@ const ids = async () => (await listStatements()).map(s => s.id).sort()
 
 beforeEach(async () => {
 	await db.accounts.bulkAdd([
-		{ id: "a", name: "FRANK", balance: 0, bank: "OCBC" },
-		{ id: "b", name: "360", balance: 0, bank: "OCBC" },
+		{ id: "a", name: "FRANK", opening_balance: 0, closed_at: null, bank: "OCBC" },
+		{ id: "b", name: "360", opening_balance: 0, closed_at: null, bank: "OCBC" },
 	])
 	await db.categories.add({
 		id: "c",

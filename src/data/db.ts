@@ -16,7 +16,9 @@ import type { MonthlyBudgetChoice, StatementRule, TreatmentChoice } from "@/type
 export type AccountRow = {
 	id: string
 	name: string
-	balance: number
+	opening_balance: number
+	/** ISO timestamp; null while the Account is open. */
+	closed_at: string | null
 	bank: string
 }
 
@@ -624,6 +626,65 @@ class FinpointDB extends Dexie {
 				if (clean) {
 					tables.records = records
 					tables.locations = await transaction.table("locations").toArray()
+					await transaction.table("meta").put({
+						key: "drive_last_hash",
+						value: await Dexie.waitFor(hashSnapshot({ settings, tables })),
+					})
+				}
+			})
+		this.version(13)
+			.stores({})
+			.upgrade(async transaction => {
+				const tables: Record<string, unknown[]> = {}
+				for (const name of [
+					"statement_rules",
+					"accounts",
+					"statements",
+					"duplicate_dismissals",
+					"categories",
+					"locations",
+					"records",
+					"allocations",
+					"budgets",
+					"budget_records",
+					"monthly_budgets",
+					"monthly_budget_defaults",
+					"monthly_budget_amounts",
+					"analytics_months",
+				])
+					tables[name] = await transaction.table(name).toArray()
+				const setting = (key: string) => transaction.table("settings").get(key)
+				const country = await setting("default_location_country")
+				const city = await setting("default_location_city")
+				const settings = {
+					default_filter_start_date:
+						(await setting("default_filter_start_date"))?.value ?? null,
+					default_filter_end_date_today:
+						(await setting("default_filter_end_date_today"))?.value === "true",
+					default_page_size: Number(
+						(await setting("default_page_size"))?.value ??
+							DEFAULT_SETTINGS.default_page_size,
+					),
+					default_location_country: country
+						? country.value
+						: DEFAULT_SETTINGS.default_location_country,
+					default_location_city: city
+						? city.value
+						: DEFAULT_SETTINGS.default_location_city,
+				}
+				const lastHash = await transaction.table("meta").get("drive_last_hash")
+				const clean =
+					lastHash?.value === (await Dexie.waitFor(hashSnapshot({ settings, tables })))
+				await transaction
+					.table("accounts")
+					.toCollection()
+					.modify(row => {
+						row.opening_balance = row.balance ?? 0
+						row.closed_at = null
+						delete row.balance
+					})
+				if (clean) {
+					tables.accounts = await transaction.table("accounts").toArray()
 					await transaction.table("meta").put({
 						key: "drive_last_hash",
 						value: await Dexie.waitFor(hashSnapshot({ settings, tables })),

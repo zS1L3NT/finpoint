@@ -85,6 +85,7 @@ export const ISO_DAY = "yyyy-MM-dd"
 export type LoadedTables = {
 	records: ReturnType<typeof resolveRecordChoices>[]
 	statements: StatementRow[]
+	closedAccountIds: Set<string>
 	statementTotals: StatementTotals
 	allocated: Map<string, AllocationTally>
 	categories: Map<string, CategoryRow>
@@ -106,6 +107,7 @@ export async function loadDashboardTables(): Promise<LoadedTables> {
 		defaults,
 		pending,
 		statements,
+		accounts,
 	] = await Promise.all([
 		db.records.toArray(),
 		db.allocations.toArray(),
@@ -116,6 +118,7 @@ export async function loadDashboardTables(): Promise<LoadedTables> {
 		db.monthly_budget_defaults.toArray(),
 		pendingStatementIds(),
 		db.statements.toArray(),
+		db.accounts.toArray(),
 	])
 
 	return {
@@ -126,6 +129,7 @@ export async function loadDashboardTables(): Promise<LoadedTables> {
 			),
 		),
 		statements,
+		closedAccountIds: new Set(accounts.filter(a => a.closed_at).map(a => a.id)),
 		statementTotals: tallyStatementAllocations(allocations),
 		allocated: tallyAllocations(allocations, pending),
 		categories: new Map(categories.map(c => [c.id, c])),

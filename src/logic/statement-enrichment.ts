@@ -63,7 +63,8 @@ export function enrichStatement(
 		account: accounts.get(statement.account_id) ?? {
 			id: statement.account_id,
 			name: statement.account_id,
-			balance: 0,
+			opening_balance: 0,
+			closed_at: null,
 			bank: "",
 		},
 	}

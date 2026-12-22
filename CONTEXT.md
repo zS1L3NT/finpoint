@@ -25,6 +25,14 @@ _Avoid_: Link, match, reconciliation
 An external financial account whose activity is imported into Finpoint. Accounts are sources of statements, not application users.
 _Avoid_: User account, login account
 
+**Opening balance**:
+What an Account held before its first Statement, worked back from the current balance the user enters; zero until then. An Account's balance is its opening balance plus every one of its Statement amounts, Pending Statements included.
+_Avoid_: Initial balance, starting amount
+
+**Closed Account**:
+An Account the user has switched to closed, such as a cancelled card. Closing keeps its Statements, Allocations and balance, and moves it out of the open Accounts and the Account filters; the Statements list leaves its Statements out, while the Account's own page keeps them. It can be opened again. Unlike a Budget, which ends on its date, an Account closes only by hand.
+_Avoid_: Archived account, deleted account, ended account
+
 **Incomplete Record**:
 A record whose allocated statement amounts do not tally with the record amount (`Mismatch`), or that is allocated to any Pending Statement (`Pending`). Both badges stack when both apply. Incomplete Records are useful when the real-world activity is known before the bank statements are fully confirmed.
 _Avoid_: Pending Record, draft record, unconfirmed record

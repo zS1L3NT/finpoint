@@ -385,3 +385,62 @@ test("Pending Statement editor: opens and closes with motion, and without moveme
 		},
 	)
 })
+
+test("Closed Accounts: their Statements stay off the Statements list, and Account filters leave them out unless one is already chosen", async ({
+	page,
+}) => {
+	const { accounts = [], statements = [] } = fixture("populated").stores
+	await seed(
+		page,
+		fixture("populated", {
+			accounts: accounts.map(row =>
+				row.id === IDS.accounts.uob
+					? { ...row, closed_at: "2026-10-02T03:00:00.000Z" }
+					: row,
+			),
+			statements: statements.map(row =>
+				row.id === IDS.statements.pending ? { ...row, account_id: IDS.accounts.uob } : row,
+			),
+		}),
+	)
+	const main = page.getByRole("main")
+	const oneCard = page.getByRole("option", { name: "One Card", exact: true })
+	const openAccounts = async () => {
+		await main
+			.getByRole("combobox")
+			.filter({ hasText: /All Accounts|One Card/ })
+			.click()
+		await expect(
+			page.getByRole("option", { name: "Everyday Savings", exact: true }),
+		).toBeVisible()
+	}
+
+	await page.goto("/statements?per_page=100")
+	await expect(statementLink(page, "SHENG SIONG 9902")).toBeVisible()
+	await expect(statementLink(page, "STARBUCKS 4455")).toHaveCount(0)
+	await expect(main.getByRole("button", { name: /closed/i })).toHaveCount(0)
+	for (const path of [
+		"/statements",
+		"/allocator",
+		"/allocator/pending",
+		"/allocator/duplicates",
+	]) {
+		await page.goto(path)
+		await openAccounts()
+		await expect(oneCard, path).toHaveCount(0)
+	}
+
+	// A link that names the Closed Account lists its Statements and shows its name in the filter.
+	await page.goto(`/statements?account_id=${IDS.accounts.uob}`)
+	await expect(statementLink(page, "STARBUCKS 4455")).toBeVisible()
+	await openAccounts()
+	await expect(oneCard).toBeVisible()
+
+	await page.goto(`/accounts/${IDS.accounts.uob}`)
+	await expect(statementLink(page, "STARBUCKS 4455")).toBeVisible()
+
+	// Its Pending Statement is off the Statements list, so the Dashboard does not count it.
+	await page.goto("/")
+	await expect(page.getByRole("link", { name: /Unallocated Statement/ })).toBeVisible()
+	await expect(page.getByRole("link", { name: /Pending Statement/ })).toHaveCount(0)
+})

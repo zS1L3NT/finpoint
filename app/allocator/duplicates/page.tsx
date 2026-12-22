@@ -35,7 +35,7 @@ import WorkflowTabs from "@/components/workflow-tabs"
 import { useDefaultPageSize } from "@/hooks/use-settings"
 import { useUrlParams } from "@/hooks/use-url-params"
 import { cardEnter, SPRING, TRANSITION } from "@/lib/motion"
-import { classForCurrency, cn, formatCurrency, pluralize } from "@/lib/utils"
+import { classForCurrency, cn, formatCurrency, pluralize, selectableAccounts } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
 import {
 	type DuplicateGroup,
@@ -193,7 +193,7 @@ export default function FixDuplicatesPage() {
 							onValueChange={value => updateParams({ account_id: value ?? "" })}
 						>
 							<SelectItem value="all">All Accounts</SelectItem>
-							{accounts?.map(a => (
+							{selectableAccounts(accounts ?? [], accountId).map(a => (
 								<SelectItem key={a.id} value={a.id}>
 									{a.name}
 								</SelectItem>

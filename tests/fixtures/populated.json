@@ -5,19 +5,22 @@
 			{
 				"id": "t1-acc-dbs",
 				"name": "Everyday Savings",
-				"balance": 12480.55,
+				"opening_balance": 12480.55,
+				"closed_at": null,
 				"bank": "DBS"
 			},
 			{
 				"id": "t1-acc-uob",
 				"name": "One Card",
-				"balance": -842.2,
+				"opening_balance": -842.2,
+				"closed_at": null,
 				"bank": "UOB"
 			},
 			{
 				"id": "t1-acc-revolut",
 				"name": "Vault",
-				"balance": 2310,
+				"opening_balance": 2310,
+				"closed_at": null,
 				"bank": "Revolut"
 			}
 		],

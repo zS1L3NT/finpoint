@@ -230,9 +230,27 @@ export function generateTestData(): FinpointExport {
 		statement_rules: [],
 		duplicate_dismissals: [],
 		accounts: [
-			{ id: "demo-dbs-savings", name: "Everyday Savings", balance: 12480.55, bank: "DBS" },
-			{ id: "demo-uob-card", name: "One Card", balance: -842.2, bank: "UOB" },
-			{ id: "demo-revolut", name: "Vault", balance: 2310.0, bank: "Revolut" },
+			{
+				id: "demo-dbs-savings",
+				name: "Everyday Savings",
+				opening_balance: 12480.55,
+				closed_at: null,
+				bank: "DBS",
+			},
+			{
+				id: "demo-uob-card",
+				name: "One Card",
+				opening_balance: -842.2,
+				closed_at: null,
+				bank: "UOB",
+			},
+			{
+				id: "demo-revolut",
+				name: "Vault",
+				opening_balance: 2310.0,
+				closed_at: null,
+				bank: "Revolut",
+			},
 		],
 		statements: [] as {
 			id: string

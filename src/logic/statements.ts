@@ -1,6 +1,7 @@
 // Owns: Statement reads, filters and ordering, and Pending Statement writes.
 // Invariants: only Pending Statements change; editing one leaves Record amounts alone (D-064) and
-// deleting one takes its Allocations with it (D-083); search reads the masked text (D-009).
+// deleting one takes its Allocations with it (D-083); search reads the masked text (D-009);
+// `exclude_closed` hides Closed Accounts' Statements unless `account_id` names the Account.
 
 import { db, type StatementRow } from "@/data/db"
 import { round2 } from "@/lib/utils"
@@ -33,6 +34,7 @@ export type StatementFilters = {
 	max_amount?: number
 	is_pending?: boolean
 	is_unallocated?: boolean
+	exclude_closed?: boolean
 }
 
 /** The Statements list's URL filters (an `account_id` of `all` names no Account); `query` is read separately. */
@@ -99,6 +101,8 @@ export async function listStatements(filters: StatementFilters = {}) {
 
 	if (filters.is_unallocated !== undefined)
 		enriched = enriched.filter(s => s.is_unallocated === filters.is_unallocated)
+	if (filters.exclude_closed && !filters.account_id)
+		enriched = enriched.filter(s => !s.account.closed_at)
 
 	return enriched.sort(compareStatements)
 }

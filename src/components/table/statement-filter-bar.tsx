@@ -12,6 +12,7 @@ import {
 } from "@/components/table/filter-bar"
 import { SelectItem } from "@/components/ui/select"
 import { useUrlParams } from "@/hooks/use-url-params"
+import { selectableAccounts } from "@/lib/utils"
 import { clearParams, countFilters, type FilterSpec } from "@/logic/filter-params"
 import type { Account } from "@/types"
 
@@ -45,7 +46,7 @@ export default function StatementFilterBar({
 				onValueChange={value => updateFilters({ account_id: value })}
 			>
 				<SelectItem value="all">All Accounts</SelectItem>
-				{accounts.map(account => (
+				{selectableAccounts(accounts, accountId).map(account => (
 					<SelectItem key={account.id} value={account.id}>
 						{account.name}
 					</SelectItem>
