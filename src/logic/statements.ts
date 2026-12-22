@@ -1,7 +1,7 @@
 // Owns: Statement reads, filters and ordering, and Pending Statement writes.
 // Invariants: only Pending Statements change; editing one leaves Record amounts alone (D-064) and
 // deleting one takes its Allocations with it (D-083); search reads the masked text (D-009);
-// `include_closed: false` hides Closed Accounts' Statements unless `account_id` names the Account.
+// `exclude_closed` hides Closed Accounts' Statements unless `account_id` names the Account.
 
 import { db, type StatementRow } from "@/data/db"
 import { round2 } from "@/lib/utils"
@@ -34,7 +34,7 @@ export type StatementFilters = {
 	max_amount?: number
 	is_pending?: boolean
 	is_unallocated?: boolean
-	include_closed?: boolean
+	exclude_closed?: boolean
 }
 
 /** The Statements list's URL filters (an `account_id` of `all` names no Account); `query` is read separately. */
@@ -47,7 +47,6 @@ export const STATEMENT_FILTERS = defineFilters({
 		end_date: "text",
 		min_amount: "number",
 		max_amount: "number",
-		include_closed: "flag",
 	},
 	count: [
 		["query"],
@@ -56,22 +55,15 @@ export const STATEMENT_FILTERS = defineFilters({
 		["is_unallocated"],
 		["start_date", "end_date"],
 		["min_amount", "max_amount"],
-		[{ parsed: "include_closed" }],
 	],
 })
 
-const {
-	is_unallocated: _allocation,
-	include_closed: _closed,
-	...allocatorParams
-} = STATEMENT_FILTERS.params
+const { is_unallocated: _allocation, ...allocatorParams } = STATEMENT_FILTERS.params
 
-/** The Allocator's filters: the Statements list's, without its Allocation and Closed Accounts filters. */
+/** The Allocator's filters: the Statements list's, without its Allocation filter or that slot. */
 export const ALLOCATOR_FILTERS = defineFilters({
 	params: allocatorParams,
-	count: STATEMENT_FILTERS.count.filter(slot =>
-		slot.every(source => typeof source === "string" && source !== "is_unallocated"),
-	),
+	count: STATEMENT_FILTERS.count.filter(slot => !slot.includes("is_unallocated")),
 })
 
 export function parseStatementFilters(params: ParamSource): StatementFilters {
@@ -109,7 +101,7 @@ export async function listStatements(filters: StatementFilters = {}) {
 
 	if (filters.is_unallocated !== undefined)
 		enriched = enriched.filter(s => s.is_unallocated === filters.is_unallocated)
-	if (filters.include_closed === false && !filters.account_id)
+	if (filters.exclude_closed && !filters.account_id)
 		enriched = enriched.filter(s => !s.account.closed_at)
 
 	return enriched.sort(compareStatements)

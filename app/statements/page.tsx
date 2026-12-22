@@ -61,7 +61,7 @@ export default function StatementsPage() {
 			listStatements({
 				...filters,
 				query: query || null,
-				include_closed: !!filters.include_closed,
+				exclude_closed: true,
 			}),
 		[query, JSON.stringify(filters)],
 	)

@@ -2,7 +2,6 @@
 
 import { useSearchParams } from "next/navigation"
 import DateRange from "@/components/form/date-range"
-import { UiIcon as IconifyIcon } from "@/components/icon"
 import AmountFilter from "@/components/table/amount-filter"
 import {
 	ClearFiltersButton,
@@ -11,10 +10,9 @@ import {
 	FilterSelect,
 	filterControlClass,
 } from "@/components/table/filter-bar"
-import { Button } from "@/components/ui/button"
 import { SelectItem } from "@/components/ui/select"
 import { useUrlParams } from "@/hooks/use-url-params"
-import { cn, selectableAccounts } from "@/lib/utils"
+import { selectableAccounts } from "@/lib/utils"
 import { clearParams, countFilters, type FilterSpec } from "@/logic/filter-params"
 import type { Account } from "@/types"
 
@@ -36,7 +34,6 @@ export default function StatementFilterBar({
 	const endDate = searchParams.get("end_date")
 	const minAmount = searchParams.get("min_amount")
 	const maxAmount = searchParams.get("max_amount")
-	const includeClosed = searchParams.get("include_closed") === "true"
 	const updateFilters = (changes: { [key: string]: string | null }) =>
 		setParams({ ...changes, page: null })
 
@@ -95,18 +92,6 @@ export default function StatementFilterBar({
 				value={{ min: minAmount, max: maxAmount }}
 				onChange={value => updateFilters({ min_amount: value.min, max_amount: value.max })}
 			/>
-			{"include_closed" in spec.params &&
-			(includeClosed || accounts.some(account => account.closed_at)) ? (
-				<Button
-					type="button"
-					variant="outline"
-					className={cn("justify-start", filterControlClass(includeClosed))}
-					aria-pressed={includeClosed}
-					onClick={() => updateFilters({ include_closed: includeClosed ? null : "true" })}
-				>
-					<IconifyIcon icon="lucide:archive" /> Closed Accounts
-				</Button>
-			) : null}
 			<ClearFiltersButton
 				count={countFilters(spec, searchParams)}
 				onClear={() => setParams(clearParams(spec))}

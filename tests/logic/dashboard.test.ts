@@ -348,6 +348,13 @@ const overview = async () => {
 const byId = <T extends { id: string }>(items: T[]) =>
 	items.slice().sort((a, b) => a.id.localeCompare(b.id))
 
+test("Overview: Pending Statements are not counted once their Account is closed, as the Statements list leaves them out", async () => {
+	await overview()
+	await db.accounts.update("acc", { closed_at: "2026-10-10T03:00:00.000Z" })
+	const { dashboard } = await getDashboardView({ ...october, scope: "all" })
+	expect(dashboard.review).toMatchObject({ pending_statements: 0, unallocated_statements: 2 })
+})
+
 test("Overview: the current month compares with the same days of each included month and averages them", async () => {
 	await overview()
 	const { dashboard, trend } = await getDashboardView({ ...october, scope: "all" })

@@ -30,7 +30,7 @@ What an Account held before its first Statement, worked back from the current ba
 _Avoid_: Initial balance, starting amount
 
 **Closed Account**:
-An Account the user has switched to closed, such as a cancelled card. Closing keeps its Statements, Allocations and balance, and moves it out of the open Accounts and the Account filters; the Statements list leaves its Statements out until asked for them. It can be opened again. Unlike a Budget, which ends on its date, an Account closes only by hand.
+An Account the user has switched to closed, such as a cancelled card. Closing keeps its Statements, Allocations and balance, and moves it out of the open Accounts and the Account filters; the Statements list leaves its Statements out, while the Account's own page keeps them. It can be opened again. Unlike a Budget, which ends on its date, an Account closes only by hand.
 _Avoid_: Archived account, deleted account, ended account
 
 **Incomplete Record**:

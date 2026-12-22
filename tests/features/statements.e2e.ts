@@ -386,7 +386,7 @@ test("Pending Statement editor: opens and closes with motion, and without moveme
 	)
 })
 
-test("Closed Accounts: their Statements stay off the Statements list until asked for, and Account filters leave them out unless one is already chosen", async ({
+test("Closed Accounts: their Statements stay off the Statements list, and Account filters leave them out unless one is already chosen", async ({
 	page,
 }) => {
 	const { accounts = [], statements = [] } = fixture("populated").stores
@@ -404,7 +404,6 @@ test("Closed Accounts: their Statements stay off the Statements list until asked
 		}),
 	)
 	const main = page.getByRole("main")
-	const closed = main.getByRole("button", { name: "Closed Accounts", exact: true })
 	const oneCard = page.getByRole("option", { name: "One Card", exact: true })
 	const openAccounts = async () => {
 		await main
@@ -419,42 +418,29 @@ test("Closed Accounts: their Statements stay off the Statements list until asked
 	await page.goto("/statements?per_page=100")
 	await expect(statementLink(page, "SHENG SIONG 9902")).toBeVisible()
 	await expect(statementLink(page, "STARBUCKS 4455")).toHaveCount(0)
-	await openAccounts()
-	await expect(oneCard).toHaveCount(0)
-	await page.keyboard.press("Escape")
-
-	await closed.click()
-	await expect(closed).toHaveAttribute("aria-pressed", "true")
-	await expect(page).toHaveURL(/include_closed=true/)
-	await expect(statementLink(page, "STARBUCKS 4455")).toBeVisible()
-	await main.getByRole("button", { name: /^Clear/ }).click()
-	await expect(statementLink(page, "STARBUCKS 4455")).toHaveCount(0)
-
-	// A link that names the Closed Account still lists it and shows its name in the filter.
-	await page.goto(`/statements?account_id=${IDS.accounts.uob}`)
-	await expect(statementLink(page, "STARBUCKS 4455")).toBeVisible()
-	await openAccounts()
-	await expect(oneCard).toBeVisible()
-
-	for (const path of ["/allocator", "/allocator/pending", "/allocator/duplicates"]) {
+	await expect(main.getByRole("button", { name: /closed/i })).toHaveCount(0)
+	for (const path of [
+		"/statements",
+		"/allocator",
+		"/allocator/pending",
+		"/allocator/duplicates",
+	]) {
 		await page.goto(path)
 		await openAccounts()
 		await expect(oneCard, path).toHaveCount(0)
 	}
 
-	// The Dashboard counts the Closed Account's Pending Statement, so its link shows it.
-	await page.goto("/")
-	await page.getByRole("link", { name: "1 Pending Statement", exact: true }).click()
-	await expect(page).toHaveURL(/include_closed=true/)
-	await expect(statementLink(page, String(pending.description))).toBeVisible()
-})
+	// A link that names the Closed Account lists its Statements and shows its name in the filter.
+	await page.goto(`/statements?account_id=${IDS.accounts.uob}`)
+	await expect(statementLink(page, "STARBUCKS 4455")).toBeVisible()
+	await openAccounts()
+	await expect(oneCard).toBeVisible()
 
-test("Statements list: with every Account open there is no Closed Accounts toggle", async ({
-	page,
-}) => {
+	await page.goto(`/accounts/${IDS.accounts.uob}`)
+	await expect(statementLink(page, "STARBUCKS 4455")).toBeVisible()
+
+	// Its Pending Statement is off the Statements list, so the Dashboard does not count it.
 	await page.goto("/")
-	await page.getByRole("link", { name: "1 Pending Statement", exact: true }).click()
-	await expect(statementLink(page, String(pending.description))).toBeVisible()
-	await expect(page.getByRole("button", { name: "Closed Accounts", exact: true })).toHaveCount(0)
-	await expect(page).not.toHaveURL(/include_closed/)
+	await expect(page.getByRole("link", { name: /Unallocated Statement/ })).toBeVisible()
+	await expect(page.getByRole("link", { name: /Pending Statement/ })).toHaveCount(0)
 })

@@ -230,7 +230,10 @@ function buildDashboard(
 			isIncompleteRecord(r.amount, tables.allocated.get(r.id)),
 		).length,
 		pending_statements: tables.statements.filter(
-			s => s.is_pending === 1 && inRange(s.datetime, monthStartKey, monthEndKey),
+			s =>
+				s.is_pending === 1 &&
+				!tables.closedAccountIds.has(s.account_id) &&
+				inRange(s.datetime, monthStartKey, monthEndKey),
 		).length,
 		unallocated_statements: tables.statements.filter(
 			s =>
