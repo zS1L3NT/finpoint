@@ -9,10 +9,10 @@ import AccountDialog from "@/components/dialogs/account"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
+import PaginationHeader from "@/components/table/pagination-header"
 import { dayLabel, isInteractiveTarget } from "@/components/table/row-groups"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { useHistory } from "@/history"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { bankMeta } from "@/lib/banks"
@@ -31,6 +31,7 @@ const ACCOUNT_STATES = [
 ]
 
 export default function AccountsPage() {
+	const [creating, setCreating] = useState(false)
 	const [editingAccount, setEditingAccount] = useState<AccountRow | null>(null)
 
 	const { query, handleQueryChange } = usePaginatedTableState()
@@ -40,28 +41,35 @@ export default function AccountsPage() {
 	return (
 		<>
 			<PageContent>
-				<PageHeader title="Accounts" subtitle="Created automatically by the Importer." />
-
-				<div className="relative max-w-sm">
-					<IconifyIcon
-						icon="lucide:search"
-						className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-					/>
-					<Input
-						type="search"
-						aria-label="Search Accounts"
-						placeholder="Search Accounts..."
-						className="pl-8"
-						value={query}
-						onChange={event => handleQueryChange(event.target.value)}
-					/>
-				</div>
+				<PageHeader
+					title="Accounts"
+					subtitle="Balances and activity across imported and manual Accounts."
+				/>
+				<PaginationHeader
+					query={query}
+					onQueryChange={handleQueryChange}
+					searchPlaceholder="Search Accounts..."
+					actions={
+						accounts === undefined ? null : (
+							<AccountDialog
+								isOpen={creating}
+								setIsOpen={setCreating}
+								trigger={
+									<Button className="w-full sm:w-auto">
+										<IconifyIcon icon="lucide:plus" />
+										Create Manual Account
+									</Button>
+								}
+							/>
+						)
+					}
+				/>
 
 				{accounts === undefined ? null : accounts.length === 0 ? (
 					<p className="rounded-xl border border-dashed p-10 text-center text-xs text-muted-foreground">
 						{query
 							? "No Accounts match your search."
-							: "No Accounts yet. Import a bank export to create one."}
+							: "No Accounts yet. Import a bank export or create a Manual Account."}
 					</p>
 				) : (
 					ACCOUNT_STATES.map(({ label, closed }) => {

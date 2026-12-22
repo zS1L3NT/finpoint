@@ -317,7 +317,7 @@ test("Record and Statement previews: Back closes one opened from its address, an
 	await moveTo(page, `/statements?statement=${IDS.statements.pending}`)
 	await statementPreview(page).getByRole("button", { name: "Edit", exact: true }).click()
 	await page
-		.getByRole("dialog", { name: "Edit Pending Statement", exact: true })
+		.getByRole("dialog", { name: "Edit Statement", exact: true })
 		.getByLabel("Description", { exact: true })
 		.fill("Not saved")
 
@@ -341,7 +341,7 @@ test("Statement preview: an imported one is read-only; a Pending one edits in pl
 	const edit = preview.getByRole("button", { name: "Edit", exact: true })
 	await expect(edit).toBeFocused()
 	await edit.click()
-	const editor = page.getByRole("dialog", { name: "Edit Pending Statement", exact: true })
+	const editor = page.getByRole("dialog", { name: "Edit Statement", exact: true })
 	await expect(levels(page)).toHaveCount(1)
 	await expect(editor).toContainText("Pasar Malam")
 	await expect(editor.getByRole("button", { name: "Open Pasar Malam", exact: true })).toHaveCount(

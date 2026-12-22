@@ -1,5 +1,7 @@
-// Owns: Statement reads, filters and ordering, and Pending Statement writes.
-// Invariants: only Pending Statements change; editing one leaves Record amounts alone (D-064) and
+// Owns: Statement reads, filters and ordering, and writes for Statements entered by hand.
+// Invariants: the Account decides a new Statement's status: Confirmed on a Manual Account, Pending on
+// an Imported one until an import replaces it, so an edit never moves it between the two;
+// confirmed imported Statements are read-only; editing a Statement leaves Record amounts alone (D-064) and
 // deleting one takes its Allocations with it (D-083); search reads the masked text (D-009);
 // `exclude_closed` hides Closed Accounts' Statements unless `account_id` names the Account.
 
@@ -8,7 +10,7 @@ import { round2 } from "@/lib/utils"
 import { compareRecords } from "@/logic/analytics"
 import { duplicateStatementIds, removeStatementDismissals } from "@/logic/duplicates"
 import { defineFilters, type ParamSource, parseFilters } from "@/logic/filter-params"
-import { enrichRecords } from "@/logic/records"
+import { createRecord, enrichRecords, type RecordDraft, recordWriteTables } from "@/logic/records"
 import { inputToStored, newId } from "@/logic/shared"
 import {
 	compareStatements,
@@ -127,37 +129,76 @@ function validateStatement(input: StatementInput) {
 	return { ...input, account_id, datetime, amount, description }
 }
 
-export async function createPendingStatement(input: StatementInput) {
-	const dto = validateStatement(input)
+export async function createManualRecord(
+	accountId: string,
+	draft: Omit<RecordDraft, "statements">,
+) {
+	const v = new Validator()
+	const description = v.text(draft.title, "title")
+	v.throwIfInvalid()
 
-	if (!(await db.accounts.get(dto.account_id))) {
-		throw new ValidationError({ account_id: ["Select an Account."] })
-	}
-	const row = {
-		id: newId(),
-		account_id: dto.account_id,
-		datetime: inputToStored(dto.datetime),
-		description: dto.description,
-		amount: dto.amount,
-		index: 0,
-		is_pending: 1,
-	}
-	await db.statements.add(row)
-
-	return row
+	return db.transaction("rw", [...recordWriteTables(), db.accounts], async () => {
+		await openAccount(accountId, true)
+		const statement = await createStatement({
+			account_id: accountId,
+			amount: draft.amount,
+			datetime: draft.datetime,
+			description,
+		})
+		return createRecord({
+			...draft,
+			statements: [{ id: statement.id, amount: statement.amount }],
+		})
+	})
 }
 
-export async function updatePendingStatement(id: string, input: StatementInput) {
+async function openAccount(id: string, manual?: boolean) {
+	const account = await db.accounts.get(id)
+	if (
+		!account ||
+		account.closed_at ||
+		(manual !== undefined && (account.origin === "manual") !== manual)
+	) {
+		throw new ValidationError({ account_id: ["Select an Account."] })
+	}
+	return account
+}
+
+export async function createStatement(input: StatementInput) {
+	const dto = validateStatement(input)
+
+	return db.transaction("rw", db.accounts, db.statements, async () => {
+		const account = await openAccount(dto.account_id)
+		const row = {
+			id: newId(),
+			account_id: dto.account_id,
+			datetime: inputToStored(dto.datetime),
+			description: dto.description,
+			amount: dto.amount,
+			index: 0,
+			is_pending: account.origin === "manual" ? 0 : 1,
+		}
+		await db.statements.add(row)
+
+		return row
+	})
+}
+
+async function editableStatement(id: string) {
+	const statement = await db.statements.get(id)
+	if (!statement) throw new Error("Statement not found.")
+	const manual = (await db.accounts.get(statement.account_id))?.origin === "manual"
+	if (!manual && statement.is_pending !== 1) {
+		throw new ValidationError({ statement: ["Imported Statements are read-only."] })
+	}
+	return { statement, manual }
+}
+
+export async function updateStatement(id: string, input: StatementInput) {
 	return db.transaction("rw", [db.statements, db.allocations, db.accounts], async () => {
-		const existing = await db.statements.get(id)
-		if (!existing) throw new Error("Statement not found.")
-		if (existing.is_pending !== 1) {
-			throw new ValidationError({ statement: ["Imported Statements are read-only."] })
-		}
+		const { statement, manual } = await editableStatement(id)
 		const dto = validateStatement(input)
-		if (!(await db.accounts.get(dto.account_id))) {
-			throw new ValidationError({ account_id: ["Select an Account."] })
-		}
+		if (dto.account_id !== statement.account_id) await openAccount(dto.account_id, manual)
 
 		const allocations = await db.allocations.where("statement_id").equals(id).toArray()
 		ensureAllocationsFit(
@@ -167,7 +208,7 @@ export async function updatePendingStatement(id: string, input: StatementInput) 
 		await db.statements.update(id, {
 			account_id: dto.account_id,
 			datetime: inputToStored(dto.datetime),
-			description: unmaskDescription(dto.description, existing.description),
+			description: unmaskDescription(dto.description, statement.description),
 			amount: dto.amount,
 		})
 		const saved = await db.statements.get(id)
@@ -177,16 +218,12 @@ export async function updatePendingStatement(id: string, input: StatementInput) 
 	})
 }
 
-export async function deletePendingStatement(id: string) {
+export async function deleteStatement(id: string) {
 	await db.transaction(
 		"rw",
-		[db.statements, db.allocations, db.duplicate_dismissals],
+		[db.statements, db.accounts, db.allocations, db.duplicate_dismissals],
 		async () => {
-			const existing = await db.statements.get(id)
-			if (!existing) throw new Error("Statement not found.")
-			if (existing.is_pending !== 1) {
-				throw new ValidationError({ statement: ["Imported Statements are read-only."] })
-			}
+			await editableStatement(id)
 			await db.allocations.where("statement_id").equals(id).delete()
 			await removeStatementDismissals([id])
 			await db.statements.delete(id)

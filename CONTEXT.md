@@ -1,11 +1,11 @@
 # Finpoint
 
-Finpoint tracks imported account activity and the user-managed financial entries that explain it.
+Finpoint tracks imported and manually entered account activity and the user-managed financial entries that explain it.
 
 ## Language
 
 **Statement**:
-An imported bank row from an external account feed. A statement may be allocated to one or more records.
+Activity on one Account, imported from a bank export or created by hand. The Account decides the status of one created by hand: Confirmed on a Manual Account, Pending on an Imported Account until its import replaces it. A statement may be allocated to one or more records.
 Date-only statements may preserve a same-day timing order inferred from the bank export.
 _Avoid_: Transaction, bank row, feed row
 
@@ -22,7 +22,7 @@ The assignment of part or all of a Statement amount to a Record. Use allocate/al
 _Avoid_: Link, match, reconciliation
 
 **Account**:
-An external financial account whose activity is imported into Finpoint. Accounts are sources of statements, not application users.
+A source of financial activity. The Importer creates Imported Accounts. The user creates Manual Accounts, such as a cash wallet. Each Account keeps its original type. Accounts are sources of statements, not application users.
 _Avoid_: User account, login account
 
 **Opening balance**:

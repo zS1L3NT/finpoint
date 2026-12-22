@@ -1,6 +1,7 @@
 import { useStore } from "@tanstack/react-form"
 import { useLiveQuery } from "dexie-react-hooks"
 import { AnimatePresence, motion } from "framer-motion"
+import { DateTime } from "luxon"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import {
@@ -11,6 +12,7 @@ import {
 	useAppForm,
 } from "@/components/dialogs/record-form-fields"
 import RuleSuggestions, { ruleValueLabel } from "@/components/form/rule-suggestions"
+import SelectField from "@/components/form/select-field"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -31,6 +33,7 @@ import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { type AnalyticsTreatment, canUseMonthlyBudget } from "@/lib/analytics"
 import { COLLAPSE_MOTION } from "@/lib/motion"
 import { cn, formatCurrency, formatDatetime, pluralize, round2 } from "@/lib/utils"
+import { listAccounts } from "@/logic/accounts"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import { effectiveTreatment } from "@/logic/record-choices"
 import { inferRecordDatetime } from "@/logic/record-defaults"
@@ -40,6 +43,7 @@ import {
 	statementRecommendations,
 	winningRecommendations,
 } from "@/logic/statement-rules"
+import { createManualRecord } from "@/logic/statements"
 import type { RecordSuggestion } from "@/logic/suggestion-engine"
 import { prepareSuggestions, recordSuggestions, similarStatements } from "@/logic/suggestions"
 import { ValidationError } from "@/logic/validate"
@@ -76,6 +80,16 @@ export default function RecordCreatorDialog({
 	})
 	const statements = useRetainedWhileClosing(statementsProp, isOpen)
 
+	const manualAccounts =
+		useLiveQuery(
+			async () =>
+				isOpen && !statements.length
+					? (await listAccounts()).filter(a => a.origin === "manual" && !a.closed_at)
+					: [],
+			[isOpen, statements.length],
+		) ?? []
+	const [accountId, setAccountId] = useState("")
+	const selectedAccount = manualAccounts.find(account => account.id === accountId)
 	const completions = useLiveQuery(() => recordCompletions(), []) ?? {
 		titles: [],
 		locations: [],
@@ -174,12 +188,9 @@ export default function RecordCreatorDialog({
 						treatment: value.treatment,
 						monthly_budget: value.monthly_budget,
 					}
-					await createRecord({
-						...details,
-						datetime: value.datetime,
-						amount: value.amount,
-						statements: value.statements,
-					})
+					const draft = { ...details, datetime: value.datetime, amount: value.amount }
+					if (accountId && !statements.length) await createManualRecord(accountId, draft)
+					else await createRecord({ ...draft, statements: value.statements })
 					// The selected Record already exists, so a failed batch must not invite a resubmit.
 					if (includeSimilar && similar?.length)
 						await createMatchingRecords(
@@ -273,6 +284,7 @@ export default function RecordCreatorDialog({
 			touchedFields.current.clear()
 			setAutofillSettled(false)
 			setIncludeSimilar(false)
+			setAccountId("")
 			form.reset()
 		}
 		if (recommendations === undefined || appliedAutofill.current) return
@@ -410,6 +422,44 @@ export default function RecordCreatorDialog({
 								) : null}
 
 								<RecordFields
+									accountField={
+										!statements.length &&
+										(manualAccounts.length > 0 || accountId) ? (
+											<SelectField
+												id="account_id"
+												label="Account"
+												placeholder="None (allocate later)"
+												value={accountId}
+												errors={api.getApiFieldErrors("account_id")}
+												items={[
+													{ value: "", label: "None (allocate later)" },
+													...manualAccounts.map(a => ({
+														value: a.id,
+														label: `${a.name} · ${formatCurrency(a.balance)}`,
+														short: a.name,
+													})),
+												]}
+												onChange={id => {
+													setAccountId(id)
+													if (id && !form.getFieldValue("datetime")) {
+														form.setFieldValue(
+															"datetime",
+															DateTime.now().toFormat(
+																"yyyy-MM-dd'T'HH:mm",
+															),
+														)
+														api.clearApiError("datetime")
+													}
+													api.clearApiError("account_id")
+												}}
+												hint={
+													selectedAccount &&
+													`Balance after saving ${formatCurrency(round2(selectedAccount.balance + current.amount))}`
+												}
+											/>
+										) : null
+									}
+									manual={!statements.length && !!accountId}
 									form={form}
 									fields={RECORD_FIELDS}
 									categories={categories}

@@ -4,6 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks"
 import { use, useMemo, useState } from "react"
 import AccountDialog from "@/components/dialogs/account"
 import StatementDialog from "@/components/dialogs/statement"
+import StatementEntryDialog from "@/components/dialogs/statement-entry"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
@@ -23,6 +24,7 @@ import type { Statement } from "@/types"
 export default function AccountPage({ params }: { params: Promise<{ id: string }> }) {
 	const { id } = use(params)
 	const [isEditingAccount, setIsEditingAccount] = useState(false)
+	const [creating, setCreating] = useState(false)
 	const [openStatement, setOpenStatement] = useState<Statement | null>(null)
 
 	const { pageSize, paginate } = usePaginatedTableState()
@@ -61,18 +63,37 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 			<PageContent>
 				<PageHeader
 					title={account.name}
-					subtitle={`${bankMeta(account.bank).label} Account · ID ${account.id}`}
+					subtitle={
+						account.origin === "manual"
+							? `Manual Account · ${formatCurrency(account.balance)}`
+							: `${bankMeta(account.bank).label} Account · ID ${account.id}`
+					}
 					actions={
-						<AccountDialog
-							account={account}
-							isOpen={isEditingAccount}
-							setIsOpen={setIsEditingAccount}
-							trigger={
-								<Button className="w-full sm:w-auto">
-									<IconifyIcon icon="lucide:pencil" /> Edit Account
-								</Button>
-							}
-						/>
+						<>
+							{account.closed_at ? null : (
+								<StatementEntryDialog
+									accounts={[account]}
+									isOpen={creating}
+									setIsOpen={setCreating}
+									trigger={
+										<Button className="w-full sm:w-auto">
+											<IconifyIcon icon="lucide:plus" />
+											Create Statement
+										</Button>
+									}
+								/>
+							)}
+							<AccountDialog
+								account={account}
+								isOpen={isEditingAccount}
+								setIsOpen={setIsEditingAccount}
+								trigger={
+									<Button variant="outline" className="w-full sm:w-auto">
+										<IconifyIcon icon="lucide:pencil" /> Edit Account
+									</Button>
+								}
+							/>
+						</>
 					}
 					back={{
 						name: "Accounts",
@@ -106,7 +127,11 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 						icon="lucide:arrow-down-left"
 						label="Money in · 30 days"
 						value={formatCurrency(account.inflow_30d)}
-						detail="Imported and Pending Statements"
+						detail={
+							account.origin === "manual"
+								? "Confirmed Statements"
+								: "Imported and Pending Statements"
+						}
 					/>
 					<Metric
 						icon="lucide:arrow-up-right"

@@ -13,7 +13,7 @@ import {
 	setStatementRuleEnabled,
 	statementRecommendations,
 } from "@/logic/statement-rules"
-import { updatePendingStatement } from "@/logic/statements"
+import { updateStatement } from "@/logic/statements"
 import { recordSuggestions } from "@/logic/suggestions"
 import { NOW, workspace } from "../support/database"
 import { createRecord } from "../support/record-writes"
@@ -151,7 +151,7 @@ test("Statement Rule: applies to every matching Statement whatever its date, cou
 test("Statement Rule: recommends nothing while paused or once its Statement no longer matches, and is gone once deleted", async () => {
 	const rule = await saveStatementRule(coffee())
 	const edit = (description: string) =>
-		updatePendingStatement("pending", {
+		updateStatement("pending", {
 			account_id: ACCOUNT,
 			datetime: "2026-10-14T08:00",
 			amount: -5,

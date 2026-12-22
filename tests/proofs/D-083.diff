@@ -1,11 +1,10 @@
 diff --git a/src/logic/statements.ts b/src/logic/statements.ts
-index ca9c622f..19150509 100644
 --- a/src/logic/statements.ts
 +++ b/src/logic/statements.ts
-@@ -186,7 +186,6 @@ export async function deletePendingStatement(id: string) {
- 			if (existing.is_pending !== 1) {
- 				throw new ValidationError({ statement: ["Imported Statements are read-only."] })
- 			}
+@@ -223,7 +223,6 @@
+ 		[db.statements, db.accounts, db.allocations, db.duplicate_dismissals],
+ 		async () => {
+ 			await editableStatement(id)
 -			await db.allocations.where("statement_id").equals(id).delete()
  			await removeStatementDismissals([id])
  			await db.statements.delete(id)

@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from "bun:test"
 import { db } from "@/data/db"
 import { incompleteBadges } from "@/logic/incomplete-records"
 import { getRecord, listRecords } from "@/logic/records"
-import { createPendingStatement } from "@/logic/statements"
+import { createStatement } from "@/logic/statements"
 import { workspace } from "../support/database"
 import { createRecord } from "../support/record-writes"
 
@@ -46,7 +46,7 @@ async function confirmed(id: string, amount: number) {
 }
 const pending = async (amount: number) =>
 	(
-		await createPendingStatement({
+		await createStatement({
 			account_id: "dbs",
 			datetime: "2026-10-01T12:00",
 			amount,

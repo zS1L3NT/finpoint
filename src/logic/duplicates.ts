@@ -1,9 +1,9 @@
 // Owns: finding Duplicate Statements, marking a Separate pair, and Fix Duplicates.
-// Invariants: only confirmed Statements of one Account, day and amount pair up, and their text must
+// Invariants: only confirmed imported Statements of one Account, day and amount pair up, and their text must
 // match under the shared similarity model (D-082); text shown is masked (D-009); the kept
 // Statement's own Allocations win.
 
-import { db, type StatementRow } from "@/data/db"
+import { type AccountRow, db, type StatementRow } from "@/data/db"
 import { toCents } from "@/logic/shared"
 import { descriptionSimilarity, SAME_ACTIVITY } from "@/logic/similarity"
 import { maskDescription } from "@/logic/statement-enrichment"
@@ -80,7 +80,15 @@ export type DuplicateGroup = {
 }
 
 export async function duplicateGroups(ignoreDescriptions = false): Promise<DuplicateGroup[]> {
-	const statements = await db.statements.toArray()
+	return findGroups(await db.accounts.toArray(), ignoreDescriptions)
+}
+
+async function findGroups(
+	accounts: AccountRow[],
+	ignoreDescriptions: boolean,
+): Promise<DuplicateGroup[]> {
+	const manual = new Set(accounts.filter(a => a.origin === "manual").map(a => a.id))
+	const statements = (await db.statements.toArray()).filter(s => !manual.has(s.account_id))
 	const similarity = descriptionSimilarity(
 		statements.map(s => ({ id: s.id, description: spaced(s.description) })),
 	)
@@ -157,8 +165,12 @@ export async function dismissedDuplicatePairs() {
 	})
 }
 
-export async function duplicateStatementIds() {
-	return new Set((await duplicateGroups()).flatMap(group => group.statements.map(s => s.id)))
+export async function duplicateStatementIds(accounts?: AccountRow[]) {
+	return new Set(
+		(await findGroups(accounts ?? (await db.accounts.toArray()), false)).flatMap(group =>
+			group.statements.map(s => s.id),
+		),
+	)
 }
 
 export async function dismissDuplicatePair(first: string, second: string) {
@@ -166,10 +178,15 @@ export async function dismissDuplicatePair(first: string, second: string) {
 	const a = v.text(first, "statement_id")
 	const b = v.text(second, "other_statement_id")
 	v.throwIfInvalid()
-	await db.transaction("rw", [db.statements, db.duplicate_dismissals], async () => {
+	await db.transaction("rw", [db.statements, db.accounts, db.duplicate_dismissals], async () => {
 		const left = await db.statements.get(a)
 		const right = await db.statements.get(b)
-		if (!left || !right || !eligible(left, right))
+		if (
+			!left ||
+			!right ||
+			!eligible(left, right) ||
+			(await db.accounts.get(left.account_id))?.origin === "manual"
+		)
 			v.reject(
 				"statements",
 				"Choose two imported Statements with the same Account, day, and signed amount.",
@@ -252,11 +269,15 @@ export async function fixDuplicates(input: FixDuplicatesInput) {
 
 	await db.transaction(
 		"rw",
-		[db.statements, db.allocations, db.duplicate_dismissals],
+		[db.statements, db.accounts, db.allocations, db.duplicate_dismissals],
 		async () => {
 			const kept = await db.statements.get(keepId)
 			const deleted = await db.statements.bulkGet(deletedIds)
-			if (!kept || deleted.some(s => !s || !eligible(kept, s))) {
+			if (
+				!kept ||
+				(await db.accounts.get(kept.account_id))?.origin === "manual" ||
+				deleted.some(s => !s || !eligible(kept, s))
+			) {
 				v.reject(
 					"statements",
 					"Statements changed. Choose imported Statements with the same Account, day, and signed amount.",

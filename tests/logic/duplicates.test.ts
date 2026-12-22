@@ -11,7 +11,7 @@ import {
 } from "@/logic/duplicates"
 import { getRecord } from "@/logic/records"
 import { replacementCandidates, replacePendingStatement } from "@/logic/replacements"
-import { deletePendingStatement, getStatement, listStatements } from "@/logic/statements"
+import { deleteStatement, getStatement, listStatements } from "@/logic/statements"
 import { workspace } from "../support/database"
 import { createRecord } from "../support/record-writes"
 import { validationFields as refused } from "../support/validation-errors"
@@ -383,7 +383,7 @@ test("Pending Statement: replacing or deleting it removes its dismissed pairs", 
 	expect((await exportData()).tables.duplicate_dismissals).toEqual([
 		{ statement_id: "a", other_statement_id: "q" },
 	])
-	await deletePendingStatement("q")
+	await deleteStatement("q")
 	expect((await exportData()).tables.duplicate_dismissals).toEqual([])
 })
 

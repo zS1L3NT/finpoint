@@ -1,12 +1,38 @@
 --- a/app/accounts/page.tsx
 +++ b/app/accounts/page.tsx
-@@ -51,6 +51,9 @@
+@@ -49,6 +49,7 @@
+ 					query={query}
+ 					onQueryChange={handleQueryChange}
+ 					searchPlaceholder="Search Accounts..."
++					loading={accounts === undefined}
+ 					actions={
+ 						accounts === undefined ? null : (
+ 							<AccountDialog
+--- a/src/components/table/pagination-header.tsx
++++ b/src/components/table/pagination-header.tsx
+@@ -4,6 +4,7 @@
+ import { cn } from "@/lib/utils"
+ 
+ export default function PaginationHeader({
++	loading,
+ 	query,
+ 	onQueryChange,
+ 	searchPlaceholder,
+@@ -11,6 +12,7 @@
+ 	actions,
+ 	className,
+ }: {
++	loading?: boolean
+ 	query: string
+ 	onQueryChange: (value: string) => void
+ 	searchPlaceholder: string
+@@ -34,6 +36,9 @@
  						value={query}
- 						onChange={event => handleQueryChange(event.target.value)}
+ 						onChange={e => onQueryChange(e.target.value)}
  					/>
-+					{accounts === undefined ? (
++					{loading ? (
 +						<img alt="" width="320" height="24" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='24'%3E%3Crect y='2' width='320' height='6' rx='3' fill='%23888'/%3E%3Crect y='16' width='240' height='6' rx='3' fill='%23888'/%3E%3C/svg%3E" />
 +					) : null}
  				</div>
  
- 				{accounts === undefined ? null : accounts.length === 0 ? (
+ 				{actions ? (

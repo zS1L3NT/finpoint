@@ -7,12 +7,12 @@ import DatetimeField from "@/components/form/datetime-field"
 import SelectField from "@/components/form/select-field"
 import TextareaField from "@/components/form/textarea-field"
 import { UiIcon as IconifyIcon } from "@/components/icon"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
 	Dialog,
 	DialogBody,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -24,15 +24,11 @@ import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { bankMeta } from "@/lib/banks"
 import { cn } from "@/lib/utils"
-import {
-	createPendingStatement,
-	deletePendingStatement,
-	updatePendingStatement,
-} from "@/logic/statements"
+import { createStatement, deleteStatement, updateStatement } from "@/logic/statements"
 import { deleteFailureMessage } from "@/logic/validate"
 import type { Account, Statement } from "@/types"
 
-export default function PendingStatementDialog({
+export default function StatementEntryDialog({
 	accounts,
 	isOpen,
 	setIsOpen: onOpenChange,
@@ -50,14 +46,8 @@ export default function PendingStatementDialog({
 		<Dialog open={open} onOpenChangeComplete={onOpenChangeComplete} onOpenChange={setIsOpen}>
 			{trigger ? <DialogTrigger render={trigger} /> : null}
 			<DialogContent className="md:max-w-lg">
-				<DialogHeader>
-					<DialogTitle>Create Pending Statement</DialogTitle>
-					<DialogDescription>
-						Replaced when the matching imported Statement arrives.
-					</DialogDescription>
-				</DialogHeader>
 				{isOpen ? (
-					<PendingStatementForm
+					<StatementEntryForm
 						accounts={accounts}
 						locked={locked}
 						run={run}
@@ -69,7 +59,7 @@ export default function PendingStatementDialog({
 	)
 }
 
-export function PendingStatementForm({
+export function StatementEntryForm({
 	statement,
 	accounts,
 	locked,
@@ -113,6 +103,7 @@ export function PendingStatementForm({
 		}
 	}, [focusFirstField])
 
+	const selected = accounts.find(account => account.id === values.account_id)
 	const defaultAccountId = accounts[0]?.id
 	if (!statement && !values.account_id && defaultAccountId) {
 		setValues(current => ({ ...current, account_id: defaultAccountId }))
@@ -131,8 +122,8 @@ export function PendingStatementForm({
 
 		await run(async () => {
 			try {
-				if (statement) await updatePendingStatement(statement.id, values)
-				else await createPendingStatement(values)
+				if (statement) await updateStatement(statement.id, values)
+				else await createStatement(values)
 				onDone()
 				return true
 			} catch (cause) {
@@ -150,7 +141,7 @@ export function PendingStatementForm({
 
 		await run(async () => {
 			try {
-				await deletePendingStatement(statement.id)
+				await deleteStatement(statement.id)
 				onDeleted?.()
 				return true
 			} catch (cause) {
@@ -174,7 +165,7 @@ export function PendingStatementForm({
 					onClick={() => void handleDelete()}
 				>
 					<IconifyIcon icon="lucide:trash-2" data-icon="inline-start" />
-					{armed ? "Yes, delete Pending Statement" : "Delete"}
+					{armed ? "Yes, delete Statement" : "Delete"}
 				</Button>
 				{statement.allocation_count === 0 ? null : (
 					<p className="text-xs text-muted-foreground">
@@ -186,7 +177,7 @@ export function PendingStatementForm({
 
 	const fields = (
 		<form
-			id="pending-statement-form"
+			id="statement-form"
 			ref={formElement}
 			className="flex flex-col gap-4"
 			onSubmit={handleSubmit}
@@ -222,7 +213,7 @@ export function PendingStatementForm({
 					label="Description"
 					value={values.description}
 					errors={getApiFieldErrors("description")}
-					placeholder="Describe the pending account activity"
+					placeholder="Describe the activity"
 					onChange={value => setValue("description", value)}
 				/>
 			</FieldGroup>
@@ -231,6 +222,22 @@ export function PendingStatementForm({
 
 	return (
 		<>
+			{statement ? null : (
+				<DialogHeader>
+					<div className="flex h-5 items-center gap-2">
+						<DialogTitle>Create Statement</DialogTitle>
+						{selected && selected.origin !== "manual" ? (
+							<Badge
+								variant="warning"
+								className="fade-in animate-in duration-150 ease-out"
+								title="Awaiting bank import"
+							>
+								Pending
+							</Badge>
+						) : null}
+					</div>
+				</DialogHeader>
+			)}
 			<DialogBody>
 				<div
 					className={cn(
@@ -253,8 +260,8 @@ export function PendingStatementForm({
 				<Button type="button" variant="outline" onClick={onDone}>
 					Cancel
 				</Button>
-				<Button type="submit" form="pending-statement-form" disabled={locked}>
-					{statement ? "Save changes" : "Create Pending Statement"}
+				<Button type="submit" form="statement-form" disabled={locked}>
+					{statement ? "Save changes" : "Create Statement"}
 				</Button>
 			</DialogFooter>
 		</>

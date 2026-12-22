@@ -65,17 +65,10 @@ const count = async (page: Page, store: string, field: string, value: string) =>
 test("editors: a double submit creates one Pending Statement, Statement rule, Budget and Record", async ({
 	page,
 }) => {
-	const pending = await openFrom(
-		page,
-		"/statements",
-		"Create Pending Statement",
-		"Create Pending Statement",
-	)
+	const pending = await openFrom(page, "/statements", "Create Statement", "Create Statement")
 	await pending.getByLabel("Description", { exact: true }).fill("Double submit probe")
 	await pending.getByLabel("Amount", { exact: true }).fill("-1.23")
-	await doubleClick(
-		pending.getByRole("button", { name: "Create Pending Statement", exact: true }),
-	)
+	await doubleClick(pending.getByRole("button", { name: "Create Statement", exact: true }))
 	await expect(pending).toHaveCount(0)
 	await expect.poll(() => count(page, "statements", "description", "Double submit probe")).toBe(1)
 
@@ -137,18 +130,13 @@ test("editors: a submit while the dialog is closing creates nothing more", async
 test("Pending Statement creator: reopening it while its save is still held cannot save twice", async ({
 	page,
 }) => {
-	const trigger = page.getByRole("button", { name: "Create Pending Statement", exact: true })
-	const dialog = await openFrom(
-		page,
-		"/statements",
-		"Create Pending Statement",
-		"Create Pending Statement",
-	)
+	const trigger = page.getByRole("button", { name: "Create Statement", exact: true })
+	const dialog = await openFrom(page, "/statements", "Create Statement", "Create Statement")
 	const fill = async () => {
 		await dialog.getByLabel("Description", { exact: true }).fill("Reopen probe")
 		await dialog.getByLabel("Amount", { exact: true }).fill("-1.23")
 	}
-	const create = dialog.getByRole("button", { name: "Create Pending Statement", exact: true })
+	const create = dialog.getByRole("button", { name: "Create Statement", exact: true })
 	await fill()
 	await holdWrites(page, ["statements"])
 	await create.click()
@@ -194,11 +182,9 @@ test("Pending Statement editor: a double delete removes it once and shows no err
 		.getByRole("dialog", { name: "Statement", exact: true })
 		.getByRole("button", { name: "Edit", exact: true })
 		.click()
-	const dialog = page.getByRole("dialog", { name: "Edit Pending Statement", exact: true })
+	const dialog = page.getByRole("dialog", { name: "Edit Statement", exact: true })
 	await dialog.getByRole("button", { name: "Delete", exact: true }).click()
-	await doubleClick(
-		dialog.getByRole("button", { name: "Yes, delete Pending Statement", exact: true }),
-	)
+	await doubleClick(dialog.getByRole("button", { name: "Yes, delete Statement", exact: true }))
 	await expect(dialog).toHaveCount(0)
 	// A second delete would fail and say so in a toast.
 	await page.waitForTimeout(1000)
@@ -212,11 +198,11 @@ test("editors: a write from another tab does not reset what is typed in an open 
 	const writeFromAnotherTab = async (description: string) => {
 		const other = await page.context().newPage()
 		await other.goto("/statements")
-		await other.getByRole("button", { name: "Create Pending Statement", exact: true }).click()
-		const dialog = other.getByRole("dialog", { name: "Create Pending Statement" })
+		await other.getByRole("button", { name: "Create Statement", exact: true }).click()
+		const dialog = other.getByRole("dialog", { name: "Create Statement" })
 		await dialog.getByLabel("Description", { exact: true }).fill(description)
 		await dialog.getByLabel("Amount", { exact: true }).fill("-2")
-		await dialog.getByRole("button", { name: "Create Pending Statement", exact: true }).click()
+		await dialog.getByRole("button", { name: "Create Statement", exact: true }).click()
 		await expect(dialog).toHaveCount(0)
 		await other.close()
 		await expect.poll(() => count(page, "statements", "description", description)).toBe(1)
@@ -227,7 +213,7 @@ test("editors: a write from another tab does not reset what is typed in an open 
 		.getByRole("dialog", { name: "Statement", exact: true })
 		.getByRole("button", { name: "Edit", exact: true })
 		.click()
-	const pending = page.getByRole("dialog", { name: "Edit Pending Statement", exact: true })
+	const pending = page.getByRole("dialog", { name: "Edit Statement", exact: true })
 	await pending.getByLabel("Description", { exact: true }).fill("Typed but unsaved")
 	await writeFromAnotherTab("From another tab")
 	// Give the live query time to hand the dialog the changed Statements.
@@ -330,7 +316,7 @@ test("editor popups: each shows its backdrop and values, has pointer buttons, fi
 		["/categories", "Edit Groceries", "Edit Category", "Name", "Groceries"],
 		["/?month=October&year=2026", "Create Monthly Budget", "Create Monthly Budget", "Name", ""],
 		["/?month=October&year=2026", "Edit Daily", "Edit Daily", "Name", "Daily"],
-		["/statements", "Create Pending Statement", "Create Pending Statement", "Description", ""],
+		["/statements", "Create Statement", "Create Statement", "Description", ""],
 		["/records", "Create Record", "Create Record", "Title", ""],
 	] as const
 	for (const [route, trigger, title, field, value] of editors) {
@@ -377,7 +363,7 @@ test("long editor content: Unicode text keeps creators readable, with Cancel and
 		["/budgets", "Create Budget", "Create Budget", "Name"],
 		["/categories", "Create Category", "Create Category", "Name"],
 		["/?month=October&year=2026", "Create Monthly Budget", "Create Monthly Budget", "Name"],
-		["/statements", "Create Pending Statement", "Create Pending Statement", "Description"],
+		["/statements", "Create Statement", "Create Statement", "Description"],
 		["/statement-rules", "Create Statement Rule", "Create Statement Rule", "Name"],
 	] as const
 	for (const [route, trigger, title, field] of creators) {
@@ -469,12 +455,7 @@ test("select fields: a long list reaches a far option by pointer and by the End 
 	page,
 }) => {
 	await seed(page, fixture("dense"))
-	const dialog = await openFrom(
-		page,
-		"/statements",
-		"Create Pending Statement",
-		"Create Pending Statement",
-	)
+	const dialog = await openFrom(page, "/statements", "Create Statement", "Create Statement")
 	const account = dialog.getByLabel("Account", { exact: true })
 	await account.click()
 	const options = page.getByRole("option")

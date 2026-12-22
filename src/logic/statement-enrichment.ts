@@ -78,11 +78,12 @@ export function enrichStatement(
  */
 export async function enrichStatements(
 	statements: StatementRow[],
-	duplicateIds: () => Promise<Set<string>>,
+	duplicateIds: (accounts: AccountRow[]) => Promise<Set<string>>,
 ) {
-	const accounts = new Map((await db.accounts.toArray()).map(a => [a.id, a]))
+	const rows = await db.accounts.toArray()
+	const accounts = new Map(rows.map(a => [a.id, a]))
 	const totals = tallyStatementAllocations(await db.allocations.toArray())
-	const duplicates = await duplicateIds()
+	const duplicates = await duplicateIds(rows)
 	return statements.map(statement => enrichStatement(statement, totals, duplicates, accounts))
 }
 

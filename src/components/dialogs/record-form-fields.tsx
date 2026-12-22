@@ -94,6 +94,8 @@ export const RecordFields = withFieldGroup<
 		titleSuggestions: string[]
 		locationSuggestions: string[]
 		api: Api
+		accountField?: React.ReactNode
+		manual?: boolean
 		autofill?: Autofill
 	}
 >({
@@ -104,6 +106,8 @@ export const RecordFields = withFieldGroup<
 		titleSuggestions,
 		locationSuggestions,
 		api,
+		accountField,
+		manual,
 		autofill,
 	}) => {
 		const place = useStore(group.store, state => ({
@@ -115,7 +119,7 @@ export const RecordFields = withFieldGroup<
 			amount: round2(state.values.amount),
 			allocated: round2(state.values.statements.reduce((acc, el) => acc + el.amount, 0)),
 		}))
-		const isIncompleteAmount = mismatch.allocated !== mismatch.amount
+		const isIncompleteAmount = !manual && mismatch.allocated !== mismatch.amount
 		const grouped = (field: RuleField, input: React.ReactNode) =>
 			autofill ? (
 				<div className="grid gap-2">
@@ -213,23 +217,28 @@ export const RecordFields = withFieldGroup<
 						/>
 					)}
 				</group.Field>
-				<group.Field name="amount">
-					{field => (
-						<AmountField
-							id={field.name}
-							incomplete={isIncompleteAmount}
-							label="Amount"
-							placeholder="0.00"
-							autopopulated={field.state.meta.isDirty ? undefined : autofill?.amount}
-							value={field.state.value}
-							errors={api.mergeErrors(field.state.meta.errors, field.name)}
-							onChange={value => {
-								field.handleChange(value)
-								api.clearApiError(field.name)
-							}}
-						/>
-					)}
-				</group.Field>
+				<div className={accountField ? "grid gap-3" : "contents"}>
+					<group.Field name="amount">
+						{field => (
+							<AmountField
+								id={field.name}
+								incomplete={isIncompleteAmount}
+								label="Amount"
+								placeholder="0.00"
+								autopopulated={
+									field.state.meta.isDirty ? undefined : autofill?.amount
+								}
+								value={field.state.value}
+								errors={api.mergeErrors(field.state.meta.errors, field.name)}
+								onChange={value => {
+									field.handleChange(value)
+									api.clearApiError(field.name)
+								}}
+							/>
+						)}
+					</group.Field>
+					{accountField}
+				</div>
 				<AnimatePresence initial={false}>
 					{isIncompleteAmount && (
 						<motion.div className="overflow-hidden" {...FIELD_NOTE_COLLAPSE_MOTION}>

@@ -8,8 +8,8 @@ import {
 	PreviewSection,
 	PreviewSections,
 } from "@/components/dialogs/item-preview"
-import { PendingStatementForm } from "@/components/dialogs/pending-statement"
 import RecordEditorDialog from "@/components/dialogs/record-editor"
+import { StatementEntryForm } from "@/components/dialogs/statement-entry"
 import Icon, { UiIcon as IconifyIcon } from "@/components/icon"
 import { formatRowTime, IncompleteBadge, RecordDetails } from "@/components/table/record-columns"
 import { StatementBadges } from "@/components/table/statement-columns"
@@ -47,6 +47,7 @@ export default function StatementDialog({
 	const categories = useLiveQuery(() => listCategories(), []) ?? []
 	const live = useLiveQuery(() => getStatement(statement.id).catch(() => null), [statement.id])
 	const current: StatementDetail = live ?? { ...statement, records: [] }
+	const manual = current.account.origin === "manual"
 	const { editingRecord, handleEdit, setEditingRecord } = useRecordEditor()
 
 	return (
@@ -65,10 +66,13 @@ export default function StatementDialog({
 				<DialogContent
 					container={container}
 					ref={popup}
-					// A Pending one opens on Edit; an imported one has no action, so the dialog itself
-					// takes focus rather than its first Record row.
+					// Focus the dialog instead of its first Record when there is no Edit action.
 					initialFocus={
-						mode === "view" ? (current.is_pending ? editButton : popup) : undefined
+						mode === "view"
+							? current.is_pending || manual
+								? editButton
+								: popup
+							: undefined
 					}
 					className={mode === "view" ? "md:max-w-2xl" : "md:max-w-4xl"}
 				>
@@ -87,12 +91,16 @@ export default function StatementDialog({
 						<>
 							<StatementDialogHeader
 								statement={current}
-								label="Edit Pending Statement"
+								label="Edit Statement"
 								compact
 							/>
-							<PendingStatementForm
+							<StatementEntryForm
 								statement={current}
-								accounts={accounts}
+								accounts={accounts.filter(
+									a =>
+										(a.origin === "manual") === manual &&
+										(!a.closed_at || a.id === current.account.id),
+								)}
 								locked={locked}
 								run={run}
 								focusFirstField
@@ -215,7 +223,7 @@ function StatementPreview({
 									<span className="grid gap-0.5">
 										Pending
 										<span className="text-xs text-muted-foreground">
-											Awaiting confirmation
+											Awaiting bank import
 										</span>
 									</span>
 								) : (
@@ -229,7 +237,7 @@ function StatementPreview({
 				</PreviewSections>
 			</DialogBody>
 
-			{statement.is_pending ? (
+			{statement.is_pending || statement.account.origin === "manual" ? (
 				<DialogFooter>
 					<Button ref={editButton} type="button" onClick={onEdit}>
 						<IconifyIcon icon="lucide:pencil" data-icon="inline-start" />

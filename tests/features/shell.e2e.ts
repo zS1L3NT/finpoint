@@ -1111,7 +1111,7 @@ function heldChrome(page: Page) {
 		}),
 		// The line under the title: fixed route copy.
 		main.getByText(
-			/^(Created automatically by the Importer|Through 15 Oct · SGD|The expenses, income|Bank rows imported|Spending plans with|What each Record is for|Allocate Statements, fix duplicates|Automatic Record attachment|Manual Record attachment|\w+ Account · ID )/,
+			/^(Balances and activity across imported and manual Accounts|Through 15 Oct · SGD|The expenses, income|Imported and manually entered activity|Spending plans with|What each Record is for|Allocate Statements, fix duplicates|Automatic Record attachment|Manual Record attachment|\w+ Account · ID )/,
 		),
 		// The Workflows tabs: navigation between routes.
 		main.getByRole("navigation", { name: "Workflow views" }),
@@ -1412,7 +1412,7 @@ test("empty pages: Records, Statements, Accounts, Categories, Budgets and the Re
 	for (const [route, empty] of [
 		["/records", "No Records found."],
 		["/statements", "No Statements found."],
-		["/accounts", "No Accounts yet. Import a bank export to create one."],
+		["/accounts", "No Accounts yet. Import a bank export or create a Manual Account."],
 		["/categories", "No Categories yet."],
 		["/budgets", "No Budgets yet."],
 		["/?month=October&year=2026&records=1", "No matching Records"],
