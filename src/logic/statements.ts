@@ -109,8 +109,7 @@ export function filterStatements(
 		rows = rows.filter(s => s.is_pending === filters.is_pending)
 	if (filters.is_unallocated !== undefined)
 		rows = rows.filter(s => s.is_unallocated === filters.is_unallocated)
-	if (filters.exclude_closed && !filters.account_id)
-		rows = rows.filter(s => !s.account.closed_at)
+	if (filters.exclude_closed && !filters.account_id) rows = rows.filter(s => !s.account.closed_at)
 	return rows
 }
 

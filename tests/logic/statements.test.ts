@@ -578,6 +578,15 @@ test("Statement filters: a Closed Account's Statements are left out only when as
 	expect(await listed({})).toEqual(["open", "shut"])
 	expect(await listed({ exclude_closed: true })).toEqual(["open"])
 	expect(await listed({ exclude_closed: true, account_id: "other" })).toEqual(["shut"])
+
+	const all = await listStatements({ ids: ["open", "shut"] })
+	const filtered = (filters: Parameters<typeof filterStatements>[1]) =>
+		filterStatements(all, filters)
+			.map(s => s.id)
+			.sort()
+	expect(filtered({})).toEqual(["open", "shut"])
+	expect(filtered({ exclude_closed: true })).toEqual(["open"])
+	expect(filtered({ exclude_closed: true, account_id: "other" })).toEqual(["shut"])
 })
 
 test("replacement suggestions: an incoming placeholder suggests only incoming imports", async () => {
