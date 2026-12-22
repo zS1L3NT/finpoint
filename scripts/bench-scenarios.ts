@@ -1,5 +1,7 @@
-import { expect, type Page } from "@playwright/test"
+import { expect as baseExpect, type Page } from "@playwright/test"
 import { OVERVIEW, sheet } from "../tests/support/dashboard"
+
+const expect = baseExpect.configure({ timeout: 60_000 })
 
 // Each Interaction starts on `path`, once the page has settled; `prepare` then sets up the state
 // the measured `act` starts from, so a close is measured without its open. Roles and labels
@@ -134,6 +136,18 @@ export const INTERACTIONS: Interaction[] = [
 		},
 	},
 	{
+		name: "Records: close Category filter",
+		path: "/records",
+		prepare: async page => {
+			await page.getByRole("button", { name: "Any Category", exact: true }).click()
+			await expect(page.getByRole("option").first()).toBeVisible()
+		},
+		act: async page => {
+			await page.keyboard.press("Escape")
+			await expect(page.getByRole("option")).toHaveCount(0)
+		},
+	},
+	{
 		name: "Records: search",
 		path: "/records",
 		act: async page => {
@@ -174,6 +188,34 @@ export const INTERACTIONS: Interaction[] = [
 	{
 		name: "Statements: next page",
 		path: "/statements",
+		act: async page => {
+			await next(page).click()
+			await expect(page).toHaveURL(/page=2/)
+		},
+	},
+	{
+		name: "Workflows: filter by Account",
+		path: "/allocator",
+		prepare: async page => {
+			await page.getByRole("combobox").filter({ hasText: "All Accounts" }).click()
+			await expect(page.getByRole("option").nth(1)).toBeVisible()
+		},
+		act: async page => {
+			await page.getByRole("option").nth(1).click()
+			await expect(page).toHaveURL(/account_id=/)
+		},
+	},
+	{
+		name: "Workflows: search",
+		path: "/allocator",
+		act: async page => {
+			await page.getByPlaceholder(STATEMENT_SEARCH).pressSequentially("Dense 1", { delay: 80 })
+			await expect(page).toHaveURL(/query=Dense/)
+		},
+	},
+	{
+		name: "Workflows: next page",
+		path: "/allocator",
 		act: async page => {
 			await next(page).click()
 			await expect(page).toHaveURL(/page=2/)
