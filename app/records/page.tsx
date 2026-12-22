@@ -1,7 +1,6 @@
 "use client"
 
 import { useLiveQuery } from "dexie-react-hooks"
-import { useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import RecordCreatorDialog from "@/components/dialogs/record-creator"
 import RecordEditorDialog from "@/components/dialogs/record-editor"
@@ -35,6 +34,7 @@ import { useCloseWhenUnlinked } from "@/hooks/use-close-when-unlinked"
 import { useDeferredList } from "@/hooks/use-deferred-list"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { useRecordEditor } from "@/hooks/use-record-editor"
+import { useUrlParams } from "@/hooks/use-url-params"
 import { TREATMENTS } from "@/lib/analytics"
 import { themeColor } from "@/lib/palette"
 import { cn, pluralize, selectableMonthlyBudgets } from "@/lib/utils"
@@ -46,7 +46,7 @@ import { listRecords, parseRecordFilters, RECORD_FILTERS, searchRecords } from "
 import type { CategoryWithChildren, MonthlyBudget, Record } from "@/types"
 
 export default function RecordsPage() {
-	const searchParams = useSearchParams()
+	const { params: searchParams } = useUrlParams()
 	const {
 		start_date: startDate,
 		end_date: endDate,
@@ -93,15 +93,22 @@ export default function RecordsPage() {
 	const activeFilterCount = countFilters(RECORD_FILTERS, searchParams)
 
 	const recordsQuery = useLiveQuery(() => listRecords(filters), [JSON.stringify(filters)])
-	const records = useMemo(() => searchRecords(recordsQuery ?? [], query), [recordsQuery, query])
-	const paginated = useDeferredList(
+	const listInput = useDeferredList(
 		useMemo(
-			() =>
-				recordsQuery === undefined || pageSize === undefined
-					? undefined
-					: paginate(records),
-			[recordsQuery, pageSize, paginate, records],
+			() => ({ recordsQuery, query, pageSize, paginate }),
+			[recordsQuery, query, pageSize, paginate],
 		),
+	)
+	const records = useMemo(
+		() => searchRecords(listInput.recordsQuery ?? [], listInput.query),
+		[listInput.recordsQuery, listInput.query],
+	)
+	const paginated = useMemo(
+		() =>
+			listInput.recordsQuery === undefined || listInput.pageSize === undefined
+				? undefined
+				: listInput.paginate(records),
+		[listInput.recordsQuery, listInput.pageSize, listInput.paginate, records],
 	)
 	const columns = useRecordColumns<Record>({ onOpen: handleEdit, grouped: true })
 	const mobileRow = useRecordMobileRow<Record>({ onOpen: handleEdit, grouped: true })

@@ -40,11 +40,9 @@ const TITLES: { match: (pathname: string) => boolean; title: string }[] = [
 	{ match: pathname => pathname.startsWith(pathTerms()), title: "Terms of Service" },
 ]
 
-export default function ShellHeader() {
-	const pathname = usePathname()
+function DashboardTabTitle() {
 	const { date } = useMonthParams()
-	const title = TITLES.find(entry => entry.match(pathname))?.title ?? "Page not found"
-	const tabTitle = `${pathname === pathDashboard() ? `${date.toFormat("MMM yyyy")} Overview` : title} · Finpoint`
+	const tabTitle = `${date.toFormat("MMM yyyy")} Overview · Finpoint`
 
 	// Set imperatively and only here: the root metadata deliberately has no title, since Next
 	// re-applies a metadata title over this one on every client navigation.
@@ -52,5 +50,27 @@ export default function ShellHeader() {
 		document.title = tabTitle
 	}, [tabTitle])
 
-	return <AppHeader title={title} />
+	return null
+}
+
+function PageTabTitle({ title }: { title: string }) {
+	const tabTitle = `${title} · Finpoint`
+
+	useEffect(() => {
+		document.title = tabTitle
+	}, [tabTitle])
+
+	return null
+}
+
+export default function ShellHeader() {
+	const pathname = usePathname()
+	const title = TITLES.find(entry => entry.match(pathname))?.title ?? "Page not found"
+
+	return (
+		<>
+			{pathname === pathDashboard() ? <DashboardTabTitle /> : <PageTabTitle title={title} />}
+			<AppHeader title={title} />
+		</>
+	)
 }

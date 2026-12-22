@@ -1,6 +1,5 @@
 "use client"
 
-import { useSearchParams } from "next/navigation"
 import DateRange from "@/components/form/date-range"
 import AmountFilter from "@/components/table/amount-filter"
 import {
@@ -25,8 +24,7 @@ export default function StatementFilterBar({
 	accounts: Account[]
 	dateRangeId: string
 }) {
-	const searchParams = useSearchParams()
-	const { setParams } = useUrlParams()
+	const { params: searchParams, setParams } = useUrlParams()
 	const accountId = searchParams.get("account_id")
 	const isPending = searchParams.get("is_pending")
 	const isUnallocated = searchParams.get("is_unallocated")
