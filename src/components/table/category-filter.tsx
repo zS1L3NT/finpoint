@@ -1,3 +1,4 @@
+import { memo, useCallback, useMemo, useRef } from "react"
 import Icon, { UiIcon as IconifyIcon } from "@/components/icon"
 import { FilterField, filterControlClass } from "@/components/table/filter-bar"
 import { Button } from "@/components/ui/button"
@@ -22,14 +23,22 @@ export default function CategoryFilter({
 	selectedIds: string[]
 	onChange: (ids: string[]) => void
 }) {
-	const categoriesFlat = categories.flatMap(category => [category, ...category.children])
+	const categoriesFlat = useMemo(
+		() => categories.flatMap(category => [category, ...category.children]),
+		[categories],
+	)
+	const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
+	const latestRef = useRef({ selectedIds, onChange })
+	latestRef.current = { selectedIds, onChange }
 
-	const toggle = (id: string) =>
-		onChange(
-			selectedIds.includes(id)
-				? selectedIds.filter(selectedId => selectedId !== id)
-				: [...selectedIds, id],
+	const toggle = useCallback((id: string) => {
+		const { selectedIds: current, onChange: update } = latestRef.current
+		update(
+			current.includes(id)
+				? current.filter(selectedId => selectedId !== id)
+				: [...current, id],
 		)
+	}, [])
 
 	return (
 		<FilterField name="Category" active={!!selectedIds.length} onClear={() => onChange([])}>
@@ -96,8 +105,8 @@ export default function CategoryFilter({
 									<CategoryFilterItem
 										key={category.id}
 										category={category}
-										checked={selectedIds.includes(category.id)}
-										onSelect={() => toggle(category.id)}
+										checked={selectedSet.has(category.id)}
+										onToggle={toggle}
 									/>
 								))}
 							</CommandGroup>
@@ -109,21 +118,21 @@ export default function CategoryFilter({
 	)
 }
 
-function CategoryFilterItem({
+const CategoryFilterItem = memo(function CategoryFilterItem({
 	category,
 	checked,
-	onSelect,
+	onToggle,
 }: {
 	category: CategoryWithChildren["children"][number] | CategoryWithChildren
 	checked: boolean
-	onSelect: () => void
+	onToggle: (id: string) => void
 }) {
 	return (
 		<CommandItem
 			value={category.name}
 			data-checked={checked}
 			variant="filter"
-			onSelect={onSelect}
+			onSelect={() => onToggle(category.id)}
 		>
 			<div
 				className={cn(
@@ -136,4 +145,4 @@ function CategoryFilterItem({
 			</div>
 		</CommandItem>
 	)
-}
+})

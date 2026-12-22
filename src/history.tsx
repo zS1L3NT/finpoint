@@ -1,7 +1,16 @@
 "use client"
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { createContext, startTransition, useContext, useEffect, useRef, useState } from "react"
+import {
+	createContext,
+	startTransition,
+	useCallback,
+	useContext,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react"
 import { pathDashboard } from "@/routes"
 
 export type HistoryItem = { name: string; url: string }
@@ -61,13 +70,13 @@ function useHistoryStack() {
 	const [isLoaded, setIsLoaded] = useState(false)
 	const latest = useRef<HistoryItem[]>([])
 
-	const read = () => latest.current
+	const read = useCallback(() => latest.current, [])
 
-	const update = (next: HistoryUpdate) => {
+	const update = useCallback((next: HistoryUpdate) => {
 		const value = typeof next === "function" ? next(latest.current) : next
 		latest.current = value
 		setEntries(value)
-	}
+	}, [])
 
 	const restore = (state: { finpointHistory?: unknown } | null) =>
 		update(getValidHistory(state?.finpointHistory))
@@ -75,10 +84,17 @@ function useHistoryStack() {
 	// Next keeps its router state in `history.state`, so the entry's origins join it.
 	const snapshot = (url: string) => {
 		if (!isLoaded || normaliseUrl(window.location.href) !== url) return
-		window.history.replaceState(
-			{ ...window.history.state, finpointHistory: withoutTrailingSelf(latest.current, url) },
-			"",
+		const next = withoutTrailingSelf(latest.current, url)
+		const stored = window.history.state?.finpointHistory
+		if (
+			Array.isArray(stored) &&
+			stored.length === next.length &&
+			stored.every(
+				(item, index) => item?.name === next[index]?.name && item?.url === next[index]?.url,
+			)
 		)
+			return
+		window.history.replaceState({ ...window.history.state, finpointHistory: next }, "")
 	}
 
 	useEffect(() => {
@@ -116,6 +132,8 @@ export const HistoryProvider = ({ children }: { children: React.ReactNode }) => 
 	const pathname = usePathname()
 	const searchParams = useSearchParams()
 	const here = pathname + (searchParams.size ? `?${searchParams}` : "")
+	const pathnameRef = useRef(pathname)
+	pathnameRef.current = pathname
 	const pendingLink = useRef<{ destination: string; origin: HistoryItem } | null>(null)
 	const isNavigatingBackRef = useRef(false)
 	const pushedOrigin = useRef<string | null>(null)
@@ -195,47 +213,51 @@ export const HistoryProvider = ({ children }: { children: React.ReactNode }) => 
 		if (!isNavigatingBackRef.current) stack.snapshot(here)
 	}, [stack.isLoaded, stack.entries, pathname, searchParams])
 
-	return (
-		<HistoryContext.Provider
-			value={{
-				latest: stack.entries[stack.entries.length - 1] ?? null,
-				isNavigatingBack,
-				handlePush: name => () => {
-					const url = pathname + window.location.search
-					pushedOrigin.current = normaliseUrl(url)
-					startTransition(() => {
-						stack.update(history => [
-							...(history.at(-1)?.url === url ? history.slice(0, -1) : history),
-							{ name, url },
-						])
-					})
-				},
-				handlePop: () => {
-					stack.update(history => history.slice(0, -1))
-				},
-				handleClear: () => {
-					stack.update([])
-				},
-				navigateBack: fallback => {
-					if (isNavigatingBackRef.current) return
-					let current = stack.read()
-					const top = current[current.length - 1]
-					const skipsUnrenderedDrillEntry =
-						pushedOrigin.current === here && top && normaliseUrl(top.url) === here
-					if (skipsUnrenderedDrillEntry) current = current.slice(0, -1)
-					pushedOrigin.current = null
-					const target = current[current.length - 1] ?? fallback
-					stack.update(current.length ? current.slice(0, -1) : current)
-					if (normaliseUrl(target.url) === here) return
-					isNavigatingBackRef.current = true
-					setIsNavigatingBack(true)
-					router.push(target.url)
-				},
-			}}
-		>
-			{children}
-		</HistoryContext.Provider>
+	const latest = stack.entries[stack.entries.length - 1] ?? null
+	const { read: readStack, update: updateStack } = stack
+	const contextValue = useMemo(
+		() => ({
+			latest,
+			isNavigatingBack,
+			handlePush: (name: string) => () => {
+				const url = pathnameRef.current + window.location.search
+				pushedOrigin.current = normaliseUrl(url)
+				startTransition(() => {
+					updateStack(history => [
+						...(history.at(-1)?.url === url ? history.slice(0, -1) : history),
+						{ name, url },
+					])
+				})
+			},
+			handlePop: () => {
+				updateStack(history => history.slice(0, -1))
+			},
+			handleClear: () => {
+				updateStack([])
+			},
+			navigateBack: (fallback: HistoryItem) => {
+				if (isNavigatingBackRef.current) return
+				const currentHere = normaliseUrl(window.location.href)
+				let current = readStack()
+				const top = current[current.length - 1]
+				const skipsUnrenderedDrillEntry =
+					pushedOrigin.current === currentHere &&
+					top &&
+					normaliseUrl(top.url) === currentHere
+				if (skipsUnrenderedDrillEntry) current = current.slice(0, -1)
+				pushedOrigin.current = null
+				const target = current[current.length - 1] ?? fallback
+				updateStack(current.length ? current.slice(0, -1) : current)
+				if (normaliseUrl(target.url) === currentHere) return
+				isNavigatingBackRef.current = true
+				setIsNavigatingBack(true)
+				router.push(target.url)
+			},
+		}),
+		[latest, isNavigatingBack, readStack, updateStack, router],
 	)
+
+	return <HistoryContext.Provider value={contextValue}>{children}</HistoryContext.Provider>
 }
 
 export const useHistory = () => useContext(HistoryContext)

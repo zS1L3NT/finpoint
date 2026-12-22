@@ -1,27 +1,15 @@
-// Owns: learned Record suggestions for callers: Record chips, similar Statements and the cached
-// learned weights.
-// Invariants: nothing is stored; the model is rebuilt from IndexedDB on each read, and only the
-// weights are kept, for as long as the tables they were learned from read back the same.
+// Owns: learned Record suggestions for callers: Record chips and similar Statements.
+// Invariants: nothing is stored here; the snapshot every call reads is built once per workspace
+// state and shared (suggestion-snapshot.ts), so the Dexie reads come first and the slow work after.
 
-import { hashText } from "@/data/snapshot-hash"
 import { SAME_ACTIVITY } from "@/logic/similarity"
 import { listStatements } from "@/logic/statements"
-import {
-	allocatedStatements,
-	byDate,
-	createModel,
-	LEARN_SAMPLE,
-	type LearnedWeights,
-	learnWeights,
-	type Model,
-	type SuggestionTables,
-	suggest,
-} from "@/logic/suggestion-engine"
-import { loadSuggestionTables } from "@/logic/suggestion-tables"
+import { suggest } from "@/logic/suggestion-engine"
+import { readSnapshot, watchWorkspace } from "@/logic/suggestion-snapshot"
 
 export async function prepareSuggestions() {
-	const tables = await loadSuggestionTables()
-	await workspaceWeights(createModel(tables), tables)
+	await watchWorkspace()
+	await readSnapshot(snapshot => snapshot.weights(), { ahead: true })
 }
 
 export async function recordSuggestions(input: {
@@ -30,55 +18,44 @@ export async function recordSuggestions(input: {
 	datetime?: string
 	people?: string[]
 }) {
-	const tables = await loadSuggestionTables()
-	const model = createModel(tables)
-	const ids = new Set(input.statementIds)
-	return suggest(model, tables, await workspaceWeights(model, tables), {
-		statements: tables.statements.filter(s => ids.has(s.id)),
-		title: input.title,
-		datetime: input.datetime,
-		people: input.people,
+	await watchWorkspace()
+	return readSnapshot(async snapshot => {
+		const tables = await snapshot.tables()
+		const model = await snapshot.model()
+		const weights = await snapshot.weights()
+		const ids = new Set(input.statementIds)
+		return suggest(model, tables, weights, {
+			statements: tables.statements.filter(s => ids.has(s.id)),
+			title: input.title,
+			datetime: input.datetime,
+			people: input.people,
+		})
 	})
 }
 
 export async function similarStatements(statementIds: string[]) {
 	if (!statementIds.length) return []
-	const tables = await loadSuggestionTables()
-	const model = createModel(tables)
-	const selected = tables.statements.filter(s => statementIds.includes(s.id))
-	const ids = new Set(
-		tables.statements
-			.filter(
-				candidate =>
-					!statementIds.includes(candidate.id) &&
-					selected.some(
-						s =>
-							Math.sign(s.amount) === Math.sign(candidate.amount) &&
-							model.compare(s.id, candidate.id) >= SAME_ACTIVITY,
-					),
-			)
-			.map(s => s.id),
-	)
+	await watchWorkspace(["accounts", "duplicate_dismissals"])
+	const ids = await readSnapshot(async snapshot => {
+		const tables = await snapshot.tables()
+		const model = await snapshot.model()
+		const selected = tables.statements.filter(s => statementIds.includes(s.id))
+		return new Set(
+			tables.statements
+				.filter(
+					candidate =>
+						!statementIds.includes(candidate.id) &&
+						selected.some(
+							s =>
+								Math.sign(s.amount) === Math.sign(candidate.amount) &&
+								model.compare(s.id, candidate.id) >= SAME_ACTIVITY,
+						),
+				)
+				.map(s => s.id),
+		)
+	})
 	if (!ids.size) return []
 	return (await listStatements({ is_unallocated: true }))
 		.filter(s => ids.has(s.id) && !s.is_duplicate)
 		.slice(0, 20)
 }
-
-const workspaceWeights = (() => {
-	let cachedWeights: { key: string; weights: LearnedWeights } | undefined
-
-	return async (model: Model, tables: SuggestionTables) => {
-		const key = await hashText(JSON.stringify(tables))
-		if (cachedWeights?.key !== key)
-			cachedWeights = {
-				key,
-				weights: learnWeights(
-					model,
-					byDate(tables.records).slice(-LEARN_SAMPLE),
-					allocatedStatements(tables),
-				),
-			}
-		return cachedWeights.weights
-	}
-})()

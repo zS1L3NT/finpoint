@@ -27,7 +27,7 @@ export function useRecordsSheet() {
 		filters: params.has("records") ? presentParams(MONTHLY_FILTERS, params) : null,
 		href,
 		open: (filters?: RecordsSheetFilters) =>
-			setParams({ ...cleared, records: "1", ...filters }),
-		close: () => setParams(cleared, { replace: true }),
+			setParams({ ...cleared, records: "1", ...filters }, { urgent: true }),
+		close: () => setParams(cleared, { replace: true, urgent: true }),
 	}
 }

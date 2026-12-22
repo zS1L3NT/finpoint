@@ -1,5 +1,6 @@
 import { createFormHook, createFormHookContexts, useStore } from "@tanstack/react-form"
 import { AnimatePresence, motion } from "framer-motion"
+import { createContext, useContext } from "react"
 import { AllocationMismatch } from "@/components/allocate-bar"
 import { AllocationEditCard, BankMark } from "@/components/dialogs/item-preview"
 import AmountField from "@/components/form/amount-field"
@@ -17,6 +18,7 @@ import type { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { FIELD_NOTE_COLLAPSE_MOTION, SPRING, TRANSITION } from "@/lib/motion"
 import { formatCurrency, round2 } from "@/lib/utils"
 import type { listMonthlyBudgets } from "@/logic/monthly-budgets"
+import type { RecordSuggestion } from "@/logic/suggestion-engine"
 import type {
 	CategoryWithChildren,
 	MonthlyBudgetChoice,
@@ -25,7 +27,7 @@ import type {
 	TreatmentChoice,
 } from "@/types"
 
-type RecordFormValues = {
+export type RecordFormValues = {
 	title: string
 	people: string[]
 	location: string
@@ -76,6 +78,32 @@ export const RECORD_FIELDS = {
 	statements: "statements",
 } as const
 
+export type Learned = { chips: RecordSuggestion[]; title: string[] }
+
+// The creator's learned suggestions reach the fields that show them through context, so a
+// keystroke re-renders those fields alone, not the dialog that owns the form. Location has its own
+// context because its list rarely changes while the Title does.
+export const LearnedContext = createContext<Learned>({ chips: [], title: [] })
+export const LearnedLocationContext = createContext<string[]>([])
+
+function LearnedTitleField({
+	base,
+	...props
+}: Omit<React.ComponentProps<typeof TextField>, "suggestions"> & { base: string[] }) {
+	const { title } = useContext(LearnedContext)
+
+	return <TextField {...props} suggestions={[...title, ...base]} />
+}
+
+function LearnedLocationField({
+	base,
+	...props
+}: Omit<React.ComponentProps<typeof LocationField>, "suggestions"> & { base: string[] }) {
+	const ranked = useContext(LearnedLocationContext)
+
+	return <LocationField {...props} suggestions={[...new Set([...ranked, ...base])]} />
+}
+
 const { fieldContext, formContext } = createFormHookContexts()
 
 export const { useAppForm, withFieldGroup } = createFormHook({
@@ -110,16 +138,14 @@ export const RecordFields = withFieldGroup<
 		manual,
 		autofill,
 	}) => {
-		const place = useStore(group.store, state => ({
-			location: state.values.location,
-			to_location: state.values.to_location,
-			split_location: state.values.split_location,
-		}))
-		const mismatch = useStore(group.store, state => ({
-			amount: round2(state.values.amount),
-			allocated: round2(state.values.statements.reduce((acc, el) => acc + el.amount, 0)),
-		}))
-		const isIncompleteAmount = !manual && mismatch.allocated !== mismatch.amount
+		const location = useStore(group.store, state => state.values.location)
+		const to_location = useStore(group.store, state => state.values.to_location)
+		const split_location = useStore(group.store, state => state.values.split_location)
+		const amount = useStore(group.store, state => round2(state.values.amount))
+		const allocated = useStore(group.store, state =>
+			round2(state.values.statements.reduce((acc, el) => acc + el.amount, 0)),
+		)
+		const isIncompleteAmount = !manual && allocated !== amount
 		const grouped = (field: RuleField, input: React.ReactNode) =>
 			autofill ? (
 				<div className="grid gap-2">
@@ -136,13 +162,13 @@ export const RecordFields = withFieldGroup<
 					"title",
 					<group.Field name="title">
 						{field => (
-							<TextField
+							<LearnedTitleField
 								id={field.name}
 								label="Title"
 								placeholder="What was this for?"
 								autopopulated={autofill?.note("title")}
 								value={field.state.value}
-								suggestions={titleSuggestions}
+								base={titleSuggestions}
 								errors={api.mergeErrors(field.state.meta.errors, field.name)}
 								onChange={value => {
 									autofill?.touch("title")
@@ -176,14 +202,14 @@ export const RecordFields = withFieldGroup<
 				)}
 				{grouped(
 					"location",
-					<LocationField
+					<LearnedLocationField
 						id="location"
 						label="Location"
 						placeholder="e.g. Shop, Area, City"
-						value={place}
+						value={{ location, to_location, split_location }}
 						places={completions.locations}
 						tree={completions.locationTree}
-						suggestions={locationSuggestions}
+						base={locationSuggestions}
 						autopopulated={autofill?.note("location")}
 						errors={{
 							location: api.getApiFieldErrors("location"),
@@ -243,9 +269,9 @@ export const RecordFields = withFieldGroup<
 					{isIncompleteAmount && (
 						<motion.div className="overflow-hidden" {...FIELD_NOTE_COLLAPSE_MOTION}>
 							<AllocationMismatch
-								allocated={mismatch.allocated}
+								allocated={allocated}
 								onUseAllocated={() => {
-									group.setFieldValue("amount", mismatch.allocated)
+									group.setFieldValue("amount", allocated)
 									api.clearApiError("amount")
 								}}
 							/>
@@ -302,24 +328,22 @@ export const RecordAnalytics = withFieldGroup<
 	}
 >({
 	render: ({ group, categories, monthlyBudgets, autofill }) => {
-		const analytics = useStore(group.store, state => ({
-			treatment: state.values.treatment,
-			categoryId: state.values.category_id,
-			amount: state.values.amount,
-			monthlyBudget: state.values.monthly_budget,
-		}))
+		const treatment = useStore(group.store, state => state.values.treatment)
+		const categoryId = useStore(group.store, state => state.values.category_id)
+		const amount = useStore(group.store, state => state.values.amount)
+		const monthlyBudget = useStore(group.store, state => state.values.monthly_budget)
 		const category = categories
 			.flatMap(category => [category, ...category.children])
-			.find(category => category.id === analytics.categoryId)
+			.find(category => category.id === categoryId)
 
 		return (
 			<div>
 				<RecordAnalyticsFields
-					treatment={analytics.treatment}
+					treatment={treatment}
 					categoryTreatment={category?.analytics_treatment}
 					categoryName={category?.name}
-					amount={analytics.amount}
-					monthlyBudget={analytics.monthlyBudget}
+					amount={amount}
+					monthlyBudget={monthlyBudget}
 					categoryMonthlyBudgetId={category?.default_monthly_budget_id}
 					monthlyBudgets={monthlyBudgets}
 					treatmentSuggestions={autofill?.suggestions("analytics_treatment")}

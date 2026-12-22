@@ -1,117 +1,157 @@
 "use client"
 
-// `useSearchParams()` only changes when a navigation commits, so a URL built from it while another
-// navigation is pending drops that navigation's changes.
-
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { createContext, useContext, useEffect, useRef, useState } from "react"
+import { usePathname, useSearchParams } from "next/navigation"
+import {
+	createContext,
+	startTransition,
+	useCallback,
+	useContext,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react"
+import { flushSync } from "react-dom"
 
 type Replace = boolean | ((committed: URLSearchParams) => boolean)
+
+type Override = { key: string; params: URLSearchParams }
 
 type UrlParams = {
 	params: URLSearchParams
 	setParams: (
 		changes: Record<string, string | null | undefined>,
-		options?: { replace?: Replace },
+		/** `urgent` renders with the click, for a sheet that opens; a list may follow its controls. */
+		options?: { replace?: Replace; urgent?: boolean },
 	) => void
 }
-
-type Navigation = { href: string; suffix: string; modes: Replace[] }
-
-type Pending = { head: URLSearchParams | null; waiting: Navigation | null }
-
-type Phase =
-	| { name: "idle" }
-	| { name: "draining" }
-	| { name: "awaiting-commit"; settle: () => void }
-
-const COMMIT_TIMEOUT_MS = 3000
-
-const NOTHING_PENDING: Pending = { head: null, waiting: null }
 
 const UrlParamsContext = createContext<UrlParams | null>(null)
 
 export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
-	const committed = useSearchParams()
-	const router = useRouter()
 	const pathname = usePathname()
-	// The params requested but not committed yet. A plain state, not a transition: the router
-	// commits inside its own transition, which React would hold back behind one that waits for it.
-	const [requested, setRequested] = useState<URLSearchParams | null>(null)
-	const params = requested ?? committed
+	const committed = useSearchParams()
+	const committedSearch = committed.toString()
+	const committedKey = `${pathname}?${committedSearch}`
+	const committedRef = useRef({ key: committedKey, search: committedSearch })
+	committedRef.current = { key: committedKey, search: committedSearch }
 
-	// The router drops navigations started while another is in flight, and not always the older
-	// one, so only one is sent at a time. Changes requested meanwhile wait as one navigation to
-	// the latest params; it pushes when any of them asked for a new history entry.
-	const latest = useRef(committed)
-	const pending = useRef<Pending>(NOTHING_PENDING)
-	const phase = useRef<Phase>({ name: "idle" })
-	const url = `${pathname}?${committed}`
-	useEffect(() => {
-		latest.current = committed
-		if (phase.current.name === "awaiting-commit") phase.current.settle()
-	}, [url])
+	const [override, setOverride] = useState<Override | null>(null)
+	const [shownKey, setShownKey] = useState(committedKey)
+	// An override belongs to one visit: opening the same address again later starts clean.
+	if (shownKey !== committedKey) {
+		setShownKey(committedKey)
+		setOverride(null)
+	}
+	const hasOverride = override?.key === committedKey
+	const hasOverrideRef = useRef(hasOverride)
+	hasOverrideRef.current = hasOverride
+	const params = hasOverride ? override.params : committed
+	const pending = useRef<{
+		params: URLSearchParams
+		modes: Replace[]
+		urgent: boolean
+	} | null>(null)
+	// The newest change in the address that the page does not show yet.
+	const unrendered = useRef<Override | null>(null)
+	useLayoutEffect(() => {
+		if (unrendered.current === override) unrendered.current = null
+	}, [override])
 
 	useEffect(() => {
 		const abandon = (event: MouseEvent) => {
-			if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return
+			// A click acts on what the address says, so links and handlers built from older params
+			// render first; otherwise a quick second click would undo the change before it.
+			const late = unrendered.current
+			if (late?.key === committedRef.current.key) flushSync(() => setOverride(late))
+			if (
+				event.button !== 0 ||
+				event.metaKey ||
+				event.ctrlKey ||
+				event.shiftKey ||
+				event.altKey
+			)
+				return
 			const link = event.target instanceof Element ? event.target.closest("a[href]") : null
 			if (
 				!link ||
 				link.getAttribute("target") === "_blank" ||
+				link.getAttribute("aria-disabled") === "true" ||
+				link.hasAttribute("download") ||
 				link.hasAttribute("data-opens-in-place")
 			)
 				return
-			pending.current = NOTHING_PENDING
+			pending.current = null
+			// If a link navigates back to the exact URL Next already holds, `committed` won't
+			// change reference, so clear our local override to match the link's query string.
+			if (hasOverrideRef.current && link instanceof HTMLAnchorElement) {
+				const destination = new URL(link.href, window.location.href)
+				if (
+					destination.origin === window.location.origin &&
+					destination.pathname === window.location.pathname &&
+					destination.searchParams.toString() === committedRef.current.search
+				) {
+					startTransition(() => setOverride(null))
+				}
+			}
+		}
+		const syncPopState = () => {
+			pending.current = null
+			unrendered.current = null
+			setOverride({
+				key: committedRef.current.key,
+				params: new URLSearchParams(window.location.search),
+			})
 		}
 		document.addEventListener("click", abandon, true)
-		return () => document.removeEventListener("click", abandon, true)
+		window.addEventListener("popstate", syncPopState)
+		return () => {
+			document.removeEventListener("click", abandon, true)
+			window.removeEventListener("popstate", syncPopState)
+		}
 	}, [])
 
-	const drain = async () => {
-		await Promise.resolve()
-		while (pending.current.waiting) {
-			const { href, suffix, modes } = pending.current.waiting
-			pending.current = { ...pending.current, waiting: null }
-			// A navigation to the URL already shown never commits, so there is nothing to wait for.
-			if (suffix === latest.current.toString()) continue
-			const replace = modes.every(mode =>
-				typeof mode === "function" ? mode(latest.current) : mode,
-			)
-			const commit = new Promise<void>(resolve => {
-				phase.current = { name: "awaiting-commit", settle: resolve }
-				setTimeout(resolve, COMMIT_TIMEOUT_MS)
-			})
-			if (replace) router.replace(href, { scroll: false })
-			else router.push(href, { scroll: false })
-			await commit
-			phase.current = { name: "draining" }
-		}
-	}
-
-	const setParams: UrlParams["setParams"] = (changes, { replace = false } = {}) => {
-		const next = new URLSearchParams(pending.current.head ?? params)
+	const setParams = useCallback<UrlParams["setParams"]>((changes, options = {}) => {
+		const { replace = false, urgent = false } = options
+		const queued = pending.current
+		const next = new URLSearchParams(queued?.params ?? window.location.search)
 		for (const [key, value] of Object.entries(changes)) {
 			if (value) next.set(key, value)
 			else next.delete(key)
 		}
-		const suffix = next.toString()
-		const href = suffix ? `${pathname}?${suffix}` : pathname
-		const waiting = {
-			href,
-			suffix,
-			modes: [...(pending.current.waiting?.modes ?? []), replace],
+		pending.current = {
+			params: next,
+			modes: [...(queued?.modes ?? []), replace],
+			urgent: urgent || !!queued?.urgent,
 		}
-		pending.current = { head: next, waiting }
-		setRequested(next)
-		if (phase.current.name !== "idle") return
-		phase.current = { name: "draining" }
-		void drain().finally(() => {
-			phase.current = { name: "idle" }
-			pending.current = { ...pending.current, head: null }
-			setRequested(null)
+		if (queued) return
+		// Coalesce handlers in the same task without delaying a keystroke to another frame.
+		queueMicrotask(() => {
+			const waiting = pending.current
+			pending.current = null
+			if (!waiting) return
+			const current = new URLSearchParams(window.location.search)
+			const suffix = waiting.params.toString()
+			if (suffix === current.toString()) return
+			const href = suffix ? `${window.location.pathname}?${suffix}` : window.location.pathname
+			const shouldReplace = waiting.modes.every(mode =>
+				typeof mode === "function" ? mode(current) : mode,
+			)
+			// Preserve Next's history markers so pushState/replaceState skips Next's async
+			// ACTION_RESTORE (which drops startTransition and flushes synchronously before paint)
+			// while popstate still restores Next's router tree.
+			const state = {
+				...window.history.state,
+				finpointHistory: window.history.state?.finpointHistory,
+			}
+			if (shouldReplace) window.history.replaceState(state, "", href)
+			else window.history.pushState(state, "", href)
+			const next = { key: committedRef.current.key, params: waiting.params }
+			unrendered.current = next
+			if (waiting.urgent) setOverride(next)
+			else startTransition(() => setOverride(next))
 		})
-	}
+	}, [])
 
 	return <UrlParamsContext value={{ params, setParams }}>{children}</UrlParamsContext>
 }

@@ -915,6 +915,283 @@ test("list refilter: rows narrowed mid-rise settle back in line", { tag: "@motio
 	)
 })
 
+test("search shortcut: Cmd+F and Ctrl+F focus and select the open sheet or page search box, and leave pages without one to browser find (D-105)", async ({
+	page,
+}) => {
+	const pressFind = async (shortcut: "Control+f" | "Meta+f") => {
+		await page.evaluate(() => {
+			Reflect.set(window, "__findPrevented", null)
+			const onKey = (event: KeyboardEvent) => {
+				if (event.key.toLowerCase() === "f" && (event.metaKey || event.ctrlKey)) {
+					Reflect.set(window, "__findPrevented", event.defaultPrevented)
+					window.removeEventListener("keydown", onKey)
+				}
+			}
+			window.addEventListener("keydown", onKey)
+		})
+		await page.keyboard.press(shortcut)
+		return page.evaluate(() => Reflect.get(window, "__findPrevented") as boolean | null)
+	}
+
+	const selectedText = (locator: ReturnType<Page["getByRole"]>) =>
+		locator.evaluate(element => {
+			const input = element as HTMLInputElement
+			return input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0)
+		})
+
+	await test.step("focuses and selects the page search box on Records", async () => {
+		await page.goto("/records")
+		const search = page.getByPlaceholder(RECORD_SEARCH)
+		await expect(search).toBeVisible()
+		await search.fill("Fair")
+		await page.getByRole("button", { name: "Create Record", exact: true }).focus()
+		expect(await pressFind("Control+f")).toBe(true)
+		await expect(search).toBeFocused()
+		expect(await selectedText(search)).toBe("Fair")
+
+		await page.getByRole("button", { name: "Create Record", exact: true }).focus()
+		expect(await pressFind("Meta+f")).toBe(true)
+		await expect(search).toBeFocused()
+		expect(await selectedText(search)).toBe("Fair")
+	})
+
+	await test.step("focuses the open sheet search box over a page that also has one", async () => {
+		await page.goto("/allocator")
+		await page
+			.getByRole("main")
+			.getByRole("checkbox", { name: /^Select Statement / })
+			.filter({ visible: true })
+			.first()
+			.click()
+		await page
+			.getByRole("button", { name: "Allocate to Incomplete Record", exact: true })
+			.click()
+		const sheet = page.getByRole("dialog", {
+			name: "Allocate to Incomplete Record",
+			exact: true,
+		})
+		const sheetSearch = sheet.getByRole("searchbox", { name: "Search Records", exact: true })
+		await expect(sheetSearch).toBeVisible()
+		await sheetSearch.fill("Grocer")
+		await sheet.getByRole("button", { name: "Close", exact: true }).focus()
+		expect(await pressFind("Meta+f")).toBe(true)
+		await expect(sheetSearch).toBeFocused()
+		expect(await selectedText(sheetSearch)).toBe("Grocer")
+	})
+
+	await test.step("focuses the open sheet search box on Budget detail, then lets browser find run once closed", async () => {
+		await page.goto(`/budgets/${IDS.budgets.manual}`)
+		await page.getByRole("button", { name: "Attach Records", exact: true }).click()
+		const sheet = page.getByRole("dialog", { name: "Attach Records to Budget", exact: true })
+		const sheetSearch = sheet.getByRole("searchbox", { name: "Search Records", exact: true })
+		await expect(sheetSearch).toBeVisible()
+		await sheetSearch.fill("Hawker")
+		await sheet.getByRole("button", { name: "Close", exact: true }).focus()
+		expect(await pressFind("Control+f")).toBe(true)
+		await expect(sheetSearch).toBeFocused()
+		expect(await selectedText(sheetSearch)).toBe("Hawker")
+
+		await sheet.getByRole("button", { name: "Close", exact: true }).click()
+		await expect(sheet).toHaveCount(0)
+		expect(await pressFind("Control+f")).toBe(false)
+	})
+
+	await test.step("focuses Fix Duplicates search box and leaves Dashboard without one to browser find", async () => {
+		await page.goto("/allocator/duplicates")
+		const dupSearch = page.getByRole("textbox", {
+			name: "Search Statement descriptions",
+			exact: true,
+		})
+		await expect(dupSearch).toBeVisible()
+		await dupSearch.fill("DONKI")
+		await page.getByRole("combobox", { name: "Duplicate view", exact: true }).focus()
+		expect(await pressFind("Control+f")).toBe(true)
+		await expect(dupSearch).toBeFocused()
+		expect(await selectedText(dupSearch)).toBe("DONKI")
+
+		await page.goto("/")
+		await expect(pageHeading(page)).toBeVisible()
+		expect(await pressFind("Control+f")).toBe(false)
+		expect(await pressFind("Meta+f")).toBe(false)
+	})
+})
+
+test("virtualised Records sheet: mounts only rows near the viewport, keeps accessible counts, and opens scrolled rows", async ({
+	page,
+}) => {
+	const base = fixture("populated")
+	const many = Array.from({ length: 120 }, (_, i) => {
+		const n = i + 1
+		const day = String((i % 15) + 1).padStart(2, "0")
+		const hour = String(8 + (i % 12)).padStart(2, "0")
+		const minute = String(i % 60).padStart(2, "0")
+		return {
+			id: `virt-r-${String(n).padStart(3, "0")}`,
+			title: `Virt Record ${String(n).padStart(3, "0")}`,
+			amount: -12.5,
+			datetime: `2026-10-${day} ${hour}:${minute}`,
+			category_id: IDS.categories.groceries,
+			description: "",
+			people: [],
+			location_id: null,
+			to_location_id: null,
+			treatment_choice: { kind: "category" },
+			monthly_budget_choice: { kind: "category" },
+			revision: 1,
+		}
+	})
+	await seed(page, {
+		...base,
+		stores: { ...base.stores, records: many, allocations: [], budget_records: [] },
+	})
+	await page.goto("/?month=October&year=2026&records=1")
+	const sheet = page.getByRole("dialog", { name: "Records", exact: true })
+	await expect(sheet).toContainText("120 Records")
+	const links = sheet.getByRole("link", { name: /^Open Virt Record / })
+	await expect(links.first()).toBeVisible()
+
+	const mounted = await links.count()
+	expect(mounted).toBeGreaterThan(5)
+	expect(mounted).toBeLessThan(60)
+
+	// 120 Records across 15 days = 135 listitems (15 day headers + 120 rows).
+	const items = sheet.getByRole("listitem")
+	await expect(items.first()).toHaveAttribute("aria-setsize", "135")
+	await expect(items.first()).toHaveAttribute("aria-posinset", "1")
+
+	// Scroll to the bottom of the sheet and open the oldest Record.
+	await sheet.getByRole("list").evaluate(el => {
+		let scroller: HTMLElement | null = el.parentElement
+		while (scroller && scroller.scrollHeight <= scroller.clientHeight) {
+			scroller = scroller.parentElement
+		}
+		if (scroller) scroller.scrollTop = scroller.scrollHeight
+	})
+	const oldest = sheet.getByRole("link", { name: "Open Virt Record 001", exact: true })
+	await expect(oldest).toBeVisible()
+	await oldest.click()
+	await expect(page.getByRole("dialog", { name: "Record", exact: true })).toContainText(
+		"Virt Record 001",
+	)
+})
+
+/** Attaches 120 Records over 15 days to the manual Budget, enough to virtualise its table. */
+async function seedLongBudget(page: Page) {
+	const base = fixture("populated")
+	const many = Array.from({ length: 120 }, (_, i) => {
+		const n = i + 1
+		const day = String((i % 15) + 1).padStart(2, "0")
+		const hour = String(8 + (i % 12)).padStart(2, "0")
+		const minute = String(i % 60).padStart(2, "0")
+		return {
+			id: `bvirt-r-${String(n).padStart(3, "0")}`,
+			title: `Budget Virt ${String(n).padStart(3, "0")}`,
+			amount: -10,
+			datetime: `2026-10-${day} ${hour}:${minute}`,
+			category_id: IDS.categories.groceries,
+			description: "",
+			people: [],
+			location_id: null,
+			to_location_id: null,
+			treatment_choice: { kind: "category" },
+			monthly_budget_choice: { kind: "category" },
+			revision: 1,
+		}
+	})
+	await seed(page, {
+		...base,
+		stores: {
+			...base.stores,
+			records: many,
+			allocations: [],
+			budget_records: many.map(r => ({ budget_id: IDS.budgets.manual, record_id: r.id })),
+		},
+	})
+}
+
+test("virtualised Budget detail and Budget Records sheet: mounts only rows near the viewport, keeps accessible counts and selection across off-screen rows", async ({
+	page,
+	isMobile,
+}) => {
+	await seedLongBudget(page)
+	await page.goto(`/budgets/${IDS.budgets.manual}`)
+	const main = page.getByRole("main")
+	const links = main.getByRole("link", { name: /^Open Budget Virt / })
+	await expect(links.first()).toBeVisible()
+
+	const mounted = await links.count()
+	expect(mounted).toBeGreaterThan(5)
+	expect(mounted).toBeLessThan(60)
+
+	// 120 Records across 15 days = 135 items (+ 1 header row in desktop table mode).
+	if (isMobile) {
+		await expect(main.getByRole("listitem").first()).toHaveAttribute("aria-setsize", "135")
+	} else {
+		await expect(main.getByRole("table")).toHaveAttribute("aria-rowcount", "136")
+	}
+
+	// Select all covers all 120 attached Records, including off-screen rows.
+	await main
+		.getByRole("checkbox", { name: "Select all attached Records", exact: true })
+		.filter({ visible: true })
+		.click()
+	await expect(page.getByText("120 selected · -$1,200.00", { exact: true })).toBeVisible()
+
+	// Scroll to the bottom of the page: the oldest row mounts already checked.
+	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+	const oldestBox = main.getByRole("checkbox", { name: "Select Budget Virt 001", exact: true })
+	await expect(oldestBox).toBeVisible()
+	await expect(oldestBox).toBeChecked()
+
+	// Budget Records sheet (category drill) also virtualises its 120 rows.
+	await page.evaluate(() => window.scrollTo(0, 0))
+	await main.getByRole("link", { name: /^Groceries / }).click()
+	const sheet = page.getByRole("dialog", { name: "Groceries", exact: true })
+	const sheetLinks = sheet.getByRole("link", { name: /^Open Budget Virt / })
+	await expect(sheetLinks.first()).toBeVisible()
+	expect(await sheetLinks.count()).toBeLessThan(60)
+	await expect(sheet.getByRole("listitem").first()).toHaveAttribute("aria-setsize", "135")
+	await sheet.getByRole("list").evaluate(el => {
+		let scroller: HTMLElement | null = el.parentElement
+		while (scroller && scroller.scrollHeight <= scroller.clientHeight) {
+			scroller = scroller.parentElement
+		}
+		if (scroller) scroller.scrollTop = scroller.scrollHeight
+	})
+	await expect(
+		sheet.getByRole("link", { name: "Open Budget Virt 001", exact: true }),
+	).toBeVisible()
+})
+
+test("virtualised Budget detail: rows that scroll into view appear in place, without replaying the list's entrance", async ({
+	page,
+}) => {
+	await seedLongBudget(page)
+	await page.goto(`/budgets/${IDS.budgets.manual}`)
+	const main = page.getByRole("main")
+	await expect(main.getByRole("link", { name: /^Open Budget Virt / }).first()).toBeVisible()
+	await settle(page)
+
+	const entrances = await page.evaluate(async () => {
+		const seen: string[] = []
+		const record = (event: AnimationEvent) => {
+			if (event.animationName.startsWith("row-")) seen.push(event.animationName)
+		}
+		const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
+		document.addEventListener("animationstart", record, true)
+		// Small steps, so each row that mounts is rendered again while it is still on screen.
+		for (let step = 0; step < 40; step++) {
+			window.scrollBy(0, 60)
+			await frame()
+			await frame()
+		}
+		document.removeEventListener("animationstart", record, true)
+		return { seen, scrolled: window.scrollY }
+	})
+	expect(entrances.scrolled, "the page scrolled past its first rows").toBeGreaterThan(1000)
+	expect(entrances.seen).toEqual([])
+})
+
 /** Where each visible Record link sits, and the opacity a person sees, by its title. */
 async function restingBoxes(page: Page) {
 	const links = page.getByRole("link", { name: /^Open / }).filter({ visible: true })
@@ -933,3 +1210,47 @@ async function restingBoxes(page: Page) {
 		}),
 	)
 }
+
+test("list URL state: a search left behind by the sidebar stays gone when the list is opened again, and Back and Forward still restore it", async ({
+	page,
+	isMobile,
+}) => {
+	const search = page.getByPlaceholder(RECORD_SEARCH).filter({ visible: true })
+	const open = async (name: string) => {
+		if (isMobile) await page.getByRole("button", { name: "Toggle Sidebar" }).first().click()
+		await page.getByRole("link", { name, exact: true }).filter({ visible: true }).click()
+		await expect(pageHeading(page)).toHaveText(name)
+	}
+	const shows = async (query: string) => {
+		await expect(page).toHaveURL(
+			url => url.pathname === "/records" && (url.searchParams.get("query") ?? "") === query,
+		)
+		await expect(search).toHaveValue(query)
+		await expect(page.getByText("FairPrice Run").filter({ visible: true })).toHaveCount(
+			query ? 0 : 1,
+		)
+	}
+	// The sidebar's own address, so opening the list again lands on the one its search started from.
+	await page.goto("/accounts")
+	await open("Records")
+	await shows("")
+	await search.fill("zzz")
+	await shows("zzz")
+
+	await open("Accounts")
+	await open("Records")
+	await shows("")
+
+	await page.goBack()
+	await expect(pageHeading(page)).toHaveText("Accounts")
+	await page.goBack()
+	await shows("zzz")
+	await page.goForward()
+	await page.goForward()
+	await shows("")
+
+	await search.fill("zzz")
+	await shows("zzz")
+	await open("Records")
+	await shows("")
+})

@@ -1,0 +1,286 @@
+{
+	"empty": {
+		"previews": [
+			[],
+			[],
+			[],
+			[],
+			[],
+			[],
+			[]
+		],
+		"hash": "13d3762759f75d63d3891cf465caa4fa9f118593a6a203afad986a4cf4686962"
+	},
+	"minimal": {
+		"previews": [
+			[],
+			[
+				{
+					"id": "only",
+					"datetime": "2026-10-03 12:00",
+					"index": 0,
+					"description": "Orchid coffee merchant",
+					"amount": -20,
+					"allocable_amount": -20,
+					"allocation_count": 0,
+					"is_pending": false,
+					"is_unallocated": true,
+					"is_duplicate": false,
+					"account": {
+						"id": "card",
+						"name": "card",
+						"opening_balance": 0,
+						"closed_at": null,
+						"bank": ""
+					}
+				}
+			],
+			[
+				{
+					"id": "only",
+					"datetime": "2026-10-03 12:00",
+					"index": 0,
+					"description": "Orchid coffee merchant",
+					"amount": -20,
+					"allocable_amount": -20,
+					"allocation_count": 0,
+					"is_pending": false,
+					"is_unallocated": true,
+					"is_duplicate": false,
+					"account": {
+						"id": "card",
+						"name": "card",
+						"opening_balance": 0,
+						"closed_at": null,
+						"bank": ""
+					}
+				}
+			],
+			[],
+			[],
+			[],
+			[]
+		],
+		"hash": "cf68afe485f46b1de699694f6a41ca29ac11eb443d35a9c9e2a889ac4b75e14c"
+	},
+	"adversarial": {
+		"previews": [
+			[],
+			{
+				"sha256": "70c92a4e29802cbd105d66402b65ce33597aa7afe8d2b1b9be54eef075fdfef9"
+			},
+			{
+				"sha256": "796244a143e9982b56f79cb49a05415ee08a69f0024ef4dc4352ebca9368ab68"
+			},
+			[],
+			[],
+			[
+				{
+					"id": "mask",
+					"datetime": "2026-10-03 12:00",
+					"index": 0,
+					"description": " POS XXXX-XXXX-XXXX-4444 and XXXX-XXXX-XXXX-8888 COFFEE  ",
+					"amount": -20,
+					"allocable_amount": -20,
+					"allocation_count": 0,
+					"is_pending": false,
+					"is_unallocated": true,
+					"is_duplicate": false,
+					"account": {
+						"id": "card",
+						"name": "Card café",
+						"bank": "Bank",
+						"opening_balance": 123.45,
+						"closed_at": null
+					}
+				}
+			],
+			[]
+		],
+		"hash": "facebe050a360af91e04308e3f4b8c6ad91c430c54930dd5cac86f7ed872c1bf"
+	},
+	"dismissed": {
+		"previews": [
+			[],
+			{
+				"sha256": "985a3bee23459819a080f503f7375733848cb8e9b150c13bc07f983aaff4aea1"
+			},
+			{
+				"sha256": "55808cdd0a1070ef198e9ea104efe72987901bbbd2c7d4fa8721ea453a4bef21"
+			},
+			[],
+			[],
+			[
+				{
+					"id": "mask",
+					"datetime": "2026-10-03 12:00",
+					"index": 0,
+					"description": " POS XXXX-XXXX-XXXX-4444 and XXXX-XXXX-XXXX-8888 COFFEE  ",
+					"amount": -20,
+					"allocable_amount": -20,
+					"allocation_count": 0,
+					"is_pending": false,
+					"is_unallocated": true,
+					"is_duplicate": false,
+					"account": {
+						"id": "card",
+						"name": "Card café",
+						"bank": "Bank",
+						"opening_balance": 123.45,
+						"closed_at": null
+					}
+				}
+			],
+			[]
+		],
+		"hash": "e70314e356467ad7bf7cd7e7a110d6a6f03969b45f508519b047a90fe3c1c78a"
+	},
+	"corpus": {
+		"previews": [
+			[],
+			{
+				"sha256": "440d9b22dd1446e6e4fe833b4c1bb5061678e1d9e1b2ba93908f4139f6db0822"
+			},
+			{
+				"sha256": "9fbdb94c26ab20851c0ac47e538a82a3646e97c0361dd047d25ac544e573b5ec"
+			},
+			[],
+			[],
+			[
+				{
+					"id": "mask",
+					"datetime": "2026-10-03 12:00",
+					"index": 0,
+					"description": " POS XXXX-XXXX-XXXX-4444 and XXXX-XXXX-XXXX-8888 COFFEE  ",
+					"amount": -20,
+					"allocable_amount": -20,
+					"allocation_count": 0,
+					"is_pending": false,
+					"is_unallocated": true,
+					"is_duplicate": false,
+					"account": {
+						"id": "card",
+						"name": "Card café",
+						"bank": "Bank",
+						"opening_balance": 123.45,
+						"closed_at": null
+					}
+				}
+			],
+			[]
+		],
+		"hash": "0b7be896be7ff5a9f370cc6f30dc76f73240fd79c24fba5927f89581ade30eee"
+	},
+	"generated": {
+		"previews": [
+			[],
+			{
+				"sha256": "e3fa8603ee6d4a3d940d41c24fdcf7c47f38400d48cc2223d7f06f4c96090c8b"
+			},
+			{
+				"sha256": "9c597521a84c19fb8adef03ab5e9bf2372d6abdc1decd34ee1ff0e55a10aae7a"
+			},
+			[],
+			[],
+			[
+				{
+					"id": "mask",
+					"datetime": "2026-10-03 12:00",
+					"index": 0,
+					"description": " POS XXXX-XXXX-XXXX-4444 and XXXX-XXXX-XXXX-8888 COFFEE  ",
+					"amount": -20,
+					"allocable_amount": -20,
+					"allocation_count": 0,
+					"is_pending": false,
+					"is_unallocated": true,
+					"is_duplicate": false,
+					"account": {
+						"id": "card",
+						"name": "Card café",
+						"bank": "Bank",
+						"opening_balance": 123.45,
+						"closed_at": null
+					}
+				}
+			],
+			[]
+		],
+		"hash": "9baf48bd9be597bca5f8771560d4059f548dbcb9507021ace421efbe95968f49"
+	},
+	"dense-1": {
+		"previews": [
+			[],
+			{
+				"sha256": "70c92a4e29802cbd105d66402b65ce33597aa7afe8d2b1b9be54eef075fdfef9"
+			},
+			{
+				"sha256": "ed6b8bf871d10dc4eec78f409e5e432d80dd68f6daac2adc1336c0c0111f14c2"
+			},
+			{
+				"sha256": "69b9c4a1ed648361047feee57a4070a0760506e428b602884c929bea9e0b2dd4"
+			},
+			[],
+			[
+				{
+					"id": "mask",
+					"datetime": "2026-10-03 12:00",
+					"index": 0,
+					"description": " POS XXXX-XXXX-XXXX-4444 and XXXX-XXXX-XXXX-8888 COFFEE  ",
+					"amount": -20,
+					"allocable_amount": -20,
+					"allocation_count": 0,
+					"is_pending": false,
+					"is_unallocated": true,
+					"is_duplicate": false,
+					"account": {
+						"id": "card",
+						"name": "Card café",
+						"bank": "Bank",
+						"opening_balance": 123.45,
+						"closed_at": null
+					}
+				}
+			],
+			[]
+		],
+		"hash": "86dc89862902baf78a268be48898198b1739997a2ff39751d03b86792078cac1"
+	},
+	"dense-3": {
+		"previews": [
+			[],
+			{
+				"sha256": "70c92a4e29802cbd105d66402b65ce33597aa7afe8d2b1b9be54eef075fdfef9"
+			},
+			{
+				"sha256": "4d47b04a4e554d656f37c60ad6a296f12ba4049c5e0cd3d4e4ed371c7713e958"
+			},
+			{
+				"sha256": "b3885af40d600ac52193969cc4710c9862a10b7bcda77df29c10b53e1a62bf97"
+			},
+			[],
+			[
+				{
+					"id": "mask",
+					"datetime": "2026-10-03 12:00",
+					"index": 0,
+					"description": " POS XXXX-XXXX-XXXX-4444 and XXXX-XXXX-XXXX-8888 COFFEE  ",
+					"amount": -20,
+					"allocable_amount": -20,
+					"allocation_count": 0,
+					"is_pending": false,
+					"is_unallocated": true,
+					"is_duplicate": false,
+					"account": {
+						"id": "card",
+						"name": "Card café",
+						"bank": "Bank",
+						"opening_balance": 123.45,
+						"closed_at": null
+					}
+				}
+			],
+			[]
+		],
+		"hash": "da1ea1b53421afc06691f1e542ca9544ea51b933a173b2b876a9d0d199f1e183"
+	}
+}

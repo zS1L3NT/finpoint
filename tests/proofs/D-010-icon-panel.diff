@@ -6,8 +6,8 @@ index 835d4292..4642567c 100644
  		[paginated],
  	)
  
--	if (recordsQuery === undefined || pageSize === undefined) return null
-+	if (recordsQuery === undefined || pageSize === undefined)
+-	if (recordsQuery === undefined || pageSize === undefined || paginated === undefined) return null
++	if (recordsQuery === undefined || pageSize === undefined || paginated === undefined)
 +		return (
 +			<div className="m-4 h-40 rounded-md bg-muted">
 +				<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24">

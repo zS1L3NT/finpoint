@@ -5,11 +5,14 @@
 // adds and removes ids. The row and select-all checkboxes take the page's `targetClassName` (the
 // Workflows one is a 44px target, D-080) so a click near one never opens the row's preview; the
 // day-group checkboxes keep the primitive's own target. The select-all checkbox carries
-// `data-select-all` so Clear can return focus to it.
+// `data-select-all` so Clear can return focus to it. Every checkbox subscribes to a store that
+// mirrors `selectedIds`, so ticking one re-renders that checkbox, its day group and select-all,
+// never the table's other rows; `selectColumn`, `rowCheckbox`, `allCheckbox` and `groupLeading`
+// keep one identity for the page's lifetime, so a table never remounts them.
 
 import type { ColumnDef } from "@tanstack/react-table"
-import { useEffect, useRef } from "react"
-import { Checkbox } from "@/components/ui/checkbox"
+import { memo, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react"
+import TableCheckbox, { type CheckState } from "@/components/table/table-checkbox"
 import { TABLE_WIDTH_CLASSNAMES } from "@/lib/table-width-classnames"
 
 type Options<T> = {
@@ -23,41 +26,176 @@ type Options<T> = {
 	targetClassName: string
 }
 
-export function useTableSelection<T extends { id: string }>({
-	rows,
-	selectedIds,
-	setSelectedIds,
-	rowLabel,
-	allLabel,
-	groupLabel,
-	targetClassName,
-}: Options<T>) {
-	const anchorId = useRef<string | null>(null)
-	const setIds = (ids: string[], pick: boolean) =>
-		setSelectedIds(prev =>
-			pick
-				? [...prev, ...ids.filter(id => !prev.includes(id))]
-				: prev.filter(id => !ids.includes(id)),
-		)
-	const toggleRow = (row: T, range: boolean) => {
-		const pick = !selectedIds.includes(row.id)
-		const order = rows.map(r => r.id)
-		const from = anchorId.current ? order.indexOf(anchorId.current) : -1
+const sameIds = (a: string[], b: string[]) =>
+	a === b || (a.length === b.length && a.every((id, i) => id === b[i]))
+
+class SelectionStore<T extends { id: string }> {
+	options: Options<T>
+	private ids: string[]
+	private picked: Set<string>
+	private anchorId: string | null = null
+	private listeners = new Set<() => void>()
+
+	constructor(options: Options<T>) {
+		this.options = options
+		this.ids = options.selectedIds
+		this.picked = new Set(options.selectedIds)
+	}
+
+	has = (id: string) => this.picked.has(id)
+
+	subscribe = (listener: () => void) => {
+		this.listeners.add(listener)
+		return () => {
+			this.listeners.delete(listener)
+		}
+	}
+
+	private notify() {
+		for (const listener of this.listeners) listener()
+	}
+
+	configure(options: Options<T>) {
+		this.options = options
+		this.sync(options.selectedIds)
+	}
+
+	sync(ids: string[]) {
+		if (sameIds(ids, this.ids)) return
+		this.ids = ids
+		this.picked = new Set(ids)
+		this.notify()
+	}
+
+	state(items: { id: string }[]): CheckState {
+		let count = 0
+		for (const item of items) if (this.picked.has(item.id)) count++
+		return count === 0 ? false : count === items.length ? true : "indeterminate"
+	}
+
+	setIds(ids: string[], pick: boolean) {
+		const next = pick
+			? [...this.ids, ...ids.filter(id => !this.picked.has(id))]
+			: this.ids.filter(id => !ids.includes(id))
+		this.sync(next)
+		this.options.setSelectedIds(next)
+	}
+
+	toggleRow(row: T, range: boolean) {
+		const pick = !this.picked.has(row.id)
+		const order = this.options.rows.map(r => r.id)
+		const from = this.anchorId ? order.indexOf(this.anchorId) : -1
 		const to = order.indexOf(row.id)
 		const ids =
 			range && from >= 0 && to >= 0
 				? order.slice(Math.min(from, to), Math.max(from, to) + 1)
 				: [row.id]
-		anchorId.current = row.id
-		setIds(ids, pick)
+		this.anchorId = row.id
+		this.setIds(ids, pick)
 	}
-	const groupState = (ids: string[]) => {
-		const picked = ids.filter(id => selectedIds.includes(id)).length
-		return picked === 0 ? false : picked === ids.length ? true : ("indeterminate" as const)
-	}
-	const allIds = rows.map(row => row.id)
-	const allState = groupState(allIds)
+}
+
+function useCheckState<T extends { id: string }>(
+	store: SelectionStore<T>,
+	items: () => { id: string }[],
+) {
+	return useSyncExternalStore(
+		store.subscribe,
+		() => store.state(items()),
+		() => false as CheckState,
+	)
+}
+
+function RowCheckbox<T extends { id: string }>({
+	store,
+	row,
+}: {
+	store: SelectionStore<T>
+	row: T
+}) {
+	const checked = useSyncExternalStore(
+		store.subscribe,
+		() => store.has(row.id),
+		() => false,
+	)
+	return (
+		<TableCheckbox
+			checked={checked}
+			// The checkbox handles its own click, so Shift is known and the row never opens.
+			onClick={event => {
+				event.preventDefault()
+				store.toggleRow(row, event.shiftKey)
+			}}
+			aria-label={store.options.rowLabel(row)}
+			className={store.options.targetClassName}
+		/>
+	)
+}
+
+function AllCheckbox<T extends { id: string }>({
+	store,
+	rows,
+}: {
+	store: SelectionStore<T>
+	rows: T[]
+}) {
+	const state = useCheckState(store, () => rows)
+	return (
+		<TableCheckbox
+			data-select-all
+			checked={state}
+			disabled={!rows.length}
+			onClick={() =>
+				store.setIds(
+					rows.map(row => row.id),
+					state !== true,
+				)
+			}
+			aria-label={store.options.allLabel}
+			className={store.options.targetClassName}
+		/>
+	)
+}
+
+function GroupCheckbox<T extends { id: string }>({
+	store,
+	groupKey,
+	rows,
+}: {
+	store: SelectionStore<T>
+	groupKey: string
+	rows: T[]
+}) {
+	const state = useCheckState(store, () => rows)
+	return (
+		<span className="flex w-6 shrink-0 justify-center">
+			<TableCheckbox
+				checked={state}
+				onClick={() =>
+					store.setIds(
+						rows.map(row => row.id),
+						state !== true,
+					)
+				}
+				aria-label={store.options.groupLabel(groupKey)}
+			/>
+		</span>
+	)
+}
+
+const MemoRowCheckbox = memo(RowCheckbox) as typeof RowCheckbox
+const MemoAllCheckbox = memo(AllCheckbox) as typeof AllCheckbox
+const MemoGroupCheckbox = memo(GroupCheckbox) as typeof GroupCheckbox
+
+export function useTableSelection<T extends { id: string }>(options: Options<T>) {
+	const { rows, selectedIds, setSelectedIds } = options
+	const [store] = useState(() => new SelectionStore(options))
+	useLayoutEffect(() => {
+		store.configure(options)
+	})
+
 	const clearSelection = () => {
+		store.sync([])
 		setSelectedIds([])
 		const box = [...document.querySelectorAll<HTMLElement>("[data-select-all]")].find(
 			element => element.offsetParent,
@@ -73,55 +211,37 @@ export function useTableSelection<T extends { id: string }>({
 				return
 			if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="listbox"]'))
 				return
+			store.sync([])
 			setSelectedIds([])
 		}
 		window.addEventListener("keydown", onKeyDown)
 		return () => window.removeEventListener("keydown", onKeyDown)
-	}, [hasSelection, setSelectedIds])
+	}, [hasSelection, setSelectedIds, store])
 
-	const rowCheckbox = (row: T) => (
-		<Checkbox
-			checked={selectedIds.includes(row.id)}
-			// The checkbox handles its own click, so Shift is known and the row never opens.
-			onClick={event => {
-				event.preventDefault()
-				toggleRow(row, event.shiftKey)
-			}}
-			aria-label={rowLabel(row)}
-			className={targetClassName}
-		/>
-	)
-	const allCheckbox = (
-		<Checkbox
-			data-select-all
-			checked={allState}
-			disabled={!allIds.length}
-			onCheckedChange={() => setIds(allIds, allState !== true)}
-			aria-label={allLabel}
-			className={targetClassName}
-		/>
-	)
-	const selectColumn: ColumnDef<T> = {
-		id: "select",
-		meta: { width: `${TABLE_WIDTH_CLASSNAMES.CHECKBOX} px-0` },
-		header: () => <div className="flex justify-center">{allCheckbox}</div>,
-		cell: ({ row }) => (
-			<div className="flex items-center justify-center">{rowCheckbox(row.original)}</div>
-		),
-	}
-	const groupLeading = (key: string, dayRows: T[]) => {
-		const ids = dayRows.map(row => row.id)
-		const state = groupState(ids)
-		return (
-			<span className="flex w-6 shrink-0 justify-center">
-				<Checkbox
-					checked={state}
-					onCheckedChange={() => setIds(ids, state !== true)}
-					aria-label={groupLabel(key)}
-				/>
-			</span>
-		)
-	}
+	const allCheckbox = useMemo(() => <MemoAllCheckbox store={store} rows={rows} />, [store, rows])
+	const stable = useMemo(() => {
+		const selectColumn: ColumnDef<T> = {
+			id: "select",
+			meta: { width: `${TABLE_WIDTH_CLASSNAMES.CHECKBOX} px-0` },
+			header: ({ table }) => (
+				<div className="flex justify-center">
+					<MemoAllCheckbox store={store} rows={table.options.data} />
+				</div>
+			),
+			cell: ({ row }) => (
+				<div className="flex items-center justify-center">
+					<MemoRowCheckbox store={store} row={row.original} />
+				</div>
+			),
+		}
+		return {
+			selectColumn,
+			rowCheckbox: (row: T) => <MemoRowCheckbox store={store} row={row} />,
+			groupLeading: (key: string, dayRows: T[]) => (
+				<MemoGroupCheckbox store={store} groupKey={key} rows={dayRows} />
+			),
+		}
+	}, [store])
 
-	return { selectColumn, allCheckbox, rowCheckbox, groupLeading, clearSelection }
+	return { allCheckbox, clearSelection, ...stable }
 }

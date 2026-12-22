@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from "bun:test"
+import { liveQuery } from "dexie"
 import { db } from "@/data/db"
 import { exportData, importData, parseImportFile } from "@/data/export-import"
 import { contribution } from "@/logic/analytics"
@@ -707,4 +708,64 @@ test("Records and a Budget's Records: a Record shows its Category and Monthly Bu
 	})
 	await db.budget_records.put({ budget_id: budget.id, record_id: id })
 	expect((await getBudget(budget.id)).records[0]?.category.name).toBe(category)
+})
+
+test("Records list: live queries with a date filter refresh when Records, Allocations or People change", async () => {
+	const seen: Awaited<ReturnType<typeof listRecords>>[] = []
+	const wakes: Array<() => boolean> = []
+	const waitFor = (
+		predicate: (rows: Awaited<ReturnType<typeof listRecords>>) => boolean,
+		label: string,
+	) =>
+		new Promise<void>((resolve, reject) => {
+			const check = () => {
+				const latest = seen.at(-1)
+				if (!latest || !predicate(latest)) return false
+				clearTimeout(timer)
+				resolve()
+				return true
+			}
+			const timer = setTimeout(
+				() => reject(new Error(`timed out waiting for ${label}`)),
+				1000,
+			)
+			if (!check()) wakes.push(check)
+		})
+	const sub = liveQuery(() =>
+		listRecords({ start_date: "2026-10-01", end_date: "2026-10-05", category_ids: [category] }),
+	).subscribe(rows => {
+		seen.push(rows)
+		for (let i = wakes.length - 1; i >= 0; i--) {
+			const wake = wakes[i]
+			if (wake?.()) wakes.splice(i, 1)
+		}
+	})
+	try {
+		await waitFor(rows => rows.length === 0, "initial empty range")
+
+		const id = await createRecord(
+			lunch({ title: "Meal", datetime: "2026-10-02T12:00", people: ["Sam", "Alex"] }),
+		)
+		await waitFor(
+			rows =>
+				rows.length === 1 &&
+				rows[0]?.is_incomplete === true &&
+				rows[0]?.people.join(",") === "Alex,Sam",
+			"record added in range",
+		)
+
+		await bank("s-live-r", -10, "2026-10-02 12:00")
+		await db.allocations.put({ statement_id: "s-live-r", record_id: id, amount: -10 })
+		await waitFor(rows => rows[0]?.is_incomplete === false, "allocation completed")
+
+		await createRecord(
+			lunch({ title: "Earlier", datetime: "2026-09-10T12:00", people: ["Sam"] }),
+		)
+		await waitFor(
+			rows => rows[0]?.people.join(",") === "Sam,Alex",
+			"global people frequency updated from outside date range",
+		)
+	} finally {
+		sub.unsubscribe()
+	}
 })

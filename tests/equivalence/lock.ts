@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto"
 import { linkSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { setTimeout as sleep } from "node:timers/promises"
 
-// A lock file that a process takes in one atomic step. The owner record ("<pid> <token>") is
+// A lock file that a process takes in one atomic step. The owner record ("<pid> <token> <checkout>") is
 // written in full to a private temporary file, which is then hard-linked to the lock path:
 // link fails if anything is already there, so no other process ever sees a lock without its
 // owner. A lock is held for as long as its file exists, even after its holder has died: taking
@@ -17,7 +18,7 @@ export type Lock = { path: string; token: string }
  * (tests use it to pause there).
  */
 export function acquire(path: string, beforePublish?: () => void): Lock | undefined {
-	const token = `${process.pid} ${randomUUID()}`
+	const token = `${process.pid} ${randomUUID()} ${process.cwd()}`
 	const temporary = `${path}.${randomUUID()}.tmp`
 	writeFileSync(temporary, token, { flag: "wx" })
 	try {
@@ -60,5 +61,30 @@ function alive(pid: number) {
 		return true
 	} catch (error) {
 		return (error as NodeJS.ErrnoException).code === "EPERM"
+	}
+}
+
+/** Waits for a live holder; abandoned locks retain the manual-clear safety contract above. */
+export async function acquireWaiting(path: string, waitMs: number): Promise<Lock> {
+	const deadline = Date.now() + waitMs
+	let nextMessage = 0
+	while (true) {
+		const held = acquire(path)
+		if (held) return held
+		const pid = abandoned(path)
+		if (pid)
+			throw new Error(
+				`${path} was left by a run (PID ${pid}) that has exited. If no equivalence or bench run is active, delete it and rerun.`,
+			)
+		if (Date.now() >= deadline)
+			throw new Error(`Timed out waiting for ${path} (holder: ${owner(path) ?? "unknown"}).`)
+		if (Date.now() >= nextMessage) {
+			const [pid, , ...checkout] = (owner(path) ?? "unknown").split(" ")
+			console.log(
+				`Waiting for ${checkout.join(" ") || "another checkout"} (PID ${pid}) to release ${path}…`,
+			)
+			nextMessage = Date.now() + 60_000
+		}
+		await sleep(Math.min(1_000, Math.max(0, deadline - Date.now())))
 	}
 }

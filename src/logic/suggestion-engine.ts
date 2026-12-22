@@ -1,17 +1,20 @@
 // Owns: the pure suggestion model: how a bank description, time and amount point to the Record
 // fields past Records chose, and the weights that tune it.
 // Invariants: plain data in (SuggestionTables), chips and weights out, with no Dexie; a Location
-// suggestion is one Location or a from-to pair (D-071).
+// suggestion is one Location or a from-to pair (D-071); a model built for the same tables answers
+// the same, whichever Statement it is asked about first, and the speed-ups (token groups, parsed
+// clocks) never change a score, a sum's order or the order ties are met in.
 
-import { DateTime } from "luxon"
+import { DateTime, Settings } from "luxon"
 import type { AllocationRow, CategoryRow, MonthlyBudgetRow, StatementRow } from "@/data/db"
 import { expandKnownLocations, locationLabel } from "@/lib/locations"
+import { noSlices, type Turn } from "@/lib/time-slices"
 import { parseDatetime, pluralize } from "@/lib/utils"
 import type { resolveRecordChoices } from "@/logic/record-choices"
 import { descriptionSimilarity, descriptionTokens } from "@/logic/similarity"
 import type { LocationValue, RuleField } from "@/types"
 
-const MIN_CHIP_SHARE = 0.25
+export const MIN_CHIP_SHARE = 0.25
 
 /** A Record as the learner reads it: its Locations as the text a person types. */
 export type LearnedRecord = ReturnType<typeof resolveRecordChoices> & {
@@ -27,10 +30,23 @@ export type SuggestionTables = {
 	monthlyBudgets: MonthlyBudgetRow[]
 }
 
+type Group = {
+	id: number
+	has: Set<string>
+	norm: number
+	known: string[]
+	knownNorm: number
+	keys: string[]
+}
+
 type Example = {
 	statement: StatementRow
 	record: LearnedRecord
+	recordIndex: number
 	tokens: string[]
+	group: Group
+	order: number
+	records: number
 }
 
 /** People chips each offer one person to add; a Location chip offers a whole place. */
@@ -81,14 +97,56 @@ const CHIP_LIMIT: Record<RuleField, number> = {
 
 const hourUnlessMidnight = (at: DateTime) => (at.hour === 0 && at.minute === 0 ? null : at.hour)
 
-export function createModel({ statements, records, allocations }: SuggestionTables) {
+const CLOCK = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/
+const AROUND = 3 * 3_600_000
+
+/**
+ * A Record's datetime as milliseconds and the hour of day (null at midnight), read as Luxon reads
+ * it. A plain date and time away from any clock change is read directly; anything else (a
+ * skipped or repeated hour, an impossible date) goes through Luxon.
+ */
+function clockOf(datetime: string, direct: boolean): { ms: number; hour: number | null } {
+	const found = direct ? CLOCK.exec(datetime) : null
+	if (found) {
+		const [year, month, day, hour, minute] = found.slice(1).map(Number) as [
+			number,
+			number,
+			number,
+			number,
+			number,
+		]
+		const at = new Date(year, month - 1, day, hour, minute)
+		const ms = at.getTime()
+		if (
+			year >= 100 &&
+			at.getFullYear() === year &&
+			at.getMonth() === month - 1 &&
+			at.getDate() === day &&
+			at.getHours() === hour &&
+			at.getMinutes() === minute &&
+			new Date(ms - AROUND).getTimezoneOffset() === at.getTimezoneOffset() &&
+			new Date(ms + AROUND).getTimezoneOffset() === at.getTimezoneOffset()
+		)
+			return { ms, hour: hour === 0 && minute === 0 ? null : hour }
+	}
+	const at = parseDatetime(datetime)
+	return { ms: at.toMillis(), hour: hourUnlessMidnight(at) }
+}
+
+/** `turn` is awaited between steps, so a large workspace builds in short slices. */
+export async function createModel(
+	{ statements, records, allocations }: SuggestionTables,
+	turn: Turn = noSlices,
+) {
 	const { tokensOf, weight, shared, similarity, compare } = descriptionSimilarity(statements)
+	await turn()
 
 	const keyTokens = (tokens: string[]) =>
 		tokens
 			.filter(shared)
 			.sort((a, b) => weight(b) - weight(a))
 			.slice(0, 3)
+	const total = (words: string[]) => words.reduce((sum, token) => sum + weight(token), 0)
 
 	const recordsPerStatement = new Map<string, number>()
 	for (const allocation of allocations)
@@ -97,44 +155,93 @@ export function createModel({ statements, records, allocations }: SuggestionTabl
 			(recordsPerStatement.get(allocation.statement_id) ?? 0) + 1,
 		)
 	const statementsById = new Map(statements.map(s => [s.id, s]))
-	const recordsById = new Map(records.map(r => [r.id, r]))
+	const recordIndexes = new Map(records.map((r, i) => [r.id, i]))
+	const groups = new Map<string, Group>()
+	const groupOf = (tokens: string[]) => {
+		const key = tokens.join(" ")
+		const known = groups.get(key)
+		if (known) return known
+		const knownTokens = tokens.filter(shared)
+		const group = {
+			id: groups.size,
+			has: new Set(tokens),
+			norm: total(tokens),
+			known: knownTokens,
+			knownNorm: total(knownTokens),
+			keys: keyTokens(tokens),
+		}
+		groups.set(key, group)
+		return group
+	}
 	const examples: Example[] = []
 	const postings = new Map<string, Example[]>()
 	for (const allocation of allocations) {
+		await turn()
 		const statement = statementsById.get(allocation.statement_id)
-		const record = recordsById.get(allocation.record_id)
-		if (!statement || !record) continue
-		const example = { statement, record, tokens: tokensOf.get(statement.id) ?? [] }
+		const recordIndex = recordIndexes.get(allocation.record_id)
+		const record = recordIndex === undefined ? undefined : records[recordIndex]
+		if (!statement || !record || recordIndex === undefined) continue
+		const tokens = tokensOf.get(statement.id) ?? []
+		const group = groupOf(tokens)
+		const example = {
+			statement,
+			record,
+			recordIndex,
+			tokens,
+			group,
+			order: examples.length,
+			records: recordsPerStatement.get(statement.id) ?? 1,
+		}
 		examples.push(example)
-		for (const token of keyTokens(example.tokens)) {
+		for (const token of group.keys) {
 			const list = postings.get(token)
 			if (list) list.push(example)
 			else postings.set(token, [example])
 		}
 	}
+	await turn()
 
+	const seen = new Uint32Array(examples.length)
+	const scored = new Uint32Array(groups.size)
+	const scores = new Float64Array(groups.size)
+	const shapes = new Float64Array(groups.size)
+	let queries = 0
 	const neighbours = (tokens: string[], threshold: number) => {
+		queries++
 		const known = tokens.filter(shared)
-		const seen = new Set<Example>()
+		const queryNorm = total(tokens)
+		const knownNorm = total(known)
 		const result: { example: Example; similarity: number; shape: number }[] = []
 		for (const token of keyTokens(tokens))
 			for (const example of postings.get(token) ?? []) {
-				if (seen.has(example)) continue
-				seen.add(example)
-				const score = similarity(tokens, example.tokens)
-				const shape = similarity(known, example.tokens.filter(shared))
+				if (seen[example.order] === queries) continue
+				seen[example.order] = queries
+				const { group } = example
+				if (scored[group.id] !== queries) {
+					scored[group.id] = queries
+					let overlap = 0
+					for (const word of tokens) overlap += group.has.has(word) ? weight(word) : 0
+					const scale = Math.sqrt(queryNorm * group.norm)
+					scores[group.id] = scale ? overlap / scale : 0
+					let kept = 0
+					for (const word of known) kept += group.has.has(word) ? weight(word) : 0
+					const shapeScale = Math.sqrt(knownNorm * group.knownNorm)
+					shapes[group.id] = shapeScale ? kept / shapeScale : 0
+				}
+				const score = scores[group.id] ?? 0
+				const shape = shapes[group.id] ?? 0
 				if (Math.max(score, shape) >= threshold)
 					result.push({ example, similarity: score, shape })
 			}
 		return result
 	}
 
-	const titled = new Map<string, LearnedRecord[]>()
-	for (const record of records) {
+	const titled = new Map<string, number[]>()
+	for (const [i, record] of records.entries()) {
 		const key = record.title.toLowerCase()
 		const list = titled.get(key)
-		if (list) list.push(record)
-		else titled.set(key, [record])
+		if (list) list.push(i)
+		else titled.set(key, [i])
 	}
 	const firstUse = new Map<string, string>()
 	for (const record of records)
@@ -146,15 +253,33 @@ export function createModel({ statements, records, allocations }: SuggestionTabl
 		words: descriptionTokens(person),
 		first,
 	}))
+	await turn()
 
-	const times = new Map<string, { ms: number; hour: number | null }>()
+	const direct = Settings.defaultZone.type === "system"
+	const ms: number[] = []
+	const hours: (number | null)[] = []
 	for (const record of records) {
-		const at = parseDatetime(record.datetime)
-		times.set(record.id, {
-			ms: at.toMillis(),
-			hour: hourUnlessMidnight(at),
-		})
+		await turn()
+		const clock = clockOf(record.datetime, direct)
+		ms.push(clock.ms)
+		hours.push(clock.hour)
 	}
+
+	let byDay: Map<string, LearnedRecord[]> | undefined
+	const recordsOn = (day: string) => {
+		if (!byDay) {
+			byDay = new Map()
+			for (const record of records) {
+				const key = record.datetime.slice(0, 10)
+				const list = byDay.get(key)
+				if (list) list.push(record)
+				else byDay.set(key, [record])
+			}
+		}
+		return byDay.get(day) ?? []
+	}
+	let monthly: ReturnType<typeof recurringGroups> | undefined
+	const recurring = () => (monthly ??= recurringGroups(keyTokens, tokensOf, statements))
 
 	return {
 		tokensOf,
@@ -169,11 +294,14 @@ export function createModel({ statements, records, allocations }: SuggestionTabl
 		titled,
 		people,
 		records,
-		times,
+		ms,
+		hours,
+		recordsOn,
+		recurring,
 	}
 }
 
-export type Model = ReturnType<typeof createModel>
+export type Model = Awaited<ReturnType<typeof createModel>>
 
 /** How much each signal counts when suggesting one field; learnWeights fits them per workspace. */
 export type Weights = {
@@ -211,12 +339,12 @@ export const DEFAULT_WEIGHTS: Weights = {
 
 const FIELD_DEFAULTS: Partial<Record<RuleField, Partial<Weights>>> = { location: { title: 0.5 } }
 
-const startingWeights = (field: RuleField): Weights => ({
+export const startingWeights = (field: RuleField): Weights => ({
 	...DEFAULT_WEIGHTS,
 	...FIELD_DEFAULTS[field],
 })
 
-const CHOICES: { [K in keyof Weights]: number[] } = {
+export const CHOICES: { [K in keyof Weights]: number[] } = {
 	halfLife: [14, 30, 60, 120, 240, 480, 100_000],
 	price: [1, 2, 4, 8],
 	hour: [1, 2, 4],
@@ -231,8 +359,9 @@ export const MIN_CASES = 20
 /** Most recent Records replayed when learning; older ones still serve as history. */
 export const LEARN_SAMPLE = 300
 
-type Clue = {
+export type Clue = {
 	record: LearnedRecord
+	recordIndex: number
 	similarity: number
 	shape: number
 	days: number
@@ -241,12 +370,12 @@ type Clue = {
 	recordsPerStatement: number
 }
 
-type Evidence = {
+export type Evidence = {
 	statements: Clue[]
-	titled: { record: LearnedRecord; days: number }[]
+	titled: { record: LearnedRecord; recordIndex: number; days: number }[]
 }
 
-function gather(
+export function gather(
 	model: Model,
 	input: {
 		statements: StatementRow[]
@@ -265,8 +394,8 @@ function gather(
 	const usable = (record: LearnedRecord) =>
 		record.id !== input.exclude && (!input.before || record.datetime < input.before)
 	const nowMs = now.toMillis()
-	const days = (record: LearnedRecord) =>
-		Math.max(0, (nowMs - (model.times.get(record.id)?.ms ?? nowMs)) / 86_400_000)
+	const days = (recordIndex: number) =>
+		Math.max(0, (nowMs - (model.ms[recordIndex] ?? nowMs)) / 86_400_000)
 	const at = input.datetime ? parseDatetime(input.datetime.replace("T", " ")) : null
 	const hour = at?.isValid ? hourUnlessMidnight(at) : null
 
@@ -283,13 +412,14 @@ function gather(
 				statement.amount && example.statement.amount
 					? Math.abs(Math.log(statement.amount / example.statement.amount))
 					: 1
-			const then = model.times.get(example.record.id)?.hour ?? null
+			const then = model.hours[example.recordIndex] ?? null
 			const gap = hour === null || then === null ? null : Math.abs(hour - then)
 			statements.push({
 				record: example.record,
+				recordIndex: example.recordIndex,
 				similarity,
 				shape,
-				days: days(example.record),
+				days: days(example.recordIndex),
 				price:
 					Math.abs(statement.amount - example.statement.amount) < 0.005
 						? "same"
@@ -297,17 +427,22 @@ function gather(
 							? "near"
 							: "other",
 				hours: gap === null ? null : Math.min(gap, 24 - gap),
-				recordsPerStatement: model.recordsPerStatement.get(example.statement.id) ?? 1,
+				recordsPerStatement: example.records,
 			})
 		}
 	}
-	const titled = (model.titled.get(input.title?.trim().toLowerCase() ?? "") ?? [])
-		.filter(usable)
-		.map(record => ({ record, days: days(record) }))
+	const titled = (model.titled.get(input.title?.trim().toLowerCase() ?? "") ?? []).flatMap(
+		recordIndex => {
+			const record = model.records[recordIndex]
+			return record && usable(record)
+				? [{ record, recordIndex, days: days(recordIndex) }]
+				: []
+		},
+	)
 	return { statements, titled }
 }
 
-function weigh(clue: Clue, w: Weights) {
+export function weigh(clue: Clue, w: Weights) {
 	const [likeness, trust] =
 		clue.similarity >= w.threshold
 			? [clue.similarity, 1]
@@ -395,41 +530,6 @@ function rank(evidence: Evidence, field: RuleField, w: Weights) {
 	return [...scores.entries()].sort(([, a], [, b]) => b.score - a.score)
 }
 
-function topValue(evidence: Evidence, field: RuleField, w: Weights) {
-	const scores = new Map<string, number>()
-	const add = (clues: { record: LearnedRecord; weight: number }[], share: number) => {
-		const total = clues.reduce((sum, clue) => sum + clue.weight, 0)
-		if (!total) return 0
-		for (const { record, weight } of clues)
-			if (weight)
-				for (const value of FIELD_VALUES[field](record))
-					scores.set(value, (scores.get(value) ?? 0) + (weight / total) * share)
-		return share
-	}
-	const statements = evidence.statements.map(clue => ({
-		record: clue.record,
-		weight: weigh(clue, w),
-	}))
-	const titled =
-		field === "title"
-			? []
-			: evidence.titled.map(({ record, days }) => ({
-					record,
-					weight: 0.5 ** (days / w.halfLife),
-				}))
-	const fromStatements = add(statements, 1)
-	const fromTitle = add(titled, fromStatements ? w.title : 1)
-	const scale = fromStatements + fromTitle
-	let best: string | null = null
-	let top = 0
-	for (const [value, score] of scores)
-		if (score > top) {
-			top = score
-			best = value
-		}
-	return best && scale && top / scale >= MIN_CHIP_SHARE ? best : null
-}
-
 export function allocatedStatements(tables: SuggestionTables) {
 	const statements = new Map(tables.statements.map(s => [s.id, s]))
 	const allocated = new Map<string, StatementRow[]>()
@@ -446,7 +546,7 @@ export function allocatedStatements(tables: SuggestionTables) {
 export const byDate = (records: LearnedRecord[]) =>
 	[...records].sort((a, b) => a.datetime.localeCompare(b.datetime))
 
-function namedPeople(model: Model, statements: StatementRow[], before?: string) {
+export function namedPeople(model: Model, statements: StatementRow[], before?: string) {
 	const descriptions = statements.map(s => new Set(descriptionTokens(s.description)))
 	return model.people
 		.filter(
@@ -475,79 +575,13 @@ function companionsOf(model: Model, chosen: string[], before?: string) {
 }
 
 /**
- * Fits each field's weights by replaying sampled Records against earlier Records only. A fit stays
- * only if it also does at least as well as the defaults on the newest quarter.
- */
-export function learnWeights(
-	model: Model,
-	sample: LearnedRecord[],
-	allocated: Map<string, StatementRow[]>,
-): LearnedWeights {
-	const cases = sample.map(record => {
-		const statements = allocated.get(record.id) ?? []
-		return {
-			record,
-			statements,
-			evidence: gather(model, {
-				statements,
-				title: record.title,
-				datetime: record.datetime,
-				before: record.datetime,
-				exclude: record.id,
-			}),
-		}
-	})
-	const fields = {} as Record<RuleField, Weights>
-	for (const field of Object.keys(FIELD_VALUES) as RuleField[]) {
-		const relevant = cases.flatMap(({ record, statements, evidence }) => {
-			const actual = FIELD_VALUES[field](record)
-			return actual.length && (field !== "title" || statements.length)
-				? [{ actual, evidence }]
-				: []
-		})
-		const hits = (list: typeof relevant, w: Weights) =>
-			list.filter(({ actual, evidence }) =>
-				actual.includes(topValue(evidence, field, w) ?? ""),
-			).length
-		const train = relevant.slice(0, Math.floor(relevant.length * 0.75))
-		const check = relevant.slice(train.length)
-		let weights = startingWeights(field)
-		if (train.length >= MIN_CASES) {
-			let best = hits(train, weights)
-			const margin = Math.max(2, train.length * 0.02)
-			for (let pass = 0; pass < 2; pass++)
-				for (const key of Object.keys(CHOICES) as (keyof Weights)[])
-					for (const choice of CHOICES[key]) {
-						const trial = { ...weights, [key]: choice }
-						const score = hits(train, trial)
-						if (score > best + margin) {
-							best = score
-							weights = trial
-						}
-					}
-			if (hits(check, weights) < hits(check, startingWeights(field)))
-				weights = startingWeights(field)
-		}
-		fields[field] = weights
-	}
-
-	let right = 0
-	let wrong = 0
-	for (const { record, statements } of cases)
-		for (const person of namedPeople(model, statements, record.datetime))
-			if (record.people.includes(person)) right++
-			else wrong++
-	return { fields, namedPeople: right >= wrong }
-}
-
-/**
  * Ranks every field value the matching past Records used and offers the leaders as chips with
  * their reasons. Replays pass `before` and `exclude` so only earlier Records count, and skip the
  * recurring check.
  */
 export function suggest(
 	model: Model,
-	{ categories, monthlyBudgets, statements: allStatements }: SuggestionTables,
+	{ categories, monthlyBudgets }: SuggestionTables,
 	weights: LearnedWeights,
 	input: {
 		statements: StatementRow[]
@@ -576,12 +610,9 @@ export function suggest(
 			const day = input.datetime?.slice(0, 10)
 			const sameDay =
 				day && !input.before
-					? model.records
-							.filter(
-								record =>
-									record.id !== input.exclude &&
-									record.datetime.slice(0, 10) === day,
-							)
+					? model
+							.recordsOn(day)
+							.filter(record => record.id !== input.exclude)
 							.flatMap(record => [record.location, record.to_location])
 					: []
 			ranked.location = expandKnownLocations([
@@ -620,12 +651,17 @@ export function suggest(
 		chips.splice(0, chips.length, ...rest)
 	}
 
+	const today = DateTime.now()
 	const group =
 		input.before || chips.some(c => c.field === "monthly_budget_id")
 			? undefined
-			: recurringGroups(model, allStatements, DateTime.now()).find(g =>
-					input.statements.some(s => g.ids.has(s.id)),
-				)
+			: model
+					.recurring()
+					.find(
+						g =>
+							!(today.diff(g.last, "days").days > 70) &&
+							input.statements.some(s => g.ids.has(s.id)),
+					)
 	if (group) {
 		const counts = new Map<string, number>()
 		for (const example of model.examples)
@@ -644,12 +680,16 @@ export function suggest(
 	return { chips, ranked }
 }
 
-function recurringGroups(model: Model, statements: StatementRow[], today: DateTime) {
+/** Monthly charges: negative Statements of one Account and wording, steady and a month apart. */
+function recurringGroups(
+	keyTokens: (tokens: string[]) => string[],
+	tokensOf: Map<string, string[]>,
+	statements: StatementRow[],
+) {
 	const groups = new Map<string, StatementRow[]>()
 	for (const statement of statements) {
 		if (statement.amount >= 0) continue
-		const words = model
-			.keyTokens(model.tokensOf.get(statement.id) ?? [])
+		const words = keyTokens(tokensOf.get(statement.id) ?? [])
 			.slice(0, 2)
 			.join(" ")
 		if (!words) continue
@@ -668,7 +708,7 @@ function recurringGroups(model: Model, statements: StatementRow[], today: DateTi
 		const median = amounts[Math.floor(amounts.length / 2)] ?? 0
 		const steady = amounts.every(amount => Math.abs(amount - median) <= median * 0.25)
 		const last = dates.at(-1)
-		if (!monthly || !steady || !last || today.diff(last, "days").days > 70) return []
-		return [{ key, ids: new Set(rows.map(s => s.id)) }]
+		if (!monthly || !steady || !last) return []
+		return [{ key, last, ids: new Set(rows.map(s => s.id)) }]
 	})
 }

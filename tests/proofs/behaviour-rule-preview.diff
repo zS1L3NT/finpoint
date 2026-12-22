@@ -1,0 +1,12 @@
+diff --git a/src/logic/statement-rules.ts b/src/logic/statement-rules.ts
+--- a/src/logic/statement-rules.ts
++++ b/src/logic/statement-rules.ts
+@@ -186,7 +186,7 @@
+ 		(await db.statements.toArray()).filter(s => matchesStatement(rule, s)).map(s => s.id),
+ 	)
+ 	if (!ids.size) return []
+-	return (await listStatements()).filter(s => ids.has(s.id))
++	return await listStatements()
+ }
+ 
+ export type RuleRecommendation = {

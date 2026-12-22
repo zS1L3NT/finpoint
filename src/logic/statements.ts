@@ -79,23 +79,12 @@ export async function listStatements(filters: StatementFilters = {}) {
 		? (await db.statements.bulkGet(filters.ids)).filter(s => !!s)
 		: await db.statements.toArray()
 
-	const q = (filters.query ?? "").trim().toLowerCase()
-	if (q) {
-		rows = rows.filter(statement =>
-			maskDescription(statement.description).toLowerCase().includes(q),
-		)
-	}
+	rows = filterStatementValues(rows, filters)
 	if (filters.account_id) rows = rows.filter(s => s.account_id === filters.account_id)
 	if (filters.exclude_ids?.length) {
 		const excluded = new Set(filters.exclude_ids)
 		rows = rows.filter(s => !excluded.has(s.id))
 	}
-	const { start_date, end_date } = filters
-	if (start_date) rows = rows.filter(s => s.datetime.slice(0, 10) >= start_date)
-	if (end_date) rows = rows.filter(s => s.datetime.slice(0, 10) <= end_date)
-	const { min_amount, max_amount } = filters
-	if (min_amount !== undefined) rows = rows.filter(s => s.amount >= min_amount)
-	if (max_amount !== undefined) rows = rows.filter(s => s.amount <= max_amount)
 	if (filters.is_pending === true) rows = rows.filter(s => s.is_pending === 1)
 	if (filters.is_pending === false) rows = rows.filter(s => s.is_pending === 0)
 
@@ -107,6 +96,36 @@ export async function listStatements(filters: StatementFilters = {}) {
 		enriched = enriched.filter(s => !s.account.closed_at)
 
 	return enriched.sort(compareStatements)
+}
+
+/** Filters an ordered, enriched snapshot without reading persistence or changing its order. */
+export function filterStatements(
+	statements: Statement[],
+	filters: Omit<StatementFilters, "ids" | "exclude_ids"> = {},
+): Statement[] {
+	let rows = filterStatementValues(statements, filters)
+	if (filters.account_id) rows = rows.filter(s => s.account.id === filters.account_id)
+	if (filters.is_pending !== undefined)
+		rows = rows.filter(s => s.is_pending === filters.is_pending)
+	if (filters.is_unallocated !== undefined)
+		rows = rows.filter(s => s.is_unallocated === filters.is_unallocated)
+	if (filters.exclude_closed && !filters.account_id) rows = rows.filter(s => !s.account.closed_at)
+	return rows
+}
+
+function filterStatementValues<T extends Pick<Statement, "description" | "datetime" | "amount">>(
+	rows: T[],
+	filters: StatementFilters,
+): T[] {
+	const q = (filters.query ?? "").trim().toLowerCase()
+	if (q) rows = rows.filter(s => maskDescription(s.description).toLowerCase().includes(q))
+	const { start_date, end_date } = filters
+	if (start_date) rows = rows.filter(s => s.datetime.slice(0, 10) >= start_date)
+	if (end_date) rows = rows.filter(s => s.datetime.slice(0, 10) <= end_date)
+	const { min_amount, max_amount } = filters
+	if (min_amount !== undefined) rows = rows.filter(s => s.amount >= min_amount)
+	if (max_amount !== undefined) rows = rows.filter(s => s.amount <= max_amount)
+	return rows
 }
 
 type StatementInput = {

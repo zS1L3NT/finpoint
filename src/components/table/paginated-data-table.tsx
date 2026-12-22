@@ -1,5 +1,5 @@
 import type { ColumnDef, Row } from "@tanstack/react-table"
-import { memo } from "react"
+import { memo, useMemo } from "react"
 import DataTable from "@/components/table/data-table"
 import PaginationFooter from "@/components/table/pagination-footer"
 import PaginationHeader from "@/components/table/pagination-header"
@@ -31,27 +31,33 @@ function PaginatedDataTable<TData extends { id: string }, TValue>({
 	groupBy?: RowGroup<TData>
 	onRowClick?: (row: TData) => void
 }) {
+	const tableFooter = useMemo(
+		() => (
+			<PaginationFooter
+				summary={loading ? null : footer.summary}
+				page={paginated.current_page}
+				lastPage={paginated.last_page}
+			/>
+		),
+		[loading, footer.summary, paginated.current_page, paginated.last_page],
+	)
 	return (
-		<DataTable
-			data={paginated.data}
-			columns={columns}
-			header={header ? <PaginationHeader {...header} /> : null}
-			footer={
-				<PaginationFooter
-					summary={loading ? null : footer.summary}
-					page={paginated.current_page}
-					lastPage={paginated.last_page}
-				/>
-			}
-			selectedIds={selectedIds}
-			emptyMessage={emptyMessage}
-			mobileRow={mobileRow}
-			listHeader={listHeader}
-			loading={loading}
-			pageKey={`${paginated.current_page}:${paginated.per_page}`}
-			groupBy={groupBy}
-			onRowClick={onRowClick}
-		/>
+		<div className="flex min-w-0 flex-col gap-4">
+			{header ? <PaginationHeader {...header} /> : null}
+			<DataTable
+				data={paginated.data}
+				columns={columns}
+				footer={tableFooter}
+				selectedIds={selectedIds}
+				emptyMessage={emptyMessage}
+				mobileRow={mobileRow}
+				listHeader={listHeader}
+				loading={loading}
+				pageKey={`${paginated.current_page}:${paginated.per_page}`}
+				groupBy={groupBy}
+				onRowClick={onRowClick}
+			/>
+		</div>
 	)
 }
 

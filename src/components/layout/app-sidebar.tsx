@@ -22,7 +22,7 @@ import {
 import { useHistory } from "@/history"
 import { useOnline } from "@/hooks/use-app-update"
 import { type Appearance, useAppearance } from "@/hooks/use-appearance"
-import { useDefaultFilterEndDateToday, useDefaultFilterStartDate } from "@/hooks/use-settings"
+import { useSettings } from "@/hooks/use-settings"
 import { useSyncStatus } from "@/hooks/use-sync-status"
 import { SPRING } from "@/lib/motion"
 import { type SyncTone, syncSidebar } from "@/logic/sync-presentation"
@@ -159,8 +159,9 @@ export default function AppSidebar(props: React.ComponentProps<typeof Sidebar>) 
 	const { handleClear } = useHistory()
 	const { isMobile, setOpenMobile } = useSidebar()
 	const pathname = usePathname()
-	const defaultFilterStartDate = useDefaultFilterStartDate()
-	const defaultFilterEndDateToday = useDefaultFilterEndDateToday()
+	const settings = useSettings()
+	const defaultFilterStartDate = settings?.default_filter_start_date ?? null
+	const defaultFilterEndDateToday = settings?.default_filter_end_date_today ?? false
 	const defaultFilterEndDate = defaultFilterEndDateToday
 		? DateTime.now().toFormat("yyyy-MM-dd")
 		: undefined

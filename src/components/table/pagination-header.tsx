@@ -1,6 +1,6 @@
+import UrlSearchInput from "@/components/form/url-search-input"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import { filterControlClass } from "@/components/table/filter-bar"
-import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 
 export default function PaginationHeader({
@@ -26,8 +26,9 @@ export default function PaginationHeader({
 						icon="lucide:search"
 						className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
 					/>
-					<Input
+					<UrlSearchInput
 						type="search"
+						data-search-input
 						aria-label={searchPlaceholder.replace(/\.+$/, "")}
 						className={cn("pl-8", filterControlClass(!!query))}
 						placeholder={searchPlaceholder}

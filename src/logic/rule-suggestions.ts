@@ -5,13 +5,8 @@
 
 import { db } from "@/data/db"
 import { matchesStatement } from "@/logic/statement-rules"
-import {
-	createModel,
-	FIELD_VALUES,
-	fromPlaceKey,
-	type LearnedRecord,
-} from "@/logic/suggestion-engine"
-import { loadSuggestionTables } from "@/logic/suggestion-tables"
+import { FIELD_VALUES, fromPlaceKey, type LearnedRecord } from "@/logic/suggestion-engine"
+import { readSnapshot, watchWorkspace } from "@/logic/suggestion-snapshot"
 import type { RuleActions, RuleField, StatementRule } from "@/types"
 
 const RULE_SUPPORT = 3
@@ -33,9 +28,11 @@ type RuleSuggestion = {
  * Each proposal carries its own dry run (matches and agreeing Statements) as evidence.
  */
 export async function suggestedStatementRules(): Promise<RuleSuggestion[]> {
-	const tables = await loadSuggestionTables()
-	const model = createModel(tables)
-	const rules = await db.statement_rules.toArray()
+	const [rules] = await Promise.all([db.statement_rules.toArray(), watchWorkspace()])
+	const { tables, model } = await readSnapshot(async snapshot => ({
+		tables: await snapshot.tables(),
+		model: await snapshot.model(),
+	}))
 	const labelled = new Map<string, LearnedRecord>()
 	for (const example of model.examples) labelled.set(example.statement.id, example.record)
 

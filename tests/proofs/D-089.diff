@@ -1,10 +1,9 @@
 diff --git a/src/logic/budgets.ts b/src/logic/budgets.ts
-index 34eec2c8..f05c9715 100644
 --- a/src/logic/budgets.ts
 +++ b/src/logic/budgets.ts
-@@ -42,7 +42,7 @@ export async function listBudgets(filters: BudgetFilters = {}) {
- 			(recordIdsByBudget.get(budget.id) ?? []).flatMap(id => recordById.get(id) ?? []),
- 		),
+@@ -94,7 +94,7 @@ export async function listBudgets(filters: BudgetFilters = {}) {
+ 		...budget,
+ 		used_amount: budgetSpent(recordsByBudget.get(budget.id) ?? []),
  	}))
 -	enriched.sort((a, b) => b.start_date.localeCompare(a.start_date))
 +	enriched.sort((a, b) => a.start_date.localeCompare(b.start_date))

@@ -1,0 +1,19 @@
+diff --git a/src/components/table/data-table.tsx b/src/components/table/data-table.tsx
+--- a/src/components/table/data-table.tsx
++++ b/src/components/table/data-table.tsx
+@@ -737,7 +737,6 @@ function DataTable<TData extends { id: string }, TValue>({
+ 									skipEnter ||
+ 									Boolean(mount?.silentKeys.has(item.key)) ||
+ 									Boolean(mount?.scrolled && !prevMounted?.has(item.key))
+-								if (itemSkipEnter) mount?.silentKeys.add(item.key)
+ 								const index = enterIndexFor(item.key, item.index)
+ 								const spacer =
+ 									gapBefore > 0 ? (
+@@ -871,7 +870,6 @@ function DataTable<TData extends { id: string }, TValue>({
+ 											skipEnter ||
+ 											Boolean(mount?.silentKeys.has(item.key)) ||
+ 											Boolean(mount?.scrolled && !prevMounted?.has(item.key))
+-										if (itemSkipEnter) mount?.silentKeys.add(item.key)
+ 										const index = enterIndexFor(item.key, item.index)
+ 										const ariaRowIndex = virtualize
+ 											? headerRowCount + itemIndex + 1

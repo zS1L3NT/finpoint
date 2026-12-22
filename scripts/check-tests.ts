@@ -80,6 +80,8 @@ const ADAPTERS = new Set([
 	"tests/support/database.ts",
 	"tests/support/sync-presentation-baseline.ts",
 	"tests/support/filter-params-baseline.ts",
+	"tests/support/suggestions-recording.ts",
+	"tests/support/suggestions-baseline.ts",
 ])
 // db, the backup functions and the snapshot hash (stored as the Drive baseline) are frozen seams; no Phase 3 unit owns google-drive.ts.
 const DATA_SEAMS = new Set([
@@ -1038,9 +1040,9 @@ const checks: Record<string, () => void> = {
 // The logic functions Phase 3 keeps (research architecture-v2 §4, ruling D10). tests/logic
 // imports only these from src/logic, plus db and the backup functions from src/data.
 const STABLE = new Set(
-	`listRecords getRecord deleteRecord recordCompletions parseRecordFilters ConflictError enrichRecords
+	`searchRecords listRecords getRecord deleteRecord recordCompletions parseRecordFilters ConflictError enrichRecords
 	resolveRecordChoices pendingStatementIds tallyAllocations isIncompleteRecord incompleteBadges inferRecordDatetime
-	listStatements getStatement parseStatementFilters createStatement createManualRecord updateStatement
+	listStatements filterStatements getStatement parseStatementFilters createStatement createManualRecord updateStatement
 	deleteStatement replacePendingStatement replacementCandidates suggestedReplacementCounts
 	replacementReview tallyStatementAllocations hasAllocable enrichStatement compareStatements maskDescription
 	unmaskDescription replacementReason replacementComparison ensureCanReplace

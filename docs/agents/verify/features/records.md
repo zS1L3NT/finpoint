@@ -31,6 +31,7 @@ Preconditions:
 - **Motion.** Run the same files with `PLAYWRIGHT_SERVER=production PLAYWRIGHT_ANIMATIONS=1 ... --workers=1` (no `--project`). `previews.e2e.ts` and `records.e2e.ts` hold no `@motion` test.
 - **Logic.** Run `bun test tests/logic/records.test.ts tests/logic/statements.test.ts tests/logic/filter-params.test.ts tests/logic/record-defaults.test.ts tests/logic/suggestions.test.ts`.
 - **Filter specs.** Run `bun tests/support/filter-params-baseline.ts --check --rev ac15a40c`; exit 0 means the committed recording matches the old sources.
+- **Suggestions.** Run `bun tests/support/suggestions-baseline.ts --check --rev dfc4e416`; exit 0 means the committed recording matches the old sources. `bun test tests/logic/suggestions.test.ts tests/logic/suggestions-at-scale.test.ts` holds the current code to it.
 - **A changed field component.** Run the rows of every screen that renders it, then `bun run check:tests` and `bun test tests/tools/lint-rules.test.ts` (a form or dialog class change meets D-061).
 - **Proof.** Report each `N passed` line.
 

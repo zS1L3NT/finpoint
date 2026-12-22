@@ -1,13 +1,13 @@
 diff --git a/src/logic/records.ts b/src/logic/records.ts
-index 9223d0ae..5ac475f0 100644
 --- a/src/logic/records.ts
 +++ b/src/logic/records.ts
-@@ -223,7 +223,7 @@ export async function listRecords(filters: RecordFilters = {}) {
+@@ -316,7 +316,7 @@ export async function listRecords(filters: RecordFilters = {}) {
+ 	if (filters.category_ids?.length) {
  		const chosen = new Set(filters.category_ids)
- 		rows = rows.filter(r => {
- 			const parent = context.categories.get(r.category_id)?.parent_category_id
+ 		raw = raw.filter(r => {
+ 			const parent = categories.get(r.category_id)?.parent_category_id
 -			return chosen.has(r.category_id) || (!!parent && chosen.has(parent))
 +			return chosen.has(r.category_id)
  		})
  	}
- 	if (filters.monthly_budget_id)
+ 	if (excludedLinks) {

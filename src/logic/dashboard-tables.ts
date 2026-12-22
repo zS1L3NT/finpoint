@@ -1,7 +1,8 @@
 // Owns: the one load of tables a Dashboard view reads, and the month, scope and comparison slices
 // every Dashboard section is built from.
 // Invariants: a Record's incompleteness comes from incomplete-records.ts; coverage is a fact about
-// a month, so it looks at every Record, not the scoped ones.
+// a month, so it looks at every Record, not the scoped ones; records keep primary-key order within
+// each month bucket.
 
 import type { DateTime } from "luxon"
 import {
@@ -11,7 +12,6 @@ import {
 	type MonthlyBudgetAmountRow,
 	type MonthlyBudgetDefaultRow,
 	type MonthlyBudgetRow,
-	type RecordRow,
 	type StatementRow,
 } from "@/data/db"
 import { round2 } from "@/lib/utils"
@@ -19,7 +19,6 @@ import { type AnalyticsRecord, type AnalyticsSummary, summarize } from "@/logic/
 import {
 	type AllocationTally,
 	isIncompleteRecord,
-	pendingStatementIds,
 	tallyAllocations,
 } from "@/logic/incomplete-records"
 import { defaultAmountFor } from "@/logic/monthly-budgets"
@@ -27,52 +26,17 @@ import { resolveRecordChoices } from "@/logic/record-choices"
 import { type StatementTotals, tallyStatementAllocations } from "@/logic/statement-enrichment"
 
 export const COMPARISON_MONTHS = 2
+export const ISO_DAY = "yyyy-MM-dd"
 
-export function toAnalyticsRecords(
-	rows: RecordRow[],
-	allocatedByRecord: Map<string, AllocationTally>,
-	categories: Map<string, CategoryRow>,
-	monthlyBudgets: Map<string, MonthlyBudgetRow>,
-): AnalyticsRecord[] {
-	const items: (AnalyticsRecord | null)[] = rows.map(stored => {
-		const row = resolveRecordChoices(stored, categories.get(stored.category_id))
-		const entry = allocatedByRecord.get(row.id)
-		const category = categories.get(row.category_id)
-		if (!category) return null
-		const parent = category.parent_category_id
-			? (categories.get(category.parent_category_id) ?? null)
-			: null
-		const monthly_budget = row.monthly_budget_id
-			? (monthlyBudgets.get(row.monthly_budget_id) ?? null)
-			: null
-		return {
-			id: row.id,
-			amount: row.amount,
-			datetime: row.datetime,
-			analytics_treatment: row.analytics_treatment,
-			monthly_budget_id: row.monthly_budget_id,
-			is_incomplete: isIncompleteRecord(row.amount, entry),
-			category: {
-				id: category.id,
-				name: category.name,
-				icon: category.icon,
-				color: category.color,
-			},
-			category_parent: parent
-				? { id: parent.id, name: parent.name, icon: parent.icon, color: parent.color }
-				: null,
-			monthly_budget: monthly_budget
-				? {
-						id: monthly_budget.id,
-						name: monthly_budget.name,
-						color: monthly_budget.color,
-						display_order: monthly_budget.display_order,
-						archived: monthly_budget.archived,
-					}
-				: null,
-		} satisfies AnalyticsRecord
-	})
-	return items.filter((r): r is AnalyticsRecord => r !== null)
+export type ResolvedRecord = ReturnType<typeof resolveRecordChoices>
+
+export type ComparisonMonth = {
+	month: string
+	start: string
+	included: boolean
+	reason: string
+	summary: AnalyticsSummary
+	items: AnalyticsRecord[]
 }
 
 export function inRange(datetime: string, start: string, end: string): boolean {
@@ -80,10 +44,9 @@ export function inRange(datetime: string, start: string, end: string): boolean {
 	return day >= start && day <= end
 }
 
-export const ISO_DAY = "yyyy-MM-dd"
-
 export type LoadedTables = {
-	records: ReturnType<typeof resolveRecordChoices>[]
+	byMonth: Map<string, ResolvedRecord[]>
+	analyticsByMonth: Map<string, AnalyticsRecord[]>
 	statements: StatementRow[]
 	closedAccountIds: Set<string>
 	statementTotals: StatementTotals
@@ -94,9 +57,13 @@ export type LoadedTables = {
 	amounts: MonthlyBudgetAmountRow[]
 	defaults: MonthlyBudgetDefaultRow[]
 	coverages: Map<string, AnalyticsMonthRow>
+	comparisonCache: Map<string, ComparisonMonth>
 }
 
-export async function loadDashboardTables(): Promise<LoadedTables> {
+export async function loadDashboardTables(
+	date: DateTime,
+	historyMonths: number,
+): Promise<LoadedTables> {
 	const [
 		allRecords,
 		allocations,
@@ -105,39 +72,112 @@ export async function loadDashboardTables(): Promise<LoadedTables> {
 		monthlyBudgets,
 		amounts,
 		defaults,
-		pending,
 		statements,
 		accounts,
-	] = await Promise.all([
-		db.records.toArray(),
-		db.allocations.toArray(),
-		db.analytics_months.toArray(),
-		db.categories.toArray(),
-		db.monthly_budgets.toArray(),
-		db.monthly_budget_amounts.toArray(),
-		db.monthly_budget_defaults.toArray(),
-		pendingStatementIds(),
-		db.statements.toArray(),
-		db.accounts.toArray(),
-	])
+	] = await db.transaction(
+		"r",
+		[
+			db.records,
+			db.allocations,
+			db.analytics_months,
+			db.categories,
+			db.monthly_budgets,
+			db.monthly_budget_amounts,
+			db.monthly_budget_defaults,
+			db.statements,
+			db.accounts,
+		],
+		() =>
+			Promise.all([
+				db.records.toArray(),
+				db.allocations.toArray(),
+				db.analytics_months.toArray(),
+				db.categories.toArray(),
+				db.monthly_budgets.toArray(),
+				db.monthly_budget_amounts.toArray(),
+				db.monthly_budget_defaults.toArray(),
+				db.statements.toArray(),
+				db.accounts.toArray(),
+			]),
+	)
+	const pending = new Set<string>()
+	for (const statement of statements) {
+		if (statement.is_pending === 1) pending.add(statement.id)
+	}
+
+	const categoryMap = new Map(categories.map(c => [c.id, c]))
+	const monthlyBudgetMap = new Map(monthlyBudgets.map(b => [b.id, b]))
+	const categoryInfo = new Map(
+		categories.map(c => [c.id, { id: c.id, name: c.name, icon: c.icon, color: c.color }]),
+	)
+	const budgetInfo = new Map(
+		monthlyBudgets.map(b => [
+			b.id,
+			{
+				id: b.id,
+				name: b.name,
+				color: b.color,
+				display_order: b.display_order,
+				archived: b.archived,
+			},
+		]),
+	)
+	const allocated = tallyAllocations(allocations, pending)
+	const windowStartKey = date.minus({ months: historyMonths }).startOf("month").toFormat(ISO_DAY)
+	const windowEndKey = date.endOf("month").toFormat(ISO_DAY)
+
+	const byMonth = new Map<string, ResolvedRecord[]>()
+	const analyticsByMonth = new Map<string, AnalyticsRecord[]>()
+	for (const stored of allRecords) {
+		const day = stored.datetime.slice(0, 10)
+		if (day < windowStartKey || day > windowEndKey) continue
+		const category = categoryMap.get(stored.category_id)
+		const resolved = resolveRecordChoices(stored, category)
+		const monthKey = day.slice(0, 7)
+		let monthRows = byMonth.get(monthKey)
+		if (!monthRows) {
+			monthRows = []
+			byMonth.set(monthKey, monthRows)
+		}
+		monthRows.push(resolved)
+
+		if (!category) continue
+		let analyticsRows = analyticsByMonth.get(monthKey)
+		if (!analyticsRows) {
+			analyticsRows = []
+			analyticsByMonth.set(monthKey, analyticsRows)
+		}
+		analyticsRows.push({
+			id: resolved.id,
+			amount: resolved.amount,
+			datetime: resolved.datetime,
+			analytics_treatment: resolved.analytics_treatment,
+			monthly_budget_id: resolved.monthly_budget_id,
+			is_incomplete: isIncompleteRecord(resolved.amount, allocated.get(resolved.id)),
+			category: categoryInfo.get(category.id) ?? null,
+			category_parent: category.parent_category_id
+				? (categoryInfo.get(category.parent_category_id) ?? null)
+				: null,
+			monthly_budget: resolved.monthly_budget_id
+				? (budgetInfo.get(resolved.monthly_budget_id) ?? null)
+				: null,
+		})
+	}
 
 	return {
-		records: allRecords.map(r =>
-			resolveRecordChoices(
-				r,
-				categories.find(c => c.id === r.category_id),
-			),
-		),
+		byMonth,
+		analyticsByMonth,
 		statements,
 		closedAccountIds: new Set(accounts.filter(a => a.closed_at).map(a => a.id)),
 		statementTotals: tallyStatementAllocations(allocations),
-		allocated: tallyAllocations(allocations, pending),
-		categories: new Map(categories.map(c => [c.id, c])),
-		monthlyBudgets: new Map(monthlyBudgets.map(b => [b.id, b])),
+		allocated,
+		categories: categoryMap,
+		monthlyBudgets: monthlyBudgetMap,
 		monthlyBudgetRows: monthlyBudgets,
 		amounts,
 		defaults,
 		coverages: new Map(coverages.map(c => [c.month, c])),
+		comparisonCache: new Map(),
 	}
 }
 
@@ -152,40 +192,39 @@ export function comparisonSummaries(
 	tables: LoadedTables,
 	scopeIds: string[] | null,
 	months = COMPARISON_MONTHS,
-) {
-	const out = []
+): ComparisonMonth[] {
+	const scopeKey = scopeIds ? scopeIds.join(",") : "*"
+	const out: ComparisonMonth[] = []
 	for (let offset = 1; offset <= months; offset++) {
 		const month = date.minus({ months: offset }).startOf("month")
-		const coverage = tables.coverages.get(month.toFormat("yyyy-MM-dd"))
-		const endDay = isCurrent
-			? Math.min(today.day ?? 1, month.daysInMonth ?? 28)
-			: (month.daysInMonth ?? 28)
-		const end = month.set({ day: endDay }).endOf("day")
+		const monthKey = month.toFormat("yyyy-MM")
 		const startKey = month.toFormat(ISO_DAY)
-		const endKey = end.toFormat(ISO_DAY)
-		const rows = tables.records.filter(
-			r => inRange(r.datetime, startKey, endKey) && inScope(r.monthly_budget_id, scopeIds),
-		)
-		const items = toAnalyticsRecords(
-			rows,
-			tables.allocated,
-			tables.categories,
-			tables.monthlyBudgets,
-		)
-		const hasActivity =
-			toAnalyticsRecords(
-				tables.records.filter(r => inRange(r.datetime, startKey, endKey)),
-				tables.allocated,
-				tables.categories,
-				tables.monthlyBudgets,
-			).length > 0
+		const daysInMonth = month.daysInMonth ?? 28
+		const endDay = isCurrent ? Math.min(today.day ?? 1, daysInMonth) : daysInMonth
+		const endKey = endDay < daysInMonth ? month.set({ day: endDay }).toFormat(ISO_DAY) : null
+		const cacheKey = `${monthKey}|${endKey ?? "full"}|${scopeKey}`
+		const cached = tables.comparisonCache.get(cacheKey)
+		if (cached) {
+			out.push(cached)
+			continue
+		}
+
+		const coverage = tables.coverages.get(startKey)
+		const monthItems = tables.analyticsByMonth.get(monthKey) ?? []
+		const inWindow = endKey
+			? monthItems.filter(r => r.datetime.slice(0, 10) <= endKey)
+			: monthItems
+		const hasActivity = inWindow.length > 0
+		const items = scopeIds
+			? inWindow.filter(r => inScope(r.monthly_budget_id, scopeIds))
+			: inWindow
 		const excluded =
 			(coverage?.excluded_from_comparisons ?? false) ||
 			(coverage?.coverage ?? null) === "incomplete" ||
 			(!hasActivity && (coverage?.coverage ?? "unknown") !== "complete")
-		out.push({
+		const entry: ComparisonMonth = {
 			month: month.toFormat("MMM yyyy"),
-			start: month.toFormat("yyyy-MM-dd"),
+			start: startKey,
 			included: !excluded,
 			reason: coverage?.excluded_from_comparisons
 				? "Excluded manually"
@@ -198,7 +237,9 @@ export function comparisonSummaries(
 							: "Recorded history; coverage unconfirmed",
 			summary: summarize(items),
 			items,
-		})
+		}
+		tables.comparisonCache.set(cacheKey, entry)
+		out.push(entry)
 	}
 	return out
 }
@@ -210,25 +251,28 @@ export function scopeMonth(date: DateTime, today: DateTime, tables: LoadedTables
 	const actualEnd = isCurrent ? today.endOf("day") : date.endOf("month")
 	const actualEndKey = actualEnd.toFormat(ISO_DAY)
 
+	const monthKey = date.toFormat("yyyy-MM")
 	const monthStartKey = date.startOf("month").toFormat(ISO_DAY)
 	const monthEndKey = date.endOf("month").toFormat(ISO_DAY)
-	const monthRecords = tables.records.filter(
-		r =>
-			inRange(r.datetime, monthStartKey, monthEndKey) &&
-			inScope(r.monthly_budget_id, scopeIds),
-	)
-	const analyticsAll = toAnalyticsRecords(
-		monthRecords,
-		tables.allocated,
-		tables.categories,
-		tables.monthlyBudgets,
-	)
+	const allMonthRecords = tables.byMonth.get(monthKey) ?? []
+	const monthRecords = scopeIds
+		? allMonthRecords.filter(r => inScope(r.monthly_budget_id, scopeIds))
+		: allMonthRecords
+	const allMonthAnalytics = tables.analyticsByMonth.get(monthKey) ?? []
+	const analyticsAll = scopeIds
+		? allMonthAnalytics.filter(r => inScope(r.monthly_budget_id, scopeIds))
+		: allMonthAnalytics
 
-	const actualRecords = isFuture
-		? []
-		: analyticsAll.filter(r => r.datetime.slice(0, 10) <= actualEndKey)
-	const actualIds = new Set(actualRecords.map(r => r.id))
-	const futureRecords = analyticsAll.filter(r => !actualIds.has(r.id))
+	const actualRecords: AnalyticsRecord[] = []
+	const futureRecords: AnalyticsRecord[] = []
+	if (isFuture) {
+		futureRecords.push(...analyticsAll)
+	} else {
+		for (const record of analyticsAll) {
+			if (record.datetime.slice(0, 10) <= actualEndKey) actualRecords.push(record)
+			else futureRecords.push(record)
+		}
+	}
 
 	return {
 		scope,

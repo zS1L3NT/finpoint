@@ -6,11 +6,11 @@ import { useState } from "react"
 import { toast } from "sonner"
 import StatementRuleDialog from "@/components/dialogs/statement-rule"
 import { ruleValueLabel } from "@/components/form/rule-suggestions"
+import UrlSearchInput from "@/components/form/url-search-input"
 import { UiIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { cardEnter } from "@/lib/motion"
@@ -112,7 +112,7 @@ export default function StatementRulesPage() {
 									icon="lucide:search"
 									className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
 								/>
-								<Input
+								<UrlSearchInput
 									type="search"
 									aria-label="Search Statement Rules"
 									placeholder="Search Statement Rules..."

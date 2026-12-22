@@ -837,7 +837,7 @@ test("Budget Records sheet: Escape closes a Record preview that focus has not re
 	await expect(records).toContainText("October Buffer · 2 Records · $117.53")
 })
 
-test("Budgets: a Budget opens from the list without another route request, and its Records sheet opens before navigation finishes (D-088)", async ({
+test("Budgets: a Budget opens from the list without another route request, and its Records sheet opens without waiting for the network (D-088)", async ({
 	page,
 }) => {
 	const detail = (url: string) => new URL(url).pathname === MANUAL
@@ -888,8 +888,9 @@ test("Budgets: a Budget opens from the list without another route request, and i
 	expect(failed, "no route request after the prefetch").toEqual([])
 	await page.unrouteAll()
 
-	// The Records sheet opens while its address change is held, and stays slow once let go: the
-	// sheet does not wait for the network.
+	// The Records sheet opens without the network: its address change goes through the browser's
+	// history and requests nothing, and any request it did make would be held here, slow, so the
+	// sheet could not wait for one.
 	const heldRequests: string[] = []
 	let release: () => void = () => undefined
 	const held = new Promise<void>(resolve => {
@@ -898,7 +899,9 @@ test("Budgets: a Budget opens from the list without another route request, and i
 	await page.route(
 		url => detail(url.href) && url.searchParams.has("records"),
 		async route => {
-			heldRequests.push(route.request().url())
+			// The chart's links to this address may be prefetched; only a navigation counts.
+			if (!route.request().headers()["next-router-prefetch"])
+				heldRequests.push(route.request().url())
 			await held
 			await new Promise(resolve => setTimeout(resolve, 1000))
 			await route.continue().catch(() => undefined)
@@ -991,8 +994,7 @@ test("Budgets: a Budget opens from the list without another route request, and i
 		expect(painted - clicked, "the Record starts painting within 6 frames").toBeLessThanOrEqual(
 			6,
 		)
-		// The address change really was held while the sheet opened.
-		expect(heldRequests.length, "navigation was still held").toBeGreaterThan(0)
+		expect(heldRequests, "the address change makes no navigation request").toEqual([])
 		await expect(openRecord(sheet(page), "FairPrice Run")).toBeVisible()
 	} finally {
 		release()

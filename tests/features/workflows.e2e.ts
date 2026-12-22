@@ -119,6 +119,26 @@ test("Allocate to Records: checkboxes pick Statements, a row click previews with
 	await expectSelection(page, /^\d+ selected · /)
 })
 
+test("Allocate to Records: a checkbox picks its Statement with Space, ignores Enter, and keeps focus", async ({
+	page,
+}) => {
+	await page.goto("/allocator")
+	const target = checkbox(page, starbucks)
+	await expect(target).toBeVisible()
+	await target.focus()
+	await page.keyboard.press("Enter")
+	await expect(target).not.toBeChecked()
+	await expect(bar(page)).toHaveCount(0)
+	await page.keyboard.press("Space")
+	await expect(target).toBeChecked()
+	await expect(target).toBeFocused()
+	await expectSelection(page, /^1 selected · -\$6\.80$/)
+	await page.keyboard.press("Space")
+	await expect(target).not.toBeChecked()
+	await expect(target).toBeFocused()
+	await expect(bar(page)).toHaveCount(0)
+})
+
 test("Allocate to Records: every row shows its checkbox with no Select mode, and a row click opens the Statement preview without changing the pick", async ({
 	page,
 }) => {
@@ -1681,4 +1701,84 @@ test.describe("Replace pending queue", () => {
 		const shown: string[] = await page.evaluate(() => Reflect.get(window, "__shown"))
 		expect(shown.filter(text => !after.includes(text))).toEqual([])
 	})
+})
+
+test("virtualised Fix Duplicates: mounts only groups and statements near the viewport, keeps accessible counts, and retains choices across scroll", async ({
+	page,
+}) => {
+	const base = fixture("populated")
+	const largeGroup = Array.from({ length: 40 }, (_, i) => ({
+		id: `vdup-big-${String(i + 1).padStart(2, "0")}`,
+		account_id: IDS.accounts.revolut,
+		datetime: `2026-10-14 09:${String(i % 60).padStart(2, "0")}`,
+		description: "BIG DUP CLUSTER 9901 MERCHANT",
+		amount: -45.5,
+		index: i,
+		is_pending: 0,
+	}))
+	const smallGroups = Array.from({ length: 30 }, (_, i) => {
+		const n = String(i + 1).padStart(2, "0")
+		const day = String((i % 10) + 1).padStart(2, "0")
+		const amount = -(10 + i + 0.25)
+		return [
+			{
+				id: `vdup-g-${n}-a`,
+				account_id: IDS.accounts.revolut,
+				datetime: `2026-10-${day} 10:00`,
+				description: `SMALL DUP GROUP ${n} ALPHA`,
+				amount,
+				index: 100 + i * 2,
+				is_pending: 0,
+			},
+			{
+				id: `vdup-g-${n}-b`,
+				account_id: IDS.accounts.revolut,
+				datetime: `2026-10-${day} 10:00`,
+				description: `ALPHA SMALL DUP GROUP ${n}`,
+				amount,
+				index: 100 + i * 2 + 1,
+				is_pending: 0,
+			},
+		]
+	}).flat()
+
+	await seed(page, {
+		...base,
+		stores: {
+			...base.stores,
+			statements: [...largeGroup, ...smallGroups],
+			allocations: [],
+			duplicate_dismissals: [],
+		},
+	})
+	await page.goto("/allocator/duplicates?per_page=100")
+	const main = page.getByRole("main")
+	const bigRadios = main.getByRole("radio", {
+		name: "Keep BIG DUP CLUSTER 9901 MERCHANT",
+		exact: true,
+	})
+	await expect(bigRadios.first()).toBeVisible()
+
+	// 31 total groups on the page, only the ones near the viewport are mounted.
+	const groupItems = main.locator('[role="listitem"][aria-setsize="31"]')
+	const mountedGroups = await groupItems.count()
+	expect(mountedGroups).toBeGreaterThan(0)
+	expect(mountedGroups).toBeLessThan(15)
+
+	// The 40-statement group virtualises its own statements too.
+	const mountedBig = await bigRadios.count()
+	expect(mountedBig).toBeGreaterThan(3)
+	expect(mountedBig).toBeLessThan(30)
+	await expect(main.locator('[role="listitem"][aria-setsize="40"]').first()).toBeVisible()
+
+	// Pick Keep in the first group, scroll all the way to the bottom, then scroll back.
+	await bigRadios.first().click()
+	await expect(bigRadios.first()).toBeChecked()
+	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+	await expect(main.getByText("Showing 31 of 31 groups", { exact: true })).toBeVisible()
+	await expect(bigRadios).toHaveCount(0)
+
+	await page.evaluate(() => window.scrollTo(0, 0))
+	await expect(bigRadios.first()).toBeVisible()
+	await expect(bigRadios.first()).toBeChecked()
 })
