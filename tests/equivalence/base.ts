@@ -156,7 +156,11 @@ async function answers(url: string) {
 // Each server runs in its own process group, so this also stops anything it spawned.
 export function stop() {
 	for (const server of servers.splice(0))
-		if (server.pid && server.exitCode === null) process.kill(-server.pid, "SIGTERM")
+		if (server.pid && server.exitCode === null) {
+			if (process.platform === "win32")
+				spawnSync("taskkill", ["/PID", String(server.pid), "/T", "/F"], { stdio: "ignore" })
+			else process.kill(-server.pid, "SIGTERM")
+		}
 	for (const held of locks.splice(0)) release(held)
 }
 
