@@ -69,6 +69,46 @@ test("Data page: with no connection it says Finpoint is running locally and is s
 	await page.reload()
 
 	await expect(page.getByText("You're offline - Finpoint is running locally")).toBeVisible()
+	await expect(page.getByRole("button", { name: "Check for updates" })).toHaveCount(0)
+
+	await context.setOffline(false)
 	await expect(page.getByText("Ready for offline use")).toBeVisible()
-	await expect(page.getByRole("button", { name: "Check for updates" })).toBeDisabled()
+	await expect(page.getByRole("button", { name: "Check for updates" })).toBeEnabled()
+})
+
+test("Offline: Accounts that arrive after launch are saved without a reload", async ({ page }) => {
+	await saveForOffline(page, "/sync")
+	const savedPages = () =>
+		page.evaluate(async () => {
+			const paths: string[] = []
+			for (const key of await caches.keys())
+				for (const request of await (await caches.open(key)).keys())
+					paths.push(new URL(request.url).pathname)
+			return paths.filter(path => path.startsWith("/accounts/") && !path.includes("."))
+		})
+	const before = await savedPages()
+
+	await page.getByRole("button", { name: "Load demo data" }).click()
+	await page.getByRole("button", { name: "Replace with demo data" }).click()
+	await expect(page.getByText("Demo workspace loaded.")).toBeVisible()
+
+	await expect
+		.poll(async () => (await savedPages()).filter(path => !before.includes(path)).length, {
+			timeout: 30_000,
+		})
+		.toBeGreaterThan(0)
+})
+
+test("Data page: a failed update check says so instead of claiming Finpoint is up to date", async ({
+	page,
+}) => {
+	await saveForOffline(page, "/sync")
+	await page.evaluate(() => {
+		ServiceWorkerRegistration.prototype.update = () => Promise.reject(new TypeError("Failed"))
+	})
+
+	await page.getByRole("button", { name: "Check for updates" }).click()
+
+	await expect(page.getByText("Could not check for updates.")).toBeVisible()
+	await expect(page.getByText("Finpoint is up to date.")).toHaveCount(0)
 })

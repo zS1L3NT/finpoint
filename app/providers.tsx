@@ -2,6 +2,7 @@
 
 import { Analytics } from "@vercel/analytics/react"
 import { SpeedInsights } from "@vercel/speed-insights/next"
+import { liveQuery, type Subscription } from "dexie"
 import { MotionConfig } from "framer-motion"
 import { useEffect, useState } from "react"
 import { preloadCategoryIcons } from "@/components/icon"
@@ -17,7 +18,7 @@ import { useAppUpdateToast } from "@/hooks/use-app-update"
 import { initializeAppearance } from "@/hooks/use-appearance"
 import { useSyncToasts } from "@/hooks/use-sync-toasts"
 import { UrlParamsProvider } from "@/hooks/use-url-params"
-import { registerAppWorker } from "@/lib/app-update"
+import { registerAppWorker, saveOfflinePages } from "@/lib/app-update"
 import { startAutoSync } from "@/logic/auto-sync"
 import { listCategoryIconNames } from "@/logic/categories"
 import { pathAccount, pathBudget } from "@/routes"
@@ -29,6 +30,7 @@ function Boot() {
 
 	useEffect(() => {
 		let cancelled = false
+		let offlinePages: Subscription | undefined
 		initializeAppearance("system")
 		db.open()
 			.then(() => seedStarterDataOnce())
@@ -37,19 +39,14 @@ function Boot() {
 			.then(() => {
 				if (!cancelled) startAutoSync()
 			})
-			// Detail pages are rendered per id, so the worker saves each one up front for offline use.
-			.then(() =>
-				Promise.all([
-					db.accounts.toCollection().primaryKeys(),
-					db.budgets.toCollection().primaryKeys(),
-				]),
-			)
-			.then(([accounts, budgets]) => {
-				if (!cancelled)
-					void registerAppWorker([
-						...accounts.map(pathAccount),
-						...budgets.map(pathBudget),
-					])
+			// Detail pages are rendered per id, so the worker saves each one as it appears.
+			.then(() => {
+				if (cancelled) return
+				void registerAppWorker()
+				offlinePages = liveQuery(async () => [
+					...(await db.accounts.toCollection().primaryKeys()).map(pathAccount),
+					...(await db.budgets.toCollection().primaryKeys()).map(pathBudget),
+				]).subscribe(saveOfflinePages)
 			})
 			.catch((cause: unknown) => {
 				if (!cancelled) {
@@ -62,6 +59,7 @@ function Boot() {
 			})
 		return () => {
 			cancelled = true
+			offlinePages?.unsubscribe()
 		}
 	}, [])
 

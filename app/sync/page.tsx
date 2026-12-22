@@ -556,6 +556,16 @@ export default function DataSettingsPage() {
 						))}
 					</section>
 
+					<OfflineAppCard
+						update={appUpdate}
+						online={online}
+						syncs={driveConnected && !sync.paused}
+						checking={appUpdate.checking || busy === "app-update"}
+						disabled={busy !== null}
+						onCheckUpdate={() => void perform(ops.checkUpdate)}
+						onApplyUpdate={applyUpdate}
+					/>
+
 					<div className="grid gap-6 lg:grid-cols-2">
 						<Card className="gap-0 py-0">
 							<MethodHeader
@@ -831,15 +841,6 @@ export default function DataSettingsPage() {
 							</CardContent>
 						</Card>
 					</div>
-
-					<OfflineAppCard
-						update={appUpdate}
-						online={online}
-						checking={appUpdate.checking || busy === "app-update"}
-						disabled={busy !== null}
-						onCheckUpdate={() => void perform(ops.checkUpdate)}
-						onApplyUpdate={applyUpdate}
-					/>
 
 					<Card className="gap-0 py-0">
 						<CardHeader className="border-b py-4">

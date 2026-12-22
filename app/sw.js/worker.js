@@ -1,6 +1,6 @@
 // biome-ignore-all lint/correctness/noUndeclaredVariables: route.ts declares MANIFEST above this file.
 // The service worker body. `route.ts` prepends `const MANIFEST = {...}` at build time:
-// version (changes when any shipped file changes), assets (every chunk, style, font and public
+// version (changes with every build), assets (every chunk, style, font and public
 // file), pages (static routes) and dynamic (route patterns such as /accounts/[id]).
 //
 // One cache per version keeps a page's HTML and the chunks it names together, so the app runs
@@ -9,6 +9,7 @@
 // navigation handler below serves from the cache.
 
 const CACHE = `finpoint-${MANIFEST.version}`
+const ASSETS = new Set(MANIFEST.assets)
 const DYNAMIC = MANIFEST.dynamic.map(
 	route => new RegExp(`^${route.replace(/\[[^\]]+\]/g, "[^/]+")}$`),
 )
@@ -34,7 +35,7 @@ self.addEventListener("activate", event => {
 
 self.addEventListener("message", event => {
 	if (event.data?.type === "SKIP_WAITING") self.skipWaiting()
-	if (event.data?.type === "WARM") event.waitUntil(warm(event.data.urls))
+	if (event.data?.type === "WARM") event.waitUntil(warm(event.data.urls).catch(() => undefined))
 	if (event.data?.type === "VERSION")
 		event.source?.postMessage({ type: "VERSION", version: MANIFEST.version })
 })
@@ -52,13 +53,15 @@ self.addEventListener("fetch", event => {
 			event.respondWith(networkFirst(url.pathname, request))
 		return
 	}
-	if (url.pathname.startsWith("/_next/static/") || MANIFEST.assets.includes(url.pathname))
+	if (url.pathname.startsWith("/_next/static/") || ASSETS.has(url.pathname))
 		event.respondWith(cached(url.pathname, request))
 })
 
 // Every file, or the install fails and the browser retries it later: a half-saved app would break
 // offline. Chunk and font names are content hashes, so an update copies the ones it shares with
-// the previous version from that version's cache and downloads only what changed.
+// the previous version from that version's cache and downloads only what changed. The detail pages
+// that version saved are fetched again here: activation deletes its cache, and the launch that
+// activates this version may have no connection.
 async function precache() {
 	const cache = await caches.open(CACHE)
 	const previous = (await caches.keys()).filter(
@@ -77,6 +80,25 @@ async function precache() {
 		}
 	}
 	await Promise.all(Array.from({ length: 12 }, next))
+
+	const saved = await Promise.all(
+		previous.map(async key => (await (await caches.open(key)).keys()).map(r => new URL(r.url))),
+	)
+	await warm(
+		saved
+			.flat()
+			.map(url => url.pathname)
+			.filter(path => DYNAMIC.some(route => route.test(path))),
+	)
+}
+
+// While an update waits, the server already sends the next build's HTML. Saving that here would
+// leave a page whose chunks this cache does not hold, so it would not open offline.
+async function savePage(cache, key, response) {
+	if (!response.ok) return
+	const html = await response.clone().text()
+	const assets = html.match(/\/_next\/static\/[^"'\\?\s]+\.(?:js|css)/g) ?? []
+	if (assets.every(path => ASSETS.has(path))) await cache.put(key, response)
 }
 
 async function cached(key, request) {
@@ -92,7 +114,7 @@ async function networkFirst(key, request) {
 	const cache = await caches.open(CACHE)
 	try {
 		const response = await fetch(request)
-		if (response.ok) await cache.put(key, response.clone())
+		await savePage(cache, key, response.clone())
 		return response
 	} catch {
 		return (await cache.match(key)) ?? offlinePage()
@@ -105,12 +127,7 @@ async function warm(urls) {
 	const next = async () => {
 		for (let url = queue.shift(); url; url = queue.shift()) {
 			if (await cache.match(url)) continue
-			try {
-				const response = await fetch(url, { cache: "no-cache" })
-				if (response.ok) await cache.put(url, response)
-			} catch {
-				return
-			}
+			await savePage(cache, url, await fetch(url, { cache: "no-cache" }))
 		}
 	}
 	await Promise.all(Array.from({ length: 6 }, next))
