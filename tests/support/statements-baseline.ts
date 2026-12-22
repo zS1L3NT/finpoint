@@ -1,4 +1,4 @@
-// Records the actual reads at dfc4e416, including their transitive source dependencies.
+// Records the actual reads at 9dd240df, including their transitive source dependencies.
 // Run with --rev <sha> to read from git; --check compares bytes without rewriting the recording.
 // Small cases retain full values; larger cases hash the complete ordered JSON, including Set order.
 import { setSystemTime } from "bun:test"
@@ -18,7 +18,7 @@ import { type Fixture, fixture } from "../fixtures"
 import { assertLocalCompiler, js, ROOT, read } from "./baseline"
 
 export const BASE_FILE = "tests/logic/statements.base.json"
-export const REV = "dfc4e416b063d0be6c7b8478976b998681b7bca3"
+export const REV = "9dd240df644f576eefaf277c0fd5eecc3fb2c817"
 export type Reads = Pick<typeof statements, "listStatements"> &
 	Pick<typeof duplicates, "duplicateGroups" | "duplicateStatementIds"> &
 	Pick<
@@ -53,8 +53,8 @@ function store(data: Fixture, name: string) {
 function adversarial(): Fixture {
 	const data = fixture("empty")
 	data.stores.accounts = [
-		{ id: "card", name: "Card café", bank: "Bank", balance: 123.45 },
-		{ id: "other", name: "Other", bank: "", balance: 0 },
+		{ id: "card", name: "Card café", bank: "Bank", opening_balance: 123.45, closed_at: null },
+		{ id: "other", name: "Other", bank: "", opening_balance: 0, closed_at: null },
 	]
 	data.stores.statements = [
 		row("z-new-a", { datetime: "2026-10-05 00:00" }),

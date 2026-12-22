@@ -23,7 +23,7 @@ const reads = {
 
 workspace("empty")
 
-test("Statement baseline: current ordered read answers equal main at dfc4e416", async () => {
+test("Statement baseline: current ordered read answers equal main at 9dd240df", async () => {
 	expect(Object.keys(base.workspaces)).toEqual(Object.keys(workspaces()))
 	for (const [name, data] of Object.entries(workspaces())) {
 		const actual = await recordWorkspace(name, data, db, reads)
