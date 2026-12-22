@@ -361,7 +361,13 @@ test("Budget progress: a finished Budget with nothing scheduled has no projectio
 
 test("Budgets: live queries refresh when Records, Categories, Allocations or links change", async () => {
 	const budget = await manualBudget("Live", 200)
-	await db.accounts.put({ id: "acc", name: "Card", balance: 0, bank: "DBS" })
+	await db.accounts.put({
+		id: "acc",
+		name: "Card",
+		opening_balance: 0,
+		closed_at: null,
+		bank: "DBS",
+	})
 
 	const listSeen: Awaited<ReturnType<typeof listBudgets>>[] = []
 	const detailSeen: Awaited<ReturnType<typeof getBudget>>[] = []
