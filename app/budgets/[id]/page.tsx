@@ -110,9 +110,9 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 		? { category: urlParams.get("category"), day: urlParams.get("day") }
 		: null
 	const openDrill = (filters: { category?: string; day?: string }) =>
-		setParams({ records: "1", category: null, day: null, ...filters })
+		setParams({ records: "1", category: null, day: null, ...filters }, { urgent: true })
 	const closeDrill = () =>
-		setParams({ records: null, category: null, day: null }, { replace: true })
+		setParams({ records: null, category: null, day: null }, { replace: true, urgent: true })
 	const drillCategory = drill?.category
 		? categories
 				.flatMap(category => [category, ...category.children])
