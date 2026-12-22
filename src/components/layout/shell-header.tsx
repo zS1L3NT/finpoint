@@ -1,7 +1,7 @@
 "use client"
 
 import { usePathname } from "next/navigation"
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import AppHeader from "@/components/layout/app-header"
 import { useMonthParams } from "@/hooks/use-month-params"
 import {
@@ -43,6 +43,12 @@ const TITLES: { match: (pathname: string) => boolean; title: string }[] = [
 function DashboardTabTitle() {
 	const { date } = useMonthParams()
 	const tabTitle = `${date.toFormat("MMM yyyy")} Overview · Finpoint`
+	const [seenTitle, setSeenTitle] = useState(tabTitle)
+	const [monthChanged, setMonthChanged] = useState(false)
+	if (seenTitle !== tabTitle) {
+		setSeenTitle(tabTitle)
+		setMonthChanged(true)
+	}
 
 	// Set imperatively and only here: the root metadata deliberately has no title, since Next
 	// re-applies a metadata title over this one on every client navigation.
@@ -50,7 +56,12 @@ function DashboardTabTitle() {
 		document.title = tabTitle
 	}, [tabTitle])
 
-	return null
+	// Next announces the routes it commits; a month change only edits the address, so say it here.
+	return monthChanged ? (
+		<p role="alert" className="sr-only">
+			{tabTitle}
+		</p>
+	) : null
 }
 
 function PageTabTitle({ title }: { title: string }) {
