@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from "bun:test"
 import { liveQuery } from "dexie"
 import { db, type StatementRow } from "@/data/db"
-import { getAccount } from "@/logic/accounts"
+import { createManualAccount, getAccount, updateAccount } from "@/logic/accounts"
 import { attachBudgetRecords, createBudget, getBudget } from "@/logic/budgets"
 import { getDashboardView } from "@/logic/dashboard"
 import {
@@ -18,11 +18,15 @@ import {
 	suggestedReplacementCounts,
 } from "@/logic/replacements"
 import {
+	createManualRecord,
+	createManualStatement,
 	createPendingStatement,
+	deleteManualStatement,
 	deletePendingStatement,
 	getStatement,
 	listStatements,
 	parseStatementFilters,
+	updateManualStatement,
 	updatePendingStatement,
 } from "@/logic/statements"
 import { ValidationError } from "@/logic/validate"
@@ -701,4 +705,65 @@ test("Statement list: a live query refreshes when a Record allocates a Statement
 	} finally {
 		subscription.unsubscribe()
 	}
+})
+
+test("Manual Account: one save confirms and fully allocates the purchase or rolls everything back", async () => {
+	const wallet = await createManualAccount({ name: "Wallet", balance: 100 })
+	const draft = {
+		title: "Coffee",
+		datetime: "2026-10-12T12:00",
+		amount: -5,
+		category_id: IDS.categories.dining,
+		description: null,
+		people: [],
+		location: null,
+		to_location: null,
+		treatment: { kind: "category" as const },
+		monthly_budget: { kind: "category" as const },
+	}
+	expect(
+		await refused(createManualRecord(wallet.id, { ...draft, category_id: "missing" })),
+	).toEqual(["category_id"])
+	expect(await getAccount(wallet.id)).toMatchObject({ balance: 100, statements_count: 0 })
+	const record = await createManualRecord(wallet.id, draft)
+	const saved = await getRecord(record.id)
+	expect(saved.is_incomplete).toBe(false)
+	expect(saved.statements).toMatchObject([
+		{ amount: -5, is_pending: false, pivot: { amount: -5 }, description: "Coffee" },
+	])
+	expect(await getAccount(wallet.id)).toMatchObject({
+		balance: 95,
+		unallocated_count: 0,
+		pending_count: 0,
+	})
+	const id = saved.statements[0].id
+	expect(
+		await refused(
+			updateManualStatement(id, pendingInput({ account_id: wallet.id, amount: -3 })),
+		),
+	).toEqual(["amount"])
+	await deleteManualStatement(id)
+	expect((await getRecord(record.id)).is_incomplete).toBe(true)
+	expect((await getAccount(wallet.id)).balance).toBe(100)
+})
+
+test("Manual Account: repeated purchases skip bank workflows and cannot move between Account types", async () => {
+	const wallet = await createManualAccount({ name: "Wallet", balance: 0 })
+	const input = pendingInput({ account_id: wallet.id })
+	const a = await createManualStatement(input)
+	const b = await createManualStatement(input)
+	expect((await duplicateGroups(true)).flatMap(g => g.statements.map(s => s.id))).not.toContain(
+		a.id,
+	)
+	expect(await refused(dismissDuplicatePair(a.id, b.id))).toEqual(["statements"])
+	expect(await refused(createPendingStatement(input))).toEqual(["account_id"])
+	expect(await refused(createManualStatement(pendingInput()))).toEqual(["account_id"])
+	expect(await refused(updateManualStatement(a.id, pendingInput()))).toEqual(["account_id"])
+	expect(await refused(updatePendingStatement(await placeholder(), input))).toEqual([
+		"account_id",
+	])
+	await updateManualStatement(a.id, { ...input, amount: -6 })
+	expect((await getAccount(wallet.id)).balance).toBe(-16)
+	await updateAccount(wallet.id, { name: "Wallet", closed: true })
+	expect(await refused(createManualStatement(input))).toEqual(["account_id"])
 })

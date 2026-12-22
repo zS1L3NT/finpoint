@@ -31,6 +31,7 @@ const ACCOUNT_STATES = [
 ]
 
 export default function AccountsPage() {
+	const [creating, setCreating] = useState(false)
 	const [editingAccount, setEditingAccount] = useState<AccountRow | null>(null)
 
 	const { query, handleQueryChange } = usePaginatedTableState()
@@ -40,7 +41,22 @@ export default function AccountsPage() {
 	return (
 		<>
 			<PageContent>
-				<PageHeader title="Accounts" subtitle="Created automatically by the Importer." />
+				<PageHeader
+					title="Accounts"
+					subtitle="Balances and activity across imported and manual Accounts."
+					actions={
+						<AccountDialog
+							isOpen={creating}
+							setIsOpen={setCreating}
+							trigger={
+								<Button className="w-full sm:w-auto">
+									<IconifyIcon icon="lucide:plus" />
+									Create Manual Account
+								</Button>
+							}
+						/>
+					}
+				/>
 
 				<div className="relative max-w-sm">
 					<IconifyIcon
@@ -61,7 +77,7 @@ export default function AccountsPage() {
 					<p className="rounded-xl border border-dashed p-10 text-center text-xs text-muted-foreground">
 						{query
 							? "No Accounts match your search."
-							: "No Accounts yet. Import a bank export to create one."}
+							: "No Accounts yet. Import a bank export or create a Manual Account."}
 					</p>
 				) : (
 					ACCOUNT_STATES.map(({ label, closed }) => {

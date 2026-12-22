@@ -90,7 +90,11 @@ export default function AllocatorPendingPage() {
 			{ replace: url => !!url.get("candidate_query") },
 		)
 
-	const accounts = useLiveQuery(() => listAccounts(), []) ?? []
+	const accounts =
+		useLiveQuery(
+			async () => (await listAccounts()).filter(account => account.origin !== "manual"),
+			[],
+		) ?? []
 	const pendingQuery = useLiveQuery(
 		() =>
 			listStatements({

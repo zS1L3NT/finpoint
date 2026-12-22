@@ -94,6 +94,7 @@ export const RecordFields = withFieldGroup<
 		titleSuggestions: string[]
 		locationSuggestions: string[]
 		api: Api
+		manual?: boolean
 		autofill?: Autofill
 	}
 >({
@@ -104,6 +105,7 @@ export const RecordFields = withFieldGroup<
 		titleSuggestions,
 		locationSuggestions,
 		api,
+		manual,
 		autofill,
 	}) => {
 		const place = useStore(group.store, state => ({
@@ -115,7 +117,7 @@ export const RecordFields = withFieldGroup<
 			amount: round2(state.values.amount),
 			allocated: round2(state.values.statements.reduce((acc, el) => acc + el.amount, 0)),
 		}))
-		const isIncompleteAmount = mismatch.allocated !== mismatch.amount
+		const isIncompleteAmount = !manual && mismatch.allocated !== mismatch.amount
 		const grouped = (field: RuleField, input: React.ReactNode) =>
 			autofill ? (
 				<div className="grid gap-2">

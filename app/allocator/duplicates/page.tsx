@@ -85,7 +85,10 @@ export default function FixDuplicatesPage() {
 	const view = viewParam === "all" || viewParam === "dismissed" ? viewParam : "suggested"
 	const query = params.get("query") ?? ""
 	const accountId = params.get("account_id") ?? ""
-	const accounts = useLiveQuery(() => listAccounts(), [])
+	const accounts = useLiveQuery(
+		async () => (await listAccounts()).filter(account => account.origin !== "manual"),
+		[],
+	)
 	const groups = useLiveQuery(
 		async () => (view === "dismissed" ? [] : duplicateGroups(view === "all")),
 		[view],

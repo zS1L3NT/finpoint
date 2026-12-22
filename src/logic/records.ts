@@ -304,7 +304,7 @@ export async function getRecord(id: string): Promise<RecordDetail> {
 	const amountByStatement = new Map(allocations.map(a => [a.statement_id, a.amount]))
 	const totals = tallyStatementAllocations(statementAllocations)
 	const accounts = new Map(accountRows.map(a => [a.id, a]))
-	const duplicates = await duplicateStatementIds()
+	const duplicates = await duplicateStatementIds(accountRows)
 
 	return {
 		...enriched,
@@ -454,7 +454,7 @@ async function checkAgainstStorage(dto: ValidDraft, existing?: RecordRow) {
 	return category
 }
 
-const recordWriteTables = () => [
+export const recordWriteTables = () => [
 	db.records,
 	db.allocations,
 	db.budgets,

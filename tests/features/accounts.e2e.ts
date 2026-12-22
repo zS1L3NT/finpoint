@@ -4,6 +4,7 @@ import { expect, seed, test } from "../support/browser"
 import { expectModalMotion } from "../support/modal-motion"
 import { expectVisibleRowCascade } from "../support/motion"
 import { asRowSamples, expectPaintedStill, paintedRows } from "../support/painted"
+import { chooseCategory, openRecordCreator, pickOption } from "../support/record-editing"
 import { statementLink } from "../support/workflows"
 
 test("Account editor: opens and closes with motion, and without movement under reduced motion", {
@@ -181,4 +182,60 @@ test("Account page: Statement rows enter as a cascade, and stay still under redu
 		if (reducedMotion === "reduce") expectPaintedStill(samples, 2)
 		else expectVisibleRowCascade(asRowSamples(samples), 4)
 	}
+})
+
+test("Manual Account: a purchase creates one confirmed Statement and adjusts the balance", async ({
+	page,
+}) => {
+	await page.goto("/accounts")
+	const action = "Create Manual Account"
+	await page.getByRole("button", { name: action }).click()
+	const dialog = page.getByRole("dialog", { name: action })
+	await dialog.getByLabel("Name", { exact: true }).fill("Cash wallet")
+	await dialog.getByLabel("Opening balance").fill("100")
+	await dialog.getByRole("button", { name: action }).click()
+	await expect(accountCard(page, "Cash wallet")).toContainText("$100.00")
+	const creator = await openRecordCreator(page)
+	await chooseCategory(page, creator)
+	await creator.getByLabel("Title", { exact: true }).fill("Coffee")
+	await creator.getByLabel("Amount", { exact: true }).fill("-5")
+	await creator.getByLabel("Manual Account", { exact: true }).click()
+	await pickOption(page.getByRole("option", { name: /Cash wallet/ }))
+	await creator.getByRole("button", { name: "Create Record", exact: true }).click()
+	await expect(creator).toHaveCount(0)
+	await page.goto("/accounts")
+	await expect(accountCard(page, "Cash wallet")).toContainText("$95.00")
+	await page.getByRole("heading", { name: "Cash wallet" }).click()
+	await statementLink(page, "Coffee").click()
+	await expect(page.getByRole("dialog").getByText("Confirmed", { exact: true })).toBeVisible()
+	await page.getByRole("button", { name: "Edit", exact: true }).click()
+	await expect(page.getByLabel("Description")).toHaveValue("Coffee")
+})
+
+test("Manual Account: enter, edit and delete a confirmed Statement without a Record", async ({
+	page,
+}) => {
+	await page.goto("/accounts")
+	const action = "Create Manual Account"
+	await page.getByRole("button", { name: action }).click()
+	const dialog = page.getByRole("dialog", { name: action })
+	await dialog.getByLabel("Name", { exact: true }).fill("Cash wallet")
+	await dialog.getByRole("button", { name: action }).click()
+	await page.getByRole("heading", { name: "Cash wallet" }).click()
+	await page.getByRole("button", { name: "Create Statement" }).click()
+	const entry = page.getByRole("dialog")
+	await entry.getByLabel("Amount", { exact: true }).fill("50")
+	await entry.getByLabel("Description", { exact: true }).fill("Cash deposit")
+	await entry.getByRole("button", { name: "Create Statement" }).click()
+	await expect(page.getByText("Manual Account · $50.00")).toBeVisible()
+	await statementLink(page, "Cash deposit").click()
+	await entry.getByRole("button", { name: "Edit", exact: true }).click()
+	await entry.getByLabel("Amount", { exact: true }).fill("40")
+	await entry.getByRole("button", { name: "Save changes" }).click()
+	await expect(page.getByText("Manual Account · $40.00")).toBeVisible()
+	await entry.getByRole("button", { name: "Edit", exact: true }).click()
+	await entry.getByRole("button", { name: "Delete", exact: true }).click()
+	await entry.getByRole("button", { name: "Yes, delete Statement" }).click()
+	await expect(page.getByText("Manual Account · $0.00")).toBeVisible()
+	await expect(page.getByText("No Statements found.").filter({ visible: true })).toBeVisible()
 })

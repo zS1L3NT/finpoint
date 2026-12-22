@@ -84,7 +84,7 @@ export default function StatementsPage() {
 			<PageContent>
 				<PageHeader
 					title="Statements"
-					subtitle="Bank rows imported from your Accounts."
+					subtitle="Imported and manually entered activity across your Accounts."
 					back={latest ?? undefined}
 				/>
 
@@ -104,7 +104,9 @@ export default function StatementsPage() {
 						),
 						actions: (
 							<PendingStatementDialog
-								accounts={selectableAccounts(accounts)}
+								accounts={selectableAccounts(accounts).filter(
+									a => a.origin !== "manual",
+								)}
 								isOpen={isCreatingStatement}
 								setIsOpen={setIsCreatingStatement}
 								trigger={

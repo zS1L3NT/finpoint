@@ -19,7 +19,7 @@ import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useSeed } from "@/hooks/use-seed"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { formatCurrency, round2 } from "@/lib/utils"
-import { type AccountActivity, updateAccount } from "@/logic/accounts"
+import { type AccountActivity, createManualAccount, updateAccount } from "@/logic/accounts"
 import type { Account } from "@/types"
 
 export default function AccountDialog({
@@ -28,23 +28,23 @@ export default function AccountDialog({
 	setIsOpen: onOpenChange,
 	trigger,
 }: {
-	account: Account & AccountActivity
+	account?: Account & AccountActivity
 	isOpen: boolean
 	setIsOpen: (isOpen: boolean) => void
 	trigger?: React.ReactElement
 }) {
 	const { open, setIsOpen, onOpenChangeComplete } = useDialogCloseAnimation(isOpen, onOpenChange)
-	const [name, setName] = useState(account.name)
+	const [name, setName] = useState(account?.name ?? "")
 	const [balance, setBalance] = useState<number>()
-	const [closed, setClosed] = useState(!!account.closed_at)
+	const [closed, setClosed] = useState(!!account?.closed_at)
 	const { getApiFieldErrors, clearApiError, resetApiErrors, failSave } = useApiFormErrors()
 
 	const { locked, run } = useSubmitLock(isOpen)
 
-	useSeed(isOpen ? account.id : null, () => {
-		setName(account.name)
+	useSeed(isOpen ? (account?.id ?? "create") : null, () => {
+		setName(account?.name ?? "")
 		setBalance(undefined)
-		setClosed(!!account.closed_at)
+		setClosed(!!account?.closed_at)
 		resetApiErrors()
 	})
 
@@ -52,7 +52,8 @@ export default function AccountDialog({
 		event.preventDefault()
 		await run(async () => {
 			try {
-				await updateAccount(account.id, { name, balance, closed })
+				if (account) await updateAccount(account.id, { name, balance, closed })
+				else await createManualAccount({ name, balance: balance ?? 0 })
 				setIsOpen(false)
 				return true
 			} catch (cause) {
@@ -66,7 +67,7 @@ export default function AccountDialog({
 			{trigger ? <DialogTrigger render={trigger} /> : null}
 			<DialogContent className="md:max-w-md">
 				<DialogHeader>
-					<DialogTitle>Edit Account</DialogTitle>
+					<DialogTitle>{account ? "Edit Account" : "Create Manual Account"}</DialogTitle>
 				</DialogHeader>
 
 				<form id="account-form" className="flex flex-col gap-4" onSubmit={handleSubmit}>
@@ -83,45 +84,53 @@ export default function AccountDialog({
 					<div className="grid gap-2">
 						<AmountField
 							id="balance"
-							label="Current balance"
+							label={account ? "Current balance" : "Opening balance"}
 							description={
-								account.last_activity
-									? `At your bank after its latest Statement here, ${DateTime.fromSQL(account.last_activity).toFormat("d MMM yyyy")}${account.pending_count ? ", counting Pending ones" : ""}.`
-									: "At your bank, before any Statement is imported."
+								!account
+									? "Enter the amount in SGD before the first Statement."
+									: account.origin === "manual"
+										? "Changing this balance adjusts the opening balance."
+										: account.last_activity
+											? `At your bank after its latest Statement here, ${DateTime.fromSQL(account.last_activity).toFormat("d MMM yyyy")}${account.pending_count ? ", counting Pending ones" : ""}.`
+											: "At your bank, before any Statement is imported."
 							}
-							value={balance ?? account.balance}
+							value={balance ?? account?.balance ?? 0}
 							errors={getApiFieldErrors("balance")}
 							onChange={value => {
 								setBalance(value)
 								clearApiError("balance")
 							}}
 						/>
-						<p className="flex justify-between gap-3 text-xs text-muted-foreground">
-							Opening balance
-							<span className="tabular-nums">
-								{formatCurrency(
-									round2(
-										account.opening_balance +
-											(balance ?? account.balance) -
-											account.balance,
-									),
-								)}
-							</span>
-						</p>
-					</div>
-					<Field orientation="horizontal" className="border-t pt-4">
-						<Checkbox
-							id="account-closed"
-							checked={closed}
-							onCheckedChange={value => setClosed(value === true)}
-						/>
-						<div>
-							<FieldLabel htmlFor="account-closed">Close Account</FieldLabel>
-							<p className="text-xs text-muted-foreground">
-								Its Statements and balance stay.
+						{account ? (
+							<p className="flex justify-between gap-3 text-xs text-muted-foreground">
+								Opening balance
+								<span className="tabular-nums">
+									{formatCurrency(
+										round2(
+											account.opening_balance +
+												(balance ?? account.balance) -
+												account.balance,
+										),
+									)}
+								</span>
 							</p>
-						</div>
-					</Field>
+						) : null}
+					</div>
+					{account ? (
+						<Field orientation="horizontal" className="border-t pt-4">
+							<Checkbox
+								id="account-closed"
+								checked={closed}
+								onCheckedChange={value => setClosed(value === true)}
+							/>
+							<div>
+								<FieldLabel htmlFor="account-closed">Close Account</FieldLabel>
+								<p className="text-xs text-muted-foreground">
+									Its Statements and balance stay.
+								</p>
+							</div>
+						</Field>
+					) : null}
 				</form>
 
 				<DialogFooter>
@@ -133,7 +142,7 @@ export default function AccountDialog({
 						}
 					/>
 					<Button type="submit" form="account-form" disabled={locked}>
-						Save changes
+						{account ? "Save changes" : "Create Manual Account"}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

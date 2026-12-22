@@ -25,19 +25,24 @@ import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { bankMeta } from "@/lib/banks"
 import { cn } from "@/lib/utils"
 import {
+	createManualStatement,
 	createPendingStatement,
+	deleteManualStatement,
 	deletePendingStatement,
+	updateManualStatement,
 	updatePendingStatement,
 } from "@/logic/statements"
 import { deleteFailureMessage } from "@/logic/validate"
 import type { Account, Statement } from "@/types"
 
-export default function PendingStatementDialog({
+export default function StatementEntryDialog({
+	manual = false,
 	accounts,
 	isOpen,
 	setIsOpen: onOpenChange,
 	trigger,
 }: {
+	manual?: boolean
 	accounts: Account[]
 	isOpen: boolean
 	setIsOpen: (isOpen: boolean) => void
@@ -51,13 +56,18 @@ export default function PendingStatementDialog({
 			{trigger ? <DialogTrigger render={trigger} /> : null}
 			<DialogContent className="md:max-w-lg">
 				<DialogHeader>
-					<DialogTitle>Create Pending Statement</DialogTitle>
+					<DialogTitle>
+						{manual ? "Create Statement" : "Create Pending Statement"}
+					</DialogTitle>
 					<DialogDescription>
-						Replaced when the matching imported Statement arrives.
+						{manual
+							? "This Statement is confirmed immediately. Use a negative amount for money out."
+							: "Replaced when the matching imported Statement arrives."}
 					</DialogDescription>
 				</DialogHeader>
 				{isOpen ? (
-					<PendingStatementForm
+					<StatementEntryForm
+						manual={manual}
 						accounts={accounts}
 						locked={locked}
 						run={run}
@@ -69,7 +79,8 @@ export default function PendingStatementDialog({
 	)
 }
 
-export function PendingStatementForm({
+export function StatementEntryForm({
+	manual,
 	statement,
 	accounts,
 	locked,
@@ -79,6 +90,7 @@ export function PendingStatementForm({
 	onDeleted,
 	aside,
 }: {
+	manual: boolean
 	statement?: Statement
 	accounts: Account[]
 	locked: boolean
@@ -98,7 +110,9 @@ export function PendingStatementForm({
 				}
 			: {
 					account_id: accounts[0]?.id ?? "",
-					datetime: DateTime.now().startOf("day").toFormat("yyyy-MM-dd'T'HH:mm"),
+					datetime: (manual ? DateTime.now() : DateTime.now().startOf("day")).toFormat(
+						"yyyy-MM-dd'T'HH:mm",
+					),
 					amount: 0,
 					description: "",
 				},
@@ -131,7 +145,12 @@ export function PendingStatementForm({
 
 		await run(async () => {
 			try {
-				if (statement) await updatePendingStatement(statement.id, values)
+				if (statement)
+					await (manual ? updateManualStatement : updatePendingStatement)(
+						statement.id,
+						values,
+					)
+				else if (manual) await createManualStatement(values)
 				else await createPendingStatement(values)
 				onDone()
 				return true
@@ -150,7 +169,7 @@ export function PendingStatementForm({
 
 		await run(async () => {
 			try {
-				await deletePendingStatement(statement.id)
+				await (manual ? deleteManualStatement : deletePendingStatement)(statement.id)
 				onDeleted?.()
 				return true
 			} catch (cause) {
@@ -174,7 +193,11 @@ export function PendingStatementForm({
 					onClick={() => void handleDelete()}
 				>
 					<IconifyIcon icon="lucide:trash-2" data-icon="inline-start" />
-					{armed ? "Yes, delete Pending Statement" : "Delete"}
+					{armed
+						? manual
+							? "Yes, delete Statement"
+							: "Yes, delete Pending Statement"
+						: "Delete"}
 				</Button>
 				{statement.allocation_count === 0 ? null : (
 					<p className="text-xs text-muted-foreground">
@@ -222,7 +245,9 @@ export function PendingStatementForm({
 					label="Description"
 					value={values.description}
 					errors={getApiFieldErrors("description")}
-					placeholder="Describe the pending account activity"
+					placeholder={
+						manual ? "Describe the activity" : "Describe the pending account activity"
+					}
 					onChange={value => setValue("description", value)}
 				/>
 			</FieldGroup>
@@ -254,7 +279,11 @@ export function PendingStatementForm({
 					Cancel
 				</Button>
 				<Button type="submit" form="pending-statement-form" disabled={locked}>
-					{statement ? "Save changes" : "Create Pending Statement"}
+					{statement
+						? "Save changes"
+						: manual
+							? "Create Statement"
+							: "Create Pending Statement"}
 				</Button>
 			</DialogFooter>
 		</>
