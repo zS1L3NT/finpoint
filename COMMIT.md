@@ -27,7 +27,7 @@ Pull requests are the costlier mistake: a PR number is permanent and cannot be t
 - **Assignee:** assign every PR to `zS1L3NT` (`gh pr create --assignee zS1L3NT`).
 - **Find the PR before you branch.** When work is tied to a PR the operator already opened, find it by the head commit (`gh pr list --state open --search <HEAD sha>`), not only by the current branch name, and push only to its head branch. Never open another PR for it.
 - **Title:** `type(scope): subject` (naming a real symbol when one carries the change).
-- **Body:** use this template (pstack's), not the one in the `/pr` skill. Write a one-minute briefing under 40 lines of prose, with these `##` headings in order, dropping empty ones:
+- **Body:** use this template, not the one in the `/pr` skill. It is adapted from pstack's [Opening a PR](https://github.com/backnotprop/pstack/blob/4a4f41c46c67a006658ac17cef2d092593f6b26a/skills/poteto-mode/playbooks/opening-a-pr.md) playbook; where they differ, this file wins. Write a one-minute briefing under 40 lines of prose, with these `##` headings in order, dropping empty ones:
   - `## Why`
   - `## What changed`
   - `## Scope`
