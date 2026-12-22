@@ -1,0 +1,11 @@
+diff --git a/src/hooks/use-url-params.tsx b/src/hooks/use-url-params.tsx
+--- a/src/hooks/use-url-params.tsx
++++ b/src/hooks/use-url-params.tsx
+@@ -86,7 +86,6 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
+ 					destination.pathname === window.location.pathname &&
+ 					destination.searchParams.toString() === committedRef.current.search
+ 				) {
+-					startTransition(() => setOverride(null))
+ 				}
+ 			}
+ 		}
