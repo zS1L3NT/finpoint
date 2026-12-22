@@ -1,0 +1,12 @@
+diff --git a/src/components/layout/shell-header.tsx b/src/components/layout/shell-header.tsx
+--- a/src/components/layout/shell-header.tsx
++++ b/src/components/layout/shell-header.tsx
+@@ -57,7 +57,7 @@ function DashboardTabTitle() {
+ 	}, [tabTitle])
+ 
+ 	// Next announces the routes it commits; a month change only edits the address, so say it here.
+-	return monthChanged ? (
++	return false ? (
+ 		<p role="alert" className="sr-only">
+ 			{tabTitle}
+ 		</p>

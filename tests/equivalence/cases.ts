@@ -246,7 +246,9 @@ const ROUTES: Screen[] = [
 		scenarios: ALL,
 		ready: {
 			all: [heading("Accounts"), { role: "searchbox", name: /^Search [Aa]ccounts$/ }],
-			empty: [text(/^No [Aa]ccounts yet\. Import a bank export to create one\.$/)],
+			empty: [
+				text(/^No [Aa]ccounts yet\. Import a bank export or create a Manual Account\.$/),
+			],
 			populated: [heading("Everyday Savings")],
 			dense: [heading("Dense Account 1")],
 		},

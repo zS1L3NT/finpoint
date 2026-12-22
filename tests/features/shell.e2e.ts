@@ -927,6 +927,17 @@ test("Back: pressed as soon as a drilled Account appears, it returns to its orig
 	await expect(card).toBeVisible()
 })
 
+test("month navigation: a screen reader hears the month it lands on", async ({ page }) => {
+	await page.goto("/?month=October&year=2026")
+	await expect(page).toHaveTitle("Oct 2026 Overview · Finpoint")
+	const heard = (title: string) => page.getByRole("alert").filter({ hasText: title })
+	await expect(heard("Overview")).toHaveCount(0)
+	await page.getByRole("button", { name: "Previous month", exact: true }).click()
+	await expect(heard("Sep 2026 Overview · Finpoint")).toHaveCount(1)
+	await page.getByRole("button", { name: "Next month", exact: true }).click()
+	await expect(heard("Oct 2026 Overview · Finpoint")).toHaveCount(1)
+})
+
 test("month navigation: two fast clicks on Next month advance two months", async ({ page }) => {
 	await page.goto("/?month=October&year=2026")
 	const next = page.getByRole("button", { name: "Next month", exact: true })
