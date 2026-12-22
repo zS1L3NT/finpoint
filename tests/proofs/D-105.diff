@@ -1,10 +1,10 @@
 diff --git a/app/providers.tsx b/app/providers.tsx
 --- a/app/providers.tsx
 +++ b/app/providers.tsx
-@@ -22,7 +22,6 @@ import { listCategoryIconNames } from "@/logic/categories"
- 
+@@ -27,7 +27,6 @@ import { pathAccount, pathBudget } from "@/routes"
  function Boot() {
  	useSyncToasts()
+ 	useAppUpdateToast()
 -	useSearchShortcut()
  	const [failed, setFailed] = useState<string | null>(null)
  
