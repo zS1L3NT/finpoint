@@ -21,7 +21,8 @@ type UrlParams = {
 	params: URLSearchParams
 	setParams: (
 		changes: Record<string, string | null | undefined>,
-		options?: { replace?: Replace },
+		/** `urgent` renders with the click, for a sheet that opens; a list may follow its controls. */
+		options?: { replace?: Replace; urgent?: boolean },
 	) => void
 }
 
@@ -46,7 +47,11 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 	const hasOverrideRef = useRef(hasOverride)
 	hasOverrideRef.current = hasOverride
 	const params = hasOverride ? override.params : committed
-	const pending = useRef<{ params: URLSearchParams; modes: Replace[] } | null>(null)
+	const pending = useRef<{
+		params: URLSearchParams
+		modes: Replace[]
+		urgent: boolean
+	} | null>(null)
 	// The newest change in the address that the page does not show yet.
 	const unrendered = useRef<Override | null>(null)
 	useLayoutEffect(() => {
@@ -106,14 +111,19 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 		}
 	}, [])
 
-	const setParams = useCallback<UrlParams["setParams"]>((changes, { replace = false } = {}) => {
+	const setParams = useCallback<UrlParams["setParams"]>((changes, options = {}) => {
+		const { replace = false, urgent = false } = options
 		const queued = pending.current
 		const next = new URLSearchParams(queued?.params ?? window.location.search)
 		for (const [key, value] of Object.entries(changes)) {
 			if (value) next.set(key, value)
 			else next.delete(key)
 		}
-		pending.current = { params: next, modes: [...(queued?.modes ?? []), replace] }
+		pending.current = {
+			params: next,
+			modes: [...(queued?.modes ?? []), replace],
+			urgent: urgent || !!queued?.urgent,
+		}
 		if (queued) return
 		// Coalesce handlers in the same task without delaying a keystroke to another frame.
 		queueMicrotask(() => {
@@ -138,7 +148,8 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 			else window.history.pushState(state, "", href)
 			const next = { key: committedRef.current.key, params: waiting.params }
 			unrendered.current = next
-			startTransition(() => setOverride(next))
+			if (waiting.urgent) setOverride(next)
+			else startTransition(() => setOverride(next))
 		})
 	}, [])
 
