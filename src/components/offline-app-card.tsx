@@ -30,7 +30,6 @@ function offlineStatus(
 	update: AppUpdateSnapshot,
 	online: boolean,
 	local: LocalStatus,
-	syncs: boolean,
 	standalone: boolean,
 ): Status {
 	if (!online)
@@ -38,9 +37,7 @@ function offlineStatus(
 			tone: "offline",
 			icon: "lucide:wifi-off",
 			title: "You're offline - Finpoint is running locally",
-			detail: syncs
-				? "Changes are saved on this device and sync to Google Drive when you reconnect."
-				: "Changes are saved on this device.",
+			detail: "Changes are saved on this device.",
 		}
 	if (update.updateReady)
 		return {
@@ -87,7 +84,6 @@ export default function OfflineAppCard({
 	update,
 	online,
 	local,
-	syncs,
 	checking,
 	disabled,
 	onCheckUpdate,
@@ -97,7 +93,6 @@ export default function OfflineAppCard({
 	online: boolean
 	/** Where the data is kept, when Drive is not available and this row is the only status. */
 	local: LocalStatus
-	syncs: boolean
 	checking: boolean
 	disabled: boolean
 	onCheckUpdate: () => void
@@ -107,7 +102,7 @@ export default function OfflineAppCard({
 	const [updating, setUpdating] = useState(false)
 
 	if (online && !update.settled) return null
-	const { tone, icon, title, detail } = offlineStatus(update, online, local, syncs, standalone)
+	const { tone, icon, title, detail } = offlineStatus(update, online, local, standalone)
 
 	return (
 		<section

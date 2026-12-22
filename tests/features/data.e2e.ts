@@ -164,8 +164,7 @@ test("Google Drive card: before connecting, it offers Connect Google Drive once 
 }) => {
 	await fakeDrive(page, { signedIn: false, modifiedTime: null })
 	await page.goto("/sync")
-	await expect(page.getByText("Not connected", { exact: true })).toBeVisible()
-	await expect(page.getByText("Not backed up yet", { exact: true })).toBeVisible()
+	await expect(page.getByText("Sync across devices", { exact: true })).toBeVisible()
 	await expect(page.getByRole("button", { name: "Connect Google Drive" })).toHaveCount(1)
 	await expect(page.getByRole("button", { name: "Overwrite Drive" })).toHaveCount(0)
 	await expect(page.getByRole("button", { name: "Pause", exact: true })).toHaveCount(0)
@@ -190,7 +189,7 @@ test("Google Drive card: shows Last synced and Last Drive change but no Last che
 	await page.goto("/sync")
 	const pause = page.getByRole("button", { name: "Pause", exact: true })
 	await expect(pause).toBeVisible()
-	await expect(page.getByText("Connected", { exact: true })).toBeVisible()
+	await expect(page.getByText("In sync", { exact: true })).toBeVisible()
 	await expect
 		.poll(async () => Object.keys(await driveTimes(page)))
 		.toEqual(expect.arrayContaining(["Last synced", "Last Drive change"]))
@@ -207,6 +206,7 @@ test("Google Drive card: shows Last synced and Last Drive change but no Last che
 	await expect(page.getByText("Sign-in expired", { exact: false }).first()).toBeVisible()
 	await expect(page.getByRole("button", { name: "Reconnect", exact: true })).toBeVisible()
 	await expect(page.getByRole("button", { name: "Pause", exact: true })).toHaveCount(0)
+	await expect(page.getByRole("button", { name: "Restore from Drive" })).toHaveCount(0)
 	await expect(page.getByText(/last checked/i)).toHaveCount(0)
 	// Every Google request went to the Drive API and was one the Drive answers.
 	expect(drive.rejected).toEqual([])
@@ -432,7 +432,7 @@ test("Drive sync: starter rows seeded beside an existing workspace still count a
 		backup: elsewhere,
 	})
 	await page.goto("/sync")
-	await expect(page.getByText("Needs your decision").first()).toBeVisible({ timeout: 20_000 })
+	await expect(page.getByText("Both copies changed").first()).toBeVisible({ timeout: 20_000 })
 	// While the conflict waits for a decision, Drive keeps the other device's copy.
 	expectDriveUntouched(drive)
 
@@ -457,7 +457,7 @@ test("Drive sync: a fresh workspace's untouched starter rows give way to the Dri
 		timeout: 20_000,
 	})
 	await page.goto("/sync")
-	await expect(page.getByText("Needs your decision")).toHaveCount(0)
+	await expect(page.getByText("Both copies changed")).toHaveCount(0)
 	// Taking in the Drive copy writes nothing back to Drive.
 	expectDriveUntouched(drive)
 })

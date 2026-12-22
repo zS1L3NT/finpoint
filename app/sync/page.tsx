@@ -152,60 +152,36 @@ function MethodHeader({
 }
 
 // Chip tints are background images, so the badge keeps its opaque card colour over the line.
-const LINK_TONES: Record<SyncTone, { chip: string; line: string; dot: string }> = {
+const LINK_TONES: Record<SyncTone, { chip: string; line: string }> = {
 	good: {
 		chip: "border-emerald-500/40 bg-linear-to-r from-emerald-500/10 to-emerald-500/10 text-emerald-600 dark:text-emerald-400",
 		line: "border-emerald-500/40",
-		dot: "bg-emerald-500",
 	},
 	busy: {
 		chip: "border-sky-500/40 bg-linear-to-r from-sky-500/10 to-sky-500/10 text-sky-600 dark:text-sky-400",
 		line: "border-dashed border-sky-500/40",
-		dot: "bg-sky-500",
 	},
 	warning: {
 		chip: "border-amber-500/40 bg-linear-to-r from-amber-500/10 to-amber-500/10 text-amber-600 dark:text-amber-400",
 		line: "border-dashed border-amber-500/40",
-		dot: "bg-amber-500",
 	},
 	danger: {
 		chip: "border-red-500/40 bg-linear-to-r from-red-500/10 to-red-500/10 text-red-600 dark:text-red-400",
 		line: "border-dashed border-red-500/40",
-		dot: "bg-red-500",
 	},
 	neutral: {
 		chip: "border-border bg-muted text-muted-foreground",
 		line: "border-dashed border-border",
-		dot: "bg-zinc-400",
 	},
 }
 
-function SyncEndpoint({
-	icon,
-	label,
-	tone,
-	value,
-}: {
-	icon: string
-	label: string
-	tone: SyncTone
-	value: string
-}) {
+function SyncEndpoint({ icon, label }: { icon: string; label: string }) {
 	return (
 		<div className="grid min-w-0 justify-items-center gap-1.5 text-center">
 			<span className="grid size-10 place-items-center rounded-xl border bg-background">
 				<IconifyIcon icon={icon} className="size-4.5" />
 			</span>
-			<dt className="text-xs font-medium">{label}</dt>
-			<dd className="flex items-center gap-1.5 text-xs text-muted-foreground">
-				<span
-					className={cn(
-						"size-1.5 shrink-0 rounded-full transition-colors duration-200 ease-out",
-						LINK_TONES[tone].dot,
-					)}
-				/>
-				{value}
-			</dd>
+			<p className="text-xs font-medium">{label}</p>
 		</div>
 	)
 }
@@ -402,7 +378,9 @@ export default function DataSettingsPage() {
 	const driveTeaser = sync.configured && sync.kind === "never-synced"
 	const syncConflict = sync.kind === "conflict"
 	const lastDriveChange = (syncConflict && sync.conflictAt) || sync.remoteModifiedTime
-	const { driveCopy, link, banner } = syncPresentation(sync, now)
+	const needsAuth = sync.kind === "needs-auth"
+	const driveBlocked = busy !== null || sync.activity !== null || !online
+	const { link, banner } = syncPresentation(sync)
 
 	const driveStatus = (
 		<div
@@ -412,38 +390,42 @@ export default function DataSettingsPage() {
 				driveTeaser ? "flex-col items-center text-center" : "items-center",
 			)}
 		>
-			<span
-				className={cn(
-					"grid size-9 shrink-0 place-items-center rounded-lg transition-colors duration-200 ease-out",
-					STATUS_TONES[banner.tone].tile,
-				)}
-			>
-				<IconifyIcon
-					icon={banner.icon}
+			{driveTeaser && !sync.activity ? null : (
+				<span
 					className={cn(
-						"size-4",
-						sync.activity &&
-							"animate-spin [animation-duration:2s] motion-reduce:animate-none",
+						"grid size-9 shrink-0 place-items-center rounded-lg transition-colors duration-200 ease-out",
+						STATUS_TONES[banner.tone].tile,
 					)}
-				/>
-			</span>
+				>
+					<IconifyIcon
+						icon={banner.icon}
+						className={cn(
+							"size-4",
+							sync.activity &&
+								"animate-spin [animation-duration:2s] motion-reduce:animate-none",
+						)}
+					/>
+				</span>
+			)}
 			<div
 				key={banner.title}
 				className="min-w-0 animate-in duration-200 ease-out fade-in-0 motion-reduce:animate-none"
 			>
 				<h3 className="text-sm font-semibold">{banner.title}</h3>
-				<p className="mt-0.5 text-xs text-muted-foreground">{banner.detail}</p>
+				{banner.detail ? (
+					<p className="mt-0.5 text-xs text-muted-foreground">{banner.detail}</p>
+				) : null}
 			</div>
 		</div>
 	)
 	const driveActions = (
-		<div className={cn("flex flex-wrap gap-2", !driveTeaser && "*:flex-1")}>
+		<div className={cn("flex gap-2", !driveTeaser && "*:min-w-0 *:flex-1")}>
 			{syncConflict ? (
 				<>
 					<Button
 						type="button"
 						variant="outline"
-						disabled={busy !== null || sync.activity !== null}
+						disabled={driveBlocked}
 						onClick={() => setConfirmingPush(true)}
 					>
 						<IconifyIcon icon="lucide:monitor-check" />
@@ -451,7 +433,7 @@ export default function DataSettingsPage() {
 					</Button>
 					<Button
 						type="button"
-						disabled={busy !== null || sync.activity !== null}
+						disabled={driveBlocked}
 						onClick={() => void perform(ops.pull)}
 					>
 						<IconifyIcon icon="lucide:cloud-download" />
@@ -475,7 +457,7 @@ export default function DataSettingsPage() {
 					<Button
 						type="button"
 						variant={sync.paused ? "outline" : "default"}
-						disabled={busy !== null || sync.activity !== null}
+						disabled={driveBlocked}
 						onClick={() => void perform(ops.sync)}
 					>
 						<IconifyIcon icon={driveTeaser ? "lucide:link" : "lucide:refresh-cw"} />
@@ -507,7 +489,6 @@ export default function DataSettingsPage() {
 						update={appUpdate}
 						online={online}
 						local={driveUnconfigured ? banner : null}
-						syncs={driveConnected && !sync.paused}
 						checking={appUpdate.checking || busy === "app-update"}
 						disabled={busy !== null}
 						onCheckUpdate={() => void perform(ops.checkUpdate)}
@@ -524,15 +505,8 @@ export default function DataSettingsPage() {
 							<MethodHeader
 								icon="lucide:cloud"
 								title="Google Drive"
-								description="Stored in a hidden app folder in your Drive. Financial data never touches Finpoint's server."
-								badge={
-									driveUnconfigured
-										? "Not available"
-										: driveTeaser
-											? "Not connected"
-											: "Connected"
-								}
-								active={!driveUnconfigured && !driveTeaser}
+								description="Kept in a private app folder in your own Drive, never on Finpoint's server."
+								badge={driveUnconfigured ? "Not available" : undefined}
 							/>
 							{driveTeaser ? (
 								<CardContent className="flex flex-1 flex-col items-center justify-center gap-4 py-6">
@@ -560,35 +534,20 @@ export default function DataSettingsPage() {
 											</ol>
 										) : (
 											<p className="text-muted-foreground">
-												Drive sync isn't enabled on this deployment. Backup
-												files work regardless.
+												Google Drive sync isn't available here. You can
+												still use a backup file.
 											</p>
 										)
 									) : (
 										<div className="grid gap-4">
 											{driveStatus}
-											{driveActions}
-											<dl className="grid grid-cols-[minmax(0,1fr)_minmax(2.5rem,0.6fr)_minmax(0,1fr)] items-start gap-2 pt-1">
+											<div className="relative grid grid-cols-2 gap-2">
 												<SyncEndpoint
 													icon="lucide:monitor"
 													label="This browser"
-													tone={
-														syncConflict
-															? "warning"
-															: sync.localDirty
-																? "busy"
-																: "good"
-													}
-													value={
-														syncConflict
-															? "Changed"
-															: sync.localDirty
-																? "Waiting to sync"
-																: "Saved locally"
-													}
 												/>
 												<div
-													className="relative flex h-10 items-center"
+													className="absolute inset-x-[calc(25%+1.75rem)] top-0 flex h-10 items-center"
 													title={link.label}
 												>
 													<span
@@ -617,10 +576,9 @@ export default function DataSettingsPage() {
 												<SyncEndpoint
 													icon="lucide:cloud"
 													label="Google Drive"
-													tone={driveCopy.tone}
-													value={driveCopy.label}
 												/>
-											</dl>
+											</div>
+											{driveActions}
 											{/* When the two copies last matched, and when the Drive copy last changed. */}
 											<dl className="grid grid-cols-2 divide-x rounded-lg border bg-background/60 text-center">
 												{[
@@ -655,17 +613,13 @@ export default function DataSettingsPage() {
 							)}
 							{driveUnconfigured || driveTeaser ? null : (
 								<CardFooter className="flex flex-wrap gap-2 border-t py-3">
-									{syncConflict ? null : (
-										<>
+									{syncConflict || needsAuth ? null : (
+										<div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
 											<Button
 												type="button"
 												variant="outline"
 												size="sm"
-												disabled={
-													busy !== null ||
-													sync.activity !== null ||
-													!driveConnected
-												}
+												disabled={driveBlocked || !driveConnected}
 												onClick={() => setConfirmingPush(true)}
 											>
 												<IconifyIcon icon="lucide:cloud-upload" />
@@ -677,11 +631,7 @@ export default function DataSettingsPage() {
 												type="button"
 												variant="outline"
 												size="sm"
-												disabled={
-													busy !== null ||
-													sync.activity !== null ||
-													!driveConnected
-												}
+												disabled={driveBlocked || !driveConnected}
 												onClick={() => void arm(ops.pull)}
 											>
 												<IconifyIcon icon="lucide:cloud-download" />
@@ -691,13 +641,13 @@ export default function DataSettingsPage() {
 														? "Click again to replace this browser"
 														: "Restore from Drive"}
 											</Button>
-										</>
+										</div>
 									)}
 									<Button
 										type="button"
 										variant="ghost"
 										size="sm"
-										className="ml-auto"
+										className="ml-auto text-muted-foreground"
 										disabled={
 											busy !== null ||
 											sync.activity !== null ||
