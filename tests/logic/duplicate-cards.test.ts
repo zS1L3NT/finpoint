@@ -1,14 +1,18 @@
 import { expect, test } from "bun:test"
 import { dismissedDuplicatePairs, duplicateGroups } from "@/logic/duplicates"
 import { seed } from "../support/database"
-import { highlights } from "../support/duplicate-cards-baseline"
-import { REV, workspaces } from "../support/statements-baseline"
-
-const before = highlights(REV)
-const after = highlights()
-const plain = (value: unknown) => JSON.parse(JSON.stringify(value))
+import { highlights, plain, type Recording } from "../support/duplicate-cards-baseline"
+import { workspaces } from "../support/statements-baseline"
+import recorded from "./duplicate-cards.base.json"
 
 test("Duplicate cards: fragments equal the original tokens, keys and props across recorded workspaces", async () => {
+	const after = highlights()
+	const before = new Map(
+		(recorded as Recording).map(row => [JSON.stringify(row.descriptions), row]),
+	)
+	for (const { descriptions, output } of before.values())
+		expect(plain(after(descriptions))).toEqual(output)
+
 	let groups = 0
 	for (const data of Object.values(workspaces())) {
 		await seed(data)
@@ -17,18 +21,9 @@ test("Duplicate cards: fragments equal the original tokens, keys and props acros
 			...(await duplicateGroups(true)),
 			...(await dismissedDuplicatePairs()),
 		]) {
-			const descriptions = group.statements.map(s => s.description)
-			expect(plain(after(descriptions))).toEqual(plain(before(descriptions)))
+			expect(before.has(JSON.stringify(group.statements.map(s => s.description)))).toBe(true)
 			groups++
 		}
 	}
 	expect(groups).toBeGreaterThan(100)
-	for (const descriptions of [
-		[],
-		[""],
-		[" \t\n", " "],
-		[" CAFÉ\tOrchid!  coffee\n", "café orchid! TEA"],
-		["東京 茶 İ ΣΟΣ", "東京\t茶 i σος"],
-	])
-		expect(plain(after(descriptions))).toEqual(plain(before(descriptions)))
 })
