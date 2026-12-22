@@ -1,5 +1,5 @@
 // Owns: Account reads and edits, with each Account's balance and Statement activity (counts,
-// last activity, 30-day flow), and the Accounts list's Open/Closed filter.
+// last activity, 30-day flow).
 // Invariants: an Account's balance is its opening balance plus every one of its Statement
 // amounts, Pending Statements included; unallocated and pending counts use
 // statement-enrichment's rule, so they agree with the Statements list; an Account keeps the time
@@ -9,7 +9,6 @@
 import { DateTime } from "luxon"
 import { type AccountRow, db } from "@/data/db"
 import { round2 } from "@/lib/utils"
-import { defineFilters, type ParamSource, parseFilters } from "@/logic/filter-params"
 import { hasAllocable, tallyStatementAllocations } from "@/logic/statement-enrichment"
 import { Validator } from "@/logic/validate"
 import type { Account } from "@/types"
@@ -34,16 +33,6 @@ const NO_ACTIVITY: Tally = {
 	last_activity: null,
 	inflow_30d: 0,
 	outflow_30d: 0,
-}
-
-/** The Accounts list's URL filters; `query` is read separately. */
-export const ACCOUNT_FILTERS = defineFilters({
-	params: { is_closed: "flag" },
-	count: [["query"], ["is_closed"]],
-})
-
-export function parseAccountFilters(params: ParamSource) {
-	return parseFilters(ACCOUNT_FILTERS, params)
 }
 
 /** Reads the Statements (only `accountId`'s when given) and adds an Account's share to it. */
@@ -77,20 +66,17 @@ async function accountActivity(accountId?: string) {
 	}
 }
 
-export async function listAccounts(
-	filters: { query?: string | null; is_closed?: boolean } = {},
-): Promise<(Account & AccountActivity)[]> {
-	const q = (filters.query ?? "").trim().toLowerCase()
+export async function listAccounts(query?: string | null): Promise<(Account & AccountActivity)[]> {
+	const q = (query ?? "").trim().toLowerCase()
 	const accounts = await db.accounts.toArray()
 	const withActivity = await accountActivity()
 	return accounts
 		.filter(
 			account =>
-				(filters.is_closed === undefined || !!account.closed_at === filters.is_closed) &&
-				(!q ||
-					account.name.toLowerCase().includes(q) ||
-					account.bank.toLowerCase().includes(q) ||
-					account.id.toLowerCase().includes(q)),
+				!q ||
+				account.name.toLowerCase().includes(q) ||
+				account.bank.toLowerCase().includes(q) ||
+				account.id.toLowerCase().includes(q),
 		)
 		.sort((a, b) => a.bank.localeCompare(b.bank) || a.name.localeCompare(b.name))
 		.map(withActivity)

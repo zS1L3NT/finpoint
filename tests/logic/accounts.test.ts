@@ -1,14 +1,6 @@
 import { beforeEach, expect, setSystemTime, test } from "bun:test"
 import { db } from "@/data/db"
-import {
-	ACCOUNT_FILTERS,
-	ensureAccount,
-	getAccount,
-	listAccounts,
-	parseAccountFilters,
-	updateAccount,
-} from "@/logic/accounts"
-import { clearParams, countFilters } from "@/logic/filter-params"
+import { ensureAccount, getAccount, listAccounts, updateAccount } from "@/logic/accounts"
 import { createPendingStatement } from "@/logic/statements"
 import { ValidationError } from "@/logic/validate"
 import { NOW, workspace } from "../support/database"
@@ -101,10 +93,10 @@ test("Account: counts, last activity and money in and out over the last 30 days"
 
 test("Accounts list: ordered by bank then name, and searched by name, bank or id", async () => {
 	expect((await listAccounts()).map(a => a.id)).toEqual(["dbs-2", "dbs", "uob"])
-	expect((await listAccounts({ query: "  one " })).map(a => a.id)).toEqual(["uob"])
-	expect((await listAccounts({ query: "DBS" })).map(a => a.id)).toEqual(["dbs-2", "dbs"])
-	expect((await listAccounts({ query: "dbs-2" })).map(a => a.id)).toEqual(["dbs-2"])
-	expect(await listAccounts({ query: "nothing" })).toEqual([])
+	expect((await listAccounts("  one ")).map(a => a.id)).toEqual(["uob"])
+	expect((await listAccounts("DBS")).map(a => a.id)).toEqual(["dbs-2", "dbs"])
+	expect((await listAccounts("dbs-2")).map(a => a.id)).toEqual(["dbs-2"])
+	expect(await listAccounts("nothing")).toEqual([])
 })
 
 test("Account: renaming needs a name, and an import adds a missing Account once without renaming it", async () => {
@@ -181,24 +173,4 @@ test("Account: the dialog needs a valid balance, and a closed Account keeps its 
 	expect((await getAccount("dbs")).closed_at).toBeNull()
 	await edit("dbs", { closed: true })
 	expect((await getAccount("dbs")).closed_at).toBe("2026-10-16T04:00:00.000Z")
-})
-
-test("Accounts list: the status filter shows Open or Closed Accounts, alone or with a search, and Clear drops it", async () => {
-	await edit("dbs-2", { name: "Bonus", closed: true })
-	const list = async (query: string) =>
-		(
-			await listAccounts({
-				...parseAccountFilters(new URLSearchParams(query)),
-				query: new URLSearchParams(query).get("query"),
-			})
-		).map(a => a.id)
-
-	expect(await list("")).toEqual(["dbs-2", "dbs", "uob"])
-	expect(await list("is_closed=false")).toEqual(["dbs", "uob"])
-	expect(await list("is_closed=true")).toEqual(["dbs-2"])
-	expect(await list("is_closed=1")).toEqual(["dbs-2", "dbs", "uob"])
-	expect(await list("is_closed=false&query=dbs")).toEqual(["dbs"])
-	expect(countFilters(ACCOUNT_FILTERS, new URLSearchParams("query=dbs&is_closed=true"))).toBe(2)
-	expect(countFilters(ACCOUNT_FILTERS, new URLSearchParams("is_closed=all"))).toBe(1)
-	expect(clearParams(ACCOUNT_FILTERS)).toEqual({ query: null, page: null, is_closed: null })
 })

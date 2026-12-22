@@ -134,37 +134,6 @@ test("Account editor: a current balance is worked back to the opening balance an
 	await expect(savings.getByText(/^DBS · last activity/)).toBeVisible()
 })
 
-test("Accounts page: the status filter shows only Open or only Closed Accounts, and Clear shows them all again", async ({
-	page,
-}) => {
-	await seed(
-		page,
-		fixture("populated", {
-			accounts: (fixture("populated").stores.accounts ?? []).map(account =>
-				account.id === IDS.accounts.revolut
-					? { ...account, closed_at: "2026-10-02T03:00:00.000Z" }
-					: account,
-			),
-		}),
-	)
-	await page.goto("/accounts")
-	const names = page.getByRole("article").getByRole("heading")
-	await expect(names).toHaveText(["Everyday Savings", "One Card", "Vault"])
-
-	for (const [status, shown] of [
-		["Closed", ["Vault"]],
-		["Open", ["Everyday Savings", "One Card"]],
-	] as const) {
-		await page.getByRole("main").getByRole("combobox").first().click()
-		await page.getByRole("option", { name: status, exact: true }).click()
-		await expect(names).toHaveText(shown)
-		await expect(page).toHaveURL(`/accounts?is_closed=${status === "Closed"}`)
-	}
-	await page.getByRole("button", { name: /^Clear/ }).click()
-	await expect(names).toHaveText(["Everyday Savings", "One Card", "Vault"])
-	await expect(page).toHaveURL("/accounts")
-})
-
 test("Record preview: a zero-amount Record shows $0.00 and Mismatch, as no Statement backs it", async ({
 	page,
 }) => {

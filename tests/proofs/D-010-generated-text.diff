@@ -1,9 +1,9 @@
 diff --git a/app/accounts/page.tsx b/app/accounts/page.tsx
 --- a/app/accounts/page.tsx
 +++ b/app/accounts/page.tsx
-@@ -76,7 +76,9 @@ export default function AccountsPage() {
- 					}
- 				/>
+@@ -48,7 +48,9 @@
+ 					/>
+ 				</div>
  
 -				{accounts === undefined ? null : accounts.length === 0 ? (
 +				{accounts === undefined ? (
@@ -12,3 +12,4 @@ diff --git a/app/accounts/page.tsx b/app/accounts/page.tsx
  					<p className="rounded-xl border border-dashed p-10 text-center text-xs text-muted-foreground">
  						{query
  							? "No Accounts match your search."
+Only in b/app/accounts: page.tsx.orig

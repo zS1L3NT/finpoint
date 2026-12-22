@@ -3,31 +3,23 @@
 import { useLiveQuery } from "dexie-react-hooks"
 import { motion } from "framer-motion"
 import { DateTime } from "luxon"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { useState } from "react"
 import AccountDialog from "@/components/dialogs/account"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
-import { ClearFiltersButton, FilterBar, FilterSelect } from "@/components/table/filter-bar"
-import PaginationHeader from "@/components/table/pagination-header"
 import { dayLabel, isInteractiveTarget } from "@/components/table/row-groups"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { SelectItem } from "@/components/ui/select"
+import { Input } from "@/components/ui/input"
 import { useHistory } from "@/history"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { bankMeta } from "@/lib/banks"
 import { cardEnter } from "@/lib/motion"
 import { themeColor } from "@/lib/palette"
 import { classForCurrency, cn, formatCurrency, pluralize } from "@/lib/utils"
-import {
-	ACCOUNT_FILTERS,
-	type AccountActivity,
-	listAccounts,
-	parseAccountFilters,
-} from "@/logic/accounts"
-import { clearParams, countFilters } from "@/logic/filter-params"
+import { type AccountActivity, listAccounts } from "@/logic/accounts"
 import { pathAccount, pathAllocator } from "@/routes"
 import type { Account } from "@/types"
 
@@ -40,49 +32,36 @@ const ACCOUNT_STATES = [
 
 export default function AccountsPage() {
 	const [editingAccount, setEditingAccount] = useState<AccountRow | null>(null)
-	const searchParams = useSearchParams()
-	const { is_closed } = parseAccountFilters(searchParams)
 
-	const { query, handleQueryChange, setParams } = usePaginatedTableState()
+	const { query, handleQueryChange } = usePaginatedTableState()
 
-	const accounts = useLiveQuery(() => listAccounts({ query, is_closed }), [query, is_closed])
+	const accounts = useLiveQuery(() => listAccounts(query), [query])
 
 	return (
 		<>
 			<PageContent>
 				<PageHeader title="Accounts" subtitle="Created automatically by the Importer." />
 
-				<PaginationHeader
-					query={query}
-					onQueryChange={handleQueryChange}
-					searchPlaceholder="Search Accounts..."
-					filters={
-						<FilterBar>
-							<FilterSelect
-								name="status"
-								icon="lucide:archive"
-								value={is_closed === undefined ? null : String(is_closed)}
-								onValueChange={value => setParams({ is_closed: value })}
-							>
-								<SelectItem value="all">Any status</SelectItem>
-								<SelectItem value="false">Open</SelectItem>
-								<SelectItem value="true">Closed</SelectItem>
-							</FilterSelect>
-							<ClearFiltersButton
-								count={countFilters(ACCOUNT_FILTERS, searchParams)}
-								onClear={() => setParams(clearParams(ACCOUNT_FILTERS))}
-							/>
-						</FilterBar>
-					}
-				/>
+				<div className="relative max-w-sm">
+					<IconifyIcon
+						icon="lucide:search"
+						className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+					/>
+					<Input
+						type="search"
+						aria-label="Search Accounts"
+						placeholder="Search Accounts..."
+						className="pl-8"
+						value={query}
+						onChange={event => handleQueryChange(event.target.value)}
+					/>
+				</div>
 
 				{accounts === undefined ? null : accounts.length === 0 ? (
 					<p className="rounded-xl border border-dashed p-10 text-center text-xs text-muted-foreground">
 						{query
 							? "No Accounts match your search."
-							: is_closed !== undefined
-								? "No Accounts match your filters."
-								: "No Accounts yet. Import a bank export to create one."}
+							: "No Accounts yet. Import a bank export to create one."}
 					</p>
 				) : (
 					ACCOUNT_STATES.map(({ label, closed }) => {
