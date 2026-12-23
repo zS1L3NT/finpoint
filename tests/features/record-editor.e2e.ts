@@ -335,6 +335,52 @@ test("Record creator: date and time are separate fields, and a date-only Stateme
 	expect(await paintsGreen(page, timedTime), "a real time is marked on its own field").toBe(true)
 })
 
+test("Record creator: a Statement with a time beats date-only ones, and the other dates and times are chips below", async ({
+	page,
+}) => {
+	const statement = (id: string, datetime: string, index: number) => ({
+		id,
+		account_id: IDS.accounts.dbs,
+		datetime,
+		description: `TOP UP ${id}`,
+		amount: -5.5,
+		index,
+		is_pending: 0,
+	})
+	await seed(
+		page,
+		populatedWith({
+			statements: [
+				statement("s-date-only", "2026-10-13 00:00", 1),
+				statement("s-morning", "2026-10-14 07:47", 0),
+				statement("s-evening", "2026-10-14 18:30", 0),
+			],
+		}),
+	)
+	const dialog = await createRecordFor(page, ["s-date-only", "s-morning", "s-evening"])
+	const date = dialog.getByLabel("Date", { exact: true })
+	const time = dialog.getByLabel("Time", { exact: true })
+	await expect(date).toHaveText("14 Oct 2026")
+	await expect(time).toHaveValue("07:47")
+
+	const chips = dialog.getByLabel("Dates and times from the Statements").getByRole("button")
+	await expect(chips).toHaveText(["13 Oct 2026", "6:30 PM"])
+	await expect
+		.poll(async () => (await box(chips.last())).y - (await box(chips.first())).y, {
+			message: "one row once the chips have risen in",
+		})
+		.toBe(0)
+
+	await chips.last().click()
+	await expect(date).toHaveText("14 Oct 2026")
+	await expect(time).toHaveValue("18:30")
+	await expect(chips).toHaveText(["13 Oct 2026", "7:47 AM"])
+	await chips.first().click()
+	await expect(date).toHaveText("13 Oct 2026")
+	await expect(time).toHaveValue("18:30")
+	await expect(chips).toHaveText(["14 Oct 2026", "7:47 AM"])
+})
+
 test("Record creator: rule autofill of Treatment and Monthly Budget follows the analytics rules", async ({
 	page,
 }) => {

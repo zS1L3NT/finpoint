@@ -51,6 +51,7 @@ type Autofill = {
 	touch: (field: RuleField) => void
 	suggestions: (field: RuleField) => React.ReactNode
 	datetime?: (value: string) => { date?: string; time?: string }
+	datetimeSuggestions?: React.ReactNode
 	amount?: string
 }
 
@@ -199,24 +200,27 @@ export const RecordFields = withFieldGroup<
 						}}
 					/>,
 				)}
-				<group.Field name="datetime">
-					{field => (
-						<DatetimeField
-							id={field.name}
-							autopopulated={
-								field.state.value
-									? autofill?.datetime?.(field.state.value)
-									: undefined
-							}
-							value={field.state.value}
-							errors={api.mergeErrors(field.state.meta.errors, field.name)}
-							onChange={value => {
-								field.handleChange(value)
-								api.clearApiError(field.name)
-							}}
-						/>
-					)}
-				</group.Field>
+				<div className="grid gap-2">
+					<group.Field name="datetime">
+						{field => (
+							<DatetimeField
+								id={field.name}
+								autopopulated={
+									field.state.value
+										? autofill?.datetime?.(field.state.value)
+										: undefined
+								}
+								value={field.state.value}
+								errors={api.mergeErrors(field.state.meta.errors, field.name)}
+								onChange={value => {
+									field.handleChange(value)
+									api.clearApiError(field.name)
+								}}
+							/>
+						)}
+					</group.Field>
+					{autofill?.datetimeSuggestions}
+				</div>
 				<div className={accountField ? "grid gap-3" : "contents"}>
 					<group.Field name="amount">
 						{field => (

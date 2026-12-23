@@ -13,6 +13,7 @@ import {
 } from "@/components/dialogs/record-form-fields"
 import RuleSuggestions, { ruleValueLabel } from "@/components/form/rule-suggestions"
 import SelectField from "@/components/form/select-field"
+import SuggestionChips from "@/components/form/suggestion-chips"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -370,11 +371,40 @@ export default function RecordCreatorDialog({
 			}}
 		/>
 	)
+	const applyDatetime = (value: string) => {
+		form.setFieldValue("datetime", value)
+		api.clearApiError("datetime")
+	}
 	const autofill = {
 		note: autofillNote,
 		touch,
 		suggestions: ruleSuggestions,
 		datetime: statements.length ? datetimeNote : undefined,
+		datetimeSuggestions: (
+			<SuggestionChips
+				label="Dates and times from the Statements"
+				items={[
+					...inferredDatetime.dates
+						.filter(date => date !== current.datetime.slice(0, 10))
+						.map(date => ({
+							label: DateTime.fromISO(date).toFormat("d MMM yyyy"),
+							reason: "Date from a Statement",
+							onApply: () =>
+								applyDatetime(`${date}T${current.datetime.slice(11) || "00:00"}`),
+						})),
+					...inferredDatetime.times
+						.filter(time => time !== current.datetime.slice(11))
+						.map(time => ({
+							label: DateTime.fromISO(time).toFormat("h:mm a"),
+							reason: "Time from a Statement",
+							onApply: () =>
+								applyDatetime(
+									`${(current.datetime || inferredDatetime.value).slice(0, 10)}T${time}`,
+								),
+						})),
+				]}
+			/>
+		),
 		amount: statements.length
 			? "Autopopulated from the available Statement amounts."
 			: undefined,
