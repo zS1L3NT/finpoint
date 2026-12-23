@@ -1,9 +1,10 @@
-// Owns: the datetime a new Record starts with, inferred from its Statements.
+// Owns: the datetime a new Record starts with, and the other dates and times its Statements offer.
 // Invariants: only a date without a year needs the previous-year inference; indexed Statements
-// keep their date-only bank order, and index zero keeps an explicit time.
+// keep their date-only bank order, and index zero keeps an explicit time. A candidate with a clock
+// time beats every date-only one, even an earlier one; midnight counts as date-only.
 
 import { DateTime } from "luxon"
-import { parseDatetime } from "@/lib/utils"
+import { hasTime, parseDatetime } from "@/lib/utils"
 import type { Statement } from "@/types"
 
 export function inferRecordDatetime(
@@ -70,11 +71,15 @@ export function inferRecordDatetime(
 					},
 				]
 	})
-	const earliestDate = dates.sort((a, b) => a.date.toMillis() - b.date.toMillis())[0]
+	dates.sort((a, b) => a.date.toMillis() - b.date.toMillis())
+	const timedDates = dates.filter(({ date }) => hasTime(date))
+	const preferred = timedDates[0] ?? dates[0]
 
 	return {
-		value: earliestDate ? earliestDate.date.toFormat("yyyy-MM-dd'T'HH:mm") : "",
-		source: earliestDate?.source ?? null,
-		hasTime: earliestDate?.hasTime ?? false,
+		value: preferred ? preferred.date.toFormat("yyyy-MM-dd'T'HH:mm") : "",
+		source: preferred?.source ?? null,
+		hasTime: preferred?.hasTime ?? false,
+		dates: [...new Set(dates.map(({ date }) => date.toFormat("yyyy-MM-dd")))],
+		times: [...new Set(timedDates.map(({ date }) => date.toFormat("HH:mm")))].sort(),
 	}
 }

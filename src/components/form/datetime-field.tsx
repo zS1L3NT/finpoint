@@ -1,4 +1,5 @@
 import { DateTime } from "luxon"
+import { useRef } from "react"
 import { AUTOPOPULATED_BORDER, FormField, type FormFieldProps } from "@/components/form/field"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import { Button } from "@/components/ui/button"
@@ -42,6 +43,7 @@ export default function DatetimeField({
 	const selected = parseValue(value)
 	const selectedTime = selected ? selected.toFormat("HH:mm") : ""
 	const invalid = !!errors?.length
+	const typedDigits = useRef("")
 
 	const updateDate = (date: Date | undefined) => {
 		if (!date) {
@@ -72,6 +74,21 @@ export default function DatetimeField({
 		})
 
 		onChange(toInputValue(next))
+	}
+
+	// A 12-hour native time input takes a typed 2 as the whole hour, so 20 to 23 never reach it,
+	// and reads 00 as 12 in whichever half of the day is showing.
+	const typeTime = (event: React.KeyboardEvent<HTMLInputElement>) => {
+		typedDigits.current = /^\d$/.test(event.key) ? typedDigits.current + event.key : ""
+		const [, hours, minutes] = typedDigits.current.match(/^(00|2[0-3])([0-5]\d)$/) ?? []
+		if (typedDigits.current.length === 4) typedDigits.current = ""
+		if (!hours) return
+
+		event.preventDefault()
+		updateTime(`${hours}:${minutes}`)
+	}
+	const forgetTyped = () => {
+		typedDigits.current = ""
 	}
 
 	return (
@@ -146,6 +163,9 @@ export default function DatetimeField({
 					value={selectedTime}
 					disabled={disabled}
 					onChange={event => updateTime(event.target.value)}
+					onKeyDown={typeTime}
+					onPointerDown={forgetTyped}
+					onBlur={forgetTyped}
 					aria-invalid={invalid}
 					aria-describedby={
 						autopopulated?.time && !invalid ? `${id}-time-autopopulated` : undefined

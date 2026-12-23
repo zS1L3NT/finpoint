@@ -1,9 +1,9 @@
-diff --git a/src/components/form/rule-suggestions.tsx b/src/components/form/rule-suggestions.tsx
-index 5f96def4..34cff6db 100644
---- a/src/components/form/rule-suggestions.tsx
-+++ b/src/components/form/rule-suggestions.tsx
-@@ -65,7 +65,7 @@ export default function RuleSuggestions({
- 					key={label(item.value)}
+diff --git a/src/components/form/suggestion-chips.tsx b/src/components/form/suggestion-chips.tsx
+index 1267e4e..df1f047 100644
+--- a/src/components/form/suggestion-chips.tsx
++++ b/src/components/form/suggestion-chips.tsx
+@@ -19,7 +19,7 @@ export default function SuggestionChips({
+ 					key={item.label}
  					initial={{ opacity: 0, y: 4 }}
  					animate={{ opacity: 1, y: 0 }}
 -					transition={{ ...TRANSITION.fast, delay: index * 0.03 }}

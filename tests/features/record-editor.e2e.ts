@@ -335,6 +335,84 @@ test("Record creator: date and time are separate fields, and a date-only Stateme
 	expect(await paintsGreen(page, timedTime), "a real time is marked on its own field").toBe(true)
 })
 
+test("Record creator: a Statement with a time beats date-only ones, and the other dates and times are chips below", async ({
+	page,
+}) => {
+	const statement = (id: string, datetime: string, index: number) => ({
+		id,
+		account_id: IDS.accounts.dbs,
+		datetime,
+		description: `TOP UP ${id}`,
+		amount: -5.5,
+		index,
+		is_pending: 0,
+	})
+	await seed(
+		page,
+		populatedWith({
+			statements: [
+				statement("s-date-only", "2026-10-13 00:00", 1),
+				statement("s-morning", "2026-10-14 07:47", 0),
+				statement("s-evening", "2026-10-14 18:30", 0),
+			],
+		}),
+	)
+	const dialog = await createRecordFor(page, ["s-date-only", "s-morning", "s-evening"])
+	const date = dialog.getByLabel("Date", { exact: true })
+	const time = dialog.getByLabel("Time", { exact: true })
+	await expect(date).toHaveText("14 Oct 2026")
+	await expect(time).toHaveValue("07:47")
+
+	const chips = dialog.getByLabel("Dates and times from the Statements").getByRole("button")
+	await expect(chips).toHaveText(["13 Oct 2026", "6:30 PM"])
+	await expect
+		.poll(async () => (await box(chips.last())).y - (await box(chips.first())).y, {
+			message: "one row once the chips have risen in",
+		})
+		.toBe(0)
+
+	await chips.last().click()
+	await expect(date).toHaveText("14 Oct 2026")
+	await expect(time).toHaveValue("18:30")
+	await expect(chips).toHaveText(["13 Oct 2026", "7:47 AM"])
+	await chips.first().click()
+	await expect(date).toHaveText("13 Oct 2026")
+	await expect(time).toHaveValue("18:30")
+	await expect(chips).toHaveText(["14 Oct 2026", "7:47 AM"])
+})
+
+test.describe("12-hour time field", () => {
+	test.use({ locale: "en-US" })
+
+	test("Record creator: four digits typed into a 12-hour Time field are read as a 24-hour time", async ({
+		page,
+		isMobile,
+	}) => {
+		const dialog = await createRecordFor(page, ["t1-s-free-1"])
+		const time = dialog.getByLabel("Time", { exact: true })
+		for (const [typed, value] of [
+			["2359", "23:59"],
+			["2000", "20:00"],
+			["2130", "21:30"],
+			["0015", "00:15"],
+			// A phone's time field is one wheel with no typed segments of its own.
+			...(isMobile ? [] : [["1947", "19:47"] as const]),
+		] as const) {
+			await dialog.getByLabel("Date", { exact: true }).focus()
+			await page.keyboard.press("Tab")
+			await expect(time).toBeFocused()
+			await page.keyboard.type(typed)
+			await expect(time, `${typed} typed`).toHaveValue(value)
+		}
+
+		if (isMobile) return
+		await dialog.getByLabel("Date", { exact: true }).focus()
+		await page.keyboard.press("Tab")
+		await page.keyboard.type("230")
+		await expect(time, "a three-digit 12-hour time stays 2:30").toHaveValue(/^(02|14):30$/)
+	})
+})
+
 test("Record creator: rule autofill of Treatment and Monthly Budget follows the analytics rules", async ({
 	page,
 }) => {
