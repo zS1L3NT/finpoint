@@ -19,7 +19,7 @@ import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useRecordEditor } from "@/hooks/use-record-editor"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { bankMeta } from "@/lib/banks"
-import { foreignCurrency, formatNative, formatRate } from "@/lib/currencies"
+import { formatNative, formatRate } from "@/lib/currencies"
 import { themeColor } from "@/lib/palette"
 import { classForCurrency, cn, formatCurrency, hasTime, parseDatetime, round2 } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
@@ -140,7 +140,7 @@ function StatementDialogHeader({
 	compact?: boolean
 }) {
 	const bank = bankMeta(statement.account.bank)
-	const native = formatNative(statement, statement.account)
+	const native = formatNative(statement)
 	return (
 		<PreviewHeader
 			media={
@@ -190,8 +190,7 @@ function StatementPreview({
 	}, [focusEdit, editButton])
 
 	const when = parseDatetime(statement.datetime)
-	const currency = foreignCurrency(statement.account)
-	const rate = currency && formatRate(statement, currency)
+	const rate = formatRate(statement)
 	const time = when.isValid && hasTime(when) ? when.toFormat("h:mm a") : null
 
 	return (

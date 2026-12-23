@@ -1,11 +1,11 @@
 diff --git a/src/data/export-import.ts b/src/data/export-import.ts
 --- a/src/data/export-import.ts
 +++ b/src/data/export-import.ts
-@@ -254,7 +254,6 @@
+@@ -266,7 +266,6 @@
  	validateBackupEnvelope(parsed)
  	upgradeRecordRows(parsed, originalVersion)
  	validateRecordAndLocationRows(parsed.tables)
 -	validateRowFields(parsed.tables)
- 	validateNativeAmounts(parsed.tables)
  	const settings = parseBackupSettings(parsed.settings)
  	const dismissals = normalizeDismissals(parsed.tables)
+ 	const broken = brokenReferences(parsed.tables)

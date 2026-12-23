@@ -16,11 +16,11 @@ import { Button } from "@/components/ui/button"
 import { useHistory } from "@/history"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { bankMeta } from "@/lib/banks"
-import { formatNative } from "@/lib/currencies"
+import { formatHoldings } from "@/lib/currencies"
 import { cardEnter } from "@/lib/motion"
 import { themeColor } from "@/lib/palette"
 import { classForCurrency, cn, formatCurrency, pluralize } from "@/lib/utils"
-import { type AccountActivity, heldMoney, listAccounts } from "@/logic/accounts"
+import { type AccountActivity, listAccounts } from "@/logic/accounts"
 import { pathAccount, pathAllocator } from "@/routes"
 import type { Account } from "@/types"
 
@@ -118,7 +118,7 @@ function AccountCard({ account, onEdit }: { account: AccountRow; onEdit: () => v
 	const router = useRouter()
 	const { handlePush } = useHistory()
 	const bank = bankMeta(account.bank)
-	const native = formatNative(heldMoney(account), account)
+	const holdings = formatHoldings(account)
 	const moved = account.inflow_30d + account.outflow_30d
 	const net = account.inflow_30d - account.outflow_30d
 	const open = () => {
@@ -182,12 +182,10 @@ function AccountCard({ account, onEdit }: { account: AccountRow; onEdit: () => v
 							account.closed_at && "text-muted-foreground",
 						)}
 					>
-						{native ?? formatCurrency(account.balance)}
+						{formatCurrency(account.balance)}
 					</p>
-					{native ? (
-						<p className="truncate text-xs text-muted-foreground tabular-nums">
-							{formatCurrency(account.balance)}
-						</p>
+					{holdings ? (
+						<p className="text-xs text-muted-foreground tabular-nums">{holdings}</p>
 					) : null}
 				</div>
 				{account.closed_at ? (

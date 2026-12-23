@@ -15,9 +15,9 @@ import { useStatementColumns, useStatementMobileRow } from "@/components/table/s
 import { Button } from "@/components/ui/button"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { bankMeta } from "@/lib/banks"
-import { formatMoney } from "@/lib/currencies"
+import { formatBalance } from "@/lib/currencies"
 import { formatCurrency, formatDatetime, pluralize } from "@/lib/utils"
-import { getAccount, heldMoney } from "@/logic/accounts"
+import { getAccount } from "@/logic/accounts"
 import { listStatements } from "@/logic/statements"
 import { pathAccounts } from "@/routes"
 import type { Statement } from "@/types"
@@ -66,7 +66,7 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 					title={account.name}
 					subtitle={
 						account.origin === "manual"
-							? `Manual Account · ${formatMoney(heldMoney(account), account)}`
+							? `Manual Account · ${formatBalance(account)}`
 							: `${bankMeta(account.bank).label} Account · ID ${account.id}`
 					}
 					actions={

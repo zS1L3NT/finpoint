@@ -8,5 +8,5 @@ diff --git a/src/logic/statement-enrichment.ts b/src/logic/statement-enrichment.
 -		description: maskDescription(statement.description),
 +		description: statement.description,
  		amount: statement.amount,
+ 		currency: statement.currency,
  		native_amount: statement.native_amount,
- 		allocable_amount: allocable,

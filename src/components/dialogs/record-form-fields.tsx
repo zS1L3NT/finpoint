@@ -15,7 +15,7 @@ import { formatRowTime } from "@/components/table/record-columns"
 import { Badge } from "@/components/ui/badge"
 import { FieldGroup } from "@/components/ui/field"
 import type { useApiFormErrors } from "@/hooks/use-api-form-errors"
-import type { Currency } from "@/lib/currencies"
+import type { ForeignCurrency, Money } from "@/lib/currencies"
 import { FIELD_NOTE_COLLAPSE_MOTION, SPRING, TRANSITION } from "@/lib/motion"
 import { formatCurrency, round2 } from "@/lib/utils"
 import type { listMonthlyBudgets } from "@/logic/monthly-budgets"
@@ -98,12 +98,11 @@ export const RecordFields = withFieldGroup<
 		api: Api
 		accountField?: React.ReactNode
 		manual?: boolean
-		foreign?: {
+		spending?: {
 			account_id: string
-			currency: Currency
-			amount: number
-			convert: (native: number) => number | undefined
-			onChange: (native: number | undefined) => void
+			foreign?: Omit<Money, "amount">
+			convert: (native: number, currency: ForeignCurrency) => number | undefined
+			onChange: (money: Money) => void
 		}
 		autofill?: Autofill
 	}
@@ -117,7 +116,7 @@ export const RecordFields = withFieldGroup<
 		api,
 		accountField,
 		manual,
-		foreign,
+		spending,
 		autofill,
 	}) => {
 		const place = useStore(group.store, state => ({
@@ -231,7 +230,7 @@ export const RecordFields = withFieldGroup<
 					<group.Field name="amount">
 						{field => (
 							<MoneyField
-								key={foreign?.account_id}
+								key={spending?.account_id}
 								id={field.name}
 								incomplete={isIncompleteAmount}
 								label="Amount"
@@ -239,17 +238,14 @@ export const RecordFields = withFieldGroup<
 								autopopulated={
 									field.state.meta.isDirty ? undefined : autofill?.amount
 								}
-								value={{
-									amount: field.state.value,
-									native_amount: foreign?.amount,
-								}}
-								currency={foreign?.currency}
+								value={{ ...spending?.foreign, amount: field.state.value }}
+								currencySelect={!!spending}
 								errors={api.mergeErrors(field.state.meta.errors, field.name)}
 								nativeErrors={api.getApiFieldErrors("native_amount")}
-								convert={foreign?.convert}
+								convert={spending?.convert}
 								onChange={value => {
 									field.handleChange(value.amount)
-									foreign?.onChange(value.native_amount)
+									spending?.onChange(value)
 									api.clearApiError(field.name)
 									api.clearApiError("native_amount")
 								}}

@@ -1,15 +1,16 @@
 // Owns: the versioned JSON backup: export, validated import, clear, and the legacy upgrades.
 // Invariants: parseImportFile validates the whole file before importData clears a table, so a bad
 // backup replaces nothing; rows pointing at missing rows are rejected, never repaired; every row's
-// core fields have their stored type; a Statement has a native amount exactly when its Account is
-// foreign, on the same side of zero as its SGD amount; a Monthly Budget keeps only id, name, colour, order and
+// core fields have their stored type; a Statement has a native amount exactly when it has a
+// currency, on the same side of zero as its SGD amount; a Monthly Budget keeps only id, name, colour, order and
 // archived, with no groups (D-091); an export reads every table in one transaction, so it is one
 // snapshot; a restore given a guard asks it inside the replacing transaction and, when refused,
 // replaces nothing.
 
 import Dexie from "dexie"
 import { DateTime } from "luxon"
-import { type AccountRow, db, type StatementRow, withoutActionModes } from "@/data/db"
+import { splitAccountCurrencies } from "@/data/account-currencies"
+import { db, withoutActionModes } from "@/data/db"
 import { migrateRecordChoices } from "@/data/record-choices"
 import {
 	migrateRecordLocations,
@@ -25,11 +26,11 @@ import {
 } from "@/data/settings"
 import { hashSnapshot } from "@/data/snapshot-hash"
 import { TREATMENT_VALUES } from "@/lib/analytics"
-import { foreignCurrency, isCurrency } from "@/lib/currencies"
+import { type ForeignMoney, isForeignCurrency } from "@/lib/currencies"
 import { fitsInside, LOCATION_TYPES, type LocationType } from "@/lib/locations"
 import type { RuleField } from "@/types"
 
-export const EXPORT_VERSION = 13
+export const EXPORT_VERSION = 14
 
 const TABLES = [
 	"statement_rules",
@@ -68,7 +69,6 @@ export async function exportData(): Promise<FinpointExport> {
 		}
 		tables.accounts = (tables.accounts as Record<string, unknown>[]).map(row => ({
 			origin: "imported",
-			currency: "SGD",
 			...row,
 		}))
 		tables.monthly_budgets = (tables.monthly_budgets as Record<string, unknown>[]).map(
@@ -139,6 +139,17 @@ const hasRuleShape = ({ conditions, actions }: Record<string, unknown>) =>
 			(isRow(action) && ACTION_VALUES[field as RuleField](action.value)),
 	)
 
+const isForeignMoney = (value: unknown): value is ForeignMoney =>
+	isRow(value) &&
+	isForeignCurrency(value.currency) &&
+	FIELD_KINDS.number(value.amount) &&
+	FIELD_KINDS.number(value.native_amount)
+
+const hasForeignMoney = (value: unknown) =>
+	Array.isArray(value) &&
+	value.every(isForeignMoney) &&
+	new Set(value.map(({ currency }) => currency)).size === value.length
+
 const ROW_FIELDS: Partial<
 	Record<
 		TableName,
@@ -171,10 +182,7 @@ const ROW_FIELDS: Partial<
 		},
 		shape: row =>
 			(row.origin === "imported" || row.origin === "manual") &&
-			isCurrency(row.currency) &&
-			(row.currency === "SGD"
-				? row.native_opening_balance === undefined
-				: FIELD_KINDS.number(row.native_opening_balance)),
+			(row.opening_currencies === undefined || hasForeignMoney(row.opening_currencies)),
 	},
 	statements: {
 		label: "Statement",
@@ -186,6 +194,10 @@ const ROW_FIELDS: Partial<
 			index: "number",
 			is_pending: "number",
 		},
+		shape: row =>
+			row.currency === undefined
+				? row.native_amount === undefined
+				: isForeignMoney(row) && Math.sign(row.native_amount) === Math.sign(row.amount),
 	},
 	categories: {
 		label: "Category",
@@ -255,7 +267,6 @@ export function parseImportFile(text: string): ValidatedBackup {
 	upgradeRecordRows(parsed, originalVersion)
 	validateRecordAndLocationRows(parsed.tables)
 	validateRowFields(parsed.tables)
-	validateNativeAmounts(parsed.tables)
 	const settings = parseBackupSettings(parsed.settings)
 	const dismissals = normalizeDismissals(parsed.tables)
 	const broken = brokenReferences(parsed.tables)
@@ -277,7 +288,7 @@ export function parseImportFile(text: string): ValidatedBackup {
 	} as ValidatedBackup
 }
 
-/** Brings a backup written by version 1 to 12 up to `EXPORT_VERSION`, for the tables that changed. */
+/** Brings a backup written by version 1 to 13 up to `EXPORT_VERSION`, for the tables that changed. */
 function upgradeLegacyBackup(parsed: RawBackup, originalVersion: number): void {
 	if (parsed && [1, 2, 3].includes(parsed.version ?? 0) && parsed.tables) {
 		parsed.tables.duplicate_dismissals ??= []
@@ -346,11 +357,16 @@ function upgradeLegacyBackup(parsed: RawBackup, originalVersion: number): void {
 			)
 		parsed.version = 12
 	}
-	if (parsed?.version === 12) {
-		if (Array.isArray(parsed.tables?.accounts))
-			parsed.tables.accounts = parsed.tables.accounts.map(row =>
-				isRow(row) ? { ...row, currency: "SGD" } : row,
-			)
+	if (parsed?.version === 12 || parsed?.version === 13) {
+		const { accounts, statements } = parsed.tables ?? {}
+		if (
+			parsed.tables &&
+			Array.isArray(accounts) &&
+			accounts.every(isRow) &&
+			Array.isArray(statements) &&
+			statements.every(isRow)
+		)
+			Object.assign(parsed.tables, splitAccountCurrencies(accounts, statements))
 		parsed.version = EXPORT_VERSION
 	}
 }
@@ -483,21 +499,6 @@ function validateRowFields(tables: FinpointExport["tables"]): void {
 				(shape && !shape(row))
 			)
 				throw new Error(`This backup contains an invalid ${label}.`)
-}
-
-function validateNativeAmounts(tables: FinpointExport["tables"]): void {
-	const accounts = new Map((tables.accounts as AccountRow[]).map(row => [row.id, row]))
-	for (const row of tables.statements as StatementRow[]) {
-		const account = accounts.get(row.account_id)
-		if (
-			account &&
-			(foreignCurrency(account)
-				? !FIELD_KINDS.number(row.native_amount) ||
-					Math.sign(row.native_amount as number) !== Math.sign(row.amount)
-				: row.native_amount !== undefined)
-		)
-			throw new Error("This backup contains an invalid Statement.")
-	}
 }
 
 function parseBackupSettings(settings: Partial<FinpointSettings> | undefined): FinpointSettings {

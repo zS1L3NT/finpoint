@@ -1,6 +1,7 @@
 // Owns: the IndexedDB schema (Dexie): row types, the `db` instance and every versioned migration.
 
 import Dexie, { type Table } from "dexie"
+import { splitAccountCurrencies } from "@/data/account-currencies"
 import { migrateRecordChoices } from "@/data/record-choices"
 import {
 	migrateRecordLocations,
@@ -10,35 +11,29 @@ import {
 import { DEFAULT_LOCATION, DEFAULT_SETTINGS } from "@/data/settings"
 import { hashLegacySnapshot, hashSnapshot } from "@/data/snapshot-hash"
 import type { AnalyticsTreatment } from "@/lib/analytics"
-import type { Currency } from "@/lib/currencies"
+import type { ForeignMoney, Money } from "@/lib/currencies"
 import type { LocationNode } from "@/lib/locations"
 import type { MonthlyBudgetChoice, StatementRule, TreatmentChoice } from "@/types"
 
 export type AccountRow = {
 	id: string
 	name: string
-	/** Fixed at creation; SGD when absent. */
-	readonly currency?: Currency
-	/** SGD */
+	/** What it opened with in SGD. */
 	opening_balance: number
-	/** In `currency`; only on a foreign Account. */
-	native_opening_balance?: number
+	/** What it opened with in each other currency; absent when it has none. */
+	opening_currencies?: ForeignMoney[]
 	/** ISO timestamp; null while the Account is open. */
 	closed_at: string | null
 	readonly origin?: "imported" | "manual"
 	bank: string
 }
 
-export type StatementRow = {
+export type StatementRow = Money & {
 	id: string
 	account_id: string
 	/** "yyyy-MM-dd HH:mm" */
 	datetime: string
 	description: string
-	/** SGD */
-	amount: number
-	/** In the Account's currency; only on a foreign Account. */
-	native_amount?: number
 	index: number
 	/** 0 | 1 (boolean stored as number so it can be indexed) */
 	is_pending: number
@@ -704,8 +699,17 @@ class FinpointDB extends Dexie {
 		this.version(14).upgrade(async transaction => {
 			await transaction.table("accounts").toCollection().modify({ origin: "imported" })
 		})
-		this.version(15).upgrade(async transaction => {
-			await transaction.table("accounts").toCollection().modify({ currency: "SGD" })
+		// 15 was never released; a database that has it holds one currency per Account.
+		this.version(16).upgrade(async transaction => {
+			const [accounts, statements] = [
+				transaction.table("accounts"),
+				transaction.table("statements"),
+			]
+			const stored = await accounts.toArray()
+			if (!stored.some(row => row.currency !== undefined)) return
+			const split = splitAccountCurrencies(stored, await statements.toArray())
+			await accounts.bulkPut(split.accounts)
+			await statements.bulkPut(split.statements)
 		})
 	}
 }

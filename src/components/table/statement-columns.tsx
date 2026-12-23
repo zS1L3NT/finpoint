@@ -59,7 +59,7 @@ function StatementAmount({
 	amount: StatementTableOptions["amount"]
 }) {
 	const allocable = round2(statement.allocable_amount)
-	const native = formatNative(statement, statement.account)
+	const native = formatNative(statement)
 	return (
 		<span className="grid justify-items-end gap-0.5 text-right">
 			<span className={cn("font-medium tabular-nums", classForCurrency(statement.amount))}>

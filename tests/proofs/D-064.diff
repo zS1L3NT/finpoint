@@ -8,10 +8,10 @@ diff --git a/src/logic/statements.ts b/src/logic/statements.ts
 -	return db.transaction("rw", [db.statements, db.allocations, db.accounts], async () => {
 +	return db.transaction("rw", [db.statements, db.allocations, db.accounts, db.records], async () => {
  		const { statement, manual } = await editableStatement(id)
- 		const dto = validateStatement(input, await accountCurrency(input.account_id))
+ 		const dto = validateStatement(input)
  		if (dto.account_id !== statement.account_id) await openAccount(dto.account_id, manual)
-@@ -215,6 +215,8 @@
- 			amount: dto.amount,
+@@ -216,6 +216,8 @@
+ 			currency: dto.currency,
  			native_amount: dto.native_amount,
  		})
 +		for (const allocation of allocations)

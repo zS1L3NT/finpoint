@@ -39,9 +39,9 @@ export function BankMark({ bank }: { bank: string }) {
 	)
 }
 
-/** A foreign Account's own amount, after the other details of a Statement. */
+/** The amount in the Statement's own currency, after the other details of a Statement. */
 export function NativeAmount({ statement }: { statement: Statement }) {
-	const amount = formatNative(statement, statement.account)
+	const amount = formatNative(statement)
 	return amount ? (
 		<>
 			{" "}

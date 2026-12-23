@@ -23,9 +23,17 @@ import { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { bankMeta } from "@/lib/banks"
-import { foreignCurrency, type Money, moneyIn, sgdAtRate, spentAtRate } from "@/lib/currencies"
+import {
+	type ForeignCurrency,
+	heldMoney,
+	type Money,
+	moneyIn,
+	sgdAtRate,
+	spentAtRate,
+	usualCurrency,
+} from "@/lib/currencies"
 import { cn } from "@/lib/utils"
-import { type AccountActivity, heldMoney } from "@/logic/accounts"
+import type { AccountActivity } from "@/logic/accounts"
 import { createStatement, deleteStatement, updateStatement } from "@/logic/statements"
 import { deleteFailureMessage } from "@/logic/validate"
 import type { Account, Statement } from "@/types"
@@ -87,6 +95,7 @@ export function StatementEntryForm({
 					datetime: statement.datetime.replace(" ", "T"),
 					money: {
 						amount: statement.amount,
+						currency: statement.currency,
 						native_amount: statement.native_amount,
 					} as Money,
 					description: statement.description,
@@ -94,7 +103,7 @@ export function StatementEntryForm({
 			: {
 					account_id: accounts[0]?.id ?? "",
 					datetime: DateTime.now().startOf("day").toFormat("yyyy-MM-dd'T'HH:mm"),
-					money: { amount: 0 } as Money,
+					money: moneyIn(0, usualCurrency(accounts[0])),
 					description: "",
 				},
 	)
@@ -111,12 +120,16 @@ export function StatementEntryForm({
 	const selected = accounts.find(account => account.id === values.account_id)
 	const defaultAccountId = accounts[0]?.id
 	if (!statement && !values.account_id && defaultAccountId) {
-		setValues(current => ({ ...current, account_id: defaultAccountId }))
+		setValues(current => ({
+			...current,
+			account_id: defaultAccountId,
+			money: moneyIn(current.money.amount, usualCurrency(accounts[0])),
+		}))
 	}
-	const convert = (account_id: string) => (native: number) => {
-		if (statement?.account.id === account_id) return sgdAtRate(native, statement)
+	const convert = (account_id: string) => (native: number, currency: ForeignCurrency) => {
+		if (statement?.currency === currency) return sgdAtRate(native, statement)
 		const account = accounts.find(account => account.id === account_id)
-		return account && spentAtRate(native, heldMoney(account))
+		return account && spentAtRate(native, heldMoney(account, currency))
 	}
 
 	const setValue = <TKey extends keyof typeof values>(
@@ -210,11 +223,16 @@ export function StatementEntryForm({
 					}))}
 					onChange={value => {
 						setValue("account_id", value)
+						if (statement) return
+						const { money } = values
+						const usual = usualCurrency(selected)
 						setValue(
 							"money",
 							moneyIn(
-								values.money.native_amount ?? values.money.amount,
-								foreignCurrency(accounts.find(account => account.id === value)),
+								money.native_amount ?? money.amount,
+								money.currency === usual
+									? usualCurrency(accounts.find(a => a.id === value))
+									: money.currency,
 								convert(value),
 							),
 						)
@@ -231,7 +249,7 @@ export function StatementEntryForm({
 					id="amount"
 					label="Amount"
 					value={values.money}
-					currency={foreignCurrency(selected)}
+					currencySelect
 					errors={getApiFieldErrors("amount")}
 					nativeErrors={getApiFieldErrors("native_amount")}
 					convert={convert(values.account_id)}

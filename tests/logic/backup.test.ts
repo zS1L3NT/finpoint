@@ -332,7 +332,7 @@ test("Backup: version 6 to 8 backups drop retired Monthly Budget fields and rest
 		}))
 		await restore(old)
 		expect((await stored()).monthly_budgets).toEqual(current)
-		expect((await exportData()).version).toBe(13)
+		expect((await exportData()).version).toBe(14)
 	}
 })
 
@@ -574,17 +574,20 @@ test("Backup: Account origins survive restore and older Accounts are imported", 
 	expect((await stored()).accounts.every(row => row.origin === "imported")).toBe(true)
 })
 
-test("Backup: a foreign Account and its Statements keep both amounts, and one that lacks or contradicts them is refused", async () => {
+test("Backup: currencies survive a restore, and rows that lack or contradict an amount are refused", async () => {
 	const wallet = await createManualAccount({
-		name: "Won wallet",
-		currency: "KRW",
-		balance: 100,
-		native_balance: 110000,
+		name: "YouTrip",
+		balance: 5,
+		currencies: [
+			{ currency: "KRW", amount: 100, native_amount: 110000 },
+			{ currency: "JPY", amount: 20, native_amount: 2400 },
+		],
 	})
 	await createStatement({
 		account_id: wallet.id,
 		datetime: "2026-10-12T12:00",
 		amount: -10,
+		currency: "KRW",
 		native_amount: -11000,
 		description: "Lunch",
 	})
@@ -594,35 +597,61 @@ test("Backup: a foreign Account and its Statements keep both amounts, and one th
 	await restore(backup)
 	expect(await stored()).toEqual(before)
 
-	const breaks: [string, (account: Row, statement: Row) => void][] = [
-		["Account", account => delete account.native_opening_balance],
-		["Account", account => Object.assign(account, { currency: "XXX" })],
-		["Account", account => Object.assign(account, { currency: "SGD" })],
-		["Statement", (_, statement) => delete statement.native_amount],
-		["Statement", (_, statement) => Object.assign(statement, { native_amount: 11000 })],
+	const opening = { currency: "KRW", amount: 100, native_amount: 110000 }
+	const breaks: [string, "accounts" | "statements", Row][] = [
+		["Account", "accounts", { opening_currencies: {} }],
+		["Account", "accounts", { opening_currencies: [{ ...opening, currency: "XXX" }] }],
+		["Account", "accounts", { opening_currencies: [{ ...opening, currency: "SGD" }] }],
+		["Account", "accounts", { opening_currencies: [{ ...opening, native_amount: "1" }] }],
+		["Account", "accounts", { opening_currencies: [{ ...opening, amount: null }] }],
+		["Account", "accounts", { opening_currencies: [opening, opening] }],
+		["Statement", "statements", { native_amount: undefined }],
+		["Statement", "statements", { native_amount: 11000 }],
+		["Statement", "statements", { currency: undefined }],
+		["Statement", "statements", { currency: "SGD" }],
 	]
-	for (const [index, [label, sabotage]] of breaks.entries()) {
+	for (const [index, [label, table, change]] of breaks.entries()) {
 		const broken = structuredClone(backup)
-		const account = broken.tables.accounts.find(row => row.id === wallet.id)
-		const statement = broken.tables.statements.find(row => row.account_id === wallet.id)
-		if (!account || !statement) throw new Error("The backup lost the wallet.")
-		sabotage(account, statement)
+		const row = broken.tables[table].find(row =>
+			table === "accounts" ? row.id === wallet.id : row.account_id === wallet.id,
+		)
+		if (!row) throw new Error("The backup lost the wallet.")
+		Object.assign(row, change)
 		expect({ index, answer: await outcome(broken) }).toEqual({
 			index,
 			answer: `This backup contains an invalid ${label}.`,
 		})
 	}
-	const native = structuredClone(backup)
-	const bank = native.tables.statements.find(row => row.account_id !== wallet.id)
-	if (bank) bank.native_amount = 5
-	expect(await outcome(native)).toBe("This backup contains an invalid Statement.")
 	expect(await stored()).toEqual(before)
 })
 
-test("Backup: an Account from before currencies restores in SGD", async () => {
+test("Backup: a version 13 Account's one currency moves to its opening balance and Statements", async () => {
+	const wallet = await createManualAccount({ name: "Won wallet", balance: 100 })
+	await createStatement({
+		account_id: wallet.id,
+		datetime: "2026-10-12T12:00",
+		amount: -10,
+		description: "Lunch",
+	})
 	const backup = await download()
-	backup.version = 12
-	for (const row of backup.tables.accounts) delete row.currency
+	backup.version = 13
+	for (const row of backup.tables.accounts)
+		Object.assign(
+			row,
+			row.id === wallet.id
+				? { currency: "KRW", native_opening_balance: 110000 }
+				: { currency: "SGD" },
+		)
+	for (const row of backup.tables.statements)
+		if (row.account_id === wallet.id) row.native_amount = -11000
 	await restore(backup)
-	expect((await stored()).accounts.every(row => row.currency === "SGD")).toBe(true)
+	const { accounts, statements } = await stored()
+	expect(accounts.some(row => "currency" in row || "native_opening_balance" in row)).toBe(false)
+	expect(accounts.find(row => row.id === wallet.id)).toMatchObject({
+		opening_balance: 0,
+		opening_currencies: [{ currency: "KRW", amount: 100, native_amount: 110000 }],
+	})
+	expect(statements.filter(row => row.currency !== undefined)).toMatchObject([
+		{ account_id: wallet.id, currency: "KRW", amount: -10, native_amount: -11000 },
+	])
 })

@@ -22,12 +22,12 @@ The assignment of part or all of a Statement amount to a Record. Use allocate/al
 _Avoid_: Link, match, reconciliation
 
 **Account**:
-A source of financial activity. The Importer creates Imported Accounts. The user creates Manual Accounts, such as a cash wallet. Each Account keeps its original type and its Account currency. Accounts are sources of statements, not application users.
+A source of financial activity. The Importer creates Imported Accounts. The user creates Manual Accounts, such as a cash wallet. Each Account keeps its original type. Any Account can hold several currencies. Accounts are sources of statements, not application users.
 _Avoid_: User account, login account
 
 **Account currency**:
-The one currency an Account's money is in, chosen when a Manual Account is created; SGD for every Imported Account. An Account in any other currency is a foreign Account: its balance and Statements each hold a native amount in that currency and an SGD value. Records, Allocations, Budgets and every total use the SGD value.
-_Avoid_: Home currency, base currency, wallet currency
+One of the currencies an Account holds: SGD and any others, each with its own balance. Each Statement is in one of them. Money that is not in SGD has a native amount in its currency and an SGD value. An Account's balance is the SGD value of everything it holds, and Records, Allocations, Budgets and every total use the SGD value.
+_Avoid_: Home currency, base currency, foreign Account
 
 **SGD value**:
 What foreign money cost in SGD, at the rate the user actually paid. It never comes from an online or market rate.

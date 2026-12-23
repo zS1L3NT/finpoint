@@ -4,28 +4,27 @@
 // amounts, Pending Statements included; unallocated and pending counts use
 // statement-enrichment's rule, so they agree with the Statements list; an Account keeps the time
 // it was first closed until it is opened again; a balance the user enters is kept as the opening
-// balance that produces it, and an edit without one leaves the opening balance alone; an Account
-// keeps the currency it was created with, `balance` is always SGD, and a foreign Account also has
-// the same balance in its own currency as `native_balance`.
+// balance that produces it, and an edit without one leaves the opening balance alone; any
+// Account can hold several currencies: `balance` is the SGD value of all of them, and `currencies`
+// has the part held in each one that is not SGD.
 
 import { DateTime } from "luxon"
-import { type AccountRow, db } from "@/data/db"
-import {
-	type Currency,
-	foreignCurrency,
-	isCurrency,
-	type Money,
-	roundCurrency,
-} from "@/lib/currencies"
+import { type AccountRow, db, type StatementRow } from "@/data/db"
+import { addForeign, type ForeignCurrency, type ForeignMoney, type Money } from "@/lib/currencies"
 import { round2 } from "@/lib/utils"
 import { newId } from "@/logic/shared"
 import { hasAllocable, tallyStatementAllocations } from "@/logic/statement-enrichment"
 import { ValidationError, Validator } from "@/logic/validate"
 import type { Account } from "@/types"
 
+type HeldCurrency = ForeignMoney & { statements_count: number }
+
 export type AccountActivity = {
+	/** The SGD value of everything it holds. */
 	balance: number
-	native_balance?: number
+	currencies?: HeldCurrency[]
+	/** What its latest Statement is in, foreign first when two share a time; absent for SGD. */
+	last_currency?: ForeignCurrency
 	statements_count: number
 	unallocated_count: number
 	pending_count: number
@@ -34,20 +33,16 @@ export type AccountActivity = {
 	outflow_30d: number
 }
 
-/** What an Account holds, in SGD and in its own currency. */
-export const heldMoney = (account: AccountActivity): Money => ({
-	amount: account.balance,
-	native_amount: account.native_balance,
-})
-
-type Tally = Omit<AccountActivity, "balance" | "native_balance"> & {
+type Tally = Omit<AccountActivity, "balance" | "currencies"> & {
 	total: number
-	native_total: number
+	foreign: ForeignMoney[]
+	counts: Partial<Record<ForeignCurrency, number>>
 }
 
 const NO_ACTIVITY: Tally = {
 	total: 0,
-	native_total: 0,
+	foreign: [],
+	counts: {},
 	statements_count: 0,
 	unallocated_count: 0,
 	pending_count: 0,
@@ -69,12 +64,24 @@ async function accountActivity(accountId?: string) {
 	for (const statement of statements) {
 		const entry = tallies.get(statement.account_id) ?? { ...NO_ACTIVITY }
 		entry.total = round2(entry.total + statement.amount)
-		entry.native_total = round2(entry.native_total + (statement.native_amount ?? 0))
+		if (statement.currency) {
+			entry.foreign = addForeign(entry.foreign, statement)
+			entry.counts = {
+				...entry.counts,
+				[statement.currency]: (entry.counts[statement.currency] ?? 0) + 1,
+			}
+		}
 		entry.statements_count++
 		if (hasAllocable(statement, totals)) entry.unallocated_count++
 		if (statement.is_pending === 1) entry.pending_count++
-		if (!entry.last_activity || statement.datetime > entry.last_activity)
+		if (
+			!entry.last_activity ||
+			statement.datetime > entry.last_activity ||
+			(statement.datetime === entry.last_activity && statement.currency)
+		) {
 			entry.last_activity = statement.datetime
+			entry.last_currency = statement.currency
+		}
 		const day = statement.datetime.slice(0, 10)
 		if (day >= since && day <= until) {
 			if (statement.amount > 0) entry.inflow_30d = round2(entry.inflow_30d + statement.amount)
@@ -83,18 +90,19 @@ async function accountActivity(accountId?: string) {
 		tallies.set(statement.account_id, entry)
 	}
 	return (account: AccountRow): Account & AccountActivity => {
-		const { total, native_total, ...activity } = tallies.get(account.id) ?? NO_ACTIVITY
-		const currency = foreignCurrency(account)
+		const { total, foreign, counts, ...activity } = tallies.get(account.id) ?? NO_ACTIVITY
+		const { opening_balance, opening_currencies = [] } = account
+		const currencies = foreign
+			.reduce(addForeign, opening_currencies)
+			.map(held => ({ ...held, statements_count: counts[held.currency] ?? 0 }))
 		return {
 			...account,
 			...activity,
-			balance: round2(account.opening_balance + total),
-			...(currency && {
-				native_balance: roundCurrency(
-					(account.native_opening_balance ?? 0) + native_total,
-					currency,
-				),
-			}),
+			balance: opening_currencies.reduce(
+				(balance, { amount }) => round2(balance + amount),
+				round2(opening_balance + total),
+			),
+			...(currencies.length && { currencies }),
 		}
 	}
 }
@@ -122,81 +130,134 @@ export async function getAccount(id: string) {
 	return (await accountActivity(id))(account)
 }
 
+type BalanceInput = {
+	/** What it holds in SGD, without its other currencies. */
+	balance?: number
+	/** Every other currency it has. One without amounts keeps the balance it had. */
+	currencies?: (Partial<ForeignMoney> & Pick<ForeignMoney, "currency">)[]
+}
+
 export async function updateAccount(
 	id: string,
-	input: { name: string; balance?: number; native_balance?: number; closed: boolean },
+	input: BalanceInput & { name: string; closed: boolean },
 ) {
-	const rebalance = input.balance !== undefined || input.native_balance !== undefined
+	const rebalance = input.balance !== undefined || input.currencies !== undefined
 	const tables = rebalance ? [db.accounts, db.statements] : [db.accounts]
 	return db.transaction("rw", tables, async () => {
 		const account = await db.accounts.get(id)
 		if (!account) throw new Error("Account not found.")
 		const v = new Validator()
 		const name = v.text(input.name, "name")
-		const opening = rebalance ? balances(v, input, foreignCurrency(account)) : {}
+		const entered = balances(v, input)
 		v.throwIfInvalid()
 
-		if (opening.opening_balance !== undefined) {
-			for (const s of await db.statements.where("account_id").equals(id).toArray()) {
-				opening.opening_balance = round2(opening.opening_balance - s.amount)
-				if (opening.native_opening_balance !== undefined)
-					opening.native_opening_balance = round2(
-						opening.native_opening_balance - (s.native_amount ?? 0),
-					)
-			}
-		}
+		const { opening_balance, opening_currencies } = rebalance
+			? openings(
+					account,
+					entered,
+					await db.statements.where("account_id").equals(id).toArray(),
+				)
+			: account
 		const closed_at = input.closed ? (account.closed_at ?? new Date().toISOString()) : null
-		await db.accounts.update(id, { name, ...opening, closed_at })
+		const changes = { name, opening_balance, opening_currencies, closed_at }
+		await db.accounts.update(id, changes)
 
-		return { ...account, name, ...opening, closed_at }
+		return { ...account, ...changes }
 	})
 }
 
-function balances(
-	v: Validator,
-	input: { balance?: number; native_balance?: number },
-	currency: Currency | undefined,
-): Partial<Pick<AccountRow, "opening_balance" | "native_opening_balance">> {
-	const { amount, native_amount } = v.money(
-		{ amount: input.balance, native_amount: input.native_balance },
-		currency,
-		{ amount: "balance", native: "native_balance" },
-	)
-	if (native_amount === 0 && amount !== 0 && !v.errors.native_balance) {
-		v.reject("balance", "An empty balance has no SGD value.")
-	}
+type Balances = { balance?: number; currencies?: (ForeignMoney | ForeignCurrency)[] }
+
+function balances(v: Validator, { balance, currencies }: BalanceInput): Balances {
 	return {
-		opening_balance: amount,
-		...(native_amount !== undefined && { native_opening_balance: native_amount }),
+		balance: balance === undefined ? undefined : v.amount(balance, "balance"),
+		currencies: currencies?.map(entry => {
+			const { currency } = entry
+			const field = `currencies.${currency}`
+			if (entry.amount === undefined && entry.native_amount === undefined) return currency
+			const fields = {
+				amount: `${field}.amount`,
+				currency: field,
+				native: `${field}.native_amount`,
+			}
+			const { amount, native_amount = 0 } = v.money(entry, fields)
+			if (native_amount === 0 && amount !== 0 && !v.errors[fields.native])
+				v.reject(fields.amount, "An empty balance has no SGD value.")
+			return { currency, amount, native_amount }
+		}),
+	}
+}
+
+/** The opening balances that produce the entered ones; a currency with Statements always stays. */
+function openings(
+	account: AccountRow,
+	{ balance, currencies }: Balances,
+	statements: StatementRow[],
+): Pick<AccountRow, "opening_balance" | "opening_currencies"> {
+	const opening_balance =
+		balance === undefined
+			? account.opening_balance
+			: statements.reduce(
+					(opening, s) => (s.currency ? opening : round2(opening - s.amount)),
+					balance,
+				)
+	if (!currencies) return { opening_balance, opening_currencies: account.opening_currencies }
+
+	const used = new Set(statements.map(s => s.currency))
+	const kept = (account.opening_currencies ?? []).filter(
+		({ currency }) => currencies.includes(currency) || used.has(currency),
+	)
+	const entered = currencies.filter(entry => typeof entry !== "string")
+	const opening_currencies = entered.reduce<ForeignMoney[]>(
+		(all, entry) =>
+			addForeign(
+				all.filter(({ currency }) => currency !== entry.currency),
+				statements
+					.filter(({ currency }) => currency === entry.currency)
+					.reduce<Money>(
+						(opening, s) => ({
+							currency: entry.currency,
+							amount: opening.amount - s.amount,
+							native_amount: (opening.native_amount ?? 0) - (s.native_amount ?? 0),
+						}),
+						entry,
+					),
+			),
+		kept,
+	)
+	return {
+		opening_balance,
+		opening_currencies: opening_currencies.length ? opening_currencies : undefined,
 	}
 }
 
 export async function createManualAccount(input: {
 	name: string
-	currency?: Currency
 	balance: number
-	native_balance?: number
+	currencies?: ForeignMoney[]
 }) {
 	const v = new Validator()
 	const name = v.text(input.name, "name")
-	const { currency = "SGD" } = input
-	if (!isCurrency(currency)) v.reject("currency", "Select a currency.")
-	const opening = balances(v, input, foreignCurrency({ currency }))
+	const entered = balances(v, input)
 	v.throwIfInvalid()
 
 	const account: AccountRow = {
 		id: newId(),
 		name,
-		currency,
 		opening_balance: 0,
-		...opening,
 		closed_at: null,
 		bank: "Manual",
 		origin: "manual",
 	}
-	await db.accounts.add(account)
+	const { opening_balance, opening_currencies } = openings(account, entered, [])
+	const opened = {
+		...account,
+		opening_balance,
+		...(opening_currencies && { opening_currencies }),
+	}
+	await db.accounts.add(opened)
 
-	return account
+	return opened
 }
 
 export async function ensureAccount(id: string, name: string, bank: string) {
@@ -208,7 +269,6 @@ export async function ensureAccount(id: string, name: string, bank: string) {
 		await db.accounts.add({
 			id,
 			name,
-			currency: "SGD",
 			opening_balance: 0,
 			closed_at: null,
 			bank,
