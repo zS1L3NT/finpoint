@@ -139,7 +139,7 @@ export async function listAccounts(query?: string | null): Promise<(Account & Ac
 				account.bank.toLowerCase().includes(q) ||
 				account.id.toLowerCase().includes(q),
 		)
-		.sort((a, b) => a.bank.localeCompare(b.bank) || a.name.localeCompare(b.name))
+		.sort((a, b) => a.name.localeCompare(b.name))
 		.map(withActivity)
 }
 

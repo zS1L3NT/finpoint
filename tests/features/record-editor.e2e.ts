@@ -377,6 +377,32 @@ test("Record creator: rule autofill of Treatment and Monthly Budget follows the 
 	})
 })
 
+test("Record creator: a long Location suggestion is cut short instead of widening its field", async ({
+	page,
+}) => {
+	const learned = learnedCoffee()
+	const name = "Incheon Airport Terminal 2 Arrivals Hall Coffee Counter ".repeat(3).trim()
+	learned.locations = learned.locations.map(place => ({ ...place, name }))
+	await seed(page, populatedWith(learned))
+	const dialog = await createRecordFor(page, ["t1-s-free-1"])
+	const suggestion = dialog.getByRole("button", { name, exact: true })
+	await expect(suggestion).toBeVisible()
+	const width = async (field: Locator) => Math.round((await field.boundingBox())?.width ?? 0)
+	const named = (label: string) => width(dialog.getByLabel(label, { exact: true }))
+	// Polled, since the dialog scales in as it opens.
+	await expect
+		.poll(async () => {
+			const [title, location, description, chip] = await Promise.all([
+				named("Title"),
+				named("Location"),
+				named("Description"),
+				width(suggestion),
+			])
+			return { location: location === title, chip: chip > 0 && chip <= description }
+		})
+		.toEqual({ location: true, chip: true })
+})
+
 test("Record creator: learned suggestions apply on click, and paused rules and archived Monthly Budgets stay out", async ({
 	page,
 }) => {

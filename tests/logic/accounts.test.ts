@@ -109,8 +109,9 @@ test("Account: counts, last activity and money in and out over the last 30 days"
 	await expect(getAccount("gone")).rejects.toThrow("Account not found.")
 })
 
-test("Accounts list: ordered by bank then name, and searched by name, bank or id", async () => {
-	expect((await listAccounts()).map(a => a.id)).toEqual(["dbs-2", "dbs", "uob"])
+test("Accounts list: ordered by name whatever the bank, and searched by name, bank or id", async () => {
+	await ensureAccount("ocbc", "cash", "OCBC")
+	expect((await listAccounts()).map(a => a.id)).toEqual(["dbs-2", "ocbc", "dbs", "uob"])
 	expect((await listAccounts("  one ")).map(a => a.id)).toEqual(["uob"])
 	expect((await listAccounts("DBS")).map(a => a.id)).toEqual(["dbs-2", "dbs"])
 	expect((await listAccounts("dbs-2")).map(a => a.id)).toEqual(["dbs-2"])

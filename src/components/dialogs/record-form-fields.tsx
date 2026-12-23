@@ -131,7 +131,7 @@ export const RecordFields = withFieldGroup<
 		const isIncompleteAmount = !manual && mismatch.allocated !== mismatch.amount
 		const grouped = (field: RuleField, input: React.ReactNode) =>
 			autofill ? (
-				<div className="grid gap-2">
+				<div className="grid grid-cols-1 gap-2">
 					{input}
 					{autofill.suggestions(field)}
 				</div>
