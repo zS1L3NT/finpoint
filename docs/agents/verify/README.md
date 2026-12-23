@@ -56,7 +56,7 @@ Put each of these in your report: the command, the pass and fail counts it print
 - Prove-red: its `PROVEN RED` or `NOT PROVEN` lines.
 - Mutation: its `module: NN.N% (X of Y mutants detected; bar 75%)` line; the JSON is `test-results/mutation/<module>.json`.
 - Equivalence: the exit code and `test-results/equivalence/report.md`.
-- A UI change also needs before and after screenshots in the PR (`COMMIT.md`), taken in dark theme.
+- A UI change also needs before and after evidence in a PR comment (`COMMIT.md`, PR Evidence).
 
 ## Cleanup
 
