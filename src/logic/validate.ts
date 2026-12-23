@@ -2,7 +2,7 @@
 // Invariants: errors are Laravel-shaped { field: string[] } and the UI feeds them to setApiErrors;
 // a message names a field as its form shows it (FIELD_LABELS: color reads as Colour).
 
-import { isForeignCurrency, type Money, roundCurrency } from "@/lib/currencies"
+import { baseCurrency, isForeignCurrency, type Money, roundCurrency } from "@/lib/currencies"
 import { round2, slugify } from "@/lib/utils"
 
 type FieldErrors = Record<string, string[]>
@@ -65,8 +65,8 @@ export class Validator {
 	}
 
 	/**
-	 * Money's SGD `amount` and, in another currency, the `native` amount. A non-zero native amount
-	 * needs an SGD value on the same side of zero.
+	 * Money's base `amount` and, in another currency, the `native` amount. A non-zero native amount
+	 * needs a base value on the same side of zero.
 	 */
 	money(
 		value: Partial<Money>,
@@ -90,7 +90,7 @@ export class Validator {
 		) {
 			this.reject(
 				fields.amount,
-				`Enter a ${native_amount < 0 ? "negative" : "positive"} SGD value.`,
+				`Enter a ${native_amount < 0 ? "negative" : "positive"} ${baseCurrency()} value.`,
 			)
 		}
 		return { amount, currency, native_amount }

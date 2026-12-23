@@ -13,7 +13,7 @@ export type Paginated<T> = {
 export type Account = {
 	id: string
 	name: string
-	/** What it opened with in SGD. */
+	/** What it opened with in the base currency. */
 	opening_balance: number
 	/** What it opened with in each other currency; absent when it has none. */
 	opening_currencies?: ForeignMoney[]

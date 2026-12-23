@@ -1,5 +1,6 @@
 import { DateTime } from "luxon"
 import TrendChart from "@/components/charts/trend-chart"
+import { baseCurrency } from "@/lib/currencies"
 import { formatCurrency } from "@/lib/utils"
 import type { BudgetProgressPoint } from "@/logic/budgets"
 
@@ -37,7 +38,8 @@ export default function BudgetProgressChart({
 	return (
 		<div className="grid gap-2">
 			<p className="text-xs font-medium text-muted-foreground">
-				Cumulative spending · SGD{range ? ` · ${range}` : ""}
+				Cumulative spending · {baseCurrency()}
+				{range ? ` · ${range}` : ""}
 			</p>
 			<TrendChart
 				label="Cumulative Budget spending by day"

@@ -22,19 +22,37 @@ export const CURRENCIES = [
 
 export type Currency = (typeof CURRENCIES)[number]["code"]
 
-export type ForeignCurrency = Exclude<Currency, "SGD">
+/** Any currency but the base one, which `isForeignCurrency` checks. */
+export type ForeignCurrency = Currency
 
-/** Money's SGD value and, when it is in another currency, that currency and the amount in it. */
+export const isCurrency = (value: unknown): value is Currency =>
+	CURRENCIES.some(({ code }) => code === value)
+
+export const DEFAULT_BASE_CURRENCY: Currency = "SGD"
+
+let base: Currency = DEFAULT_BASE_CURRENCY
+
+/** What money without a currency of its own is in. Only its name can change: nothing is converted. */
+export const baseCurrency = () => base
+
+export function setBaseCurrency(currency: Currency) {
+	if (currency === base) return
+	base = currency
+	formats.clear()
+}
+
+/** Money's base value and, when it is in another currency, that currency and the amount in it. */
 export type Money = { amount: number; currency?: ForeignCurrency; native_amount?: number }
 
 export type ForeignMoney = { currency: ForeignCurrency; amount: number; native_amount: number }
 
 export const isForeignCurrency = (value: unknown): value is ForeignCurrency =>
-	value !== "SGD" && CURRENCIES.some(({ code }) => code === value)
+	isCurrency(value) && value !== base
 
-// Browsers disagree on some currencies' decimals (IDR), and stored amounts must not.
+// Browsers disagree on some currencies' decimals (IDR), and stored amounts must not. Base amounts
+// always keep two, so naming another base currency never hides part of one.
 export const currencyDecimals = (currency: Currency) =>
-	CURRENCIES.find(({ code }) => code === currency)?.decimals ?? 2
+	currency === base ? 2 : (CURRENCIES.find(({ code }) => code === currency)?.decimals ?? 2)
 
 export const roundCurrency = (amount: number, currency: Currency) => {
 	const scale = 10 ** currencyDecimals(currency)
@@ -58,7 +76,7 @@ const currencyFormat = (currency: Currency) => {
 	return format
 }
 
-export const formatCurrency = (amount: number, currency: Currency = "SGD") =>
+export const formatCurrency = (amount: number, currency: Currency = base) =>
 	currencyFormat(currency).format(amount)
 
 export const currencySymbol = (currency: Currency) =>
@@ -72,10 +90,10 @@ export const formatNative = ({ currency, native_amount }: Money) =>
 /** Money in its own currency. */
 export const formatMoney = (money: Money) => formatNative(money) ?? formatCurrency(money.amount)
 
-/** The SGD value of `native` at the rate `paid` holds, when it holds one. */
+/** The base value of `native` at the rate `paid` holds, when it holds one. */
 export function sgdAtRate(native: number, { amount, native_amount = 0 }: Money) {
 	return amount * native_amount > 0
-		? roundCurrency((native * amount) / native_amount, "SGD")
+		? roundCurrency((native * amount) / native_amount, base)
 		: undefined
 }
 
@@ -89,12 +107,12 @@ export function moneyIn(
 	currency: ForeignCurrency | undefined,
 	convert?: (native: number, currency: ForeignCurrency) => number | undefined,
 ): Money {
-	if (!currency) return { amount: roundCurrency(typed, "SGD") }
+	if (!currency) return { amount: roundCurrency(typed, base) }
 	const native_amount = roundCurrency(typed, currency)
 	return { amount: convert?.(native_amount, currency) ?? 0, currency, native_amount }
 }
 
-/** `held` with `money` added to its currency; SGD money leaves it as it was. */
+/** `held` with `money` added to its currency; base money leaves it as it was. */
 export function addForeign<T extends ForeignMoney>(
 	held: T[],
 	{ currency, amount, native_amount = 0 }: Money,
@@ -102,7 +120,7 @@ export function addForeign<T extends ForeignMoney>(
 	if (!currency) return held
 	const added = (entry: ForeignMoney) => ({
 		...entry,
-		amount: roundCurrency(entry.amount + amount, "SGD"),
+		amount: roundCurrency(entry.amount + amount, base),
 		native_amount: roundCurrency(entry.native_amount + native_amount, currency),
 	})
 	return held.some(entry => entry.currency === currency)
@@ -114,7 +132,7 @@ export function addForeign<T extends ForeignMoney>(
 
 type Holdings = { balance: number; currencies?: ForeignMoney[] }
 
-/** What an Account holds in one currency, or in SGD when none is named. */
+/** What an Account holds in one currency, or in the base currency when none is named. */
 export function heldMoney(
 	{ balance, currencies = [] }: Holdings,
 	currency?: ForeignCurrency,
@@ -128,28 +146,25 @@ export function heldMoney(
 			}
 		)
 	return {
-		amount: currencies.reduce(
-			(left, held) => roundCurrency(left - held.amount, "SGD"),
-			balance,
-		),
+		amount: currencies.reduce((left, held) => roundCurrency(left - held.amount, base), balance),
 	}
 }
 
 export const withMoney = ({ balance, currencies = [] }: Holdings, money: Money): Holdings => ({
-	balance: roundCurrency(balance + money.amount, "SGD"),
+	balance: roundCurrency(balance + money.amount, base),
 	currencies: addForeign(currencies, money),
 })
 
-/** What an Account holds in each currency, SGD first; empty when it only holds SGD. */
+/** Each currency an Account has money in, the base one first; that one alone when it has none. */
 export function holdings(account: Holdings): Money[] {
 	const foreign = account.currencies?.filter(money => money.amount || money.native_amount) ?? []
-	const sgd = heldMoney(account)
-	return foreign.length && sgd.amount ? [sgd, ...foreign] : foreign
+	const own = heldMoney(account)
+	return own.amount || !foreign.length ? [own, ...foreign] : foreign
 }
 
 export function formatBalance(account: Holdings) {
-	const held = holdings(account).map(formatMoney).join(" · ")
-	return `${formatCurrency(account.balance)}${held ? ` (${held})` : ""}`
+	const held = holdings(account)
+	return `${formatCurrency(account.balance)}${held.some(({ currency }) => currency) ? ` (${held.map(formatMoney).join(" · ")})` : ""}`
 }
 
 /** The currency a new Statement starts in: the latest one's, or the only kind of money it holds. */
@@ -164,7 +179,7 @@ export function formatRate({ amount, currency, native_amount = 0 }: Money) {
 	if (!currency || amount * native_amount <= 0) return undefined
 	const rate = native_amount / amount
 	const digits = rate < 10 ? 4 : rate < 1000 ? 3 : 2
-	return `$1 = ${new Intl.NumberFormat("en-SG", {
+	return `${currencySymbol(base)}1 = ${new Intl.NumberFormat("en-SG", {
 		style: "currency",
 		currency,
 		minimumFractionDigits: digits,

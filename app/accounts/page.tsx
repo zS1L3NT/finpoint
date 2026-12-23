@@ -14,7 +14,7 @@ import { isInteractiveTarget } from "@/components/table/row-groups"
 import { Button } from "@/components/ui/button"
 import { useHistory } from "@/history"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
-import { holdings } from "@/lib/currencies"
+import { baseCurrency, holdings } from "@/lib/currencies"
 import { cardEnter } from "@/lib/motion"
 import { classForCurrency, cn, formatCurrency, pluralize } from "@/lib/utils"
 import { type AccountActivity, listAccounts } from "@/logic/accounts"
@@ -78,7 +78,7 @@ export default function AccountsPage() {
 								<h3 className="text-sm font-semibold text-muted-foreground">
 									{label} · {items.length}
 								</h3>
-								<div className="grid items-start gap-4 @2xl/page:grid-cols-2 @5xl/page:grid-cols-3">
+								<div className="grid gap-4 @2xl/page:grid-cols-2 @5xl/page:grid-cols-3">
 									{items.map((account, index) => (
 										<motion.div
 											key={account.id}
@@ -114,7 +114,6 @@ export default function AccountsPage() {
 function AccountCard({ account, onEdit }: { account: AccountRow; onEdit: () => void }) {
 	const router = useRouter()
 	const { handlePush } = useHistory()
-	const held = holdings(account)
 	const net = account.inflow_30d - account.outflow_30d
 	const open = () => {
 		handlePush("Accounts")()
@@ -182,20 +181,18 @@ function AccountCard({ account, onEdit }: { account: AccountRow; onEdit: () => v
 				) : null}
 			</div>
 
-			{held.length ? (
-				<ul aria-label="Currencies" className="flex flex-wrap gap-2">
-					{held.map(money => (
-						<li
-							key={money.currency ?? "SGD"}
-							className="grid min-w-20 rounded-lg bg-muted/60 px-2.5 py-1.5"
-						>
-							<CurrencyAmount money={money} />
-						</li>
-					))}
-				</ul>
-			) : null}
+			<ul aria-label="Currencies" className="flex flex-wrap gap-2">
+				{holdings(account).map(money => (
+					<li
+						key={money.currency ?? baseCurrency()}
+						className="grid min-w-20 rounded-lg bg-muted/60 px-2.5 py-1.5"
+					>
+						<CurrencyAmount money={money} />
+					</li>
+				))}
+			</ul>
 
-			<footer className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
+			<footer className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
 				<span>
 					{pluralize(account.statements_count, "Statement").replace(
 						String(account.statements_count),

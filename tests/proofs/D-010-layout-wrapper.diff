@@ -1,16 +1,15 @@
 diff --git a/app/providers.tsx b/app/providers.tsx
-index 1cdc4f47..a281a20d 100644
 --- a/app/providers.tsx
 +++ b/app/providers.tsx
-@@ -78,8 +78,10 @@ export default function Providers({ children }: { children: React.ReactNode }) {
+@@ -97,8 +97,10 @@ export default function Providers({ children }: { children: React.ReactNode }) {
  							<SpeedInsights />
  							<AppSidebar />
  							<SidebarInset className="min-h-full">
 -								<ShellHeader />
--								{children}
+-								<Fragment key={currency}>{children}</Fragment>
 +								<div className="flex min-h-full flex-col">
 +									<ShellHeader />
-+									{children}
++									<Fragment key={currency}>{children}</Fragment>
 +								</div>
  							</SidebarInset>
  						</SidebarProvider>

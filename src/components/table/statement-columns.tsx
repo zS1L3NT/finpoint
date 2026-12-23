@@ -1,4 +1,4 @@
-import type { CellContext, ColumnDef, Row } from "@tanstack/react-table"
+import type { ColumnDef, Row } from "@tanstack/react-table"
 import Link from "next/link"
 import { useMemo } from "react"
 import { UiIcon as IconifyIcon } from "@/components/icon"
@@ -14,10 +14,9 @@ type StatementRow = Statement & { pivot?: Allocation }
 type StatementTableOptions = {
 	amount?: "amount" | "allocable" | "allocated"
 	showAccount?: boolean
-	showTime?: boolean
 	onOpen?: (statement: Statement) => void
 	grouped?: boolean
-	/** Leads with the amount in the Statement's own currency, its SGD value below. */
+	/** Leads with the amount in the Statement's own currency, its base value below. */
 	native?: boolean
 }
 
@@ -116,7 +115,6 @@ function StatementTitle({
 export function useStatementColumns<TStatement extends StatementRow>({
 	amount = "amount",
 	showAccount = true,
-	showTime = true,
 	onOpen,
 	grouped = false,
 	native = false,
@@ -125,7 +123,7 @@ export function useStatementColumns<TStatement extends StatementRow>({
 		(): ColumnDef<TStatement>[] => [
 			{
 				header: "Statement",
-				meta: { width: showAccount ? "w-2/5" : "" },
+				meta: { width: "w-2/5" },
 				cell: ({ row }) => (
 					<div className="min-w-0">
 						<p className="flex items-center gap-1.5">
@@ -156,21 +154,17 @@ export function useStatementColumns<TStatement extends StatementRow>({
 					/>
 				),
 			},
-			...(showTime
-				? [
-						{
-							header: grouped ? "Time" : "Date",
-							meta: { width: showAccount ? "pl-8" : "w-32 pl-8" },
-							cell: ({ row }: CellContext<TStatement, unknown>) => (
-								<span className="text-muted-foreground tabular-nums">
-									{formatRowTime(row.original.datetime, grouped)}
-								</span>
-							),
-						},
-					]
-				: []),
+			{
+				header: grouped ? "Time" : "Date",
+				meta: { width: "pl-8" },
+				cell: ({ row }) => (
+					<span className="text-muted-foreground tabular-nums">
+						{formatRowTime(row.original.datetime, grouped)}
+					</span>
+				),
+			},
 		],
-		[amount, showAccount, showTime, onOpen, grouped, native],
+		[amount, showAccount, onOpen, grouped, native],
 	)
 }
 

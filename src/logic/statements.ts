@@ -3,7 +3,7 @@
 // an Imported one until an import replaces it, so an edit never moves it between the two;
 // confirmed imported Statements are read-only; editing a Statement leaves Record amounts alone (D-064) and
 // deleting one takes its Allocations with it (D-083); search reads the masked text (D-009);
-// `amount` is always SGD, and a Statement in another currency, on any Account, also keeps that
+// `amount` is always in the base currency, and a Statement in another currency, on any Account, also keeps that
 // currency and the amount in it, on the same side of zero;
 // `exclude_closed` hides Closed Accounts' Statements unless `account_id` names the Account.
 

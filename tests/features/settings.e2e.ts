@@ -3,6 +3,7 @@
 import type { Page } from "@playwright/test"
 import { fixture, type Row } from "../fixtures"
 import { expect, seed, test } from "../support/browser"
+import { expectModalMotion } from "../support/modal-motion"
 import { fact, holdWrites, pickOption, releaseWrites } from "../support/record-editing"
 
 const start = (page: Page) => page.getByLabel("Default filter start date", { exact: true })
@@ -230,4 +231,60 @@ test("Settings: Locations get only a default country, then a default city, and n
 			.count(),
 		"only the two default fields are labelled for Locations",
 	).toBe(2)
+})
+
+test("Settings: the base currency changes only after a warning, relabels every amount without converting it, and lasts after a reload", async ({
+	page,
+}) => {
+	await page.goto("/settings")
+	const select = page.getByRole("combobox", { name: "Base currency", exact: true })
+	const save = page.getByRole("button", { name: "Save base currency", exact: true })
+	const warning = page.getByRole("alertdialog", { name: "Change the base currency to EUR?" })
+	await expect(select).toHaveText("SGD · Singapore Dollar")
+	await expect(save).toBeDisabled()
+	await select.click()
+	await pickOption(page.getByRole("option", { name: "EUR · Euro" }))
+	await save.click()
+	await expect(warning).toContainText("$100.00 becomes €100.00")
+	await warning.getByRole("button", { name: "Cancel", exact: true }).click()
+	await expect(warning).toHaveCount(0)
+	await page.reload()
+	await expect(select).toHaveText("SGD · Singapore Dollar")
+
+	await select.click()
+	await pickOption(page.getByRole("option", { name: "EUR · Euro" }))
+	await save.click()
+	await warning.getByRole("button", { name: "Change to EUR", exact: true }).click()
+	await expect(page.getByText("Base currency saved.", { exact: true })).toBeVisible()
+	await expect(select).toHaveText("EUR · Euro")
+	await expect(save).toBeDisabled()
+
+	await page.goto("/accounts")
+	const savings = page.getByRole("article").filter({
+		has: page.getByRole("heading", { name: "Everyday Savings", exact: true }),
+	})
+	await expect(savings).toContainText("€15,823.35")
+	await expect(savings.getByRole("listitem")).toHaveText("EUR€15,823.35")
+	await expect(page.getByRole("main")).not.toContainText("$")
+	await page.goto("/")
+	await expect(page.getByRole("main")).toContainText("· EUR ·")
+	await expect(page.getByRole("main")).toContainText("€")
+	await expect(page.getByRole("main")).not.toContainText("$")
+})
+
+test("Base currency confirmation: opens and closes with motion, and without movement under reduced motion", {
+	tag: "@motion",
+	annotation: {
+		type: "modal",
+		description: "src/components/dialogs/base-currency-confirmation.tsx",
+	},
+}, async ({ page }) => {
+	await page.goto("/settings")
+	await page.getByRole("combobox", { name: "Base currency", exact: true }).click()
+	await pickOption(page.getByRole("option", { name: "EUR · Euro" }))
+	const warning = page.getByRole("alertdialog", { name: "Change the base currency to EUR?" })
+	await expectModalMotion(page, warning, {
+		open: () => page.getByRole("button", { name: "Save base currency", exact: true }).click(),
+		close: () => warning.getByRole("button", { name: "Cancel", exact: true }).click(),
+	})
 })

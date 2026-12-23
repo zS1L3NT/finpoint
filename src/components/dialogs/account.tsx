@@ -29,6 +29,7 @@ import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useSeed } from "@/hooks/use-seed"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import {
+	baseCurrency,
 	CURRENCIES,
 	type ForeignCurrency,
 	formatCurrency,
@@ -85,7 +86,8 @@ export default function AccountDialog({
 		currencies.length !== saved.length ||
 		currencies.some(({ entered }) => entered !== undefined)
 	const available = CURRENCIES.filter(
-		({ code }) => code !== "SGD" && !currencies.some(({ currency }) => currency === code),
+		({ code }) =>
+			code !== baseCurrency() && !currencies.some(({ currency }) => currency === code),
 	)
 
 	const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -143,7 +145,7 @@ export default function AccountDialog({
 							id="balance"
 							label={
 								currencies.length
-									? "SGD balance"
+									? `${baseCurrency()} balance`
 									: account
 										? "Current balance"
 										: "Opening balance"

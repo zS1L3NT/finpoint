@@ -26,6 +26,13 @@ const longName = "Editor café 日本語 - ".repeat(12).trim()
 const accountCard = (page: Page, name: string) =>
 	page.getByRole("article").filter({ has: page.getByRole("heading", { name, exact: true }) })
 
+/** The balance on an Account's card, which its currencies below can repeat. */
+const cardBalance = (page: Page, name: string) =>
+	accountCard(page, name)
+		.getByRole("paragraph")
+		.filter({ hasText: /^-?\$[\d,]+\.\d{2}$/ })
+		.first()
+
 /** The Account page's balance, and what its currency buttons say it holds. */
 async function expectBalance(page: Page, total: string, held: string[] = []) {
 	await expect(
@@ -113,7 +120,7 @@ test("Accounts page: each card shows its balance, the opening balance plus every
 		["One Card", "-$954.00"],
 		["Vault", "$2,182.87"],
 	] as const)
-		await expect(accountCard(page, name).getByText(balance, { exact: true })).toBeVisible()
+		await expect(cardBalance(page, name)).toHaveText(balance)
 })
 
 test("Account editor: a current balance is worked back to the opening balance and shows on the card, and closing moves the Account under Closed with its closing date until it opens again", async ({
@@ -134,7 +141,7 @@ test("Account editor: a current balance is worked back to the opening balance an
 
 	await page.reload()
 	const savings = accountCard(page, "Everyday Savings")
-	await expect(savings.getByText("$4,342.80", { exact: true })).toBeVisible()
+	await expect(cardBalance(page, "Everyday Savings")).toHaveText("$4,342.80")
 	await expect(savings.getByText("DBS · closed 15 Oct 2026", { exact: true })).toBeVisible()
 	for (const heading of ["Open · 2", "Closed · 1"])
 		await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible()

@@ -8,7 +8,13 @@ import {
 import { Button } from "@/components/ui/button"
 import { FieldDescription } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { type Currency, currencyDecimals, currencySymbol, roundCurrency } from "@/lib/currencies"
+import {
+	baseCurrency,
+	type Currency,
+	currencyDecimals,
+	currencySymbol,
+	roundCurrency,
+} from "@/lib/currencies"
 import { cn } from "@/lib/utils"
 
 type Props = FormFieldProps & {
@@ -38,7 +44,7 @@ export default function AmountField({
 	className,
 	ariaLabel,
 	value,
-	currency = "SGD",
+	currency = baseCurrency(),
 	placeholder,
 	min,
 	max,
@@ -148,7 +154,7 @@ export default function AmountField({
 						disabled={disabled}
 						className={cn(
 							"tabular-nums",
-							currency === "SGD" ? "pl-6" : symbol.length > 1 ? "pl-10" : "pl-7",
+							symbol === "$" ? "pl-6" : symbol.length > 1 ? "pl-10" : "pl-7",
 							canBeNegative ? "pr-10" : null,
 							invalid
 								? "border-destructive"

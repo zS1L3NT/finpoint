@@ -143,7 +143,7 @@ jobs:
       matrix:
         include:
           - group: helpers-and-lists
-            files: tests/features/test-helpers.e2e.ts tests/features/lists.e2e.ts tests/features/categories.e2e.ts tests/features/editors.e2e.ts
+            files: tests/features/test-helpers.e2e.ts tests/features/lists.e2e.ts tests/features/categories.e2e.ts tests/features/editors.e2e.ts tests/features/settings.e2e.ts
           - group: workflows-and-editing
             files: tests/features/workflows.e2e.ts tests/features/record-editor.e2e.ts tests/features/budgets.e2e.ts tests/features/accounts.e2e.ts
           - group: shell-dashboard-and-data

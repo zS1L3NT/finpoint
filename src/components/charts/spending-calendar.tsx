@@ -2,6 +2,7 @@
 
 import { DateTime } from "luxon"
 import { useState } from "react"
+import { baseCurrency, currencySymbol } from "@/lib/currencies"
 import { cn, formatCurrency, pluralize } from "@/lib/utils"
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -22,8 +23,8 @@ const heat = (level: number) =>
 		: "var(--muted)"
 
 function compact(value: number) {
-	if (value >= 1000) return `$${(value / 1000).toFixed(1)}k`
-	return `$${Math.round(value)}`
+	if (value >= 1000) return `${currencySymbol(baseCurrency())}${(value / 1000).toFixed(1)}k`
+	return `${currencySymbol(baseCurrency())}${Math.round(value)}`
 }
 
 function quantile(sorted: number[], q: number) {
@@ -152,7 +153,7 @@ export default function SpendingCalendar({
 					</span>
 				)}
 				<span className="flex items-center gap-1.5">
-					$0
+					{currencySymbol(baseCurrency())}0
 					{LEVELS.map(level => (
 						<span
 							key={level}

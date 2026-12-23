@@ -13,9 +13,10 @@ import * as XLSX from "xlsx"
 import { db, type StatementRow } from "@/data/db"
 import type { BankId } from "@/lib/banks"
 import {
+	baseCurrency,
 	type ForeignCurrency,
 	heldMoney,
-	isForeignCurrency,
+	isCurrency,
 	type Money,
 	roundCurrency,
 	sgdAtRate,
@@ -54,6 +55,12 @@ export async function importStatements(input: ImportInput): Promise<ImportResult
 	if (!input.files.length) {
 		throw new ValidationError({
 			files: ["Select at least one file."],
+		})
+	}
+
+	if (input.bank !== "revolut" && baseCurrency() !== "SGD") {
+		throw new ValidationError({
+			files: [`This bank's exports are in SGD, but your base currency is ${baseCurrency()}.`],
 		})
 	}
 
@@ -215,7 +222,7 @@ function revolutDescriptionKey(description: string | null | undefined): string {
 	return key === "Deposit" ? "Top Up" : key
 }
 
-/** The amount the bank gave; the SGD value of foreign money can differ between two imports. */
+/** The amount the bank gave; the base value of foreign money can differ between two imports. */
 const bankAmount = ({ amount, currency, native_amount }: Money) =>
 	currency ? `${currency} ${native_amount}` : String(amount)
 
@@ -308,7 +315,7 @@ function combineFiles(files: RevolutRow[][], stored: StatementRow[]) {
 	return combined
 }
 
-/** Fills in the SGD value of every row in another currency. */
+/** Fills in the base value of every row in another currency. */
 async function valueForeign(
 	accountId: string,
 	rows: RevolutRow[],
@@ -379,7 +386,7 @@ async function valueForeign(
 			missing.add(currency)
 			continue
 		}
-		// A few won are worth less than a cent, but money never has an SGD value of nothing.
+		// A few won are worth less than a cent, but money never has a base value of nothing.
 		data.amount = value || (native && Math.sign(native) * 0.01)
 		held = withMoney(held, data)
 	}
@@ -387,7 +394,7 @@ async function valueForeign(
 	for (const currency of missing) {
 		validator.reject(
 			`rates.${currency}`,
-			`Enter an amount of ${currency} and what it cost you in SGD.`,
+			`Enter an amount of ${currency} and what it cost you in ${baseCurrency()}.`,
 		)
 	}
 	validator.throwIfInvalid()
@@ -534,8 +541,8 @@ function revolutRows(data: Row[], account_id: string): RevolutRow[] {
 					files: ["This export contains a Statement with an unsupported status."],
 				})
 			}
-			const currency = statement.Currency ?? "SGD"
-			if (currency !== "SGD" && !isForeignCurrency(currency)) {
+			const currency = statement.Currency ?? baseCurrency()
+			if (!isCurrency(currency)) {
 				throw new ValidationError({
 					files: [`This export contains an unsupported currency: ${currency}.`],
 				})
@@ -550,7 +557,7 @@ function revolutRows(data: Row[], account_id: string): RevolutRow[] {
 					account_id,
 					datetime: started.slice(0, 16),
 					description: descriptionKey(statement.Description),
-					...(currency === "SGD"
+					...(currency === baseCurrency()
 						? { amount: round2(amount) }
 						: { amount: 0, currency, native_amount: roundCurrency(amount, currency) }),
 				},

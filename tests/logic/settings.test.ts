@@ -1,10 +1,13 @@
 import { beforeEach, expect, test } from "bun:test"
 import { db } from "@/data/db"
 import { exportData, importData, parseImportFile } from "@/data/export-import"
+import { formatBalance, formatRate, setBaseCurrency } from "@/lib/currencies"
+import { createManualAccount, getAccount } from "@/logic/accounts"
 import { PAGE_SIZES, paginateItems, parsePage, parsePageSize } from "@/logic/pagination"
 import { getRecord } from "@/logic/records"
 import { getSettings, updateSettings } from "@/logic/settings"
 import { listStatementRules, saveStatementRule } from "@/logic/statement-rules"
+import { createStatement } from "@/logic/statements"
 import { workspace } from "../support/database"
 import { createRecord } from "../support/record-writes"
 import { validationErrors as fieldErrors } from "../support/validation-errors"
@@ -17,6 +20,7 @@ const defaults = {
 	default_page_size: 25,
 	default_location_country: "Singapore",
 	default_location_city: "Singapore",
+	base_currency: "SGD" as const,
 }
 
 beforeEach(async () => {
@@ -225,4 +229,60 @@ test("page number: a missing, invalid or too-small page reads as the fallback, a
 		last_page: 1,
 	})
 	expect(paginateItems([], 3, 25)).toMatchObject({ current_page: 1, last_page: 1, data: [] })
+})
+
+test("base currency: naming another one converts no amount, survives a backup, and is refused when an Account holds it", async () => {
+	const wallet = await createManualAccount({
+		name: "Wallet",
+		balance: 12.34,
+		currencies: [{ currency: "KRW", amount: 100, native_amount: 110000 }],
+	})
+	const before = await getAccount(wallet.id)
+	expect((await getSettings()).base_currency).toBe("SGD")
+	await expect(
+		fieldErrors(() => updateSettings({ ...defaults, base_currency: "KRW" })),
+	).resolves.toEqual({ base_currency: ["An Account already holds KRW."] })
+
+	const unnamed = await exportData()
+	await updateSettings({ ...defaults, base_currency: "JPY" })
+	await updateSettings({ ...defaults, base_currency: undefined, default_page_size: 50 })
+	expect((await getSettings()).base_currency).toBe("JPY")
+	const named = await exportData()
+	expect(named.tables).toEqual(unnamed.tables)
+	try {
+		setBaseCurrency("JPY")
+		// Two decimals stay, though yen has none, so no part of an amount is hidden.
+		expect(formatBalance(await getAccount(wallet.id))).toBe("JP¥112.34 (JP¥12.34 · ₩110,000)")
+		expect(formatRate({ amount: 100, currency: "KRW", native_amount: 110000 })).toBe(
+			"JP¥1 = ₩1,100.00",
+		)
+		// SGD is now a currency like any other, and yen is not foreign.
+		const statement = {
+			account_id: wallet.id,
+			datetime: "2026-10-14T12:00",
+			description: "Kaya toast",
+			native_amount: -5,
+			amount: -500,
+		}
+		await createStatement({ ...statement, currency: "SGD" })
+		expect((await getAccount(wallet.id)).currencies).toContainEqual(
+			expect.objectContaining({ currency: "SGD", amount: -500, native_amount: -5 }),
+		)
+		await expect(
+			fieldErrors(() => createStatement({ ...statement, currency: "JPY" })),
+		).resolves.toHaveProperty("currency")
+	} finally {
+		setBaseCurrency("SGD")
+	}
+
+	await importData(unnamed)
+	expect((await getSettings()).base_currency).toBe("SGD")
+	expect(await getAccount(wallet.id)).toEqual(before)
+	await importData(named)
+	expect((await getSettings()).base_currency).toBe("JPY")
+	const text = (base_currency: unknown) =>
+		JSON.stringify({ ...named, settings: { ...named.settings, base_currency } })
+	expect(() => parseImportFile(text("XYZ"))).toThrow("invalid base currency")
+	expect(() => parseImportFile(text("KRW"))).toThrow("invalid Account")
+	expect(parseImportFile(text(undefined)).settings.base_currency).toBe("SGD")
 })

@@ -4,6 +4,7 @@ import type { FormFieldProps } from "@/components/form/field"
 import SelectField from "@/components/form/select-field"
 import type { FieldErrorItem } from "@/hooks/use-api-form-errors"
 import {
+	baseCurrency,
 	CURRENCIES,
 	type ForeignCurrency,
 	formatRate,
@@ -21,7 +22,7 @@ type Props = Omit<FormFieldProps, "disabled" | "className"> & {
 	incomplete?: boolean
 	/** Lets the user choose the currency. */
 	currencySelect?: boolean
-	/** The SGD value to fill in for a native amount, until the user enters their own. */
+	/** The base value to fill in for a native amount, until the user enters their own. */
 	convert?: (native: number, currency: ForeignCurrency) => number | undefined
 	onChange: (value: Money) => void
 }
@@ -65,7 +66,7 @@ export default function MoneyField({
 			/>
 			<AmountField
 				id={id}
-				label="SGD value"
+				label={`${baseCurrency()} value`}
 				className={currencySelect ? "col-span-2 @md:col-span-1" : undefined}
 				errors={errors}
 				value={value.amount}
@@ -108,7 +109,7 @@ export default function MoneyField({
 					<SelectField
 						id="currency"
 						label="Currency"
-						value={currency ?? "SGD"}
+						value={currency ?? baseCurrency()}
 						items={CURRENCIES.map(({ code, name }) => ({
 							value: code,
 							label: `${code} · ${name}`,

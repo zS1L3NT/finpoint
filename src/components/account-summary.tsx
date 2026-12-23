@@ -1,7 +1,7 @@
 import { DateTime } from "luxon"
 import { dayLabel } from "@/components/table/row-groups"
 import { bankMeta } from "@/lib/banks"
-import { formatCurrency, formatMoney, type Money } from "@/lib/currencies"
+import { baseCurrency, formatCurrency, formatMoney, type Money } from "@/lib/currencies"
 import { themeColor } from "@/lib/palette"
 import { cn } from "@/lib/utils"
 import type { AccountActivity } from "@/logic/accounts"
@@ -35,10 +35,10 @@ export function accountSummary({
 	return `${label} · last activity ${day.replace(/^(Today|Yesterday)$/, word => word.toLowerCase())}`
 }
 
-/** One currency's name, its SGD value when it is not SGD, and the amount in it. */
+/** One currency's name, its base value when it is foreign, and the amount in it. */
 export function CurrencyAmount({
 	money,
-	label = money.currency ?? "SGD",
+	label = money.currency ?? baseCurrency(),
 }: {
 	money: Money
 	label?: string

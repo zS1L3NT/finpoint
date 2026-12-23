@@ -10,7 +10,7 @@
 import Dexie from "dexie"
 import { DateTime } from "luxon"
 import { splitAccountCurrencies } from "@/data/account-currencies"
-import { db, withoutActionModes } from "@/data/db"
+import { type AccountRow, db, type StatementRow, withoutActionModes } from "@/data/db"
 import { migrateRecordChoices } from "@/data/record-choices"
 import {
 	migrateRecordLocations,
@@ -26,7 +26,7 @@ import {
 } from "@/data/settings"
 import { hashSnapshot } from "@/data/snapshot-hash"
 import { TREATMENT_VALUES } from "@/lib/analytics"
-import { type ForeignMoney, isForeignCurrency } from "@/lib/currencies"
+import { type ForeignMoney, isCurrency } from "@/lib/currencies"
 import { fitsInside, LOCATION_TYPES, type LocationType } from "@/lib/locations"
 import type { RuleField } from "@/types"
 
@@ -141,7 +141,7 @@ const hasRuleShape = ({ conditions, actions }: Record<string, unknown>) =>
 
 const isForeignMoney = (value: unknown): value is ForeignMoney =>
 	isRow(value) &&
-	isForeignCurrency(value.currency) &&
+	isCurrency(value.currency) &&
 	FIELD_KINDS.number(value.amount) &&
 	FIELD_KINDS.number(value.native_amount)
 
@@ -268,6 +268,11 @@ export function parseImportFile(text: string): ValidatedBackup {
 	validateRecordAndLocationRows(parsed.tables)
 	validateRowFields(parsed.tables)
 	const settings = parseBackupSettings(parsed.settings)
+	const { accounts, statements } = parsed.tables
+	if (foreignCurrencies(accounts, []).has(settings.base_currency))
+		throw new Error("This backup contains an invalid Account.")
+	if (foreignCurrencies([], statements).has(settings.base_currency))
+		throw new Error("This backup contains an invalid Statement.")
 	const dismissals = normalizeDismissals(parsed.tables)
 	const broken = brokenReferences(parsed.tables)
 	if (broken.length)
@@ -521,6 +526,8 @@ function parseBackupSettings(settings: Partial<FinpointSettings> | undefined): F
 	if (pageSize != null && !(Number.isInteger(pageSize) && pageSize >= 1 && pageSize <= 250)) {
 		throw new Error("This backup contains an invalid default rows per page.")
 	}
+	const baseCurrency = settings?.base_currency ?? DEFAULT_SETTINGS.base_currency
+	if (!isCurrency(baseCurrency)) throw new Error("This backup contains an invalid base currency.")
 	return {
 		default_filter_start_date: startDate ?? DEFAULT_SETTINGS.default_filter_start_date,
 		default_filter_end_date_today:
@@ -529,7 +536,18 @@ function parseBackupSettings(settings: Partial<FinpointSettings> | undefined): F
 		default_location_country:
 			country === undefined ? DEFAULT_SETTINGS.default_location_country : country,
 		default_location_city: city === undefined ? DEFAULT_SETTINGS.default_location_city : city,
+		base_currency: baseCurrency,
 	}
+}
+
+/** Every currency other than the base one that an Account or a Statement is in. */
+export function foreignCurrencies(accounts: unknown[], statements: unknown[]) {
+	return new Set(
+		[
+			...(accounts as AccountRow[]).flatMap(account => account.opening_currencies ?? []),
+			...(statements as StatementRow[]),
+		].flatMap(({ currency }) => currency ?? []),
+	)
 }
 
 function normalizeDismissals(tables: FinpointExport["tables"]) {

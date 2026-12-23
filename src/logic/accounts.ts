@@ -5,13 +5,14 @@
 // statement-enrichment's rule, so they agree with the Statements list; an Account keeps the time
 // it was first closed until it is opened again; a balance the user enters is kept as the opening
 // balance that produces it, and an edit without one leaves the opening balance alone; any
-// Account can hold several currencies: `balance` is the SGD value of all of them, and `currencies`
-// has the part held in each one that is not SGD.
+// Account can hold several currencies: `balance` is the base value of all of them, and `currencies`
+// has the part held in each one that is not the base currency.
 
 import { DateTime } from "luxon"
 import { type AccountRow, db, type StatementRow } from "@/data/db"
 import {
 	addForeign,
+	baseCurrency,
 	type Currency,
 	type ForeignCurrency,
 	type ForeignMoney,
@@ -27,10 +28,10 @@ import type { Account } from "@/types"
 type HeldCurrency = ForeignMoney & { statements_count: number }
 
 export type AccountActivity = {
-	/** The SGD value of everything it holds. */
+	/** The base value of everything it holds. */
 	balance: number
 	currencies?: HeldCurrency[]
-	/** What its latest Statement is in, foreign first when two share a time; absent for SGD. */
+	/** What its latest Statement is in, foreign first when two share a time; absent for the base currency. */
 	last_currency?: ForeignCurrency
 	statements_count: number
 	unallocated_count: number
@@ -96,7 +97,7 @@ async function accountActivity(accountId?: string) {
 		if (day >= since && day <= until) {
 			if (statement.amount > 0) entry.inflow_30d = round2(entry.inflow_30d + statement.amount)
 			else entry.outflow_30d = round2(entry.outflow_30d - statement.amount)
-			const { currency = "SGD", native_amount = statement.amount } = statement
+			const { currency = baseCurrency(), native_amount = statement.amount } = statement
 			const { inflow, outflow } = entry.flows_30d[currency] ?? { inflow: 0, outflow: 0 }
 			entry.flows_30d = {
 				...entry.flows_30d,
@@ -150,7 +151,7 @@ export async function getAccount(id: string) {
 }
 
 type BalanceInput = {
-	/** What it holds in SGD, without its other currencies. */
+	/** What it holds in the base currency, without its other currencies. */
 	balance?: number
 	/** Every other currency it has. One without amounts keeps the balance it had. */
 	currencies?: (Partial<ForeignMoney> & Pick<ForeignMoney, "currency">)[]
@@ -201,7 +202,7 @@ function balances(v: Validator, { balance, currencies }: BalanceInput): Balances
 			}
 			const { amount, native_amount = 0 } = v.money(entry, fields)
 			if (native_amount === 0 && amount !== 0 && !v.errors[fields.native])
-				v.reject(fields.amount, "An empty balance has no SGD value.")
+				v.reject(fields.amount, `An empty balance has no ${baseCurrency()} value.`)
 			return { currency, amount, native_amount }
 		}),
 	}

@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test"
 import * as XLSX from "xlsx"
+import { db } from "@/data/db"
+import { setBaseCurrency } from "@/lib/currencies"
 import { createManualAccount, listAccounts, updateAccount } from "@/logic/accounts"
 import { listStatements } from "@/logic/statements"
 import { ValidationError } from "@/logic/validate"
@@ -688,4 +690,17 @@ test("Import: the two sides of an exchange in separate Revolut files give its ra
 test("Import: identical rows inside one Revolut file stay apart when another file repeats them", async () => {
 	const tap = travelRow("23 13:00:00", "Bus", -2)
 	expect(await revolut([travelFile(tap, tap), travelFile(tap)])).toEqual(added(2, 1))
+})
+
+test("Importer: with another base currency, a bank that only exports SGD is refused and imports nothing", async () => {
+	const before = await db.statements.count()
+	try {
+		setBaseCurrency("USD")
+		expect(await validationErrors(() => dbs(dbsFile("Salary")))).toEqual({
+			files: ["This bank's exports are in SGD, but your base currency is USD."],
+		})
+	} finally {
+		setBaseCurrency("SGD")
+	}
+	expect(await db.statements.count()).toBe(before)
 })

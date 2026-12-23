@@ -3,6 +3,7 @@ import TrendChart from "@/components/charts/trend-chart"
 import MonthlyBudgetBadge from "@/components/monthly-budget-badge"
 import { useRecordsSheet } from "@/hooks/use-records-sheet"
 import { dayTicks } from "@/lib/chart-days"
+import { baseCurrency } from "@/lib/currencies"
 import { themeColor } from "@/lib/palette"
 import { formatCurrency } from "@/lib/utils"
 import type { PaceForecast } from "@/logic/dashboard"
@@ -53,7 +54,7 @@ export default function CashflowChart({
 		>
 			<div className="flex min-h-0 flex-1 flex-col">
 				<p className="mb-2 text-xs font-medium text-muted-foreground">
-					Cumulative spending · SGD
+					Cumulative spending · {baseCurrency()}
 				</p>
 				<TrendChart
 					label="Cumulative spending by day"

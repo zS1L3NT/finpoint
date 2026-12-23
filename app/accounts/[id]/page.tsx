@@ -12,31 +12,17 @@ import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
 import PaginatedDataTable from "@/components/table/paginated-data-table"
 import PaginationHeader from "@/components/table/pagination-header"
-import { formatRowTime } from "@/components/table/record-columns"
 import { byDay } from "@/components/table/row-groups"
 import { useStatementColumns, useStatementMobileRow } from "@/components/table/statement-columns"
 import { Button } from "@/components/ui/button"
 import ValueSwap from "@/components/value-swap"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
-import { formatCurrency, formatMoney, heldMoney, type Money } from "@/lib/currencies"
+import { baseCurrency, formatCurrency, formatMoney, holdings } from "@/lib/currencies"
 import { cn, pluralize } from "@/lib/utils"
 import { getAccount } from "@/logic/accounts"
 import { listStatements } from "@/logic/statements"
 import { pathAccounts, pathAllocator, pathAllocatorPending } from "@/routes"
 import type { Statement } from "@/types"
-
-/** Every currency the Account holds or has Statements in, SGD first; empty when that is only SGD. */
-function usedCurrencies(account: Awaited<ReturnType<typeof getAccount>>): Money[] {
-	const foreign = (account.currencies ?? []).filter(
-		held => held.amount || held.native_amount || held.statements_count,
-	)
-	const sgd = heldMoney(account)
-	const inSgd = foreign.reduce(
-		(left, held) => left - held.statements_count,
-		account.statements_count,
-	)
-	return foreign.length && (sgd.amount || inSgd) ? [sgd, ...foreign] : foreign
-}
 
 export default function AccountPage({ params }: { params: Promise<{ id: string }> }) {
 	const { id } = use(params)
@@ -54,21 +40,23 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 	} = usePaginatedTableState()
 
 	const account = useLiveQuery(() => (id ? getAccount(id).catch(() => null) : null), [id])
-	const currencies = account ? usedCurrencies(account) : []
-	const selected = currencies.find(({ currency = "SGD" }) => currency === search.get("currency"))
-	const code = selected && (selected.currency ?? "SGD")
+	const held = account ? holdings(account) : []
+	const currencies = held.some(({ currency }) => currency) ? held : []
+	const selected = currencies.find(
+		({ currency = baseCurrency() }) => currency === search.get("currency"),
+	)
+	const code = selected && (selected.currency ?? baseCurrency())
 	const statementsQuery = useLiveQuery(
 		() => listStatements({ account_id: id, query }),
 		[id, query],
 	)
 	const statements = (statementsQuery ?? []).filter(
-		({ currency = "SGD" }) => !code || currency === code,
+		({ currency = baseCurrency() }) => !code || currency === code,
 	)
 	const paginated = useMemo(() => paginate(statements), [paginate, statements])
 
 	const columns = useStatementColumns<Statement>({
 		showAccount: false,
-		showTime: statements.some(({ datetime }) => formatRowTime(datetime, true)),
 		onOpen: setOpenStatement,
 		grouped: true,
 		native: !!code,
@@ -188,7 +176,7 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 					{currencies.length ? (
 						<fieldset aria-label="Currencies" className="flex flex-wrap gap-2">
 							{[undefined, ...currencies].map(money => {
-								const value = money && (money.currency ?? "SGD")
+								const value = money && (money.currency ?? baseCurrency())
 								return (
 									<button
 										key={value ?? "all"}

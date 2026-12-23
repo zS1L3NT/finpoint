@@ -3,6 +3,7 @@
 // so hashes taken before it existed stay valid.
 
 import {
+	customBaseCurrency,
 	customLocation,
 	DEFAULT_SETTINGS,
 	type FinpointSettings,
@@ -24,10 +25,16 @@ const withoutEmptyLocations = (tables: Snapshot["tables"]) => {
 	return locations?.length ? tables : rest
 }
 
-// Later settings (page size, default Location) join only once they differ from their default,
+// Later settings (page size, default Location, base currency) join only once they differ from their default,
 // so hashes taken before they existed stay valid.
 function customSettingsRow(settings: Snapshot["settings"]) {
-	const { default_page_size, default_location_country, default_location_city, ...rest } = settings
+	const {
+		default_page_size,
+		default_location_country,
+		default_location_city,
+		base_currency,
+		...rest
+	} = settings
 	return {
 		...rest,
 		...((default_page_size ?? DEFAULT_SETTINGS.default_page_size) ===
@@ -35,6 +42,7 @@ function customSettingsRow(settings: Snapshot["settings"]) {
 			? {}
 			: { default_page_size }),
 		...(customLocation(settings) ? { default_location_country, default_location_city } : {}),
+		...(customBaseCurrency(settings) ? { base_currency } : {}),
 	}
 }
 

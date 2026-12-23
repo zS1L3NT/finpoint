@@ -26,11 +26,16 @@ A source of financial activity. The Importer creates Imported Accounts. The user
 _Avoid_: User account, login account
 
 **Account currency**:
-One of the currencies an Account holds: SGD and any others, each with its own balance. Each Statement is in one of them. Money that is not in SGD has a native amount in its currency and an SGD value. An Account's balance is the SGD value of everything it holds, and Records, Allocations, Budgets and every total use the SGD value.
-_Avoid_: Home currency, base currency, foreign Account
+One of the currencies an Account holds: the base currency and any others, each with its own balance. Each Statement is in one of them. Money in another currency has a native amount and a base value. An Account's balance is the base value of everything it holds, and Records, Allocations, Budgets and every total use the base value.
+_Avoid_: Foreign Account
 
-**SGD value**:
-What foreign money cost in SGD, at the rate the user actually paid. It never comes from an online or market rate.
+**Base currency**:
+The currency every total is in, SGD until the user names another in Settings. It is only a label: changing it converts no amount and no exchange rate. It is never a currency an Account already holds as foreign money.
+_Avoid_: Home currency, default currency, primary currency
+
+**Base value**:
+What foreign money cost in the base currency, at the rate the user actually paid. It never comes from an online or market rate.
+The interface names it after the currency, such as SGD value.
 _Avoid_: Converted amount, market value, estimate
 
 **Opening balance**:
