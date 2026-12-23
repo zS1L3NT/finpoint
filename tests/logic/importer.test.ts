@@ -510,3 +510,134 @@ test("Import: neither selecting a Manual Account nor reusing its ID admits bank 
 	expect(await descriptions()).toEqual(before)
 	expect(await listAccounts("Revolut")).toMatchObject([{ origin: "manual", balance: 10 }])
 })
+
+// Revolut lists each currency's rows apart, with the two sides of an exchange at one time.
+const travelFile = (...rows: string[]) =>
+	csv("travel.csv", [
+		"Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance",
+		...rows,
+	])
+const travelRow = (
+	started: string,
+	description: string,
+	amount: number,
+	currency = "SGD",
+	{ type = "Card Payment", state = "COMPLETED", fee = 0 } = {},
+) => `${type},Current,2026-12-${started},,${description},${amount},${fee},${currency},${state},`
+const exchange = (started: string, from: [number, string], to: [number, string], fee = 0) => [
+	travelRow(started, `Exchanged to ${to[1]}`, to[0], to[1], { type: "Exchange" }),
+	travelRow(started, `Exchanged to ${to[1]}`, -from[0], from[1], { type: "Exchange", fee }),
+]
+const travelled = async () =>
+	(await listStatements({ account_id: "revolut-1" }))
+		.map(s => [s.datetime.slice(8), s.description, s.amount, s.currency, s.native_amount])
+		.reverse()
+
+test("Import: a Revolut file with several currencies values each one at the rate its exchange paid", async () => {
+	const file = travelFile(
+		travelRow("10 10:10:00", "Transfer from ALEX", 5000, "KRW", { type: "Transfer" }),
+		travelRow("10 10:20:00", "Bakery", -3000, "KRW", { state: "PENDING" }),
+		...exchange("10 11:00:00", [400, "SGD"], [440000, "KRW"]),
+		travelRow("10 11:30:00", "Cafe", -12000, "KRW", { state: "PENDING" }),
+		travelRow("10 11:55:00", "Kiosk", -4, "KRW"),
+		travelRow("10 09:00:00", "Top Up", 450, "SGD", { type: "Topup" }),
+	)
+
+	expect(await revolut(file)).toEqual(added(7))
+	expect(await travelled()).toEqual([
+		["10 09:00", "Top Up", 450, undefined, undefined],
+		["10 10:10", "Transfer from ALEX", 4.55, "KRW", 5000],
+		["10 10:20", "Bakery", -2.73, "KRW", -3000],
+		["10 11:00", "Exchanged to KRW", 400, "KRW", 440000],
+		["10 11:00", "Exchanged to KRW", -400, undefined, undefined],
+		["10 11:30", "Cafe", -10.91, "KRW", -12000],
+		["10 11:55", "Kiosk", -0.01, "KRW", -4],
+	])
+	const account = (await listAccounts()).find(a => a.id === "revolut-1")
+	expect(account?.balance).toBe(440.9)
+	expect(account?.currencies).toEqual([
+		{ currency: "KRW", amount: 390.9, native_amount: 429996, statements_count: 5 },
+	])
+	expect(await revolut(file)).toEqual(added(0, 7))
+})
+
+test("Import: an exchange fee is part of the rate, and one between two foreign currencies carries its cost over", async () => {
+	await revolut(
+		travelFile(
+			...exchange("20 10:00:00", [99, "SGD"], [100000, "KRW"], 1),
+			...exchange("21 10:00:00", [50000, "KRW"], [36, "USD"]),
+			travelRow("22 10:00:00", "Diner", -18, "USD"),
+		),
+	)
+
+	expect((await travelled()).map(([, , ...money]) => money)).toEqual([
+		[100, "KRW", 100000],
+		[-100, undefined, undefined],
+		[50, "USD", 36],
+		[-50, "KRW", -50000],
+		[-25, "USD", -18],
+	])
+})
+
+test("Import: a later Revolut file spends at the Account's average cost, and a completed copy keeps its Pending Statement's value", async () => {
+	const bakery = (state: string) => travelRow("20 12:00:00", "Bakery", -10000, "KRW", { state })
+	await revolut(
+		travelFile(...exchange("20 10:00:00", [100, "SGD"], [100000, "KRW"]), bakery("PENDING")),
+	)
+	const dearer = exchange("21 10:00:00", [200, "SGD"], [100000, "KRW"])
+
+	expect(await revolut(travelFile(...dearer, bakery("COMPLETED")))).toEqual(added(3))
+	expect(await revolut(travelFile(travelRow("22 10:00:00", "Cafe", -9000, "KRW")))).toEqual(
+		added(1),
+	)
+	const values = (await travelled()).filter(([, name]) => name === "Bakery" || name === "Cafe")
+	expect(values.map(row => row[2])).toEqual([-10, -10, -14])
+})
+
+test("Import: foreign money without any rate paid asks for one, writes nothing until then, and an unknown currency is refused", async () => {
+	const gift = travelFile(
+		travelRow("10 10:10:00", "Transfer from ALEX", 5000, "KRW", { type: "Transfer" }),
+	)
+	const before = await counts()
+	expect(await fieldErrors(revolut(gift))).toEqual({
+		"rates.KRW": ["Enter an amount of KRW and what it cost you in SGD."],
+	})
+	expect(
+		await fieldErrors(revolut(travelFile(travelRow("10 10:10:00", "Shop", -5, "XYZ")))),
+	).toEqual({ files: ["This export contains an unsupported currency: XYZ."] })
+	expect(await counts()).toEqual(before)
+
+	await importStatements({
+		bank: "Revolut",
+		file: gift,
+		accountId: "revolut-1",
+		accountName: "Account",
+		rates: [{ currency: "KRW", amount: 100, native_amount: 100000 }],
+	})
+	expect((await travelled()).map(row => row[2])).toEqual([5])
+})
+
+test("Import: a Revolut file exported in another time zone matches the stored Statements and keeps their clock", async () => {
+	const home = travelFile(
+		travelRow("01 10:05:20", "Deposit", 100, "SGD", { type: "Topup" }),
+		travelRow("01 14:15:40", "Tea shop", -4.2),
+		travelRow("03 09:30:00", "Snacks", -1.5),
+	)
+	const abroad = travelFile(
+		travelRow("01 11:05:20", "Top Up", 100, "SGD", { type: "Topup" }),
+		travelRow("01 15:15:40", "Tea shop", -4.2),
+		travelRow("03 10:30:00", "Snacks", -1.5),
+		travelRow("24 00:20:00", "Taxi", -9),
+	)
+	await revolut(home)
+
+	expect(await revolut(abroad)).toEqual(added(1, 3))
+	expect((await travelled()).at(-1)?.slice(0, 2)).toEqual(["23 23:20", "Taxi"])
+	expect(await revolut(abroad)).toEqual(added(0, 4))
+})
+
+test("Import: one Revolut row at another hour is a new Statement, not a sign of another time zone", async () => {
+	await revolut(travelFile(travelRow("01 08:00:00", "Bus", -2)))
+	expect(await revolut(travelFile(travelRow("01 18:00:00", "Bus", -2)))).toEqual(added(1))
+	expect((await travelled()).map(([time]) => time)).toEqual(["01 08:00", "01 18:00"])
+})

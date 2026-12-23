@@ -48,7 +48,8 @@ function strongMatch(
 }
 
 function sameDayKey(row: StatementRow) {
-	return JSON.stringify([row.account_id, row.datetime.slice(0, 10), toCents(row.amount)])
+	const money = row.currency ? [row.currency, row.native_amount] : [toCents(row.amount)]
+	return JSON.stringify([row.account_id, row.datetime.slice(0, 10), ...money])
 }
 
 function eligible(a: StatementRow, b: StatementRow) {

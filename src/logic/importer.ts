@@ -1,15 +1,27 @@
 // Owns: reading bank export files (CSV via PapaParse, XLSX via SheetJS) into Statements.
 // Invariants: files are read before the IndexedDB transaction opens; a row matches a stored one by
 // Account, time, description and amount (indexed banks also by position in the day), and any bad
-// row rejects the whole import; Revolut skips REVERTED and imports PENDING as Pending (D-096).
+// row rejects the whole import; Revolut skips REVERTED and imports PENDING as Pending (D-096);
+// Revolut money in another currency is valued only at rates the user paid: its own exchange, then
+// the average cost of what the Account holds, then the nearest exchange, then a rate they enter;
+// Revolut writes times on the phone's clock, so a file is moved onto the clock already stored.
 
 import { DateTime } from "luxon"
 import Papa from "papaparse"
 import * as XLSX from "xlsx"
-import { db } from "@/data/db"
+import { db, type StatementRow } from "@/data/db"
 import { type BankId, bankMeta } from "@/lib/banks"
+import {
+	type ForeignCurrency,
+	heldMoney,
+	isForeignCurrency,
+	type Money,
+	roundCurrency,
+	sgdAtRate,
+	withMoney,
+} from "@/lib/currencies"
 import { round2 } from "@/lib/utils"
-import { ensureAccount } from "@/logic/accounts"
+import { ensureAccount, getAccount } from "@/logic/accounts"
 import { newId } from "@/logic/shared"
 import { ValidationError, Validator } from "@/logic/validate"
 
@@ -17,16 +29,23 @@ export type ImportResult = { imported: number; reindexed: number; skipped: numbe
 
 export type ImportInput =
 	| { bank: "dbs" | "uob" | "ocbc"; files: File[] }
-	| { bank: "revolut"; files: File[]; accountId: string; accountName?: string }
+	| {
+			bank: "revolut"
+			files: File[]
+			accountId: string
+			accountName?: string
+			/** What the user paid for a currency whose rate the file and the Account cannot show. */
+			rates?: Money[]
+	  }
 
 type Row = (string | null)[]
-type Parsed = {
+type Parsed = Money & {
 	account_id: string
 	datetime: string
 	description: string
-	amount: number
 	is_pending?: number
 }
+type RevolutRow = { data: Parsed; started: string; exchange: boolean }
 
 export async function importStatements(input: ImportInput): Promise<ImportResult> {
 	const parser: Parser = parsers[input.bank]
@@ -41,7 +60,7 @@ export async function importStatements(input: ImportInput): Promise<ImportResult
 	const exports = await Promise.all(
 		(single ? input.files.slice(0, 1) : input.files).map(readFile),
 	)
-	return db.transaction("rw", db.accounts, db.statements, async () => {
+	return db.transaction("rw", [db.accounts, db.statements, db.allocations], async () => {
 		const totals = { imported: 0, reindexed: 0, skipped: 0 }
 		for (const data of exports) {
 			const { rows, skipped = 0 } = await parser.parse(data, input)
@@ -191,6 +210,131 @@ function dbsDescriptionKey(description: string | null | undefined): string {
 	return (description ?? "").split(", ").map(descriptionKey).filter(Boolean).join(", ")
 }
 
+// Revolut has called one and the same row "Deposit" and "Top Up".
+function revolutDescriptionKey(description: string | null | undefined): string {
+	const key = descriptionKey(description)
+	return key === "Deposit" ? "Top Up" : key
+}
+
+/** The amount the bank gave; the SGD value of foreign money can differ between two imports. */
+const bankAmount = ({ amount, currency, native_amount }: Money) =>
+	currency ? `${currency} ${native_amount}` : String(amount)
+
+const activityKey = (row: Parsed | StatementRow) =>
+	`${revolutDescriptionKey(row.description)}\n${bankAmount(row)}`
+
+const MINUTE = "yyyy-MM-dd HH:mm"
+const minutes = (datetime: string) =>
+	DateTime.fromFormat(datetime, MINUTE, { zone: "utc" }).toMillis() / 60000
+
+/** Minutes the file's clock is ahead of the stored one, when at least two rows agree on it. */
+function clockShift(rows: RevolutRow[], stored: StatementRow[]) {
+	const times = new Map<string, number[]>()
+	for (const row of stored) {
+		const key = activityKey(row)
+		times.set(key, [...(times.get(key) ?? []), minutes(row.datetime)])
+	}
+	const agreeing = new Map<number, Set<string>>()
+	for (const { data } of rows) {
+		for (const time of times.get(activityKey(data)) ?? []) {
+			const shift = minutes(data.datetime) - time
+			if (shift % 15 !== 0 || Math.abs(shift) > 14 * 60) continue
+			agreeing.set(shift, (agreeing.get(shift) ?? new Set()).add(data.datetime))
+		}
+	}
+	const votes = (shift: number) => agreeing.get(shift)?.size ?? 0
+	return [...agreeing.keys()]
+		.filter(shift => votes(shift) > 1)
+		.reduce((best, shift) => (votes(shift) > votes(best) ? shift : best), 0)
+}
+
+/** Fills in the SGD value of every row in another currency. */
+async function valueForeign(
+	accountId: string,
+	rows: RevolutRow[],
+	stored: StatementRow[],
+	entered: Money[],
+) {
+	const foreign = rows.filter(({ data }) => data.currency)
+	if (!foreign.length) return
+
+	const known = new Map(stored.map(s => [`${s.datetime}\n${activityKey(s)}`, s.amount]))
+	const otherSide = (row: RevolutRow) =>
+		row.exchange
+			? rows.find(
+					other =>
+						other.exchange &&
+						other.started === row.started &&
+						other.data.currency !== row.data.currency &&
+						Math.sign(nativeAmount(other.data)) !== Math.sign(nativeAmount(row.data)),
+				)
+			: undefined
+	const exchanges = foreign.flatMap(row => {
+		const other = otherSide(row)
+		return other && !other.data.currency
+			? [
+					{
+						time: minutes(row.data.datetime),
+						money: { ...row.data, amount: -other.data.amount },
+					},
+				]
+			: []
+	})
+	const nearestRate = ({ currency, datetime }: Parsed) => {
+		const away = (exchange: { time: number }) => Math.abs(exchange.time - minutes(datetime))
+		return exchanges
+			.filter(({ money }) => money.currency === currency)
+			.sort((a, b) => away(a) - away(b))[0]?.money
+	}
+
+	let held: Parameters<typeof withMoney>[0] = await getAccount(accountId)
+	const missing = new Set<ForeignCurrency>()
+	// Money out first, so an exchange between two foreign currencies knows what it cost.
+	const ordered = [...foreign].sort(
+		(a, b) => a.started.localeCompare(b.started) || nativeAmount(a.data) - nativeAmount(b.data),
+	)
+	for (const row of ordered) {
+		const { data } = row
+		const { currency } = data
+		if (!currency) continue
+		const before = known.get(`${data.datetime}\n${activityKey(data)}`)
+		if (before !== undefined) {
+			data.amount = before
+			continue
+		}
+		const native = nativeAmount(data)
+		const paid = native > 0 ? otherSide(row)?.data.amount : undefined
+		const rates = [
+			native < 0 ? heldMoney(held, currency) : nearestRate(data),
+			native < 0 ? nearestRate(data) : heldMoney(held, currency),
+			entered.find(rate => rate.currency === currency),
+		]
+		const value = paid
+			? -paid
+			: rates.reduce<number | undefined>(
+					(found, rate) => found ?? (rate && sgdAtRate(native, rate)),
+					undefined,
+				)
+		if (value === undefined) {
+			missing.add(currency)
+			continue
+		}
+		// A few won are worth less than a cent, but money never has an SGD value of nothing.
+		data.amount = value || (native && Math.sign(native) * 0.01)
+		held = withMoney(held, data)
+	}
+	const validator = new Validator()
+	for (const currency of missing) {
+		validator.reject(
+			`rates.${currency}`,
+			`Enter an amount of ${currency} and what it cost you in SGD.`,
+		)
+	}
+	validator.throwIfInvalid()
+}
+
+const nativeAmount = ({ amount, native_amount = amount }: Money) => native_amount
+
 async function upsertIndexed(
 	rows: Parsed[],
 	withIndex: boolean,
@@ -207,7 +351,7 @@ async function upsertIndexed(
 			row.account_id,
 			row.datetime,
 			normalizeDescription(row.description),
-			String(row.amount),
+			bankAmount(row),
 		].join("\n"),
 	}))
 	const duplicateCounts = new Map<string, number>()
@@ -246,7 +390,7 @@ async function upsertIndexed(
 			.filter(
 				s =>
 					sameDescription(s.description, data.description) &&
-					s.amount === data.amount &&
+					bankAmount(s) === bankAmount(data) &&
 					s.is_pending === (data.is_pending ?? 0),
 			)
 			.toArray()
@@ -457,10 +601,10 @@ const parsers = {
 	},
 	revolut: {
 		indexed: false,
-		normalize: descriptionKey,
+		normalize: revolutDescriptionKey,
 		async parse(data, input: Extract<ImportInput, { bank: "revolut" }>) {
 			const id = await selectedAccount(input.accountId, input.accountName, "Revolut")
-			const rows: Parsed[] = []
+			const rows: RevolutRow[] = []
 			let skipped = 0
 			for (const statement of statementRows(data, [
 				"State",
@@ -478,15 +622,44 @@ const parsers = {
 						files: ["This export contains a Statement with an unsupported status."],
 					})
 				}
+				const currency = statement.Currency ?? "SGD"
+				if (currency !== "SGD" && !isForeignCurrency(currency)) {
+					throw new ValidationError({
+						files: [`This export contains an unsupported currency: ${currency}.`],
+					})
+				}
+				const amount = parseAmount(statement.Amount) - parseAmount(statement.Fee)
+				const started = statement["Started Date"] ?? ""
 				rows.push({
-					account_id: id,
-					datetime: (statement["Started Date"] ?? "").slice(0, 16).replace("T", " "),
-					description: descriptionKey(statement.Description),
-					amount: round2(parseAmount(statement.Amount) - parseAmount(statement.Fee)),
-					is_pending: statement.State === "PENDING" ? 1 : 0,
+					started,
+					exchange: statement.Type === "Exchange",
+					data: {
+						account_id: id,
+						datetime: started.slice(0, 16).replace("T", " "),
+						description: descriptionKey(statement.Description),
+						is_pending: statement.State === "PENDING" ? 1 : 0,
+						...(currency === "SGD"
+							? { amount: round2(amount) }
+							: {
+									amount: 0,
+									currency,
+									native_amount: roundCurrency(amount, currency),
+								}),
+					},
 				})
 			}
-			return { rows, skipped }
+
+			const stored = await db.statements.where("account_id").equals(id).toArray()
+			const shift = clockShift(rows, stored)
+			if (shift) {
+				for (const { data } of rows) {
+					data.datetime = DateTime.fromFormat(data.datetime, MINUTE, { zone: "utc" })
+						.minus({ minutes: shift })
+						.toFormat(MINUTE)
+				}
+			}
+			await valueForeign(id, rows, stored, input.rates ?? [])
+			return { rows: rows.map(({ data }) => data), skipped }
 		},
 	},
 } satisfies Record<BankId, Parser>

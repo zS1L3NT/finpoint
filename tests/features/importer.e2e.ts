@@ -1,4 +1,5 @@
-// The importer: bank choice, file choice, rejected files, duplicates, and Revolut pending rows.
+// The importer: bank choice, file choice, rejected files, duplicates, Revolut pending rows, and the rate paid
+// for foreign money.
 import type { Page } from "@playwright/test"
 import { expect, test } from "../support/browser"
 import { pickOption, storedRows } from "../support/record-editing"
@@ -162,4 +163,36 @@ test("Importer: a PENDING Revolut row imports as a Pending Statement that the Re
 		.getByRole("textbox", { name: "Search descriptions...", exact: true })
 		.fill("Workflow pending import")
 	await expect(queue.getByRole("button", { name: /Workflow pending import/ })).toBeVisible()
+})
+
+test("Importer: won with no exchange in the file asks what it cost, then imports at that rate", async ({
+	page,
+}) => {
+	await page.goto("/importer")
+	await bank(page, "Revolut").click()
+	await page.getByLabel("Account", { exact: true }).click()
+	await pickOption(page.getByRole("option", { name: "Vault", exact: true }))
+	await choose(page, [
+		{
+			name: "revolut-won.csv",
+			mimeType: "text/csv",
+			buffer: Buffer.from(
+				"Type,State,Started Date,Description,Amount,Fee,Currency\nTransfer,COMPLETED,2026-10-14 12:00:00,Won from a friend,7000,0,KRW",
+			),
+		},
+	])
+	const submit = page.getByRole("button", { name: "Import 1 file", exact: true })
+	await submit.click()
+	await expect(
+		page.getByText("Enter an amount of KRW and what it cost you in SGD."),
+	).toBeVisible()
+
+	await page.getByLabel("KRW amount", { exact: true }).fill("100000")
+	await page.getByLabel("SGD value", { exact: true }).fill("100")
+	await submit.click()
+	await expect(page.getByText("1 new statement imported")).toBeVisible()
+	expect(
+		(await storedRows(page, "statements")).find(row => row.description === "Won from a friend"),
+	).toMatchObject({ amount: 7, currency: "KRW", native_amount: 7000 })
+	await expect(page.getByLabel("KRW amount", { exact: true })).toHaveCount(0)
 })

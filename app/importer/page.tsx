@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "framer-motion"
 import Link from "next/link"
 import { useRef, useState } from "react"
 import { toast } from "sonner"
+import MoneyField from "@/components/form/money-field"
 import SelectField from "@/components/form/select-field"
 import TextField from "@/components/form/text-field"
 import { UiIcon as IconifyIcon } from "@/components/icon"
@@ -17,6 +18,7 @@ import { Field, FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { BANKS, type BankId, bankMeta } from "@/lib/banks"
+import { type ForeignMoney, isForeignCurrency } from "@/lib/currencies"
 import { SPRING, TRANSITION } from "@/lib/motion"
 import { themeColor } from "@/lib/palette"
 import { cn, pluralize } from "@/lib/utils"
@@ -85,6 +87,7 @@ export default function ImporterPage() {
 			account_id: "",
 			account_name: "",
 			files: [] as File[],
+			rates: [] as ForeignMoney[],
 		},
 		onSubmit: async ({ value }) => {
 			if (!value.bank) {
@@ -101,6 +104,7 @@ export default function ImporterPage() {
 					files: value.files,
 					accountId,
 					accountName,
+					rates: value.rates,
 				})
 				toast.success("Import complete.", {
 					description: (
@@ -120,6 +124,14 @@ export default function ImporterPage() {
 			} catch (cause) {
 				if (cause instanceof ValidationError) {
 					setApiErrors(cause.errors)
+					const asked = Object.keys(cause.errors)
+						.map(field => field.replace("rates.", ""))
+						.filter(isForeignCurrency)
+						.filter(currency => !value.rates.some(rate => rate.currency === currency))
+					form.setFieldValue("rates", [
+						...value.rates,
+						...asked.map(currency => ({ currency, amount: 0, native_amount: 0 })),
+					])
 					return
 				}
 				toast.error("Import failed. Check your files and try again.")
@@ -336,6 +348,7 @@ export default function ImporterPage() {
 									const pick = (picked: File[]) => {
 										const next = single ? picked.slice(0, 1) : picked
 										field.handleChange(next)
+										form.setFieldValue("rates", [])
 										clearApiError(field.name)
 									}
 
@@ -464,6 +477,45 @@ export default function ImporterPage() {
 									)
 								}}
 							</form.Field>
+
+							{single && (
+								<form.Field name="rates">
+									{field =>
+										field.state.value.length ? (
+											<Step number={4} title="What you paid" animate>
+												{field.state.value.map(rate => {
+													const path = `rates.${rate.currency}`
+													return (
+														<MoneyField
+															key={rate.currency}
+															id={path}
+															label={`${rate.currency} amount`}
+															value={rate}
+															errors={mergeErrors(undefined, path)}
+															onChange={money => {
+																field.handleChange(rates =>
+																	rates.map(item =>
+																		item.currency ===
+																		rate.currency
+																			? {
+																					...item,
+																					...money,
+																					currency:
+																						item.currency,
+																				}
+																			: item,
+																	),
+																)
+																clearApiError(path)
+															}}
+														/>
+													)
+												})}
+											</Step>
+										) : null
+									}
+								</form.Field>
+							)}
 						</CardContent>
 
 						<CardFooter className="flex flex-col gap-2 border-t bg-muted/20 sm:flex-row sm:justify-between">
