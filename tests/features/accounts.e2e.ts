@@ -4,7 +4,12 @@ import { expect, seed, test } from "../support/browser"
 import { expectModalMotion } from "../support/modal-motion"
 import { expectVisibleRowCascade } from "../support/motion"
 import { asRowSamples, expectPaintedStill, paintedRows } from "../support/painted"
-import { chooseCategory, openRecordCreator, pickOption } from "../support/record-editing"
+import {
+	chooseCategory,
+	openRecordCreator,
+	pickOption,
+	storedRows,
+} from "../support/record-editing"
 import { statementLink } from "../support/workflows"
 
 test("Account editor: opens and closes with motion, and without movement under reduced motion", {
@@ -129,15 +134,15 @@ test("Account editor: a current balance is worked back to the opening balance an
 	await page.goto("/accounts")
 	await page.getByRole("button", { name: "Edit Everyday Savings", exact: true }).click()
 	const dialog = page.getByRole("dialog", { name: "Edit Account", exact: true })
-	const balance = dialog.getByLabel("Current balance", { exact: true })
+	const balance = dialog.getByLabel("SGD balance", { exact: true })
 	const close = dialog.getByRole("checkbox", { name: "Close Account", exact: true })
 	await expect(balance).toHaveValue("15823.35")
-	await expect(dialog.getByText("$12,480.55", { exact: true })).toBeVisible()
 	await balance.fill("4342.80")
-	await expect(dialog.getByText("$1,000.00", { exact: true })).toBeVisible()
 	await close.check()
 	await dialog.getByRole("button", { name: "Save changes", exact: true }).click()
 	await expect(dialog).toHaveCount(0)
+	const stored = await storedRows(page, "accounts")
+	expect(stored.find(({ id }) => id === IDS.accounts.dbs)?.opening_balance).toBe(1000)
 
 	await page.reload()
 	const savings = accountCard(page, "Everyday Savings")
@@ -212,7 +217,7 @@ test("Manual Account: a purchase creates one confirmed Statement and adjusts the
 	await page.getByRole("button", { name: action }).click()
 	const dialog = page.getByRole("dialog", { name: action })
 	await dialog.getByLabel("Name", { exact: true }).fill("Cash wallet")
-	await dialog.getByLabel("Opening balance").fill("100")
+	await dialog.getByLabel("SGD balance", { exact: true }).fill("100")
 	await dialog.getByRole("button", { name: action }).click()
 	await expect(accountCard(page, "Cash wallet")).toContainText("$100.00")
 	const creator = await openRecordCreator(page)
@@ -396,7 +401,9 @@ test("Currencies: money in needs what it cost, an SGD value typed by hand stays,
 
 	await page.getByRole("button", { name: "Edit Account" }).click()
 	const dialog = page.getByRole("dialog", { name: "Edit Account", exact: true })
-	await expect(dialog.getByText("₩110,000 · $100.00", { exact: true })).toBeVisible()
+	// Its Statement is in won, so won cannot be removed.
+	await expect(dialog.getByText("1 Statement", { exact: true })).toBeVisible()
+	await expect(dialog.getByRole("button", { name: "Remove KRW" })).toBeDisabled()
 	await dialog.getByLabel("KRW balance", { exact: true }).fill("0")
 	await expect(dialog.getByLabel("SGD value", { exact: true })).toHaveValue("0")
 	await dialog.getByRole("button", { name: "Save changes" }).click()
@@ -472,6 +479,7 @@ test("Account page: choosing a currency switches the balance, the 30-day flow an
 	const currencies = page.getByRole("group", { name: "Currencies" })
 	const balance = page.getByRole("region", { name: "Balance" })
 	await currencies.getByRole("button", { name: /^KRW/ }).click()
+	await expect(page).toHaveURL(/currency=KRW/)
 	await page.reload()
 	await expect(currencies.getByRole("button", { name: /^KRW/ })).toHaveAttribute(
 		"aria-pressed",

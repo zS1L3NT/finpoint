@@ -31,24 +31,23 @@ import { useSubmitLock } from "@/hooks/use-submit-lock"
 import {
 	baseCurrency,
 	CURRENCIES,
+	type Currency,
 	type ForeignCurrency,
-	formatCurrency,
-	formatNative,
 	heldMoney,
 	isForeignCurrency,
 	type Money,
 	sgdAtRate,
 } from "@/lib/currencies"
-import { round2 } from "@/lib/utils"
+import { pluralize } from "@/lib/utils"
 import { type AccountActivity, createManualAccount, updateAccount } from "@/logic/accounts"
 import type { Account } from "@/types"
 
-type CurrencyBalance = { currency: ForeignCurrency; entered?: Money; removable: boolean }
+type CurrencyBalance = { currency: ForeignCurrency; entered?: Money; statements_count: number }
 
 const savedCurrencies = (account?: AccountActivity): CurrencyBalance[] =>
 	(account?.currencies ?? []).map(({ currency, statements_count }) => ({
 		currency,
-		removable: statements_count === 0,
+		statements_count,
 	}))
 
 export default function AccountDialog({
@@ -141,54 +140,97 @@ export default function AccountDialog({
 						}}
 					/>
 					<div className="grid gap-2">
-						<AmountField
-							id="balance"
-							label={
-								currencies.length
-									? `${baseCurrency()} balance`
-									: account
-										? "Current balance"
-										: "Opening balance"
-							}
-							description={
-								!account || account.origin === "manual"
-									? undefined
-									: account.last_activity
-										? `At your bank after its latest Statement here, ${DateTime.fromSQL(account.last_activity).toFormat("d MMM yyyy")}${account.pending_count ? ", counting Pending ones" : ""}.`
-										: "At your bank, before any Statement is imported."
-							}
-							value={balance}
-							errors={getApiFieldErrors("balance")}
-							onChange={value => {
-								setEntered(value)
-								clearApiError("balance")
-							}}
-						/>
-						{account ? (
-							<OpeningBalance
-								money={{
-									amount: round2(account.opening_balance + balance - current),
-								}}
-							/>
-						) : null}
-					</div>
-					{currencies.map(({ currency, entered, removable }) => {
-						const held = account
-							? heldMoney(account, currency)
-							: { currency, amount: 0, native_amount: 0 }
-						const value = entered ?? held
-						const opening = account?.opening_currencies?.find(
-							opening => opening.currency === currency,
-						)
-						const field = `currencies.${currency}`
-						return (
-							<div key={currency} className="grid gap-2">
-								<div className="flex items-start gap-1">
-									<div className="min-w-0 flex-1">
+						<div className="flex min-h-7 items-center justify-between gap-3">
+							<p className="text-sm font-medium md:text-xs/relaxed">
+								{account ? "Balances" : "Opening balances"}
+								{account?.last_activity ? (
+									<span className="font-normal text-muted-foreground">
+										{` as of ${DateTime.fromSQL(account.last_activity).toFormat("d MMM yyyy")}`}
+									</span>
+								) : null}
+							</p>
+							{available.length ? (
+								<Select
+									value=""
+									onValueChange={value => {
+										if (isForeignCurrency(value))
+											setCurrencies(all => [
+												...all,
+												{ currency: value, statements_count: 0 },
+											])
+									}}
+								>
+									<SelectTrigger
+										aria-label="Add currency"
+										className="text-sm md:text-xs/relaxed"
+									>
+										<SelectValue placeholder="Add currency" />
+									</SelectTrigger>
+									<SelectContent align="end">
+										<SelectGroup>
+											{available.map(({ code, name }) => (
+												<SelectItem key={code} value={code}>
+													{`${code} · ${name}`}
+												</SelectItem>
+											))}
+										</SelectGroup>
+									</SelectContent>
+								</Select>
+							) : null}
+						</div>
+						<div className="divide-y rounded-lg border">
+							<div className="p-3">
+								<div className="mb-2 flex min-h-6 items-center">
+									<CurrencyName code={baseCurrency()} />
+								</div>
+								<AmountField
+									id="balance"
+									label={`${baseCurrency()} balance`}
+									value={balance}
+									errors={getApiFieldErrors("balance")}
+									onChange={value => {
+										setEntered(value)
+										clearApiError("balance")
+									}}
+								/>
+							</div>
+							{currencies.map(({ currency, entered, statements_count }) => {
+								const held = account
+									? heldMoney(account, currency)
+									: { currency, amount: 0, native_amount: 0 }
+								const field = `currencies.${currency}`
+								return (
+									<div key={currency} className="p-3">
+										<div className="mb-2 flex min-h-6 items-center gap-1">
+											<CurrencyName code={currency} />
+											{statements_count ? (
+												<span className="text-xs text-muted-foreground tabular-nums">
+													{pluralize(statements_count, "Statement")}
+												</span>
+											) : null}
+											<Button
+												type="button"
+												variant="ghost"
+												size="icon-sm"
+												title={`Remove ${currency}`}
+												aria-label={`Remove ${currency}`}
+												disabled={!!statements_count}
+												className="text-muted-foreground"
+												onClick={() =>
+													setCurrencies(all =>
+														all.filter(
+															row => row.currency !== currency,
+														),
+													)
+												}
+											>
+												<IconifyIcon icon="lucide:x" />
+											</Button>
+										</div>
 										<MoneyField
 											id={field}
 											label={`${currency} balance`}
-											value={value}
+											value={entered ?? held}
 											errors={getApiFieldErrors(`${field}.amount`)}
 											nativeErrors={getApiFieldErrors(
 												`${field}.native_amount`,
@@ -207,70 +249,10 @@ export default function AccountDialog({
 											}}
 										/>
 									</div>
-									{removable ? (
-										<Button
-											type="button"
-											variant="ghost"
-											size="icon-sm"
-											title={`Remove ${currency}`}
-											aria-label={`Remove ${currency}`}
-											className="mt-6 text-muted-foreground"
-											onClick={() =>
-												setCurrencies(all =>
-													all.filter(row => row.currency !== currency),
-												)
-											}
-										>
-											<IconifyIcon icon="lucide:x" />
-										</Button>
-									) : null}
-								</div>
-								{account ? (
-									<OpeningBalance
-										money={{
-											currency,
-											amount: round2(
-												(opening?.amount ?? 0) + value.amount - held.amount,
-											),
-											native_amount: round2(
-												(opening?.native_amount ?? 0) +
-													(value.native_amount ?? 0) -
-													(held.native_amount ?? 0),
-											),
-										}}
-									/>
-								) : null}
-							</div>
-						)
-					})}
-					{available.length ? (
-						<Select
-							value=""
-							onValueChange={value => {
-								if (isForeignCurrency(value))
-									setCurrencies(all => [
-										...all,
-										{ currency: value, removable: true },
-									])
-							}}
-						>
-							<SelectTrigger
-								aria-label="Add currency"
-								className="text-sm md:text-xs/relaxed"
-							>
-								<SelectValue placeholder="Add currency" />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectGroup>
-									{available.map(({ code, name }) => (
-										<SelectItem key={code} value={code}>
-											{`${code} · ${name}`}
-										</SelectItem>
-									))}
-								</SelectGroup>
-							</SelectContent>
-						</Select>
-					) : null}
+								)
+							})}
+						</div>
+					</div>
 					{account ? (
 						<Field orientation="horizontal" className="border-t pt-4">
 							<Checkbox
@@ -305,13 +287,10 @@ export default function AccountDialog({
 	)
 }
 
-function OpeningBalance({ money }: { money: Money }) {
+function CurrencyName({ code }: { code: Currency }) {
 	return (
-		<p className="flex justify-between gap-3 text-xs text-muted-foreground">
-			Opening balance
-			<span className="tabular-nums">
-				{[formatNative(money), formatCurrency(money.amount)].filter(Boolean).join(" · ")}
-			</span>
+		<p className="mr-auto min-w-0 truncate text-xs text-muted-foreground">
+			{CURRENCIES.find(currency => currency.code === code)?.name}
 		</p>
 	)
 }
