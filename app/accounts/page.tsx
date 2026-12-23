@@ -2,23 +2,20 @@
 
 import { useLiveQuery } from "dexie-react-hooks"
 import { motion } from "framer-motion"
-import { DateTime } from "luxon"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
+import { AccountBadge, accountSummary, CurrencyAmount } from "@/components/account-summary"
 import AccountDialog from "@/components/dialogs/account"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
 import PaginationHeader from "@/components/table/pagination-header"
-import { dayLabel, isInteractiveTarget } from "@/components/table/row-groups"
-import { Badge } from "@/components/ui/badge"
+import { isInteractiveTarget } from "@/components/table/row-groups"
 import { Button } from "@/components/ui/button"
 import { useHistory } from "@/history"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
-import { bankMeta } from "@/lib/banks"
-import { formatHoldings } from "@/lib/currencies"
+import { holdings } from "@/lib/currencies"
 import { cardEnter } from "@/lib/motion"
-import { themeColor } from "@/lib/palette"
 import { classForCurrency, cn, formatCurrency, pluralize } from "@/lib/utils"
 import { type AccountActivity, listAccounts } from "@/logic/accounts"
 import { pathAccount, pathAllocator } from "@/routes"
@@ -81,7 +78,7 @@ export default function AccountsPage() {
 								<h3 className="text-sm font-semibold text-muted-foreground">
 									{label} · {items.length}
 								</h3>
-								<div className="grid gap-4 @2xl/page:grid-cols-2 @5xl/page:grid-cols-3">
+								<div className="grid items-start gap-4 @2xl/page:grid-cols-2 @5xl/page:grid-cols-3">
 									{items.map((account, index) => (
 										<motion.div
 											key={account.id}
@@ -117,9 +114,7 @@ export default function AccountsPage() {
 function AccountCard({ account, onEdit }: { account: AccountRow; onEdit: () => void }) {
 	const router = useRouter()
 	const { handlePush } = useHistory()
-	const bank = bankMeta(account.bank)
-	const holdings = formatHoldings(account)
-	const moved = account.inflow_30d + account.outflow_30d
+	const held = holdings(account)
 	const net = account.inflow_30d - account.outflow_30d
 	const open = () => {
 		handlePush("Accounts")()
@@ -141,24 +136,11 @@ function AccountCard({ account, onEdit }: { account: AccountRow; onEdit: () => v
 			tabIndex={0}
 		>
 			<header className="flex items-start gap-3">
-				<span
-					className={cn(
-						"grid size-10 shrink-0 place-items-center rounded-lg text-xs font-bold text-white",
-						account.closed_at && "opacity-50 grayscale",
-					)}
-					style={{ backgroundColor: themeColor(bank.color) }}
-				>
-					{bank.short}
-				</span>
+				<AccountBadge account={account} />
 				<div className="min-w-0 flex-1">
 					<h4 className="truncate text-sm font-semibold">{account.name}</h4>
 					<p className="truncate text-xs text-muted-foreground">
-						{bank.label}
-						{account.closed_at
-							? ` · closed ${DateTime.fromISO(account.closed_at).toFormat("d MMM yyyy")}`
-							: account.last_activity
-								? ` · last activity ${dayLabel(account.last_activity.slice(0, 10)).replace(/^(Today|Yesterday)$/, day => day.toLowerCase())}`
-								: " · no activity yet"}
+						{accountSummary(account)}
 					</p>
 				</div>
 				<Button
@@ -173,7 +155,7 @@ function AccountCard({ account, onEdit }: { account: AccountRow; onEdit: () => v
 				</Button>
 			</header>
 
-			<div className="flex items-end justify-between gap-3">
+			<div className="flex items-start justify-between gap-3">
 				<div className="min-w-0">
 					<p className="text-xs text-muted-foreground">Balance</p>
 					<p
@@ -184,13 +166,8 @@ function AccountCard({ account, onEdit }: { account: AccountRow; onEdit: () => v
 					>
 						{formatCurrency(account.balance)}
 					</p>
-					{holdings ? (
-						<p className="text-xs text-muted-foreground tabular-nums">{holdings}</p>
-					) : null}
 				</div>
-				{account.closed_at ? (
-					<Badge variant="secondary">Closed</Badge>
-				) : moved ? (
+				{!account.closed_at && (account.inflow_30d || account.outflow_30d) ? (
 					<div className="shrink-0 text-right">
 						<p className="text-xs text-muted-foreground">Net · 30 days</p>
 						<p
@@ -205,37 +182,20 @@ function AccountCard({ account, onEdit }: { account: AccountRow; onEdit: () => v
 				) : null}
 			</div>
 
-			{account.closed_at ? null : moved ? (
-				<div className="grid gap-2">
-					<div
-						aria-hidden="true"
-						className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-muted"
-					>
-						<span
-							className="bg-creative"
-							style={{ width: `${(account.inflow_30d / moved) * 100}%` }}
-						/>
-						<span className="flex-1 bg-destructive" />
-					</div>
-					<dl className="flex justify-between gap-3 text-xs">
-						{[
-							{ label: "In", amount: account.inflow_30d },
-							{ label: "Out", amount: 0 - account.outflow_30d },
-						].map(({ label, amount }) => (
-							<div key={label} className="flex min-w-0 gap-1.5">
-								<dt className="text-muted-foreground">{label}</dt>
-								<dd className="truncate font-medium tabular-nums">
-									{formatCurrency(amount)}
-								</dd>
-							</div>
-						))}
-					</dl>
-				</div>
-			) : (
-				<p className="text-xs text-muted-foreground">No money in or out for 30 days</p>
-			)}
+			{held.length ? (
+				<ul aria-label="Currencies" className="flex flex-wrap gap-2">
+					{held.map(money => (
+						<li
+							key={money.currency ?? "SGD"}
+							className="grid min-w-20 rounded-lg bg-muted/60 px-2.5 py-1.5"
+						>
+							<CurrencyAmount money={money} />
+						</li>
+					))}
+				</ul>
+			) : null}
 
-			<footer className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
+			<footer className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
 				<span>
 					{pluralize(account.statements_count, "Statement").replace(
 						String(account.statements_count),

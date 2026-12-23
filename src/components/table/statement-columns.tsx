@@ -1,4 +1,4 @@
-import type { ColumnDef, Row } from "@tanstack/react-table"
+import type { CellContext, ColumnDef, Row } from "@tanstack/react-table"
 import Link from "next/link"
 import { useMemo } from "react"
 import { UiIcon as IconifyIcon } from "@/components/icon"
@@ -14,8 +14,11 @@ type StatementRow = Statement & { pivot?: Allocation }
 type StatementTableOptions = {
 	amount?: "amount" | "allocable" | "allocated"
 	showAccount?: boolean
+	showTime?: boolean
 	onOpen?: (statement: Statement) => void
 	grouped?: boolean
+	/** Leads with the amount in the Statement's own currency, its SGD value below. */
+	native?: boolean
 }
 
 export function StatementBadges({
@@ -54,20 +57,23 @@ export function StatementBadges({
 function StatementAmount({
 	statement,
 	amount,
+	nativeFirst,
 }: {
 	statement: StatementRow
 	amount: StatementTableOptions["amount"]
+	nativeFirst: boolean
 }) {
 	const allocable = round2(statement.allocable_amount)
 	const native = formatNative(statement)
+	const value = formatCurrency(statement.amount)
 	return (
 		<span className="grid justify-items-end gap-0.5 text-right">
 			<span className={cn("font-medium tabular-nums", classForCurrency(statement.amount))}>
-				{formatCurrency(statement.amount)}
+				{nativeFirst && native ? native : value}
 			</span>
 			{native ? (
 				<span className="text-[0.6875rem] text-muted-foreground tabular-nums">
-					{native}
+					{nativeFirst ? value : native}
 				</span>
 			) : null}
 			{amount === "allocated" ? (
@@ -110,14 +116,16 @@ function StatementTitle({
 export function useStatementColumns<TStatement extends StatementRow>({
 	amount = "amount",
 	showAccount = true,
+	showTime = true,
 	onOpen,
 	grouped = false,
+	native = false,
 }: StatementTableOptions): ColumnDef<TStatement>[] {
 	return useMemo(
 		(): ColumnDef<TStatement>[] => [
 			{
 				header: "Statement",
-				meta: { width: "w-2/5" },
+				meta: { width: showAccount ? "w-2/5" : "" },
 				cell: ({ row }) => (
 					<div className="min-w-0">
 						<p className="flex items-center gap-1.5">
@@ -140,19 +148,29 @@ export function useStatementColumns<TStatement extends StatementRow>({
 				id: "amount",
 				header: () => <span className="block text-right">Amount</span>,
 				meta: { width: "w-40" },
-				cell: ({ row }) => <StatementAmount statement={row.original} amount={amount} />,
-			},
-			{
-				header: grouped ? "Time" : "Date",
-				meta: { width: "pl-8" },
 				cell: ({ row }) => (
-					<span className="text-muted-foreground tabular-nums">
-						{formatRowTime(row.original.datetime, grouped)}
-					</span>
+					<StatementAmount
+						statement={row.original}
+						amount={amount}
+						nativeFirst={native}
+					/>
 				),
 			},
+			...(showTime
+				? [
+						{
+							header: grouped ? "Time" : "Date",
+							meta: { width: showAccount ? "pl-8" : "w-32 pl-8" },
+							cell: ({ row }: CellContext<TStatement, unknown>) => (
+								<span className="text-muted-foreground tabular-nums">
+									{formatRowTime(row.original.datetime, grouped)}
+								</span>
+							),
+						},
+					]
+				: []),
 		],
-		[amount, showAccount, onOpen, grouped],
+		[amount, showAccount, showTime, onOpen, grouped, native],
 	)
 }
 
@@ -162,6 +180,7 @@ export function useStatementMobileRow<TStatement extends StatementRow>({
 	onOpen,
 	leading,
 	grouped = false,
+	native = false,
 }: StatementTableOptions & {
 	leading?: (statement: TStatement) => React.ReactNode
 }): (row: Row<TStatement>) => React.ReactNode {
@@ -190,11 +209,11 @@ export function useStatementMobileRow<TStatement extends StatementRow>({
 							</p>
 						</div>
 					</div>
-					<StatementAmount statement={statement} amount={amount} />
+					<StatementAmount statement={statement} amount={amount} nativeFirst={native} />
 					<span />
 				</>
 			)
 		},
-		[amount, showAccount, onOpen, leading, grouped],
+		[amount, showAccount, onOpen, leading, grouped, native],
 	)
 }

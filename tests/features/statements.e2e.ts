@@ -223,8 +223,7 @@ test("Account Statements: the Pending Statement is marked Pending and only its p
 	page,
 }) => {
 	await page.goto(`/accounts/${IDS.accounts.dbs}?per_page=100`)
-	await expect(page.getByText("1 Pending Statement", { exact: true })).toBeVisible()
-	await expect(page.getByText("Imported and Pending Statements", { exact: true })).toBeVisible()
+	await expect(page.getByRole("link", { name: "1 pending", exact: true })).toBeVisible()
 	expect(await rowText(page, statementLink(page, pending.description))).toContain("Pending")
 	expect(
 		await rowText(page, statementLink(page, "Monthly Salary · FAST Transfer 5123")),

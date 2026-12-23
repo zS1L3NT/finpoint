@@ -10,7 +10,14 @@
 
 import { DateTime } from "luxon"
 import { type AccountRow, db, type StatementRow } from "@/data/db"
-import { addForeign, type ForeignCurrency, type ForeignMoney, type Money } from "@/lib/currencies"
+import {
+	addForeign,
+	type Currency,
+	type ForeignCurrency,
+	type ForeignMoney,
+	type Money,
+	roundCurrency,
+} from "@/lib/currencies"
 import { round2 } from "@/lib/utils"
 import { newId } from "@/logic/shared"
 import { hasAllocable, tallyStatementAllocations } from "@/logic/statement-enrichment"
@@ -31,6 +38,8 @@ export type AccountActivity = {
 	last_activity: string | null
 	inflow_30d: number
 	outflow_30d: number
+	/** The same flow for each currency that moved, in that currency. */
+	flows_30d: Partial<Record<Currency, { inflow: number; outflow: number }>>
 }
 
 type Tally = Omit<AccountActivity, "balance" | "currencies"> & {
@@ -49,6 +58,7 @@ const NO_ACTIVITY: Tally = {
 	last_activity: null,
 	inflow_30d: 0,
 	outflow_30d: 0,
+	flows_30d: {},
 }
 
 /** Reads the Statements (only `accountId`'s when given) and adds an Account's share to it. */
@@ -86,6 +96,15 @@ async function accountActivity(accountId?: string) {
 		if (day >= since && day <= until) {
 			if (statement.amount > 0) entry.inflow_30d = round2(entry.inflow_30d + statement.amount)
 			else entry.outflow_30d = round2(entry.outflow_30d - statement.amount)
+			const { currency = "SGD", native_amount = statement.amount } = statement
+			const { inflow, outflow } = entry.flows_30d[currency] ?? { inflow: 0, outflow: 0 }
+			entry.flows_30d = {
+				...entry.flows_30d,
+				[currency]: {
+					inflow: roundCurrency(inflow + Math.max(native_amount, 0), currency),
+					outflow: roundCurrency(outflow - Math.min(native_amount, 0), currency),
+				},
+			}
 		}
 		tallies.set(statement.account_id, entry)
 	}

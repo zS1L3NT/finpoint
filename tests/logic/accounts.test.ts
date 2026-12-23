@@ -96,6 +96,7 @@ test("Account: counts, last activity and money in and out over the last 30 days"
 		last_activity: "2026-10-15 12:00",
 		inflow_30d: 5200,
 		outflow_30d: 30.35,
+		flows_30d: { SGD: { inflow: 5200, outflow: 30.35 } },
 	})
 	expect((await listAccounts()).find(a => a.id === "dbs")).toMatchObject(dbs)
 	expect(await getAccount("dbs-2")).toMatchObject({
@@ -227,6 +228,10 @@ test("Currencies: any Account holds several at once, each with its own balance, 
 			{ currency: "KRW", amount: 177.08, native_amount: 200000, statements_count: 1 },
 		],
 		outflow_30d: 145.42,
+		flows_30d: {
+			KRW: { inflow: 0, outflow: 150000 },
+			SGD: { inflow: 0, outflow: 10 },
+		},
 	})
 	expect(heldMoney(held)).toEqual({ amount: 40 })
 	expect(formatBalance(held)).toBe("$237.08 ($40.00 · JP¥2,400 · ₩200,000)")

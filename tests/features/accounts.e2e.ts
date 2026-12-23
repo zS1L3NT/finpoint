@@ -26,6 +26,19 @@ const longName = "Editor café 日本語 - ".repeat(12).trim()
 const accountCard = (page: Page, name: string) =>
 	page.getByRole("article").filter({ has: page.getByRole("heading", { name, exact: true }) })
 
+/** The Account page's balance, and what its currency buttons say it holds. */
+async function expectBalance(page: Page, total: string, held: string[] = []) {
+	await expect(
+		page
+			.getByRole("region", { name: "Balance", includeHidden: true })
+			.getByText(total, { exact: true })
+			.first(),
+	).toBeVisible()
+	const currencies = page.getByRole("group", { name: "Currencies", includeHidden: true })
+	for (const amount of held)
+		await expect(currencies.getByText(amount, { exact: true })).toBeVisible()
+}
+
 test("Account editor: refuses an empty name and keeps a long Unicode name after a reload", async ({
 	page,
 }) => {
@@ -47,23 +60,23 @@ test("Account editor: refuses an empty name and keeps a long Unicode name after 
 	await expect(name).toHaveValue(longName)
 })
 
-test("Accounts page: each card shows the last 30 days' In, Out and Net, its Statement count and its unallocated Statements", async ({
+test("Accounts page: each card shows the last 30 days' Net, its Statement count and its unallocated Statements", async ({
 	page,
 }) => {
 	await page.goto("/accounts")
 	// One Card since 15 September: a $20 refund in, and 25 + 60 + 40 + 6.80 out.
 	const oneCard = accountCard(page, "One Card")
-	for (const text of ["$20.00", "-$131.80", "-$111.80", "5 Statements"])
+	for (const text of ["-$111.80", "5 Statements"])
 		await expect(oneCard.getByText(text, { exact: true })).toBeVisible()
 	await expect(oneCard.getByRole("link", { name: "1 unallocated" })).toBeVisible()
 	// Everyday Savings: 5200 + 3.50 in; 84.20 + 250 + 14.50 + 12.50 + 2.10 + 52.40 out. The
 	// September rent and the August top-up are older than 30 days but still counted Statements.
 	const savings = accountCard(page, "Everyday Savings")
-	for (const text of ["$5,203.50", "-$415.70", "$4,787.80", "10 Statements"])
+	for (const text of ["$4,787.80", "10 Statements"])
 		await expect(savings.getByText(text, { exact: true })).toBeVisible()
 })
 
-test("Accounts page: a card with no money in or out for 30 days says so, and one with only money in shows a plain zero out", async ({
+test("Accounts page: a card with no money in or out for 30 days leaves Net out, and an Account with only money in shows a plain zero out", async ({
 	page,
 }) => {
 	const { statements = [] } = fixture("populated").stores
@@ -79,14 +92,15 @@ test("Accounts page: a card with no money in or out for 30 days says so, and one
 	)
 	await page.goto("/accounts")
 	const vault = accountCard(page, "Vault")
-	await expect(vault.getByText("No money in or out for 30 days", { exact: true })).toBeVisible()
+	await expect(vault.getByText("0 Statements", { exact: true })).toBeVisible()
 	await expect(vault.getByText("Net · 30 days", { exact: true })).toHaveCount(0)
 	const savings = accountCard(page, "Everyday Savings")
-	await expect(savings.getByText("$0.00", { exact: true })).toBeVisible()
-	await expect(savings.getByText("-$0.00", { exact: true })).toHaveCount(0)
 	await expect(
 		savings.getByText(/last activity (today|yesterday|[A-Z][a-z]{2}, \d+ [A-Z][a-z]{2})$/),
 	).toBeVisible()
+	await savings.getByRole("heading").click()
+	await expectBalance(page, "$0.00")
+	await expect(page.getByText("-$0.00", { exact: true })).toHaveCount(0)
 })
 
 test("Accounts page: each card shows its balance, the opening balance plus every one of its Statements", async ({
@@ -121,7 +135,6 @@ test("Account editor: a current balance is worked back to the opening balance an
 	await page.reload()
 	const savings = accountCard(page, "Everyday Savings")
 	await expect(savings.getByText("$4,342.80", { exact: true })).toBeVisible()
-	await expect(savings.getByText("Closed", { exact: true })).toBeVisible()
 	await expect(savings.getByText("DBS · closed 15 Oct 2026", { exact: true })).toBeVisible()
 	for (const heading of ["Open · 2", "Closed · 1"])
 		await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible()
@@ -239,16 +252,16 @@ test("Manual Account: enter, edit and delete a confirmed Statement without a Rec
 	await entry.getByLabel("Amount", { exact: true }).fill("50")
 	await entry.getByLabel("Description", { exact: true }).fill("Cash deposit")
 	await entry.getByRole("button", { name: "Create Statement" }).click()
-	await expect(page.getByText("Manual Account · $50.00")).toBeVisible()
+	await expectBalance(page, "$50.00")
 	await statementLink(page, "Cash deposit").click()
 	await entry.getByRole("button", { name: "Edit", exact: true }).click()
 	await entry.getByLabel("Amount", { exact: true }).fill("40")
 	await entry.getByRole("button", { name: "Save changes" }).click()
-	await expect(page.getByText("Manual Account · $40.00")).toBeVisible()
+	await expectBalance(page, "$40.00")
 	await entry.getByRole("button", { name: "Edit", exact: true }).click()
 	await entry.getByRole("button", { name: "Delete", exact: true }).click()
 	await entry.getByRole("button", { name: "Yes, delete Statement" }).click()
-	await expect(page.getByText("Manual Account · $0.00")).toBeVisible()
+	await expectBalance(page, "$0.00")
 	await expect(page.getByText("No Statements found.").filter({ visible: true })).toBeVisible()
 })
 
@@ -304,7 +317,9 @@ async function createWonWallet(page: Page) {
 		accountCard(page, "Won wallet").getByText("₩110,000", { exact: true }),
 	).toBeVisible()
 	await expect(
-		accountCard(page, "Won wallet").getByText("$100.00", { exact: true }),
+		accountCard(page, "Won wallet")
+			.getByRole("paragraph")
+			.filter({ hasText: /^\$100\.00$/ }),
 	).toBeVisible()
 }
 
@@ -333,7 +348,7 @@ test("Currencies: a purchase typed in won fills its SGD value at the rate paid a
 
 	await page.goto("/accounts")
 	await page.getByRole("heading", { name: "Won wallet" }).click()
-	await expect(page.getByText("Manual Account · $90.00 (₩99,000)")).toBeVisible()
+	await expectBalance(page, "$90.00", ["₩99,000"])
 	await statementLink(page, "Tteokbokki").click()
 	const preview = page.getByRole("dialog")
 	await expect(preview.getByText("-₩11,000", { exact: true })).toBeVisible()
@@ -362,14 +377,14 @@ test("Currencies: money in needs what it cost, an SGD value typed by hand stays,
 	await amount.fill("250000")
 	await expect(value).toHaveValue("212.50")
 	await entry.getByRole("button", { name: "Create Statement" }).click()
-	await expect(page.getByText("Manual Account · $312.50 (₩360,000)")).toBeVisible()
+	await expectBalance(page, "$312.50", ["₩360,000"])
 
 	await statementLink(page, "Exchange").click()
 	await entry.getByRole("button", { name: "Edit", exact: true }).click()
 	await amount.fill("125000")
 	await expect(value).toHaveValue("106.25")
 	await entry.getByRole("button", { name: "Save changes" }).click()
-	await expect(page.getByText("Manual Account · $206.25 (₩235,000)")).toBeVisible()
+	await expectBalance(page, "$206.25", ["₩235,000"])
 	await page.keyboard.press("Escape")
 
 	await page.getByRole("button", { name: "Edit Account" }).click()
@@ -378,7 +393,7 @@ test("Currencies: money in needs what it cost, an SGD value typed by hand stays,
 	await dialog.getByLabel("KRW balance", { exact: true }).fill("0")
 	await expect(dialog.getByLabel("SGD value", { exact: true })).toHaveValue("0")
 	await dialog.getByRole("button", { name: "Save changes" }).click()
-	await expect(page.getByText("Manual Account · $0.00")).toBeVisible()
+	await expectBalance(page, "$0.00")
 })
 
 test("Currencies: one Account holds several, an Imported Account included, and a Statement in any of them moves only its own", async ({
@@ -400,9 +415,7 @@ test("Currencies: one Account holds several, an Imported Account included, and a
 	await edit.getByLabel("JPY balance", { exact: true }).fill("2400")
 	await edit.getByLabel("SGD value", { exact: true }).last().fill("20")
 	await edit.getByRole("button", { name: "Save changes" }).click()
-	await expect(
-		page.getByText("Manual Account · $160.00 ($40.00 · JP¥2,400 · ₩110,000)"),
-	).toBeVisible()
+	await expectBalance(page, "$160.00", ["$40.00", "JP¥2,400", "₩110,000"])
 
 	const entry = page.getByRole("dialog")
 	const buy = async (currency: string, amount: string, description: string) => {
@@ -415,9 +428,7 @@ test("Currencies: one Account holds several, an Imported Account included, and a
 	await buy("JPY · Japanese Yen", "-1200", "Ramen")
 	await expect(entry.getByLabel("SGD value", { exact: true })).toHaveValue("-10")
 	await entry.getByRole("button", { name: "Create Statement" }).click()
-	await expect(
-		page.getByText("Manual Account · $150.00 ($40.00 · JP¥1,200 · ₩110,000)"),
-	).toBeVisible()
+	await expectBalance(page, "$150.00", ["$40.00", "JP¥1,200", "₩110,000"])
 
 	await page.goto("/accounts")
 	await page.getByRole("heading", { name: "Everyday" }).first().click()
@@ -427,4 +438,74 @@ test("Currencies: one Account holds several, an Imported Account included, and a
 	await entry.getByRole("button", { name: "Create Statement" }).click()
 	await statementLink(page, "Seoul hotel").click()
 	await expect(entry.getByText("-₩100,000", { exact: true })).toBeVisible()
+})
+
+test("Account page: choosing a currency switches the balance, the 30-day flow and the Statements to it, and survives a reload", async ({
+	page,
+}) => {
+	await createWonWallet(page)
+	const wallet = accountCard(page, "Won wallet").getByRole("list", { name: "Currencies" })
+	await expect(wallet.getByRole("listitem")).toHaveText(["KRW$100.00₩110,000"])
+	await page.getByRole("heading", { name: "Won wallet" }).click()
+	const entry = page.getByRole("dialog")
+	for (const [currency, amount, description] of [
+		["SGD · Singapore Dollar", "30", "Cash from home"],
+		["KRW · South Korean Won", "-11000", "Tteokbokki"],
+	] as const) {
+		await page.getByRole("button", { name: "Create Statement" }).click()
+		await entry.getByLabel("Currency", { exact: true }).click()
+		await pickOption(page.getByRole("option", { name: currency }))
+		await entry.getByLabel("Amount", { exact: true }).fill(amount)
+		await entry.getByLabel("Description", { exact: true }).fill(description)
+		await entry.getByRole("button", { name: "Create Statement" }).click()
+		await expect(entry).toHaveCount(0)
+	}
+	await expectBalance(page, "$120.00", ["$120.00", "$30.00", "₩99,000"])
+
+	const currencies = page.getByRole("group", { name: "Currencies" })
+	const balance = page.getByRole("region", { name: "Balance" })
+	await currencies.getByRole("button", { name: /^KRW/ }).click()
+	await page.reload()
+	await expect(currencies.getByRole("button", { name: /^KRW/ })).toHaveAttribute(
+		"aria-pressed",
+		"true",
+	)
+	for (const text of ["KRW balance", "₩99,000", "Worth $90.00", "₩0", "₩11,000"])
+		await expect(balance.getByText(text, { exact: true })).toBeVisible()
+	await expect(statementLink(page, "Tteokbokki")).toBeVisible()
+	await expect(statementLink(page, "Cash from home")).toHaveCount(0)
+	// The row and its day's total are both in won, with the SGD value under the row's.
+	await expect(page.getByText("-₩11,000", { exact: true }).filter({ visible: true })).toHaveCount(
+		2,
+	)
+	await expect(page.getByText("-$10.00", { exact: true }).filter({ visible: true })).toHaveCount(
+		1,
+	)
+
+	await currencies.getByRole("button", { name: /^SGD/ }).click()
+	await expect(statementLink(page, "Cash from home")).toBeVisible()
+	await expect(statementLink(page, "Tteokbokki")).toHaveCount(0)
+	await currencies.getByRole("button", { name: /^All/ }).click()
+	await expect(statementLink(page, "Tteokbokki")).toBeVisible()
+	await expect(balance.getByText("$120.00", { exact: true })).toBeVisible()
+})
+
+test("Account page: searches its own Statements, and opens the Workflow for its Unallocated and Pending Statements", async ({
+	page,
+}) => {
+	await page.goto(`/accounts/${IDS.accounts.dbs}`)
+	await expect(page.getByRole("group", { name: "Currencies" })).toHaveCount(0)
+	await page.getByRole("searchbox", { name: "Search Statements" }).fill("sheng")
+	await expect(statementLink(page, "Monthly Salary · FAST Transfer 5123")).toHaveCount(0)
+	await expect(statementLink(page, "SHENG SIONG 9902")).toBeVisible()
+	for (const [name, path] of [
+		[/^\d+ unallocated$/, "/allocator"],
+		[/^\d+ pending$/, "/allocator/pending"],
+	] as const) {
+		await page.goto(`/accounts/${IDS.accounts.dbs}`)
+		await page.getByRole("link", { name }).click()
+		await expect(page).toHaveURL(`${path}?account_id=${IDS.accounts.dbs}`)
+		await page.getByRole("button", { name: "Back to Everyday Savings" }).click()
+		await expect(page).toHaveURL(`/accounts/${IDS.accounts.dbs}`)
+	}
 })

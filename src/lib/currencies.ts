@@ -69,6 +69,9 @@ export const currencySymbol = (currency: Currency) =>
 export const formatNative = ({ currency, native_amount }: Money) =>
 	currency && native_amount !== undefined ? formatCurrency(native_amount, currency) : undefined
 
+/** Money in its own currency. */
+export const formatMoney = (money: Money) => formatNative(money) ?? formatCurrency(money.amount)
+
 /** The SGD value of `native` at the rate `paid` holds, when it holds one. */
 export function sgdAtRate(native: number, { amount, native_amount = 0 }: Money) {
 	return amount * native_amount > 0
@@ -137,19 +140,16 @@ export const withMoney = ({ balance, currencies = [] }: Holdings, money: Money):
 	currencies: addForeign(currencies, money),
 })
 
-/** Each currency an Account holds ("$50.00 · ₩350,000"); undefined when it only holds SGD. */
-export function formatHoldings(account: Holdings) {
-	const held = account.currencies?.filter(money => money.amount || money.native_amount)
-	if (!held?.length) return undefined
-	const { amount } = heldMoney(account)
-	return [amount ? formatCurrency(amount) : null, ...held.map(formatNative)]
-		.filter(Boolean)
-		.join(" · ")
+/** What an Account holds in each currency, SGD first; empty when it only holds SGD. */
+export function holdings(account: Holdings): Money[] {
+	const foreign = account.currencies?.filter(money => money.amount || money.native_amount) ?? []
+	const sgd = heldMoney(account)
+	return foreign.length && sgd.amount ? [sgd, ...foreign] : foreign
 }
 
 export function formatBalance(account: Holdings) {
-	const holdings = formatHoldings(account)
-	return `${formatCurrency(account.balance)}${holdings ? ` (${holdings})` : ""}`
+	const held = holdings(account).map(formatMoney).join(" · ")
+	return `${formatCurrency(account.balance)}${held ? ` (${held})` : ""}`
 }
 
 /** The currency a new Statement starts in: the latest one's, or the only kind of money it holds. */
