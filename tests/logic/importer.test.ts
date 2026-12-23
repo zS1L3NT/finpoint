@@ -52,7 +52,7 @@ const edit = async (file: File, from: string, to: string) =>
 const dbs = (...files: File[]) => importStatements({ bank: "DBS", files })
 const uob = (...files: File[]) => importStatements({ bank: "UOB", files })
 const ocbc = (...files: File[]) => importStatements({ bank: "OCBC", files })
-const revolut = (file: File, accountId = "revolut-1") =>
+const revolut = (file: File | File[], accountId = "revolut-1") =>
 	importStatements({ bank: "Revolut", file, accountId, accountName: "Account" })
 
 const refusal = (promise: Promise<unknown>) =>
@@ -352,7 +352,7 @@ test("Import: an unusable file or bank export is refused with its reason and wri
 	])
 	expect(
 		await reason(importStatements({ bank: "Revolut", file: null, accountId: "123456" })),
-	).toEqual(["Select a file."])
+	).toEqual(["Select at least one file."])
 	expect(await descriptions()).toEqual(before)
 	expect(await accounts()).toEqual([["123456", "Saved", "DBS"]])
 })
@@ -640,4 +640,52 @@ test("Import: one Revolut row at another hour is a new Statement, not a sign of 
 	await revolut(travelFile(travelRow("01 08:00:00", "Bus", -2)))
 	expect(await revolut(travelFile(travelRow("01 18:00:00", "Bus", -2)))).toEqual(added(1))
 	expect((await travelled()).map(([time]) => time)).toEqual(["01 08:00", "01 18:00"])
+})
+
+test("Import: Revolut files that each miss rows import together as one, whatever their order or clock", async () => {
+	const spent = (hour: number, minute: string, name: string, amount: number, state = "PENDING") =>
+		travelRow(`10 ${hour}:${minute}`, name, amount, "KRW", { state })
+	const [won = "", dollars = ""] = exchange("10 11:00:00", [400, "SGD"], [440000, "KRW"])
+	const [wonHome = "", dollarsHome = ""] = exchange("10 10:00:00", [400, "SGD"], [440000, "KRW"])
+	// The combined export is older and on another clock, as Revolut gave it.
+	const both = travelFile(won, dollars, spent(11, "30:00", "Cafe", -12000))
+	const wonOnly = travelFile(
+		wonHome,
+		spent(10, "30:00", "Cafe", -12000, "COMPLETED"),
+		spent(18, "45:00", "Stationery", -3000),
+	)
+	const dollarsOnly = travelFile(travelRow("01 10:05:20", "Top Up", 450), dollarsHome)
+	await revolut(travelFile(travelRow("01 10:05:20", "Top Up", 450)))
+
+	const expected = [
+		["01 10:05", "Top Up", 450, undefined, undefined],
+		["10 10:00", "Exchanged to KRW", 400, "KRW", 440000],
+		["10 10:00", "Exchanged to KRW", -400, undefined, undefined],
+		["10 10:30", "Cafe", -10.91, "KRW", -12000],
+		["10 18:45", "Stationery", -2.73, "KRW", -3000],
+	]
+	expect(await revolut([both, wonOnly, dollarsOnly])).toEqual(added(4, 4))
+	expect((await travelled()).sort()).toEqual(expected.sort())
+	expect((await listStatements({ is_pending: true })).map(s => s.description)).toEqual([
+		"Stationery",
+	])
+	expect(await revolut([dollarsOnly, wonOnly])).toEqual(added(0, 5))
+})
+
+test("Import: the two sides of an exchange in separate Revolut files give its rate, and a reverted row in either file is left out", async () => {
+	const [won = "", dollars = ""] = exchange("10 11:00:00", [400, "SGD"], [400000, "KRW"])
+	const shop = (state: string) => travelRow("23 13:00:00", "Shop", -1000, "KRW", { state })
+	expect(
+		await revolut([
+			travelFile(won, shop("PENDING")),
+			travelFile(dollars),
+			travelFile(shop("REVERTED")),
+		]),
+	).toEqual(added(2, 2))
+	expect((await travelled()).map(row => row[2]).sort()).toEqual([-400, 400])
+})
+
+test("Import: identical rows inside one Revolut file stay apart when another file repeats them", async () => {
+	const tap = travelRow("23 13:00:00", "Bus", -2)
+	expect(await revolut([travelFile(tap, tap), travelFile(tap)])).toEqual(added(2, 1))
 })

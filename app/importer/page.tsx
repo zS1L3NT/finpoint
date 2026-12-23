@@ -140,7 +140,7 @@ export default function ImporterPage() {
 	})
 
 	const bank = useStore(form.store, state => state.values.bank)
-	const { single } = bankMeta(bank)
+	const { picksAccount } = bankMeta(bank)
 	const accountSelect = useStore(form.store, state => state.values.account_select)
 	const submitting = useStore(form.store, state => state.isSubmitting)
 	const files = useStore(form.store, state => state.values.files)
@@ -220,14 +220,6 @@ export default function ImporterPage() {
 															form.setFieldValue("account_select", "")
 															form.setFieldValue("account_id", "")
 															form.setFieldValue("account_name", "")
-															if (item.single) {
-																form.setFieldValue(
-																	"files",
-																	form
-																		.getFieldValue("files")
-																		.slice(0, 1),
-																)
-															}
 															clearApiError(field.name)
 															clearApiError("account_select")
 															clearApiError("account_id")
@@ -266,7 +258,7 @@ export default function ImporterPage() {
 								}}
 							</form.Field>
 
-							{single && (
+							{picksAccount && (
 								<Step number={2} title="Account" animate>
 									<form.Field name="account_select">
 										{field => (
@@ -346,8 +338,7 @@ export default function ImporterPage() {
 								{field => {
 									const errors = mergeErrors(field.state.meta.errors, field.name)
 									const pick = (picked: File[]) => {
-										const next = single ? picked.slice(0, 1) : picked
-										field.handleChange(next)
+										field.handleChange(picked)
 										form.setFieldValue("rates", [])
 										clearApiError(field.name)
 									}
@@ -355,7 +346,7 @@ export default function ImporterPage() {
 									return (
 										<Step
 											animate
-											number={single ? 3 : 2}
+											number={picksAccount ? 3 : 2}
 											title="Statement files"
 										>
 											<Field data-invalid={!!errors.length}>
@@ -366,7 +357,7 @@ export default function ImporterPage() {
 													name="files[]"
 													type="file"
 													className="hidden"
-													multiple={!single}
+													multiple
 													accept={ACCEPT}
 													aria-invalid={!!errors.length}
 													onChange={event =>
@@ -410,8 +401,7 @@ export default function ImporterPage() {
 														)}
 													/>
 													<span className="font-medium">
-														Drop {single ? "your export" : "files"} here
-														or browse
+														Drop files here or browse
 													</span>
 													<span className="text-xs text-muted-foreground">
 														CSV, XLS or XLSX
@@ -478,7 +468,7 @@ export default function ImporterPage() {
 								}}
 							</form.Field>
 
-							{single && (
+							{picksAccount && (
 								<form.Field name="rates">
 									{field =>
 										field.state.value.length ? (

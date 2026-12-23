@@ -1,13 +1,13 @@
 diff --git a/src/logic/importer.ts b/src/logic/importer.ts
-index 9456ac20..1c03447b 100644
+index d9324d6d..0f2248b7 100644
 --- a/src/logic/importer.ts
 +++ b/src/logic/importer.ts
-@@ -637,7 +637,7 @@ const parsers = {
- 						account_id: id,
- 						datetime: started.slice(0, 16).replace("T", " "),
- 						description: descriptionKey(statement.Description),
--						is_pending: statement.State === "PENDING" ? 1 : 0,
-+						is_pending: 0,
- 						...(currency === "SGD"
- 							? { amount: round2(amount) }
- 							: {
+@@ -706,7 +706,7 @@ const parsers = {
+ 			const stored = await db.statements.where("account_id").equals(id).toArray()
+ 			const read = files.map(data => revolutRows(data, id))
+ 			const rows = combineFiles(read, stored).filter(row => row.state !== "REVERTED")
+-			for (const { data, state } of rows) data.is_pending = state === "PENDING" ? 1 : 0
++			for (const { data, state } of rows) data.is_pending = 0
+ 			await valueForeign(id, rows, stored, input.rates ?? [])
+ 			return { rows: rows.map(({ data }) => data), skipped: read.flat().length - rows.length }
+ 		},
