@@ -35,16 +35,15 @@ import { type AnalyticsTreatment, canUseMonthlyBudget } from "@/lib/analytics"
 import {
 	type ForeignCurrency,
 	formatBalance,
-	heldMoney,
 	type Money,
 	moneyIn,
-	spentAtRate,
 	usualCurrency,
 	withMoney,
 } from "@/lib/currencies"
 import { COLLAPSE_MOTION } from "@/lib/motion"
 import { cn, formatCurrency, formatDatetime, pluralize, round2 } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
+import { ENTERED_VALUE, moneyQuotes } from "@/logic/currency-lots"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import { effectiveTreatment } from "@/logic/record-choices"
 import { inferRecordDatetime } from "@/logic/record-defaults"
@@ -100,13 +99,9 @@ export default function RecordCreatorDialog({
 			[isOpen, statements.length],
 		) ?? []
 	const [accountId, setAccountId] = useState("")
-	const [foreign, setForeign] = useState<Omit<Money, "amount">>()
+	const [foreign, setForeign] = useState<Omit<Money, "amount"> & { rate_from?: string }>()
+	const quotes = useLiveQuery(() => (isOpen ? moneyQuotes() : undefined), [isOpen])
 	const selectedAccount = manualAccounts.find(account => account.id === accountId)
-	const spent =
-		(account: typeof selectedAccount) => (native: number, currency: ForeignCurrency) =>
-			account && spentAtRate(native, heldMoney(account, currency))
-	const enterForeign = ({ currency, native_amount }: Money) =>
-		setForeign(currency && { currency, native_amount })
 	const completions = useLiveQuery(() => recordCompletions(), []) ?? {
 		titles: [],
 		locations: [],
@@ -247,6 +242,28 @@ export default function RecordCreatorDialog({
 	const analyticsCategory = categoriesFlat.find(category => category.id === analytics.categoryId)
 
 	const current = useStore(form.store, state => state.values)
+	const spent = (account_id: string) => (native_amount: number, currency: ForeignCurrency) =>
+		quotes?.({ account_id, datetime: current.datetime, currency, native_amount })?.amount
+	const quote =
+		foreign && foreign.rate_from !== ENTERED_VALUE
+			? quotes?.({ account_id: accountId, datetime: current.datetime, ...foreign })
+			: undefined
+	const quoted = quote?.amount
+	useEffect(() => {
+		if (quoted !== undefined) form.setFieldValue("amount", quoted)
+	}, [form, quoted])
+	const enterForeign = ({ currency, native_amount }: Money) => {
+		const typed =
+			currency === foreign?.currency &&
+			(native_amount === foreign?.native_amount ? !!quote : !!foreign?.rate_from)
+		setForeign(
+			currency && {
+				currency,
+				native_amount,
+				rate_from: typed ? ENTERED_VALUE : foreign?.rate_from,
+			},
+		)
+	}
 	const learned = useLiveQuery(
 		() =>
 			ready
@@ -495,10 +512,15 @@ export default function RecordCreatorDialog({
 														foreign?.native_amount ??
 															form.getFieldValue("amount"),
 														usualCurrency(account),
-														spent(account),
+														spent(id),
 													)
 													setAccountId(id)
-													enterForeign(money)
+													setForeign(
+														money.currency && {
+															currency: money.currency,
+															native_amount: money.native_amount,
+														},
+													)
 													form.setFieldValue("amount", money.amount)
 													api.clearApiError("amount")
 													api.clearApiError("native_amount")
@@ -531,7 +553,8 @@ export default function RecordCreatorDialog({
 											? {
 													account_id: accountId,
 													foreign,
-													convert: spent(selectedAccount),
+													convert: spent(accountId),
+													parts: quote?.parts,
 													onChange: enterForeign,
 												}
 											: undefined

@@ -590,6 +590,7 @@ test("Backup: currencies survive a restore, and rows that lack or contradict an 
 		currency: "KRW",
 		native_amount: -11000,
 		description: "Lunch",
+		rate_from: "opening",
 	})
 	const before = await stored()
 	const backup = await download()
@@ -609,6 +610,8 @@ test("Backup: currencies survive a restore, and rows that lack or contradict an 
 		["Statement", "statements", { native_amount: 11000 }],
 		["Statement", "statements", { currency: undefined }],
 		["Statement", "statements", { currency: "SGD" }],
+		["Statement", "statements", { rate_from: 5 }],
+		["Statement", "statements", { currency: undefined, native_amount: undefined }],
 	]
 	for (const [index, [label, table, change]] of breaks.entries()) {
 		const broken = structuredClone(backup)
@@ -622,6 +625,9 @@ test("Backup: currencies survive a restore, and rows that lack or contradict an 
 			answer: `This backup contains an invalid ${label}.`,
 		})
 	}
+	const lost = structuredClone(backup)
+	Object.assign(lost.tables.statements.find(row => row.rate_from) ?? {}, { rate_from: "gone" })
+	expect(await outcome(lost)).toContain("1 Statements with a missing Statement for their rate")
 	expect(await stored()).toEqual(before)
 })
 

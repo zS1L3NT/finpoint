@@ -3,6 +3,7 @@ import * as XLSX from "xlsx"
 import { db } from "@/data/db"
 import { setBaseCurrency } from "@/lib/currencies"
 import { createManualAccount, listAccounts, updateAccount } from "@/logic/accounts"
+import { outdatedValues } from "@/logic/foreign-values"
 import { listStatements } from "@/logic/statements"
 import { ValidationError } from "@/logic/validate"
 import { workspace } from "../support/database"
@@ -581,7 +582,7 @@ test("Import: an exchange fee is part of the rate, and one between two foreign c
 	])
 })
 
-test("Import: a later Revolut file spends at the Account's average cost, and a completed copy keeps its Pending Statement's value", async () => {
+test("Import: a later Revolut file spends the oldest money first, and a completed copy keeps its Pending Statement's value", async () => {
 	const bakery = (state: string) => travelRow("20 12:00:00", "Bakery", -10000, "KRW", { state })
 	await revolut(
 		travelFile(...exchange("20 10:00:00", [100, "SGD"], [100000, "KRW"]), bakery("PENDING")),
@@ -593,7 +594,36 @@ test("Import: a later Revolut file spends at the Account's average cost, and a c
 		added(1),
 	)
 	const values = (await travelled()).filter(([, name]) => name === "Bakery" || name === "Cafe")
-	expect(values.map(row => row[2])).toEqual([-10, -10, -14])
+	expect(values.map(row => row[2])).toEqual([-10, -10, -9])
+})
+
+test("Import: a Revolut payment across two exchanges costs a part of each, and a refund comes back at its payment's rate", async () => {
+	const file = travelFile(
+		...exchange("20 10:00:00", [100, "SGD"], [100000, "KRW"]),
+		...exchange("21 10:00:00", [80, "SGD"], [100000, "KRW"]),
+		travelRow("22 10:00:00", "Hotel", -90000, "KRW"),
+		travelRow("22 10:00:30", "Shoes", -20000, "KRW"),
+		travelRow("23 10:00:00", "Shoes", 10000, "KRW", { type: "Card Refund" }),
+	)
+	expect(await revolut(file)).toEqual(added(7))
+	const values = (await travelled()).filter(([, name]) => name === "Hotel" || name === "Shoes")
+	expect(values.map(row => row[2]).sort((a, b) => Number(a) - Number(b))).toEqual([-90, -18, 9])
+	expect((await outdatedValues("revolut-1")).statements).toEqual([])
+	expect(await revolut(file)).toEqual(added(0, 7))
+
+	const older = travelFile(travelRow("21 12:00:00", "Museum", -50000, "KRW"))
+	expect(await revolut(older)).toEqual(added(1))
+	expect(
+		(await outdatedValues("revolut-1")).statements.map(({ description, amount, value }) => [
+			description,
+			amount,
+			value,
+		]),
+	).toEqual([
+		["Hotel", -90, -82],
+		["Shoes", -18, -16],
+		["Shoes", 9, 8],
+	])
 })
 
 test("Import: foreign money without any rate paid asks for one, writes nothing until then, and an unknown currency is refused", async () => {

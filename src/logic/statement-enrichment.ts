@@ -57,6 +57,7 @@ export function enrichStatement(
 		amount: statement.amount,
 		currency: statement.currency,
 		native_amount: statement.native_amount,
+		rate_from: statement.rate_from,
 		allocable_amount: allocable,
 		allocation_count: entry.count,
 		is_pending: statement.is_pending === 1,

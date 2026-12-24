@@ -1,5 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks"
 import { useEffect, useRef, useState } from "react"
+import CurrencyParts from "@/components/currency-parts"
+import { ChooseRateDialog } from "@/components/dialogs/foreign-values"
 import {
 	AllocationList,
 	allocatedOf,
@@ -24,6 +26,7 @@ import { themeColor } from "@/lib/palette"
 import { classForCurrency, cn, formatCurrency, hasTime, parseDatetime, round2 } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
 import { listCategories } from "@/logic/categories"
+import { type RateSource, rateSources } from "@/logic/foreign-values"
 import { getStatement, type StatementDetail } from "@/logic/statements"
 import type { Statement } from "@/types"
 
@@ -49,6 +52,7 @@ export default function StatementDialog({
 	const live = useLiveQuery(() => getStatement(statement.id).catch(() => null), [statement.id])
 	const current: StatementDetail = live ?? { ...statement, records: [] }
 	const manual = current.account.origin === "manual"
+	const [choosing, setChoosing] = useState<RateSource[]>()
 	const { editingRecord, handleEdit, setEditingRecord } = useRecordEditor()
 
 	return (
@@ -87,6 +91,7 @@ export default function StatementDialog({
 								setMode("edit")
 							}}
 							onOpenRecord={handleEdit}
+							onChooseRate={async () => setChoosing(await rateSources(current.id))}
 						/>
 					) : (
 						<>
@@ -111,6 +116,18 @@ export default function StatementDialog({
 							/>
 						</>
 					)}
+
+					{choosing ? (
+						<ChooseRateDialog
+							statement={current}
+							sources={choosing}
+							isOpen
+							setIsOpen={isOpen => {
+								if (!isOpen) setChoosing(undefined)
+							}}
+							container={container}
+						/>
+					) : null}
 
 					{editingRecord ? (
 						<RecordEditorDialog
@@ -178,12 +195,14 @@ function StatementPreview({
 	focusEdit,
 	onEdit,
 	onOpenRecord,
+	onChooseRate,
 }: {
 	statement: StatementDetail
 	editButton: React.RefObject<HTMLButtonElement | null>
 	focusEdit: boolean
 	onEdit: () => void
 	onOpenRecord?: (record: StatementDetail["records"][number]) => void
+	onChooseRate: () => void
 }) {
 	useEffect(() => {
 		if (focusEdit) editButton.current?.focus()
@@ -227,7 +246,33 @@ function StatementPreview({
 							</PreviewItem>
 							{rate ? (
 								<PreviewItem icon="lucide:arrow-left-right" label="Exchange rate">
-									<span className="tabular-nums">{rate}</span>
+									<span className="grid justify-items-start gap-0.5">
+										{statement.rate && statement.rate.parts.length > 1 ? (
+											<CurrencyParts parts={statement.rate.parts} rates />
+										) : (
+											<span className="tabular-nums">{rate}</span>
+										)}
+										{statement.rate?.refund_of ? (
+											<span className="text-xs text-muted-foreground">
+												Refund of {statement.rate.refund_of}
+											</span>
+										) : null}
+										{statement.rate?.can_choose ? (
+											<Button
+												type="button"
+												variant="link"
+												size="sm"
+												className="h-auto border-0 px-0"
+												onClick={onChooseRate}
+											>
+												{statement.amount > 0
+													? statement.rate.refund_of
+														? "Change refund"
+														: "Mark as refund"
+													: "Change exchange"}
+											</Button>
+										) : null}
+									</span>
 								</PreviewItem>
 							) : null}
 							<PreviewItem

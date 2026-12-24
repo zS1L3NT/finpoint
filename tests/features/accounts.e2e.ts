@@ -524,3 +524,160 @@ test("Account page: searches its own Statements, and opens the Workflow for its 
 		await expect(page).toHaveURL(`/accounts/${IDS.accounts.dbs}`)
 	}
 })
+
+/** Adds money to the open Account's page; a value left out is the one the form works out. */
+async function addWon(
+	page: Page,
+	{
+		description,
+		time,
+		amount,
+		value,
+	}: Record<"description" | "time" | "amount", string> & {
+		value?: string
+	},
+) {
+	await page.getByRole("button", { name: "Create Statement" }).click()
+	const entry = page.getByRole("dialog", { name: "Create Statement", exact: true })
+	await entry.getByLabel("Time", { exact: true }).fill(time)
+	await entry.getByLabel("Amount", { exact: true }).fill(amount)
+	if (value) await entry.getByLabel("SGD value", { exact: true }).fill(value)
+	await entry.getByLabel("Description", { exact: true }).fill(description)
+	await entry.getByRole("button", { name: "Create Statement" }).click()
+	await expect(entry).toHaveCount(0)
+}
+
+const reviewLink = (page: Page, name: string) =>
+	page.getByRole("region", { name: "Review this Account" }).getByRole("button", { name })
+
+/** Opens a won wallet with ₩110,000 for $100, then ₩100,000 more for $80. */
+async function openTwoRates(page: Page) {
+	await createWonWallet(page)
+	await page.getByRole("heading", { name: "Won wallet" }).click()
+	await addWon(page, {
+		description: "Second exchange",
+		time: "02:00",
+		amount: "100000",
+		value: "80",
+	})
+}
+
+test("Currencies: a payment across two exchanges shows its split while typing and once saved, and the page lists what is left at each rate", async ({
+	page,
+}) => {
+	await openTwoRates(page)
+	await page.getByRole("button", { name: "Create Statement" }).click()
+	const entry = page.getByRole("dialog", { name: "Create Statement", exact: true })
+	await entry.getByLabel("Time", { exact: true }).fill("05:00")
+	await entry.getByLabel("Amount", { exact: true }).fill("-120000")
+	await expect(entry.getByLabel("SGD value", { exact: true })).toHaveValue("-108")
+	const parts = (dialog: typeof entry) =>
+		dialog.getByRole("listitem").filter({ hasText: " for $" })
+	await expect(parts(entry)).toHaveText(["₩110,000 for $100.00", "₩10,000 for $8.00"])
+	await entry.getByLabel("Description", { exact: true }).fill("Hotel")
+	await entry.getByRole("button", { name: "Create Statement" }).click()
+	await expect(entry).toHaveCount(0)
+
+	await statementLink(page, "Hotel").click()
+	const preview = page.getByRole("dialog", { name: "Statement", exact: true })
+	await expect(parts(preview)).toHaveText([
+		"₩110,000 for $100.00$1 = ₩1,100.00",
+		"₩10,000 for $8.00$1 = ₩1,250.00",
+	])
+	await page.keyboard.press("Escape")
+	await expect(preview).toHaveCount(0)
+
+	const rates = page.getByRole("region", { name: "Left at each rate" })
+	await expect(rates).toHaveCount(0)
+	await page
+		.getByRole("group", { name: "Currencies" })
+		.getByRole("button", { name: /^KRW/ })
+		.click()
+	await expect(rates.getByRole("listitem")).toHaveText([
+		/^\$1 = ₩1,250\.0015 Oct 2026 · Second exchange₩90,000of ₩100,000$/,
+	])
+})
+
+test("Currencies: a payment added before saved ones offers their new SGD values, which stay until approved", async ({
+	page,
+}) => {
+	await openTwoRates(page)
+	await addWon(page, { description: "Dinner", time: "05:00", amount: "-55000" })
+	await expect(page.getByRole("button", { name: /SGD value/ })).toHaveCount(0)
+	await addWon(page, { description: "Hotel", time: "04:00", amount: "-110000" })
+	await expectBalance(page, "$30.00", ["₩45,000"])
+
+	await reviewLink(page, "1 SGD value to review").click()
+	const review = page.getByRole("dialog", { name: "Review SGD values", exact: true })
+	await expect(
+		review.getByRole("region", { name: "Statements" }).getByRole("listitem"),
+	).toHaveText([/^Dinner15 Oct 2026 · -₩55,000-\$50\.00 → -\$44\.00$/])
+	await review.getByRole("button", { name: "Update 1 Statement" }).click()
+	await expect(review).toHaveCount(0)
+	await expect(page.getByRole("button", { name: /SGD value/ })).toHaveCount(0)
+	await expectBalance(page, "$36.00")
+
+	await addWon(page, { description: "Breakfast", time: "03:00", amount: "-11000" })
+	await reviewLink(page, "1 SGD value to review").click()
+	await review.getByRole("button", { name: "Keep current values" }).click()
+	await expect(review).toHaveCount(0)
+	await expect(page.getByRole("button", { name: /SGD value/ })).toHaveCount(0)
+	await expectBalance(page, "$26.00")
+})
+
+test("Currencies: a payment can use another exchange, and a refund comes back at the rate its payment cost", async ({
+	page,
+}) => {
+	await openTwoRates(page)
+	await addWon(page, { description: "Shoes", time: "05:00", amount: "-50000" })
+	await statementLink(page, "Shoes").click()
+	const preview = page.getByRole("dialog", { name: "Statement", exact: true })
+	await preview.getByRole("button", { name: "Change exchange" }).click()
+	const change = page.getByRole("dialog", { name: "Change exchange", exact: true })
+	await change.getByLabel("Money from", { exact: true }).click()
+	await pickOption(page.getByRole("option", { name: /^15 Oct 2026 · ₩100,000 at/ }))
+	await expect(change.getByText("-$45.45 → -$40.00")).toBeVisible()
+	await change.getByRole("button", { name: "Save changes" }).click()
+	await expect(change).toHaveCount(0)
+	await expect(preview.getByText("$1 = ₩1,250.00", { exact: true })).toBeVisible()
+	await page.keyboard.press("Escape")
+	await expect(preview).toHaveCount(0)
+
+	await page.getByRole("button", { name: "Create Statement" }).click()
+	const entry = page.getByRole("dialog", { name: "Create Statement", exact: true })
+	await entry.getByLabel("Time", { exact: true }).fill("06:00")
+	await entry.getByLabel("Amount", { exact: true }).fill("25000")
+	await entry.getByLabel("Refund of", { exact: true }).click()
+	await pickOption(page.getByRole("option", { name: "Shoes · 15 Oct 2026 · -₩50,000" }))
+	await expect(entry.getByLabel("SGD value", { exact: true })).toHaveValue("20")
+	await entry.getByLabel("Amount", { exact: true }).fill("50001")
+	await expect(entry.getByLabel("Refund of", { exact: true })).toHaveCount(0)
+	await entry.getByLabel("Amount", { exact: true }).fill("25000")
+	await expect(entry.getByLabel("Refund of", { exact: true })).toHaveText("Not a refund")
+	await entry.getByLabel("Refund of", { exact: true }).click()
+	await pickOption(page.getByRole("option", { name: "Shoes · 15 Oct 2026 · -₩50,000" }))
+	await expect(entry.getByLabel("SGD value", { exact: true })).toHaveValue("20")
+	await entry.getByLabel("Description", { exact: true }).fill("Shoes refund")
+	await entry.getByRole("button", { name: "Create Statement" }).click()
+	await expect(entry).toHaveCount(0)
+	await statementLink(page, "Shoes refund").click()
+	await expect(preview.getByText("Refund of Shoes", { exact: true })).toBeVisible()
+	await page.keyboard.press("Escape")
+	await expectBalance(page, "$160.00", ["₩185,000"])
+})
+
+test("Review SGD values: opens and closes with motion, and without movement under reduced motion", {
+	tag: "@motion",
+	annotation: { type: "modal", description: "src/components/dialogs/foreign-values.tsx" },
+}, async ({ page }) => {
+	await openTwoRates(page)
+	await addWon(page, { description: "Dinner", time: "05:00", amount: "-55000" })
+	await addWon(page, { description: "Hotel", time: "04:00", amount: "-110000" })
+	const review = reviewLink(page, "1 SGD value to review")
+	await expect(review).toBeVisible()
+	await expectModalMotion(
+		page,
+		page.getByRole("dialog", { name: "Review SGD values", exact: true }),
+		{ open: () => review.click(), close: () => page.keyboard.press("Escape") },
+	)
+})

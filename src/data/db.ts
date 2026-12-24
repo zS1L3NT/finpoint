@@ -37,6 +37,8 @@ export type StatementRow = Money & {
 	index: number
 	/** 0 | 1 (boolean stored as number so it can be indexed) */
 	is_pending: number
+	/** Whose rate its base value uses when not the oldest money's: a Statement's id, "opening" or "entered". */
+	rate_from?: string
 }
 
 type DuplicateDismissalRow = { statement_id: string; other_statement_id: string }
