@@ -125,6 +125,43 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 					}}
 				/>
 
+				{account.unallocated_count || account.pending_count ? (
+					<section
+						aria-label="Review this Account"
+						className="flex flex-wrap items-center gap-2"
+					>
+						{[
+							{
+								count: account.pending_count,
+								label: "Pending Statement",
+								icon: "lucide:circle-dashed",
+								href: pathAllocatorPending({ account_id: account.id }),
+							},
+							{
+								count: account.unallocated_count,
+								label: "Unallocated Statement",
+								icon: "lucide:inbox",
+								href: pathAllocator({ account_id: account.id }),
+							},
+						].map(({ count, label, icon, href }) =>
+							count ? (
+								<Button
+									key={label}
+									variant="outline"
+									size="sm"
+									className="active:not-aria-[haspopup]:scale-100"
+									asChild
+								>
+									<Link href={href}>
+										<IconifyIcon icon={icon} />
+										{pluralize(count, label)}
+									</Link>
+								</Button>
+							) : null,
+						)}
+					</section>
+				) : null}
+
 				<div className="grid gap-4 rounded-xl border bg-card p-4">
 					<section
 						aria-label="Balance"
@@ -199,32 +236,6 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 								)
 							})}
 						</fieldset>
-					) : null}
-
-					{account.unallocated_count || account.pending_count ? (
-						<div className="flex flex-wrap gap-2 border-t pt-4">
-							{[
-								{
-									count: account.unallocated_count,
-									label: "unallocated",
-									href: pathAllocator({ account_id: account.id }),
-								},
-								{
-									count: account.pending_count,
-									label: "pending",
-									href: pathAllocatorPending({ account_id: account.id }),
-								},
-							].map(({ count, label, href }) =>
-								count ? (
-									<Button key={label} variant="outline" size="sm" asChild>
-										<Link href={href}>
-											{count.toLocaleString()} {label}
-											<IconifyIcon icon="lucide:arrow-right" />
-										</Link>
-									</Button>
-								) : null,
-							)}
-						</div>
 					) : null}
 				</div>
 

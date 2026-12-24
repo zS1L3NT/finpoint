@@ -514,8 +514,8 @@ test("Account page: searches its own Statements, and opens the Workflow for its 
 	await expect(statementLink(page, "Monthly Salary · FAST Transfer 5123")).toHaveCount(0)
 	await expect(statementLink(page, "SHENG SIONG 9902")).toBeVisible()
 	for (const [name, path] of [
-		[/^\d+ unallocated$/, "/allocator"],
-		[/^\d+ pending$/, "/allocator/pending"],
+		[/^\d+ Unallocated Statements?$/, "/allocator"],
+		[/^\d+ Pending Statements?$/, "/allocator/pending"],
 	] as const) {
 		await page.goto(`/accounts/${IDS.accounts.dbs}`)
 		await page.getByRole("link", { name }).click()
