@@ -81,6 +81,8 @@ const pendingInput = (
 		account_id: string
 		datetime: string
 		amount: number
+		currency: "KRW"
+		native_amount: number
 		description: string
 	}> = {},
 ) => ({
@@ -771,4 +773,82 @@ test("Statement created by hand: its Account decides the status, and a Closed Ac
 	expect(await refused(createManualRecord(bank.account_id, draft))).toEqual(["account_id"])
 	await updateAccount(bank.account_id, { name: "Bank", closed: true })
 	expect(await refused(createStatement(bank))).toEqual(["account_id"])
+})
+
+test("Currencies: one purchase keeps the won spent on its Statement and counts its SGD value everywhere else", async () => {
+	const wallet = await createManualAccount({
+		name: "Won wallet",
+		balance: 0,
+		currencies: [{ currency: "KRW", amount: 100, native_amount: 110000 }],
+	})
+	const record = await createManualRecord(wallet.id, {
+		title: "Tteokbokki",
+		datetime: "2026-10-12T12:00",
+		amount: -5,
+		currency: "KRW",
+		native_amount: -5500,
+		category_id: IDS.categories.dining,
+		description: null,
+		people: [],
+		location: null,
+		to_location: null,
+		treatment: { kind: "category" },
+		monthly_budget: { kind: "category" },
+	})
+	const saved = await getRecord(record.id)
+	expect(saved).toMatchObject({ amount: -5, is_incomplete: false })
+	expect(saved.statements).toMatchObject([
+		{
+			amount: -5,
+			currency: "KRW",
+			native_amount: -5500,
+			allocable_amount: 0,
+			pivot: { amount: -5 },
+		},
+	])
+	expect(await getAccount(wallet.id)).toMatchObject({
+		balance: 95,
+		currencies: [{ native_amount: 104500 }],
+	})
+
+	const id = saved.statements[0].id
+	const input = pendingInput({
+		account_id: wallet.id,
+		amount: -6,
+		currency: "KRW",
+		native_amount: -6600,
+	})
+	await updateStatement(id, input)
+	expect(await getAccount(wallet.id)).toMatchObject({
+		balance: 94,
+		currencies: [{ native_amount: 103400 }],
+	})
+	expect((await getRecord(record.id)).amount).toBe(-5)
+})
+
+test("Currencies: a Statement in one needs both amounts on one side of zero, keeps it on another Account, and drops it in SGD", async () => {
+	const wallet = await createManualAccount({ name: "Wallet", balance: 0 })
+	const cash = await createManualAccount({ name: "Cash", balance: 0 })
+	const input = (amount: number, native_amount?: number) =>
+		pendingInput({ account_id: wallet.id, amount, currency: "KRW", native_amount })
+	expect(await refused(createStatement(input(-5)))).toEqual(["native_amount"])
+	expect(await refused(createStatement(input(-5, 0)))).toEqual(["native_amount"])
+	expect(await refused(createStatement(input(0, -5500)))).toEqual(["amount"])
+	expect(await refused(createStatement(input(5, -5500)))).toEqual(["amount"])
+	expect(
+		await refused(createStatement({ ...input(-5, -5500), currency: "XXX" as "KRW" })),
+	).toEqual(["currency"])
+
+	const { id } = await createStatement(input(-5, -5500))
+	await updateStatement(id, { ...input(-5, -5500), account_id: cash.id })
+	expect(await getAccount(cash.id)).toMatchObject({
+		balance: -5,
+		currencies: [{ currency: "KRW", amount: -5, native_amount: -5500 }],
+	})
+	expect((await getAccount(wallet.id)).currencies).toBeUndefined()
+	await updateStatement(id, pendingInput({ account_id: cash.id, amount: -5 }))
+	const stored = await db.statements.get(id)
+	expect(stored).not.toHaveProperty("currency")
+	expect(stored).not.toHaveProperty("native_amount")
+	expect((await getAccount(cash.id)).currencies).toBeUndefined()
 })

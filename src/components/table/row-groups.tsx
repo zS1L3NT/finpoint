@@ -1,6 +1,7 @@
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion"
 import { DateTime } from "luxon"
 import { TableCell, TableRow } from "@/components/ui/table"
+import type { Currency } from "@/lib/currencies"
 import { type RowEntrance, rowEnter } from "@/lib/motion"
 import { classForCurrency, cn, formatCurrency, pluralize } from "@/lib/utils"
 
@@ -10,6 +11,7 @@ export type RowGroup<TData> = {
 	leading?: (key: string, rows: TData[]) => React.ReactNode
 	total?: (rows: TData[]) => number
 	totalLabel?: string
+	currency?: Currency
 }
 
 export const MOBILE_LIST_CLASS = "grid grid-cols-[minmax(0,1fr)_auto_auto]"
@@ -31,13 +33,21 @@ export function groupStarts<TData>(rows: TData[], group: RowGroup<TData> | undef
 	return starts
 }
 
-function GroupTotal({ value, label }: { value: number; label?: string }) {
+function GroupTotal({
+	value,
+	label,
+	currency,
+}: {
+	value: number
+	label?: string
+	currency?: Currency
+}) {
 	return (
 		<span
 			title={label}
 			className={cn("block text-right font-semibold tabular-nums", classForCurrency(value))}
 		>
-			{formatCurrency(value)}
+			{formatCurrency(value, currency)}
 		</span>
 	)
 }
@@ -87,7 +97,11 @@ export function GroupHeaderRow<TData>({
 					) : null}
 					{index === labelIndex ? group.label(groupKey, rows) : null}
 					{column.id === "amount" && group.total ? (
-						<GroupTotal value={group.total(rows)} label={group.totalLabel} />
+						<GroupTotal
+							value={group.total(rows)}
+							label={group.totalLabel}
+							currency={group.currency}
+						/>
 					) : null}
 				</TableCell>
 			))}
@@ -144,7 +158,11 @@ export function MobileGroupHeader<TData>({
 				<div className="min-w-0">{group.label(groupKey, rows)}</div>
 			</div>
 			{group.total ? (
-				<GroupTotal value={group.total(rows)} label={group.totalLabel} />
+				<GroupTotal
+					value={group.total(rows)}
+					label={group.totalLabel}
+					currency={group.currency}
+				/>
 			) : (
 				<span />
 			)}
@@ -179,6 +197,7 @@ export function byDay<TData extends { datetime: string; amount: number }>(
 	noun: string,
 	amount: (row: TData) => number = row => row.amount,
 	totalLabel?: string,
+	currency?: Currency,
 ): RowGroup<TData> {
 	return {
 		key: row => row.datetime.slice(0, 10),
@@ -192,5 +211,6 @@ export function byDay<TData extends { datetime: string; amount: number }>(
 		),
 		total: rows => rows.reduce((sum, row) => sum + amount(row), 0),
 		totalLabel,
+		currency,
 	}
 }

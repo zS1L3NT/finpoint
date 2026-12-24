@@ -1,11 +1,12 @@
 import { createFormHook, createFormHookContexts, useStore } from "@tanstack/react-form"
 import { AnimatePresence, motion } from "framer-motion"
 import { AllocationMismatch } from "@/components/allocate-bar"
-import { AllocationEditCard, BankMark } from "@/components/dialogs/item-preview"
+import { AllocationEditCard, BankMark, NativeAmount } from "@/components/dialogs/item-preview"
 import AmountField from "@/components/form/amount-field"
 import CategoryField from "@/components/form/category-field"
 import DatetimeField from "@/components/form/datetime-field"
 import LocationField from "@/components/form/location-field"
+import MoneyField from "@/components/form/money-field"
 import PeopleField from "@/components/form/people-field"
 import RecordAnalyticsFields from "@/components/form/record-analytics-fields"
 import TextField from "@/components/form/text-field"
@@ -14,6 +15,7 @@ import { formatRowTime } from "@/components/table/record-columns"
 import { Badge } from "@/components/ui/badge"
 import { FieldGroup } from "@/components/ui/field"
 import type { useApiFormErrors } from "@/hooks/use-api-form-errors"
+import type { ForeignCurrency, Money } from "@/lib/currencies"
 import { FIELD_NOTE_COLLAPSE_MOTION, SPRING, TRANSITION } from "@/lib/motion"
 import { formatCurrency, round2 } from "@/lib/utils"
 import type { listMonthlyBudgets } from "@/logic/monthly-budgets"
@@ -97,6 +99,12 @@ export const RecordFields = withFieldGroup<
 		api: Api
 		accountField?: React.ReactNode
 		manual?: boolean
+		spending?: {
+			account_id: string
+			foreign?: Omit<Money, "amount">
+			convert: (native: number, currency: ForeignCurrency) => number | undefined
+			onChange: (money: Money) => void
+		}
 		autofill?: Autofill
 	}
 >({
@@ -109,6 +117,7 @@ export const RecordFields = withFieldGroup<
 		api,
 		accountField,
 		manual,
+		spending,
 		autofill,
 	}) => {
 		const place = useStore(group.store, state => ({
@@ -123,7 +132,7 @@ export const RecordFields = withFieldGroup<
 		const isIncompleteAmount = !manual && mismatch.allocated !== mismatch.amount
 		const grouped = (field: RuleField, input: React.ReactNode) =>
 			autofill ? (
-				<div className="grid gap-2">
+				<div className="grid grid-cols-1 gap-2">
 					{input}
 					{autofill.suggestions(field)}
 				</div>
@@ -224,7 +233,8 @@ export const RecordFields = withFieldGroup<
 				<div className={accountField ? "grid gap-3" : "contents"}>
 					<group.Field name="amount">
 						{field => (
-							<AmountField
+							<MoneyField
+								key={spending?.account_id}
 								id={field.name}
 								incomplete={isIncompleteAmount}
 								label="Amount"
@@ -232,11 +242,16 @@ export const RecordFields = withFieldGroup<
 								autopopulated={
 									field.state.meta.isDirty ? undefined : autofill?.amount
 								}
-								value={field.state.value}
+								value={{ ...spending?.foreign, amount: field.state.value }}
+								currencySelect={!!spending}
 								errors={api.mergeErrors(field.state.meta.errors, field.name)}
+								nativeErrors={api.getApiFieldErrors("native_amount")}
+								convert={spending?.convert}
 								onChange={value => {
-									field.handleChange(value)
+									field.handleChange(value.amount)
+									spending?.onChange(value)
 									api.clearApiError(field.name)
+									api.clearApiError("native_amount")
 								}}
 							/>
 						)}
@@ -388,6 +403,7 @@ export const RecordAllocations = withFieldGroup<
 												<span className="whitespace-nowrap">
 													{formatRowTime(statement.datetime, false)}
 												</span>
+												<NativeAmount statement={statement} />
 											</>
 										}
 										invalid={!!errors.length}

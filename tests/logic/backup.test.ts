@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import Dexie, { liveQuery } from "dexie"
 import { db } from "@/data/db"
 import { exportData, type FinpointExport, parseImportFile } from "@/data/export-import"
+import { createManualAccount } from "@/logic/accounts"
 import { dismissedDuplicatePairs } from "@/logic/duplicates"
 import { getRecord, listRecords } from "@/logic/records"
 import { getSettings } from "@/logic/settings"
@@ -10,6 +11,7 @@ import {
 	recommendationAutofill,
 	statementRecommendations,
 } from "@/logic/statement-rules"
+import { createStatement } from "@/logic/statements"
 import {
 	clearWorkspace,
 	countWorkspaceRows,
@@ -330,7 +332,7 @@ test("Backup: version 6 to 8 backups drop retired Monthly Budget fields and rest
 		}))
 		await restore(old)
 		expect((await stored()).monthly_budgets).toEqual(current)
-		expect((await exportData()).version).toBe(12)
+		expect((await exportData()).version).toBe(14)
 	}
 })
 
@@ -570,4 +572,86 @@ test("Backup: Account origins survive restore and older Accounts are imported", 
 	for (const row of backup.tables.accounts) delete row.origin
 	await restore(backup)
 	expect((await stored()).accounts.every(row => row.origin === "imported")).toBe(true)
+})
+
+test("Backup: currencies survive a restore, and rows that lack or contradict an amount are refused", async () => {
+	const wallet = await createManualAccount({
+		name: "YouTrip",
+		balance: 5,
+		currencies: [
+			{ currency: "KRW", amount: 100, native_amount: 110000 },
+			{ currency: "JPY", amount: 20, native_amount: 2400 },
+		],
+	})
+	await createStatement({
+		account_id: wallet.id,
+		datetime: "2026-10-12T12:00",
+		amount: -10,
+		currency: "KRW",
+		native_amount: -11000,
+		description: "Lunch",
+	})
+	const before = await stored()
+	const backup = await download()
+	await clearWorkspace()
+	await restore(backup)
+	expect(await stored()).toEqual(before)
+
+	const opening = { currency: "KRW", amount: 100, native_amount: 110000 }
+	const breaks: [string, "accounts" | "statements", Row][] = [
+		["Account", "accounts", { opening_currencies: {} }],
+		["Account", "accounts", { opening_currencies: [{ ...opening, currency: "XXX" }] }],
+		["Account", "accounts", { opening_currencies: [{ ...opening, currency: "SGD" }] }],
+		["Account", "accounts", { opening_currencies: [{ ...opening, native_amount: "1" }] }],
+		["Account", "accounts", { opening_currencies: [{ ...opening, amount: null }] }],
+		["Account", "accounts", { opening_currencies: [opening, opening] }],
+		["Statement", "statements", { native_amount: undefined }],
+		["Statement", "statements", { native_amount: 11000 }],
+		["Statement", "statements", { currency: undefined }],
+		["Statement", "statements", { currency: "SGD" }],
+	]
+	for (const [index, [label, table, change]] of breaks.entries()) {
+		const broken = structuredClone(backup)
+		const row = broken.tables[table].find(row =>
+			table === "accounts" ? row.id === wallet.id : row.account_id === wallet.id,
+		)
+		if (!row) throw new Error("The backup lost the wallet.")
+		Object.assign(row, change)
+		expect({ index, answer: await outcome(broken) }).toEqual({
+			index,
+			answer: `This backup contains an invalid ${label}.`,
+		})
+	}
+	expect(await stored()).toEqual(before)
+})
+
+test("Backup: a version 13 Account's one currency moves to its opening balance and Statements", async () => {
+	const wallet = await createManualAccount({ name: "Won wallet", balance: 100 })
+	await createStatement({
+		account_id: wallet.id,
+		datetime: "2026-10-12T12:00",
+		amount: -10,
+		description: "Lunch",
+	})
+	const backup = await download()
+	backup.version = 13
+	for (const row of backup.tables.accounts)
+		Object.assign(
+			row,
+			row.id === wallet.id
+				? { currency: "KRW", native_opening_balance: 110000 }
+				: { currency: "SGD" },
+		)
+	for (const row of backup.tables.statements)
+		if (row.account_id === wallet.id) row.native_amount = -11000
+	await restore(backup)
+	const { accounts, statements } = await stored()
+	expect(accounts.some(row => "currency" in row || "native_opening_balance" in row)).toBe(false)
+	expect(accounts.find(row => row.id === wallet.id)).toMatchObject({
+		opening_balance: 0,
+		opening_currencies: [{ currency: "KRW", amount: 100, native_amount: 110000 }],
+	})
+	expect(statements.filter(row => row.currency !== undefined)).toMatchObject([
+		{ account_id: wallet.id, currency: "KRW", amount: -10, native_amount: -11000 },
+	])
 })

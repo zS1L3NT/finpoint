@@ -1,13 +1,12 @@
 diff --git a/src/logic/statement-enrichment.ts b/src/logic/statement-enrichment.ts
-index d3b9ec11..41be9e8b 100644
 --- a/src/logic/statement-enrichment.ts
 +++ b/src/logic/statement-enrichment.ts
-@@ -34,7 +34,7 @@ export function enrichStatement(
+@@ -53,7 +53,7 @@
  		id: statement.id,
  		datetime: statement.datetime,
  		index: statement.index,
 -		description: maskDescription(statement.description),
 +		description: statement.description,
  		amount: statement.amount,
- 		allocable_amount: allocable,
- 		allocation_count: entry.count,
+ 		currency: statement.currency,
+ 		native_amount: statement.native_amount,

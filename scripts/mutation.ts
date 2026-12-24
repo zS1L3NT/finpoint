@@ -52,7 +52,7 @@ export const TARGETS: Record<string, string[]> = {
 	"suggestion-tables": ["suggestions"],
 	suggestions: ["suggestions"],
 	"sync-presentation": ["sync-presentation"],
-	validate: ["records", "categories", "budgets", "settings"],
+	validate: ["accounts", "statements", "records", "categories", "budgets", "settings"],
 	workspace: ["backup", "drive-sync"],
 }
 

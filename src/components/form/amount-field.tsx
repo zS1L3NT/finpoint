@@ -6,23 +6,33 @@ import {
 	INCOMPLETE_BORDER,
 } from "@/components/form/field"
 import { Button } from "@/components/ui/button"
+import { FieldDescription } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { cn, round2 } from "@/lib/utils"
+import {
+	baseCurrency,
+	type Currency,
+	currencyDecimals,
+	currencySymbol,
+	roundCurrency,
+} from "@/lib/currencies"
+import { cn } from "@/lib/utils"
 
 type Props = FormFieldProps & {
 	ariaLabel?: string
 	value: number
+	currency?: Currency
 	placeholder?: string
 	min?: number
 	max?: number
 	suffix?: React.ReactNode
+	hint?: React.ReactNode
 	incomplete?: boolean
 	onChange: (value: number) => void
 }
 
 // An exiting card can still render once with its value gone, so a missing one stays plain text.
-const format = (value: number) =>
-	typeof value === "number" && !Number.isInteger(value) ? value.toFixed(2) : `${value}`
+const format = (value: number, decimals: number) =>
+	typeof value === "number" && !Number.isInteger(value) ? value.toFixed(decimals) : `${value}`
 
 export default function AmountField({
 	id,
@@ -34,19 +44,23 @@ export default function AmountField({
 	className,
 	ariaLabel,
 	value,
+	currency = baseCurrency(),
 	placeholder,
 	min,
 	max,
 	suffix,
+	hint,
 	incomplete,
 	onChange,
 }: Props) {
-	const [text, setText] = useState(() => format(value))
+	const decimals = currencyDecimals(currency)
+	const symbol = currencySymbol(currency)
+	const [text, setText] = useState(() => format(value, decimals))
 	const synced = useRef(value)
 
 	const canBeNegative = min === undefined || min < 0
 	const invalid = !!errors?.length
-	const autopopulatedHint = text === format(value) ? autopopulated : undefined
+	const autopopulatedHint = text === format(value, decimals) ? autopopulated : undefined
 	const negative = text.startsWith("-")
 
 	const commitText = (raw: string) => {
@@ -59,7 +73,7 @@ export default function AmountField({
 			return
 		}
 
-		if (/^-?\d*\.?\d{0,2}$/.test(raw)) {
+		if ((decimals ? /^-?\d*\.?\d{0,2}$/ : /^-?\d*$/).test(raw)) {
 			setText(raw)
 			const next = Number(raw)
 			if (!Number.isNaN(next)) {
@@ -74,10 +88,10 @@ export default function AmountField({
 			max ?? Number.POSITIVE_INFINITY,
 			Math.max(
 				min ?? Number.NEGATIVE_INFINITY,
-				round2((Number(text) || 0) + 0.01 * direction),
+				roundCurrency((Number(text) || 0) + 10 ** -decimals * direction, currency),
 			),
 		)
-		setText(format(next))
+		setText(format(next, decimals))
 		onChange(next)
 	}
 
@@ -93,9 +107,9 @@ export default function AmountField({
 	useEffect(() => {
 		if (synced.current !== value) {
 			synced.current = value
-			setText(format(value))
+			setText(format(value, decimals))
 		}
-	}, [value])
+	}, [value, decimals])
 
 	return (
 		<FormField
@@ -114,13 +128,13 @@ export default function AmountField({
 							"pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-sm text-muted-foreground select-none md:text-xs/relaxed",
 						)}
 					>
-						$
+						{symbol}
 					</span>
 					<Input
 						id={id}
 						name={id}
 						type="text"
-						inputMode="decimal"
+						inputMode={decimals ? "decimal" : "numeric"}
 						placeholder={placeholder}
 						aria-label={ariaLabel}
 						min={min}
@@ -139,7 +153,8 @@ export default function AmountField({
 						}
 						disabled={disabled}
 						className={cn(
-							"pl-6 tabular-nums",
+							"tabular-nums",
+							symbol === "$" ? "pl-6" : symbol.length > 1 ? "pl-10" : "pl-7",
 							canBeNegative ? "pr-10" : null,
 							invalid
 								? "border-destructive"
@@ -171,6 +186,7 @@ export default function AmountField({
 					</span>
 				) : null}
 			</div>
+			{hint ? <FieldDescription className="tabular-nums">{hint}</FieldDescription> : null}
 		</FormField>
 	)
 }

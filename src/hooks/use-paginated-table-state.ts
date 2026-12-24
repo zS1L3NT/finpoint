@@ -29,5 +29,5 @@ export function usePaginatedTableState() {
 	const handleQueryChange = (value: string) =>
 		setParams({ query: value || null, page: null }, { replace: url => !!url.get("query") })
 
-	return { query, pageSize, paginate, handleQueryChange, setParams }
+	return { query, params, pageSize, paginate, handleQueryChange, setParams }
 }

@@ -2,6 +2,7 @@
 // Invariants: errors are Laravel-shaped { field: string[] } and the UI feeds them to setApiErrors;
 // a message names a field as its form shows it (FIELD_LABELS: color reads as Colour).
 
+import { baseCurrency, isForeignCurrency, type Money, roundCurrency } from "@/lib/currencies"
 import { round2, slugify } from "@/lib/utils"
 
 type FieldErrors = Record<string, string[]>
@@ -61,6 +62,38 @@ export class Validator {
 			return 0
 		}
 		return round2(out)
+	}
+
+	/**
+	 * Money's base `amount` and, in another currency, the `native` amount. A non-zero native amount
+	 * needs a base value on the same side of zero.
+	 */
+	money(
+		value: Partial<Money>,
+		fields = { amount: "amount", currency: "currency", native: "native_amount" },
+	): Money {
+		const { currency } = value
+		if (currency === undefined) return { amount: this.amount(value.amount, fields.amount) }
+		if (!isForeignCurrency(currency)) {
+			this.reject(fields.currency, "Select a currency.")
+			return { amount: 0 }
+		}
+		const native_amount = roundCurrency(
+			this.amount(value.native_amount, fields.native),
+			currency,
+		)
+		const amount = this.amount(value.amount, fields.amount)
+		if (
+			native_amount !== 0 &&
+			!this.errors[fields.amount] &&
+			Math.sign(amount) !== Math.sign(native_amount)
+		) {
+			this.reject(
+				fields.amount,
+				`Enter a ${native_amount < 0 ? "negative" : "positive"} ${baseCurrency()} value.`,
+			)
+		}
+		return { amount, currency, native_amount }
 	}
 
 	/** "yyyy-MM-dd"; "" when invalid. */

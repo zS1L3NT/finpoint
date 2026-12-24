@@ -1,3 +1,5 @@
+import { baseCurrency, currencySymbol } from "@/lib/currencies"
+
 const compactAmount = new Intl.NumberFormat("en-SG", {
 	notation: "compact",
 	minimumFractionDigits: 2,
@@ -5,5 +7,5 @@ const compactAmount = new Intl.NumberFormat("en-SG", {
 })
 
 export function formatChartCurrency(value: number) {
-	return `${value < 0 ? "−" : ""}$${compactAmount.format(Math.abs(value)).toLowerCase()}`
+	return `${value < 0 ? "−" : ""}${currencySymbol(baseCurrency())}${compactAmount.format(Math.abs(value)).toLowerCase()}`
 }

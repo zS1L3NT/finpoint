@@ -566,3 +566,41 @@ test("Upgrade: a version 12 database's Accounts keep their balance as an opening
 		expect(await localChanges()).toBe(!clean)
 	}
 })
+
+test("Upgrade: a version 15 Account's one currency moves to its opening balance and Statements, and SGD ones lose theirs", async () => {
+	const account = { closed_at: null, origin: "manual", bank: "Manual" }
+	const rows: Rows = {
+		accounts: [
+			{ ...account, id: "cash", name: "Cash", currency: "SGD", opening_balance: 5 },
+			{
+				...account,
+				id: "won",
+				name: "Won",
+				currency: "KRW",
+				opening_balance: 100,
+				native_opening_balance: 110000,
+			},
+		],
+		statements: [
+			{ ...statement("s1"), account_id: "cash" },
+			{ ...statement("s2"), account_id: "won", native_amount: -11000 },
+		],
+	}
+	await upgradeFrom(15, V12, rows)
+
+	const { accounts, statements } = (await exportData()).tables
+	expect(accounts).toEqual([
+		{ ...account, id: "cash", name: "Cash", opening_balance: 5 },
+		{
+			...account,
+			id: "won",
+			name: "Won",
+			opening_balance: 0,
+			opening_currencies: [{ currency: "KRW", amount: 100, native_amount: 110000 }],
+		},
+	])
+	expect(statements).toEqual([
+		{ ...statement("s1"), account_id: "cash" },
+		{ ...statement("s2"), account_id: "won", currency: "KRW", native_amount: -11000 },
+	])
+})

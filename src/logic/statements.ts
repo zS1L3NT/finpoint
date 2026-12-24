@@ -3,9 +3,12 @@
 // an Imported one until an import replaces it, so an edit never moves it between the two;
 // confirmed imported Statements are read-only; editing a Statement leaves Record amounts alone (D-064) and
 // deleting one takes its Allocations with it (D-083); search reads the masked text (D-009);
+// `amount` is always in the base currency, and a Statement in another currency, on any Account, also keeps that
+// currency and the amount in it, on the same side of zero;
 // `exclude_closed` hides Closed Accounts' Statements unless `account_id` names the Account.
 
 import { db, type StatementRow } from "@/data/db"
+import type { Money } from "@/lib/currencies"
 import { round2 } from "@/lib/utils"
 import { compareRecords } from "@/logic/analytics"
 import { duplicateStatementIds, removeStatementDismissals } from "@/logic/duplicates"
@@ -109,10 +112,9 @@ export async function listStatements(filters: StatementFilters = {}) {
 	return enriched.sort(compareStatements)
 }
 
-type StatementInput = {
+type StatementInput = Money & {
 	account_id: string
 	datetime: string
-	amount: number
 	description: string
 }
 
@@ -120,18 +122,19 @@ function validateStatement(input: StatementInput) {
 	const v = new Validator()
 	const account_id = v.text(input.account_id, "account_id", "Select an Account.")
 	const datetime = v.datetime(input.datetime, "datetime")
-	const amount = v.amount(input.amount, "amount")
-	if (amount === 0 && v.errors.amount === undefined) {
-		v.reject("amount", "Amount must not be zero.")
+	const money = v.money(input)
+	const typed = money.currency ? "native_amount" : "amount"
+	if (money[typed] === 0 && !v.errors[typed] && !v.errors.currency) {
+		v.reject(typed, "Amount must not be zero.")
 	}
 	const description = v.text(input.description, "description", "Enter a description.")
 	v.throwIfInvalid()
-	return { ...input, account_id, datetime, amount, description }
+	return { account_id, datetime, description, ...money }
 }
 
 export async function createManualRecord(
 	accountId: string,
-	draft: Omit<RecordDraft, "statements">,
+	draft: Omit<RecordDraft, "statements"> & Money,
 ) {
 	const v = new Validator()
 	const description = v.text(draft.title, "title")
@@ -142,6 +145,8 @@ export async function createManualRecord(
 		const statement = await createStatement({
 			account_id: accountId,
 			amount: draft.amount,
+			currency: draft.currency,
+			native_amount: draft.native_amount,
 			datetime: draft.datetime,
 			description,
 		})
@@ -171,10 +176,8 @@ export async function createStatement(input: StatementInput) {
 		const account = await openAccount(dto.account_id)
 		const row = {
 			id: newId(),
-			account_id: dto.account_id,
+			...dto,
 			datetime: inputToStored(dto.datetime),
-			description: dto.description,
-			amount: dto.amount,
 			index: 0,
 			is_pending: account.origin === "manual" ? 0 : 1,
 		}
@@ -210,6 +213,8 @@ export async function updateStatement(id: string, input: StatementInput) {
 			datetime: inputToStored(dto.datetime),
 			description: unmaskDescription(dto.description, statement.description),
 			amount: dto.amount,
+			currency: dto.currency,
+			native_amount: dto.native_amount,
 		})
 		const saved = await db.statements.get(id)
 		if (!saved) throw new Error("Statement not found.")

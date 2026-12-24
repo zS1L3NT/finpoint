@@ -1,6 +1,6 @@
 /**
- * Display metadata for the banks the importer understands. `single` marks an export that
- * carries no account details: the user picks the account and uploads one file.
+ * Display metadata for the banks the importer understands. `picksAccount` marks an
+ * export that carries no account details, so the user picks the Account.
  */
 export const BANKS = [
 	{
@@ -9,7 +9,7 @@ export const BANKS = [
 		short: "DBS",
 		color: "#e60000",
 		formats: "CSV · many files",
-		single: false,
+		picksAccount: false,
 	},
 	{
 		value: "ocbc",
@@ -17,7 +17,7 @@ export const BANKS = [
 		short: "OC",
 		color: "#d4111a",
 		formats: "CSV · many files",
-		single: false,
+		picksAccount: false,
 	},
 	{
 		value: "uob",
@@ -25,15 +25,15 @@ export const BANKS = [
 		short: "UOB",
 		color: "#0b3b8c",
 		formats: "XLS · many files",
-		single: false,
+		picksAccount: false,
 	},
 	{
 		value: "revolut",
 		label: "Revolut",
 		short: "R",
 		color: "#191c1f",
-		formats: "CSV · one Account",
-		single: true,
+		formats: "CSV · many files",
+		picksAccount: true,
 	},
 ] as const
 
@@ -47,7 +47,7 @@ export function bankMeta(bank: string) {
 			short: bank.slice(0, 2).toUpperCase(),
 			color: "#71717a",
 			formats: "",
-			single: false,
+			picksAccount: false,
 		}
 	)
 }

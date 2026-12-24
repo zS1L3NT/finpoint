@@ -4,7 +4,7 @@ import { Analytics } from "@vercel/analytics/react"
 import { SpeedInsights } from "@vercel/speed-insights/next"
 import { liveQuery, type Subscription } from "dexie"
 import { MotionConfig } from "framer-motion"
-import { useEffect, useState } from "react"
+import { Fragment, useEffect, useState } from "react"
 import { preloadCategoryIcons } from "@/components/icon"
 import AppSidebar from "@/components/layout/app-sidebar"
 import ShellHeader from "@/components/layout/shell-header"
@@ -16,6 +16,7 @@ import { seedStarterDataOnce } from "@/data/seed"
 import { HistoryProvider } from "@/history"
 import { useAppUpdateToast } from "@/hooks/use-app-update"
 import { initializeAppearance } from "@/hooks/use-appearance"
+import { useBaseCurrency } from "@/hooks/use-settings"
 import { useSyncToasts } from "@/hooks/use-sync-toasts"
 import { UrlParamsProvider } from "@/hooks/use-url-params"
 import { registerAppWorker, saveOfflinePages } from "@/lib/app-update"
@@ -74,6 +75,8 @@ function Boot() {
 }
 
 export default function Providers({ children }: { children: React.ReactNode }) {
+	const currency = useBaseCurrency()
+
 	return (
 		<MotionConfig reducedMotion="user">
 			<HistoryProvider>
@@ -95,7 +98,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 							<AppSidebar />
 							<SidebarInset className="min-h-full">
 								<ShellHeader />
-								{children}
+								<Fragment key={currency}>{children}</Fragment>
 							</SidebarInset>
 						</SidebarProvider>
 					</TooltipProvider>

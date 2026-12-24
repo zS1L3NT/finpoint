@@ -5,11 +5,13 @@ import { Button } from "@/components/ui/button"
 import { type HistoryItem, useHistory } from "@/history"
 
 export default function PageHeader({
+	leading,
 	title,
 	subtitle,
 	actions,
 	back,
 }: {
+	leading?: React.ReactNode
 	title: React.ReactNode
 	subtitle: React.ReactNode
 	actions?: React.ReactNode
@@ -39,12 +41,15 @@ export default function PageHeader({
 					</Button>
 				) : null}
 
-				<div className="flex min-w-0 flex-col gap-1">
-					<h2 className="text-xl font-semibold tracking-tight break-words md:text-2xl">
-						{title}
-					</h2>
-					<div className="max-w-prose text-xs text-muted-foreground whitespace-pre-line break-words">
-						{subtitle}
+				<div className="flex min-w-0 items-center gap-3">
+					{leading}
+					<div className="flex min-w-0 flex-col gap-1">
+						<h2 className="text-xl font-semibold tracking-tight break-words md:text-2xl">
+							{title}
+						</h2>
+						<div className="max-w-prose text-xs text-muted-foreground whitespace-pre-line break-words">
+							{subtitle}
+						</div>
 					</div>
 				</div>
 			</div>

@@ -32,6 +32,16 @@ import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useRetainedWhileClosing } from "@/hooks/use-retained-while-closing"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { type AnalyticsTreatment, canUseMonthlyBudget } from "@/lib/analytics"
+import {
+	type ForeignCurrency,
+	formatBalance,
+	heldMoney,
+	type Money,
+	moneyIn,
+	spentAtRate,
+	usualCurrency,
+	withMoney,
+} from "@/lib/currencies"
 import { COLLAPSE_MOTION } from "@/lib/motion"
 import { cn, formatCurrency, formatDatetime, pluralize, round2 } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
@@ -90,7 +100,13 @@ export default function RecordCreatorDialog({
 			[isOpen, statements.length],
 		) ?? []
 	const [accountId, setAccountId] = useState("")
+	const [foreign, setForeign] = useState<Omit<Money, "amount">>()
 	const selectedAccount = manualAccounts.find(account => account.id === accountId)
+	const spent =
+		(account: typeof selectedAccount) => (native: number, currency: ForeignCurrency) =>
+			account && spentAtRate(native, heldMoney(account, currency))
+	const enterForeign = ({ currency, native_amount }: Money) =>
+		setForeign(currency && { currency, native_amount })
 	const completions = useLiveQuery(() => recordCompletions(), []) ?? {
 		titles: [],
 		locations: [],
@@ -190,7 +206,8 @@ export default function RecordCreatorDialog({
 						monthly_budget: value.monthly_budget,
 					}
 					const draft = { ...details, datetime: value.datetime, amount: value.amount }
-					if (accountId && !statements.length) await createManualRecord(accountId, draft)
+					if (accountId && !statements.length)
+						await createManualRecord(accountId, { ...draft, ...foreign })
 					else await createRecord({ ...draft, statements: value.statements })
 					// The selected Record already exists, so a failed batch must not invite a resubmit.
 					if (includeSimilar && similar?.length)
@@ -286,6 +303,7 @@ export default function RecordCreatorDialog({
 			setAutofillSettled(false)
 			setIncludeSimilar(false)
 			setAccountId("")
+			setForeign(undefined)
 			form.reset()
 		}
 		if (recommendations === undefined || appliedAutofill.current) return
@@ -465,12 +483,25 @@ export default function RecordCreatorDialog({
 													{ value: "", label: "None (allocate later)" },
 													...manualAccounts.map(a => ({
 														value: a.id,
-														label: `${a.name} · ${formatCurrency(a.balance)}`,
+														label: `${a.name} · ${formatBalance(a)}`,
 														short: a.name,
 													})),
 												]}
 												onChange={id => {
+													const account = manualAccounts.find(
+														a => a.id === id,
+													)
+													const money = moneyIn(
+														foreign?.native_amount ??
+															form.getFieldValue("amount"),
+														usualCurrency(account),
+														spent(account),
+													)
 													setAccountId(id)
+													enterForeign(money)
+													form.setFieldValue("amount", money.amount)
+													api.clearApiError("amount")
+													api.clearApiError("native_amount")
 													if (id && !form.getFieldValue("datetime")) {
 														form.setFieldValue(
 															"datetime",
@@ -484,12 +515,27 @@ export default function RecordCreatorDialog({
 												}}
 												hint={
 													selectedAccount &&
-													`Balance after saving ${formatCurrency(round2(selectedAccount.balance + current.amount))}`
+													`Balance after saving ${formatBalance(
+														withMoney(selectedAccount, {
+															...foreign,
+															amount: current.amount,
+														}),
+													)}`
 												}
 											/>
 										) : null
 									}
 									manual={!statements.length && !!accountId}
+									spending={
+										!statements.length && accountId
+											? {
+													account_id: accountId,
+													foreign,
+													convert: spent(selectedAccount),
+													onChange: enterForeign,
+												}
+											: undefined
+									}
 									form={form}
 									fields={RECORD_FIELDS}
 									categories={categories}

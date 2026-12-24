@@ -1,7 +1,9 @@
 import { DateTime } from "luxon"
 import { useState } from "react"
 import AmountField from "@/components/form/amount-field"
+import MoneyField from "@/components/form/money-field"
 import TextField from "@/components/form/text-field"
+import { UiIcon as IconifyIcon } from "@/components/icon"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -14,13 +16,39 @@ import {
 	DialogTrigger,
 } from "@/components/ui/dialog"
 import { Field, FieldLabel } from "@/components/ui/field"
+import {
+	Select,
+	SelectContent,
+	SelectGroup,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useSeed } from "@/hooks/use-seed"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
-import { formatCurrency, round2 } from "@/lib/utils"
+import {
+	baseCurrency,
+	CURRENCIES,
+	type Currency,
+	type ForeignCurrency,
+	heldMoney,
+	isForeignCurrency,
+	type Money,
+	sgdAtRate,
+} from "@/lib/currencies"
+import { pluralize } from "@/lib/utils"
 import { type AccountActivity, createManualAccount, updateAccount } from "@/logic/accounts"
 import type { Account } from "@/types"
+
+type CurrencyBalance = { currency: ForeignCurrency; entered?: Money; statements_count: number }
+
+const savedCurrencies = (account?: AccountActivity): CurrencyBalance[] =>
+	(account?.currencies ?? []).map(({ currency, statements_count }) => ({
+		currency,
+		statements_count,
+	}))
 
 export default function AccountDialog({
 	account,
@@ -35,7 +63,8 @@ export default function AccountDialog({
 }) {
 	const { open, setIsOpen, onOpenChangeComplete } = useDialogCloseAnimation(isOpen, onOpenChange)
 	const [name, setName] = useState(account?.name ?? "")
-	const [balance, setBalance] = useState<number>()
+	const [entered, setEntered] = useState<number>()
+	const [currencies, setCurrencies] = useState(() => savedCurrencies(account))
 	const [closed, setClosed] = useState(!!account?.closed_at)
 	const { getApiFieldErrors, clearApiError, resetApiErrors, failSave } = useApiFormErrors()
 
@@ -43,17 +72,46 @@ export default function AccountDialog({
 
 	useSeed(isOpen ? (account?.id ?? "create") : null, () => {
 		setName(account?.name ?? "")
-		setBalance(undefined)
+		setEntered(undefined)
+		setCurrencies(savedCurrencies(account))
 		setClosed(!!account?.closed_at)
 		resetApiErrors()
 	})
+
+	const current = account ? heldMoney(account).amount : 0
+	const balance = entered ?? current
+	const saved = savedCurrencies(account)
+	const changed =
+		currencies.length !== saved.length ||
+		currencies.some(({ entered }) => entered !== undefined)
+	const available = CURRENCIES.filter(
+		({ code }) =>
+			code !== baseCurrency() && !currencies.some(({ currency }) => currency === code),
+	)
 
 	const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
 		event.preventDefault()
 		await run(async () => {
 			try {
-				if (account) await updateAccount(account.id, { name, balance, closed })
-				else await createManualAccount({ name, balance: balance ?? 0 })
+				if (account)
+					await updateAccount(account.id, {
+						name,
+						balance: entered,
+						currencies: changed
+							? currencies.map(({ currency, entered }) => ({ ...entered, currency }))
+							: undefined,
+						closed,
+					})
+				else
+					await createManualAccount({
+						name,
+						balance,
+						currencies: currencies.map(({ currency, entered }) => ({
+							currency,
+							amount: entered?.amount ?? 0,
+							native_amount: entered?.native_amount ?? 0,
+						})),
+					})
 				setIsOpen(false)
 				return true
 			} catch (cause) {
@@ -82,37 +140,118 @@ export default function AccountDialog({
 						}}
 					/>
 					<div className="grid gap-2">
-						<AmountField
-							id="balance"
-							label={account ? "Current balance" : "Opening balance"}
-							description={
-								!account || account.origin === "manual"
-									? undefined
-									: account.last_activity
-										? `At your bank after its latest Statement here, ${DateTime.fromSQL(account.last_activity).toFormat("d MMM yyyy")}${account.pending_count ? ", counting Pending ones" : ""}.`
-										: "At your bank, before any Statement is imported."
-							}
-							value={balance ?? account?.balance ?? 0}
-							errors={getApiFieldErrors("balance")}
-							onChange={value => {
-								setBalance(value)
-								clearApiError("balance")
-							}}
-						/>
-						{account ? (
-							<p className="flex justify-between gap-3 text-xs text-muted-foreground">
-								Opening balance
-								<span className="tabular-nums">
-									{formatCurrency(
-										round2(
-											account.opening_balance +
-												(balance ?? account.balance) -
-												account.balance,
-										),
-									)}
-								</span>
+						<div className="flex min-h-7 items-center justify-between gap-3">
+							<p className="text-sm font-medium md:text-xs/relaxed">
+								{account ? "Balances" : "Opening balances"}
+								{account?.last_activity ? (
+									<span className="font-normal text-muted-foreground">
+										{` as of ${DateTime.fromSQL(account.last_activity).toFormat("d MMM yyyy")}`}
+									</span>
+								) : null}
 							</p>
-						) : null}
+							{available.length ? (
+								<Select
+									value=""
+									onValueChange={value => {
+										if (isForeignCurrency(value))
+											setCurrencies(all => [
+												...all,
+												{ currency: value, statements_count: 0 },
+											])
+									}}
+								>
+									<SelectTrigger
+										aria-label="Add currency"
+										className="text-sm md:text-xs/relaxed"
+									>
+										<SelectValue placeholder="Add currency" />
+									</SelectTrigger>
+									<SelectContent align="end">
+										<SelectGroup>
+											{available.map(({ code, name }) => (
+												<SelectItem key={code} value={code}>
+													{`${code} · ${name}`}
+												</SelectItem>
+											))}
+										</SelectGroup>
+									</SelectContent>
+								</Select>
+							) : null}
+						</div>
+						<div className="divide-y rounded-lg border">
+							<div className="p-3">
+								<div className="mb-2 flex min-h-6 items-center">
+									<CurrencyName code={baseCurrency()} />
+								</div>
+								<AmountField
+									id="balance"
+									label={`${baseCurrency()} balance`}
+									value={balance}
+									errors={getApiFieldErrors("balance")}
+									onChange={value => {
+										setEntered(value)
+										clearApiError("balance")
+									}}
+								/>
+							</div>
+							{currencies.map(({ currency, entered, statements_count }) => {
+								const held = account
+									? heldMoney(account, currency)
+									: { currency, amount: 0, native_amount: 0 }
+								const field = `currencies.${currency}`
+								return (
+									<div key={currency} className="p-3">
+										<div className="mb-2 flex min-h-6 items-center gap-1">
+											<CurrencyName code={currency} />
+											{statements_count ? (
+												<span className="text-xs text-muted-foreground tabular-nums">
+													{pluralize(statements_count, "Statement")}
+												</span>
+											) : null}
+											<Button
+												type="button"
+												variant="ghost"
+												size="icon-sm"
+												title={`Remove ${currency}`}
+												aria-label={`Remove ${currency}`}
+												disabled={!!statements_count}
+												className="text-muted-foreground"
+												onClick={() =>
+													setCurrencies(all =>
+														all.filter(
+															row => row.currency !== currency,
+														),
+													)
+												}
+											>
+												<IconifyIcon icon="lucide:x" />
+											</Button>
+										</div>
+										<MoneyField
+											id={field}
+											label={`${currency} balance`}
+											value={entered ?? held}
+											errors={getApiFieldErrors(`${field}.amount`)}
+											nativeErrors={getApiFieldErrors(
+												`${field}.native_amount`,
+											)}
+											convert={native => sgdAtRate(native, held)}
+											onChange={value => {
+												setCurrencies(all =>
+													all.map(row =>
+														row.currency === currency
+															? { ...row, entered: value }
+															: row,
+													),
+												)
+												clearApiError(`${field}.amount`)
+												clearApiError(`${field}.native_amount`)
+											}}
+										/>
+									</div>
+								)
+							})}
+						</div>
 					</div>
 					{account ? (
 						<Field orientation="horizontal" className="border-t pt-4">
@@ -145,5 +284,13 @@ export default function AccountDialog({
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>
+	)
+}
+
+function CurrencyName({ code }: { code: Currency }) {
+	return (
+		<p className="mr-auto min-w-0 truncate text-xs text-muted-foreground">
+			{CURRENCIES.find(currency => currency.code === code)?.name}
+		</p>
 	)
 }

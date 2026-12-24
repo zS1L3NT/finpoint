@@ -99,7 +99,7 @@ API touches one file and no tests:
   `YYYY-MM-DDTHH:mm`, `categoryId`, and optional people, locations, treatment, Monthly Budget and
   Allocations). It builds the logic's `RecordDraft` in `toDraft`; a change to that type changes only this file.
 - `tests/support/import-statements.ts`: `importStatements({ bank, files })` for DBS, UOB and OCBC, and
-  `importStatements({ bank: "Revolut", file, accountId })`.
+  `importStatements({ bank: "Revolut", file, accountId })`, where `file` is one file or several.
 
 ### Domain tests
 

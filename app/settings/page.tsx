@@ -4,9 +4,11 @@ import { useLiveQuery } from "dexie-react-hooks"
 import Link from "next/link"
 import { useState } from "react"
 import { toast } from "sonner"
+import BaseCurrencyConfirmation from "@/components/dialogs/base-currency-confirmation"
 import DateField from "@/components/form/date-field"
 import { FormField } from "@/components/form/field"
 import { ruleValueLabel } from "@/components/form/rule-suggestions"
+import SelectField from "@/components/form/select-field"
 import TextField from "@/components/form/text-field"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
@@ -33,12 +35,13 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { useSettings } from "@/hooks/use-settings"
+import { baseCurrency, CURRENCIES, isCurrency } from "@/lib/currencies"
 import { COUNTRY_NAMES } from "@/lib/locations"
 import { cn, pluralize } from "@/lib/utils"
 import { listCategories } from "@/logic/categories"
 import { listLocationTree } from "@/logic/locations"
 import { MAX_PAGE_SIZE, PAGE_SIZES } from "@/logic/pagination"
-import { updateSettings } from "@/logic/settings"
+import { currenciesInUse, updateSettings } from "@/logic/settings"
 import { RULE_FIELDS } from "@/logic/statement-rules"
 import { type SuggestionAccuracy, suggestionAccuracy } from "@/logic/suggestion-accuracy"
 import { DEFAULT_WEIGHTS, type Weights } from "@/logic/suggestion-engine"
@@ -252,6 +255,8 @@ export default function SettingsPage() {
 			</Card>
 
 			<DefaultLocationCard />
+
+			<BaseCurrencyCard />
 
 			<Card className="max-w-3xl overflow-hidden">
 				<CardHeader className="border-b">
@@ -507,6 +512,68 @@ function DefaultLocationCard() {
 					{saving ? "Saving…" : "Save default Location"}
 				</Button>
 			</CardFooter>
+		</Card>
+	)
+}
+
+function BaseCurrencyCard() {
+	const settings = useSettings()
+	const inUse = useLiveQuery(() => currenciesInUse(), [])
+	const [edit, setEdit] = useState<string>()
+	const [confirming, setConfirming] = useState(false)
+
+	const saved = settings?.base_currency ?? baseCurrency()
+	const currency = isCurrency(edit) ? edit : saved
+
+	const handleSave = async () => {
+		if (!settings) return
+		try {
+			await updateSettings({ ...settings, base_currency: currency })
+			toast.success("Base currency saved.")
+		} catch (cause) {
+			toast.error(cause instanceof Error ? cause.message : "Could not save settings.")
+		}
+	}
+
+	return (
+		<Card className="max-w-3xl overflow-hidden">
+			<CardHeader className="border-b">
+				<CardTitle>Base currency</CardTitle>
+				<CardDescription>
+					Every total is in it. A currency an Account already holds is left out.
+				</CardDescription>
+			</CardHeader>
+			<CardContent>
+				{settings === undefined || inUse === undefined ? null : (
+					<div className="max-w-md">
+						<SelectField
+							id="base_currency"
+							label="Base currency"
+							value={currency}
+							items={CURRENCIES.filter(({ code }) => !inUse.has(code)).map(
+								({ code, name }) => ({ value: code, label: `${code} · ${name}` }),
+							)}
+							onChange={setEdit}
+						/>
+					</div>
+				)}
+			</CardContent>
+			<CardFooter className="justify-end border-t bg-muted/20">
+				<Button
+					type="button"
+					disabled={!settings || currency === saved}
+					onClick={() => setConfirming(true)}
+				>
+					Save base currency
+				</Button>
+			</CardFooter>
+			<BaseCurrencyConfirmation
+				from={saved}
+				to={currency}
+				isOpen={confirming}
+				setIsOpen={setConfirming}
+				onConfirm={() => void handleSave()}
+			/>
 		</Card>
 	)
 }

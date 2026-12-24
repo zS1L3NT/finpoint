@@ -22,8 +22,21 @@ The assignment of part or all of a Statement amount to a Record. Use allocate/al
 _Avoid_: Link, match, reconciliation
 
 **Account**:
-A source of financial activity. The Importer creates Imported Accounts. The user creates Manual Accounts, such as a cash wallet. Each Account keeps its original type. Accounts are sources of statements, not application users.
+A source of financial activity. The Importer creates Imported Accounts. The user creates Manual Accounts, such as a cash wallet. Each Account keeps its original type. Any Account can hold several currencies. Accounts are sources of statements, not application users.
 _Avoid_: User account, login account
+
+**Account currency**:
+One of the currencies an Account holds: the base currency and any others, each with its own balance. Each Statement is in one of them. Money in another currency has a native amount and a base value. An Account's balance is the base value of everything it holds, and Records, Allocations, Budgets and every total use the base value.
+_Avoid_: Foreign Account
+
+**Base currency**:
+The currency every total is in, SGD until the user names another in Settings. It is only a label: changing it converts no amount and no exchange rate. It is never a currency an Account already holds as foreign money.
+_Avoid_: Home currency, default currency, primary currency
+
+**Base value**:
+What foreign money cost in the base currency, at the rate the user actually paid. It never comes from an online or market rate.
+The interface names it after the currency, such as SGD value.
+_Avoid_: Converted amount, market value, estimate
 
 **Opening balance**:
 What an Account held before its first Statement, worked back from the current balance the user enters; zero until then. An Account's balance is its opening balance plus every one of its Statement amounts, Pending Statements included.

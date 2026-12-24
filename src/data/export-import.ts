@@ -1,14 +1,16 @@
 // Owns: the versioned JSON backup: export, validated import, clear, and the legacy upgrades.
 // Invariants: parseImportFile validates the whole file before importData clears a table, so a bad
 // backup replaces nothing; rows pointing at missing rows are rejected, never repaired; every row's
-// core fields have their stored type; a Monthly Budget keeps only id, name, colour, order and
+// core fields have their stored type; a Statement has a native amount exactly when it has a
+// currency, on the same side of zero as its SGD amount; a Monthly Budget keeps only id, name, colour, order and
 // archived, with no groups (D-091); an export reads every table in one transaction, so it is one
 // snapshot; a restore given a guard asks it inside the replacing transaction and, when refused,
 // replaces nothing.
 
 import Dexie from "dexie"
 import { DateTime } from "luxon"
-import { db, withoutActionModes } from "@/data/db"
+import { splitAccountCurrencies } from "@/data/account-currencies"
+import { type AccountRow, db, type StatementRow, withoutActionModes } from "@/data/db"
 import { migrateRecordChoices } from "@/data/record-choices"
 import {
 	migrateRecordLocations,
@@ -24,10 +26,11 @@ import {
 } from "@/data/settings"
 import { hashSnapshot } from "@/data/snapshot-hash"
 import { TREATMENT_VALUES } from "@/lib/analytics"
+import { type ForeignMoney, isCurrency } from "@/lib/currencies"
 import { fitsInside, LOCATION_TYPES, type LocationType } from "@/lib/locations"
 import type { RuleField } from "@/types"
 
-export const EXPORT_VERSION = 12
+export const EXPORT_VERSION = 14
 
 const TABLES = [
 	"statement_rules",
@@ -136,6 +139,17 @@ const hasRuleShape = ({ conditions, actions }: Record<string, unknown>) =>
 			(isRow(action) && ACTION_VALUES[field as RuleField](action.value)),
 	)
 
+const isForeignMoney = (value: unknown): value is ForeignMoney =>
+	isRow(value) &&
+	isCurrency(value.currency) &&
+	FIELD_KINDS.number(value.amount) &&
+	FIELD_KINDS.number(value.native_amount)
+
+const hasForeignMoney = (value: unknown) =>
+	Array.isArray(value) &&
+	value.every(isForeignMoney) &&
+	new Set(value.map(({ currency }) => currency)).size === value.length
+
 const ROW_FIELDS: Partial<
 	Record<
 		TableName,
@@ -166,7 +180,9 @@ const ROW_FIELDS: Partial<
 			closed_at: "text or null",
 			bank: "text",
 		},
-		shape: row => row.origin === "imported" || row.origin === "manual",
+		shape: row =>
+			(row.origin === "imported" || row.origin === "manual") &&
+			(row.opening_currencies === undefined || hasForeignMoney(row.opening_currencies)),
 	},
 	statements: {
 		label: "Statement",
@@ -178,6 +194,10 @@ const ROW_FIELDS: Partial<
 			index: "number",
 			is_pending: "number",
 		},
+		shape: row =>
+			row.currency === undefined
+				? row.native_amount === undefined
+				: isForeignMoney(row) && Math.sign(row.native_amount) === Math.sign(row.amount),
 	},
 	categories: {
 		label: "Category",
@@ -248,6 +268,11 @@ export function parseImportFile(text: string): ValidatedBackup {
 	validateRecordAndLocationRows(parsed.tables)
 	validateRowFields(parsed.tables)
 	const settings = parseBackupSettings(parsed.settings)
+	const { accounts, statements } = parsed.tables
+	if (foreignCurrencies(accounts, []).has(settings.base_currency))
+		throw new Error("This backup contains an invalid Account.")
+	if (foreignCurrencies([], statements).has(settings.base_currency))
+		throw new Error("This backup contains an invalid Statement.")
 	const dismissals = normalizeDismissals(parsed.tables)
 	const broken = brokenReferences(parsed.tables)
 	if (broken.length)
@@ -268,7 +293,7 @@ export function parseImportFile(text: string): ValidatedBackup {
 	} as ValidatedBackup
 }
 
-/** Brings a backup written by version 1 to 11 up to `EXPORT_VERSION`, for the tables that changed. */
+/** Brings a backup written by version 1 to 13 up to `EXPORT_VERSION`, for the tables that changed. */
 function upgradeLegacyBackup(parsed: RawBackup, originalVersion: number): void {
 	if (parsed && [1, 2, 3].includes(parsed.version ?? 0) && parsed.tables) {
 		parsed.tables.duplicate_dismissals ??= []
@@ -335,6 +360,18 @@ function upgradeLegacyBackup(parsed: RawBackup, originalVersion: number): void {
 			parsed.tables.accounts = parsed.tables.accounts.map(row =>
 				isRow(row) ? { ...row, origin: "imported" } : row,
 			)
+		parsed.version = 12
+	}
+	if (parsed?.version === 12 || parsed?.version === 13) {
+		const { accounts, statements } = parsed.tables ?? {}
+		if (
+			parsed.tables &&
+			Array.isArray(accounts) &&
+			accounts.every(isRow) &&
+			Array.isArray(statements) &&
+			statements.every(isRow)
+		)
+			Object.assign(parsed.tables, splitAccountCurrencies(accounts, statements))
 		parsed.version = EXPORT_VERSION
 	}
 }
@@ -489,6 +526,8 @@ function parseBackupSettings(settings: Partial<FinpointSettings> | undefined): F
 	if (pageSize != null && !(Number.isInteger(pageSize) && pageSize >= 1 && pageSize <= 250)) {
 		throw new Error("This backup contains an invalid default rows per page.")
 	}
+	const baseCurrency = settings?.base_currency ?? DEFAULT_SETTINGS.base_currency
+	if (!isCurrency(baseCurrency)) throw new Error("This backup contains an invalid base currency.")
 	return {
 		default_filter_start_date: startDate ?? DEFAULT_SETTINGS.default_filter_start_date,
 		default_filter_end_date_today:
@@ -497,7 +536,18 @@ function parseBackupSettings(settings: Partial<FinpointSettings> | undefined): F
 		default_location_country:
 			country === undefined ? DEFAULT_SETTINGS.default_location_country : country,
 		default_location_city: city === undefined ? DEFAULT_SETTINGS.default_location_city : city,
+		base_currency: baseCurrency,
 	}
+}
+
+/** Every currency other than the base one that an Account or a Statement is in. */
+export function foreignCurrencies(accounts: unknown[], statements: unknown[]) {
+	return new Set(
+		[
+			...(accounts as AccountRow[]).flatMap(account => account.opening_currencies ?? []),
+			...(statements as StatementRow[]),
+		].flatMap(({ currency }) => currency ?? []),
+	)
 }
 
 function normalizeDismissals(tables: FinpointExport["tables"]) {

@@ -14,6 +14,7 @@ import { useHistory } from "@/history"
 import { useMonthParams } from "@/hooks/use-month-params"
 import { armMonthTransition } from "@/hooks/use-month-transition"
 import { useUrlParams } from "@/hooks/use-url-params"
+import { baseCurrency } from "@/lib/currencies"
 
 export default function MonthLayout({ children }: { children: React.ReactNode }) {
 	const { month, year, date } = useMonthParams()
@@ -30,7 +31,7 @@ export default function MonthLayout({ children }: { children: React.ReactNode })
 	const today = DateTime.now().startOf("day")
 	const isCurrent = date.hasSame(today, "month")
 	const isFuture = date.startOf("month") > today.startOf("month")
-	const subtitle = `${isCurrent ? `Through ${today.toFormat("d MMM")}` : isFuture ? "Future month" : "Full month"} · SGD · Based on Record dates`
+	const subtitle = `${isCurrent ? `Through ${today.toFormat("d MMM")}` : isFuture ? "Future month" : "Full month"} · ${baseCurrency()} · Based on Record dates`
 
 	const changeMonth = (next: DateTime) => {
 		if (next.hasSame(date, "month")) return

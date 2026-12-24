@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/sheet"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useIsMobile } from "@/hooks/use-mobile"
+import { baseCurrency, currencySymbol } from "@/lib/currencies"
 import { cn, formatCurrency } from "@/lib/utils"
 
 type AmountRange = { min: string | null; max: string | null }
@@ -71,7 +72,7 @@ function upperBound(draft: Draft) {
 }
 
 function describe(draft: Draft) {
-	if (draft.direction !== "both" && upperBound(draft) === 0) return "Exactly $0.00"
+	if (draft.direction !== "both" && upperBound(draft) === 0) return `Exactly ${formatCurrency(0)}`
 	const from = formatCurrency(Number(draft.from))
 	const to = formatCurrency(Number(draft.to))
 	if (draft.direction === "both") {
@@ -242,7 +243,7 @@ export default function AmountFilter({
 										: "Value"}
 							</FieldLabel>
 							<InputGroup>
-								<InputGroupAddon>$</InputGroupAddon>
+								<InputGroupAddon>{currencySymbol(baseCurrency())}</InputGroupAddon>
 								<InputGroupInput
 									id={`${id}-${field}`}
 									type="text"
@@ -263,7 +264,9 @@ export default function AmountFilter({
 					</p>
 				) : both || upperBound(draft) === 0 ? (
 					<p className="text-xs text-muted-foreground">
-						{both ? "Leave either blank for no limit." : "Shows only $0.00 amounts."}
+						{both
+							? "Leave either blank for no limit."
+							: `Shows only ${formatCurrency(0)} amounts.`}
 					</p>
 				) : null}
 			</FieldGroup>

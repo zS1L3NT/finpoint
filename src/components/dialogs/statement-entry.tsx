@@ -2,8 +2,8 @@ import { DateTime } from "luxon"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { PreviewSection } from "@/components/dialogs/item-preview"
-import AmountField from "@/components/form/amount-field"
 import DatetimeField from "@/components/form/datetime-field"
+import MoneyField from "@/components/form/money-field"
 import SelectField from "@/components/form/select-field"
 import TextareaField from "@/components/form/textarea-field"
 import { UiIcon as IconifyIcon } from "@/components/icon"
@@ -23,7 +23,17 @@ import { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { bankMeta } from "@/lib/banks"
+import {
+	type ForeignCurrency,
+	heldMoney,
+	type Money,
+	moneyIn,
+	sgdAtRate,
+	spentAtRate,
+	usualCurrency,
+} from "@/lib/currencies"
 import { cn } from "@/lib/utils"
+import type { AccountActivity } from "@/logic/accounts"
 import { createStatement, deleteStatement, updateStatement } from "@/logic/statements"
 import { deleteFailureMessage } from "@/logic/validate"
 import type { Account, Statement } from "@/types"
@@ -34,7 +44,7 @@ export default function StatementEntryDialog({
 	setIsOpen: onOpenChange,
 	trigger,
 }: {
-	accounts: Account[]
+	accounts: (Account & AccountActivity)[]
 	isOpen: boolean
 	setIsOpen: (isOpen: boolean) => void
 	trigger?: React.ReactElement
@@ -70,7 +80,7 @@ export function StatementEntryForm({
 	aside,
 }: {
 	statement?: Statement
-	accounts: Account[]
+	accounts: (Account & AccountActivity)[]
 	locked: boolean
 	run: (operation: () => Promise<boolean>) => Promise<void>
 	focusFirstField?: boolean
@@ -83,13 +93,17 @@ export function StatementEntryForm({
 			? {
 					account_id: statement.account.id,
 					datetime: statement.datetime.replace(" ", "T"),
-					amount: statement.amount,
+					money: {
+						amount: statement.amount,
+						currency: statement.currency,
+						native_amount: statement.native_amount,
+					} as Money,
 					description: statement.description,
 				}
 			: {
 					account_id: accounts[0]?.id ?? "",
 					datetime: DateTime.now().startOf("day").toFormat("yyyy-MM-dd'T'HH:mm"),
-					amount: 0,
+					money: moneyIn(0, usualCurrency(accounts[0])),
 					description: "",
 				},
 	)
@@ -106,7 +120,16 @@ export function StatementEntryForm({
 	const selected = accounts.find(account => account.id === values.account_id)
 	const defaultAccountId = accounts[0]?.id
 	if (!statement && !values.account_id && defaultAccountId) {
-		setValues(current => ({ ...current, account_id: defaultAccountId }))
+		setValues(current => ({
+			...current,
+			account_id: defaultAccountId,
+			money: moneyIn(current.money.amount, usualCurrency(accounts[0])),
+		}))
+	}
+	const convert = (account_id: string) => (native: number, currency: ForeignCurrency) => {
+		if (statement?.currency === currency) return sgdAtRate(native, statement)
+		const account = accounts.find(account => account.id === account_id)
+		return account && spentAtRate(native, heldMoney(account, currency))
 	}
 
 	const setValue = <TKey extends keyof typeof values>(
@@ -114,7 +137,10 @@ export function StatementEntryForm({
 		value: (typeof values)[TKey],
 	) => {
 		setValues(current => ({ ...current, [field]: value }))
-		clearApiError(field)
+		if (field === "money") {
+			clearApiError("amount")
+			clearApiError("native_amount")
+		} else clearApiError(field)
 	}
 
 	const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -122,8 +148,10 @@ export function StatementEntryForm({
 
 		await run(async () => {
 			try {
-				if (statement) await updateStatement(statement.id, values)
-				else await createStatement(values)
+				const { money, ...details } = values
+				const input = { ...details, ...money }
+				if (statement) await updateStatement(statement.id, input)
+				else await createStatement(input)
 				onDone()
 				return true
 			} catch (cause) {
@@ -193,7 +221,22 @@ export function StatementEntryForm({
 						value: account.id,
 						label: `${account.name} · ${bankMeta(account.bank).label}`,
 					}))}
-					onChange={value => setValue("account_id", value)}
+					onChange={value => {
+						setValue("account_id", value)
+						if (statement) return
+						const { money } = values
+						const usual = usualCurrency(selected)
+						setValue(
+							"money",
+							moneyIn(
+								money.native_amount ?? money.amount,
+								money.currency === usual
+									? usualCurrency(accounts.find(a => a.id === value))
+									: money.currency,
+								convert(value),
+							),
+						)
+					}}
 				/>
 				<DatetimeField
 					id="datetime"
@@ -201,12 +244,16 @@ export function StatementEntryForm({
 					errors={getApiFieldErrors("datetime")}
 					onChange={value => setValue("datetime", value)}
 				/>
-				<AmountField
+				<MoneyField
+					key={values.account_id}
 					id="amount"
 					label="Amount"
-					value={values.amount}
+					value={values.money}
+					currencySelect
 					errors={getApiFieldErrors("amount")}
-					onChange={value => setValue("amount", value)}
+					nativeErrors={getApiFieldErrors("native_amount")}
+					convert={convert(values.account_id)}
+					onChange={value => setValue("money", value)}
 				/>
 				<TextareaField
 					id="description"
