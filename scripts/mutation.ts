@@ -27,6 +27,7 @@ export const TARGETS: Record<string, string[]> = {
 	dashboard: ["dashboard"],
 	"dashboard-pace": ["dashboard"],
 	"dashboard-tables": ["dashboard"],
+	"currency-lots": ["transfers"],
 	"drive-sync": ["drive-sync"],
 	duplicates: ["duplicates"],
 	"filter-params": ["filter-params"],
@@ -52,6 +53,8 @@ export const TARGETS: Record<string, string[]> = {
 	"suggestion-tables": ["suggestions"],
 	suggestions: ["suggestions"],
 	"sync-presentation": ["sync-presentation"],
+	"transfer-pairs": ["transfers"],
+	transfers: ["transfers"],
 	validate: ["accounts", "statements", "records", "categories", "budgets", "settings"],
 	workspace: ["backup", "drive-sync"],
 }

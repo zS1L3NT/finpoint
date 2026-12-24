@@ -20,6 +20,7 @@ type Props = Omit<FormFieldProps, "disabled" | "className"> & {
 	nativeErrors?: FieldErrorItem[]
 	placeholder?: string
 	incomplete?: boolean
+	min?: number
 	/** Lets the user choose the currency. */
 	currencySelect?: boolean
 	/** The base value to fill in for a native amount, until the user enters their own. */
@@ -37,6 +38,7 @@ export default function MoneyField({
 	nativeErrors,
 	placeholder,
 	incomplete,
+	min,
 	currencySelect,
 	convert,
 	onChange,
@@ -54,6 +56,7 @@ export default function MoneyField({
 				errors={nativeErrors}
 				value={value.native_amount ?? 0}
 				currency={currency}
+				min={min}
 				onChange={native_amount =>
 					onChange({
 						currency,
@@ -70,6 +73,7 @@ export default function MoneyField({
 				className={currencySelect ? "col-span-2 @md:col-span-1" : undefined}
 				errors={errors}
 				value={value.amount}
+				min={min}
 				hint={formatRate(value)}
 				onChange={amount => {
 					setEntered(true)
@@ -86,6 +90,7 @@ export default function MoneyField({
 			errors={errors}
 			value={value.amount}
 			placeholder={placeholder}
+			min={min}
 			incomplete={incomplete}
 			onChange={amount => onChange({ amount })}
 		/>

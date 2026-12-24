@@ -27,6 +27,7 @@ import { resolveRecordChoices } from "@/logic/record-choices"
 import { inferRecordDatetime } from "@/logic/record-defaults"
 import { inPeriod, inputToStored, newId } from "@/logic/shared"
 import {
+	allocableAmount,
 	compareStatements,
 	enrichStatement,
 	tallyStatementAllocations,
@@ -430,7 +431,7 @@ async function validateAllocations(statements: RecordStatementInput[], recordId?
 			return
 		}
 		const prior = existing.get(item.id) ?? 0
-		const allocable = round2(statement.amount - (totals.get(item.id)?.sum ?? 0) + prior)
+		const allocable = round2(allocableAmount(statement, totals) + prior)
 		if (statement.amount > 0) {
 			if (amount <= 0) v.reject(`statements.${index}.amount`, "The amount must be positive.")
 			else if (round2(allocable - amount) < 0) {
@@ -521,15 +522,11 @@ export async function createMatchingRecords(
 	statementIds: string[],
 ) {
 	return db.transaction("rw", recordWriteTables(), async () => {
-		const allocations = await db.allocations.toArray()
+		const totals = tallyStatementAllocations(await db.allocations.toArray())
 		const statements = (await db.statements.bulkGet(statementIds)).filter(s => s !== undefined)
 		let created = 0
 		for (const statement of statements) {
-			const amount = round2(
-				allocations
-					.filter(a => a.statement_id === statement.id)
-					.reduce((left, a) => left - a.amount, statement.amount),
-			)
+			const amount = allocableAmount(statement, totals)
 			if (!amount) continue
 			await createRecord({
 				...details,

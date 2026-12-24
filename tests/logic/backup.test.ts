@@ -305,6 +305,25 @@ test("Backup: a version 4 or later backup without the dismissal table is refused
 	expect(await stored()).toEqual(before)
 })
 
+test("Backup: a transfer restores with both sides, and one that names a missing or another side is refused", async () => {
+	const backup = await download()
+	const [sent, arrived, other] = backup.tables.statements
+	Object.assign(sent, { transfer_id: arrived.id, transfer_amount: sent.amount })
+	Object.assign(arrived, { transfer_id: sent.id, transfer_amount: -Number(sent.amount) })
+	await restore(backup)
+	expect((await stored()).statements.filter(s => s.transfer_id)).toHaveLength(2)
+
+	const before = await stored()
+	for (const transfer_id of ["missing", other.id]) {
+		sent.transfer_id = transfer_id
+		await expect(restore(backup)).rejects.toThrow("transfer side")
+	}
+	sent.transfer_id = arrived.id
+	delete sent.transfer_amount
+	await expect(restore(backup)).rejects.toThrow()
+	expect(await stored()).toEqual(before)
+})
+
 test("Backup: dismissed pairs restore in one order, once each, and pairs naming a missing Statement are dropped", async () => {
 	const [a, b] = IDS.statements.separatePair
 	const backup = await download()
@@ -332,7 +351,7 @@ test("Backup: version 6 to 8 backups drop retired Monthly Budget fields and rest
 		}))
 		await restore(old)
 		expect((await stored()).monthly_budgets).toEqual(current)
-		expect((await exportData()).version).toBe(14)
+		expect((await exportData()).version).toBe(15)
 	}
 })
 

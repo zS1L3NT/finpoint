@@ -44,6 +44,11 @@ export function StatementBadges({
 					Pending
 				</Badge>
 			) : null}
+			{statement.transfer_id ? (
+				<Badge variant="outline" className="shrink-0 text-muted-foreground">
+					Transfer
+				</Badge>
+			) : null}
 			{showUnallocated && statement.is_unallocated ? (
 				<Badge variant="outline" className="shrink-0 text-muted-foreground">
 					Unallocated

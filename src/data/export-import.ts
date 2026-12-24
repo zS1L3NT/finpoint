@@ -30,7 +30,7 @@ import { type ForeignMoney, isCurrency } from "@/lib/currencies"
 import { fitsInside, LOCATION_TYPES, type LocationType } from "@/lib/locations"
 import type { RuleField } from "@/types"
 
-export const EXPORT_VERSION = 14
+export const EXPORT_VERSION = 15
 
 const TABLES = [
 	"statement_rules",
@@ -195,9 +195,12 @@ const ROW_FIELDS: Partial<
 			is_pending: "number",
 		},
 		shape: row =>
-			row.currency === undefined
+			(row.currency === undefined
 				? row.native_amount === undefined
-				: isForeignMoney(row) && Math.sign(row.native_amount) === Math.sign(row.amount),
+				: isForeignMoney(row) && Math.sign(row.native_amount) === Math.sign(row.amount)) &&
+			(row.transfer_id === undefined
+				? row.transfer_amount === undefined
+				: isText(row.transfer_id) && FIELD_KINDS.number(row.transfer_amount)),
 	},
 	categories: {
 		label: "Category",
@@ -293,7 +296,7 @@ export function parseImportFile(text: string): ValidatedBackup {
 	} as ValidatedBackup
 }
 
-/** Brings a backup written by version 1 to 13 up to `EXPORT_VERSION`, for the tables that changed. */
+/** Brings a backup written by version 1 to 14 up to `EXPORT_VERSION`, for the tables that changed. */
 function upgradeLegacyBackup(parsed: RawBackup, originalVersion: number): void {
 	if (parsed && [1, 2, 3].includes(parsed.version ?? 0) && parsed.tables) {
 		parsed.tables.duplicate_dismissals ??= []
@@ -372,8 +375,9 @@ function upgradeLegacyBackup(parsed: RawBackup, originalVersion: number): void {
 			statements.every(isRow)
 		)
 			Object.assign(parsed.tables, splitAccountCurrencies(accounts, statements))
-		parsed.version = EXPORT_VERSION
+		parsed.version = 14
 	}
+	if (parsed?.version === 14) parsed.version = EXPORT_VERSION
 }
 
 function validateBackupEnvelope(parsed: RawBackup): asserts parsed is UpgradedBackup {
@@ -593,6 +597,14 @@ function brokenReferences(tables: Record<TableName, unknown[]>): string[] {
 		if (count) lines.push(`${count} ${label} with a missing ${parent}`)
 	}
 	check("statements", "Statements", r => r.account_id, accounts, "Account", true)
+	const transferSide = (id: unknown, otherId: unknown) => JSON.stringify([id, otherId])
+	check(
+		"statements",
+		"Statements",
+		r => (r.transfer_id === undefined ? null : transferSide(r.transfer_id, r.id)),
+		new Set(rows("statements").map(r => transferSide(r.id, r.transfer_id))),
+		"transfer side",
+	)
 	check("records", "Records", r => r.category_id, categories, "Category", true)
 	check(
 		"records",

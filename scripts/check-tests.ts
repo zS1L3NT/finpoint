@@ -1047,6 +1047,7 @@ const STABLE = new Set(
 	duplicateGroups duplicateStatementIds dismissedDuplicatePairs dismissDuplicatePair restoreDuplicatePair
 	duplicateReview fixDuplicates allocationOutcome pairKey
 	listAccounts getAccount updateAccount ensureAccount createManualAccount
+	createTransfer linkTransfer unlinkTransfer transferCandidates transferSides listCurrencyLots
 	listBudgets getBudget createBudget updateBudget deleteBudget attachBudgetRecords detachBudgetRecords
 	budgetProgress budgetSpent budgetCategorySpending
 	listMonthlyBudgets upsertMonthlyBudget getMonthlyBudgetAmountSource defaultAmountFor

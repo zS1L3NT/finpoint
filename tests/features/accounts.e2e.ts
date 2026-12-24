@@ -524,3 +524,81 @@ test("Account page: searches its own Statements, and opens the Workflow for its 
 		await expect(page).toHaveURL(`/accounts/${IDS.accounts.dbs}`)
 	}
 })
+
+test("Create Transfer: opens and closes with motion, and without movement under reduced motion", {
+	tag: "@motion",
+	annotation: { type: "modal", description: "src/components/dialogs/transfer.tsx" },
+}, async ({ page }) => {
+	await page.goto(`/accounts/${IDS.accounts.dbs}`)
+	const create = page.getByRole("button", { name: "Create Transfer", exact: true })
+	await expect(create).toBeVisible()
+	await expectModalMotion(
+		page,
+		page.getByRole("dialog", { name: "Create Transfer", exact: true }),
+		{ open: () => create.click(), close: () => page.keyboard.press("Escape") },
+	)
+})
+
+test("Create Transfer: an exchange shows its rate, leaves the total alone but for its fee, and lists what is left at each rate", async ({
+	page,
+}) => {
+	await createWonWallet(page)
+	await page.getByRole("heading", { name: "Won wallet" }).click()
+	await page.getByRole("button", { name: "Create Transfer" }).click()
+	const form = page.getByRole("dialog", { name: "Create Transfer", exact: true })
+	await form.getByRole("button", { name: "Create Transfer" }).click()
+	await expect(form.getByText("Enter an amount above zero.")).toHaveCount(2)
+	await form.getByLabel("Amount", { exact: true }).fill("50")
+	await form.getByLabel("Fee", { exact: true }).fill("1.50")
+	await expect(form.getByText("$51.50 leaves Won wallet")).toBeVisible()
+	await form.getByLabel("Amount received", { exact: true }).fill("56500")
+	await expect(form.getByText("$1 = ₩1,130.00", { exact: true })).toBeVisible()
+	await form.getByRole("button", { name: "Create Transfer" }).click()
+	await expect(form).toHaveCount(0)
+
+	const balance = page.getByRole("region", { name: "Balance" })
+	await expect(balance.getByText("$98.50", { exact: true })).toBeVisible()
+	await expect(balance.getByText("$0.00", { exact: true })).toHaveCount(1)
+	await expect(balance.getByText("$1.50", { exact: true })).toBeVisible()
+	const rates = page.getByRole("region", { name: "Left at each rate" })
+	await expect(rates).toHaveCount(0)
+	await page
+		.getByRole("group", { name: "Currencies" })
+		.getByRole("button", { name: /^KRW/ })
+		.click()
+	await expect(rates.getByRole("listitem")).toHaveText([
+		/^\$1 = ₩1,100\.00Opening balance₩110,000of ₩110,000$/,
+		/^\$1 = ₩1,130\.0015 Oct 2026 · Exchanged to KRW₩56,500of ₩56,500$/,
+	])
+})
+
+test("Create Transfer: between Accounts, the preview unlinks both sides and links them again", async ({
+	page,
+}) => {
+	await createWonWallet(page)
+	await page.goto(`/accounts/${IDS.accounts.dbs}`)
+	await page.getByRole("button", { name: "Create Transfer" }).click()
+	const form = page.getByRole("dialog", { name: "Create Transfer", exact: true })
+	await form.getByLabel("Amount", { exact: true }).fill("80")
+	await expect(form.getByLabel("Amount received", { exact: true })).toHaveValue("80")
+	await expect(form.getByLabel("Amount received", { exact: true })).toBeDisabled()
+	await form.getByRole("button", { name: "Create Transfer" }).click()
+	await expect(form.getByText("Select an Account.")).toBeVisible()
+	await form.getByLabel("To", { exact: true }).click()
+	await pickOption(page.getByRole("option", { name: /Won wallet/ }))
+	await form.getByRole("button", { name: "Create Transfer" }).click()
+	await expect(form).toHaveCount(0)
+
+	await statementLink(page, "Transfer to Won wallet").click()
+	const preview = page.getByRole("dialog", { name: "Statement", exact: true })
+	await expect(preview.getByText("Transfer from Everyday Savings")).toBeVisible()
+	await expect(preview.getByRole("heading", { name: "Record Allocations" })).toHaveCount(0)
+	await preview.getByRole("button", { name: "Unlink" }).click()
+	await expect(preview.getByRole("heading", { name: "Record Allocations" })).toBeVisible()
+	await preview.getByRole("button", { name: "Link other side" }).click()
+	await preview
+		.getByRole("list", { name: "Other side" })
+		.getByRole("button", { name: /Transfer from Everyday Savings/ })
+		.click()
+	await expect(preview.getByRole("button", { name: "Unlink" })).toBeVisible()
+})

@@ -1,8 +1,10 @@
 import { useLiveQuery } from "dexie-react-hooks"
 import { useEffect, useRef, useState } from "react"
+import { toast } from "sonner"
 import {
 	AllocationList,
 	allocatedOf,
+	BankMark,
 	PreviewHeader,
 	PreviewItem,
 	PreviewSection,
@@ -25,6 +27,8 @@ import { classForCurrency, cn, formatCurrency, hasTime, parseDatetime, round2 } 
 import { listAccounts } from "@/logic/accounts"
 import { listCategories } from "@/logic/categories"
 import { getStatement, type StatementDetail } from "@/logic/statements"
+import { linkTransfer, transferCandidates, unlinkTransfer } from "@/logic/transfers"
+import { deleteFailureMessage } from "@/logic/validate"
 import type { Statement } from "@/types"
 
 export default function StatementDialog({
@@ -47,7 +51,7 @@ export default function StatementDialog({
 	const accounts = useLiveQuery(() => listAccounts(), [])
 	const categories = useLiveQuery(() => listCategories(), []) ?? []
 	const live = useLiveQuery(() => getStatement(statement.id).catch(() => null), [statement.id])
-	const current: StatementDetail = live ?? { ...statement, records: [] }
+	const current: StatementDetail = live ?? { ...statement, records: [], transfer: null }
 	const manual = current.account.origin === "manual"
 	const { editingRecord, handleEdit, setEditingRecord } = useRecordEditor()
 
@@ -248,6 +252,7 @@ function StatementPreview({
 						</dl>
 					</PreviewSection>
 
+					<StatementTransfer statement={statement} />
 					<StatementAllocations statement={statement} onOpenRecord={onOpenRecord} />
 				</PreviewSections>
 			</DialogBody>
@@ -271,12 +276,15 @@ function StatementAllocations({
 	statement: StatementDetail
 	onOpenRecord?: (record: StatementDetail["records"][number]) => void
 }) {
+	const own = round2(statement.amount - (statement.transfer_amount ?? 0))
+	if (statement.transfer && !own) return null
+
 	return (
 		<PreviewSection
 			title="Record Allocations"
 			description={allocatedOf(
-				round2(statement.amount - statement.allocable_amount),
-				statement.amount,
+				round2(own - statement.allocable_amount),
+				own,
 				statement.records.length,
 				"Record",
 			)}
@@ -303,5 +311,130 @@ function StatementAllocations({
 				onOpen={onOpenRecord}
 			/>
 		</PreviewSection>
+	)
+}
+
+function StatementTransfer({ statement }: { statement: StatementDetail }) {
+	const [choosing, setChoosing] = useState(false)
+	const { transfer } = statement
+	const candidates =
+		useLiveQuery(
+			() =>
+				statement.transfer_id || statement.allocation_count
+					? []
+					: transferCandidates(statement.id),
+			[statement.id, statement.transfer_id, statement.allocation_count],
+		) ?? []
+
+	const save = async (operation: () => Promise<void>, message: string) => {
+		try {
+			await operation()
+			setChoosing(false)
+		} catch (cause) {
+			toast.error(deleteFailureMessage(cause, message))
+		}
+	}
+
+	if (transfer)
+		return (
+			<PreviewSection
+				title="Transfer"
+				description={
+					transfer.cost
+						? `${transfer.cost > 0 ? "Cost" : "Gained"} ${formatCurrency(Math.abs(transfer.cost))}`
+						: undefined
+				}
+				action={
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						onClick={() =>
+							void save(
+								() => unlinkTransfer(statement.id),
+								"Unable to unlink this Transfer.",
+							)
+						}
+					>
+						<IconifyIcon icon="lucide:unlink" />
+						Unlink
+					</Button>
+				}
+			>
+				<div className="flex items-start gap-3 rounded-lg border bg-muted/40 px-3.5 py-3">
+					<TransferSide statement={transfer.statement} />
+				</div>
+			</PreviewSection>
+		)
+	if (!candidates.length) return null
+
+	return (
+		<PreviewSection
+			title="Transfer"
+			action={
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					aria-expanded={choosing}
+					onClick={() => setChoosing(open => !open)}
+				>
+					<IconifyIcon icon="lucide:link" />
+					Link other side
+				</Button>
+			}
+		>
+			{choosing ? (
+				<ul
+					aria-label="Other side"
+					className="fade-in max-h-64 animate-in divide-y overflow-y-auto rounded-lg border bg-muted/40 duration-150 ease-out"
+				>
+					{candidates.map(candidate => (
+						<li key={candidate.id}>
+							<button
+								type="button"
+								className="flex w-full cursor-pointer items-start gap-3 px-3.5 py-3 text-left outline-none transition-colors duration-150 ease-out hover:bg-muted/80 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
+								onClick={() =>
+									void save(
+										() => linkTransfer(statement.id, candidate.id),
+										"Unable to link these Statements.",
+									)
+								}
+							>
+								<TransferSide statement={candidate} />
+							</button>
+						</li>
+					))}
+				</ul>
+			) : null}
+		</PreviewSection>
+	)
+}
+
+function TransferSide({ statement }: { statement: Statement }) {
+	const native = formatNative(statement)
+	return (
+		<>
+			<BankMark bank={statement.account.bank} />
+			<span className="grid min-w-0 flex-1 gap-0.5">
+				<span className="text-sm leading-5 font-medium break-words">
+					{statement.description || "No description"}
+				</span>
+				<span className="text-xs text-muted-foreground">
+					{statement.account.name} · {formatRowTime(statement.datetime, false)}
+				</span>
+			</span>
+			<span className="grid shrink-0 justify-items-end gap-0.5 tabular-nums">
+				<span
+					className={cn(
+						"text-sm leading-5 font-medium",
+						classForCurrency(statement.amount),
+					)}
+				>
+					{formatCurrency(statement.amount)}
+				</span>
+				{native ? <span className="text-xs text-muted-foreground">{native}</span> : null}
+			</span>
+		</>
 	)
 }

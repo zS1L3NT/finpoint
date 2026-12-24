@@ -1,13 +1,12 @@
 diff --git a/src/logic/statement-enrichment.ts b/src/logic/statement-enrichment.ts
-index 8cffa37b..3f4d1084 100644
 --- a/src/logic/statement-enrichment.ts
 +++ b/src/logic/statement-enrichment.ts
-@@ -52,7 +52,7 @@ export function enrichStatement(
+@@ -69,7 +69,7 @@
  		allocable_amount: allocable,
  		allocation_count: entry.count,
  		is_pending: statement.is_pending === 1,
 -		is_unallocated: allocable !== 0,
 +		is_unallocated: entry.count === 0,
  		is_duplicate: duplicates.has(statement.id),
- 		account: accounts.get(statement.account_id) ?? {
- 			id: statement.account_id,
+ 		transfer_id: statement.transfer_id,
+ 		transfer_amount: statement.transfer_amount,

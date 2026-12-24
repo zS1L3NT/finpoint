@@ -10,6 +10,7 @@
 import { db, type StatementRow } from "@/data/db"
 import type { Money } from "@/lib/currencies"
 import { round2 } from "@/lib/utils"
+import { openAccount } from "@/logic/accounts"
 import { compareRecords } from "@/logic/analytics"
 import { duplicateStatementIds, removeStatementDismissals } from "@/logic/duplicates"
 import { defineFilters, type ParamSource, parseFilters } from "@/logic/filter-params"
@@ -19,13 +20,17 @@ import {
 	compareStatements,
 	enrichStatements,
 	maskDescription,
+	ownAmount,
 	unmaskDescription,
 } from "@/logic/statement-enrichment"
+import { ensureAllocationsFit, pairStatements, unpairStatements } from "@/logic/transfer-pairs"
 import { ValidationError, Validator } from "@/logic/validate"
 import type { Allocation, Record as AppRecord, Statement } from "@/types"
 
 export type StatementDetail = Statement & {
 	records: Array<AppRecord & { pivot: Allocation }>
+	/** The other side, and the base value that left without arriving: below zero for a gain. */
+	transfer: { statement: Statement; cost: number } | null
 }
 
 export type StatementFilters = {
@@ -141,7 +146,7 @@ export async function createManualRecord(
 	v.throwIfInvalid()
 
 	return db.transaction("rw", [...recordWriteTables(), db.accounts], async () => {
-		await openAccount(accountId, true)
+		await openAccount(accountId, "account_id", true)
 		const statement = await createStatement({
 			account_id: accountId,
 			amount: draft.amount,
@@ -155,18 +160,6 @@ export async function createManualRecord(
 			statements: [{ id: statement.id, amount: statement.amount }],
 		})
 	})
-}
-
-async function openAccount(id: string, manual?: boolean) {
-	const account = await db.accounts.get(id)
-	if (
-		!account ||
-		account.closed_at ||
-		(manual !== undefined && (account.origin === "manual") !== manual)
-	) {
-		throw new ValidationError({ account_id: ["Select an Account."] })
-	}
-	return account
 }
 
 export async function createStatement(input: StatementInput) {
@@ -201,13 +194,16 @@ export async function updateStatement(id: string, input: StatementInput) {
 	return db.transaction("rw", [db.statements, db.allocations, db.accounts], async () => {
 		const { statement, manual } = await editableStatement(id)
 		const dto = validateStatement(input)
-		if (dto.account_id !== statement.account_id) await openAccount(dto.account_id, manual)
+		if (dto.account_id !== statement.account_id)
+			await openAccount(dto.account_id, "account_id", manual)
 
 		const allocations = await db.allocations.where("statement_id").equals(id).toArray()
-		ensureAllocationsFit(
-			dto.amount,
-			allocations.map(a => a.amount),
-		)
+		if (!statement.transfer_id)
+			ensureAllocationsFit(
+				dto.amount,
+				allocations.map(a => a.amount),
+				"The amount would over-allocate this Statement.",
+			)
 		await db.statements.update(id, {
 			account_id: dto.account_id,
 			datetime: inputToStored(dto.datetime),
@@ -216,6 +212,7 @@ export async function updateStatement(id: string, input: StatementInput) {
 			currency: dto.currency,
 			native_amount: dto.native_amount,
 		})
+		if (statement.transfer_id) await pairStatements(id, statement.transfer_id)
 		const saved = await db.statements.get(id)
 		if (!saved) throw new Error("Statement not found.")
 
@@ -230,26 +227,18 @@ export async function deleteStatement(id: string) {
 		async () => {
 			await editableStatement(id)
 			await db.allocations.where("statement_id").equals(id).delete()
+			await unpairStatements([id])
 			await removeStatementDismissals([id])
 			await db.statements.delete(id)
 		},
 	)
 }
 
-function ensureAllocationsFit(amount: number, allocations: number[]) {
-	if (!allocations.length) return
-	const allocated = round2(allocations.reduce((sum, a) => sum + a, 0))
-	const wrongSign = amount > 0 ? allocations.some(a => a <= 0) : allocations.some(a => a >= 0)
-	const overallocated = amount > 0 ? allocated > amount : allocated < amount
-	if (wrongSign || overallocated) {
-		throw new ValidationError({ amount: ["The amount would over-allocate this Statement."] })
-	}
-}
-
 export async function getStatement(id: string): Promise<StatementDetail> {
 	const row = await db.statements.get(id)
 	if (!row) throw new Error("Statement not found.")
-	const enriched = (await enrich([row]))[0]
+	const other = row.transfer_id ? await db.statements.get(row.transfer_id) : undefined
+	const [enriched, otherSide] = await enrich(other ? [row, other] : [row])
 	if (!enriched) throw new Error("Statement not found.")
 	const allocations = await db.allocations.where("statement_id").equals(id).toArray()
 	const recordIds = allocations.map(a => a.record_id)
@@ -261,6 +250,10 @@ export async function getStatement(id: string): Promise<StatementDetail> {
 
 	return {
 		...enriched,
+		transfer:
+			other && otherSide
+				? { statement: otherSide, cost: round2(-ownAmount(row) - ownAmount(other)) }
+				: null,
 		records: records
 			.map(record => ({
 				...record,

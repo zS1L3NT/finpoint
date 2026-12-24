@@ -37,6 +37,10 @@ export type StatementRow = Money & {
 	index: number
 	/** 0 | 1 (boolean stored as number so it can be indexed) */
 	is_pending: number
+	/** The other side of a transfer; absent, with its amount, for an ordinary Statement. */
+	transfer_id?: string
+	/** The base value both sides share, signed like `amount`. */
+	transfer_amount?: number
 }
 
 type DuplicateDismissalRow = { statement_id: string; other_statement_id: string }

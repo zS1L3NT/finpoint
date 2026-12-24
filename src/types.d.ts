@@ -33,6 +33,9 @@ export type Statement = Money & {
 	is_pending: boolean
 	is_unallocated: boolean
 	is_duplicate: boolean
+	/** The other side of a transfer, and the base value both sides share. */
+	transfer_id?: string
+	transfer_amount?: number
 	account: Account
 }
 

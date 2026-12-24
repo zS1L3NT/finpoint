@@ -38,6 +38,14 @@ What foreign money cost in the base currency, at the rate the user actually paid
 The interface names it after the currency, such as SGD value.
 _Avoid_: Converted amount, market value, estimate
 
+**Transfer**:
+Two Statements that are one move of the user's own money: between two Accounts, or an exchange between two currencies of one Account. It is neither income nor spending, so only what one side has beyond the other, such as a fee, is left to allocate. The Importer links both sides of a Revolut exchange; the user links or unlinks any other pair.
+_Avoid_: Conversion, matched Statements
+
+**Currency lot**:
+Foreign money an Account got at one time, at the rate paid for it. Money out uses the oldest lot first. The interface shows what is left of each as “Left at each rate”.
+_Avoid_: Batch, bulk, tranche
+
 **Opening balance**:
 What an Account held before its first Statement, worked back from the current balance the user enters; zero until then. An Account's balance is its opening balance plus every one of its Statement amounts, Pending Statements included.
 _Avoid_: Initial balance, starting amount

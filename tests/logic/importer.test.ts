@@ -4,6 +4,7 @@ import { db } from "@/data/db"
 import { setBaseCurrency } from "@/lib/currencies"
 import { createManualAccount, listAccounts, updateAccount } from "@/logic/accounts"
 import { listStatements } from "@/logic/statements"
+import { unlinkTransfer } from "@/logic/transfers"
 import { ValidationError } from "@/logic/validate"
 import { workspace } from "../support/database"
 import { importStatements } from "../support/import-statements"
@@ -563,7 +564,7 @@ test("Import: a Revolut file with several currencies values each one at the rate
 	expect(await revolut(file)).toEqual(added(0, 7))
 })
 
-test("Import: an exchange fee is part of the rate, and one between two foreign currencies carries its cost over", async () => {
+test("Import: an exchange fee stays out of the rate and is left to allocate, and one between two foreign currencies carries its cost over", async () => {
 	await revolut(
 		travelFile(
 			...exchange("20 10:00:00", [99, "SGD"], [100000, "KRW"], 1),
@@ -573,12 +574,36 @@ test("Import: an exchange fee is part of the rate, and one between two foreign c
 	)
 
 	expect((await travelled()).map(([, , ...money]) => money)).toEqual([
-		[100, "KRW", 100000],
+		[99, "KRW", 100000],
 		[-100, undefined, undefined],
-		[50, "USD", 36],
-		[-50, "KRW", -50000],
-		[-25, "USD", -18],
+		[49.5, "USD", 36],
+		[-49.5, "KRW", -50000],
+		[-24.75, "USD", -18],
 	])
+	const left = await listStatements({ account_id: "revolut-1", is_unallocated: true })
+	expect(left.map(s => [s.description, s.allocable_amount])).toEqual([
+		["Diner", -24.75],
+		["Exchanged to KRW", -1],
+	])
+})
+
+test("Import: the two sides of an exchange are one transfer, also when they were stored before, unless a Record explains one", async () => {
+	const file = travelFile(...exchange("20 10:00:00", [100, "SGD"], [100000, "KRW"]))
+	const links = async () =>
+		(await listStatements({ account_id: "revolut-1" })).map(s => s.transfer_amount)
+	await revolut(file)
+	expect((await links()).sort()).toEqual([-100, 100])
+
+	const [first] = await listStatements({ account_id: "revolut-1" })
+	await unlinkTransfer(first.id)
+	expect(await links()).toEqual([undefined, undefined])
+	expect(await revolut(file)).toEqual(added(0, 2))
+	expect((await links()).sort()).toEqual([-100, 100])
+
+	await unlinkTransfer(first.id)
+	await db.allocations.add({ statement_id: first.id, record_id: "r", amount: first.amount })
+	await revolut(file)
+	expect(await links()).toEqual([undefined, undefined])
 })
 
 test("Import: a later Revolut file spends at the Account's average cost, and a completed copy keeps its Pending Statement's value", async () => {

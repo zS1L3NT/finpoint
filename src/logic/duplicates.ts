@@ -7,6 +7,7 @@ import { type AccountRow, db, type StatementRow } from "@/data/db"
 import { toCents } from "@/logic/shared"
 import { descriptionSimilarity, SAME_ACTIVITY } from "@/logic/similarity"
 import { maskDescription } from "@/logic/statement-enrichment"
+import { movePair } from "@/logic/transfer-pairs"
 import { Validator } from "@/logic/validate"
 
 const GENERIC = new Set(
@@ -326,6 +327,7 @@ export async function fixDuplicates(input: FixDuplicatesInput) {
 			await db.allocations.where("statement_id").anyOf(deletedIds).delete()
 			if (moved.length)
 				await db.allocations.bulkAdd(moved.map(a => ({ ...a, statement_id: keepId })))
+			await movePair(deletedIds, keepId)
 			await removeStatementDismissals(deletedIds)
 			await db.statements.bulkDelete(deletedIds)
 		},

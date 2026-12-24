@@ -6,7 +6,8 @@
 // it was first closed until it is opened again; a balance the user enters is kept as the opening
 // balance that produces it, and an edit without one leaves the opening balance alone; any
 // Account can hold several currencies: `balance` is the base value of all of them, and `currencies`
-// has the part held in each one that is not the base currency.
+// has the part held in each one that is not the base currency; money exchanged inside one Account is
+// in that Account's flow only for what it cost, but in full in each currency's own flow.
 
 import { DateTime } from "luxon"
 import { type AccountRow, db, type StatementRow } from "@/data/db"
@@ -21,7 +22,7 @@ import {
 } from "@/lib/currencies"
 import { round2 } from "@/lib/utils"
 import { newId } from "@/logic/shared"
-import { hasAllocable, tallyStatementAllocations } from "@/logic/statement-enrichment"
+import { hasAllocable, ownAmount, tallyStatementAllocations } from "@/logic/statement-enrichment"
 import { ValidationError, Validator } from "@/logic/validate"
 import type { Account } from "@/types"
 
@@ -71,6 +72,7 @@ async function accountActivity(accountId?: string) {
 	const today = DateTime.now()
 	const since = today.minus({ days: 30 }).toFormat("yyyy-MM-dd")
 	const until = today.toFormat("yyyy-MM-dd")
+	const accountOf = new Map(statements.map(s => [s.id, s.account_id]))
 	const tallies = new Map<string, Tally>()
 	for (const statement of statements) {
 		const entry = tallies.get(statement.account_id) ?? { ...NO_ACTIVITY }
@@ -95,8 +97,12 @@ async function accountActivity(accountId?: string) {
 		}
 		const day = statement.datetime.slice(0, 10)
 		if (day >= since && day <= until) {
-			if (statement.amount > 0) entry.inflow_30d = round2(entry.inflow_30d + statement.amount)
-			else entry.outflow_30d = round2(entry.outflow_30d - statement.amount)
+			const moved =
+				accountOf.get(statement.transfer_id ?? "") === statement.account_id
+					? ownAmount(statement)
+					: statement.amount
+			if (moved > 0) entry.inflow_30d = round2(entry.inflow_30d + moved)
+			else entry.outflow_30d = round2(entry.outflow_30d - moved)
 			const { currency = baseCurrency(), native_amount = statement.amount } = statement
 			const { inflow, outflow } = entry.flows_30d[currency] ?? { inflow: 0, outflow: 0 }
 			entry.flows_30d = {
@@ -295,4 +301,17 @@ export async function ensureAccount(id: string, name: string, bank: string) {
 			origin: "imported",
 		})
 	}
+}
+
+/** An open Account that can take a new Statement, of the given origin when one is named. */
+export async function openAccount(id: string, field = "account_id", manual?: boolean) {
+	const account = await db.accounts.get(id)
+	if (
+		!account ||
+		account.closed_at ||
+		(manual !== undefined && (account.origin === "manual") !== manual)
+	) {
+		throw new ValidationError({ [field]: ["Select an Account."] })
+	}
+	return account
 }

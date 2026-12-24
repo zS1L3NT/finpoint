@@ -1,6 +1,7 @@
 // Owns: the enriched Statement shape shared by the Statement list and a Record's attached
 // Statements.
-// Invariants: a Statement with an amount left is Unallocated, whether none or part is allocated; a
+// Invariants: a Statement with an amount left is Unallocated, whether none or part is allocated, and
+// the part a transfer covers is never left; a
 // card number shows as XXXX-XXXX-XXXX-1234 wherever a description is shown or searched (D-009);
 // the order is newest first (D-044).
 
@@ -33,8 +34,16 @@ export function tallyStatementAllocations(allocations: AllocationRow[]): Stateme
 	return totals
 }
 
+/** The part of a Statement that Records explain: all of it, or what its transfer does not cover. */
+export function ownAmount({
+	amount,
+	transfer_amount = 0,
+}: Pick<StatementRow, "amount" | "transfer_amount">) {
+	return round2(amount - transfer_amount)
+}
+
 export function allocableAmount(statement: StatementRow, totals: StatementTotals) {
-	return round2(statement.amount - (totals.get(statement.id)?.sum ?? 0))
+	return round2(ownAmount(statement) - (totals.get(statement.id)?.sum ?? 0))
 }
 
 export function hasAllocable(statement: StatementRow, totals: StatementTotals) {
@@ -62,6 +71,8 @@ export function enrichStatement(
 		is_pending: statement.is_pending === 1,
 		is_unallocated: allocable !== 0,
 		is_duplicate: duplicates.has(statement.id),
+		transfer_id: statement.transfer_id,
+		transfer_amount: statement.transfer_amount,
 		account: accounts.get(statement.account_id) ?? {
 			id: statement.account_id,
 			name: statement.account_id,

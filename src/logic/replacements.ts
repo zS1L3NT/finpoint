@@ -1,8 +1,8 @@
 // Owns: the Replace Pending workflow: the rules for replacing a Pending Statement with a confirmed
 // one, the ranked candidates and their review, and the replacement itself.
 // Invariants: same Account, a confirmed Statement with no Allocations, the same direction, and room
-// for the pending Allocations; the pending Allocations move to the replacement and the Pending
-// Statement is deleted in one transaction; candidates rank by the Statement similarity model
+// for the pending Allocations; the pending Allocations and transfer move to the replacement and the
+// Pending Statement is deleted in one transaction; candidates rank by the Statement similarity model
 // (D-082), and suggestions follow the description or an equal amount, never a date window.
 
 import { db, type StatementRow } from "@/data/db"
@@ -12,6 +12,7 @@ import { getRecord } from "@/logic/records"
 import { toCents } from "@/logic/shared"
 import { descriptionSimilarity, SAME_ACTIVITY } from "@/logic/similarity"
 import { enrichStatements, maskDescription } from "@/logic/statement-enrichment"
+import { movePair } from "@/logic/transfer-pairs"
 import { ValidationError } from "@/logic/validate"
 
 type ReplacementStatement = {
@@ -122,6 +123,7 @@ export async function replacePendingStatement(statementId: string, pendingId: st
 				.where("statement_id")
 				.equals(pendingId)
 				.modify({ statement_id: statementId })
+			await movePair([pendingId], statementId)
 			await removeStatementDismissals([pendingId])
 			await db.statements.delete(pendingId)
 			const replacement = await db.statements.get(statementId)

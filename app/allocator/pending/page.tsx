@@ -516,7 +516,9 @@ function PendingCard({
 	selected: boolean
 	onSelect: () => void
 }) {
-	const allocated = round2(statement.amount - statement.allocable_amount)
+	const allocated = round2(
+		statement.amount - (statement.transfer_amount ?? 0) - statement.allocable_amount,
+	)
 	return (
 		<button
 			type="button"

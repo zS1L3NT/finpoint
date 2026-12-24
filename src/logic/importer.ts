@@ -5,6 +5,7 @@
 // Revolut money in another currency is valued only at rates the user paid: its own exchange, then
 // the average cost of what the Account holds, then the nearest exchange, then a rate they enter;
 // Revolut writes times on the phone's clock, so a file is moved onto the clock already stored;
+// the two sides of a Revolut exchange are linked as a transfer, and its fee is left to allocate;
 // one Revolut export can miss rows another has, so the chosen files are combined before they are read.
 
 import { DateTime } from "luxon"
@@ -25,6 +26,7 @@ import {
 import { round2 } from "@/lib/utils"
 import { ensureAccount, getAccount } from "@/logic/accounts"
 import { newId } from "@/logic/shared"
+import { pairStatements } from "@/logic/transfer-pairs"
 import { ValidationError, Validator } from "@/logic/validate"
 
 export type ImportResult = { imported: number; reindexed: number; skipped: number }
@@ -48,7 +50,14 @@ type Parsed = Money & {
 	is_pending?: number
 }
 type RevolutState = keyof typeof REVOLUT_STATES
-type RevolutRow = { data: Parsed; started: string; exchange: boolean; state: RevolutState }
+type RevolutRow = {
+	data: Parsed
+	started: string
+	exchange: boolean
+	state: RevolutState
+	/** The share of the money out that was exchanged, without its fee. */
+	principal: number
+}
 
 export async function importStatements(input: ImportInput): Promise<ImportResult> {
 	const parser: Parser = parsers[input.bank]
@@ -69,7 +78,7 @@ export async function importStatements(input: ImportInput): Promise<ImportResult
 	return db.transaction("rw", [db.accounts, db.statements, db.allocations], async () => {
 		const totals = { imported: 0, reindexed: 0, skipped: 0 }
 		for (const files of parser.combined ? [exports] : exports.map(data => [data])) {
-			const { rows, skipped = 0 } = await parser.parse(files, input)
+			const { rows, skipped = 0, exchanges = [] } = await parser.parse(files, input)
 			const validator = new Validator()
 			for (const row of rows) {
 				validator.text(row.account_id, "files", "A Statement Account is missing.")
@@ -83,6 +92,7 @@ export async function importStatements(input: ImportInput): Promise<ImportResult
 			totals.imported += result.imported
 			totals.reindexed += result.reindexed
 			totals.skipped += result.skipped + skipped
+			for (const sides of exchanges) await linkExchange(sides)
 		}
 		return totals
 	})
@@ -315,6 +325,37 @@ function combineFiles(files: RevolutRow[][], stored: StatementRow[]) {
 	return combined
 }
 
+const otherSide = (rows: RevolutRow[], row: RevolutRow) =>
+	row.exchange
+		? rows.find(
+				other =>
+					other.exchange &&
+					other.started === row.started &&
+					other.data.currency !== row.data.currency &&
+					Math.sign(nativeAmount(other.data)) !== Math.sign(nativeAmount(row.data)),
+			)
+		: undefined
+
+/** Links an exchange's two Statements, unless the user already explained either one. */
+async function linkExchange(sides: [Parsed, Parsed]) {
+	const stored = await Promise.all(
+		sides.map(side =>
+			db.statements
+				.where("[account_id+datetime]")
+				.equals([side.account_id, side.datetime])
+				.filter(row => !row.transfer_id && activityKey(row) === activityKey(side))
+				.first(),
+		),
+	)
+	const [sent, arrived] = stored
+	if (!sent || !arrived) return
+	const allocated = await db.allocations
+		.where("statement_id")
+		.anyOf([sent.id, arrived.id])
+		.count()
+	if (!allocated) await pairStatements(sent.id, arrived.id)
+}
+
 /** Fills in the base value of every row in another currency. */
 async function valueForeign(
 	accountId: string,
@@ -326,23 +367,16 @@ async function valueForeign(
 	if (!foreign.length) return
 
 	const known = new Map(stored.map(s => [`${s.datetime}\n${activityKey(s)}`, s.amount]))
-	const otherSide = (row: RevolutRow) =>
-		row.exchange
-			? rows.find(
-					other =>
-						other.exchange &&
-						other.started === row.started &&
-						other.data.currency !== row.data.currency &&
-						Math.sign(nativeAmount(other.data)) !== Math.sign(nativeAmount(row.data)),
-				)
-			: undefined
 	const exchanges = foreign.flatMap(row => {
-		const other = otherSide(row)
+		const other = otherSide(rows, row)
 		return other && !other.data.currency
 			? [
 					{
 						time: minutes(row.data.datetime),
-						money: { ...row.data, amount: -other.data.amount },
+						money: {
+							...row.data,
+							amount: round2(-other.data.amount * other.principal),
+						},
 					},
 				]
 			: []
@@ -370,14 +404,15 @@ async function valueForeign(
 			continue
 		}
 		const native = nativeAmount(data)
-		const paid = native > 0 ? otherSide(row)?.data.amount : undefined
+		const other = native > 0 ? otherSide(rows, row) : undefined
+		const paid = other && round2(-other.data.amount * other.principal)
 		const rates = [
 			native < 0 ? heldMoney(held, currency) : nearestRate(data),
 			native < 0 ? nearestRate(data) : heldMoney(held, currency),
 			entered.find(rate => rate.currency === currency),
 		]
 		const value = paid
-			? -paid
+			? paid
 			: rates.reduce<number | undefined>(
 					(found, rate) => found ?? (rate && sgdAtRate(native, rate)),
 					undefined,
@@ -524,12 +559,14 @@ async function upsertIndexed(
 	return { imported, reindexed, skipped }
 }
 
+type ParsedFiles = { rows: Parsed[]; skipped?: number; exchanges?: [Parsed, Parsed][] }
+
 type Parser = {
 	indexed: boolean
 	/** Reads every chosen file together; the other banks read them one at a time. */
 	combined?: boolean
 	normalize: (description: string | null | undefined) => string
-	parse(files: Row[][], input: ImportInput): Promise<{ rows: Parsed[]; skipped?: number }>
+	parse(files: Row[][], input: ImportInput): Promise<ParsedFiles>
 }
 
 function revolutRows(data: Row[], account_id: string): RevolutRow[] {
@@ -547,12 +584,14 @@ function revolutRows(data: Row[], account_id: string): RevolutRow[] {
 					files: [`This export contains an unsupported currency: ${currency}.`],
 				})
 			}
-			const amount = parseAmount(statement.Amount) - parseAmount(statement.Fee)
+			const sent = parseAmount(statement.Amount)
+			const amount = sent - parseAmount(statement.Fee)
 			const started = (statement["Started Date"] ?? "").replace("T", " ")
 			return {
 				started,
 				state,
 				exchange: statement.Type === "Exchange",
+				principal: sent < 0 ? sent / amount : 1,
 				data: {
 					account_id,
 					datetime: started.slice(0, 16),
@@ -715,7 +754,14 @@ const parsers = {
 			const rows = combineFiles(read, stored).filter(row => row.state !== "REVERTED")
 			for (const { data, state } of rows) data.is_pending = state === "PENDING" ? 1 : 0
 			await valueForeign(id, rows, stored, input.rates ?? [])
-			return { rows: rows.map(({ data }) => data), skipped: read.flat().length - rows.length }
+			return {
+				rows: rows.map(({ data }) => data),
+				skipped: read.flat().length - rows.length,
+				exchanges: rows.flatMap(row => {
+					const other = nativeAmount(row.data) < 0 ? otherSide(rows, row) : undefined
+					return other ? [[row.data, other.data]] : []
+				}),
+			}
 		},
 	},
 } satisfies Record<BankId, Parser>
