@@ -4,6 +4,7 @@
 // Statement's own Allocations win.
 
 import { type AccountRow, db, type StatementRow } from "@/data/db"
+import { moveRates } from "@/logic/currency-lots"
 import { toCents } from "@/logic/shared"
 import { descriptionSimilarity, SAME_ACTIVITY } from "@/logic/similarity"
 import { maskDescription } from "@/logic/statement-enrichment"
@@ -327,6 +328,7 @@ export async function fixDuplicates(input: FixDuplicatesInput) {
 			if (moved.length)
 				await db.allocations.bulkAdd(moved.map(a => ({ ...a, statement_id: keepId })))
 			await removeStatementDismissals(deletedIds)
+			await moveRates(deletedIds, keepId)
 			await db.statements.bulkDelete(deletedIds)
 		},
 	)

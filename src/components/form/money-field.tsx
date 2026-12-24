@@ -1,4 +1,5 @@
 import { useState } from "react"
+import CurrencyParts from "@/components/currency-parts"
 import AmountField from "@/components/form/amount-field"
 import type { FormFieldProps } from "@/components/form/field"
 import SelectField from "@/components/form/select-field"
@@ -7,6 +8,7 @@ import {
 	baseCurrency,
 	CURRENCIES,
 	type ForeignCurrency,
+	type ForeignMoney,
 	formatRate,
 	isForeignCurrency,
 	type Money,
@@ -24,6 +26,8 @@ type Props = Omit<FormFieldProps, "disabled" | "className"> & {
 	currencySelect?: boolean
 	/** The base value to fill in for a native amount, until the user enters their own. */
 	convert?: (native: number, currency: ForeignCurrency) => number | undefined
+	/** What a payment takes at each rate. */
+	parts?: ForeignMoney[]
 	onChange: (value: Money) => void
 }
 
@@ -39,6 +43,7 @@ export default function MoneyField({
 	incomplete,
 	currencySelect,
 	convert,
+	parts = [],
 	onChange,
 }: Props) {
 	const [entered, setEntered] = useState(false)
@@ -70,7 +75,7 @@ export default function MoneyField({
 				className={currencySelect ? "col-span-2 @md:col-span-1" : undefined}
 				errors={errors}
 				value={value.amount}
-				hint={formatRate(value)}
+				hint={parts.length > 1 ? <CurrencyParts parts={parts} /> : formatRate(value)}
 				onChange={amount => {
 					setEntered(true)
 					onChange({ ...value, amount })

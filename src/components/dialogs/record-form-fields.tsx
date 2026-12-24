@@ -15,7 +15,7 @@ import { formatRowTime } from "@/components/table/record-columns"
 import { Badge } from "@/components/ui/badge"
 import { FieldGroup } from "@/components/ui/field"
 import type { useApiFormErrors } from "@/hooks/use-api-form-errors"
-import type { ForeignCurrency, Money } from "@/lib/currencies"
+import type { ForeignCurrency, ForeignMoney, Money } from "@/lib/currencies"
 import { FIELD_NOTE_COLLAPSE_MOTION, SPRING, TRANSITION } from "@/lib/motion"
 import { formatCurrency, round2 } from "@/lib/utils"
 import type { listMonthlyBudgets } from "@/logic/monthly-budgets"
@@ -103,6 +103,7 @@ export const RecordFields = withFieldGroup<
 			account_id: string
 			foreign?: Omit<Money, "amount">
 			convert: (native: number, currency: ForeignCurrency) => number | undefined
+			parts?: ForeignMoney[]
 			onChange: (money: Money) => void
 		}
 		autofill?: Autofill
@@ -247,6 +248,7 @@ export const RecordFields = withFieldGroup<
 								errors={api.mergeErrors(field.state.meta.errors, field.name)}
 								nativeErrors={api.getApiFieldErrors("native_amount")}
 								convert={spending?.convert}
+								parts={spending?.parts}
 								onChange={value => {
 									field.handleChange(value.amount)
 									spending?.onChange(value)

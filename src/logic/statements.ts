@@ -11,8 +11,10 @@ import { db, type StatementRow } from "@/data/db"
 import type { Money } from "@/lib/currencies"
 import { round2 } from "@/lib/utils"
 import { compareRecords } from "@/logic/analytics"
+import { moveRates, nextIndex } from "@/logic/currency-lots"
 import { duplicateStatementIds, removeStatementDismissals } from "@/logic/duplicates"
 import { defineFilters, type ParamSource, parseFilters } from "@/logic/filter-params"
+import { type StatementRate, statementRate } from "@/logic/foreign-values"
 import { createRecord, enrichRecords, type RecordDraft, recordWriteTables } from "@/logic/records"
 import { inputToStored, newId } from "@/logic/shared"
 import {
@@ -25,6 +27,7 @@ import { ValidationError, Validator } from "@/logic/validate"
 import type { Allocation, Record as AppRecord, Statement } from "@/types"
 
 export type StatementDetail = Statement & {
+	rate?: StatementRate
 	records: Array<AppRecord & { pivot: Allocation }>
 }
 
@@ -116,6 +119,7 @@ type StatementInput = Money & {
 	account_id: string
 	datetime: string
 	description: string
+	rate_from?: string
 }
 
 function validateStatement(input: StatementInput) {
@@ -129,12 +133,18 @@ function validateStatement(input: StatementInput) {
 	}
 	const description = v.text(input.description, "description", "Enter a description.")
 	v.throwIfInvalid()
-	return { account_id, datetime, description, ...money }
+	return {
+		account_id,
+		datetime,
+		description,
+		...money,
+		...(money.currency && input.rate_from && { rate_from: input.rate_from }),
+	}
 }
 
 export async function createManualRecord(
 	accountId: string,
-	draft: Omit<RecordDraft, "statements"> & Money,
+	draft: Omit<RecordDraft, "statements"> & Money & Pick<StatementRow, "rate_from">,
 ) {
 	const v = new Validator()
 	const description = v.text(draft.title, "title")
@@ -147,6 +157,7 @@ export async function createManualRecord(
 			amount: draft.amount,
 			currency: draft.currency,
 			native_amount: draft.native_amount,
+			rate_from: draft.rate_from,
 			datetime: draft.datetime,
 			description,
 		})
@@ -174,11 +185,19 @@ export async function createStatement(input: StatementInput) {
 
 	return db.transaction("rw", db.accounts, db.statements, async () => {
 		const account = await openAccount(dto.account_id)
+		const datetime = inputToStored(dto.datetime)
+		const sameMinute = dto.currency
+			? await db.statements
+					.where("[account_id+datetime]")
+					.equals([account.id, datetime])
+					.filter(row => row.currency === dto.currency)
+					.toArray()
+			: []
 		const row = {
 			id: newId(),
 			...dto,
-			datetime: inputToStored(dto.datetime),
-			index: 0,
+			datetime,
+			index: nextIndex(sameMinute, datetime),
 			is_pending: account.origin === "manual" ? 0 : 1,
 		}
 		await db.statements.add(row)
@@ -215,6 +234,7 @@ export async function updateStatement(id: string, input: StatementInput) {
 			amount: dto.amount,
 			currency: dto.currency,
 			native_amount: dto.native_amount,
+			rate_from: dto.rate_from,
 		})
 		const saved = await db.statements.get(id)
 		if (!saved) throw new Error("Statement not found.")
@@ -231,6 +251,7 @@ export async function deleteStatement(id: string) {
 			await editableStatement(id)
 			await db.allocations.where("statement_id").equals(id).delete()
 			await removeStatementDismissals([id])
+			await moveRates([id])
 			await db.statements.delete(id)
 		},
 	)
@@ -261,6 +282,7 @@ export async function getStatement(id: string): Promise<StatementDetail> {
 
 	return {
 		...enriched,
+		rate: await statementRate(row),
 		records: records
 			.map(record => ({
 				...record,

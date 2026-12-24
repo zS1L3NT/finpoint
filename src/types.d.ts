@@ -28,6 +28,8 @@ export type Statement = Money & {
 	datetime: string
 	index: number
 	description: string
+	/** Whose rate its base value uses when not the oldest money's. */
+	rate_from?: string
 	allocable_amount: number
 	allocation_count: number
 	is_pending: boolean

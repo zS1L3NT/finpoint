@@ -1,10 +1,12 @@
 "use client"
 
 import { useLiveQuery } from "dexie-react-hooks"
+import { DateTime } from "luxon"
 import Link from "next/link"
 import { use, useMemo, useState } from "react"
 import { AccountBadge, accountSummary, CurrencyAmount } from "@/components/account-summary"
 import AccountDialog from "@/components/dialogs/account"
+import { ReviewValuesDialog } from "@/components/dialogs/foreign-values"
 import StatementDialog from "@/components/dialogs/statement"
 import StatementEntryDialog from "@/components/dialogs/statement-entry"
 import { UiIcon as IconifyIcon } from "@/components/icon"
@@ -17,9 +19,11 @@ import { useStatementColumns, useStatementMobileRow } from "@/components/table/s
 import { Button } from "@/components/ui/button"
 import ValueSwap from "@/components/value-swap"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
-import { baseCurrency, formatCurrency, formatMoney, holdings } from "@/lib/currencies"
+import { baseCurrency, formatCurrency, formatMoney, formatRate, holdings } from "@/lib/currencies"
 import { cn, pluralize } from "@/lib/utils"
 import { getAccount } from "@/logic/accounts"
+import { type CurrencyLot, listCurrencyLots } from "@/logic/currency-lots"
+import { outdatedValues } from "@/logic/foreign-values"
 import { listStatements } from "@/logic/statements"
 import { pathAccounts, pathAllocator, pathAllocatorPending } from "@/routes"
 import type { Statement } from "@/types"
@@ -28,6 +32,7 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 	const { id } = use(params)
 	const [isEditingAccount, setIsEditingAccount] = useState(false)
 	const [creating, setCreating] = useState(false)
+	const [reviewing, setReviewing] = useState(false)
 	const [openStatement, setOpenStatement] = useState<Statement | null>(null)
 
 	const {
@@ -46,6 +51,12 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 		({ currency = baseCurrency() }) => currency === search.get("currency"),
 	)
 	const code = selected && (selected.currency ?? baseCurrency())
+	const foreign = selected?.currency
+	const lots = useLiveQuery(
+		() => (foreign ? listCurrencyLots(id, foreign) : []),
+		[id, foreign],
+	)?.filter(lot => lot.remaining)
+	const outdated = useLiveQuery(() => outdatedValues(id), [id])
 	const statementsQuery = useLiveQuery(
 		() => listStatements({ account_id: id, query }),
 		[id, query],
@@ -125,7 +136,9 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 					}}
 				/>
 
-				{account.unallocated_count || account.pending_count ? (
+				{account.unallocated_count ||
+				account.pending_count ||
+				outdated?.statements.length ? (
 					<section
 						aria-label="Review this Account"
 						className="flex flex-wrap items-center gap-2"
@@ -159,6 +172,13 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 								</Button>
 							) : null,
 						)}
+						{outdated?.statements.length ? (
+							<Button variant="outline" size="sm" onClick={() => setReviewing(true)}>
+								<IconifyIcon icon="lucide:arrow-left-right" />
+								{pluralize(outdated.statements.length, `${baseCurrency()} value`)}{" "}
+								to review
+							</Button>
+						) : null}
 					</section>
 				) : null}
 
@@ -237,6 +257,8 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 							})}
 						</fieldset>
 					) : null}
+
+					{lots?.length ? <CurrencyLots lots={lots} /> : null}
 				</div>
 
 				<PaginationHeader
@@ -264,6 +286,15 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 				/>
 			</PageContent>
 
+			{outdated ? (
+				<ReviewValuesDialog
+					accountId={id}
+					plan={outdated}
+					isOpen={reviewing}
+					setIsOpen={setReviewing}
+				/>
+			) : null}
+
 			{openStatement ? (
 				<StatementDialog
 					statement={openStatement}
@@ -274,5 +305,36 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 				/>
 			) : null}
 		</>
+	)
+}
+
+function CurrencyLots({ lots }: { lots: CurrencyLot[] }) {
+	return (
+		<section aria-label="Left at each rate" className="grid gap-2 border-t pt-4">
+			<h3 className="text-xs text-muted-foreground">Left at each rate</h3>
+			<ul className="grid gap-2 text-xs @2xl/page:max-w-xl">
+				{lots.map(lot => (
+					<li
+						key={lot.id}
+						className="flex items-baseline justify-between gap-4 tabular-nums"
+					>
+						<span className="grid min-w-0">
+							<span className="font-medium">{formatRate(lot) ?? "No rate"}</span>
+							<span className="truncate text-muted-foreground">
+								{lot.datetime
+									? `${DateTime.fromSQL(lot.datetime).toFormat("d MMM yyyy")} · ${lot.description}`
+									: "Opening balance"}
+							</span>
+						</span>
+						<span className="grid shrink-0 justify-items-end">
+							<span className="font-medium">
+								{formatCurrency(lot.remaining, lot.currency)}
+							</span>
+							<span className="text-muted-foreground">of {formatMoney(lot)}</span>
+						</span>
+					</li>
+				))}
+			</ul>
+		</section>
 	)
 }

@@ -1,6 +1,8 @@
+import { useLiveQuery } from "dexie-react-hooks"
 import { DateTime } from "luxon"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
+import { paymentLabel } from "@/components/dialogs/foreign-values"
 import { PreviewSection } from "@/components/dialogs/item-preview"
 import DatetimeField from "@/components/form/datetime-field"
 import MoneyField from "@/components/form/money-field"
@@ -25,15 +27,15 @@ import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { bankMeta } from "@/lib/banks"
 import {
 	type ForeignCurrency,
-	heldMoney,
 	type Money,
 	moneyIn,
 	sgdAtRate,
-	spentAtRate,
 	usualCurrency,
 } from "@/lib/currencies"
 import { cn } from "@/lib/utils"
 import type { AccountActivity } from "@/logic/accounts"
+import { ENTERED_VALUE, moneyQuotes } from "@/logic/currency-lots"
+import { refundablePayments } from "@/logic/foreign-values"
 import { createStatement, deleteStatement, updateStatement } from "@/logic/statements"
 import { deleteFailureMessage } from "@/logic/validate"
 import type { Account, Statement } from "@/types"
@@ -99,12 +101,14 @@ export function StatementEntryForm({
 						native_amount: statement.native_amount,
 					} as Money,
 					description: statement.description,
+					rate_from: statement.rate_from,
 				}
 			: {
 					account_id: accounts[0]?.id ?? "",
 					datetime: DateTime.now().startOf("day").toFormat("yyyy-MM-dd'T'HH:mm"),
 					money: moneyIn(0, usualCurrency(accounts[0])),
 					description: "",
+					rate_from: undefined as string | undefined,
 				},
 	)
 	const [armed, setArmed] = useState(false)
@@ -126,10 +130,35 @@ export function StatementEntryForm({
 			money: moneyIn(current.money.amount, usualCurrency(accounts[0])),
 		}))
 	}
-	const convert = (account_id: string) => (native: number, currency: ForeignCurrency) => {
-		if (statement?.currency === currency) return sgdAtRate(native, statement)
-		const account = accounts.find(account => account.id === account_id)
-		return account && spentAtRate(native, heldMoney(account, currency))
+
+	const quotes = useLiveQuery(() => moneyQuotes(), [])
+	const quoteFor = (changes: Partial<typeof values & Money> = {}) =>
+		quotes?.({ id: statement?.id, ...values, ...values.money, ...changes })
+	// An edit that leaves the money alone must not change what it was worth.
+	const [requoted, setRequoted] = useState(!statement)
+	const entered = values.rate_from === ENTERED_VALUE
+	const quote = requoted && !entered ? quoteFor() : undefined
+	const money = quote ? { ...values.money, amount: quote.amount } : values.money
+	const refundable = useLiveQuery(
+		() =>
+			statement ? [] : refundablePayments(values.account_id, values.money, values.datetime),
+		[statement, values.account_id, values.money, values.datetime],
+	)
+	const refunded = refundable?.find(({ id }) => id === values.rate_from)
+	if (!statement && refundable && values.rate_from && !entered && !refunded)
+		setValues(current => ({ ...current, rate_from: undefined }))
+	const convert = (account_id: string) => (native: number, currency: ForeignCurrency) =>
+		(entered ? undefined : quoteFor({ account_id, currency, native_amount: native })?.amount) ??
+		(statement?.currency === currency ? sgdAtRate(native, statement) : undefined)
+	const changeMoney = (next: Money) => {
+		const recosted = next.currency !== money.currency
+		const typed = !recosted && next.native_amount === money.native_amount
+		if (!typed) setRequoted(true)
+		setValue("money", next)
+		setValue(
+			"rate_from",
+			recosted ? undefined : typed && quoteFor() ? ENTERED_VALUE : values.rate_from,
+		)
 	}
 
 	const setValue = <TKey extends keyof typeof values>(
@@ -148,8 +177,7 @@ export function StatementEntryForm({
 
 		await run(async () => {
 			try {
-				const { money, ...details } = values
-				const input = { ...details, ...money }
+				const input = { ...values, ...money }
 				if (statement) await updateStatement(statement.id, input)
 				else await createStatement(input)
 				onDone()
@@ -224,7 +252,7 @@ export function StatementEntryForm({
 					onChange={value => {
 						setValue("account_id", value)
 						if (statement) return
-						const { money } = values
+						setValue("rate_from", undefined)
 						const usual = usualCurrency(selected)
 						setValue(
 							"money",
@@ -248,13 +276,30 @@ export function StatementEntryForm({
 					key={values.account_id}
 					id="amount"
 					label="Amount"
-					value={values.money}
+					value={money}
 					currencySelect
 					errors={getApiFieldErrors("amount")}
 					nativeErrors={getApiFieldErrors("native_amount")}
 					convert={convert(values.account_id)}
-					onChange={value => setValue("money", value)}
+					parts={quote?.parts}
+					onChange={changeMoney}
 				/>
+				{refundable?.length ? (
+					<SelectField
+						id="rate_from"
+						label="Refund of"
+						placeholder="Not a refund"
+						value={refunded?.id ?? ""}
+						items={[
+							{ value: "", label: "Not a refund" },
+							...refundable.map(payment => ({
+								value: payment.id,
+								label: paymentLabel(payment),
+							})),
+						]}
+						onChange={value => setValue("rate_from", value || undefined)}
+					/>
+				) : null}
 				<TextareaField
 					id="description"
 					label="Description"

@@ -1,11 +1,11 @@
 diff --git a/src/logic/statements.ts b/src/logic/statements.ts
 --- a/src/logic/statements.ts
 +++ b/src/logic/statements.ts
-@@ -223,7 +223,6 @@
+@@ -249,7 +249,6 @@
  		[db.statements, db.accounts, db.allocations, db.duplicate_dismissals],
  		async () => {
  			await editableStatement(id)
 -			await db.allocations.where("statement_id").equals(id).delete()
  			await removeStatementDismissals([id])
+ 			await moveRates([id])
  			await db.statements.delete(id)
- 		},

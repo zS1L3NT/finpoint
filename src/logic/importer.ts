@@ -2,8 +2,8 @@
 // Invariants: files are read before the IndexedDB transaction opens; a row matches a stored one by
 // Account, time, description and amount (indexed banks also by position in the day), and any bad
 // row rejects the whole import; Revolut skips REVERTED and imports PENDING as Pending (D-096);
-// Revolut money in another currency is valued only at rates the user paid: its own exchange, then
-// the average cost of what the Account holds, then the nearest exchange, then a rate they enter;
+// Revolut money in another currency is valued only at rates the user paid: its own exchange, then,
+// for money out, the exchanges it came from, then the nearest exchange, then a rate they enter;
 // Revolut writes times on the phone's clock, so a file is moved onto the clock already stored;
 // one Revolut export can miss rows another has, so the chosen files are combined before they are read.
 
@@ -15,6 +15,7 @@ import type { BankId } from "@/lib/banks"
 import {
 	baseCurrency,
 	type ForeignCurrency,
+	type ForeignMoney,
 	heldMoney,
 	isCurrency,
 	type Money,
@@ -24,6 +25,7 @@ import {
 } from "@/lib/currencies"
 import { round2 } from "@/lib/utils"
 import { ensureAccount, getAccount } from "@/logic/accounts"
+import { costPayments, currencyRows, nextIndex } from "@/logic/currency-lots"
 import { newId } from "@/logic/shared"
 import { ValidationError, Validator } from "@/logic/validate"
 
@@ -46,6 +48,9 @@ type Parsed = Money & {
 	datetime: string
 	description: string
 	is_pending?: number
+	id?: string
+	index?: number
+	rate_from?: string
 }
 type RevolutState = keyof typeof REVOLUT_STATES
 type RevolutRow = { data: Parsed; started: string; exchange: boolean; state: RevolutState }
@@ -325,7 +330,7 @@ async function valueForeign(
 	const foreign = rows.filter(({ data }) => data.currency)
 	if (!foreign.length) return
 
-	const known = new Map(stored.map(s => [`${s.datetime}\n${activityKey(s)}`, s.amount]))
+	const known = new Map(stored.map(s => [`${s.datetime}\n${activityKey(s)}`, s]))
 	const otherSide = (row: RevolutRow) =>
 		row.exchange
 			? rows.find(
@@ -354,6 +359,60 @@ async function valueForeign(
 			.sort((a, b) => away(a) - away(b))[0]?.money
 	}
 
+	const saved = await currencyRows(accountId)
+	const added: (Parsed & ForeignMoney & { id: string; index: number; is_pending: number })[] = []
+	const add = (id: string, data: Parsed) => {
+		const { currency, native_amount } = data
+		if (!currency || native_amount === undefined) return
+		data.index = nextIndex(
+			[...saved(currency).rows, ...added.filter(row => row.currency === currency)],
+			data.datetime,
+		)
+		data.id = id
+		added.push(
+			Object.assign(data, {
+				currency,
+				native_amount,
+				id,
+				index: data.index,
+				is_pending: data.is_pending ?? 0,
+			}),
+		)
+	}
+	const costOf = (id: string, currency: ForeignCurrency) => {
+		const { opening, rows } = saved(currency)
+		const { costs } = costPayments(opening, [
+			...rows,
+			...added.filter(row => row.currency === currency),
+		])
+		return costs.get(id)
+	}
+	const refundedBy = ({ data, exchange }: RevolutRow, currency: ForeignCurrency) =>
+		nativeAmount(data) > 0 && !exchange
+			? [...saved(currency).rows, ...added]
+					.filter(
+						row =>
+							row.currency === currency &&
+							row.native_amount <= -nativeAmount(data) &&
+							row.datetime <= data.datetime &&
+							revolutDescriptionKey(row.description) ===
+								revolutDescriptionKey(data.description),
+					)
+					.sort((a, b) => b.datetime.localeCompare(a.datetime))[0]
+			: undefined
+	const boughtFor = (row: RevolutRow) => {
+		const other = nativeAmount(row.data) > 0 ? otherSide(row) : undefined
+		return other && !other.data.currency ? -other.data.amount : undefined
+	}
+	// Every exchange first: a payment made before one can still have come out of it.
+	for (const row of foreign) {
+		const bought = boughtFor(row)
+		if (bought && !known.has(`${row.data.datetime}\n${activityKey(row.data)}`)) {
+			row.data.amount = bought
+			add(newId(), row.data)
+		}
+	}
+
 	let held: Parameters<typeof withMoney>[0] = await getAccount(accountId)
 	const missing = new Set<ForeignCurrency>()
 	// Money out first, so an exchange between two foreign currencies knows what it cost.
@@ -365,23 +424,36 @@ async function valueForeign(
 		const { currency } = data
 		if (!currency) continue
 		const before = known.get(`${data.datetime}\n${activityKey(data)}`)
-		if (before !== undefined) {
-			data.amount = before
+		if (before) {
+			data.amount = before.amount
+			data.rate_from = before.rate_from
+			continue
+		}
+		if (boughtFor(row)) {
+			held = withMoney(held, data)
 			continue
 		}
 		const native = nativeAmount(data)
+		const id = newId()
+		if (native < 0) add(id, data)
+		const cost = native < 0 ? costOf(id, currency) : undefined
+		const refunded = refundedBy(row, currency)
+		if (refunded) data.rate_from = refunded.id
 		const paid = native > 0 ? otherSide(row)?.data.amount : undefined
 		const rates = [
-			native < 0 ? heldMoney(held, currency) : nearestRate(data),
-			native < 0 ? nearestRate(data) : heldMoney(held, currency),
+			refunded,
+			nearestRate(data),
+			heldMoney(held, currency),
 			entered.find(rate => rate.currency === currency),
 		]
 		const value = paid
 			? -paid
-			: rates.reduce<number | undefined>(
-					(found, rate) => found ?? (rate && sgdAtRate(native, rate)),
-					undefined,
-				)
+			: cost && !cost.uncovered
+				? cost.amount
+				: rates.reduce<number | undefined>(
+						(found, rate) => found ?? (rate && sgdAtRate(native, rate)),
+						undefined,
+					)
 		if (value === undefined) {
 			missing.add(currency)
 			continue
@@ -389,6 +461,7 @@ async function valueForeign(
 		// A few won are worth less than a cent, but money never has a base value of nothing.
 		data.amount = value || (native && Math.sign(native) * 0.01)
 		held = withMoney(held, data)
+		if (native > 0) add(id, data)
 	}
 	const validator = new Validator()
 	for (const currency of missing) {
@@ -483,7 +556,7 @@ async function upsertIndexed(
 				id: newId(),
 				...data,
 				is_pending: data.is_pending ?? 0,
-				index: withIndex ? index : 0,
+				index: withIndex ? index : (data.index ?? 0),
 			})
 		}
 	}
