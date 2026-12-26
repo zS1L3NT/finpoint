@@ -812,6 +812,17 @@ test("Import: a leftover Pending copy pairs with the Confirmed Statement that ha
 	])
 })
 
+test("Import: of two Pending copies with one left over, the one without Allocations goes", async () => {
+	await revolut(travelFile(travelRow("11 08:00:00", "Top Up", 50)))
+	await storeTrams(["first", 0], ["second", 0], ["bare", 1], ["allocated", 1])
+	await allocate("Ride", "allocated")
+
+	expect(await revolut(taps("COMPLETED", "COMPLETED", "PENDING"))).toEqual(added(0, 3))
+	expect((await listStatements({ is_pending: true })).map(s => s.id)).toEqual(["allocated"])
+	expect(await trams()).toEqual(["COMPLETED", "COMPLETED", "PENDING"])
+	expect(await allocations()).toEqual([["allocated", -3]])
+})
+
 test("Import: a Pending copy stays when both copies have Allocations, their values differ or the file does not settle it", async () => {
 	await revolut(travelFile(travelRow("11 08:00:00", "Top Up", 50)))
 	await storeTrams(["pending", 1], ["confirmed", 0])
