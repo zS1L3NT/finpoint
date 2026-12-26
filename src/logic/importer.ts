@@ -5,7 +5,9 @@
 // Revolut money in another currency is valued only at rates the user paid: its own exchange, then
 // the average cost of what the Account holds, then the nearest exchange, then a rate they enter;
 // Revolut writes times on the phone's clock, so a file is moved onto the clock already stored;
-// one Revolut export can miss rows another has, so the chosen files are combined before they are read.
+// one Revolut export can miss rows another has, so the chosen files are combined before they are read;
+// identical Revolut payments are told apart only by how many there are, so a completed one confirms a
+// stored Pending Statement in place, and a Pending copy goes only when the files list fewer payments.
 
 import { DateTime } from "luxon"
 import Papa from "papaparse"
@@ -24,7 +26,9 @@ import {
 } from "@/lib/currencies"
 import { round2 } from "@/lib/utils"
 import { ensureAccount, getAccount } from "@/logic/accounts"
+import { replacementReason, replacePendingStatement } from "@/logic/replacements"
 import { newId } from "@/logic/shared"
+import { deleteStatement } from "@/logic/statements"
 import { ValidationError, Validator } from "@/logic/validate"
 
 export type ImportResult = { imported: number; reindexed: number; skipped: number }
@@ -66,7 +70,8 @@ export async function importStatements(input: ImportInput): Promise<ImportResult
 
 	// Read files before opening IndexedDB's transaction; file I/O can outlive it.
 	const exports = await Promise.all(input.files.map(readFile))
-	return db.transaction("rw", [db.accounts, db.statements, db.allocations], async () => {
+	const tables = [db.accounts, db.statements, db.allocations, db.duplicate_dismissals]
+	return db.transaction("rw", tables, async () => {
 		const totals = { imported: 0, reindexed: 0, skipped: 0 }
 		for (const files of parser.combined ? [exports] : exports.map(data => [data])) {
 			const { rows, skipped = 0 } = await parser.parse(files, input)
@@ -271,6 +276,9 @@ function clockShift(rows: RevolutRow[], stored: StatementRow[], combined: Revolu
 // A later state wins when two files disagree about one row.
 const REVOLUT_STATES = { PENDING: 0, COMPLETED: 1, REVERTED: 2 }
 
+const latestFirst = (a: RevolutRow, b: RevolutRow) =>
+	REVOLUT_STATES[b.state] - REVOLUT_STATES[a.state]
+
 /** Every row of the files once, all on the stored clock. */
 function combineFiles(files: RevolutRow[][], stored: StatementRow[]) {
 	const combined: RevolutRow[] = []
@@ -289,8 +297,8 @@ function combineFiles(files: RevolutRow[][], stored: StatementRow[]) {
 		)
 		const [rows = []] = waiting.splice(next, 1)
 		const shift = shiftOf(rows) ?? 0
-		const before = [...combined]
-		for (const row of rows) {
+		const before = combined.toSorted(latestFirst)
+		for (const row of rows.toSorted(latestFirst)) {
 			if (row.exchange) exchangeShifts.set(row.started, shift)
 			if (shift) {
 				row.data.datetime = DateTime.fromFormat(row.data.datetime, MINUTE, { zone: "utc" })
@@ -313,6 +321,66 @@ function combineFiles(files: RevolutRow[][], stored: StatementRow[]) {
 		}
 	}
 	return combined
+}
+
+/** Brings stored Pending Statements up to date with the files, and the files' rows with what is stored. */
+async function settlePending(rows: RevolutRow[], stored: StatementRow[]) {
+	const groups = new Map<string, { listed: RevolutRow[]; same: StatementRow[] }>()
+	const groupOf = (row: Parsed | StatementRow) => {
+		const key = `${row.datetime}\n${activityKey(row)}`
+		const group = groups.get(key) ?? { listed: [], same: [] }
+		groups.set(key, group)
+		return group
+	}
+	for (const row of rows) groupOf(row.data).listed.push(row)
+	for (const statement of stored) groupOf(statement).same.push(statement)
+
+	for (const { listed, same } of groups.values()) {
+		if (!listed.length || !same.length) continue
+		const allocations = await db.allocations
+			.where("statement_id")
+			.anyOf(same.map(s => s.id))
+			.toArray()
+		const allocationsOf = ({ id }: StatementRow) =>
+			allocations.filter(a => a.statement_id === id)
+		const allocatedFirst = same.toSorted(
+			(a, b) => allocationsOf(b).length - allocationsOf(a).length,
+		)
+		const confirmed = allocatedFirst.filter(s => s.is_pending === 0)
+		const pending = allocatedFirst.filter(s => s.is_pending === 1)
+		const completed = listed.filter(row => row.state === "COMPLETED").length
+
+		const alreadyConfirmed = listed
+			.filter(row => row.state === "PENDING")
+			.slice(0, Math.max(0, confirmed.length - completed))
+		for (const row of alreadyConfirmed) row.state = "COMPLETED"
+
+		for (const { id } of pending.splice(0, Math.max(0, completed - confirmed.length))) {
+			await db.statements.update(id, { is_pending: 0 })
+		}
+
+		let leftover = Math.min(completed, same.length - listed.length)
+		for (const copy of pending.reverse()) {
+			if (leftover <= 0) break
+			const moving = allocationsOf(copy)
+			const kept = confirmed.findIndex(
+				s =>
+					s.amount === copy.amount &&
+					(!moving.length ||
+						!replacementReason(
+							{ ...s, is_pending: false },
+							{ ...copy, is_pending: true },
+							moving,
+							allocationsOf(s),
+						)),
+			)
+			const [keeper] = kept === -1 ? [] : confirmed.splice(kept, 1)
+			if (!keeper) continue
+			if (allocationsOf(keeper).length) await deleteStatement(copy.id)
+			else await replacePendingStatement(keeper.id, copy.id)
+			leftover--
+		}
+	}
 }
 
 /** Fills in the base value of every row in another currency. */
@@ -712,7 +780,9 @@ const parsers = {
 			const id = await selectedAccount(input.accountId, input.accountName, "Revolut")
 			const stored = await db.statements.where("account_id").equals(id).toArray()
 			const read = files.map(data => revolutRows(data, id))
-			const rows = combineFiles(read, stored).filter(row => row.state !== "REVERTED")
+			const combined = combineFiles(read, stored)
+			await settlePending(combined, stored)
+			const rows = combined.filter(row => row.state !== "REVERTED")
 			for (const { data, state } of rows) data.is_pending = state === "PENDING" ? 1 : 0
 			await valueForeign(id, rows, stored, input.rates ?? [])
 			return { rows: rows.map(({ data }) => data), skipped: read.flat().length - rows.length }
