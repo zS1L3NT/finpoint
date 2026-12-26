@@ -3,6 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks"
 import { AnimatePresence, motion } from "framer-motion"
 import { useMemo, useState } from "react"
+import { toast } from "sonner"
 import StatementDialog from "@/components/dialogs/statement"
 import StatementReplacementReviewDialog, {
 	dateDifferenceLabel,
@@ -45,8 +46,13 @@ import {
 	selectableAccounts,
 } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
+import { restoreDuplicatePair } from "@/logic/duplicates"
 import { paginateItems, parsePage, parsePageSize } from "@/logic/pagination"
-import { replacementCandidates, suggestedReplacementCounts } from "@/logic/replacements"
+import {
+	replacementCandidates,
+	separateBankCopy,
+	suggestedReplacementCounts,
+} from "@/logic/replacements"
 import { SAME_ACTIVITY } from "@/logic/similarity"
 import { listStatements } from "@/logic/statements"
 import type {
@@ -170,6 +176,16 @@ export default function AllocatorPendingPage() {
 			candidate_page: null,
 			candidate_query: null,
 		})
+	}
+
+	const separate = async (operation: () => Promise<void>) => {
+		try {
+			await operation()
+		} catch (cause) {
+			toast.error(
+				cause instanceof Error ? cause.message : "Unable to update these Statements.",
+			)
+		}
 	}
 
 	const clearQueueFilters = () =>
@@ -460,6 +476,22 @@ export default function AllocatorPendingPage() {
 										error={candidates?.error ?? null}
 										scope={candidateScope}
 										onReview={setReviewStatement}
+										onSeparate={copy =>
+											separate(() =>
+												separateBankCopy(
+													selectedPendingStatement.id,
+													copy.id,
+												),
+											)
+										}
+										onRestore={copy =>
+											separate(() =>
+												restoreDuplicatePair(
+													selectedPendingStatement.id,
+													copy.id,
+												),
+											)
+										}
 										onPage={page =>
 											setParams({
 												candidate_page: page === 1 ? null : String(page),
@@ -559,14 +591,16 @@ function PendingCard({
 				<span
 					className={cn(
 						"font-medium",
-						statement.suggestion_count
+						statement.pending_pair || statement.suggestion_count
 							? "text-emerald-700 dark:text-emerald-400"
 							: "text-muted-foreground",
 					)}
 				>
-					{statement.suggestion_count
-						? `${statement.suggestion_count} suggested match${statement.suggestion_count === 1 ? "" : "es"}`
-						: "No suggested match"}
+					{statement.pending_pair
+						? "Bank copy found"
+						: statement.suggestion_count
+							? `${statement.suggestion_count} suggested match${statement.suggestion_count === 1 ? "" : "es"}`
+							: "No suggested match"}
 				</span>
 			</span>
 		</button>
@@ -578,12 +612,16 @@ function CandidateResults({
 	error,
 	scope,
 	onReview,
+	onSeparate,
+	onRestore,
 	onPage,
 }: {
 	data: CandidatePage | null
 	error: string | null
 	scope: string
 	onReview: (statement: Statement) => void
+	onSeparate: (statement: Statement) => void
+	onRestore: (statement: Statement) => void
 	onPage: (page: number) => void
 }) {
 	const [openStatement, setOpenStatement] = useState<Statement | null>(null)
@@ -679,6 +717,14 @@ function CandidateResults({
 									{statement.similarity >= SAME_ACTIVITY ? (
 										<span className="text-creative">· Similar description</span>
 									) : null}
+									{statement.is_bank_copy ? (
+										<span className="text-creative">· Likely bank copy</span>
+									) : null}
+									{statement.is_separate ? (
+										<span className="text-muted-foreground">
+											· Marked not a match
+										</span>
+									) : null}
 								</div>
 								<p
 									className={cn(
@@ -688,10 +734,34 @@ function CandidateResults({
 											: "text-muted-foreground",
 									)}
 								>
-									{statement.disabled_reason}
+									{statement.removes_allocations
+										? "Has its own Allocations, so the Pending Statement's are removed."
+										: statement.disabled_reason}
 								</p>
 							</div>
-							<div className="flex items-center justify-end gap-1">
+							<div className="flex flex-wrap items-center justify-end gap-1">
+								{statement.is_bank_copy ? (
+									<Button
+										variant="ghost"
+										size="sm"
+										onClick={() => onSeparate(statement)}
+									>
+										<IconifyIcon icon="lucide:split" data-icon="inline-start" />
+										Not a match
+									</Button>
+								) : statement.is_separate ? (
+									<Button
+										variant="ghost"
+										size="sm"
+										onClick={() => onRestore(statement)}
+									>
+										<IconifyIcon
+											icon="lucide:undo-2"
+											data-icon="inline-start"
+										/>
+										Suggest again
+									</Button>
+								) : null}
 								<Button
 									variant="ghost"
 									size="icon-sm"

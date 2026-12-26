@@ -15,7 +15,7 @@ Workflows turn Statements into Records. Allocate to Records picks Statements and
 ## How to get to it (user POV)
 
 - Open `/allocator` (Allocate to Records), `/allocator/pending` (Replace pending) or `/allocator/duplicates` (Fix Duplicates). The tabs move between them.
-- Follow a Duplicate badge on a Statement to its own pair in Fix Duplicates. A Pending Statement carries it once its confirmed copy is here.
+- Follow a Duplicate? badge on a Statement to its pair in Fix Duplicates, or a Replace? badge to its Pending Statement in Replace Pending.
 
 ## Driving it with Playwright
 
@@ -26,7 +26,7 @@ Preconditions:
 
 - **Plain run.** Run `PLAYWRIGHT_SERVER=production bun run test:e2e -- tests/features/workflows.e2e.ts --project=desktop --project=mobile --workers=6`.
 - **Motion run.** Run `PLAYWRIGHT_SERVER=production PLAYWRIGHT_ANIMATIONS=1 bun run test:e2e -- tests/features/workflows.e2e.ts --workers=1`. Seven tests carry `@motion`.
-- **Logic.** Run `bun test tests/logic/statements.test.ts tests/logic/duplicates.test.ts tests/logic/incomplete-records.test.ts`.
+- **Logic.** Run `bun test tests/logic/statements.test.ts tests/logic/duplicates.test.ts tests/logic/pending-copies.test.ts tests/logic/incomplete-records.test.ts`.
 - **Mutation.** If you changed `src/logic/duplicates.ts` or `replacements.ts`, run `bun run mutation -- duplicates replacements` and report the scores against the 75% bar.
 - **Proof.** Report each `N passed` line.
 

@@ -1,9 +1,10 @@
 diff --git a/src/logic/statement-enrichment.ts b/src/logic/statement-enrichment.ts
+index ee27989f..244f1763 100644
 --- a/src/logic/statement-enrichment.ts
 +++ b/src/logic/statement-enrichment.ts
-@@ -7,7 +7,7 @@
- import { type AccountRow, type AllocationRow, db, type StatementRow } from "@/data/db"
+@@ -8,7 +8,7 @@ import { type AccountRow, type AllocationRow, db, type StatementRow } from "@/da
  import { round2 } from "@/lib/utils"
+ import { type PendingPair, pendingPairs } from "@/logic/pending-copies"
  
 -const CARD_NUMBER = /\b\d{4}-\d{4}-\d{4}-(\d{4})\b/g
 +const CARD_NUMBER = /\b\d{4}-\d{4}-\d{4}-(\d{4})\b/

@@ -77,9 +77,15 @@ export default function StatementReplacementReviewDialog({
 
 		await run(async () => {
 			try {
-				await replacePendingStatement(review.statement.id, review.pending_statement.id)
+				await replacePendingStatement(
+					review.statement.id,
+					review.pending_statement.id,
+					review.removes_allocations,
+				)
 				toast.success("Pending Statement replaced.", {
-					description: "Its Allocations now belong to the imported Statement.",
+					description: review.removes_allocations
+						? "The imported Statement kept its own Allocations."
+						: "Its Allocations now belong to the imported Statement.",
 				})
 				setIsOpen(false)
 				onConfirmed()
@@ -142,7 +148,12 @@ export default function StatementReplacementReviewDialog({
 								<div>
 									<Amount label="Moving" amount={review.allocated_amount} />
 									<p className="mt-1 text-muted-foreground">
-										{pluralize(review.allocations.length, "Allocation")}
+										{pluralize(
+											review.removes_allocations
+												? 0
+												: review.allocations.length,
+											"Allocation",
+										)}
 									</p>
 								</div>
 								<div className="space-y-1">
@@ -177,9 +188,11 @@ export default function StatementReplacementReviewDialog({
 							{review.allocations.length ? (
 								<section className="space-y-3">
 									<h3 className="text-sm font-medium">
-										{review.can_replace
-											? `${pluralize(review.allocations.length, "Allocation")} ready to move`
-											: "Affected Records"}
+										{review.removes_allocations
+											? `${pluralize(review.allocations.length, "Allocation")} removed, because the imported Statement has its own`
+											: review.can_replace
+												? `${pluralize(review.allocations.length, "Allocation")} ready to move`
+												: "Affected Records"}
 									</h3>
 									{review.allocations.map(record => (
 										<div

@@ -23,6 +23,7 @@ import {
 	tallyAllocations,
 } from "@/logic/incomplete-records"
 import { loadLocations, placeLocation, pruneLocations } from "@/logic/locations"
+import { pendingPairs } from "@/logic/pending-copies"
 import { resolveRecordChoices } from "@/logic/record-choices"
 import { inferRecordDatetime } from "@/logic/record-defaults"
 import { inPeriod, inputToStored, newId } from "@/logic/shared"
@@ -305,13 +306,14 @@ export async function getRecord(id: string): Promise<RecordDetail> {
 	const totals = tallyStatementAllocations(statementAllocations)
 	const accounts = new Map(accountRows.map(a => [a.id, a]))
 	const duplicates = await duplicateStatementIds(accountRows)
+	const pairs = await pendingPairs()
 
 	return {
 		...enriched,
 		statements: statements
 			.map(statement => ({
 				...statement,
-				...enrichStatement(statement, totals, duplicates, accounts),
+				...enrichStatement(statement, totals, duplicates, accounts, pairs),
 				pivot: { amount: amountByStatement.get(statement.id) ?? 0 },
 			}))
 			.sort(compareStatements),

@@ -1,0 +1,13 @@
+diff --git a/src/logic/statement-enrichment.ts b/src/logic/statement-enrichment.ts
+index ee27989f..ed4b21e0 100644
+--- a/src/logic/statement-enrichment.ts
++++ b/src/logic/statement-enrichment.ts
+@@ -53,7 +53,7 @@ export function enrichStatement(
+ 	const allocable = allocableAmount(statement, totals)
+ 	return {
+ 		id: statement.id,
+-		pending_pair: pairs.get(statement.id)?.pending_id ?? null,
++		pending_pair: null,
+ 		datetime: statement.datetime,
+ 		index: statement.index,
+ 		description: maskDescription(statement.description),

@@ -2,14 +2,16 @@
 // one, the ranked candidates and their review, and the replacement itself.
 // Invariants: same Account, a confirmed Statement with no Allocations, the same direction, and room
 // for the pending Allocations; the pending Allocations move to the replacement and the Pending
-// Statement is deleted in one transaction; candidates rank by the Statement similarity model
+// Statement is deleted in one transaction; only a bank copy may have Allocations: it keeps them, and
+// the pending ones go only when the caller says so; the bank copy leads the candidates, and the rest rank by the Statement similarity model
 // (D-082), and suggestions follow the description or an equal amount, never a date window.
 
 import { db, type StatementRow } from "@/data/db"
 import { duplicateStatementIds, removeStatementDismissals } from "@/logic/duplicates"
 import { paginateItems } from "@/logic/pagination"
+import { pendingPairs, separatePairs } from "@/logic/pending-copies"
 import { getRecord } from "@/logic/records"
-import { toCents } from "@/logic/shared"
+import { pairIds, pairKey, toCents } from "@/logic/shared"
 import { descriptionSimilarity, SAME_ACTIVITY } from "@/logic/similarity"
 import { enrichStatements, maskDescription } from "@/logic/statement-enrichment"
 import { ValidationError } from "@/logic/validate"
@@ -95,7 +97,21 @@ export function replacementComparison(
 	}
 }
 
-export async function replacePendingStatement(statementId: string, pendingId: string) {
+/** The Allocations the replacement rules weigh: none when a bank copy keeps its own. */
+function weighAllocations<T>(isBankCopy: boolean, pendingAllocations: T[], copyAllocations: T[]) {
+	const keepsOwn = isBankCopy && copyAllocations.length > 0
+	return {
+		moving: keepsOwn ? [] : pendingAllocations,
+		blocking: keepsOwn ? [] : copyAllocations,
+		removes_allocations: keepsOwn && pendingAllocations.length > 0,
+	}
+}
+
+export async function replacePendingStatement(
+	statementId: string,
+	pendingId: string,
+	removeAllocations = false,
+) {
 	return db.transaction(
 		"rw",
 		[db.statements, db.allocations, db.duplicate_dismissals],
@@ -111,13 +127,21 @@ export async function replacePendingStatement(statementId: string, pendingId: st
 				.where("statement_id")
 				.equals(pendingId)
 				.toArray()
-			ensureCanReplace(
-				{ ...statement, is_pending: statement.is_pending === 1 },
-				{ ...pending, is_pending: pending.is_pending === 1 },
+			const isBankCopy = (await pendingPairs()).get(pendingId)?.copy_id === statementId
+			const { moving, blocking, removes_allocations } = weighAllocations(
+				isBankCopy && (removeAllocations || !pendingAllocations.length),
 				pendingAllocations,
 				statementAllocations,
 			)
+			ensureCanReplace(
+				{ ...statement, is_pending: statement.is_pending === 1 },
+				{ ...pending, is_pending: pending.is_pending === 1 },
+				moving,
+				blocking,
+			)
 
+			if (removes_allocations)
+				await db.allocations.where("statement_id").equals(pendingId).delete()
 			await db.allocations
 				.where("statement_id")
 				.equals(pendingId)
@@ -130,6 +154,17 @@ export async function replacePendingStatement(statementId: string, pendingId: st
 			return replacement
 		},
 	)
+}
+
+export async function separateBankCopy(pendingId: string, copyId: string) {
+	await db.transaction("rw", [db.statements, db.duplicate_dismissals], async () => {
+		if ((await pendingPairs()).get(pendingId)?.copy_id !== copyId)
+			throw new ValidationError({
+				statement: ["This is no longer the likely match. Check the list again."],
+			})
+		const [statement_id, other_statement_id] = pairIds(pendingId, copyId)
+		await db.duplicate_dismissals.put({ statement_id, other_statement_id })
+	})
 }
 
 const enrich = (statements: StatementRow[]) => enrichStatements(statements, duplicateStatementIds)
@@ -171,18 +206,26 @@ async function replacementSimilarity() {
 	}
 }
 
+async function replacementContext() {
+	return {
+		similarity: await replacementSimilarity(),
+		pairs: await pendingPairs(),
+		separate: await separatePairs(),
+	}
+}
+
 export async function replacementCandidates(pendingId: string, options: ReplacementOptions = {}) {
-	return rankReplacements(pendingId, options, await replacementSimilarity())
+	return rankReplacements(pendingId, options, await replacementContext())
 }
 
 export async function suggestedReplacementCounts(pendingIds: string[]) {
 	const counts: Record<string, number> = {}
-	const similarity = await replacementSimilarity()
+	const context = await replacementContext()
 	for (const id of pendingIds) {
 		const pending = await db.statements.get(id)
 		if (pending?.is_pending !== 1) continue
 		counts[id] = (
-			await rankReplacements(id, { scope: "suggested", per_page: 1 }, similarity)
+			await rankReplacements(id, { scope: "suggested", per_page: 1 }, context)
 		).total
 	}
 	return counts
@@ -191,7 +234,7 @@ export async function suggestedReplacementCounts(pendingIds: string[]) {
 async function rankReplacements(
 	pendingId: string,
 	options: ReplacementOptions,
-	similarity: Awaited<ReturnType<typeof replacementSimilarity>>,
+	{ similarity, pairs, separate }: Awaited<ReturnType<typeof replacementContext>>,
 ) {
 	const pending = await db.statements.get(pendingId)
 	if (!pending) throw new Error("Statement not found.")
@@ -206,15 +249,14 @@ async function rankReplacements(
 
 	let rows = await db.statements.where("account_id").equals(pending.account_id).toArray()
 	rows = rows.filter(s => s.is_pending === 0)
-	const allocatedIds = new Set(
-		(
-			await db.allocations
-				.where("statement_id")
-				.anyOf(rows.map(s => s.id))
-				.toArray()
-		).map(a => a.statement_id),
-	)
-	rows = rows.filter(s => !allocatedIds.has(s.id))
+	const copyId = pairs.get(pendingId)?.copy_id
+	const isSeparate = (id: string) => separate.has(pairKey(pendingId, id))
+	const allocated = await db.allocations
+		.where("statement_id")
+		.anyOf(rows.map(s => s.id))
+		.toArray()
+	const allocatedIds = new Set(allocated.map(a => a.statement_id))
+	rows = rows.filter(s => !allocatedIds.has(s.id) || s.id === copyId || isSeparate(s.id))
 
 	if (scope === "suggested")
 		rows = rows.filter(s => (pending.amount > 0 ? s.amount > 0 : s.amount < 0))
@@ -227,20 +269,28 @@ async function rankReplacements(
 	const similarTo = similarity(pendingId)
 
 	let candidates = (await enrich(rows)).map(candidate => {
+		const { moving, blocking, removes_allocations } = weighAllocations(
+			candidate.id === copyId,
+			pendingAllocations,
+			allocated.filter(a => a.statement_id === candidate.id),
+		)
 		const reason = replacementReason(
 			{ ...candidate, account_id: pending.account_id, is_pending: false },
 			pendingShape,
-			pendingAllocations,
-			[],
+			moving,
+			blocking,
 		)
 		return {
 			...candidate,
 			...replacementComparison(
 				{ ...candidate, account_id: pending.account_id, is_pending: false },
 				pendingShape,
-				pendingAllocations,
+				moving,
 			),
 			similarity: similarTo(candidate.id),
+			is_bank_copy: candidate.id === copyId,
+			is_separate: isSeparate(candidate.id),
+			removes_allocations,
 			can_replace: reason === null,
 			disabled_reason: reason,
 		}
@@ -248,10 +298,14 @@ async function rankReplacements(
 
 	if (scope === "suggested")
 		candidates = candidates.filter(
-			c => c.can_replace && (c.similarity >= SAME_ACTIVITY || c.is_exact_amount),
+			c =>
+				c.can_replace &&
+				!c.is_separate &&
+				(c.is_bank_copy || c.similarity >= SAME_ACTIVITY || c.is_exact_amount),
 		)
 	candidates.sort(
 		(a, b) =>
+			Number(b.is_bank_copy) - Number(a.is_bank_copy) ||
 			Number(b.similarity >= SAME_ACTIVITY) - Number(a.similarity >= SAME_ACTIVITY) ||
 			Number(b.is_exact_amount) - Number(a.is_exact_amount) ||
 			b.similarity - a.similarity ||
@@ -282,11 +336,16 @@ export async function replacementReview(pendingId: string, statementId: string) 
 		.equals(statementId)
 		.toArray()
 
+	const { moving, blocking, removes_allocations } = weighAllocations(
+		(await pendingPairs()).get(pendingId)?.copy_id === statementId,
+		pendingAllocations,
+		statementAllocations,
+	)
 	const reason = replacementReason(
 		{ ...statement, is_pending: statement.is_pending === 1 },
 		{ ...pending, is_pending: true },
-		pendingAllocations,
-		statementAllocations,
+		moving,
+		blocking,
 	)
 	const [pendingEnriched, statementEnriched] = await enrich([pending, statement])
 	if (!pendingEnriched || !statementEnriched) throw new Error("Statement not found.")
@@ -304,8 +363,10 @@ export async function replacementReview(pendingId: string, statementId: string) 
 		...replacementComparison(
 			{ ...statement, is_pending: statement.is_pending === 1 },
 			{ ...pending, is_pending: true },
-			pendingAllocations,
+			reason === null && !moving.length ? statementAllocations : moving,
 		),
+		allocated_amount: moving.reduce((sum, a) => sum + toCents(a.amount), 0) / 100,
+		removes_allocations,
 		can_replace: reason === null,
 		disabled_reason: reason,
 	}

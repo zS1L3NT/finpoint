@@ -6,7 +6,7 @@ import { formatRowTime } from "@/components/table/record-columns"
 import { Badge } from "@/components/ui/badge"
 import { formatNative } from "@/lib/currencies"
 import { classForCurrency, cn, formatCurrency, round2 } from "@/lib/utils"
-import { pathAllocatorDuplicates, pathStatement } from "@/routes"
+import { pathAllocatorDuplicates, pathAllocatorPending, pathStatement } from "@/routes"
 import type { Allocation, Statement } from "@/types"
 
 type StatementRow = Statement & { pivot?: Allocation }
@@ -20,8 +20,8 @@ type StatementTableOptions = {
 	native?: boolean
 }
 
-export function pendingStatus({ is_duplicate }: Statement) {
-	return is_duplicate ? "Bank import may already be here" : "Awaiting bank import"
+export function pendingStatus({ pending_pair }: Statement) {
+	return pending_pair ? "Bank copy may be here" : "Awaiting bank import"
 }
 
 export function StatementBadges({
@@ -40,6 +40,17 @@ export function StatementBadges({
 						title="Possible duplicate Statement"
 					>
 						Duplicate?
+					</Link>
+				</Badge>
+			) : statement.pending_pair ? (
+				<Badge variant="destructive" asChild>
+					<Link
+						href={pathAllocatorPending({
+							pending_statement_id: statement.pending_pair,
+						})}
+						title="A Pending Statement and its bank copy may both be here"
+					>
+						Replace?
 					</Link>
 				</Badge>
 			) : null}

@@ -33,6 +33,8 @@ export type Statement = Money & {
 	is_pending: boolean
 	is_unallocated: boolean
 	is_duplicate: boolean
+	/** The Pending Statement of the pair this one is in, itself or the one it is the bank copy of. */
+	pending_pair: string | null
 	account: Account
 }
 
@@ -48,6 +50,11 @@ export type StatementReplacementCandidate = Statement & {
 	remaining_allocable_amount: number
 	/** Description similarity to the Pending Statement, from 0 to 1. */
 	similarity: number
+	is_bank_copy: boolean
+	/** Marked as not the bank copy of this Pending Statement. */
+	is_separate: boolean
+	/** The Pending Statement's Allocations go, because the bank copy has its own. */
+	removes_allocations: boolean
 	can_replace: boolean
 	disabled_reason: string | null
 }

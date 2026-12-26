@@ -129,7 +129,7 @@ test("Statement description: card numbers are masked in lists, details, a Record
 	expect((await getStatement("x")).description).toBe(MASKED)
 	expect((await getRecord(r)).statements.map(s => s.description)).toEqual([MASKED])
 	const group = (await duplicateGroups()).find(g => g.statements.some(s => s.id === "x"))
-	expect(group?.statements.map(s => s.description)).toEqual([MASKED, MASKED, MASKED])
+	expect(group?.statements.map(s => s.description)).toEqual([MASKED, MASKED])
 	expect((await duplicateReview(["x", "y"])).statements.map(s => s.description)).toEqual([
 		MASKED,
 		MASKED,
@@ -138,7 +138,7 @@ test("Statement description: card numbers are masked in lists, details, a Record
 	const pair = (await dismissedDuplicatePairs()).find(p => p.statements.some(s => s.id === "x"))
 	expect(pair?.statements.map(s => s.description)).toEqual([MASKED, MASKED])
 	expect((await replacementCandidates(p, { scope: "all" })).data.map(s => s.description)).toEqual(
-		[MASKED],
+		[MASKED, MASKED],
 	)
 	const review = await replacementReview(p, "y")
 	expect([review.pending_statement.description, review.statement.description]).toEqual([
@@ -401,7 +401,7 @@ test("replacement suggestions: follow the description or an exact amount, with n
 		row("exact-far", { description: "BOOKSHOP", amount: -10, datetime: "2026-08-01 09:00" }),
 		row("unrelated", { description: "BOOKSHOP", amount: -11 }),
 		row("refund", { description: "COFFEE", amount: 10 }),
-		row("taken", { description: "COFFEE", amount: -10 }),
+		row("taken", { description: "COFFEE", amount: -10, datetime: "2026-08-01 09:00" }),
 		row("elsewhere", { account_id: "other", description: "COFFEE" }),
 	)
 	await record(-10, [{ statementId: "taken", amount: -10 }])

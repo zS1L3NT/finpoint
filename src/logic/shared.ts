@@ -19,6 +19,14 @@ export function newId(): string {
 	return crypto.randomUUID()
 }
 
+export function pairIds(a: string, b: string): [string, string] {
+	return a < b ? [a, b] : [b, a]
+}
+
+export function pairKey(a: string, b: string) {
+	return JSON.stringify(pairIds(a, b))
+}
+
 /** "yyyy-MM-ddTHH:mm" (form input) -> "yyyy-MM-dd HH:mm" (stored). */
 export function inputToStored(input: string): string {
 	return input.replace("T", " ")

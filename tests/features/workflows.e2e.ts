@@ -1110,58 +1110,83 @@ test("Duplicate badge: marks each possible duplicate Statement and links to its 
 	await badge.first().click()
 	await expect(page).toHaveURL(/\/allocator\/duplicates\?statement_id=/)
 	await expect(keepRadio(page, "DON DON DONKI PURCHASE 8821")).toBeVisible()
-	await expect(keepRadio(page, "DON DON DONKI 8821 PURCHASE")).toBeVisible()
-})
-
-test("Duplicate badge: a Pending Statement whose confirmed copy is here opens only that pair, and deleting it moves its Allocations", async ({
-	page,
-}) => {
-	const copy = {
-		...pendingStatement,
-		id: "t1-s-arrived",
-		datetime: "2026-10-15 00:00",
-		description: `${pendingStatement.description.toUpperCase()} 4471`,
-		is_pending: 0,
-	}
-	await seed(page, populatedWith({ statements: [copy] }))
-	await page.goto("/statements?per_page=100")
-	expect(await rowText(page, statementLink(page, copy.description))).toContain("Duplicate?")
-	const row = await rowText(page, statementLink(page, pendingStatement.description))
-	expect(row).toContain("Duplicate?")
-	expect(row).toContain("Pending")
-
-	await statementLink(page, pendingStatement.description).click()
-	await expect(preview(page)).toContainText("Bank import may already be here")
-	await preview(page).getByRole("link", { name: "Duplicate?" }).click()
-	await expect(page).toHaveURL(`/allocator/duplicates?statement_id=${pendingStatement.id}`)
-
-	// Only the Confirmed copy can stay, so the choice is already made; other pairs are hidden.
-	await expect(keepRadio(page, copy.description)).toBeChecked()
-	await expect(keepRadio(page, pendingStatement.description)).toBeDisabled()
-	await expect(deleteRadio(page, pendingStatement.description)).toBeChecked()
-	await expect(keepRadio(page, "DON DON DONKI PURCHASE 8821")).toHaveCount(0)
-	await page.getByRole("button", { name: "Review deletion", exact: true }).click()
-	await expect(deletion(page)).toContainText("Pending")
-	await expect(deletion(page)).toContainText("Moves")
-	await deletion(page).getByRole("button", { name: "Delete 1 Statement", exact: true }).click()
-	await expect(deletion(page)).toHaveCount(0)
-
-	// With that pair fixed, the page goes on to the duplicates that are left.
-	await expect(keepRadio(page, "DON DON DONKI PURCHASE 8821")).toBeVisible()
-	const statements = await storedRows(page, "statements")
-	expect(statements.map(s => s.id)).not.toContain(pendingStatement.id)
-	const allocations = await storedRows(page, "allocations")
-	expect(allocations.filter(a => a.record_id === IDS.records.pendingStatement)).toEqual([
-		expect.objectContaining({ statement_id: copy.id }),
-	])
-})
-
-test("Duplicate badge: Clear shows every pair again after a badge opened one", async ({ page }) => {
-	await page.goto(`/allocator/duplicates?statement_id=${donkiA}`)
-	await expect(keepRadio(page, "DON DON DONKI PURCHASE 8821")).toBeVisible()
 	await page.getByRole("button", { name: /^Clear/ }).click()
 	await expect(page).toHaveURL("/allocator/duplicates")
 	await expect(keepRadio(page, "DON DON DONKI PURCHASE 8821")).toBeVisible()
+})
+
+/** The populated workspace once the bank copy of its Pending Statement has arrived. */
+const bankCopy = {
+	...pendingStatement,
+	id: "t1-s-arrived",
+	datetime: "2026-10-13 00:00",
+	description: `${pendingStatement.description.toUpperCase()} 4471`,
+	is_pending: 0,
+}
+
+test("Replace badge: a Pending Statement and its bank copy both open Replace Pending on that pair, and replacing moves the Allocations", async ({
+	page,
+}) => {
+	await seed(page, populatedWith({ statements: [bankCopy] }))
+	for (const description of [bankCopy.description, pendingStatement.description]) {
+		await page.goto("/statements?per_page=100")
+		const row = await rowText(page, statementLink(page, description))
+		expect(row).toContain("Replace?")
+		expect(row).not.toContain("Duplicate?")
+		await statementLink(page, description).click()
+		await preview(page).getByRole("link", { name: "Replace?" }).click()
+		await expect(page).toHaveURL(
+			`/allocator/pending?pending_statement_id=${pendingStatement.id}`,
+		)
+		await expect(page.getByText("Likely bank copy")).toBeVisible()
+	}
+	await page.getByRole("button", { name: "Replace", exact: true }).first().click()
+	const review = page.getByRole("dialog", { name: "Review Statement replacement", exact: true })
+	await expect(review).toContainText(bankCopy.description)
+	await review.getByRole("button", { name: "Replace Pending Statement", exact: true }).click()
+	await expect(review).toHaveCount(0)
+	expect((await storedRows(page, "statements")).map(s => s.id)).not.toContain(pendingStatement.id)
+	const allocations = await storedRows(page, "allocations")
+	expect(allocations.filter(a => a.record_id === IDS.records.pendingStatement)).toEqual([
+		expect.objectContaining({ statement_id: bankCopy.id }),
+	])
+})
+
+test("Replace badge: when both copies have Allocations, the review says the Pending Statement's are removed", async ({
+	page,
+}) => {
+	await seed(
+		page,
+		populatedWith({
+			statements: [bankCopy],
+			allocations: [{ statement_id: bankCopy.id, record_id: "t1-r-nulls", amount: -14.5 }],
+		}),
+	)
+	await page.goto(`/allocator/pending?pending_statement_id=${pendingStatement.id}`)
+	await expect(page.getByText(/Pending Statement's are removed/)).toBeVisible()
+	await page.getByRole("button", { name: "Replace", exact: true }).first().click()
+	const review = page.getByRole("dialog", { name: "Review Statement replacement", exact: true })
+	await expect(review.getByText(/^1 Allocation removed/)).toBeVisible()
+	await expect(review.getByText("0 Allocations", { exact: true })).toBeVisible()
+	await review.getByRole("button", { name: "Replace Pending Statement", exact: true }).click()
+	await expect(review).toHaveCount(0)
+	const allocations = await storedRows(page, "allocations")
+	expect(allocations.filter(a => a.record_id === IDS.records.pendingStatement)).toEqual([])
+	expect(allocations.filter(a => a.statement_id === bankCopy.id)).toHaveLength(1)
+})
+
+test("Replace badge: Not a match clears it, and Suggest again brings it back", async ({ page }) => {
+	await seed(page, populatedWith({ statements: [bankCopy] }))
+	await page.goto(`/allocator/pending?pending_statement_id=${pendingStatement.id}`)
+	await page.getByRole("button", { name: "Not a match", exact: true }).click()
+	await expect(page.getByText("Likely bank copy")).toHaveCount(0)
+	await page.goto("/statements?per_page=100")
+	expect(await rowText(page, statementLink(page, bankCopy.description))).not.toContain("Replace?")
+	await page.goto(
+		`/allocator/pending?pending_statement_id=${pendingStatement.id}&candidate_scope=all`,
+	)
+	await page.getByRole("button", { name: "Suggest again", exact: true }).click()
+	await expect(page.getByText("Likely bank copy")).toBeVisible()
 })
 
 test("Duplicate badge: disappears once the pair is resolved", async ({ page }) => {

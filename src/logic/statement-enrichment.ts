@@ -6,6 +6,7 @@
 
 import { type AccountRow, type AllocationRow, db, type StatementRow } from "@/data/db"
 import { round2 } from "@/lib/utils"
+import { type PendingPair, pendingPairs } from "@/logic/pending-copies"
 
 const CARD_NUMBER = /\b\d{4}-\d{4}-\d{4}-(\d{4})\b/g
 
@@ -46,11 +47,13 @@ export function enrichStatement(
 	totals: StatementTotals,
 	duplicates: Set<string>,
 	accounts: Map<string, AccountRow>,
+	pairs: Map<string, PendingPair>,
 ) {
 	const entry = totals.get(statement.id) ?? { sum: 0, count: 0 }
 	const allocable = allocableAmount(statement, totals)
 	return {
 		id: statement.id,
+		pending_pair: pairs.get(statement.id)?.pending_id ?? null,
 		datetime: statement.datetime,
 		index: statement.index,
 		description: maskDescription(statement.description),
@@ -86,7 +89,10 @@ export async function enrichStatements(
 	const accounts = new Map(rows.map(a => [a.id, a]))
 	const totals = tallyStatementAllocations(await db.allocations.toArray())
 	const duplicates = await duplicateIds(rows)
-	return statements.map(statement => enrichStatement(statement, totals, duplicates, accounts))
+	const pairs = await pendingPairs()
+	return statements.map(statement =>
+		enrichStatement(statement, totals, duplicates, accounts, pairs),
+	)
 }
 
 export function compareStatements(
