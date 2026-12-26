@@ -329,7 +329,7 @@ test("Netted repayment: a Statement takes Allocations in both directions, in any
 		await bank(id, 19.53)
 		let left = 19.53
 		for (const [title, amount] of order as [string, number][]) {
-			await share(title, amount, id)
+			expect(await refused(share(title, amount, id))).toEqual({})
 			left = Math.round((left - amount) * 100) / 100
 			expect(await getStatement(id)).toMatchObject({
 				allocable_amount: left,

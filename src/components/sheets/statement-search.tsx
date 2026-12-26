@@ -12,6 +12,7 @@ import {
 	pluralize,
 	round2,
 } from "@/lib/utils"
+import { isOverAllocated } from "@/logic/statement-enrichment"
 import { listStatements, type StatementFilters } from "@/logic/statements"
 import type { Statement } from "@/types"
 
@@ -130,6 +131,7 @@ function StatementOption({
 	onSelect: () => void
 }) {
 	const allocable = round2(statement.allocable_amount)
+	const isOver = isOverAllocated(statement.amount, allocable)
 	const partly = allocable !== round2(statement.amount)
 	const date = parseDatetime(statement.datetime)
 	return (
@@ -177,8 +179,19 @@ function StatementOption({
 				>
 					{formatCurrency(allocable)}
 				</span>
-				<span className="text-[0.6875rem] text-muted-foreground tabular-nums">
-					{partly ? `of ${formatCurrency(statement.amount)}` : "Unallocated"}
+				<span
+					className={cn(
+						"text-[0.6875rem] tabular-nums",
+						isOver
+							? "font-medium text-amber-700 dark:text-amber-400"
+							: "text-muted-foreground",
+					)}
+				>
+					{isOver
+						? `${formatCurrency(Math.abs(allocable))} over`
+						: partly
+							? `of ${formatCurrency(statement.amount)}`
+							: "Unallocated"}
 				</span>
 			</span>
 		</button>

@@ -1,4 +1,5 @@
 import { UiIcon as IconifyIcon } from "@/components/icon"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { bankMeta } from "@/lib/banks"
@@ -6,6 +7,7 @@ import { formatNative } from "@/lib/currencies"
 import { headlineParts, type LocationPart, partsText } from "@/lib/locations"
 import { themeColor } from "@/lib/palette"
 import { classForCurrency, cn, formatCurrency, pluralize, round2 } from "@/lib/utils"
+import { isOverAllocated } from "@/logic/statement-enrichment"
 import type { Statement } from "@/types"
 
 /**
@@ -185,24 +187,32 @@ function sharePercent(share: number) {
 }
 
 export function allocatedOf(allocated: number, amount: number, count: number, noun: string) {
-	const total = Math.abs(amount)
-	const done = Math.abs(allocated)
-	const left = round2(total - done)
+	const left = round2(amount - allocated)
 	if (!count) return <span className="sr-only">Nothing allocated yet</span>
 	if (left === 0)
 		return <span className="sr-only">Fully allocated across {pluralize(count, noun)}</span>
 	return (
 		<span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
 			<span>
-				<span className="font-medium text-foreground">{formatCurrency(done)}</span> of{" "}
-				{formatCurrency(total)} allocated
+				<span className="font-medium text-foreground">
+					{formatCurrency(amount < 0 ? -allocated : allocated)}
+				</span>{" "}
+				of {formatCurrency(Math.abs(amount))} allocated
 			</span>
 			<span className="sr-only"> · </span>
 			<span className="rounded-full bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning dark:bg-warning/20">
-				{formatCurrency(Math.abs(left))} {left < 0 ? "over" : "left"}
+				{formatCurrency(Math.abs(left))} {isOverAllocated(amount, left) ? "over" : "left"}
 			</span>
 		</span>
 	)
+}
+
+export function NettedBadge({ statement, allocated }: { statement: Statement; allocated: number }) {
+	return allocated * statement.amount < 0 ? (
+		<Badge variant="outline" className="shrink-0 text-muted-foreground">
+			Netted
+		</Badge>
+	) : null
 }
 
 export function PreviewItem({
@@ -317,7 +327,6 @@ export function AllocationList<TItem extends { id: string }>({
 			{items.map(item => {
 				const row = render(item)
 				const whole = round2(row.allocated) === round2(row.amount)
-				const share = row.amount === 0 ? 0 : row.allocated / row.amount
 				const content = (
 					<>
 						{row.media ? <span className="shrink-0">{row.media}</span> : null}
@@ -344,7 +353,7 @@ export function AllocationList<TItem extends { id: string }>({
 							<span className="text-xs whitespace-nowrap text-muted-foreground">
 								{whole
 									? `Full ${noun}`
-									: `${sharePercent(share)} of ${formatCurrency(row.amount)}`}
+									: `${row.allocated * row.amount > 0 ? `${sharePercent(row.allocated / row.amount)} ` : ""}of ${formatCurrency(row.amount)}`}
 							</span>
 						</span>
 					</>
