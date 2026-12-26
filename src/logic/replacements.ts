@@ -299,9 +299,10 @@ async function rankReplacements(
 	if (scope === "suggested")
 		candidates = candidates.filter(
 			c =>
-				c.can_replace &&
-				!c.is_separate &&
-				(c.is_bank_copy || c.similarity >= SAME_ACTIVITY || c.is_exact_amount),
+				c.is_bank_copy ||
+				(c.can_replace &&
+					!c.is_separate &&
+					(c.similarity >= SAME_ACTIVITY || c.is_exact_amount)),
 		)
 	candidates.sort(
 		(a, b) =>

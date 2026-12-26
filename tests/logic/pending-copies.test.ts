@@ -196,6 +196,15 @@ test("Replace Pending: the bank copy leads the suggestions, even with Allocation
 	expect(await suggestedReplacementCounts(["p"])).toEqual({ p: 2 })
 })
 
+test("Replace Pending: a bank copy too small for the Allocations is still listed, with the reason", async () => {
+	const usd = { currency: "USD", native_amount: -8 } as const
+	await add(waiting("p", GRAB, { ...usd, amount: -10.4 }), bank("c", GRAB, usd))
+	await lunch("Ride", "p", -10.4)
+	const [copy] = (await replacementCandidates("p")).data
+	expect(copy).toMatchObject({ id: "c", is_bank_copy: true, can_replace: false })
+	expect(copy?.disabled_reason).toContain("enough capacity")
+})
+
 test("Replace Pending: a bank copy with no Allocations takes the Pending Statement's", async () => {
 	await add(waiting("p"), bank("c"))
 	const record = await lunch("Ride", "p")
