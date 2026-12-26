@@ -134,6 +134,7 @@ export default function DuplicateReviewDialog({
 										tone="keep"
 										description={kept.description}
 										datetime={kept.datetime}
+										isPending={kept.is_pending === 1}
 										allocationCount={countFor(kept.id)}
 									/>
 								</section>
@@ -147,6 +148,7 @@ export default function DuplicateReviewDialog({
 										tone="delete"
 										description={s.description}
 										datetime={s.datetime}
+										isPending={s.is_pending === 1}
 										allocationCount={countFor(s.id)}
 									/>
 								))}
@@ -181,6 +183,7 @@ export default function DuplicateReviewDialog({
 												onSelect={() => setSource(id)}
 												description={statement?.description ?? ""}
 												datetime={statement?.datetime}
+												isPending={statement?.is_pending === 1}
 												allocationCount={countFor(id)}
 											/>
 										)
@@ -305,6 +308,7 @@ function StatementTile({
 	tone,
 	description,
 	datetime,
+	isPending,
 	allocationCount,
 	selected,
 	onSelect,
@@ -312,6 +316,7 @@ function StatementTile({
 	tone: "keep" | "delete"
 	description: string
 	datetime?: string
+	isPending: boolean
 	allocationCount: number
 	selected?: boolean
 	onSelect?: () => void
@@ -321,6 +326,7 @@ function StatementTile({
 			<p className="whitespace-pre-wrap break-words font-medium">{description}</p>
 			<div className="flex flex-wrap items-center gap-2 text-muted-foreground">
 				{datetime ? <span>{formatDatetime(datetime)}</span> : null}
+				{isPending ? <Badge variant="warning">Pending</Badge> : null}
 				<Badge variant="outline">{pluralize(allocationCount, "Allocation")}</Badge>
 			</div>
 		</>

@@ -15,7 +15,7 @@ Workflows turn Statements into Records. Allocate to Records picks Statements and
 ## How to get to it (user POV)
 
 - Open `/allocator` (Allocate to Records), `/allocator/pending` (Replace pending) or `/allocator/duplicates` (Fix Duplicates). The tabs move between them.
-- Follow a Duplicate badge on a Statement to its Account's Fix Duplicates.
+- Follow a Duplicate badge on a Statement to its own pair in Fix Duplicates. A Pending Statement carries it once its confirmed copy is here.
 
 ## Driving it with Playwright
 

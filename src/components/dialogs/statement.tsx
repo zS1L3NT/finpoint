@@ -12,7 +12,7 @@ import RecordEditorDialog from "@/components/dialogs/record-editor"
 import { StatementEntryForm } from "@/components/dialogs/statement-entry"
 import Icon, { UiIcon as IconifyIcon } from "@/components/icon"
 import { formatRowTime, IncompleteBadge, RecordDetails } from "@/components/table/record-columns"
-import { StatementBadges } from "@/components/table/statement-columns"
+import { pendingStatus, StatementBadges } from "@/components/table/statement-columns"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog"
 import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
@@ -238,7 +238,7 @@ function StatementPreview({
 									<span className="grid gap-0.5">
 										Pending
 										<span className="text-xs text-muted-foreground">
-											Awaiting bank import
+											{pendingStatus(statement)}
 										</span>
 									</span>
 								) : (

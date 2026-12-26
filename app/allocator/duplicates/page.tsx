@@ -53,21 +53,21 @@ import { pathStatement } from "@/routes"
 const VIEWS = {
 	suggested: {
 		label: "Suggested duplicates",
-		hint: "similar description",
+		hint: "Same Account · same amount · close dates · similar description",
 		icon: "lucide:copy-check",
 		emptyTitle: "No duplicates found",
 		emptyDescription: "Switch to All same-day Statements to check by hand.",
 	},
 	all: {
 		label: "All same-day Statements",
-		hint: "any description",
+		hint: "Same Account · same day · same amount · any description",
 		icon: "lucide:calendar-search",
 		emptyTitle: "No same-day Statements",
 		emptyDescription: "No two Statements share an Account, day and amount.",
 	},
 	dismissed: {
 		label: "Marked separate",
-		hint: "marked not duplicates",
+		hint: "Same Account · same amount · marked not duplicates",
 		icon: "lucide:split",
 		emptyTitle: "Nothing marked separate",
 		emptyDescription: "Pairs you mark as not duplicates appear here.",
@@ -97,12 +97,18 @@ export default function FixDuplicatesPage() {
 		async () => (view === "dismissed" ? dismissedDuplicatePairs() : []),
 		[view],
 	)
+	const statementId = params.get("statement_id") ?? ""
+	const focused = !!groups?.some(g => g.statements.some(s => s.id === statementId))
 	const [review, setReview] = useState<FixDuplicatesInput | null>(null)
 	const [busy, setBusy] = useState(false)
 
-	const updateParams = (changes: Record<string, string>) => setParams({ ...changes, page: null })
+	const updateParams = (changes: Record<string, string>) =>
+		setParams({ ...changes, statement_id: null, page: null })
 	const updateQuery = (value: string) =>
-		setParams({ query: value, page: null }, { replace: url => !!url.get("query") })
+		setParams(
+			{ query: value, statement_id: null, page: null },
+			{ replace: url => !!url.get("query") },
+		)
 	const action = async (operation: () => Promise<unknown>) => {
 		setBusy(true)
 		try {
@@ -116,6 +122,7 @@ export default function FixDuplicatesPage() {
 		}
 	}
 	const matches = (statements: DuplicateStatement[]) =>
+		(!focused || statements.some(s => s.id === statementId)) &&
 		(!accountId || statements[0]?.account_id === accountId) &&
 		(!query || statements.some(s => s.description.toLowerCase().includes(query.toLowerCase())))
 	const pageNumber = parsePage(params.get("page"))
@@ -139,7 +146,7 @@ export default function FixDuplicatesPage() {
 						pageSize,
 					),
 				}
-	const filterCount = [query, accountId].filter(Boolean).length
+	const filterCount = [query, accountId, focused].filter(Boolean).length
 	const accountName = (statement?: DuplicateStatement) =>
 		accounts?.find(a => a.id === statement?.account_id)?.name ?? "Account"
 
@@ -208,7 +215,7 @@ export default function FixDuplicatesPage() {
 						/>
 					</FilterBar>
 					<p className="text-xs/relaxed text-muted-foreground lg:shrink-0 lg:whitespace-nowrap">
-						Same Account · same day · same amount · {VIEWS[view].hint}
+						{VIEWS[view].hint}
 					</p>
 				</div>
 			</div>
@@ -376,14 +383,22 @@ function DuplicateGroupCard({
 	onReview: (input: FixDuplicatesInput) => void
 	onDismiss: (a: string, b: string) => void
 }) {
-	const [kept, setKept] = useState("")
-	const [deleted, setDeleted] = useState<string[]>([])
+	const paired = (a: string, b: string) => group.pairs.some(p => pairKey(...p) === pairKey(a, b))
+	const confirmed = group.statements.filter(s => s.is_pending === 0)
+	const [onlyChoice] = confirmed.length === 1 ? confirmed : []
+	const [kept, setKept] = useState(onlyChoice?.id ?? "")
+	const [deleted, setDeleted] = useState(
+		group.statements
+			.filter(s => onlyChoice && !ignoreDescriptions && paired(onlyChoice.id, s.id))
+			.map(s => s.id),
+	)
 	const canDelete = (keepId: string, id: string) =>
-		keepId !== id &&
-		(ignoreDescriptions || group.pairs.some(p => pairKey(...p) === pairKey(keepId, id)))
+		keepId !== id && (ignoreDescriptions || paired(keepId, id))
+	const sameDay = new Set(group.statements.map(s => s.datetime.slice(0, 10))).size === 1
+	const sameAmount = new Set(group.statements.map(s => s.amount)).size === 1
 	return (
 		<section className="grid gap-4 rounded-xl border bg-card p-4">
-			<GroupHeader accountName={accountName} statement={group.statements[0]}>
+			<GroupHeader accountName={accountName} statement={confirmed[0]}>
 				{group.statements.length > 2 ? (
 					<Badge variant="outline">{group.statements.length} Statements</Badge>
 				) : null}
@@ -414,12 +429,21 @@ function DuplicateGroupCard({
 								)}
 							</Link>
 							<p className="mt-1 text-xs text-muted-foreground">
-								{formatRowTime(s.datetime, true) &&
-									`${formatRowTime(s.datetime, true)} · `}
-								{group.allocationCounts[s.id]
-									? pluralize(group.allocationCounts[s.id] ?? 0, "Allocation")
-									: "No Allocations"}
+								{[
+									formatRowTime(s.datetime, sameDay),
+									sameAmount ? "" : formatCurrency(s.amount),
+									group.allocationCounts[s.id]
+										? pluralize(group.allocationCounts[s.id] ?? 0, "Allocation")
+										: "No Allocations",
+								]
+									.filter(Boolean)
+									.join(" · ")}
 							</p>
+							{s.is_pending === 1 ? (
+								<Badge variant="warning" className="mt-1.5">
+									Pending
+								</Badge>
+							) : null}
 							{kept && kept !== s.id && !canDelete(kept, s.id) ? (
 								<p className="mt-1.5 text-xs text-muted-foreground">
 									Not suggested as a duplicate of the kept Statement
@@ -450,7 +474,11 @@ function DuplicateGroupCard({
 										)
 								}}
 							>
-								<ToggleGroupItem value="keep" aria-label={`Keep ${s.description}`}>
+								<ToggleGroupItem
+									value="keep"
+									aria-label={`Keep ${s.description}`}
+									disabled={s.is_pending === 1}
+								>
 									Keep
 								</ToggleGroupItem>
 								<ToggleGroupItem

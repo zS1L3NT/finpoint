@@ -20,6 +20,10 @@ type StatementTableOptions = {
 	native?: boolean
 }
 
+export function pendingStatus({ is_duplicate }: Statement) {
+	return is_duplicate ? "Bank import may already be here" : "Awaiting bank import"
+}
+
 export function StatementBadges({
 	statement,
 	showUnallocated,
@@ -32,7 +36,7 @@ export function StatementBadges({
 			{statement.is_duplicate ? (
 				<Badge variant="destructive" asChild>
 					<Link
-						href={pathAllocatorDuplicates({ account_id: statement.account.id })}
+						href={pathAllocatorDuplicates({ statement_id: statement.id })}
 						title="Possible duplicate Statement"
 					>
 						Duplicate?
@@ -40,7 +44,7 @@ export function StatementBadges({
 				</Badge>
 			) : null}
 			{statement.is_pending ? (
-				<Badge variant="warning" className="shrink-0" title="Awaiting bank import">
+				<Badge variant="warning" className="shrink-0" title={pendingStatus(statement)}>
 					Pending
 				</Badge>
 			) : null}

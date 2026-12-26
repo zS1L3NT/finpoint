@@ -1092,7 +1092,7 @@ test("Fix Duplicates: repeated confirms while the review saves delete the duplic
 	expect(statements).toHaveLength(19)
 })
 
-test("Duplicate badge: marks each possible duplicate Statement and links to its Account's Fix Duplicates", async ({
+test("Duplicate badge: marks each possible duplicate Statement and links to its own pair in Fix Duplicates", async ({
 	page,
 }) => {
 	await page.goto("/statements?per_page=100")
@@ -1108,7 +1108,60 @@ test("Duplicate badge: marks each possible duplicate Statement and links to its 
 	await expect(badge).toHaveCount(2)
 	await expect(badge.first()).toHaveAttribute("title", "Possible duplicate Statement")
 	await badge.first().click()
-	await expect(page).toHaveURL(`/allocator/duplicates?account_id=${IDS.accounts.revolut}`)
+	await expect(page).toHaveURL(/\/allocator\/duplicates\?statement_id=/)
+	await expect(keepRadio(page, "DON DON DONKI PURCHASE 8821")).toBeVisible()
+	await expect(keepRadio(page, "DON DON DONKI 8821 PURCHASE")).toBeVisible()
+})
+
+test("Duplicate badge: a Pending Statement whose confirmed copy is here opens only that pair, and deleting it moves its Allocations", async ({
+	page,
+}) => {
+	const copy = {
+		...pendingStatement,
+		id: "t1-s-arrived",
+		datetime: "2026-10-15 00:00",
+		description: `${pendingStatement.description.toUpperCase()} 4471`,
+		is_pending: 0,
+	}
+	await seed(page, populatedWith({ statements: [copy] }))
+	await page.goto("/statements?per_page=100")
+	expect(await rowText(page, statementLink(page, copy.description))).toContain("Duplicate?")
+	const row = await rowText(page, statementLink(page, pendingStatement.description))
+	expect(row).toContain("Duplicate?")
+	expect(row).toContain("Pending")
+
+	await statementLink(page, pendingStatement.description).click()
+	await expect(preview(page)).toContainText("Bank import may already be here")
+	await preview(page).getByRole("link", { name: "Duplicate?" }).click()
+	await expect(page).toHaveURL(`/allocator/duplicates?statement_id=${pendingStatement.id}`)
+
+	// Only the Confirmed copy can stay, so the choice is already made; other pairs are hidden.
+	await expect(keepRadio(page, copy.description)).toBeChecked()
+	await expect(keepRadio(page, pendingStatement.description)).toBeDisabled()
+	await expect(deleteRadio(page, pendingStatement.description)).toBeChecked()
+	await expect(keepRadio(page, "DON DON DONKI PURCHASE 8821")).toHaveCount(0)
+	await page.getByRole("button", { name: "Review deletion", exact: true }).click()
+	await expect(deletion(page)).toContainText("Pending")
+	await expect(deletion(page)).toContainText("Moves")
+	await deletion(page).getByRole("button", { name: "Delete 1 Statement", exact: true }).click()
+	await expect(deletion(page)).toHaveCount(0)
+
+	// With that pair fixed, the page goes on to the duplicates that are left.
+	await expect(keepRadio(page, "DON DON DONKI PURCHASE 8821")).toBeVisible()
+	const statements = await storedRows(page, "statements")
+	expect(statements.map(s => s.id)).not.toContain(pendingStatement.id)
+	const allocations = await storedRows(page, "allocations")
+	expect(allocations.filter(a => a.record_id === IDS.records.pendingStatement)).toEqual([
+		expect.objectContaining({ statement_id: copy.id }),
+	])
+})
+
+test("Duplicate badge: Clear shows every pair again after a badge opened one", async ({ page }) => {
+	await page.goto(`/allocator/duplicates?statement_id=${donkiA}`)
+	await expect(keepRadio(page, "DON DON DONKI PURCHASE 8821")).toBeVisible()
+	await page.getByRole("button", { name: /^Clear/ }).click()
+	await expect(page).toHaveURL("/allocator/duplicates")
+	await expect(keepRadio(page, "DON DON DONKI PURCHASE 8821")).toBeVisible()
 })
 
 test("Duplicate badge: disappears once the pair is resolved", async ({ page }) => {
