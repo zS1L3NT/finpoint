@@ -555,6 +555,15 @@ test("Replace Pending: a netted Statement's Allocations move together, and one t
 	expect(allocable_amount).toBe(0)
 })
 
+test("Replace Pending: a $0.00 Statement moves a $0.00 Allocation and refuses any other", async () => {
+	await imported(row("p", { amount: 0, is_pending: 1 }), row("bank", { amount: 0 }))
+	const r = await record(0, [{ statementId: "p", amount: 0 }])
+	const reason = async () => (await replacementReview("p", "bank")).disabled_reason
+	expect(await reason()).toBeNull()
+	await db.allocations.put({ statement_id: "p", record_id: r, amount: 5 })
+	expect(await reason()).toContain("enough capacity")
+})
+
 test("Pending Statement: an incoming one is refused an edit below its Allocations or into an outgoing amount", async () => {
 	const p = await placeholder({ amount: 40, description: "Refund" })
 	await record(25, [{ statementId: p, amount: 25 }], "Refund")

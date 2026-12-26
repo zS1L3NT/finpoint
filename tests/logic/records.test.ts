@@ -381,6 +381,23 @@ test("Netted repayment: deleting the netted Record leaves the Statement over, an
 	expect(await lines("putt")).toEqual([["Supper", 20.89]])
 })
 
+test("Record: one on a fully allocated Statement still saves, with its Allocation the same or changed", async () => {
+	await bank("full", -20)
+	const id = await share("Lunch", -20, "full")
+	const save = (amount: number) =>
+		refused(updateRecord(id, lunch({ allocations: [{ statementId: "full", amount }] })))
+	expect(await save(-20)).toEqual({})
+	expect(await save(-21)).toEqual({})
+	expect((await getStatement("full")).allocable_amount).toBe(1)
+})
+
+test("Record: a $0.00 Statement takes $0.00 Allocations from several Records", async () => {
+	await bank("zero", 0)
+	expect(await refused(share("First", 0, "zero"))).toEqual({})
+	expect(await refused(share("Second", 0, "zero"))).toEqual({})
+	expect(await getStatement("zero")).toMatchObject({ allocation_count: 2, is_unallocated: false })
+})
+
 test("Netted repayment: the netted line counts as spending in its Budget", async () => {
 	const budget = await createBudget({
 		name: "Trip",
