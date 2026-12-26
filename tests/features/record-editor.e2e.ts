@@ -1487,7 +1487,7 @@ test("Record editor: an Allocation card grows around its error, pushing the next
 		return { x: field.x - 5, y: field.y + field.height / 2 }
 	}
 	const edgeBefore = await paintedEdgeBelow(page, await inside())
-	const error = dialog.getByText(/^The amount must be (positive|negative)\.$/)
+	const error = dialog.getByText("Amount must not be zero.", { exact: true })
 	const { targets } = await record(page, [amount, first, second, error], () =>
 		dialog.getByRole("button", { name: "Save changes", exact: true }).click(),
 	)
