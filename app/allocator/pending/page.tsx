@@ -167,7 +167,6 @@ export default function AllocatorPendingPage() {
 	)
 	const candidates =
 		candidateResult?.pendingId === selectedPendingStatement?.id ? candidateResult : undefined
-	const copyHasAllocations = !!candidates?.data?.data.some(c => c.removes_allocations)
 
 	const selectPending = (statement: PendingReplacementStatement | null) => {
 		setReviewStatement(null)
@@ -178,6 +177,8 @@ export default function AllocatorPendingPage() {
 			candidate_query: null,
 		})
 	}
+
+	const copyHasAllocations = !!candidates?.data?.data.some(c => c.removes_allocations)
 
 	const separate = async (operation: () => Promise<void>) => {
 		try {
