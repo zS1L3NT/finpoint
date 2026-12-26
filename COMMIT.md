@@ -10,7 +10,7 @@ Pull requests are the costlier mistake: a PR number is permanent and cannot be t
 
 ## Commits
 
-- **Signed only.** Commit with `git commit -S` using the GPG key. Before the first commit, confirm `git config gpg.format` is unset or `openpgp` and `git config user.signingkey` names a key listed by `gpg --list-secret-keys`. With no GPG key, or if signing fails, leave the changes uncommitted and tell the user. Never pass `--no-gpg-sign` or disable `commit.gpgsign`.
+- **Signed when possible.** Sign with the GPG key (`git commit -S`). If there is no key or signing fails, commit with `--no-gpg-sign` and say so in your report. Never change the git signing config.
 - **Your lines only.** Other agents edit this working tree in parallel, so stage only the lines this thread changed. Stage whole files only when every change in them is yours; for mixed files, stage just your hunks with `git apply --cached <patch>`. Confirm `git diff --cached` before committing. Never use `git add -A`, `git add .`, or `git commit -a`.
 - **Format:** plain Conventional Commits (`type(scope): subject` or `type: subject`), lowercase after the colon.
 
@@ -34,6 +34,7 @@ Pull requests are the costlier mistake: a PR number is permanent and cannot be t
   - `## Tradeoffs` (only rejected alternatives a reviewer would otherwise ask about)
   - `## Blast Radius` (include `**Door:** one-way | two-way`)
   - `## Verification` (each claim backed by evidence or a label: measured, inferred, or guess)
+  - `## Evidence` (UI and motion changes only, see PR Evidence; it does not count towards the 40 lines)
 - **Approval** belongs to humans. Leave reviews as comments; never approve a PR.
 - **CI after every push.** GitHub skips the `ci` workflow on PRs that conflict with `main`. After each push, run `gh pr view <n> --json mergeable` and `gh run list --branch <branch>`, and call the PR green only when the `ci` run for the head SHA passed.
 
@@ -46,10 +47,46 @@ Pull requests are the costlier mistake: a PR number is permanent and cannot be t
 
 - **UI changes** need before and after screenshots; **motion or timing changes** also need before and after clips (≤10s MP4). New UI needs only the after.
 - **Match both sides.** Capture before and after at the same route, data, theme, viewport, scroll position and crop, so the change is the only difference.
-- **Keep the PR body clean.** Put screenshots, videos, and long verification logs in a **PR comment** and link that comment from `## Verification`.
+- **In the PR body, never a comment.** Put screenshots and clips under `## Evidence`, right below `## Verification`, in the template below. Only long logs may go in a PR comment, linked from `## Verification`.
+- **One `<details>` block per distinct change,** not per place it appears. Open the first and leave the rest closed. The summary is the change in bold, then the tags that apply: `screenshots`, `motion`, `new` (no before). The first line inside names the route, any other places it appears, the data and the theme.
+- **Screenshots:** a Before | After table with a Desktop (1280×800) and a Mobile (390×844) row. When only one of them applies, drop the other row and the label column. When there is no before, drop the Before column.
+- **Motion:** stack the clips, each with a caption naming the interaction. Put each video URL on its own line, never in a table, or GitHub shows a link instead of a player.
 - **Upload to GitHub, never commit.** Open the PR first, upload via the `pr-evidence` skill (`https://github.com/user-attachments/assets/…`), and keep evidence out of the repository.
-- **Make the change obvious.** Crop tightly to the changed region (or annotate/highlight the exact element) with a one-line caption stating what moved or changed. Use the dark theme by default; add light only when the change depends on the theme.
+- **Make the change obvious.** Crop tightly to the changed region (or annotate/highlight the exact element) and let the block's summary say what changed. Use the dark theme by default; add light only when the change depends on the theme.
 - **Check every screen it changes:** when a shared component or field changes, inspect every screen that renders it, and include evidence only for screens where it looks or behaves differently.
+
+````markdown
+<details open>
+<summary><b>Settings form saves on blur</b> · screenshots · motion</summary>
+
+`/settings` (also `/onboarding`) · seeded account · dark
+
+<table>
+  <tr><th></th><th>Before</th><th>After</th></tr>
+  <tr>
+    <td><b>Desktop</b></td>
+    <td><img src="https://github.com/user-attachments/assets/…" width="480"></td>
+    <td><img src="https://github.com/user-attachments/assets/…" width="480"></td>
+  </tr>
+  <tr>
+    <td><b>Mobile</b></td>
+    <td align="right"><img src="https://github.com/user-attachments/assets/…" width="240"></td>
+    <td align="left"><img src="https://github.com/user-attachments/assets/…" width="240"></td>
+  </tr>
+</table>
+
+**Before** · edit a field and tab away
+
+https://github.com/user-attachments/assets/…
+
+**After** · edit a field and tab away
+
+https://github.com/user-attachments/assets/…
+
+</details>
+````
+
+Keep the blank lines after `</summary>` and before `</details>`, or GitHub shows the Markdown as raw text.
 
 ## Issues & Labels
 
