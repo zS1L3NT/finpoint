@@ -10,7 +10,7 @@ import {
 	duplicateGroups,
 	duplicateReview,
 } from "@/logic/duplicates"
-import { getRecord, listRecords } from "@/logic/records"
+import { deleteRecord, getRecord, listRecords } from "@/logic/records"
 import {
 	replacementCandidates,
 	replacementReview,
@@ -479,7 +479,7 @@ test("Replace Pending: moves the placeholder's Allocations onto the import and r
 	await expect(replacementReview(p, "bank")).rejects.toThrow("Statement not found.")
 })
 
-test("Pending Statement: deleting or editing it while a Record allocates it leaves no orphan and never over-covers it", async () => {
+test("Pending Statement: deleting it while a Record allocates it leaves no orphan, and editing it never takes it over", async () => {
 	const reset = async () => {
 		for (const id of await inCard())
 			await db.allocations.where("statement_id").equals(id).delete()
@@ -507,18 +507,52 @@ test("Pending Statement: deleting or editing it while a Record allocates it leav
 	expect(deletedFirst).toBe(2)
 
 	const edit = () => updateStatement("p", pendingInput({ amount: -10 }))
-	let allocated = 0
-	for (const [first, second] of [
-		[allocate, edit],
-		[edit, allocate],
+	// Only the Record may take the Statement over (D-106): saved after the edit it does, saved before
+	// it the edit is refused.
+	for (const [first, second, amount] of [
+		[allocate, edit, -10],
+		[edit, allocate, -100],
 	] as const) {
 		await reset()
 		await writeRace(first, second)
-		const sum = await covered()
-		if (sum) allocated++
-		expect(sum).toBeGreaterThanOrEqual((await getStatement("p")).amount)
+		expect([(await getStatement("p")).amount, await covered()]).toEqual([amount, -100])
 	}
-	expect(allocated).toBeGreaterThan(0)
+})
+
+test("Pending Statement: a netted one can shrink to what its Allocations add up to, and while over keeps its amount", async () => {
+	const p = await placeholder({ amount: 30, description: "Putt" })
+	await record(20.89, [{ statementId: p, amount: 20.89 }], "Dinner")
+	const showerhead = await record(-1.36, [{ statementId: p, amount: -1.36 }], "Showerhead")
+	expect(await refused(updateStatement(p, pendingInput({ amount: 19.52 })))).toEqual(["amount"])
+	expect(await refused(updateStatement(p, pendingInput({ amount: -30 })))).toEqual(["amount"])
+	await updateStatement(p, pendingInput({ amount: 19.53 }))
+	expect((await getStatement(p)).allocable_amount).toBe(0)
+
+	await deleteRecord(showerhead)
+	await updateStatement(p, pendingInput({ amount: 19.53, description: "Putt again" }))
+	expect(await getStatement(p)).toMatchObject({
+		description: "Putt again",
+		allocable_amount: -1.36,
+	})
+	expect(await refused(updateStatement(p, pendingInput({ amount: 20 })))).toEqual(["amount"])
+	await updateStatement(p, pendingInput({ amount: 20.89 }))
+	expect((await getStatement(p)).allocable_amount).toBe(0)
+})
+
+test("Replace Pending: a netted Statement's Allocations move together, and one that is over is refused", async () => {
+	const p = await placeholder({ amount: 19.53, description: "Putt" })
+	await record(20.89, [{ statementId: p, amount: 20.89 }], "Dinner")
+	await imported(row("bank", { amount: 19.53 }), row("out", { amount: -19.53 }))
+	const reason = async (id: string) => (await replacementReview(p, id)).disabled_reason
+	expect(await reason("bank")).toContain("enough capacity")
+	await record(-1.36, [{ statementId: p, amount: -1.36 }], "Showerhead")
+	expect(await reason("out")).toContain("same direction")
+	expect(await reason("bank")).toBeNull()
+
+	await replacePendingStatement("bank", p)
+	const { records, allocable_amount } = await getStatement("bank")
+	expect(records.map(r => r.pivot.amount).sort()).toEqual([-1.36, 20.89])
+	expect(allocable_amount).toBe(0)
 })
 
 test("Pending Statement: an incoming one is refused an edit below its Allocations or into an outgoing amount", async () => {

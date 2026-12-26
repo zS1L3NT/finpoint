@@ -1,10 +1,12 @@
 // Owns: learned Record suggestions for callers: Record chips, similar Statements and the cached
 // learned weights.
 // Invariants: nothing is stored; the model is rebuilt from IndexedDB on each read, and only the
-// weights are kept, for as long as the tables they were learned from read back the same.
+// weights are kept, for as long as the tables they were learned from read back the same; a Statement
+// that is over has no similar ones and is never one.
 
 import { hashText } from "@/data/snapshot-hash"
 import { SAME_ACTIVITY } from "@/logic/similarity"
+import { isOverAllocated } from "@/logic/statement-enrichment"
 import { listStatements } from "@/logic/statements"
 import {
 	allocatedStatements,
@@ -18,6 +20,7 @@ import {
 	suggest,
 } from "@/logic/suggestion-engine"
 import { loadSuggestionTables } from "@/logic/suggestion-tables"
+import type { Statement } from "@/types"
 
 export async function prepareSuggestions() {
 	const tables = await loadSuggestionTables()
@@ -60,9 +63,10 @@ export async function similarStatements(statementIds: string[]) {
 			.map(s => s.id),
 	)
 	if (!ids.size) return []
-	return (await listStatements({ is_unallocated: true }))
-		.filter(s => ids.has(s.id) && !s.is_duplicate)
-		.slice(0, 20)
+	const unallocated = await listStatements({ is_unallocated: true })
+	const isOver = (s: Statement) => isOverAllocated(s.amount, s.allocable_amount)
+	if (unallocated.some(s => statementIds.includes(s.id) && isOver(s))) return []
+	return unallocated.filter(s => ids.has(s.id) && !isOver(s) && !s.is_duplicate).slice(0, 20)
 }
 
 const workspaceWeights = (() => {

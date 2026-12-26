@@ -327,15 +327,14 @@ test("Fix Duplicates: several allocated duplicates need a chosen source, and an 
 	expect(await allocationsOf(fromB)).toEqual([])
 })
 
-test("Fix Duplicates: a stale selection, a wrong-direction Allocation or a bad request changes nothing", async () => {
+test("Fix Duplicates: a stale selection, an Allocation over the kept Statement or a bad request changes nothing", async () => {
 	await add(statement("a"), statement("b"))
 	const record = await lunch(-10, [{ statementId: "b", amount: -10 }])
-	// A refund-direction Allocation on a payment (seeded) cannot move onto the kept Statement.
-	await db.allocations.put({ statement_id: "b", record_id: record, amount: 10 })
+	await db.allocations.put({ statement_id: "b", record_id: record, amount: -11 })
 	expect(await refused(fixDuplicates({ keep_id: "a", delete_ids: ["b"] }))).toEqual([
 		"allocation_source_id",
 	])
-	expect(await allocationsOf(record)).toEqual([["b", 10]])
+	expect(await allocationsOf(record)).toEqual([["b", -11]])
 	await db.allocations.put({ statement_id: "b", record_id: record, amount: -10 })
 
 	expect(
@@ -359,6 +358,17 @@ test("Fix Duplicates: a stale selection, a wrong-direction Allocation or a bad r
 	])
 	expect(await ids()).toEqual(["a", "b"])
 	expect(await allocationsOf(record)).toEqual([["b", -10]])
+})
+
+test("Fix Duplicates: a netted Statement's Allocations move together, however large each one is", async () => {
+	await add(statement("a"), statement("b"))
+	const dinner = await lunch(-35, [{ statementId: "b", amount: -35 }])
+	const netted = await lunch(25, [{ statementId: "b", amount: 25 }])
+	await fixDuplicates({ keep_id: "a", delete_ids: ["b"] })
+	expect([...(await allocationsOf(dinner)), ...(await allocationsOf(netted))]).toEqual([
+		["a", -35],
+		["a", 25],
+	])
 })
 
 test("Duplicates: each group reports how many Allocations each Statement has", async () => {

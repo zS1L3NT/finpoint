@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from "bun:test"
 import { db } from "@/data/db"
 import { exportData, importData, parseImportFile } from "@/data/export-import"
 import { contribution } from "@/logic/analytics"
-import { createBudget, getBudget } from "@/logic/budgets"
+import { attachBudgetRecords, createBudget, getBudget } from "@/logic/budgets"
 import { createCategory, updateCategory } from "@/logic/categories"
 import { listLocationTree } from "@/logic/locations"
 import { upsertMonthlyBudget } from "@/logic/monthly-budgets"
@@ -272,7 +272,7 @@ test("Record: cannot allocate one Statement twice, on create or update, and noth
 	expect((await getRecord(id)).statements.map(s => [s.id, s.pivot.amount])).toEqual([["s", -10]])
 })
 
-test("Record: an Allocation must name a Statement, run its direction and fit what is left of it", async () => {
+test("Record: an Allocation must name a Statement with something left and take an amount from it", async () => {
 	await bank("pay", -20)
 	await bank("refund", 15)
 	const errors = (allocations: TestRecord["allocations"]) =>
@@ -280,40 +280,138 @@ test("Record: an Allocation must name a Statement, run its direction and fit wha
 	expect(await errors([{ statementId: "gone", amount: -1 }])).toEqual([
 		["statements.0.id", ["Invalid Statement."]],
 	])
-	expect(await errors([{ statementId: "pay", amount: 5 }])).toEqual([
-		["statements.0.amount", ["The amount must be negative."]],
+	expect(await errors([{ statementId: "pay", amount: 0 }])).toEqual([
+		["statements.0.amount", ["Amount must not be zero."]],
 	])
-	expect(await errors([{ statementId: "refund", amount: -5 }])).toEqual([
-		["statements.0.amount", ["The amount must be positive."]],
-	])
-	expect(await errors([{ statementId: "pay", amount: -20.01 }])).toEqual([
-		["statements.0.amount", ["This amount exceeds what can be allocated."]],
-	])
-	expect(await errors([{ statementId: "refund", amount: 15.01 }])).toEqual([
-		["statements.0.amount", ["This amount exceeds what can be allocated."]],
+	expect(await errors([{ statementId: "refund", amount: 0.004 }])).toEqual([
+		["statements.0.amount", ["Amount must not be zero."]],
 	])
 	expect(await errors([{ statementId: "pay", amount: Number.NaN }])).toEqual([
 		["statements.0.amount", ["Enter a valid amount."]],
 	])
 	const id = await createRecord(lunch({ allocations: [{ statementId: "pay", amount: -12 }] }))
-	expect(await errors([{ statementId: "pay", amount: -8.01 }])).toEqual([
-		["statements.0.amount", ["This amount exceeds what can be allocated."]],
-	])
 	await updateRecord(id, lunch({ allocations: [{ statementId: "pay", amount: -20 }] }))
 	expect((await getStatement("pay")).allocable_amount).toBe(0)
+	for (const amount of [-0.01, 5])
+		expect(await errors([{ statementId: "pay", amount }])).toEqual([
+			["statements.0.amount", ["This Statement has nothing left to allocate."]],
+		])
 	expect(await mine()).toEqual(["Lunch"])
 })
 
-test("Record: a fractional-cent Statement leaves the same room for an edited Allocation", async () => {
+test("Record: a fractional-cent Statement is over by whole cents", async () => {
 	await bank("odd", 1.005)
 	const id = await createRecord(lunch({ allocations: [{ statementId: "odd", amount: 0.08 }] }))
-	expect(
-		await refused(
-			updateRecord(id, lunch({ allocations: [{ statementId: "odd", amount: 1.01 }] })),
-		),
-	).toEqual({ "statements.0.amount": ["This amount exceeds what can be allocated."] })
+	await updateRecord(id, lunch({ allocations: [{ statementId: "odd", amount: 1.01 }] }))
+	expect((await getStatement("odd")).allocable_amount).toBe(-0.01)
 	await updateRecord(id, lunch({ allocations: [{ statementId: "odd", amount: 1 }] }))
 	expect((await getRecord(id)).statements.map(s => s.pivot.amount)).toEqual([1])
+})
+
+const share = (title: string, amount: number, statementId = "putt") =>
+	createRecord(lunch({ title, amount, allocations: [{ statementId, amount }] }))
+const lines = async (id: string) =>
+	(await getStatement(id)).records.map(r => [r.title, r.pivot.amount]).sort()
+
+test("Netted repayment: a Statement takes Allocations in both directions, in any order, and is Unallocated until they add up to it (D-106)", async () => {
+	const example: [string, number][] = [
+		["Dinner", 12.65],
+		["Luggage 1", 6.75],
+		["Luggage 2", 1.49],
+		["Showerhead", -1.36],
+	]
+	for (const [index, order] of [
+		example,
+		[...example].reverse(),
+		[example[0], example[3], example[2], example[1]],
+	].entries()) {
+		const id = `putt-${index}`
+		await bank(id, 19.53)
+		let left = 19.53
+		for (const [title, amount] of order as [string, number][]) {
+			await share(title, amount, id)
+			left = Math.round((left - amount) * 100) / 100
+			expect(await getStatement(id)).toMatchObject({
+				allocable_amount: left,
+				is_unallocated: left !== 0,
+			})
+		}
+		expect(left).toBe(0)
+		expect(await lines(id)).toEqual(example)
+	}
+	const [showerhead] = await listRecords({ query: "showerhead" })
+	expect(showerhead).toMatchObject({
+		amount: -1.36,
+		allocated_amount: -1.36,
+		is_incomplete: false,
+	})
+})
+
+test("Netted repayment: paying a friend less for what they owe works the same the other way round", async () => {
+	await bank("friend", -8.64)
+	await share("Their dinner", -10, "friend")
+	expect(await getStatement("friend")).toMatchObject({
+		allocable_amount: 1.36,
+		is_unallocated: true,
+	})
+	await share("Showerhead", 1.36, "friend")
+	expect(await getStatement("friend")).toMatchObject({
+		allocable_amount: 0,
+		is_unallocated: false,
+	})
+})
+
+test("Netted repayment: deleting the netted Record leaves the Statement over, and its other Records still save", async () => {
+	await bank("putt", 19.53)
+	const dinner = await share("Dinner", 20.89)
+	const showerhead = await share("Showerhead", -1.36)
+	await deleteRecord(showerhead)
+	expect(await getStatement("putt")).toMatchObject({
+		allocable_amount: -1.36,
+		is_unallocated: true,
+	})
+	await updateRecord(
+		dinner,
+		lunch({
+			title: "Supper",
+			amount: 20.89,
+			allocations: [{ statementId: "putt", amount: 20.89 }],
+		}),
+	)
+	expect(await lines("putt")).toEqual([["Supper", 20.89]])
+})
+
+test("Netted repayment: the netted line counts as spending in its Budget", async () => {
+	const budget = await createBudget({
+		name: "Trip",
+		amount: 100,
+		start_date: "2026-10-01",
+		end_date: "2026-10-31",
+	})
+	await bank("putt", 19.53)
+	const showerhead = await share("Showerhead", -1.36)
+	await attachBudgetRecords(budget.id, [showerhead])
+	expect((await getBudget(budget.id)).used_amount).toBe(1.36)
+})
+
+test("Netted repayment: a backup brings back every line unchanged", async () => {
+	await bank("putt", 19.53)
+	await share("Dinner", 20.89)
+	await share("Showerhead", -1.36)
+	const file = JSON.stringify(await exportData())
+	await db.allocations.clear()
+	await importData(parseImportFile(file))
+	expect(await lines("putt")).toEqual([
+		["Dinner", 20.89],
+		["Showerhead", -1.36],
+	])
+})
+
+test("Matching Records: a Statement that is over gets none", async () => {
+	await bank("putt", 19.53)
+	await share("Dinner", 20.89)
+	expect(await createMatchingRecords({ title: "Repaid", categoryId: category }, ["putt"])).toBe(0)
+	expect(await lines("putt")).toEqual([["Dinner", 20.89]])
 })
 
 test("Record: needs a title, a real date and time, an amount and a Category that exists, and a known treatment", async () => {
