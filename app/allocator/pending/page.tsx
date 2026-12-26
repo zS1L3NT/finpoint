@@ -167,6 +167,7 @@ export default function AllocatorPendingPage() {
 	)
 	const candidates =
 		candidateResult?.pendingId === selectedPendingStatement?.id ? candidateResult : undefined
+	const copyHasAllocations = !!candidates?.data?.data.some(c => c.removes_allocations)
 
 	const selectPending = (statement: PendingReplacementStatement | null) => {
 		setReviewStatement(null)
@@ -380,12 +381,13 @@ export default function AllocatorPendingPage() {
 														{pluralize(
 															selectedPendingStatement.allocation_count,
 															"Allocation",
-														)}{" "}
-														{selectedPendingStatement.allocation_count ===
-														1
-															? "carries"
-															: "carry"}{" "}
-														over
+														)}
+														{copyHasAllocations
+															? null
+															: selectedPendingStatement.allocation_count ===
+																	1
+																? " carries over"
+																: " carry over"}
 													</p>
 												</div>
 												<span

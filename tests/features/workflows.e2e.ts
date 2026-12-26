@@ -1164,6 +1164,7 @@ test("Replace badge: when both copies have Allocations, the review says the Pend
 	)
 	await page.goto(`/allocator/pending?pending_statement_id=${pendingStatement.id}`)
 	await expect(page.getByText(/Pending Statement's are removed/)).toBeVisible()
+	await expect(page.getByText(/carries over/)).toHaveCount(0)
 	await page.getByRole("button", { name: "Replace", exact: true }).first().click()
 	const review = page.getByRole("dialog", { name: "Review Statement replacement", exact: true })
 	await expect(review.getByText(/^1 Allocation removed/)).toBeVisible()
