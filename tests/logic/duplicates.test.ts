@@ -106,7 +106,7 @@ test("Duplicate flag: survives list filtering, clears when a pair is separated o
 	await add(
 		statement("a"),
 		statement("b", "DEBIT PURCHASE xx-7962 SHENG SIONG SUPERMARKET -S03/10/26"),
-		statement("pending", SHENG_SIONG, { is_pending: 1 }),
+		statement("pending", SHENG_SIONG, { is_pending: 1, datetime: "2026-10-04 12:00" }),
 		statement("unrelated", "COFFEE GARDEN"),
 	)
 	const filtered = await listStatements({ query: "-S 03", is_pending: false })
@@ -227,10 +227,10 @@ test("Duplicates: generic bank wording alone is only a weak match", async () => 
 	])
 })
 
-test("Duplicates: Pending Statements and other days, Accounts or amounts are never duplicates, and fixing such a pair is refused", async () => {
+test("Duplicates: other days, Accounts or amounts are never duplicates, and fixing such a pair is refused", async () => {
 	await add(
 		statement("a"),
-		statement("b", SHENG_SIONG, { is_pending: 1 }),
+		statement("b", SHENG_SIONG, { is_pending: 1, datetime: "2026-10-05 12:00" }),
 		statement("c", SHENG_SIONG, { datetime: "2026-10-04 12:00" }),
 		statement("d", SHENG_SIONG, { account_id: "b" }),
 		statement("e", SHENG_SIONG, { amount: 10 }),
@@ -374,11 +374,8 @@ test("Pending Statement: replacing or deleting it removes its dismissed pairs", 
 		statement("p", SHENG_SIONG, { is_pending: 1 }),
 		statement("q", SHENG_SIONG, { is_pending: 1 }),
 	)
-	// Pairs dismissed before these Statements were Pending (seeded: the app now refuses to dismiss them).
-	await db.duplicate_dismissals.bulkAdd([
-		{ statement_id: "a", other_statement_id: "p" },
-		{ statement_id: "a", other_statement_id: "q" },
-	])
+	await dismissDuplicatePair("a", "p")
+	await dismissDuplicatePair("a", "q")
 	await replacePendingStatement("a", "p")
 	expect((await exportData()).tables.duplicate_dismissals).toEqual([
 		{ statement_id: "a", other_statement_id: "q" },
@@ -412,9 +409,14 @@ test("Duplicates: groups list the newest day first, and two groups on one day ke
 })
 
 test("Duplicates: a pair can be dismissed only between two different imported Statements, and a pair whose Statement is gone is not listed", async () => {
-	await add(statement("a"), statement("b"), statement("p", SHENG_SIONG, { is_pending: 1 }))
+	await add(
+		statement("a"),
+		statement("b"),
+		statement("p", SHENG_SIONG, { is_pending: 1 }),
+		statement("q", SHENG_SIONG, { is_pending: 1 }),
+	)
 	expect(await refused(dismissDuplicatePair("a", "a"))).toEqual(["statements"])
-	expect(await refused(dismissDuplicatePair("p", "a"))).toEqual(["statements"])
+	expect(await refused(dismissDuplicatePair("p", "q"))).toEqual(["statements"])
 	expect(await refused(dismissDuplicatePair("gone", "a"))).toEqual(["statements"])
 	expect(await refused(dismissDuplicatePair("a", "gone"))).toEqual(["statements"])
 	expect(await refused(dismissDuplicatePair(" ", "a"))).toEqual(["statement_id"])
@@ -475,4 +477,159 @@ test("Fix Duplicates: Allocations that together exceed the kept Statement, or a 
 		["a", -6],
 		["a", -4],
 	])
+})
+
+const GRAB = "GRAB RIDE SINGAPORE"
+const waiting = (id: string, description = GRAB, overrides: Partial<StatementRow> = {}) =>
+	statement(id, description, { is_pending: 1, ...overrides })
+const flagged = async () =>
+	(await listStatements())
+		.filter(s => s.is_duplicate)
+		.map(s => s.id)
+		.sort()
+
+test("Duplicates: a Pending Statement and its confirmed copy are both flagged, up to five days later and never earlier", async () => {
+	await add(waiting("p"), statement("c", "Grab Ride, Singapore"))
+	for (const [day, ids] of [
+		["2026-10-02", []],
+		["2026-10-03", ["c", "p"]],
+		["2026-10-08", ["c", "p"]],
+		["2026-10-09", []],
+	] as const) {
+		await db.statements.update("c", { datetime: `${day} 00:00` })
+		expect(await flagged()).toEqual([...ids])
+	}
+})
+
+test("Duplicates: a Pending Statement is not flagged against another amount, currency, Account, shop or reference, generic text, or another Pending one", async () => {
+	await add(waiting("p"), statement("c", GRAB))
+	expect(await flagged()).toEqual(["c", "p"])
+	const fits = await db.statements.get("c")
+	for (const change of [
+		{ amount: -10.01 },
+		{ amount: 10 },
+		{ currency: "USD", native_amount: -10 },
+		{ account_id: "b" },
+		{ description: "COFFEE GARDEN" },
+		{ is_pending: 1 },
+	] satisfies Partial<StatementRow>[]) {
+		await db.statements.update("c", change)
+		expect(await flagged()).toEqual([])
+		if (fits) await db.statements.put(fits)
+	}
+	await db.statements.update("p", { description: "GRAB RIDE SINGAPORE 7712" })
+	expect(await flagged()).toEqual([])
+	await db.statements.update("c", { description: "GRAB RIDE SINGAPORE 7712" })
+	expect(await flagged()).toEqual(["c", "p"])
+	await db.statements.where("id").anyOf("p", "c").modify({ description: "FAST PAYMENT OTHR" })
+	expect(await flagged()).toEqual([])
+})
+
+test("Duplicates: a short note on a Pending Statement matches bank text that holds all of it", async () => {
+	await add(
+		waiting("p", "Grab ride"),
+		statement("c", "GRAB RIDE 7712 SINGAPORE CONTACTLESS PURCHASE BUGIS JUNCTION"),
+	)
+	expect(await flagged()).toEqual(["c", "p"])
+	await db.statements.update("p", { description: "Grab ride with Alex" })
+	expect(await flagged()).toEqual([])
+})
+
+test("Duplicates: foreign copies pair on what was paid, even when their base values differ", async () => {
+	const usd = { currency: "USD", native_amount: -8 } as const
+	await add(waiting("p", GRAB, { ...usd, amount: -10.4 }), statement("c", GRAB, usd))
+	expect(await grouped()).toEqual([["c", "p"]])
+	await db.statements.update("c", { native_amount: -9 })
+	expect(await grouped()).toEqual([])
+})
+
+test("Duplicates: bank text reworded once a payment is confirmed still matches its Pending Statement", async () => {
+	await payees()
+	await add(
+		waiting("p", "FAST PAYMENT OTHR via PayNow-UEN to DSE MOBILE SERVICE PTE."),
+		statement("c", "FAST PAYMENT OTHR via PayNow-UEN to DSE SERVICE PTE."),
+	)
+	expect(await flagged()).toEqual(["c", "p"])
+})
+
+test("Duplicates: a Manual Account's Statements are never flagged", async () => {
+	await add(waiting("p"), statement("a", GRAB), statement("b", GRAB))
+	expect(await flagged()).toEqual(["a", "b", "p"])
+	await db.accounts.update("a", { origin: "manual" })
+	expect(await flagged()).toEqual([])
+})
+
+test("Duplicates: each Pending Statement pairs with one confirmed Statement, the closest in time", async () => {
+	await add(
+		waiting("morning", GRAB, { datetime: "2026-10-03 09:00" }),
+		waiting("night", GRAB, { datetime: "2026-10-03 21:00" }),
+		statement("next-day", GRAB, { datetime: "2026-10-04 08:00" }),
+		statement("two-days", GRAB, { datetime: "2026-10-05 08:00" }),
+		statement("later", GRAB, { datetime: "2026-10-06 08:00" }),
+	)
+	expect((await duplicateGroups()).flatMap(g => g.pairs).sort()).toEqual([
+		["morning", "two-days"],
+		["next-day", "night"],
+	])
+	// A payment marked separate gives way to the next one that could be it.
+	await dismissDuplicatePair("night", "next-day")
+	expect((await duplicateGroups()).flatMap(g => g.pairs).sort()).toEqual([
+		["morning", "next-day"],
+		["night", "two-days"],
+	])
+})
+
+test("Duplicates: a Pending Statement joins the group of two confirmed copies", async () => {
+	await add(waiting("p"), statement("a", GRAB), statement("b", GRAB))
+	const [group, ...rest] = await duplicateGroups()
+	expect(rest).toEqual([])
+	expect(group?.statements.map(s => s.id)).toEqual(["a", "b", "p"])
+	expect(group?.pairs).toEqual([
+		["a", "b"],
+		["a", "p"],
+	])
+})
+
+test("Duplicates: marking a Pending Statement separate clears both flags until it is restored", async () => {
+	await add(waiting("p"), statement("c", GRAB, { datetime: "2026-10-05 00:00" }))
+	await dismissDuplicatePair("p", "c")
+	expect(await flagged()).toEqual([])
+	expect((await dismissedDuplicatePairs()).map(p => p.statements.map(s => s.id))).toEqual([
+		["c", "p"],
+	])
+	await restoreDuplicatePair("p", "c")
+	expect(await flagged()).toEqual(["c", "p"])
+})
+
+test("Duplicates: the same-day check lists a Pending Statement beside a confirmed one with any description, never with only Pending ones", async () => {
+	await add(
+		waiting("lunch", "Lunch"),
+		statement("shop", "MCDONALDS 4471"),
+		statement("next-day", "MCDONALDS 4471", { datetime: "2026-10-04 12:00" }),
+		waiting("alone-a", "Taxi", { amount: -20 }),
+		waiting("alone-b", "Taxi", { amount: -20 }),
+	)
+	expect(await duplicateGroups()).toEqual([])
+	expect((await duplicateGroups(true)).map(g => g.statements.map(s => s.id))).toEqual([
+		["shop", "lunch"],
+	])
+})
+
+test("Fix Duplicates: keeping the confirmed copy carries the Pending Statement's Allocations over", async () => {
+	await add(waiting("p"), statement("c", GRAB, { datetime: "2026-10-05 00:00" }))
+	const record = await lunch(-10, [{ statementId: "p", amount: -10 }])
+	expect((await getRecord(record)).is_incomplete).toBe(true)
+	await fixDuplicates({ keep_id: "c", delete_ids: ["p"] })
+	expect(await ids()).toEqual(["c"])
+	expect(await allocationsOf(record)).toEqual([["c", -10]])
+	expect((await getRecord(record)).is_incomplete).toBe(false)
+})
+
+test("Fix Duplicates: a Pending Statement is never the one kept", async () => {
+	await add(waiting("p"), waiting("q"), statement("c", GRAB))
+	for (const other of ["c", "q"])
+		expect(await refused(fixDuplicates({ keep_id: "p", delete_ids: [other] }))).toEqual([
+			"statements",
+		])
+	expect(await ids()).toEqual(["c", "p", "q"])
 })

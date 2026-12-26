@@ -55,11 +55,11 @@ A Statement whose account activity is not confirmed yet, whether entered manuall
 _Avoid_: Draft statement, estimated record
 
 **Duplicate Statement**:
-An imported statement that repeats another imported statement on the same account, day, and amount, usually because the bank changed its description between exports. Fixing duplicates keeps one statement and deletes the others; Allocations follow the kept statement.
+A Statement that repeats a Confirmed Statement on the same Imported Account for the same amount, so the activity counts twice. Two Confirmed ones share a day, usually because the bank changed its description between exports. A Pending Statement repeats the Confirmed one that arrived for it, dated the same day or up to five days later. Fixing duplicates keeps one Confirmed Statement and deletes the others; Allocations follow the kept Statement.
 _Avoid_: Survivor, double import, match
 
 **Separate pair**:
-Two same-day statements the user marked as not duplicates, so they are no longer suggested together. Marking is per pair and can be restored.
+Two Statements the user marked as not duplicates, so they are no longer suggested together. Marking is per pair and can be restored.
 _Avoid_: Ignored match, false positive
 
 **Unallocated Statement**:

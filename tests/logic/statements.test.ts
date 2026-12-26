@@ -129,7 +129,7 @@ test("Statement description: card numbers are masked in lists, details, a Record
 	expect((await getStatement("x")).description).toBe(MASKED)
 	expect((await getRecord(r)).statements.map(s => s.description)).toEqual([MASKED])
 	const group = (await duplicateGroups()).find(g => g.statements.some(s => s.id === "x"))
-	expect(group?.statements.map(s => s.description)).toEqual([MASKED, MASKED])
+	expect(group?.statements.map(s => s.description)).toEqual([MASKED, MASKED, MASKED])
 	expect((await duplicateReview(["x", "y"])).statements.map(s => s.description)).toEqual([
 		MASKED,
 		MASKED,

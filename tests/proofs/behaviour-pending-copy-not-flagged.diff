@@ -1,0 +1,18 @@
+diff --git a/src/logic/duplicates.ts b/src/logic/duplicates.ts
+index 544374a8..51972a1c 100644
+--- a/src/logic/duplicates.ts
++++ b/src/logic/duplicates.ts
+@@ -177,13 +177,6 @@ async function findGroups(
+ 					confirmed,
+ 					(a, b) => !dismissed.has(pairKey(a.id, b.id)) && strongMatch(a, b, similarity),
+ 				),
+-				...confirmedCopies(
+-					rows.filter(s => s.is_pending === 1),
+-					confirmed,
+-					(copy, pending) =>
+-						!dismissed.has(pairKey(copy.id, pending.id)) &&
+-						describesPending(copy, pending, similarity),
+-				),
+ 			]
+ 	const linked = new Map<string, string[]>()
+ 	for (const [a, b] of pairs)
