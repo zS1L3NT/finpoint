@@ -1,11 +1,11 @@
 diff --git a/src/data/export-import.ts b/src/data/export-import.ts
 --- a/src/data/export-import.ts
 +++ b/src/data/export-import.ts
-@@ -266,7 +266,6 @@ export function parseImportFile(text: string): ValidatedBackup {
+@@ -271,7 +271,6 @@
  	validateBackupEnvelope(parsed)
  	upgradeRecordRows(parsed, originalVersion)
  	validateRecordAndLocationRows(parsed.tables)
 -	validateRowFields(parsed.tables)
  	const settings = parseBackupSettings(parsed.settings)
- 	const { accounts, statements } = parsed.tables
+ 	const { accounts, statements, records, allocations } = parsed.tables
  	if (foreignCurrencies(accounts, []).has(settings.base_currency))

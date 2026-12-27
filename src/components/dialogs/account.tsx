@@ -1,6 +1,7 @@
 import { DateTime } from "luxon"
 import { useState } from "react"
 import AmountField from "@/components/form/amount-field"
+import CurrencySelect from "@/components/form/currency-select"
 import MoneyField from "@/components/form/money-field"
 import TextField from "@/components/form/text-field"
 import { UiIcon as IconifyIcon } from "@/components/icon"
@@ -16,14 +17,6 @@ import {
 	DialogTrigger,
 } from "@/components/ui/dialog"
 import { Field, FieldLabel } from "@/components/ui/field"
-import {
-	Select,
-	SelectContent,
-	SelectGroup,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useSeed } from "@/hooks/use-seed"
@@ -34,7 +27,6 @@ import {
 	type Currency,
 	type ForeignCurrency,
 	heldMoney,
-	isForeignCurrency,
 	type Money,
 	sgdAtRate,
 } from "@/lib/currencies"
@@ -84,10 +76,8 @@ export default function AccountDialog({
 	const changed =
 		currencies.length !== saved.length ||
 		currencies.some(({ entered }) => entered !== undefined)
-	const available = CURRENCIES.filter(
-		({ code }) =>
-			code !== baseCurrency() && !currencies.some(({ currency }) => currency === code),
-	)
+	const isHeld = (code: Currency) =>
+		code === baseCurrency() || currencies.some(({ currency }) => currency === code)
 
 	const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
 		event.preventDefault()
@@ -149,34 +139,20 @@ export default function AccountDialog({
 									</span>
 								) : null}
 							</p>
-							{available.length ? (
-								<Select
-									value=""
-									onValueChange={value => {
-										if (isForeignCurrency(value))
-											setCurrencies(all => [
-												...all,
-												{ currency: value, statements_count: 0 },
-											])
-									}}
-								>
-									<SelectTrigger
-										aria-label="Add currency"
-										className="text-sm md:text-xs/relaxed"
-									>
-										<SelectValue placeholder="Add currency" />
-									</SelectTrigger>
-									<SelectContent align="end">
-										<SelectGroup>
-											{available.map(({ code, name }) => (
-												<SelectItem key={code} value={code}>
-													{`${code} · ${name}`}
-												</SelectItem>
-											))}
-										</SelectGroup>
-									</SelectContent>
-								</Select>
-							) : null}
+							{CURRENCIES.every(({ code }) => isHeld(code)) ? null : (
+								<CurrencySelect
+									ariaLabel="Add currency"
+									placeholder="Add currency"
+									align="end"
+									exclude={isHeld}
+									onChange={currency =>
+										setCurrencies(all => [
+											...all,
+											{ currency, statements_count: 0 },
+										])
+									}
+								/>
+							)}
 						</div>
 						<div className="divide-y rounded-lg border">
 							<div className="p-3">

@@ -54,7 +54,7 @@ export type CategoryRow = {
 /** One level of the Location tree; a parent is always a more outer type. */
 type LocationRow = LocationNode
 
-export type RecordRow = {
+export type RecordRow = Money & {
 	id: string
 	title: string
 	people: string[]
@@ -65,17 +65,16 @@ export type RecordRow = {
 	description: string | null
 	/** "yyyy-MM-dd HH:mm" */
 	datetime: string
-	amount: number
 	category_id: string
 	treatment_choice: TreatmentChoice
 	monthly_budget_choice: MonthlyBudgetChoice
 	revision: number
 }
 
-export type AllocationRow = {
+/** Its currency is its Record's, whatever the Statement's is. */
+export type AllocationRow = Money & {
 	statement_id: string
 	record_id: string
-	amount: number
 }
 
 type BudgetRow = {

@@ -6,8 +6,10 @@ import MonthlyBudgetBadge from "@/components/monthly-budget-badge"
 import { Badge } from "@/components/ui/badge"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { canUseMonthlyBudget, treatmentLabel } from "@/lib/analytics"
+import { formatMoney, type Money } from "@/lib/currencies"
 import { locationLabel, partsText, shortParts } from "@/lib/locations"
 import { classForCurrency, cn, formatCurrency, hasTime, parseDatetime } from "@/lib/utils"
+import { comparedMoney } from "@/logic/record-currency"
 import { pathRecord } from "@/routes"
 import type { Allocation, Record } from "@/types"
 
@@ -106,21 +108,36 @@ function RecordMonthlyBudget({ record, inline = false }: { record: Record; inlin
 
 function RecordAmountCell({
 	record,
-	value,
+	money,
 	showAllocated,
 }: {
 	record: Record
-	value: number
+	money: Money
 	showAllocated: boolean
 }) {
 	return (
 		<span className="grid justify-items-end gap-0.5 text-right">
-			<span className={cn("font-medium tabular-nums", classForCurrency(value))}>
-				{formatCurrency(value)}
+			<span className={cn("font-medium tabular-nums", classForCurrency(money.amount))}>
+				{formatMoney(money)}
 			</span>
+			{money.currency ? (
+				<span className="text-[0.6875rem] text-muted-foreground tabular-nums">
+					{formatCurrency(money.amount)}
+				</span>
+			) : null}
 			{showAllocated && record.allocated_amount !== record.amount ? (
 				<span className="hidden text-[0.6875rem] text-muted-foreground tabular-nums sm:block">
-					{formatCurrency(record.allocated_amount)} allocated
+					{
+						comparedMoney(
+							{
+								amount: record.allocated_amount,
+								currency: record.currency,
+								native_amount: record.allocated_native_amount,
+							},
+							record,
+						)[0]
+					}{" "}
+					allocated
 				</span>
 			) : null}
 		</span>
@@ -187,10 +204,10 @@ export function useRecordColumns<TRecord extends RecordRow>({
 				cell: ({ row }) => (
 					<RecordAmountCell
 						record={row.original}
-						value={
+						money={
 							amount === "allocated"
-								? (row.original.pivot?.amount ?? 0)
-								: row.original.amount
+								? (row.original.pivot ?? { amount: 0 })
+								: row.original
 						}
 						showAllocated={amount === "amount" && row.original.is_incomplete}
 					/>
@@ -246,7 +263,7 @@ export function useRecordMobileRow<TRecord extends RecordRow>({
 		() => (row: Row<TRecord>) => {
 			const record = row.original
 			const status = <IncompleteBadge record={record} />
-			const value = amount === "allocated" ? (record.pivot?.amount ?? 0) : record.amount
+			const money = amount === "allocated" ? (record.pivot ?? { amount: 0 }) : record
 
 			return (
 				<>
@@ -270,7 +287,7 @@ export function useRecordMobileRow<TRecord extends RecordRow>({
 					</div>
 					<RecordAmountCell
 						record={record}
-						value={value}
+						money={money}
 						showAllocated={amount === "amount" && record.is_incomplete}
 					/>
 					{extraActions ? (

@@ -29,6 +29,8 @@ export type Statement = Money & {
 	index: number
 	description: string
 	allocable_amount: number
+	/** The same in its own currency, when that is not the base one. */
+	allocable_native_amount?: number
 	allocation_count: number
 	is_pending: boolean
 	is_unallocated: boolean
@@ -66,7 +68,8 @@ export type MonthlyBudgetChoice =
 	| { kind: "explicit"; id: string }
 	| { kind: "unbudgeted" }
 
-export type Record = {
+/** In another currency, its Allocations and `allocated_native_amount` are in that currency too. */
+export type Record = Money & {
 	id: string
 	datetime: string
 	title: string
@@ -82,8 +85,8 @@ export type Record = {
 	location_parts: LocationPart[]
 	to_location_parts: LocationPart[]
 	description: string | null
-	amount: number
 	allocated_amount: number
+	allocated_native_amount?: number
 	/** Number of allocated statements, so zero-sum allocations stay distinct from empty ones. */
 	allocation_count?: number
 	is_incomplete: boolean
@@ -121,9 +124,8 @@ export type CategoryWithChildren = Category & {
 	children: Category[]
 }
 
-export type Allocation = {
-	amount: number
-}
+/** What a Record takes of a Statement, in the Record's currency. */
+export type Allocation = Money
 
 export type Budget = {
 	id: string

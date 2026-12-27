@@ -30,8 +30,12 @@ A source of financial activity. The Importer creates Imported Accounts. The user
 _Avoid_: User account, login account
 
 **Account currency**:
-One of the currencies an Account holds: the base currency and any others, each with its own balance. Each Statement is in one of them. Money in another currency has a native amount and a base value. An Account's balance is the base value of everything it holds, and Records, Allocations, Budgets and every total use the base value.
+One of the currencies an Account holds: the base currency and any others, each with its own balance. Each Statement is in one of them. Money in another currency has a native amount and a base value. An Account's balance is the base value of everything it holds, and Budgets and every total use the base value.
 _Avoid_: Foreign Account
+
+**Record currency**:
+The one currency a Record and its Allocations are in: the base currency, or the one the expense was paid in. In another currency each has a native amount, as typed, beside its base value; the base value decides a Mismatch and every total. A Statement in the same currency works out its own base value; one in another currency, such as a card charge in SGD for something priced in won, needs its amount from the user. Changing a Record's currency never changes a Statement.
+_Avoid_: Display currency, conversion
 
 **Base currency**:
 The currency every total is in, SGD until the user names another in Settings. It is only a label: changing it converts no amount and no exchange rate. It is never a currency an Account already holds as foreign money.

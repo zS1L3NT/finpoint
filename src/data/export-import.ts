@@ -10,7 +10,7 @@
 import Dexie from "dexie"
 import { DateTime } from "luxon"
 import { splitAccountCurrencies } from "@/data/account-currencies"
-import { type AccountRow, db, type StatementRow, withoutActionModes } from "@/data/db"
+import { type AccountRow, db, withoutActionModes } from "@/data/db"
 import { migrateRecordChoices } from "@/data/record-choices"
 import {
 	migrateRecordLocations,
@@ -26,7 +26,7 @@ import {
 } from "@/data/settings"
 import { hashSnapshot } from "@/data/snapshot-hash"
 import { TREATMENT_VALUES } from "@/lib/analytics"
-import { type ForeignMoney, isCurrency } from "@/lib/currencies"
+import { type ForeignMoney, isCurrency, type Money } from "@/lib/currencies"
 import { fitsInside, LOCATION_TYPES, type LocationType } from "@/lib/locations"
 import type { RuleField } from "@/types"
 
@@ -150,6 +150,10 @@ const hasForeignMoney = (value: unknown) =>
 	value.every(isForeignMoney) &&
 	new Set(value.map(({ currency }) => currency)).size === value.length
 
+/** Base money alone, or an amount in another currency beside it. */
+const isMoney = (row: Record<string, unknown>) =>
+	row.currency === undefined ? row.native_amount === undefined : isForeignMoney(row)
+
 const ROW_FIELDS: Partial<
 	Record<
 		TableName,
@@ -195,9 +199,8 @@ const ROW_FIELDS: Partial<
 			is_pending: "number",
 		},
 		shape: row =>
-			row.currency === undefined
-				? row.native_amount === undefined
-				: isForeignMoney(row) && Math.sign(row.native_amount) === Math.sign(row.amount),
+			isMoney(row) &&
+			(!isForeignMoney(row) || Math.sign(row.native_amount) === Math.sign(row.amount)),
 	},
 	categories: {
 		label: "Category",
@@ -213,8 +216,9 @@ const ROW_FIELDS: Partial<
 			amount: "number",
 			revision: "number",
 		},
+		shape: isMoney,
 	},
-	allocations: { label: "Allocation", fields: { amount: "number" } },
+	allocations: { label: "Allocation", fields: { amount: "number" }, shape: isMoney },
 	budgets: {
 		label: "Budget",
 		fields: {
@@ -268,11 +272,13 @@ export function parseImportFile(text: string): ValidatedBackup {
 	validateRecordAndLocationRows(parsed.tables)
 	validateRowFields(parsed.tables)
 	const settings = parseBackupSettings(parsed.settings)
-	const { accounts, statements } = parsed.tables
+	const { accounts, statements, records, allocations } = parsed.tables
 	if (foreignCurrencies(accounts, []).has(settings.base_currency))
 		throw new Error("This backup contains an invalid Account.")
 	if (foreignCurrencies([], statements).has(settings.base_currency))
 		throw new Error("This backup contains an invalid Statement.")
+	if (foreignCurrencies([], [...records, ...allocations]).has(settings.base_currency))
+		throw new Error("This backup contains an invalid Record.")
 	const dismissals = normalizeDismissals(parsed.tables)
 	const broken = brokenReferences(parsed.tables)
 	if (broken.length)
@@ -541,11 +547,11 @@ function parseBackupSettings(settings: Partial<FinpointSettings> | undefined): F
 }
 
 /** Every currency other than the base one that an Account or a Statement is in. */
-export function foreignCurrencies(accounts: unknown[], statements: unknown[]) {
+export function foreignCurrencies(accounts: unknown[], money: unknown[]) {
 	return new Set(
 		[
 			...(accounts as AccountRow[]).flatMap(account => account.opening_currencies ?? []),
-			...(statements as StatementRow[]),
+			...(money as Money[]),
 		].flatMap(({ currency }) => currency ?? []),
 	)
 }

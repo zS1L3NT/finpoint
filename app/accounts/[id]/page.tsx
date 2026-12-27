@@ -59,13 +59,11 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 		showAccount: false,
 		onOpen: setOpenStatement,
 		grouped: true,
-		native: !!code,
 	})
 	const mobileRow = useStatementMobileRow<Statement>({
 		showAccount: false,
 		onOpen: setOpenStatement,
 		grouped: true,
-		native: !!code,
 	})
 
 	// undefined means the live query is still resolving; only null is genuinely missing.

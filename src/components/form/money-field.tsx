@@ -1,11 +1,10 @@
 import { useState } from "react"
 import AmountField from "@/components/form/amount-field"
-import type { FormFieldProps } from "@/components/form/field"
-import SelectField from "@/components/form/select-field"
+import CurrencySelect from "@/components/form/currency-select"
+import { FormField, type FormFieldProps } from "@/components/form/field"
 import type { FieldErrorItem } from "@/hooks/use-api-form-errors"
 import {
 	baseCurrency,
-	CURRENCIES,
 	type ForeignCurrency,
 	formatRate,
 	isForeignCurrency,
@@ -106,26 +105,24 @@ export default function MoneyField({
 				)}
 			>
 				{currencySelect ? (
-					<SelectField
-						id="currency"
-						label="Currency"
-						value={currency ?? baseCurrency()}
-						items={CURRENCIES.map(({ code, name }) => ({
-							value: code,
-							label: `${code} · ${name}`,
-							short: code,
-						}))}
-						onChange={next => {
-							setEntered(false)
-							onChange(
-								moneyIn(
-									value.native_amount ?? value.amount,
-									isForeignCurrency(next) ? next : undefined,
-									convert,
-								),
-							)
-						}}
-					/>
+					<FormField id="currency" label="Currency">
+						<CurrencySelect
+							id="currency"
+							short
+							value={currency ?? baseCurrency()}
+							className="w-full"
+							onChange={next => {
+								setEntered(false)
+								onChange(
+									moneyIn(
+										value.native_amount ?? value.amount,
+										isForeignCurrency(next) ? next : undefined,
+										convert,
+									),
+								)
+							}}
+						/>
+					</FormField>
 				) : null}
 				{amount}
 			</div>

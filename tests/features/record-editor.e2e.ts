@@ -122,7 +122,12 @@ test("Record editor: a Mismatch gives Amount an amber border and one quiet line,
 	// Hawker Dinner is -$60.00 with -$25.00 allocated.
 	const dialog = await openRecordEditor(page, IDS.records.partiallyAllocated)
 	const amount = recordAmount(dialog)
-	expect(amber(await colour(amount, "border-top-color")), "amber border").toBe(true)
+	// The box holds the Record's currency as well as its digits, so it draws the border.
+	const box = dialog
+		.getByRole("group")
+		.filter({ has: page.getByLabel("Record currency", { exact: true }) })
+		.last()
+	expect(amber(await colour(box, "border-top-color")), "amber border").toBe(true)
 	const line = dialog.getByRole("status").filter({ hasText: "Mismatch" })
 	await expect(line).toHaveCount(1)
 	await expect(line).toContainText("Mismatch")
@@ -136,7 +141,7 @@ test("Record editor: a Mismatch gives Amount an amber border and one quiet line,
 	await amount.fill("-25")
 	await expect(line).toHaveCount(0)
 	await expect(dialog.getByText(/Allocated/)).toHaveCount(0)
-	expect(amber(await colour(amount, "border-top-color"))).toBe(false)
+	expect(amber(await colour(box, "border-top-color"))).toBe(false)
 })
 
 test("Record creator: an Allocation short of the amount warns that the Record stays Incomplete, and Use total takes the Allocations' total", async ({
@@ -258,7 +263,7 @@ test("Netted repayment: a Statement with only the netted line says how much is l
 	await dialog.getByLabel("Title", { exact: true }).press("Escape")
 	await chooseCategory(page, dialog)
 	await dialog.getByLabel("Amount", { exact: true }).last().fill("-1.36")
-	await dialog.getByRole("button", { name: "Use total -$1.36", exact: true }).click()
+	await expect(recordAmount(dialog)).toHaveValue("-1.36")
 	await dialog.getByRole("button", { name: "Create Record", exact: true }).click()
 	await expect(dialog).toHaveCount(0)
 
@@ -266,6 +271,252 @@ test("Netted repayment: a Statement with only the netted line says how much is l
 	await expect(page.getByRole("dialog", { name: "Statement", exact: true })).toContainText(
 		"-$1.36 of $19.53 allocated · $20.89 left",
 	)
+})
+
+/** A travel card that bought won, a dinner two friends paid back, and lockers charged in SGD. */
+const travelRows = () => {
+	const row = (id: string, description: string, time: string, amount: number, won?: number) => ({
+		id,
+		account_id: "travel",
+		datetime: `2026-10-15 ${time}`,
+		description,
+		amount,
+		...(won && { currency: "KRW", native_amount: won }),
+		index: 0,
+		is_pending: 0,
+	})
+	return {
+		accounts: [
+			{
+				id: "travel",
+				name: "Travel card",
+				opening_balance: 0,
+				closed_at: null,
+				origin: "imported",
+				bank: "Revolut",
+			},
+		],
+		statements: [
+			row("won", "Exchanged to KRW", "08:00", 300, 310000),
+			row("sgd", "Exchanged to KRW", "08:00", -300),
+			row("dinner", "Noodle House", "09:22", -37.74, -39000),
+			row("alex", "Transfer from ALEX", "10:27", 14.06, 14533),
+			row("sam", "Transfer from SAM", "10:29", 19.43, 20073),
+			row("lockers", "Station Lockers", "07:19", -20.16),
+			row("share", "Transfer from ALEX", "10:40", 6.71, 6939),
+		],
+		records: [
+			{
+				id: "luggage",
+				title: "Luggage",
+				people: [],
+				description: null,
+				datetime: "2026-10-15 07:19",
+				amount: -13.45,
+				category_id: IDS.categories.groceries,
+				revision: 1,
+				treatment_choice: { kind: "category" },
+				monthly_budget_choice: { kind: "category" },
+				location_id: null,
+				to_location_id: null,
+			},
+		],
+		allocations: [
+			{ statement_id: "lockers", record_id: "luggage", amount: -20.16 },
+			{ statement_id: "share", record_id: "luggage", amount: 6.71 },
+		],
+	}
+}
+
+test("Record creator: a bill paid in won is split in won, and Amount follows until it is typed", async ({
+	page,
+}) => {
+	await seed(page, populatedWith(travelRows()))
+	const creator = await createRecordFor(page, ["dinner", "alex", "sam"])
+	await expect(creator.getByLabel("Record currency", { exact: true })).toHaveText("KRW")
+	const [amount, dinner, ...friends] = await creator.getByLabel("Amount", { exact: true }).all()
+	if (!amount || !dinner) throw new Error("Expected an Amount and an Allocation")
+	await expect(amount).toHaveValue("-4394")
+	await expect(dinner).toHaveValue("-39000")
+	for (const friend of friends) await friend.fill("13000")
+	await expect(amount).toHaveValue("-13000")
+	await expect(creator.getByText("-$12.58", { exact: true })).toBeVisible()
+	await expect(creator.getByLabel("SGD value", { exact: true })).toHaveCount(0)
+	await expect(creator.getByText("of ₩14,533", { exact: true })).toBeVisible()
+
+	await amount.fill("-12000")
+	await expect(creator.getByRole("status")).toContainText("Allocated -₩13,000")
+	await friends[0]?.fill("12000")
+	await expect(amount).toHaveValue("-12000")
+	await friends[0]?.fill("13000")
+	await creator.getByRole("button", { name: "Use total -₩13,000" }).click()
+	await expect(amount).toHaveValue("-13000")
+
+	await creator.getByLabel("Title", { exact: true }).fill("Noodles")
+	await chooseCategory(page, creator)
+	await creator.getByRole("button", { name: "Create Record", exact: true }).click()
+	await expect(creator).toHaveCount(0)
+	expect((await storedRows(page, "records")).find(r => r.title === "Noodles")).toMatchObject({
+		amount: -12.58,
+		currency: "KRW",
+		native_amount: -13000,
+	})
+
+	await page.goto("/records")
+	await rowLink(page, "Noodles").click()
+	const preview = page.getByRole("dialog", { name: "Record", exact: true })
+	await expect(preview.getByText("-₩13,000", { exact: true })).toBeVisible()
+	await expect(preview.getByText("-$12.58", { exact: true })).toBeVisible()
+	await expect(preview.getByText("89.5% of ₩14,533", { exact: true })).toBeVisible()
+})
+
+test("amount fields: a Record's Amount and its Allocations take a click anywhere in the box, keep the sign they show and flip it the same way", async ({
+	page,
+}) => {
+	await seed(page, populatedWith({ ...travelRows(), allocations: [] }))
+	const creator = await createRecordFor(page, ["dinner", "lockers"])
+	const amounts = await creator.getByLabel("Amount", { exact: true }).all()
+	expect(amounts).toHaveLength(3)
+	const [, dinner, lockers] = amounts
+	if (!dinner || !lockers) throw new Error("Expected two Allocations")
+	await lockers.fill("20700")
+	await expect(lockers).toHaveValue("-20700")
+
+	for (const amount of amounts) {
+		await amount.evaluate(input => input.scrollIntoView({ block: "center" }))
+		const field = await amount.evaluateHandle(input => input.closest('[role="group"]'))
+		const [around, flip] = [
+			await field.asElement()?.boundingBox(),
+			await box(
+				creator
+					.getByRole("button", { name: "Make amount positive", exact: true })
+					.nth(amounts.indexOf(amount)),
+			),
+		]
+		if (!around) throw new Error("Expected the box around an amount")
+		const digits = await box(amount)
+		for (const [x, y] of [
+			[flip.x - 4, around.y + around.height / 2],
+			[flip.x - 4, around.y + 2],
+			[flip.x - 4, around.y + around.height - 2],
+			[digits.x - 3, around.y + around.height / 2],
+		] as const) {
+			await amount.evaluate(input => (input as HTMLInputElement).blur())
+			await page.mouse.click(x, y)
+			await expect(amount).toBeFocused()
+		}
+	}
+
+	await dinner.click()
+	await dinner.press("ControlOrMeta+a")
+	await dinner.pressSequentially("13000")
+	await expect(dinner).toHaveValue("-13000")
+	await expect(creator.getByText("Netted", { exact: true })).toHaveCount(0)
+	await dinner.press("Home")
+	await dinner.press("Delete")
+	await expect(dinner).toHaveValue("13000")
+	await expect(creator.getByText("Netted", { exact: true })).toBeVisible()
+	await creator.getByRole("button", { name: "Make amount negative", exact: true }).first().click()
+
+	// What the bank charged in SGD turns with its won.
+	await creator.getByRole("button", { name: "Make amount positive", exact: true }).last().click()
+	await expect(lockers).toHaveValue("20700")
+	await expect(creator.getByLabel("SGD value", { exact: true })).toHaveValue("$20.16")
+	await creator.getByRole("button", { name: "Make amount negative", exact: true }).last().click()
+	await expect(creator.getByLabel("SGD value", { exact: true })).toHaveValue("-$20.16")
+
+	await dinner.fill("-40000")
+	await expect(creator.getByRole("status").filter({ hasText: "over" })).toHaveText("₩1,000 over")
+})
+
+test("currency picker: opens on the chosen currency, finds one by name or code, and Escape closes only the list", async ({
+	page,
+}) => {
+	await seed(page, populatedWith(travelRows()))
+	const editor = await openRecordEditor(page, "luggage")
+	const picker = editor.getByRole("combobox", { name: "Record currency", exact: true })
+	const search = page.getByPlaceholder("Search currencies...")
+	const options = page.getByRole("option")
+	await picker.click()
+	await expect(options.first()).toHaveText("SGD · Singapore Dollar")
+	await expect(options.first()).toHaveAttribute("aria-selected", "true")
+	// Its own Statements' currency comes before the rest.
+	await expect(options.nth(1)).toHaveText("KRW · South Korean Won")
+	await expect(options.nth(2)).toHaveText("AUD · Australian Dollar")
+	await search.fill("dollar z")
+	await expect(options).toHaveCount(0)
+	await expect(page.getByText("No currencies found.", { exact: true })).toBeVisible()
+	await search.fill("MYR")
+	await expect(options).toHaveText(["MYR · Malaysian Ringgit"])
+	await search.press("Escape")
+	await expect(search).toHaveCount(0)
+	await expect(editor).toBeVisible()
+	await expect(picker).toHaveText("SGD")
+
+	await picker.click()
+	await search.fill("korean")
+	await expect(options).toHaveText(["KRW · South Korean Won"])
+	await search.press("Enter")
+	await expect(search).toHaveCount(0)
+	await expect(picker).toHaveText("KRW")
+	const symbols = editor.getByText("₩", { exact: true })
+	await expect(symbols, "the Amount and both Allocations start with ₩").toHaveCount(3)
+})
+
+test("Record editor: a Record saved in SGD switches to won, asking only for what the bank charged in SGD", async ({
+	page,
+}) => {
+	await seed(page, populatedWith(travelRows()))
+	const editor = await openRecordEditor(page, "luggage")
+	await select(page, editor, "Record currency", "KRW · South Korean Won")
+	const amount = editor.getByLabel("Amount", { exact: true }).first()
+	const [share, missing] = await editor.getByPlaceholder("Enter KRW amount").all()
+	if (!share || !missing) throw new Error("Expected two Allocations")
+	await expect(share).toHaveValue("6939")
+	await expect(amount).toHaveValue("")
+	await expect(missing).toHaveValue("")
+	await expect(editor.getByRole("status")).toHaveCount(0)
+
+	await editor.getByRole("button", { name: "Save changes" }).click()
+	await expect(editor.getByText("Enter the KRW amount.")).toBeVisible()
+	await expect(missing).toBeFocused()
+	await missing.pressSequentially("20700")
+	await expect(missing).toHaveValue("-20700")
+	await expect(amount).toHaveValue("-13761")
+	await expect(editor.getByText("-₩13,761", { exact: true })).toBeVisible()
+	await missing.fill("")
+	await expect(amount).toHaveValue("")
+	await missing.fill("20700")
+
+	// Only what the bank charged in SGD can be shared between Records in SGD.
+	const charged = editor.getByLabel("SGD value", { exact: true })
+	const limit = editor.getByText("of -$20.16", { exact: true })
+	await expect(charged).toHaveValue("-$20.16")
+	await expect(limit).toHaveCount(0)
+	await charged.fill("")
+	await charged.pressSequentially("0.55")
+	await expect(charged).toHaveValue("-$0.55")
+	await expect(missing).toHaveValue("-20700")
+	await expect(limit).toBeVisible()
+	await charged.fill("20.16")
+	await expect(limit).toHaveCount(0)
+	await editor.getByRole("button", { name: "Save changes" }).click()
+
+	const preview = page.getByRole("dialog", { name: "Record", exact: true })
+	await expect(preview.getByText("-₩13,761", { exact: true })).toBeVisible()
+	await expect(preview.getByText("-₩20,700", { exact: true })).toBeVisible()
+	const saved = (await storedRows(page, "allocations")).filter(a => a.record_id === "luggage")
+	expect(saved.map(a => [a.statement_id, a.amount, a.native_amount]).sort()).toEqual([
+		["lockers", -20.16, -20700],
+		["share", 6.71, 6939],
+	])
+
+	await preview.getByRole("button", { name: "Edit", exact: true }).click()
+	await select(page, editor, "Record currency", "SGD · Singapore Dollar")
+	await expect(amount).toHaveValue("-13.45")
+	await editor.getByRole("button", { name: "Save changes" }).click()
+	await expect(preview.getByText("-$13.45", { exact: true })).toBeVisible()
+	await expect(preview.getByText("-₩13,761", { exact: true })).toHaveCount(0)
 })
 
 test("Record editor: removing an Allocation keeps the other card and its amount, and saves as a Mismatch", async ({
@@ -888,7 +1139,12 @@ test("amount fields: refuse text and a third decimal, flip the sign, and hide th
 	await expect(amount).toHaveValue("12.34")
 	await dialog.getByRole("button", { name: "Make amount negative", exact: true }).click()
 	await expect(amount).toHaveValue("-12.34")
-	await dialog.getByRole("button", { name: "Make amount positive", exact: true }).click()
+	const sign = dialog.getByRole("button", { name: "Make amount positive", exact: true })
+	const [box, toggle] = [await amount.boundingBox(), await sign.boundingBox()]
+	if (!box || !toggle) throw new Error("Expected the amount and its sign toggle")
+	const middle = toggle.y + toggle.height / 2 - (box.y + box.height / 2)
+	expect(Math.abs(middle), "the toggle is level with the digits").toBeLessThanOrEqual(0.5)
+	await sign.click()
 	await expect(amount).toHaveValue("12.34")
 
 	// A Budget's amount never goes below zero, so it has no sign to flip.
@@ -1481,11 +1737,12 @@ test("Record editor: an Allocation card grows around its error, pushing the next
 	await expect(amount).not.toHaveValue("0")
 	await amount.fill("0")
 	// The card's own bottom edge: where its fill ends, going down from just left of its Amount
-	// (inside the card's padding, clear of the Amount and of the error under it).
-	const inside = async () => {
-		const field = await box(amount)
-		return { x: field.x - 5, y: field.y + field.height / 2 }
-	}
+	// (inside the card's padding, clear of the Amount's box and of the error under it).
+	const inside = () =>
+		amount.evaluate(field => {
+			const box = (field.closest('[role="group"]') ?? field).getBoundingClientRect()
+			return { x: box.x - 5, y: box.y + box.height / 2 }
+		})
 	const edgeBefore = await paintedEdgeBelow(page, await inside())
 	const error = dialog.getByText("Amount must not be zero.", { exact: true })
 	const { targets } = await record(page, [amount, first, second, error], () =>

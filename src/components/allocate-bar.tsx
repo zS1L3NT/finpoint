@@ -1,11 +1,11 @@
-import { formatCurrency } from "@/lib/utils"
+import { formatMoney, type Money } from "@/lib/currencies"
 
 /** Why a Record whose amount differs from its Allocations has a Mismatch, and the one-step fix. */
 export function AllocationMismatch({
 	allocated,
 	onUseAllocated,
 }: {
-	allocated: number
+	allocated: Money
 	onUseAllocated: () => void
 }) {
 	// One quiet line in the Amount field's note slot: the state, the total and the fix.
@@ -19,17 +19,17 @@ export function AllocationMismatch({
 				·
 			</span>
 			<span className="text-muted-foreground">
-				{allocated === 0
+				{allocated.amount === 0
 					? "No Statements allocated"
-					: `Allocated ${formatCurrency(allocated)}`}
+					: `Allocated ${formatMoney(allocated)}`}
 			</span>
 			<span className="sr-only">
 				This Record has a Mismatch until its amount equals its Allocations.
 			</span>
-			{allocated !== 0 ? (
+			{allocated.amount !== 0 ? (
 				<button
 					type="button"
-					aria-label={`Use total ${formatCurrency(allocated)}`}
+					aria-label={`Use total ${formatMoney(allocated)}`}
 					className="cursor-pointer rounded-sm font-medium text-foreground underline decoration-current/40 underline-offset-2 transition-colors duration-150 ease-out hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 					onClick={onUseAllocated}
 				>

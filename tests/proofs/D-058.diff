@@ -13,12 +13,12 @@ diff --git a/src/components/allocate-bar.tsx b/src/components/allocate-bar.tsx
 diff --git a/src/components/form/amount-field.tsx b/src/components/form/amount-field.tsx
 --- a/src/components/form/amount-field.tsx
 +++ b/src/components/form/amount-field.tsx
-@@ -147,7 +147,7 @@
- 							invalid
- 								? "border-destructive"
- 								: incomplete
--									? INCOMPLETE_BORDER
-+									? null
- 									: autopopulatedHint
- 										? AUTOPOPULATED_BORDER
- 										: null,
+@@ -257,7 +257,7 @@
+ 					invalid
+ 						? "border-destructive"
+ 						: incomplete
+-							? INCOMPLETE_BORDER
++							? null
+ 							: autopopulatedHint
+ 								? AUTOPOPULATED_BORDER
+ 								: null,

@@ -5,11 +5,15 @@
 // Record with no Allocations is not (D-047).
 
 import { type AllocationRow, db } from "@/data/db"
-import { formatCurrency, pluralize, round2 } from "@/lib/utils"
+import type { Money } from "@/lib/currencies"
+import { pluralize, round2 } from "@/lib/utils"
+import { comparedMoney } from "@/logic/record-currency"
 import type { IncompleteReason } from "@/types"
 
 export type AllocationTally = {
 	sum: number
+	/** In the Record's own currency; absent when that is the base one. */
+	native?: number
 	count: number
 	pending: number
 }
@@ -24,8 +28,14 @@ export function tallyAllocations(
 ): Map<string, AllocationTally> {
 	const map = new Map<string, AllocationTally>()
 	for (const allocation of allocations) {
-		const entry = map.get(allocation.record_id) ?? { sum: 0, count: 0, pending: 0 }
+		const entry: AllocationTally = map.get(allocation.record_id) ?? {
+			sum: 0,
+			count: 0,
+			pending: 0,
+		}
 		entry.sum = round2(entry.sum + allocation.amount)
+		if (allocation.native_amount !== undefined)
+			entry.native = round2((entry.native ?? 0) + allocation.native_amount)
 		entry.count++
 		if (pendingStatements.has(allocation.statement_id)) entry.pending++
 		map.set(allocation.record_id, entry)
@@ -38,13 +48,15 @@ export function isIncompleteRecord(amount: number, tally: AllocationTally | unde
 	return tally.sum !== amount || tally.pending > 0
 }
 
-export function incompleteBadges(record: {
-	amount: number
-	allocated_amount: number
-	is_incomplete: boolean
-	allocation_count?: number
-	pending_statement_count?: number
-}): IncompleteReason[] {
+export function incompleteBadges(
+	record: Money & {
+		allocated_amount: number
+		allocated_native_amount?: number
+		is_incomplete: boolean
+		allocation_count?: number
+		pending_statement_count?: number
+	},
+): IncompleteReason[] {
 	if (!record.is_incomplete) return []
 
 	const badges: IncompleteReason[] = []
@@ -59,10 +71,14 @@ export function incompleteBadges(record: {
 	if (hasNoAllocations) {
 		badges.push({ label: "Mismatch", reason: "No Statements allocated yet" })
 	} else if (allocated !== amount) {
-		badges.push({
-			label: "Mismatch",
-			reason: `${formatCurrency(allocated)} of ${formatCurrency(amount)} allocated`,
-		})
+		const { currency, native_amount, allocated_native_amount = 0 } = record
+		const [done, total] = comparedMoney(
+			currency
+				? { amount: allocated, currency, native_amount: allocated_native_amount }
+				: { amount: allocated },
+			{ amount, currency, native_amount },
+		)
+		badges.push({ label: "Mismatch", reason: `${done} of ${total} allocated` })
 	}
 
 	if (pendingStatements > 0) {

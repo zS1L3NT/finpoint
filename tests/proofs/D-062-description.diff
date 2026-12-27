@@ -1,8 +1,7 @@
 diff --git a/src/components/dialogs/record-form-fields.tsx b/src/components/dialogs/record-form-fields.tsx
-index f3bf38ef..401cad18 100644
 --- a/src/components/dialogs/record-form-fields.tsx
 +++ b/src/components/dialogs/record-form-fields.tsx
-@@ -277,7 +277,6 @@ export const RecordFields = withFieldGroup<
+@@ -416,7 +416,6 @@
  						<TextareaField
  							id={field.name}
  							label="Description"
