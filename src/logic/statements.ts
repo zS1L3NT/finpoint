@@ -18,6 +18,7 @@ import { inputToStored, newId } from "@/logic/shared"
 import {
 	compareStatements,
 	enrichStatements,
+	isOverAllocated,
 	maskDescription,
 	unmaskDescription,
 } from "@/logic/statement-enrichment"
@@ -205,6 +206,7 @@ export async function updateStatement(id: string, input: StatementInput) {
 
 		const allocations = await db.allocations.where("statement_id").equals(id).toArray()
 		ensureAllocationsFit(
+			statement.amount,
 			dto.amount,
 			allocations.map(a => a.amount),
 		)
@@ -236,12 +238,10 @@ export async function deleteStatement(id: string) {
 	)
 }
 
-function ensureAllocationsFit(amount: number, allocations: number[]) {
-	if (!allocations.length) return
-	const allocated = round2(allocations.reduce((sum, a) => sum + a, 0))
-	const wrongSign = amount > 0 ? allocations.some(a => a <= 0) : allocations.some(a => a >= 0)
-	const overallocated = amount > 0 ? allocated > amount : allocated < amount
-	if (wrongSign || overallocated) {
+function ensureAllocationsFit(before: number, amount: number, allocations: number[]) {
+	if (!allocations.length || amount === before) return
+	const left = allocations.reduce((left, a) => round2(left - a), amount)
+	if (Math.sign(amount) !== Math.sign(before) || isOverAllocated(amount, left)) {
 		throw new ValidationError({ amount: ["The amount would over-allocate this Statement."] })
 	}
 }

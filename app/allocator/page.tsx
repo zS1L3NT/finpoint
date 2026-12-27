@@ -108,6 +108,7 @@ export default function AllocatorPage() {
 		"Left to allocate on this page",
 	)
 	dayGroups.leading = groupLeading
+	dayGroups.totalPrefix = "To allocate"
 
 	return (
 		<>
@@ -155,7 +156,7 @@ export default function AllocatorPage() {
 
 			<SelectionBar
 				open={selectedStatements.length > 0}
-				summary={`${selectedStatements.length} selected · ${formatCurrency(selectedAmount)}`}
+				summary={`${selectedStatements.length} selected · ${formatCurrency(selectedAmount)} to allocate`}
 				onClear={clearSelection}
 			>
 				<RecordCreatorDialog

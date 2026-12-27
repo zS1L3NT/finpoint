@@ -8,6 +8,7 @@ import {
 	AllocationList,
 	allocatedOf,
 	NativeAmount,
+	NettedBadge,
 	PreviewHeader,
 	PreviewItem,
 	PreviewRoute,
@@ -667,11 +668,19 @@ function RecordPreview({
 							render={statement => ({
 								title: statement.description || "No description",
 								// Only Pending: the Statements list's Duplicate? badge is a link, and the row is a button.
-								badge: statement.is_pending ? (
-									<Badge variant="warning" className="shrink-0">
-										Pending
-									</Badge>
-								) : null,
+								badge: (
+									<>
+										{statement.is_pending ? (
+											<Badge variant="warning" className="shrink-0">
+												Pending
+											</Badge>
+										) : null}
+										<NettedBadge
+											statement={statement}
+											allocated={statement.pivot?.amount ?? 0}
+										/>
+									</>
+								),
 								details: (
 									<>
 										{statement.account.name} ·{" "}

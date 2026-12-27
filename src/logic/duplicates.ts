@@ -6,7 +6,7 @@
 import { type AccountRow, db, type StatementRow } from "@/data/db"
 import { pairIds, pairKey, toCents } from "@/logic/shared"
 import { descriptionSimilarity, namesActivity, SAME_ACTIVITY, spaced } from "@/logic/similarity"
-import { maskDescription } from "@/logic/statement-enrichment"
+import { isOverAllocated, maskDescription } from "@/logic/statement-enrichment"
 import { Validator } from "@/logic/validate"
 
 function descriptionAnchors(description: string) {
@@ -288,17 +288,15 @@ export async function fixDuplicates(input: FixDuplicatesInput) {
 					: []
 			const cents = moved.map(a => toCents(a.amount))
 			if (
-				cents.some(
-					a =>
-						!Number.isFinite(a) ||
-						a === 0 ||
-						Math.sign(a) !== Math.sign(toCents(kept.amount)),
-				) ||
-				Math.abs(cents.reduce((sum, a) => sum + a, 0)) > Math.abs(toCents(kept.amount))
+				cents.some(a => !Number.isFinite(a) || a === 0) ||
+				isOverAllocated(
+					kept.amount,
+					cents.reduce((left, a) => left - a, toCents(kept.amount)),
+				)
 			)
 				v.reject(
 					"allocation_source_id",
-					"The selected Allocations have an invalid direction or exceed the kept Statement's capacity.",
+					"The selected Allocations exceed the kept Statement's capacity.",
 				)
 			v.throwIfInvalid()
 			await db.allocations.where("statement_id").anyOf(deletedIds).delete()

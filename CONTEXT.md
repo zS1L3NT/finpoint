@@ -21,6 +21,10 @@ _Avoid_: Place (for the whole value), address, venue
 The assignment of part or all of a Statement amount to a Record. Use allocate/allocation for this connection; attach/detach describes Budget membership. “Match” describes an amount comparison, not an allocation.
 _Avoid_: Link, match, reconciliation
 
+**Netted Allocation**:
+An Allocation that runs against its Statement: money taken off one transfer to settle something the other way. A friend repays three shares less what the user owes them, so the money received holds three amounts in and one amount out. It works the same when the user pays less for what a friend owes. The Record it belongs to is an ordinary one. The interface says Netted.
+_Avoid_: Offset, reversal, deduction, friend balance
+
 **Account**:
 A source of financial activity. The Importer creates Imported Accounts. The user creates Manual Accounts, such as a cash wallet. Each Account keeps its original type. Any Account can hold several currencies. Accounts are sources of statements, not application users.
 _Avoid_: User account, login account
@@ -67,7 +71,7 @@ Two same-day statements the user marked as not duplicates, so they are no longer
 _Avoid_: Ignored match, false positive
 
 **Unallocated Statement**:
-A Statement with an amount left to allocate, whether none or only part of it is allocated. Pending Statements count. Every count and list of unallocated Statements uses this one rule.
+A Statement whose Allocations do not add up to it, whether none, only part, or more than its amount is allocated. One with more is **over**: a Netted Allocation is missing, or an amount is wrong. Pending Statements count. Every count and list of unallocated Statements uses this one rule.
 _Avoid_: Untouched statement
 
 **Backup import**:

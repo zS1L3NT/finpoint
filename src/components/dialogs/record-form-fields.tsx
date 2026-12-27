@@ -1,7 +1,12 @@
 import { createFormHook, createFormHookContexts, useStore } from "@tanstack/react-form"
 import { AnimatePresence, motion } from "framer-motion"
 import { AllocationMismatch } from "@/components/allocate-bar"
-import { AllocationEditCard, BankMark, NativeAmount } from "@/components/dialogs/item-preview"
+import {
+	AllocationEditCard,
+	BankMark,
+	NativeAmount,
+	NettedBadge,
+} from "@/components/dialogs/item-preview"
 import AmountField from "@/components/form/amount-field"
 import CategoryField from "@/components/form/category-field"
 import DatetimeField from "@/components/form/datetime-field"
@@ -19,6 +24,7 @@ import type { ForeignCurrency, Money } from "@/lib/currencies"
 import { FIELD_NOTE_COLLAPSE_MOTION, SPRING, TRANSITION } from "@/lib/motion"
 import { formatCurrency, round2 } from "@/lib/utils"
 import type { listMonthlyBudgets } from "@/logic/monthly-budgets"
+import { isOverAllocated } from "@/logic/statement-enrichment"
 import type {
 	CategoryWithChildren,
 	MonthlyBudgetChoice,
@@ -385,16 +391,24 @@ export const RecordAllocations = withFieldGroup<
 						<group.Field name={`statements[${index}].amount` as const}>
 							{field => {
 								const errors = api.mergeErrors(field.state.meta.errors, field.name)
+								const left = round2(allocable - field.state.value)
+								const isOver = isOverAllocated(statement.amount, left)
 
 								return (
 									<AllocationEditCard
 										title={statement.description || "No description"}
 										badge={
-											statement.is_pending ? (
-												<Badge variant="warning" className="shrink-0">
-													Pending
-												</Badge>
-											) : null
+											<>
+												{statement.is_pending ? (
+													<Badge variant="warning" className="shrink-0">
+														Pending
+													</Badge>
+												) : null}
+												<NettedBadge
+													statement={statement}
+													allocated={field.state.value}
+												/>
+											</>
 										}
 										media={<BankMark bank={statement.account.bank} />}
 										details={
@@ -420,6 +434,16 @@ export const RecordAllocations = withFieldGroup<
 											value={field.state.value}
 											errors={errors}
 											suffix={`of ${formatCurrency(allocable)}`}
+											hint={
+												isOver && !errors.length ? (
+													<span
+														role="status"
+														className="font-medium text-amber-700 dark:text-amber-400"
+													>
+														{formatCurrency(Math.abs(left))} over
+													</span>
+												) : null
+											}
 											onChange={value => {
 												field.handleChange(value)
 												api.clearApiError(field.name)

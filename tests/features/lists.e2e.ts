@@ -613,6 +613,9 @@ test("Allocate: a day header totals what is left to allocate and says it covers 
 	await page.goto("/allocator?start_date=2026-10-14&end_date=2026-10-14")
 	const total = page.getByTitle("Left to allocate on this page").filter({ visible: true })
 	await expect(total).toHaveText("-$35.00")
+	await expect(
+		page.getByText("To allocate", { exact: true }).filter({ visible: true }),
+	).toHaveCount(1)
 })
 
 // ---------------------------------------------------------------------------------------------

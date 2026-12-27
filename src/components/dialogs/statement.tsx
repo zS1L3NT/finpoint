@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react"
 import {
 	AllocationList,
 	allocatedOf,
+	NettedBadge,
 	PreviewHeader,
 	PreviewItem,
 	PreviewSection,
@@ -288,7 +289,12 @@ function StatementAllocations({
 				render={record => ({
 					media: <Icon {...record.category} size={14} />,
 					title: record.title,
-					badge: <IncompleteBadge record={record} />,
+					badge: (
+						<>
+							<IncompleteBadge record={record} />
+							<NettedBadge statement={statement} allocated={record.pivot.amount} />
+						</>
+					),
 					details: (
 						<RecordDetails
 							record={record}
