@@ -3,11 +3,10 @@ import Link from "next/link"
 import { useState } from "react"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
 	Dialog,
+	DialogBody,
 	DialogClose,
 	DialogContent,
 	DialogDescription,
@@ -16,7 +15,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
-import { classForCurrency, cn, formatCurrency, formatDatetime, pluralize } from "@/lib/utils"
+import { cn, formatCurrency, formatDatetime, pluralize } from "@/lib/utils"
 import {
 	allocationOutcome,
 	duplicateReview,
@@ -116,46 +115,40 @@ export default function DuplicateReviewDialog({
 			}}
 		>
 			{showContent ? (
-				<DialogContent className="md:max-w-2xl">
-					<DialogHeader className="gap-1">
+				<DialogContent className="md:max-w-xl">
+					<DialogHeader className="gap-1.5 pr-8">
 						<DialogTitle>Delete duplicate Statements</DialogTitle>
-						<DialogDescription>
+						<DialogDescription className="text-xs">
 							Re-importing an old export can recreate deleted Statements. Records stay
 							intact.
 						</DialogDescription>
 					</DialogHeader>
 
-					{displayReview ? (
-						<div className="flex flex-col gap-4">
-							{kept ? (
-								<section className="flex flex-col gap-2">
-									<h3 className="font-medium">Keep</h3>
-									<StatementTile
-										tone="keep"
-										description={kept.description}
-										datetime={kept.datetime}
-										allocationCount={countFor(kept.id)}
-									/>
-								</section>
-							) : null}
+					<DialogBody>
+						{displayReview ? (
+							<div className="flex flex-col gap-4">
+								<div className="divide-y rounded-lg border">
+									{kept ? (
+										<ReviewStatementRow
+											description={kept.description}
+											datetime={kept.datetime}
+											allocationCount={countFor(kept.id)}
+											outcome="Kept"
+										/>
+									) : null}
+									{deleted.map(s => (
+										<ReviewStatementRow
+											key={s.id}
+											description={s.description}
+											datetime={s.datetime}
+											allocationCount={countFor(s.id)}
+											outcome="Deleted"
+											muted
+										/>
+									))}
+								</div>
 
-							<section className="flex flex-col gap-2">
-								<h3 className="font-medium">Delete</h3>
-								{deleted.map(s => (
-									<StatementTile
-										key={s.id}
-										tone="delete"
-										description={s.description}
-										datetime={s.datetime}
-										allocationCount={countFor(s.id)}
-									/>
-								))}
-							</section>
-
-							<Alert>
-								<IconifyIcon icon="lucide:info" />
-								<AlertTitle>Allocations</AlertTitle>
-								<AlertDescription>
+								<p className="text-xs text-muted-foreground">
 									{keptAllocated
 										? "Keep the kept Statement’s Allocations. Remove every deleted Statement’s Allocations."
 										: sources.length === 0
@@ -163,46 +156,63 @@ export default function DuplicateReviewDialog({
 											: sources.length === 1
 												? "Move the duplicate’s Allocations to the kept Statement."
 												: "Choose one Statement’s Allocations to move. All other deleted Statements’ Allocations will be removed."}
-								</AlertDescription>
-							</Alert>
+								</p>
 
-							{mustChoose ? (
-								<fieldset className="flex flex-col gap-2">
-									<legend className="mb-2 font-medium">Allocation source</legend>
-									{sources.map(id => {
-										const statement = displayReview.statements.find(
-											s => s.id === id,
-										)
-										return (
-											<StatementTile
-												key={id}
-												tone="keep"
-												selected={source === id}
-												onSelect={() => setSource(id)}
-												description={statement?.description ?? ""}
-												datetime={statement?.datetime}
-												allocationCount={countFor(id)}
-											/>
-										)
-									})}
-								</fieldset>
-							) : null}
+								{mustChoose ? (
+									<fieldset className="flex flex-col gap-2">
+										<legend className="text-sm font-medium">
+											Allocation source
+										</legend>
+										<div className="divide-y overflow-hidden rounded-lg border">
+											{sources.map(id => {
+												const statement = displayReview.statements.find(
+													s => s.id === id,
+												)
+												const isSelected = source === id
+												return (
+													<button
+														key={id}
+														type="button"
+														aria-pressed={isSelected}
+														onClick={() => setSource(id)}
+														className={cn(
+															"relative flex w-full cursor-pointer flex-col gap-1 px-3 py-2.5 text-left transition-colors duration-150 ease-out hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+															isSelected &&
+																"bg-muted/70 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary",
+														)}
+													>
+														<p className="break-words text-sm font-medium text-foreground">
+															{statement?.description ?? ""}
+														</p>
+														<div className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+															{statement?.datetime ? (
+																<span className="tabular-nums">
+																	{formatDatetime(
+																		statement.datetime,
+																	)}
+																</span>
+															) : null}
+															<span>
+																{pluralize(
+																	countFor(id),
+																	"Allocation",
+																)}
+															</span>
+														</div>
+													</button>
+												)
+											})}
+										</div>
+									</fieldset>
+								) : null}
 
-							<Card size="sm">
-								<CardHeader>
-									<CardTitle>Affected Records</CardTitle>
-									<CardAction>
-										<Badge variant="outline">
-											{displayReview.records.length}
-										</Badge>
-									</CardAction>
-								</CardHeader>
-								<CardContent className="flex flex-col gap-3">
-									{displayReview.records.length ? (
-										displayReview.records.map(record => (
+								{displayReview.records.length ? (
+									<section className="space-y-3">
+										<h3 className="text-sm font-medium">Affected Records</h3>
+										{displayReview.records.map(record => (
 											<div
 												key={record.id}
-												className="flex items-start justify-between gap-3"
+												className="flex items-baseline justify-between gap-3 text-sm"
 											>
 												<Link
 													href={pathRecord(record.id)}
@@ -210,7 +220,7 @@ export default function DuplicateReviewDialog({
 												>
 													{record.title}
 												</Link>
-												<div className="flex shrink-0 flex-col items-end gap-1">
+												<div className="flex shrink-0 flex-col items-end gap-0.5">
 													{displayReview.allocations
 														.filter(a => a.record_id === record.id)
 														.map(a => (
@@ -219,22 +229,9 @@ export default function DuplicateReviewDialog({
 																title={descriptionFor(
 																	a.statement_id,
 																)}
-																className="flex items-center gap-2"
+																className="flex items-baseline gap-2"
 															>
-																<Badge
-																	variant={
-																		a.statement_id ===
-																		effectiveSource
-																			? "secondary"
-																			: "outline"
-																	}
-																	className={
-																		a.statement_id ===
-																		effectiveSource
-																			? undefined
-																			: "border-destructive/40 text-destructive"
-																	}
-																>
+																<span className="text-xs text-muted-foreground">
 																	{a.statement_id !==
 																	effectiveSource
 																		? "Removed"
@@ -242,37 +239,28 @@ export default function DuplicateReviewDialog({
 																				displayInput?.keep_id
 																			? "Stays"
 																			: "Moves"}
-																</Badge>
-																<span
-																	className={cn(
-																		"font-medium tabular-nums",
-																		classForCurrency(a.amount),
-																	)}
-																>
+																</span>
+																<span className="font-medium tabular-nums">
 																	{formatCurrency(a.amount)}
 																</span>
 															</div>
 														))}
 												</div>
 											</div>
-										))
-									) : (
-										<p className="text-muted-foreground">
-											No affected Records.
-										</p>
-									)}
-								</CardContent>
-							</Card>
+										))}
+									</section>
+								) : null}
 
-							{error ? (
-								<Alert variant="destructive">
-									<IconifyIcon icon="lucide:circle-alert" />
-									<AlertTitle>Unable to delete</AlertTitle>
-									<AlertDescription>{error}</AlertDescription>
-								</Alert>
-							) : null}
-						</div>
-					) : null}
+								{error ? (
+									<Alert variant="destructive">
+										<IconifyIcon icon="lucide:circle-alert" />
+										<AlertTitle>Unable to delete</AlertTitle>
+										<AlertDescription>{error}</AlertDescription>
+									</Alert>
+								) : null}
+							</div>
+						) : null}
+					</DialogBody>
 
 					<DialogFooter>
 						<DialogClose
@@ -301,52 +289,41 @@ export default function DuplicateReviewDialog({
 	)
 }
 
-function StatementTile({
-	tone,
+function ReviewStatementRow({
 	description,
 	datetime,
 	allocationCount,
-	selected,
-	onSelect,
+	outcome,
+	muted = false,
 }: {
-	tone: "keep" | "delete"
 	description: string
 	datetime?: string
 	allocationCount: number
-	selected?: boolean
-	onSelect?: () => void
+	outcome: string
+	muted?: boolean
 }) {
-	const content = (
-		<>
-			<p className="whitespace-pre-wrap break-words font-medium">{description}</p>
-			<div className="flex flex-wrap items-center gap-2 text-muted-foreground">
-				{datetime ? <span>{formatDatetime(datetime)}</span> : null}
-				<Badge variant="outline">{pluralize(allocationCount, "Allocation")}</Badge>
-			</div>
-		</>
-	)
-	const tint =
-		tone === "keep"
-			? "border-emerald-500/40 bg-emerald-500/5"
-			: "border-destructive/40 bg-destructive/5"
-
-	if (!onSelect)
-		return (
-			<div className={cn("flex flex-col gap-1 rounded-lg border p-3", tint)}>{content}</div>
-		)
-
 	return (
-		<button
-			type="button"
-			aria-pressed={selected}
-			onClick={onSelect}
-			className={cn(
-				"flex flex-col gap-1 rounded-lg border p-3 text-left transition-colors duration-150 ease-out hover:bg-emerald-500/10",
-				selected ? tint : "border-border",
-				selected && "ring-2 ring-emerald-500/40",
-			)}
-		>
-			{content}
-		</button>
+		<div className="grid gap-1 px-3 py-2.5">
+			<p
+				className={cn(
+					"line-clamp-2 min-w-0 text-sm font-medium [overflow-wrap:anywhere]",
+					muted && "text-muted-foreground line-through",
+				)}
+				title={description}
+			>
+				{description}
+			</p>
+			<div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
+				<span className="flex flex-wrap items-center gap-x-3">
+					{datetime ? (
+						<span className="tabular-nums">{formatDatetime(datetime)}</span>
+					) : null}
+					{allocationCount ? (
+						<span>{pluralize(allocationCount, "Allocation")}</span>
+					) : null}
+				</span>
+				<span className={cn(!muted && "font-medium text-foreground")}>{outcome}</span>
+			</div>
+		</div>
 	)
 }

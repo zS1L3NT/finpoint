@@ -11,7 +11,6 @@ import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
 import {
 	ClearFiltersButton,
-	FILTER_CONTROL_CLASS,
 	FilterBar,
 	FilterSelect,
 	filterControlClass,
@@ -21,21 +20,22 @@ import { formatRowTime } from "@/components/table/record-columns"
 import { dayLabel } from "@/components/table/row-groups"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { Input } from "@/components/ui/input"
 import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select"
+	Empty,
+	EmptyContent,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
+	EmptyTitle,
+} from "@/components/ui/empty"
+import { Input } from "@/components/ui/input"
+import { SelectItem } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import WorkflowTabs from "@/components/workflow-tabs"
 import { useDefaultPageSize } from "@/hooks/use-settings"
 import { useUrlParams } from "@/hooks/use-url-params"
 import { cardEnter, SPRING, TRANSITION } from "@/lib/motion"
-import { classForCurrency, cn, formatCurrency, pluralize, selectableAccounts } from "@/lib/utils"
+import { cn, formatCurrency, pluralize, selectableAccounts } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
 import {
 	type DuplicateGroup,
@@ -52,22 +52,19 @@ import { pathStatement } from "@/routes"
 
 const VIEWS = {
 	suggested: {
-		label: "Suggested duplicates",
-		hint: "similar description",
+		label: "Suggested",
 		icon: "lucide:copy-check",
 		emptyTitle: "No duplicates found",
-		emptyDescription: "Switch to All same-day Statements to check by hand.",
+		emptyDescription: null,
 	},
 	all: {
-		label: "All same-day Statements",
-		hint: "any description",
+		label: "All same-day",
 		icon: "lucide:calendar-search",
 		emptyTitle: "No same-day Statements",
 		emptyDescription: "No two Statements share an Account, day and amount.",
 	},
 	dismissed: {
 		label: "Marked separate",
-		hint: "marked not duplicates",
 		icon: "lucide:split",
 		emptyTitle: "Nothing marked separate",
 		emptyDescription: "Pairs you mark as not duplicates appear here.",
@@ -158,66 +155,56 @@ export default function FixDuplicatesPage() {
 			/>
 			<WorkflowTabs active="duplicates" />
 			<div className="flex flex-col gap-2">
-				<div className="relative w-full md:w-sm">
-					<IconifyIcon
-						icon="lucide:search"
-						className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-					/>
-					<Input
-						aria-label="Search Statement descriptions"
-						className={cn("pl-8", filterControlClass(!!query))}
-						placeholder="Search descriptions..."
-						value={query}
-						onChange={event => updateQuery(event.target.value)}
-					/>
-				</div>
-				<div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-4">
-					<FilterBar>
-						<div data-filter-view>
-							<Select
-								value={view}
-								onValueChange={value =>
-									updateParams({ view: value === "suggested" ? "" : value })
-								}
-							>
-								<SelectTrigger
-									aria-label="Duplicate view"
-									className={cn("w-full", FILTER_CONTROL_CLASS)}
-								>
-									<SelectValue />
-								</SelectTrigger>
-								<SelectContent align="start" variant="filter">
-									{Object.entries(VIEWS).map(([value, v]) => (
-										<SelectItem key={value} value={value}>
-											{v.label}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</div>
-						<FilterSelect
-							name="Account"
-							icon="lucide:landmark"
-							label="Filter Account"
-							value={accountId || null}
-							onValueChange={value => updateParams({ account_id: value ?? "" })}
-						>
-							<SelectItem value="all">All Accounts</SelectItem>
-							{selectableAccounts(accounts ?? [], accountId).map(a => (
-								<SelectItem key={a.id} value={a.id}>
-									{a.name}
-								</SelectItem>
-							))}
-						</FilterSelect>
-						<ClearFiltersButton
-							count={filterCount}
-							onClear={() => updateParams({ query: "", account_id: "" })}
+				<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+					<div className="relative w-full sm:max-w-xs">
+						<IconifyIcon
+							icon="lucide:search"
+							className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
 						/>
-					</FilterBar>
-					<p className="text-xs/relaxed text-muted-foreground lg:shrink-0 lg:whitespace-nowrap">
-						Same Account · same day · same amount · {VIEWS[view].hint}
-					</p>
+						<Input
+							aria-label="Search Statement descriptions"
+							className={cn("pl-8", filterControlClass(!!query))}
+							placeholder="Search descriptions..."
+							value={query}
+							onChange={event => updateQuery(event.target.value)}
+						/>
+					</div>
+					<ToggleGroup
+						type="single"
+						aria-label="Duplicate view"
+						value={view}
+						onValueChange={value => {
+							if (value === "suggested" || value === "all" || value === "dismissed")
+								updateParams({ view: value === "suggested" ? "" : value })
+						}}
+					>
+						{Object.entries(VIEWS).map(([value, v]) => (
+							<ToggleGroupItem key={value} value={value}>
+								{v.label}
+							</ToggleGroupItem>
+						))}
+					</ToggleGroup>
 				</div>
+				<FilterBar>
+					<FilterSelect
+						name="Account"
+						icon="lucide:landmark"
+						label="Filter Account"
+						value={accountId || null}
+						onValueChange={value => updateParams({ account_id: value ?? "" })}
+					>
+						<SelectItem value="all">All Accounts</SelectItem>
+						{selectableAccounts(accounts ?? [], accountId).map(a => (
+							<SelectItem key={a.id} value={a.id}>
+								{a.name}
+							</SelectItem>
+						))}
+					</FilterSelect>
+					<ClearFiltersButton
+						count={filterCount}
+						onClear={() => updateParams({ query: "", account_id: "" })}
+					/>
+				</FilterBar>
 			</div>
 			{groups === undefined ||
 			dismissals === undefined ||
@@ -241,44 +228,54 @@ export default function FixDuplicatesPage() {
 											...cardEnter(index).transition,
 											layout: SPRING.snappy,
 										}}
-										className="grid gap-3 rounded-xl border bg-card p-4"
+										className="overflow-hidden rounded-xl border bg-card"
 									>
 										<GroupHeader
 											accountName={accountName(pair.statements[0])}
 											statement={pair.statements[0]}
 										/>
-										{pair.statements.map(s => (
-											<Link
-												key={s.id}
-												href={pathStatement(s.id)}
-												className="min-w-0 break-words text-sm font-medium underline-offset-4 hover:underline"
-											>
-												{highlightDifferences(
-													s.description,
-													pair.statements.map(s => s.description),
-												)}
-											</Link>
-										))}
-										<Button
-											variant="ghost"
-											size="sm"
-											className="w-fit justify-self-end"
-											disabled={busy}
-											onClick={() =>
-												action(() =>
-													restoreDuplicatePair(
-														pair.statements[0].id,
-														pair.statements[1].id,
-													),
+										<div className="divide-y">
+											{pair.statements.map(s => {
+												const time = formatRowTime(s.datetime, true)
+												return (
+													<div key={s.id} className="px-4 py-3">
+														<Link
+															href={pathStatement(s.id)}
+															className="block min-w-0 break-words text-sm font-medium underline-offset-4 hover:underline"
+														>
+															{highlightDifferences(
+																s.description,
+																pair.statements.map(
+																	p => p.description,
+																),
+															)}
+														</Link>
+														{time ? (
+															<p className="mt-1 text-xs text-muted-foreground tabular-nums">
+																{time}
+															</p>
+														) : null}
+													</div>
 												)
-											}
-										>
-											<IconifyIcon
-												icon="lucide:undo-2"
-												data-icon="inline-start"
-											/>
-											Restore suggestion
-										</Button>
+											})}
+										</div>
+										<div className="flex justify-end border-t px-4 py-2.5">
+											<Button
+												variant="ghost"
+												size="sm"
+												disabled={busy}
+												onClick={() =>
+													action(() =>
+														restoreDuplicatePair(
+															pair.statements[0].id,
+															pair.statements[1].id,
+														),
+													)
+												}
+											>
+												Restore suggestion
+											</Button>
+										</div>
 									</motion.section>
 								))
 							: page.data.map((group, index) => (
@@ -312,12 +309,27 @@ export default function FixDuplicatesPage() {
 									<IconifyIcon icon={VIEWS[view].icon} />
 								</EmptyMedia>
 								<EmptyTitle>{VIEWS[view].emptyTitle}</EmptyTitle>
-								<EmptyDescription>
-									{filterCount
-										? "No groups match these filters."
-										: VIEWS[view].emptyDescription}
-								</EmptyDescription>
+								{filterCount ? (
+									<EmptyDescription>
+										No groups match these filters.
+									</EmptyDescription>
+								) : VIEWS[view].emptyDescription ? (
+									<EmptyDescription>
+										{VIEWS[view].emptyDescription}
+									</EmptyDescription>
+								) : null}
 							</EmptyHeader>
+							{view === "suggested" && !filterCount ? (
+								<EmptyContent>
+									<Button
+										variant="outline"
+										size="sm"
+										onClick={() => updateParams({ view: "all" })}
+									>
+										Show all same-day
+									</Button>
+								</EmptyContent>
+							) : null}
 						</Empty>
 					) : null}
 					<PaginationFooter
@@ -349,19 +361,15 @@ function GroupHeader({
 	children?: React.ReactNode
 }) {
 	return (
-		<div className="flex items-start justify-between gap-3 text-sm">
-			<div className="flex flex-wrap items-center gap-2">
-				<h2 className="font-medium">
-					{accountName} · {dayLabel((statement?.datetime ?? "").slice(0, 10))}
-				</h2>
+		<div className="flex items-baseline justify-between gap-4 border-b bg-muted/20 px-4 py-2.5">
+			<div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+				<h2 className="text-sm font-medium text-foreground">{accountName}</h2>
+				<span className="text-xs text-muted-foreground">
+					{dayLabel((statement?.datetime ?? "").slice(0, 10))}
+				</span>
 				{children}
 			</div>
-			<span
-				className={cn(
-					"shrink-0 font-semibold tabular-nums",
-					classForCurrency(statement?.amount ?? 0),
-				)}
-			>
+			<span className="shrink-0 text-sm font-semibold text-foreground tabular-nums">
 				{formatCurrency(statement?.amount ?? 0)}
 			</span>
 		</div>
@@ -389,107 +397,116 @@ function DuplicateGroupCard({
 		keepId !== id &&
 		(ignoreDescriptions || group.pairs.some(p => pairKey(...p) === pairKey(keepId, id)))
 	return (
-		<section className="grid gap-4 rounded-xl border bg-card p-4">
+		<section className="overflow-hidden rounded-xl border bg-card">
 			<GroupHeader accountName={accountName} statement={group.statements[0]}>
 				{group.statements.length > 2 ? (
-					<Badge variant="outline">{group.statements.length} Statements</Badge>
+					<Badge variant="secondary">{group.statements.length} Statements</Badge>
 				) : null}
 			</GroupHeader>
-			<div className="grid gap-2">
-				{group.statements.map(s => (
-					<div
-						key={s.id}
-						className={cn(
-							"grid min-w-0 gap-3 rounded-lg border p-3 transition-colors duration-150 ease-out sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start",
-							kept === s.id && "border-emerald-500/40 bg-emerald-500/5",
-							deleted.includes(s.id) && "border-destructive/40 bg-destructive/5",
-							kept && kept !== s.id && !canDelete(kept, s.id) && "opacity-60",
-						)}
-					>
-						<div className="min-w-0">
-							<Link
-								href={pathStatement(s.id)}
-								className={cn(
-									"break-words whitespace-pre-wrap text-sm font-medium underline-offset-4 hover:underline",
-									deleted.includes(s.id) &&
-										"text-muted-foreground line-through decoration-destructive/40",
-								)}
-							>
-								{highlightDifferences(
-									s.description,
-									group.statements.map(s => s.description),
-								)}
-							</Link>
-							<p className="mt-1 text-xs text-muted-foreground">
-								{formatRowTime(s.datetime, true) &&
-									`${formatRowTime(s.datetime, true)} · `}
-								{group.allocationCounts[s.id]
-									? pluralize(group.allocationCounts[s.id] ?? 0, "Allocation")
-									: "No Allocations"}
-							</p>
-							{kept && kept !== s.id && !canDelete(kept, s.id) ? (
-								<p className="mt-1.5 text-xs text-muted-foreground">
-									Not suggested as a duplicate of the kept Statement
-								</p>
-							) : null}
-						</div>
-						<div className="flex flex-wrap items-center gap-2 sm:flex-col sm:items-end">
-							<ToggleGroup
-								type="single"
-								aria-label={`Action for ${s.description}`}
-								value={
-									kept === s.id ? "keep" : deleted.includes(s.id) ? "delete" : ""
-								}
-								disabled={busy}
-								className="border bg-transparent"
-								onValueChange={value => {
-									if (value === "keep") {
-										setKept(s.id)
-										setDeleted(deleted.filter(id => canDelete(s.id, id)))
-									} else if (kept === s.id) {
-										setKept("")
-										setDeleted([])
-									} else
-										setDeleted(
-											value === "delete"
-												? [...deleted, s.id]
-												: deleted.filter(id => id !== s.id),
-										)
-								}}
-							>
-								<ToggleGroupItem value="keep" aria-label={`Keep ${s.description}`}>
-									Keep
-								</ToggleGroupItem>
-								<ToggleGroupItem
-									value="delete"
-									aria-label={`Delete ${s.description}`}
-									disabled={!kept || !canDelete(kept, s.id)}
+			<div className="divide-y">
+				{group.statements.map(s => {
+					const time = formatRowTime(s.datetime, true)
+					const allocCount = group.allocationCounts[s.id] ?? 0
+					return (
+						<div
+							key={s.id}
+							className={cn(
+								"relative flex flex-col gap-2.5 px-4 py-3 transition-colors duration-150 ease-out sm:flex-row sm:items-center sm:justify-between sm:gap-4",
+								kept === s.id &&
+									"bg-muted/60 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary",
+								deleted.includes(s.id) && "bg-muted/20",
+								kept && kept !== s.id && !canDelete(kept, s.id) && "opacity-55",
+							)}
+						>
+							<div className="min-w-0 flex-1">
+								<Link
+									href={pathStatement(s.id)}
+									className={cn(
+										"break-words whitespace-pre-wrap text-sm font-medium underline-offset-4 hover:underline",
+										deleted.includes(s.id) &&
+											"text-muted-foreground line-through",
+									)}
 								>
-									Delete
-								</ToggleGroupItem>
-							</ToggleGroup>
-							{!ignoreDescriptions && kept && canDelete(kept, s.id) ? (
-								<Button
-									variant="ghost"
-									size="sm"
+									{highlightDifferences(
+										s.description,
+										group.statements.map(row => row.description),
+									)}
+								</Link>
+								{time || allocCount ? (
+									<p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+										{time ? <span className="tabular-nums">{time}</span> : null}
+										{allocCount ? (
+											<span>{pluralize(allocCount, "Allocation")}</span>
+										) : null}
+									</p>
+								) : null}
+								{kept && kept !== s.id && !canDelete(kept, s.id) ? (
+									<p className="mt-1 text-xs text-muted-foreground">
+										Not suggested as a duplicate of the kept Statement
+									</p>
+								) : null}
+							</div>
+							<div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+								{!ignoreDescriptions && kept && canDelete(kept, s.id) ? (
+									<Button
+										variant="ghost"
+										size="sm"
+										disabled={busy}
+										onClick={() => onDismiss(kept, s.id)}
+									>
+										Not a duplicate
+									</Button>
+								) : null}
+								<ToggleGroup
+									type="single"
+									aria-label={`Action for ${s.description}`}
+									value={
+										kept === s.id
+											? "keep"
+											: deleted.includes(s.id)
+												? "delete"
+												: ""
+									}
 									disabled={busy}
-									onClick={() => onDismiss(kept, s.id)}
+									onValueChange={value => {
+										if (value === "keep") {
+											setKept(s.id)
+											setDeleted(deleted.filter(id => canDelete(s.id, id)))
+										} else if (kept === s.id) {
+											setKept("")
+											setDeleted([])
+										} else
+											setDeleted(
+												value === "delete"
+													? [...deleted, s.id]
+													: deleted.filter(id => id !== s.id),
+											)
+									}}
 								>
-									<IconifyIcon icon="lucide:split" data-icon="inline-start" />
-									Not a duplicate
-								</Button>
-							) : null}
+									<ToggleGroupItem
+										value="keep"
+										aria-label={`Keep ${s.description}`}
+									>
+										Keep
+									</ToggleGroupItem>
+									<ToggleGroupItem
+										value="delete"
+										aria-label={`Delete ${s.description}`}
+										disabled={!kept || !canDelete(kept, s.id)}
+									>
+										Delete
+									</ToggleGroupItem>
+								</ToggleGroup>
+							</div>
 						</div>
-					</div>
-				))}
+					)
+				})}
 			</div>
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<div className="flex flex-wrap items-center gap-2">
-					<p className="text-xs text-muted-foreground">
-						{kept
-							? `Keep 1 · delete ${deleted.length}`
-							: "Choose the Statement to keep"}
-					</p>
+			<div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-2.5">
+				<p className="text-xs text-muted-foreground">
+					{kept ? `Keeping 1, deleting ${deleted.length}` : "Choose one to keep"}
+				</p>
+				<div className="ml-auto flex items-center gap-2">
 					{!ignoreDescriptions && !kept && group.statements.length === 2 ? (
 						<Button
 							variant="ghost"
@@ -500,19 +517,17 @@ function DuplicateGroupCard({
 								if (a && b) onDismiss(a.id, b.id)
 							}}
 						>
-							<IconifyIcon icon="lucide:split" data-icon="inline-start" />
 							Not duplicates
 						</Button>
 					) : null}
+					<Button
+						size="sm"
+						disabled={busy || !kept || !deleted.length}
+						onClick={() => onReview({ keep_id: kept, delete_ids: deleted })}
+					>
+						Review deletion
+					</Button>
 				</div>
-				<Button
-					className="ml-auto"
-					disabled={busy || !kept || !deleted.length}
-					onClick={() => onReview({ keep_id: kept, delete_ids: deleted })}
-				>
-					<IconifyIcon icon="lucide:trash-2" data-icon="inline-start" />
-					Review deletion
-				</Button>
 			</div>
 		</section>
 	)
@@ -521,11 +536,8 @@ function DuplicateGroupCard({
 function highlightDifferences(description: string, descriptions: string[]) {
 	const words = descriptions.map(text => new Set(text.toLowerCase().split(/\s+/)))
 	return description.split(/(\s+)/).map((word, index) =>
-		word.trim() && !words.every(words => words.has(word.toLowerCase())) ? (
-			<span
-				key={`${index}-${word}`}
-				className="rounded-sm bg-amber-500/15 px-0.5 text-amber-800 dark:text-amber-300"
-			>
+		word.trim() && !words.every(wordSet => wordSet.has(word.toLowerCase())) ? (
+			<span key={`${index}-${word}`} className="rounded-sm bg-muted px-1 text-foreground">
 				{word}
 			</span>
 		) : (

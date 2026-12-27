@@ -1283,7 +1283,7 @@ test("Fix Duplicates: typing in the search narrows the list, and one Back undoes
 test("Fix Duplicates: Statement times read in the shared 12-hour format", async ({ page }) => {
 	await page.goto("/allocator/duplicates")
 	// DON DON DONKI was at 09:14.
-	await expect(page.getByText(/^9:14 AM · /).first()).toBeVisible()
+	await expect(page.getByText("9:14 AM", { exact: true }).first()).toBeVisible()
 	await expect(page.getByText(/09:14/)).toHaveCount(0)
 })
 
@@ -1350,10 +1350,9 @@ test("Fix Duplicates: duplicate groups and Separate pairs enter as a cascade, an
 		)
 		await page.goto("/allocator/duplicates")
 		await expect(page.getByText("No duplicates found", { exact: true })).toBeVisible()
-		await page.getByRole("combobox", { name: "Duplicate view" }).click()
 		check(
 			await record(["GRAB RIDE 7712", "DON DON DONKI PURCHASE 8821"], () =>
-				pickOption(page.getByRole("option", { name: "Marked separate", exact: true })),
+				page.getByRole("radio", { name: "Marked separate", exact: true }).click(),
 			),
 		)
 	}
