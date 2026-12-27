@@ -18,13 +18,13 @@ Pull requests are the costlier mistake: a PR number is permanent and cannot be t
 
 - **Descriptive `t3/` name.** Name branches `t3/<short-kebab-description>` after the feature or fix. Never leave a branch named after an issue number (such as `t3/issue-63`): rename the part after `t3/` once you load the issue into context, before pushing or opening a PR.
 - **Rename, never fork.** When renaming a branch, rename it in place with `git branch -m t3/<short-kebab-description>` before the first push or PR so no extra branch is left behind.
-- **Stay on the thread's branch.** Follow-up work in a thread is committed to that thread's branch, including work handed to delegates. Branch off it only when the user explicitly asks. A new branch starts from `main`.
+- **Stay on the thread's branch.** Follow-up work in a thread is committed to that thread's branch, including work handed to delegates. Branch off it only when the user explicitly asks. A new branch starts from `main`, or from the parent PR's branch when stacking.
 
 ## Pull Requests
 
-- **Explicit only.** Open, close, retarget, or stack a PR only when the user explicitly asks or confirms.
+- **Explicit only.** Open, close, or retarget a PR only when the user explicitly asks or confirms.
 - **Draft until mergeable.** Open every PR as a draft (`gh pr create --draft`). Mark it ready only when its work is done, CI is green, nothing blocks it, and you would be happy for the user to merge it now. If that stops being true, turn it back into a draft (`gh pr ready --undo`).
-- **Target `main`** unless the user explicitly approves a stacked PR. Open it from the `t3/` branch.
+- **Target `main`,** or the parent PR's branch when stacking. Open it from the `t3/` branch.
 - **Assignee:** assign every PR to `zS1L3NT` (`gh pr create --assignee zS1L3NT`).
 - **Find the PR before you branch.** When work is tied to a PR the operator already opened, find it by the head commit (`gh pr list --state open --search <HEAD sha>`), not only by the current branch name, and push only to its head branch. Never open another PR for it.
 - **Title:** `type(scope): subject` (naming a real symbol when one carries the change).
