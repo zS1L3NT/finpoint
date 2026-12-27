@@ -278,12 +278,12 @@ test("Statements list: each row keeps its pending mark, signed amount, zero and 
 	)
 	await page.goto("/statements?per_page=100")
 	for (const [description, has, hasNot] of [
-		["Pasar malam snacks", ["-$14.50", "Pending"], ["allocable"]],
+		["Pasar malam snacks", ["-$14.50", "Pending"], ["left"]],
 		// Fully allocated, so nothing left and nothing unallocated.
-		["Hawker Dinner · UOB ONE 3344", ["-$25.00"], ["Pending", "Unallocated", "allocable"]],
+		["Hawker Dinner · UOB ONE 3344", ["-$25.00"], ["Pending", "Unallocated", "left"]],
 		["Returned Kettle · Refund 9090", ["$20.00"], ["-$20.00", "Pending", "Unallocated"]],
-		["Zero imported balance row", ["$0.00"], ["Pending", "allocable"]],
-		["Partly allocated groceries", ["-$60.00", "-$35.00 allocable"], ["Pending"]],
+		["Zero imported balance row", ["$0.00"], ["Pending", "left"]],
+		["Partly allocated groceries", ["-$60.00", "-$35.00 left"], ["Pending"]],
 	] as const) {
 		const link = statementLink(page, description)
 		const text = await rowText(page, link)

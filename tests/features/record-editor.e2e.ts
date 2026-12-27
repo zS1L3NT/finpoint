@@ -166,20 +166,106 @@ test("Record creator: an Allocation short of the amount warns that the Record st
 	await expect(recordPreview(page)).toContainText("$6.80 of $20.00 allocated")
 })
 
-test("Record creator: an Allocation over what the Statement has left is refused with a useful message, and nothing is written", async ({
+test("Record creator: an Allocation over what the Statement has left says how much over it is while typing, and saves", async ({
 	page,
 }) => {
 	const dialog = await createRecordFor(page, ["t1-s-free-1"])
+	const over = dialog.getByRole("status").filter({ hasText: "over" })
+	await expect(over).toHaveCount(0)
 	await dialog.getByLabel("Title", { exact: true }).fill("Greedy supper")
 	await dialog.getByLabel("Title", { exact: true }).press("Escape")
 	await chooseCategory(page, dialog)
-	await dialog.getByLabel("Amount", { exact: true }).last().fill("-60")
+	const allocation = dialog.getByLabel("Amount", { exact: true }).last()
+	await allocation.fill("-60")
+	await expect(over).toHaveText("$53.20 over")
+	await expect(allocation).toHaveAttribute("aria-invalid", "false")
 	await dialog.getByRole("button", { name: "Create Record", exact: true }).click()
-	await expect(dialog.getByText("This amount exceeds what can be allocated.")).toBeVisible()
-	await expect(dialog).toBeVisible()
-	await page.goto("/records")
-	await expect(rowLink(page, "FairPrice Run")).toBeVisible()
-	await expect(rowLink(page, "Greedy supper")).toHaveCount(0)
+	await expect(dialog).toHaveCount(0)
+	await page.goto("/statements")
+	await expect(
+		page.getByText("$53.20 over", { exact: true }).filter({ visible: true }),
+	).toBeVisible()
+})
+
+const puttTransfer = populatedWith({
+	statements: [
+		{
+			id: "putt",
+			account_id: "t1-acc-dbs",
+			datetime: "2026-10-14 20:00",
+			description: "PUTT TRANSFER",
+			amount: 19.53,
+			index: 0,
+			is_pending: 0,
+		},
+	],
+})
+
+test("Netted repayment: money a friend took off is offered once the rest is allocated, and reads as Netted on both previews", async ({
+	page,
+}) => {
+	await seed(page, puttTransfer)
+	const create = async (title: string, amount: string) => {
+		const dialog = await createRecordFor(page, ["putt"])
+		await dialog.getByLabel("Title", { exact: true }).fill(title)
+		await dialog.getByLabel("Title", { exact: true }).press("Escape")
+		await chooseCategory(page, dialog)
+		await dialog.getByLabel("Amount", { exact: true }).last().fill(amount)
+		await recordAmount(dialog).fill(amount)
+		await dialog.getByRole("button", { name: "Create Record", exact: true }).click()
+		await expect(dialog).toHaveCount(0)
+	}
+	await create("Putt dinner", "19.40")
+	await create("Putt luggage", "1.49")
+
+	await openRecordEditor(page, "t1-r-partial")
+	const editor = page.getByRole("dialog", { name: "Edit Record", exact: true })
+	await editor.getByRole("button", { name: "Allocate Statement", exact: true }).click()
+	await expect(page.getByRole("button", { name: /PUTT TRANSFER/ })).toContainText(
+		"-$1.36$1.36 over",
+	)
+
+	const dialog = await createRecordFor(page, ["putt"])
+	await expect(recordAmount(dialog)).toHaveValue("-1.36")
+	await expect(dialog.getByLabel("Amount", { exact: true }).last()).toHaveValue("-1.36")
+	await expect(dialog.getByText("Netted", { exact: true })).toBeVisible()
+	await dialog.getByLabel("Title", { exact: true }).fill("Showerhead")
+	await dialog.getByLabel("Title", { exact: true }).press("Escape")
+	await chooseCategory(page, dialog)
+	await dialog.getByRole("button", { name: "Create Record", exact: true }).click()
+	await expect(dialog).toHaveCount(0)
+
+	await page.goto("/statements?statement=putt")
+	const statement = page.getByRole("dialog", { name: "Statement", exact: true })
+	await expect(statement).toContainText("Fully allocated across 3 Records")
+	await expect(statement.getByText("Netted", { exact: true })).toHaveCount(1)
+	const showerhead = statement.getByRole("button", { name: "Open Showerhead", exact: true })
+	await expect(showerhead).toContainText("Netted")
+	await expect(showerhead).toContainText("-$1.36")
+
+	await showerhead.click()
+	const row = recordPreview(page).getByRole("button", { name: "Open PUTT TRANSFER" })
+	await expect(row).toContainText("Netted")
+	await expect(row).toContainText("-$1.36of $19.53")
+})
+
+test("Netted repayment: a Statement with only the netted line says how much is left, not less", async ({
+	page,
+}) => {
+	await seed(page, puttTransfer)
+	const dialog = await createRecordFor(page, ["putt"])
+	await dialog.getByLabel("Title", { exact: true }).fill("Showerhead")
+	await dialog.getByLabel("Title", { exact: true }).press("Escape")
+	await chooseCategory(page, dialog)
+	await dialog.getByLabel("Amount", { exact: true }).last().fill("-1.36")
+	await dialog.getByRole("button", { name: "Use total -$1.36", exact: true }).click()
+	await dialog.getByRole("button", { name: "Create Record", exact: true }).click()
+	await expect(dialog).toHaveCount(0)
+
+	await page.goto("/statements?statement=putt")
+	await expect(page.getByRole("dialog", { name: "Statement", exact: true })).toContainText(
+		"-$1.36 of $19.53 allocated · $20.89 left",
+	)
 })
 
 test("Record editor: removing an Allocation keeps the other card and its amount, and saves as a Mismatch", async ({
@@ -1401,7 +1487,7 @@ test("Record editor: an Allocation card grows around its error, pushing the next
 		return { x: field.x - 5, y: field.y + field.height / 2 }
 	}
 	const edgeBefore = await paintedEdgeBelow(page, await inside())
-	const error = dialog.getByText(/^The amount must be (positive|negative)\.$/)
+	const error = dialog.getByText("Amount must not be zero.", { exact: true })
 	const { targets } = await record(page, [amount, first, second, error], () =>
 		dialog.getByRole("button", { name: "Save changes", exact: true }).click(),
 	)

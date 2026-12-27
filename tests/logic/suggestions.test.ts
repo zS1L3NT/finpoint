@@ -11,7 +11,7 @@ import { suggestionAccuracy } from "@/logic/suggestion-accuracy"
 import { recordSuggestions, similarStatements } from "@/logic/suggestions"
 import { importWorkspace, loadDemoWorkspace } from "@/logic/workspace"
 import { workspace } from "../support/database"
-import { createMatchingRecords } from "../support/record-writes"
+import { createMatchingRecords, createRecord } from "../support/record-writes"
 
 // Today is 15 October 2026 (NOW). Each test starts from a workspace with one Account, four
 // Categories and a Recurring Monthly Budget, and adds the history it learns from.
@@ -1181,4 +1181,19 @@ test("Suggestions: similar Statements need a selection and never include money c
 
 	expect((await similarStatements([refund])).map(s => s.amount)).toEqual([9])
 	expect(await similarStatements([spend])).toEqual([])
+})
+
+test("Suggestions: a Statement that is over has no similar Statements and is never one", async () => {
+	const over = await arrives("GRAB SINGAPORE", { amount: 15 })
+	const other = await arrives("GRAB SINGAPORE", { amount: 9 })
+	expect((await similarStatements([other])).map(s => s.id)).toEqual([over])
+	await createRecord({
+		title: "Dinner",
+		amount: 16,
+		datetime: "2026-10-01T12:00",
+		categoryId: "dining",
+		allocations: [{ statementId: over, amount: 16 }],
+	})
+	expect(await similarStatements([other])).toEqual([])
+	expect(await similarStatements([over])).toEqual([])
 })

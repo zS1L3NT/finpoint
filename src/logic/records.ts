@@ -1,7 +1,8 @@
 // Owns: Record reads and writes, the Record read model and the Records list filters.
 // Invariants: updateRecord throws ConflictError when storage holds a newer revision than the editor
 // opened; createMatchingRecords is all or none; a new Monthly Budget choice must be active, but a
-// Record keeps an archived one; People list by frequency (D-079).
+// Record keeps an archived one; an Allocation may run against its Statement and take it over, but a
+// Statement with nothing left takes no new one (D-106); People list by frequency (D-079).
 
 import { db, type RecordRow } from "@/data/db"
 import { canUseMonthlyBudget, TREATMENT_VALUES } from "@/lib/analytics"
@@ -27,8 +28,10 @@ import { resolveRecordChoices } from "@/logic/record-choices"
 import { inferRecordDatetime } from "@/logic/record-defaults"
 import { inPeriod, inputToStored, newId } from "@/logic/shared"
 import {
+	allocableAmount,
 	compareStatements,
 	enrichStatement,
+	isOverAllocated,
 	tallyStatementAllocations,
 } from "@/logic/statement-enrichment"
 import { ValidationError, Validator } from "@/logic/validate"
@@ -397,12 +400,11 @@ async function checkMonthlyBudget({ monthly_budget: choice }: ValidDraft, existi
 
 async function validateAllocations(statements: RecordStatementInput[], recordId?: string) {
 	const v = new Validator()
-	const existing = new Map(
+	const existing = new Set(
 		recordId
-			? (await db.allocations.where("record_id").equals(recordId).toArray()).map(a => [
-					a.statement_id,
-					a.amount,
-				])
+			? (await db.allocations.where("record_id").equals(recordId).toArray()).map(
+					a => a.statement_id,
+				)
 			: [],
 	)
 	const ids = statements.map(s => s.id)
@@ -429,19 +431,10 @@ async function validateAllocations(statements: RecordStatementInput[], recordId?
 			v.reject(`statements.${index}.amount`, "Enter a valid amount.")
 			return
 		}
-		const prior = existing.get(item.id) ?? 0
-		const allocable = round2(statement.amount - (totals.get(item.id)?.sum ?? 0) + prior)
-		if (statement.amount > 0) {
-			if (amount <= 0) v.reject(`statements.${index}.amount`, "The amount must be positive.")
-			else if (round2(allocable - amount) < 0) {
-				v.reject(`statements.${index}.amount`, "This amount exceeds what can be allocated.")
-			}
-		} else if (statement.amount < 0) {
-			if (amount >= 0) v.reject(`statements.${index}.amount`, "The amount must be negative.")
-			else if (round2(allocable - amount) > 0) {
-				v.reject(`statements.${index}.amount`, "This amount exceeds what can be allocated.")
-			}
-		}
+		if (statement.amount === 0) return
+		if (amount === 0) v.reject(`statements.${index}.amount`, "Amount must not be zero.")
+		else if (!existing.has(item.id) && allocableAmount(statement, totals) === 0)
+			v.reject(`statements.${index}.amount`, "This Statement has nothing left to allocate.")
 	})
 	v.throwIfInvalid()
 }
@@ -530,7 +523,7 @@ export async function createMatchingRecords(
 					.filter(a => a.statement_id === statement.id)
 					.reduce((left, a) => left - a.amount, statement.amount),
 			)
-			if (!amount) continue
+			if (!amount || isOverAllocated(statement.amount, amount)) continue
 			await createRecord({
 				...details,
 				datetime: inferRecordDatetime([statement]).value,

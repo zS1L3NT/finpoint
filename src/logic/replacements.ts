@@ -11,7 +11,7 @@ import { paginateItems } from "@/logic/pagination"
 import { getRecord } from "@/logic/records"
 import { toCents } from "@/logic/shared"
 import { descriptionSimilarity, SAME_ACTIVITY } from "@/logic/similarity"
-import { enrichStatements, maskDescription } from "@/logic/statement-enrichment"
+import { enrichStatements, isOverAllocated, maskDescription } from "@/logic/statement-enrichment"
 import { ValidationError } from "@/logic/validate"
 
 type ReplacementStatement = {
@@ -41,14 +41,12 @@ export function replacementReason(
 	if (pendingAllocations.length === 0) return null
 
 	const amount = toCents(confirmedStatement.amount)
-	const allocations = pendingAllocations.map(a => toCents(a.amount))
-	const wrongSign = amount > 0 ? allocations.some(a => a <= 0) : allocations.some(a => a >= 0)
-	if (wrongSign) {
+	if (Math.sign(amount) !== Math.sign(pendingStatement.amount)) {
 		return "The pending Allocations and imported Statement must have the same direction."
 	}
 
-	const allocated = allocations.reduce((sum, a) => sum + a, 0)
-	if ((amount > 0 && allocated > amount) || (amount < 0 && allocated < amount)) {
+	const left = pendingAllocations.reduce((left, a) => left - toCents(a.amount), amount)
+	if (isOverAllocated(amount, left)) {
 		return "The imported Statement does not have enough capacity for the pending Allocations."
 	}
 	return null

@@ -6,6 +6,7 @@ import { formatRowTime } from "@/components/table/record-columns"
 import { Badge } from "@/components/ui/badge"
 import { formatNative } from "@/lib/currencies"
 import { classForCurrency, cn, formatCurrency, round2 } from "@/lib/utils"
+import { isOverAllocated } from "@/logic/statement-enrichment"
 import { pathAllocatorDuplicates, pathStatement } from "@/routes"
 import type { Allocation, Statement } from "@/types"
 
@@ -79,9 +80,13 @@ function StatementAmount({
 				<span className="text-[0.6875rem] text-muted-foreground tabular-nums">
 					{formatCurrency(statement.pivot?.amount ?? 0)} here
 				</span>
+			) : isOverAllocated(statement.amount, allocable) ? (
+				<span className="text-[0.6875rem] font-medium text-foreground tabular-nums">
+					{formatCurrency(Math.abs(allocable))} over
+				</span>
 			) : allocable !== statement.amount && (amount === "allocable" || allocable !== 0) ? (
 				<span className="text-[0.6875rem] text-muted-foreground tabular-nums">
-					{allocable === 0 ? "Fully allocated" : `${formatCurrency(allocable)} allocable`}
+					{allocable === 0 ? "Fully allocated" : `${formatCurrency(allocable)} left`}
 				</span>
 			) : null}
 		</span>

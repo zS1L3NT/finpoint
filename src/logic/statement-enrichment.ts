@@ -1,7 +1,7 @@
 // Owns: the enriched Statement shape shared by the Statement list and a Record's attached
 // Statements.
-// Invariants: a Statement with an amount left is Unallocated, whether none or part is allocated; a
-// card number shows as XXXX-XXXX-XXXX-1234 wherever a description is shown or searched (D-009);
+// Invariants: a Statement is Unallocated until its Allocations add up to it, so one that is over is too;
+// a card number shows as XXXX-XXXX-XXXX-1234 wherever a description is shown or searched (D-009);
 // the order is newest first (D-044).
 
 import { type AccountRow, type AllocationRow, db, type StatementRow } from "@/data/db"
@@ -35,6 +35,11 @@ export function tallyStatementAllocations(allocations: AllocationRow[]): Stateme
 
 export function allocableAmount(statement: StatementRow, totals: StatementTotals) {
 	return round2(statement.amount - (totals.get(statement.id)?.sum ?? 0))
+}
+
+/** Whether what is `left` of a Statement has passed zero: its Allocations add up to more than it. */
+export function isOverAllocated(amount: number, left: number) {
+	return amount === 0 ? left !== 0 : amount * left < 0
 }
 
 export function hasAllocable(statement: StatementRow, totals: StatementTotals) {

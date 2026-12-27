@@ -1,0 +1,13 @@
+diff --git a/src/logic/records.ts b/src/logic/records.ts
+index ac566e01..a34c531b 100644
+--- a/src/logic/records.ts
++++ b/src/logic/records.ts
+@@ -433,6 +433,8 @@ async function validateAllocations(statements: RecordStatementInput[], recordId?
+ 		}
+ 		if (statement.amount === 0) return
+ 		if (amount === 0) v.reject(`statements.${index}.amount`, "Amount must not be zero.")
++		else if (Math.sign(amount) !== Math.sign(statement.amount))
++			v.reject(`statements.${index}.amount`, "The amount must run the Statement's direction.")
+ 		else if (!existing.has(item.id) && allocableAmount(statement, totals) === 0)
+ 			v.reject(`statements.${index}.amount`, "This Statement has nothing left to allocate.")
+ 	})
