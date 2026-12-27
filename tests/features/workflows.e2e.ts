@@ -71,7 +71,7 @@ test("Allocate to Records: checkboxes pick Statements, a row click previews with
 	await checkbox(page, starbucks).click()
 	await expect(checkbox(page, starbucks)).toBeChecked()
 	await expect(preview(page)).toHaveCount(0)
-	await expectSelection(page, /^1 selected · -\$6\.80$/)
+	await expectSelection(page, /^1 selected · -\$6\.80 to allocate$/)
 	await expect(pageCheckbox(page)).toBeChecked({ indeterminate: true })
 
 	// The title still opens the preview and leaves the pick alone.
@@ -312,7 +312,7 @@ test("Allocate to Records: a selection made by keyboard opens the Record creator
 	await box.focus()
 	await page.keyboard.press("Space")
 	await expect(box).toBeChecked()
-	await expectSelection(page, /^1 selected · -\$6\.80$/)
+	await expectSelection(page, /^1 selected · -\$6\.80 to allocate$/)
 	await page.getByRole("button", { name: "Create Record", exact: true }).focus()
 	await page.keyboard.press("Enter")
 	await expect(page.getByRole("dialog", { name: "Create Record", exact: true })).toBeVisible()

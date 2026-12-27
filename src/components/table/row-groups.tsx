@@ -11,6 +11,7 @@ export type RowGroup<TData> = {
 	leading?: (key: string, rows: TData[]) => React.ReactNode
 	total?: (rows: TData[]) => number
 	totalLabel?: string
+	totalPrefix?: string
 	currency?: Currency
 }
 
@@ -36,18 +37,25 @@ export function groupStarts<TData>(rows: TData[], group: RowGroup<TData> | undef
 function GroupTotal({
 	value,
 	label,
+	prefix,
 	currency,
 }: {
 	value: number
 	label?: string
+	prefix?: string
 	currency?: Currency
 }) {
 	return (
-		<span
-			title={label}
-			className={cn("block text-right font-semibold tabular-nums", classForCurrency(value))}
-		>
-			{formatCurrency(value, currency)}
+		<span className="flex shrink-0 items-baseline justify-end gap-1.5">
+			{prefix ? (
+				<span className="text-[0.6875rem] text-muted-foreground">{prefix}</span>
+			) : null}
+			<span
+				title={label}
+				className={cn("font-semibold tabular-nums", classForCurrency(value))}
+			>
+				{formatCurrency(value, currency)}
+			</span>
 		</span>
 	)
 }
@@ -100,6 +108,7 @@ export function GroupHeaderRow<TData>({
 						<GroupTotal
 							value={group.total(rows)}
 							label={group.totalLabel}
+							prefix={group.totalPrefix}
 							currency={group.currency}
 						/>
 					) : null}
@@ -151,9 +160,13 @@ export function MobileGroupHeader<TData>({
 		<motion.div
 			{...rowEnter(index, entrance)}
 			{...leave}
-			className={cn(MOBILE_ROW_CLASS, "bg-muted/50 px-3 py-1.5 text-sm")}
+			className={cn(
+				MOBILE_ROW_CLASS,
+				"bg-muted/50 px-3 py-1.5 text-sm",
+				group.totalPrefix && "flex",
+			)}
 		>
-			<div className="flex min-w-0 items-center gap-3">
+			<div className="flex min-w-0 flex-1 items-center gap-3">
 				{group.leading?.(groupKey, rows)}
 				<div className="min-w-0">{group.label(groupKey, rows)}</div>
 			</div>
@@ -161,6 +174,7 @@ export function MobileGroupHeader<TData>({
 				<GroupTotal
 					value={group.total(rows)}
 					label={group.totalLabel}
+					prefix={group.totalPrefix}
 					currency={group.currency}
 				/>
 			) : (
@@ -202,7 +216,7 @@ export function byDay<TData extends { datetime: string; amount: number }>(
 	return {
 		key: row => row.datetime.slice(0, 10),
 		label: (key, rows) => (
-			<span className="flex items-baseline gap-2 text-xs">
+			<span className="flex flex-wrap items-baseline gap-x-2 text-xs whitespace-nowrap">
 				<span className="font-semibold text-foreground">{dayLabel(key)}</span>
 				<span className="text-muted-foreground tabular-nums">
 					{pluralize(rows.length, noun)}

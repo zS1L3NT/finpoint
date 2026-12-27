@@ -81,12 +81,12 @@ function StatementAmount({
 					{formatCurrency(statement.pivot?.amount ?? 0)} here
 				</span>
 			) : isOverAllocated(statement.amount, allocable) ? (
-				<span className="text-[0.6875rem] font-medium text-amber-700 tabular-nums dark:text-amber-400">
+				<span className="text-[0.6875rem] font-medium text-foreground tabular-nums">
 					{formatCurrency(Math.abs(allocable))} over
 				</span>
 			) : allocable !== statement.amount && (amount === "allocable" || allocable !== 0) ? (
 				<span className="text-[0.6875rem] text-muted-foreground tabular-nums">
-					{allocable === 0 ? "Fully allocated" : `${formatCurrency(allocable)} allocable`}
+					{allocable === 0 ? "Fully allocated" : `${formatCurrency(allocable)} left`}
 				</span>
 			) : null}
 		</span>

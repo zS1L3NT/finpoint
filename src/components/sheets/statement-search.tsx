@@ -182,9 +182,7 @@ function StatementOption({
 				<span
 					className={cn(
 						"text-[0.6875rem] tabular-nums",
-						isOver
-							? "font-medium text-amber-700 dark:text-amber-400"
-							: "text-muted-foreground",
+						isOver ? "font-medium text-foreground" : "text-muted-foreground",
 					)}
 				>
 					{isOver
