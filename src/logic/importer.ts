@@ -31,7 +31,12 @@ import { newId } from "@/logic/shared"
 import { deleteStatement } from "@/logic/statements"
 import { ValidationError, Validator } from "@/logic/validate"
 
-export type ImportResult = { imported: number; reindexed: number; skipped: number }
+export type ImportResult = {
+	imported: number
+	confirmed: number
+	reindexed: number
+	skipped: number
+}
 
 export type ImportInput =
 	| { bank: "dbs" | "uob" | "ocbc"; files: File[] }
@@ -72,9 +77,9 @@ export async function importStatements(input: ImportInput): Promise<ImportResult
 	const exports = await Promise.all(input.files.map(readFile))
 	const tables = [db.accounts, db.statements, db.allocations, db.duplicate_dismissals]
 	return db.transaction("rw", tables, async () => {
-		const totals = { imported: 0, reindexed: 0, skipped: 0 }
+		const totals = { imported: 0, confirmed: 0, reindexed: 0, skipped: 0 }
 		for (const files of parser.combined ? [exports] : exports.map(data => [data])) {
-			const { rows, skipped = 0 } = await parser.parse(files, input)
+			const { rows, confirmed = 0, skipped = 0 } = await parser.parse(files, input)
 			const validator = new Validator()
 			for (const row of rows) {
 				validator.text(row.account_id, "files", "A Statement Account is missing.")
@@ -86,8 +91,9 @@ export async function importStatements(input: ImportInput): Promise<ImportResult
 			validator.throwIfInvalid()
 			const result = await upsertIndexed(rows, parser.indexed, parser.normalize)
 			totals.imported += result.imported
+			totals.confirmed += confirmed
 			totals.reindexed += result.reindexed
-			totals.skipped += result.skipped + skipped
+			totals.skipped += result.skipped + skipped - confirmed
 		}
 		return totals
 	})
@@ -325,6 +331,7 @@ function combineFiles(files: RevolutRow[][], stored: StatementRow[]) {
 
 /** Brings stored Pending Statements up to date with the files, and the files' rows with what is stored. */
 async function settlePending(rows: RevolutRow[], stored: StatementRow[]) {
+	let settled = 0
 	const groups = new Map<string, { listed: RevolutRow[]; same: StatementRow[] }>()
 	const groupOf = (row: Parsed | StatementRow) => {
 		const key = `${row.datetime}\n${activityKey(row)}`
@@ -357,6 +364,7 @@ async function settlePending(rows: RevolutRow[], stored: StatementRow[]) {
 
 		for (const { id } of pending.splice(0, Math.max(0, completed - confirmed.length))) {
 			await db.statements.update(id, { is_pending: 0 })
+			settled++
 		}
 
 		let leftover = Math.min(completed, same.length - listed.length)
@@ -379,8 +387,10 @@ async function settlePending(rows: RevolutRow[], stored: StatementRow[]) {
 			if (allocationsOf(keeper).length) await deleteStatement(copy.id)
 			else await replacePendingStatement(keeper.id, copy.id)
 			leftover--
+			settled++
 		}
 	}
+	return settled
 }
 
 /** Fills in the base value of every row in another currency. */
@@ -597,7 +607,10 @@ type Parser = {
 	/** Reads every chosen file together; the other banks read them one at a time. */
 	combined?: boolean
 	normalize: (description: string | null | undefined) => string
-	parse(files: Row[][], input: ImportInput): Promise<{ rows: Parsed[]; skipped?: number }>
+	parse(
+		files: Row[][],
+		input: ImportInput,
+	): Promise<{ rows: Parsed[]; confirmed?: number; skipped?: number }>
 }
 
 function revolutRows(data: Row[], account_id: string): RevolutRow[] {
@@ -781,11 +794,15 @@ const parsers = {
 			const stored = await db.statements.where("account_id").equals(id).toArray()
 			const read = files.map(data => revolutRows(data, id))
 			const combined = combineFiles(read, stored)
-			await settlePending(combined, stored)
+			const confirmed = await settlePending(combined, stored)
 			const rows = combined.filter(row => row.state !== "REVERTED")
 			for (const { data, state } of rows) data.is_pending = state === "PENDING" ? 1 : 0
 			await valueForeign(id, rows, stored, input.rates ?? [])
-			return { rows: rows.map(({ data }) => data), skipped: read.flat().length - rows.length }
+			return {
+				rows: rows.map(({ data }) => data),
+				confirmed,
+				skipped: read.flat().length - rows.length,
+			}
 		},
 	},
 } satisfies Record<BankId, Parser>

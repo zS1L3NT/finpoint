@@ -63,7 +63,12 @@ const refusal = (promise: Promise<unknown>) =>
 		() => null,
 		(error: unknown) => error,
 	)
-const added = (imported: number, skipped = 0) => ({ imported, reindexed: 0, skipped })
+const added = (imported: number, skipped = 0, confirmed = 0) => ({
+	imported,
+	confirmed,
+	reindexed: 0,
+	skipped,
+})
 const descriptions = async () => (await listStatements()).map(s => s.description)
 
 // Older Statements as earlier versions of the app stored them.
@@ -172,7 +177,7 @@ test("Import: a UOB export with a blank account number is refused and writes not
 
 test("Import: Revolut confirms a blank Pending Statement in place when its completed row arrives", async () => {
 	expect(await revolut(revolutFile([revolutRow("", "PENDING")]))).toEqual(added(1))
-	expect(await revolut(revolutFile([revolutRow("", "COMPLETED")]))).toEqual(added(0, 1))
+	expect(await revolut(revolutFile([revolutRow("", "COMPLETED")]))).toEqual(added(0, 0, 1))
 	const july31 = (await listStatements()).filter(s => s.datetime === "2026-07-31 12:00")
 	expect(july31.map(s => s.is_pending)).toEqual([false])
 })
@@ -484,7 +489,7 @@ test("Import: a re-export that lists a day's rows in another order renumbers the
 
 	expect(await dbs(day("Coffee", "Tea"))).toEqual(added(2))
 	expect(await order()).toEqual(["Coffee", "Tea"])
-	expect(await dbs(day("Tea", "Coffee"))).toEqual({ imported: 0, reindexed: 2, skipped: 0 })
+	expect(await dbs(day("Tea", "Coffee"))).toEqual({ ...added(0), reindexed: 2 })
 	expect(await order()).toEqual(["Tea", "Coffee"])
 	expect(await dbs(day("Tea", "Coffee"))).toEqual(added(0, 2))
 })
@@ -500,7 +505,7 @@ test("Import: a row stored once and then exported twice keeps the stored Stateme
 
 	expect(await uob(coffee(1))).toEqual(added(1))
 	const [stored] = (await listStatements()).filter(s => s.description === "Coffee")
-	expect(await uob(coffee(2))).toEqual({ imported: 1, reindexed: 1, skipped: 0 })
+	expect(await uob(coffee(2))).toEqual({ ...added(1), reindexed: 1 })
 	const after = (await listStatements()).filter(s => s.datetime === "2026-07-31 00:00")
 	expect(after.map(s => [s.description, s.index]).sort()).toEqual([
 		["Coffee #1", 1],
@@ -600,7 +605,7 @@ test("Import: a later Revolut file spends at the Account's average cost, and a c
 	)
 	const dearer = exchange("21 10:00:00", [200, "SGD"], [100000, "KRW"])
 
-	expect(await revolut(travelFile(...dearer, bakery("COMPLETED")))).toEqual(added(2, 1))
+	expect(await revolut(travelFile(...dearer, bakery("COMPLETED")))).toEqual(added(2, 0, 1))
 	expect(await revolut(travelFile(travelRow("22 10:00:00", "Cafe", -9000, "KRW")))).toEqual(
 		added(1),
 	)
@@ -744,7 +749,7 @@ test("Import: a completed Revolut row confirms its Pending Statement with the us
 	})
 	await allocate("Lunch", pending.id, -8.5)
 
-	expect(await revolut(travelFile(...won, lunch("COMPLETED")))).toEqual(added(0, 3))
+	expect(await revolut(travelFile(...won, lunch("COMPLETED")))).toEqual(added(0, 2, 1))
 	expect((await listStatements()).filter(s => s.description === "Noodles")).toMatchObject([
 		{ id: pending.id, is_pending: false, amount: -8.5, native_amount: -9000 },
 	])
@@ -756,13 +761,13 @@ test("Import: identical Revolut payments both survive while one is pending, and 
 	expect(await revolut(taps("PENDING", "COMPLETED"))).toEqual(added(2))
 	expect(await revolut(taps("COMPLETED", "PENDING"))).toEqual(added(0, 2))
 	expect(await trams()).toEqual(["COMPLETED", "PENDING"])
-	expect(await revolut(taps("COMPLETED", "COMPLETED"))).toEqual(added(0, 2))
+	expect(await revolut(taps("COMPLETED", "COMPLETED"))).toEqual(added(0, 1, 1))
 	expect(await trams()).toEqual(["COMPLETED", "COMPLETED"])
 })
 
 test("Import: a Revolut file holding one more identical payment confirms the stored one and adds the other", async () => {
 	await revolut(taps("PENDING"))
-	expect(await revolut(taps("COMPLETED", "PENDING"))).toEqual(added(1, 1))
+	expect(await revolut(taps("COMPLETED", "PENDING"))).toEqual(added(1, 0, 1))
 	expect(await trams()).toEqual(["COMPLETED", "PENDING"])
 })
 
@@ -790,7 +795,7 @@ test("Import: importing a Revolut file again clears a leftover Pending copy and 
 		await storeTrams(["pending", 1], ["confirmed", 0])
 		if (allocated !== "none") await allocate("Ride", allocated)
 
-		expect(await revolut(taps("COMPLETED"))).toEqual(added(0, 1))
+		expect(await revolut(taps("COMPLETED"))).toEqual(added(0, 0, 1))
 		const left = (await listStatements()).filter(s => s.description === "Tram")
 		expect(left.map(s => [s.id, s.is_pending])).toEqual([["confirmed", false]])
 		expect(await allocations()).toEqual(allocated === "none" ? [] : [["confirmed", -3]])
@@ -804,7 +809,7 @@ test("Import: a leftover Pending copy pairs with the Confirmed Statement that ha
 	await allocate("Ride", "first")
 	await allocate("Ride back", "pending")
 
-	expect(await revolut(taps("COMPLETED", "COMPLETED"))).toEqual(added(0, 2))
+	expect(await revolut(taps("COMPLETED", "COMPLETED"))).toEqual(added(0, 1, 1))
 	expect(await trams()).toEqual(["COMPLETED", "COMPLETED"])
 	expect(await allocations()).toEqual([
 		["first", -3],
@@ -817,7 +822,7 @@ test("Import: of two Pending copies with one left over, the one without Allocati
 	await storeTrams(["first", 0], ["second", 0], ["bare", 1], ["allocated", 1])
 	await allocate("Ride", "allocated")
 
-	expect(await revolut(taps("COMPLETED", "COMPLETED", "PENDING"))).toEqual(added(0, 3))
+	expect(await revolut(taps("COMPLETED", "COMPLETED", "PENDING"))).toEqual(added(0, 2, 1))
 	expect((await listStatements({ is_pending: true })).map(s => s.id)).toEqual(["allocated"])
 	expect(await trams()).toEqual(["COMPLETED", "COMPLETED", "PENDING"])
 	expect(await allocations()).toEqual([["allocated", -3]])
