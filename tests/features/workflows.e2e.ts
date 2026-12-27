@@ -653,25 +653,19 @@ test("Replace pending review: shows both descriptions, and Cancel returns to the
 	await expect(replace).toBeVisible()
 })
 
-/** Picks Pasar malam snacks in the queue and lists every unallocated import, narrowed to SHENG SIONG. */
+/** Picks Pasar malam snacks in the queue and switches to all unallocated imports. */
 async function chooseSheng(page: Page) {
 	await page.goto("/allocator/pending")
 	await queueSearch(page).fill("Pasar malam")
 	await page.getByRole("button", { name: /Pasar malam/ }).click()
 	await expect(page).toHaveURL(/pending_statement_id=t1-s-pending/)
-	await expect(page.getByText("Replacing Pending Statement", { exact: true })).toBeVisible()
-	await page
-		.getByRole("combobox")
-		.filter({ hasText: "Suggested replacements", visible: true })
-		.click()
-	await pickOption(page.getByRole("option", { name: "All unallocated imports", exact: true }))
-	await candidates(page)
-		.getByRole("textbox", { name: "Search descriptions...", exact: true })
-		.fill("SHENG SIONG")
+	await expect(
+		page.getByRole("heading", { name: "Pasar malam snacks", exact: true }),
+	).toBeVisible()
+	await page.getByRole("radio", { name: "All unallocated", exact: true }).click()
 }
 
-const candidates = (page: Page) =>
-	page.getByRole("region", { name: "Imported Statements it could become", exact: true })
+const candidates = (page: Page) => page.getByRole("region", { name: "Replacements", exact: true })
 
 /** After a replacement, the Pending Statement is gone and its -14.50 Allocation sits on SHENG SIONG 9902. */
 async function expectReplaced(page: Page) {
@@ -715,17 +709,11 @@ test("Replace pending: the whole replacement can be done from the keyboard", asy
 	await queueSearch(page).fill("Pasar malam")
 	await page.getByRole("button", { name: /Pasar malam/ }).focus()
 	await page.keyboard.press("Enter")
-	await expect(page.getByText("Replacing Pending Statement", { exact: true })).toBeVisible()
-	await page
-		.getByRole("combobox")
-		.filter({ hasText: "Suggested replacements", visible: true })
-		.focus()
-	await page.keyboard.press("Enter")
-	await page.getByRole("option", { name: "All unallocated imports", exact: true }).focus()
-	await page.keyboard.press("Enter")
-	await candidates(page)
-		.getByRole("textbox", { name: "Search descriptions...", exact: true })
-		.fill("SHENG SIONG")
+	await expect(
+		page.getByRole("heading", { name: "Pasar malam snacks", exact: true }),
+	).toBeVisible()
+	await page.getByRole("radio", { name: "All unallocated", exact: true }).focus()
+	await page.keyboard.press("Space")
 	await page.getByRole("button", { name: "Replace", exact: true }).focus()
 	await page.keyboard.press("Enter")
 	const review = page.getByRole("dialog", { name: "Review Statement replacement", exact: true })
@@ -1199,6 +1187,47 @@ test("Replace pending review: a bank copy whose own Allocations add up to more t
 	await expect(review.getByText("Left to allocate afterward", { exact: true })).toHaveCount(0)
 })
 
+test("Replace pending: detected bank copies group at the top, and empty suggestions offer all unallocated imports", async ({
+	page,
+}) => {
+	await seed(
+		page,
+		populatedWith({
+			statements: [
+				bankCopy,
+				{
+					id: "t1-s-pending-early",
+					account_id: IDS.accounts.revolut,
+					datetime: "2026-10-01 09:00",
+					description: "Earlier pending coffee",
+					amount: -4.2,
+					index: 0,
+					is_pending: 1,
+				},
+			],
+		}),
+	)
+	await page.goto("/allocator/pending")
+	const queue = page.getByRole("region", { name: "Pending Statements", exact: true })
+	await expect(queue.getByRole("heading", { name: "Bank copy found", exact: true })).toBeVisible()
+	await expect(
+		queue.getByRole("heading", { name: "No bank copy yet", exact: true }),
+	).toBeVisible()
+	await expect(queue.getByText("No suggested match", { exact: true })).toHaveCount(0)
+	const buttons = queue.getByRole("button", { name: /-\$14\.50|-\$4\.20/ })
+	await expect(buttons.first()).toContainText("Pasar malam snacks")
+	await expect(buttons.nth(1)).toContainText("Earlier pending coffee")
+	await buttons.nth(1).click()
+	await expect(candidates(page).getByRole("textbox")).toHaveCount(0)
+	await candidates(page)
+		.getByRole("button", { name: "Show all unallocated", exact: true })
+		.click()
+	await expect(page).toHaveURL(/candidate_scope=all/)
+	await expect(
+		candidates(page).getByRole("radio", { name: "All unallocated", exact: true }),
+	).toBeChecked()
+})
+
 test("Replace badge: Not a match clears it, and Suggest again brings it back", async ({ page }) => {
 	await seed(page, populatedWith({ statements: [bankCopy] }))
 	await page.goto(`/allocator/pending?pending_statement_id=${pendingStatement.id}`)
@@ -1365,9 +1394,9 @@ test.describe("Replace pending queue", () => {
 	const queue = (page: Page) =>
 		page.getByRole("region", { name: "Pending Statements", exact: true })
 	const rows = (page: Page) => queue(page).getByRole("button", { name: /^Dense pending \d+ / })
-	const candidateSearch = (page: Page) =>
+	const allUnallocated = (page: Page) =>
 		candidates(page)
-			.getByRole("textbox", { name: "Search descriptions...", exact: true })
+			.getByRole("radio", { name: "All unallocated", exact: true })
 			.filter({ visible: true })
 
 	test("Replace pending queue: typing on while an earlier query commits keeps every character", async ({
@@ -1411,71 +1440,33 @@ test.describe("Replace pending queue", () => {
 		page,
 	}) => {
 		await page.goto(
-			"/allocator/pending?pending_statement_id=deleted-pending-statement&candidate_query=stale&candidate_page=2",
+			"/allocator/pending?pending_statement_id=deleted-pending-statement&candidate_page=2",
 		)
 		const alert = page.getByRole("alert").filter({ hasText: "Pending Statement unavailable" })
 		await expect(alert).toBeVisible()
 		await queueSearch(page).pressSequentially("Dense pending 26", { delay: 10 })
 		await expect(alert).toHaveCount(0)
 		await expect(page).toHaveURL(/query=Dense\+pending\+26/)
-		await expect(page).not.toHaveURL(/pending_statement_id=|candidate_query=|candidate_page=/)
+		await expect(page).not.toHaveURL(/pending_statement_id=|candidate_page=/)
 		await page.waitForTimeout(650)
 		await expect(queueSearch(page)).toHaveValue("Dense pending 26")
 		await expect(alert).toHaveCount(0)
 		await expect(page.getByRole("button", { name: /^Dense pending 26\b/ })).toBeVisible()
 	})
 
-	test("Replace pending queue: typing drops a leftover candidate search in at most two history entries", async ({
+	test("Replace pending queue: typing drops a leftover candidate page in at most two history entries", async ({
 		page,
 	}) => {
-		await page.goto("/allocator/pending?candidate_query=stale&candidate_page=2")
+		await page.goto("/allocator/pending?candidate_page=2")
 		await expect(queueSearch(page)).toBeVisible()
 		const entries = await page.evaluate(() => history.length)
 		await queueSearch(page).pressSequentially("Dense pending 26", { delay: 10 })
 		await expect(page).toHaveURL(/query=Dense\+pending\+26/)
 		await page.waitForTimeout(650)
 		await expect(queueSearch(page)).toHaveValue("Dense pending 26")
-		await expect(page).not.toHaveURL(/candidate_query=|candidate_page=/)
+		await expect(page).not.toHaveURL(/candidate_page=/)
 		await expect(page.getByRole("button", { name: /^Dense pending 26\b/ })).toBeVisible()
 		expect((await page.evaluate(() => history.length)) - entries).toBeLessThanOrEqual(2)
-	})
-
-	test("Replace pending queue: choosing another row while a candidate search is still settling drops that search", async ({
-		page,
-		isMobile,
-	}) => {
-		await page.goto("/allocator/pending")
-		await rows(page).first().click()
-		await expect(page).toHaveURL(/pending_statement_id=/)
-		const first = new URL(page.url()).searchParams.get("pending_statement_id")
-		await expect(candidateSearch(page)).toBeVisible()
-		const back = page.getByRole("button", { name: "Back to Pending Statements", exact: true })
-		// Type and change the choice in one task, before the search can commit: on a phone, leaving
-		// the candidates for the queue is that change.
-		await page.evaluate(
-			([input, target]) => {
-				const field = input as HTMLInputElement
-				Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
-					field,
-					"never matches another Statement",
-				)
-				field.dispatchEvent(new Event("input", { bubbles: true }))
-				;(target as HTMLElement).click()
-			},
-			[
-				await candidateSearch(page).elementHandle(),
-				await (isMobile ? back : rows(page).nth(1)).elementHandle(),
-			] as const,
-		)
-		if (isMobile) await rows(page).nth(1).click()
-		await expect(page).not.toHaveURL(new RegExp(`pending_statement_id=${first}(&|$)`))
-		await expect(page).toHaveURL(/pending_statement_id=/)
-		// The outgoing panel stays mounted while it leaves.
-		await expect(candidateSearch(page)).toHaveCount(1)
-		await expect(candidateSearch(page)).toHaveValue("")
-		await page.waitForTimeout(1000)
-		await expect(candidateSearch(page)).toHaveValue("")
-		await expect(page).not.toHaveURL(/candidate_query=/)
 	})
 
 	test("Replace pending queue: typing keeps every character while it clears the chosen row, in at most two history entries", async ({
@@ -1502,7 +1493,9 @@ test.describe("Replace pending queue", () => {
 		expect((await page.evaluate(() => history.length)) - entries).toBeLessThanOrEqual(2)
 	})
 
-	test("Replace pending queue: the queue page survives a candidate search", async ({ page }) => {
+	test("Replace pending queue: the queue page survives switching the replacement scope", async ({
+		page,
+	}) => {
 		await page.goto("/allocator/pending?per_page=2")
 		await rows(page).first().click()
 		await expect(page).toHaveURL(/pending_statement_id=/)
@@ -1511,13 +1504,13 @@ test.describe("Replace pending queue", () => {
 		if (await next.isVisible()) await next.click()
 		else await page.goto(`/allocator/pending?per_page=2&page=2&pending_statement_id=${chosen}`)
 		await expect(page).toHaveURL(/[?&]page=2(&|$)/)
-		await candidateSearch(page).fill("Dense Record")
-		await expect(page).toHaveURL(/candidate_query=Dense\+Record/)
+		await allUnallocated(page).click()
+		await expect(page).toHaveURL(/candidate_scope=all/)
 		await expect(page).toHaveURL(/[?&]page=2(&|$)/)
 		await expect(page).toHaveURL(/pending_statement_id=/)
 	})
 
-	test("Replace pending queue: the queue page survives a candidate search typed as the chosen row's panel settles", async ({
+	test("Replace pending queue: the queue page survives switching the replacement scope as the chosen row's panel settles", async ({
 		page,
 		isMobile,
 	}) => {
@@ -1548,10 +1541,10 @@ test.describe("Replace pending queue", () => {
 			await tab.mouse.click(link.x + link.width / 2, link.y + link.height / 2)
 			await cdp.send("Animation.setPlaybackRate", { playbackRate: 1000 })
 			await expect(tab).toHaveURL(/[?&]page=2(&|$)/)
-			await candidateSearch(tab).fill("Dense Record")
+			await allUnallocated(tab).click()
 			await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 })
 			await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 })
-			await expect(tab).toHaveURL(/candidate_query=Dense\+Record/)
+			await expect(tab).toHaveURL(/candidate_scope=all/)
 			await expect(tab).toHaveURL(/[?&]page=2(&|$)/)
 			if (attempt) await tab.close()
 		}
@@ -1700,7 +1693,7 @@ test.describe("Replace pending queue", () => {
 			}).observe(document, { childList: true, subtree: true, characterData: true })
 		})
 		await page.goto("/allocator/pending?pending_statement_id=t1-d-s-0013")
-		await expect(page.getByText("Replacing Pending Statement", { exact: true })).toBeVisible()
+		await expect(candidates(page)).toBeVisible()
 		await page.waitForTimeout(500)
 		expect(await page.evaluate(() => Reflect.get(window, "__sawUnavailable"))).toBe(false)
 	})

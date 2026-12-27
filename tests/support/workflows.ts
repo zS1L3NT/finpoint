@@ -82,13 +82,12 @@ export const toasts = (page: Page) =>
 
 /**
  * Opens Replace pending with the populated Pending Statement chosen and every unallocated import
- * listed, narrowed to `description`. Returns the one Replace button and the review it opens.
+ * listed. Returns the one Replace button and the review it opens.
  */
-export async function openReplacement(page: Page, description = "SHENG SIONG 9902") {
+export async function openReplacement(page: Page) {
 	const params = new URLSearchParams({
 		pending_statement_id: "t1-s-pending",
 		candidate_scope: "all",
-		candidate_query: description,
 	})
 	await page.goto(`/allocator/pending?${params}`)
 	const replace = page.getByRole("button", { name: "Replace", exact: true })

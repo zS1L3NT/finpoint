@@ -528,7 +528,7 @@ const CLICKS: Screen[] = [
 	]),
 	// Workflows: Replace Pending and Fix Duplicates
 	click("allocator-pending", P, "row", { role: "button", name: /^Pasar malam snacks/ }, [
-		{ role: "region", name: "Imported Statements it could become" },
+		{ role: "region", name: "Replacements" },
 	]),
 	click("allocator-pending", P, "account-filter", { role: "combobox", text: "All Accounts" }, [
 		listbox,
