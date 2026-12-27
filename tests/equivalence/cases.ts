@@ -207,7 +207,7 @@ const ROUTES: Screen[] = [
 		path: "/allocator/duplicates",
 		scenarios: ALL,
 		ready: {
-			all: [heading("Workflows"), { role: "combobox", name: "Duplicate view" }],
+			all: [heading("Workflows"), { role: "radio", name: "Suggested" }],
 			empty: [text(/^No duplicates found/)],
 			populated: [heading("Vault · Tue, 6 Oct")],
 			dense: [heading("Dense Account 1 · Tue, 6 Oct")],
@@ -528,7 +528,7 @@ const CLICKS: Screen[] = [
 	]),
 	// Workflows: Replace Pending and Fix Duplicates
 	click("allocator-pending", P, "row", { role: "button", name: /^Pasar malam snacks/ }, [
-		{ role: "region", name: "Imported Statements it could become" },
+		{ role: "region", name: "Replacements" },
 	]),
 	click("allocator-pending", P, "account-filter", { role: "combobox", text: "All Accounts" }, [
 		listbox,
@@ -538,13 +538,13 @@ const CLICKS: Screen[] = [
 		P,
 		"keep",
 		{ role: "radio", name: "Keep DON DON DONKI PURCHASE 8821" },
-		[text("Keep 1 · delete 0")],
+		[text("Keeping 1, deleting 0")],
 	),
 	click("allocator-duplicates", P, "not-duplicates", { role: "button", name: "Not duplicates" }, [
 		text(/^No duplicates found/),
 	]),
-	click("allocator-duplicates", P, "view-filter", { role: "combobox", name: "Duplicate view" }, [
-		listbox,
+	click("allocator-duplicates", P, "view-filter", { role: "radio", name: "All same-day" }, [
+		url(/view=all/),
 	]),
 	click(
 		"allocator-duplicates",

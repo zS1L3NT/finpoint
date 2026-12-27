@@ -3,6 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks"
 import { AnimatePresence, motion } from "framer-motion"
 import { useMemo, useState } from "react"
+import { toast } from "sonner"
 import StatementDialog from "@/components/dialogs/statement"
 import StatementReplacementReviewDialog, {
 	dateDifferenceLabel,
@@ -12,7 +13,6 @@ import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
 import {
 	ClearFiltersButton,
-	FILTER_CONTROL_CLASS,
 	FilterBar,
 	FilterSelect,
 	filterControlClass,
@@ -21,33 +21,30 @@ import PaginationFooter from "@/components/table/pagination-footer"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { Input } from "@/components/ui/input"
 import {
-	Select,
-	SelectContent,
-	SelectGroup,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select"
+	Empty,
+	EmptyContent,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
+	EmptyTitle,
+} from "@/components/ui/empty"
+import { Input } from "@/components/ui/input"
+import { SelectItem } from "@/components/ui/select"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import WorkflowTabs from "@/components/workflow-tabs"
 import { useDefaultPageSize } from "@/hooks/use-settings"
 import { useUrlParams } from "@/hooks/use-url-params"
 import { cardEnter, SPRING, TRANSITION } from "@/lib/motion"
-import {
-	classForCurrency,
-	cn,
-	formatCurrency,
-	formatDatetime,
-	pluralize,
-	round2,
-	selectableAccounts,
-} from "@/lib/utils"
+import { cn, formatCurrency, formatDatetime, pluralize, selectableAccounts } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
+import { restoreDuplicatePair } from "@/logic/duplicates"
 import { paginateItems, parsePage, parsePageSize } from "@/logic/pagination"
-import { replacementCandidates, suggestedReplacementCounts } from "@/logic/replacements"
-import { SAME_ACTIVITY } from "@/logic/similarity"
+import {
+	replacementCandidates,
+	separateBankCopy,
+	suggestedReplacementCounts,
+} from "@/logic/replacements"
 import { listStatements } from "@/logic/statements"
 import type {
 	Paginated,
@@ -63,7 +60,6 @@ export default function AllocatorPendingPage() {
 	// The params are optimistic, so the inputs and every change below build on what the user
 	// sees, never on a navigation that has not committed yet.
 	const queueQuery = params.get("query") ?? ""
-	const candidateQuery = params.get("candidate_query") ?? ""
 	const accountId = params.get("account_id") ?? "all"
 	const candidateScope = params.get("candidate_scope") ?? "suggested"
 	const candidatePage = parsePage(params.get("candidate_page"))
@@ -79,15 +75,8 @@ export default function AllocatorPendingPage() {
 				page: null,
 				pending_statement_id: null,
 				candidate_page: null,
-				candidate_query: null,
 			},
 			{ replace: refinesQueueSearch },
-		)
-
-	const handleCandidateQuery = (value: string) =>
-		setParams(
-			{ candidate_query: value || null, candidate_page: null },
-			{ replace: url => !!url.get("candidate_query") },
 		)
 
 	const accounts =
@@ -109,7 +98,10 @@ export default function AllocatorPendingPage() {
 	const sortedPending = useMemo(
 		() =>
 			[...pending].sort(
-				(a, b) => a.datetime.localeCompare(b.datetime) || a.id.localeCompare(b.id),
+				(a, b) =>
+					Number(Boolean(b.pending_pair)) - Number(Boolean(a.pending_pair)) ||
+					a.datetime.localeCompare(b.datetime) ||
+					a.id.localeCompare(b.id),
 			),
 		[pending],
 	)
@@ -131,6 +123,9 @@ export default function AllocatorPendingPage() {
 		})),
 	}
 
+	const bankCopies = pendingStatements.data.filter(statement => statement.pending_pair)
+	const otherPending = pendingStatements.data.filter(statement => !statement.pending_pair)
+
 	const selectedPendingStatement = pendingStatementId
 		? (allPending?.find(statement => statement.id === pendingStatementId) ?? null)
 		: null
@@ -143,7 +138,6 @@ export default function AllocatorPendingPage() {
 		(): Promise<{ pendingId?: string; data: CandidatePage | null; error: string | null }> =>
 			selectedPendingStatement
 				? replacementCandidates(selectedPendingStatement.id, {
-						query: candidateQuery || undefined,
 						scope: candidateScope === "all" ? "all" : "suggested",
 						page: candidatePage,
 						per_page: 25,
@@ -157,7 +151,7 @@ export default function AllocatorPendingPage() {
 						}),
 					)
 				: Promise.resolve({ data: null, error: null }),
-		[selectedPendingStatement?.id, candidateQuery, candidateScope, candidatePage],
+		[selectedPendingStatement?.id, candidateScope, candidatePage],
 	)
 	const candidates =
 		candidateResult?.pendingId === selectedPendingStatement?.id ? candidateResult : undefined
@@ -168,8 +162,25 @@ export default function AllocatorPendingPage() {
 			page: null,
 			pending_statement_id: statement?.id ?? null,
 			candidate_page: null,
-			candidate_query: null,
 		})
+	}
+
+	const setCandidateScope = (scope: "suggested" | "all") =>
+		setParams({
+			candidate_scope: scope === "suggested" ? null : scope,
+			candidate_page: null,
+		})
+
+	const copyHasAllocations = !!candidates?.data?.data.some(c => c.removes_allocations)
+
+	const separate = async (operation: () => Promise<void>) => {
+		try {
+			await operation()
+		} catch (cause) {
+			toast.error(
+				cause instanceof Error ? cause.message : "Unable to update these Statements.",
+			)
+		}
 	}
 
 	const clearQueueFilters = () =>
@@ -185,7 +196,6 @@ export default function AllocatorPendingPage() {
 			pendingStatements.data[selectedIndex + 1] ?? pendingStatements.data[selectedIndex - 1]
 		setReviewStatement(null)
 		setParams({
-			candidate_query: null,
 			candidate_page: null,
 			pending_statement_id: next?.id ?? null,
 			...(!next && pendingStatements.current_page > 1
@@ -213,7 +223,7 @@ export default function AllocatorPendingPage() {
 					</Alert>
 				) : null}
 
-				<div className="grid min-w-0 gap-4 @4xl/page:grid-cols-[minmax(18rem,2fr)_minmax(0,3fr)]">
+				<div className="grid min-w-0 gap-6 @4xl/page:grid-cols-[minmax(19rem,2fr)_minmax(0,3fr)]">
 					<section
 						className={cn(
 							"relative min-w-0 flex-col gap-4",
@@ -222,11 +232,18 @@ export default function AllocatorPendingPage() {
 						aria-label="Pending Statements"
 					>
 						<div className="flex flex-col gap-2">
-							<Input
-								placeholder="Search descriptions..."
-								value={queueQuery}
-								onChange={event => handleQueueQuery(event.target.value)}
-							/>
+							<div className="relative">
+								<IconifyIcon
+									icon="lucide:search"
+									className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+								/>
+								<Input
+									placeholder="Search descriptions..."
+									className={cn("pl-8", filterControlClass(!!queueQuery))}
+									value={queueQuery}
+									onChange={event => handleQueueQuery(event.target.value)}
+								/>
+							</div>
 							<FilterBar>
 								<FilterSelect
 									name="Account"
@@ -237,7 +254,6 @@ export default function AllocatorPendingPage() {
 											account_id: value,
 											page: null,
 											pending_statement_id: null,
-											candidate_query: null,
 											candidate_page: null,
 										})
 									}
@@ -257,34 +273,24 @@ export default function AllocatorPendingPage() {
 						</div>
 
 						{defaultPageSize !== undefined && pendingStatements.data.length ? (
-							<div className="flex flex-col gap-2">
-								<AnimatePresence mode="popLayout">
-									{pendingStatements.data.map((statement, index) => (
-										<motion.div
-											layout="position"
-											key={statement.id}
-											{...cardEnter(index)}
-											data-slot="pending-queue-item"
-											exit={{
-												opacity: 0,
-												scale: 0.97,
-												transition: TRANSITION.fast,
-											}}
-											transition={{
-												...cardEnter(index).transition,
-												layout: SPRING.snappy,
-											}}
-										>
-											<PendingCard
-												statement={statement}
-												selected={
-													statement.id === selectedPendingStatement?.id
-												}
-												onSelect={() => selectPending(statement)}
-											/>
-										</motion.div>
-									))}
-								</AnimatePresence>
+							<div className="flex flex-col gap-4">
+								{bankCopies.length ? (
+									<PendingGroup
+										heading="Bank copy found"
+										emphasize
+										statements={bankCopies}
+										selectedId={selectedPendingStatement?.id ?? null}
+										onSelect={selectPending}
+									/>
+								) : null}
+								{otherPending.length ? (
+									<PendingGroup
+										heading={bankCopies.length ? "No bank copy yet" : undefined}
+										statements={otherPending}
+										selectedId={selectedPendingStatement?.id ?? null}
+										onSelect={selectPending}
+									/>
+								) : null}
 							</div>
 						) : pendingQuery === undefined || defaultPageSize === undefined ? null : (
 							<Empty className="border">
@@ -331,6 +337,7 @@ export default function AllocatorPendingPage() {
 								>
 									<Button
 										variant="outline"
+										size="sm"
 										className="w-fit @4xl/page:hidden"
 										onClick={() => selectPending(null)}
 									>
@@ -340,126 +347,92 @@ export default function AllocatorPendingPage() {
 										/>
 										Back to Pending Statements
 									</Button>
-									<div className="flex flex-col gap-2">
-										<div className="grid gap-3 rounded-xl border bg-muted/20 p-3">
-											<p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-												<IconifyIcon
-													icon="lucide:circle-dashed"
-													className="size-3.5"
-												/>
-												<Badge variant="secondary">Pending</Badge>
-												<span>Replacing Pending Statement</span>
-											</p>
-											<div className="flex items-start justify-between gap-3">
-												<div className="min-w-0">
-													<p className="truncate text-sm font-semibold">
-														{selectedPendingStatement.description}
-													</p>
-													<p className="text-xs text-muted-foreground">
-														{selectedPendingStatement.account.name} ·{" "}
-														{formatDatetime(
-															selectedPendingStatement.datetime,
-														)}{" "}
-														·{" "}
-														{pluralize(
-															selectedPendingStatement.allocation_count,
-															"Allocation",
-														)}{" "}
-														{selectedPendingStatement.allocation_count ===
-														1
-															? "carries"
-															: "carry"}{" "}
-														over
-													</p>
-												</div>
-												<span
-													className={cn(
-														"shrink-0 text-lg font-semibold tracking-tight tabular-nums",
-														classForCurrency(
-															selectedPendingStatement.amount,
-														),
-													)}
-												>
-													{formatCurrency(
-														selectedPendingStatement.amount,
+
+									<div className="flex flex-col gap-1 border-b pb-4">
+										<div className="flex items-baseline justify-between gap-4">
+											<h2
+												className="min-w-0 break-words text-lg leading-snug font-semibold tracking-tight text-foreground"
+												title={selectedPendingStatement.description}
+											>
+												{selectedPendingStatement.description}
+											</h2>
+											<span className="shrink-0 text-lg leading-snug font-semibold tracking-tight tabular-nums">
+												{formatCurrency(selectedPendingStatement.amount)}
+											</span>
+										</div>
+										<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
+											<span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+												<span>{selectedPendingStatement.account.name}</span>
+												<span className="tabular-nums">
+													{formatDatetime(
+														selectedPendingStatement.datetime,
 													)}
 												</span>
-											</div>
-										</div>
-										<h3
-											id="candidate-title"
-											className="font-heading text-sm font-semibold"
-										>
-											Imported Statements it could become
-										</h3>
-										<div className="relative">
-											<IconifyIcon
-												icon="lucide:search"
-												className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-											/>
-											<Input
-												placeholder="Search descriptions..."
-												className={cn(
-													"pl-8",
-													filterControlClass(!!candidateQuery),
-												)}
-												value={candidateQuery}
-												onChange={event =>
-													handleCandidateQuery(event.target.value)
-												}
-											/>
-										</div>
-										<FilterBar>
-											<div data-filter-view>
-												<Select
-													value={candidateScope}
-													onValueChange={value =>
-														setParams({
-															candidate_scope:
-																value === "suggested"
-																	? null
-																	: value,
-															candidate_page: null,
-														})
-													}
-												>
-													<SelectTrigger
-														className={cn(
-															"w-full",
-															FILTER_CONTROL_CLASS,
-														)}
-													>
-														<IconifyIcon icon="lucide:list-filter" />
-														<SelectValue className="flex-1 text-left" />
-													</SelectTrigger>
-													<SelectContent align="start" variant="filter">
-														<SelectGroup>
-															<SelectItem value="suggested">
-																Suggested replacements
-															</SelectItem>
-															<SelectItem value="all">
-																All unallocated imports
-															</SelectItem>
-														</SelectGroup>
-													</SelectContent>
-												</Select>
-											</div>
-											{candidateScope === "suggested" ? (
-												<span
-													data-filter-view
-													className="col-span-2 self-center text-xs/relaxed text-muted-foreground"
-												>
-													Similar description or same amount
+											</span>
+											{selectedPendingStatement.allocation_count > 0 ? (
+												<span>
+													{pluralize(
+														selectedPendingStatement.allocation_count,
+														"Allocation",
+													)}
+													{copyHasAllocations
+														? null
+														: selectedPendingStatement.allocation_count ===
+																1
+															? " carries over"
+															: " carry over"}
 												</span>
 											) : null}
-										</FilterBar>
+										</div>
+									</div>
+
+									<div className="flex flex-wrap items-center justify-between gap-2">
+										<h3
+											id="candidate-title"
+											className="text-sm font-medium text-foreground"
+										>
+											Replacements
+										</h3>
+										<ToggleGroup
+											type="single"
+											aria-label="Replacement view"
+											value={candidateScope === "all" ? "all" : "suggested"}
+											onValueChange={value => {
+												if (value === "suggested" || value === "all")
+													setCandidateScope(value)
+											}}
+										>
+											<ToggleGroupItem value="suggested">
+												Suggested
+											</ToggleGroupItem>
+											<ToggleGroupItem value="all">
+												All unallocated
+											</ToggleGroupItem>
+										</ToggleGroup>
 									</div>
 
 									<CandidateResults
 										data={candidates?.data ?? null}
 										error={candidates?.error ?? null}
 										scope={candidateScope}
+										onShowAll={() => setCandidateScope("all")}
 										onReview={setReviewStatement}
+										onSeparate={copy =>
+											separate(() =>
+												separateBankCopy(
+													selectedPendingStatement.id,
+													copy.id,
+												),
+											)
+										}
+										onRestore={copy =>
+											separate(() =>
+												restoreDuplicatePair(
+													selectedPendingStatement.id,
+													copy.id,
+												),
+											)
+										}
 										onPage={page =>
 											setParams({
 												candidate_page: page === 1 ? null : String(page),
@@ -507,7 +480,74 @@ export default function AllocatorPendingPage() {
 	)
 }
 
-function PendingCard({
+function PendingGroup({
+	heading,
+	emphasize = false,
+	statements,
+	selectedId,
+	onSelect,
+}: {
+	heading?: string
+	emphasize?: boolean
+	statements: PendingReplacementStatement[]
+	selectedId: string | null
+	onSelect: (statement: PendingReplacementStatement) => void
+}) {
+	return (
+		<div className="flex flex-col gap-1.5">
+			{heading ? (
+				<div className="flex items-center justify-between px-0.5 text-xs">
+					<h2
+						className={cn(
+							"flex items-center gap-1.5 font-medium",
+							emphasize ? "text-foreground" : "text-muted-foreground",
+						)}
+					>
+						{emphasize ? (
+							<span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
+						) : null}
+						{heading}
+					</h2>
+					<span className="text-muted-foreground tabular-nums">{statements.length}</span>
+				</div>
+			) : null}
+			<div
+				className={cn(
+					"divide-y overflow-hidden rounded-xl border bg-card",
+					emphasize && "border-foreground/25",
+				)}
+			>
+				<AnimatePresence mode="popLayout">
+					{statements.map((statement, index) => (
+						<motion.div
+							layout="position"
+							key={statement.id}
+							{...cardEnter(index)}
+							data-slot="pending-queue-item"
+							exit={{
+								opacity: 0,
+								scale: 0.97,
+								transition: TRANSITION.fast,
+							}}
+							transition={{
+								...cardEnter(index).transition,
+								layout: SPRING.snappy,
+							}}
+						>
+							<PendingRow
+								statement={statement}
+								selected={statement.id === selectedId}
+								onSelect={() => onSelect(statement)}
+							/>
+						</motion.div>
+					))}
+				</AnimatePresence>
+			</div>
+		</div>
+	)
+}
+
+function PendingRow({
 	statement,
 	selected,
 	onSelect,
@@ -516,58 +556,33 @@ function PendingCard({
 	selected: boolean
 	onSelect: () => void
 }) {
-	const allocated = round2(statement.amount - statement.allocable_amount)
 	return (
 		<button
 			type="button"
 			onClick={onSelect}
 			aria-pressed={selected}
 			className={cn(
-				"group grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-lg border bg-card px-3 py-2.5 text-left transition-colors duration-150 ease-out hover:bg-muted/50",
-				selected && "border-primary bg-muted ring-1 ring-primary/50",
+				"relative flex w-full cursor-pointer flex-col gap-1 px-3.5 py-2.5 text-left transition-colors duration-150 ease-out hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+				selected &&
+					"bg-muted/70 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary",
 			)}
 		>
-			<span className="min-w-0">
-				<span className="block truncate text-sm font-medium">{statement.description}</span>
-				<span className="block truncate text-xs text-muted-foreground">
-					{statement.account.name} · {formatDatetime(statement.datetime)}
+			<span className="flex items-baseline justify-between gap-3 text-sm">
+				<span className="min-w-0 truncate font-medium text-foreground">
+					{statement.description}
 				</span>
-			</span>
-			<span className="flex items-center gap-1">
-				<span
-					className={cn(
-						"text-sm font-semibold tabular-nums",
-						classForCurrency(statement.amount),
-					)}
-				>
+				<span className="shrink-0 font-semibold text-foreground tabular-nums">
 					{formatCurrency(statement.amount)}
 				</span>
-				<IconifyIcon
-					icon="lucide:chevron-right"
-					className={cn(
-						"size-4 text-muted-foreground transition-transform duration-200 ease-out",
-						selected && "translate-x-0.5 text-foreground",
-					)}
-				/>
 			</span>
-			<span className="col-span-2 flex flex-wrap gap-1.5 text-[0.6875rem] text-muted-foreground">
-				<span>
-					{pluralize(statement.allocation_count, "Allocation")} ·{" "}
-					{formatCurrency(allocated)}
+			<span className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+				<span className="flex min-w-0 items-center gap-2">
+					<span className="truncate">{statement.account.name}</span>
+					{!statement.pending_pair && statement.suggestion_count ? (
+						<Badge variant="secondary">{statement.suggestion_count} suggested</Badge>
+					) : null}
 				</span>
-				<span aria-hidden>·</span>
-				<span
-					className={cn(
-						"font-medium",
-						statement.suggestion_count
-							? "text-emerald-700 dark:text-emerald-400"
-							: "text-muted-foreground",
-					)}
-				>
-					{statement.suggestion_count
-						? `${statement.suggestion_count} suggested match${statement.suggestion_count === 1 ? "" : "es"}`
-						: "No suggested match"}
-				</span>
+				<span className="shrink-0 tabular-nums">{formatDatetime(statement.datetime)}</span>
 			</span>
 		</button>
 	)
@@ -577,13 +592,19 @@ function CandidateResults({
 	data,
 	error,
 	scope,
+	onShowAll,
 	onReview,
+	onSeparate,
+	onRestore,
 	onPage,
 }: {
 	data: CandidatePage | null
 	error: string | null
 	scope: string
+	onShowAll: () => void
 	onReview: (statement: Statement) => void
+	onSeparate: (statement: Statement) => void
+	onRestore: (statement: Statement) => void
 	onPage: (page: number) => void
 }) {
 	const [openStatement, setOpenStatement] = useState<Statement | null>(null)
@@ -606,24 +627,32 @@ function CandidateResults({
 				<Empty className="border">
 					<EmptyHeader>
 						<EmptyMedia variant="icon">
-							<IconifyIcon icon="lucide:search-x" />
+							<IconifyIcon icon="lucide:inbox" />
 						</EmptyMedia>
 						<EmptyTitle>
 							{scope === "suggested"
 								? "No suggested replacements"
 								: "No unallocated imports"}
 						</EmptyTitle>
-						<EmptyDescription>
-							{scope === "suggested"
-								? "Try All unallocated imports."
-								: "No imported Statements match this search."}
-						</EmptyDescription>
+						{scope === "all" ? (
+							<EmptyDescription>
+								No unallocated confirmed Statements on this Account.
+							</EmptyDescription>
+						) : null}
 					</EmptyHeader>
+					{scope === "suggested" ? (
+						<EmptyContent>
+							<Button variant="outline" size="sm" onClick={onShowAll}>
+								Show all unallocated
+							</Button>
+						</EmptyContent>
+					) : null}
 				</Empty>
 			</motion.div>
 		)
 
 	const lastPage = Math.max(1, Math.ceil(data.total / data.per_page))
+	const hasBankCopy = data.data.some(statement => statement.is_bank_copy)
 	return (
 		<motion.div
 			initial={initial}
@@ -636,77 +665,78 @@ function CandidateResults({
 					<motion.div
 						key={statement.id}
 						data-slot="pending-candidate-item"
+						className="@container"
 						layout="position"
 						{...cardEnter(index)}
 						transition={{ ...cardEnter(index).transition, layout: SPRING.snappy }}
 					>
+						{hasBankCopy && index < 2 ? (
+							<h4
+								className={cn(
+									"mb-2 text-xs font-medium",
+									index ? "mt-4 text-muted-foreground" : "text-foreground",
+								)}
+							>
+								{index ? "Other imports" : "Likely bank copy"}
+							</h4>
+						) : null}
 						<div
 							className={cn(
-								"grid gap-3 rounded-lg border bg-card p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center",
-								statement.can_replace &&
-									statement.is_exact_amount &&
-									"border-emerald-500/40 bg-emerald-500/5",
+								"grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 rounded-lg border bg-card px-3 py-2.5 text-xs text-muted-foreground @lg:grid-cols-[minmax(0,1fr)_auto_auto]",
+								statement.is_bank_copy && "border-foreground/25",
 							)}
 						>
-							<div className="min-w-0">
-								<div className="flex items-center justify-between gap-3">
-									<p className="truncate text-sm font-medium">
-										{statement.description}
-									</p>
-									<span
-										className={cn(
-											"shrink-0 text-sm font-semibold tabular-nums",
-											classForCurrency(statement.amount),
-										)}
-									>
-										{formatCurrency(statement.amount)}
-									</span>
-								</div>
-								<div className="mt-1 flex flex-wrap items-center gap-1.5 text-[0.6875rem]">
-									<span className="text-muted-foreground">
-										{formatDatetime(statement.datetime)}
-									</span>
-									<span
-										className={cn(statement.is_exact_amount && "text-creative")}
-									>
-										{statement.is_exact_amount
-											? "Same amount"
-											: `${formatCurrency(statement.amount_difference)} difference`}
-									</span>
-									<span className="text-muted-foreground">
-										· {dateDifferenceLabel(statement.day_difference)}
-									</span>
-									{statement.similarity >= SAME_ACTIVITY ? (
-										<span className="text-creative">· Similar description</span>
-									) : null}
-								</div>
-								<p
-									className={cn(
-										"mt-1.5 text-xs",
-										statement.disabled_reason
-											? "text-destructive"
-											: "text-muted-foreground",
-									)}
-								>
-									{statement.disabled_reason}
+							<button
+								type="button"
+								className="group min-w-0 cursor-pointer rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+								title={statement.description}
+								onClick={() => setOpenStatement(statement)}
+							>
+								<span className="block truncate text-sm font-medium text-foreground underline-offset-4 group-hover:underline">
+									{statement.description}
+								</span>
+								<span className="block tabular-nums">
+									{formatDatetime(statement.datetime)} (
+									{dateDifferenceLabel(statement.day_difference)})
+								</span>
+							</button>
+							<div className="self-start text-right tabular-nums @lg:self-center">
+								<p className="text-sm font-semibold text-foreground">
+									{formatCurrency(statement.amount)}
 								</p>
+								{statement.is_exact_amount ? null : (
+									<p>{formatCurrency(statement.amount_difference)} difference</p>
+								)}
 							</div>
-							<div className="flex items-center justify-end gap-1">
+							{candidateNote(statement) ? (
+								<p className="col-span-full @lg:order-last">
+									{candidateNote(statement)}
+								</p>
+							) : null}
+							<div className="col-span-full flex justify-end gap-1 text-foreground @lg:col-span-1">
+								{statement.is_bank_copy ? (
+									<Button
+										variant="ghost"
+										size="sm"
+										onClick={() => onSeparate(statement)}
+									>
+										Not a match
+									</Button>
+								) : statement.is_separate ? (
+									<Button
+										variant="ghost"
+										size="sm"
+										onClick={() => onRestore(statement)}
+									>
+										Suggest again
+									</Button>
+								) : null}
 								<Button
-									variant="ghost"
-									size="icon-sm"
-									title="Open Statement"
-									aria-label="Open Statement"
-									onClick={() => setOpenStatement(statement)}
-								>
-									<IconifyIcon icon="lucide:eye" />
-								</Button>
-								<Button
+									variant={statement.is_bank_copy ? "default" : "outline"}
 									size="sm"
 									disabled={!statement.can_replace}
 									onClick={() => onReview(statement)}
 								>
-									<IconifyIcon icon="lucide:replace" data-icon="inline-start" />
 									Replace
 								</Button>
 							</div>
@@ -714,31 +744,33 @@ function CandidateResults({
 					</motion.div>
 				))}
 			</div>
-			<div className="flex flex-col gap-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-				<span>
-					Showing {data.data.length} of {pluralize(data.total, "imported Statement")}.
-				</span>
-				<div className="flex gap-1.5">
-					<Button
-						variant="outline"
-						size="sm"
-						disabled={data.current_page <= 1}
-						onClick={() => onPage(data.current_page - 1)}
-					>
-						<IconifyIcon icon="lucide:chevron-left" data-icon="inline-start" />
-						Previous
-					</Button>
-					<Button
-						variant="outline"
-						size="sm"
-						disabled={data.current_page >= lastPage}
-						onClick={() => onPage(data.current_page + 1)}
-					>
-						Next
-						<IconifyIcon icon="lucide:chevron-right" data-icon="inline-end" />
-					</Button>
+			{lastPage > 1 ? (
+				<div className="flex flex-col gap-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+					<span>
+						Showing {data.data.length} of {pluralize(data.total, "imported Statement")}.
+					</span>
+					<div className="flex gap-1.5">
+						<Button
+							variant="outline"
+							size="sm"
+							disabled={data.current_page <= 1}
+							onClick={() => onPage(data.current_page - 1)}
+						>
+							<IconifyIcon icon="lucide:chevron-left" data-icon="inline-start" />
+							Previous
+						</Button>
+						<Button
+							variant="outline"
+							size="sm"
+							disabled={data.current_page >= lastPage}
+							onClick={() => onPage(data.current_page + 1)}
+						>
+							Next
+							<IconifyIcon icon="lucide:chevron-right" data-icon="inline-end" />
+						</Button>
+					</div>
 				</div>
-			</div>
+			) : null}
 
 			{openStatement ? (
 				<StatementDialog
@@ -751,4 +783,10 @@ function CandidateResults({
 			) : null}
 		</motion.div>
 	)
+}
+
+function candidateNote(statement: StatementReplacementCandidate) {
+	if (statement.disabled_reason) return statement.disabled_reason
+	if (statement.removes_allocations) return "Already allocated. Pending Allocations are removed."
+	return statement.is_separate ? "Marked not a match." : null
 }

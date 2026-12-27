@@ -32,7 +32,7 @@ export const parseDate = (value: string) => {
 export const formatDatetime = (value: string) => {
 	const datetime = parseDatetime(value)
 	if (datetime.isValid) {
-		return datetime.toFormat("d MMM y, h:mm a")?.replace("12:00 AM", "-")
+		return datetime.toFormat(hasTime(datetime) ? "d MMM y, h:mm a" : "d MMM y")
 	} else {
 		return "<invalid datetime>"
 	}

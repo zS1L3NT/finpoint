@@ -58,8 +58,12 @@ _Avoid_: Pending Record, draft record, unconfirmed record
 A Statement whose account activity is not confirmed yet, whether entered manually or imported with a pending bank status. Pending describes confirmation state, not provenance. A Pending Statement may be allocated like any Statement; replacing it with a confirmed Statement preserves its allocations.
 _Avoid_: Draft statement, estimated record
 
+**Bank copy**:
+The Confirmed Statement that arrived for a Pending Statement: same Account and amount, similar description, dated the same day or up to five days later. Until the Pending Statement is replaced the activity counts twice, so both show “Replace?”, which opens Replace Pending. The pair is never a Duplicate Statement.
+_Avoid_: Duplicate, match
+
 **Duplicate Statement**:
-An imported statement that repeats another imported statement on the same account, day, and amount, usually because the bank changed its description between exports. Fixing duplicates keeps one statement and deletes the others; Allocations follow the kept statement.
+A confirmed imported statement that repeats another confirmed imported statement on the same account, day, and amount, usually because the bank changed its description between exports. Fixing duplicates keeps one statement and deletes the others; Allocations follow the kept statement.
 _Avoid_: Survivor, double import, match
 
 **Separate pair**:

@@ -616,10 +616,7 @@ test("Replace pending review: reconciles what moves, the difference and what is 
 			// -15.50 cannot fit in -10.
 			await expect(replace).toBeDisabled()
 			await expect(
-				page.getByText(
-					"The imported Statement does not have enough capacity for the pending Allocations.",
-					{ exact: true },
-				),
+				page.getByText("Not enough capacity for the pending Allocations.", { exact: true }),
 			).toBeVisible()
 			continue
 		}
@@ -656,25 +653,19 @@ test("Replace pending review: shows both descriptions, and Cancel returns to the
 	await expect(replace).toBeVisible()
 })
 
-/** Picks Pasar malam snacks in the queue and lists every unallocated import, narrowed to SHENG SIONG. */
+/** Picks Pasar malam snacks in the queue and switches to all unallocated imports. */
 async function chooseSheng(page: Page) {
 	await page.goto("/allocator/pending")
 	await queueSearch(page).fill("Pasar malam")
 	await page.getByRole("button", { name: /Pasar malam/ }).click()
 	await expect(page).toHaveURL(/pending_statement_id=t1-s-pending/)
-	await expect(page.getByText("Replacing Pending Statement", { exact: true })).toBeVisible()
-	await page
-		.getByRole("combobox")
-		.filter({ hasText: "Suggested replacements", visible: true })
-		.click()
-	await pickOption(page.getByRole("option", { name: "All unallocated imports", exact: true }))
-	await candidates(page)
-		.getByRole("textbox", { name: "Search descriptions...", exact: true })
-		.fill("SHENG SIONG")
+	await expect(
+		page.getByRole("heading", { name: "Pasar malam snacks", exact: true }),
+	).toBeVisible()
+	await page.getByRole("radio", { name: "All unallocated", exact: true }).click()
 }
 
-const candidates = (page: Page) =>
-	page.getByRole("region", { name: "Imported Statements it could become", exact: true })
+const candidates = (page: Page) => page.getByRole("region", { name: "Replacements", exact: true })
 
 /** After a replacement, the Pending Statement is gone and its -14.50 Allocation sits on SHENG SIONG 9902. */
 async function expectReplaced(page: Page) {
@@ -699,7 +690,9 @@ test("Replace pending: replacing a Pending Statement moves its Allocations onto 
 }) => {
 	await chooseSheng(page)
 	// A candidate opens its preview before it is chosen; closing it leaves the choice alone.
-	await candidates(page).getByRole("button", { name: "Open Statement", exact: true }).click()
+	await candidates(page)
+		.getByRole("button", { name: /^SHENG SIONG 9902/ })
+		.click()
 	await expect(preview(page)).toContainText("SHENG SIONG 9902")
 	await page.keyboard.press("Escape")
 	await expect(preview(page)).toHaveCount(0)
@@ -716,17 +709,11 @@ test("Replace pending: the whole replacement can be done from the keyboard", asy
 	await queueSearch(page).fill("Pasar malam")
 	await page.getByRole("button", { name: /Pasar malam/ }).focus()
 	await page.keyboard.press("Enter")
-	await expect(page.getByText("Replacing Pending Statement", { exact: true })).toBeVisible()
-	await page
-		.getByRole("combobox")
-		.filter({ hasText: "Suggested replacements", visible: true })
-		.focus()
-	await page.keyboard.press("Enter")
-	await page.getByRole("option", { name: "All unallocated imports", exact: true }).focus()
-	await page.keyboard.press("Enter")
-	await candidates(page)
-		.getByRole("textbox", { name: "Search descriptions...", exact: true })
-		.fill("SHENG SIONG")
+	await expect(
+		page.getByRole("heading", { name: "Pasar malam snacks", exact: true }),
+	).toBeVisible()
+	await page.getByRole("radio", { name: "All unallocated", exact: true }).focus()
+	await page.keyboard.press("Space")
 	await page.getByRole("button", { name: "Replace", exact: true }).focus()
 	await page.keyboard.press("Enter")
 	const review = page.getByRole("dialog", { name: "Review Statement replacement", exact: true })
@@ -901,17 +888,40 @@ const deleteRadio = (page: Page, description: string) =>
 const deletion = (page: Page) =>
 	page.getByRole("dialog", { name: "Delete duplicate Statements", exact: true })
 
+const duplicateQueue = (page: Page) =>
+	page.getByRole("region", { name: "Duplicate groups", exact: true })
+const duplicateDetail = (page: Page) =>
+	page.getByRole("region", { name: "Selected duplicate group", exact: true })
+
+/** Opens a duplicate group in the detail pane (already open on desktop if first; tapped on mobile). */
+async function openDuplicateGroup(page: Page, description: string, isMobile: boolean) {
+	if (isMobile) {
+		const back = page.getByRole("button", { name: "Back to duplicates", exact: true })
+		if (await back.isVisible()) await back.click()
+		await duplicateQueue(page)
+			.getByRole("button", { name: new RegExp(description) })
+			.click()
+	} else {
+		await duplicateQueue(page)
+			.getByRole("button", { name: new RegExp(description) })
+			.click()
+	}
+}
+
 /** Keeps DON DON DONKI 8821 PURCHASE and deletes DON DON DONKI PURCHASE 8821. */
-async function chooseDonki(page: Page) {
+async function chooseDonki(page: Page, isMobile = false) {
 	await page.goto("/allocator/duplicates")
+	if (isMobile) await openDuplicateGroup(page, "DON DON DONKI", true)
 	await keepRadio(page, "DON DON DONKI 8821 PURCHASE").click()
 	await deleteRadio(page, "DON DON DONKI PURCHASE 8821").click()
 }
 
 test("Fix Duplicates: Review deletion waits for one Keep and one Delete, shows both, and keeps the choices after Cancel", async ({
 	page,
+	isMobile,
 }) => {
 	await page.goto("/allocator/duplicates")
+	if (isMobile) await openDuplicateGroup(page, "DON DON DONKI", true)
 	const review = page.getByRole("button", { name: "Review deletion", exact: true }).first()
 	await expect(review).toBeDisabled()
 	await keepRadio(page, "DON DON DONKI 8821 PURCHASE").click()
@@ -933,8 +943,15 @@ test("Fix Duplicates: Review deletion waits for one Keep and one Delete, shows b
 
 test("Fix Duplicates: keep, delete, review and cancel all work from the keyboard", async ({
 	page,
+	isMobile,
 }) => {
 	await page.goto("/allocator/duplicates")
+	if (isMobile) {
+		await duplicateQueue(page)
+			.getByRole("button", { name: /DON DON DONKI/ })
+			.focus()
+		await page.keyboard.press("Enter")
+	}
 	await keepRadio(page, "DON DON DONKI 8821 PURCHASE").focus()
 	await page.keyboard.press("Space")
 	await expect(keepRadio(page, "DON DON DONKI 8821 PURCHASE")).toBeChecked()
@@ -951,7 +968,11 @@ test("Fix Duplicates: keep, delete, review and cancel all work from the keyboard
 })
 
 /** Closes the DON DON DONKI review with `close`, then reviews a second pair on another group. */
-async function reviewAfterClosing(page: Page, close: "Cancel" | "Delete 1 Statement") {
+async function reviewAfterClosing(
+	page: Page,
+	close: "Cancel" | "Delete 1 Statement",
+	isMobile: boolean,
+) {
 	{
 		await seed(
 			page,
@@ -978,16 +999,16 @@ async function reviewAfterClosing(page: Page, close: "Cancel" | "Delete 1 Statem
 				],
 			}),
 		)
-		await chooseDonki(page)
+		await chooseDonki(page, isMobile)
 		await page.getByRole("button", { name: "Review deletion", exact: true }).first().click()
 		await expect(deletion(page)).toBeVisible()
 		await deletion(page).getByRole("button", { name: close, exact: true }).click()
 		await expect(page.getByRole("dialog")).toHaveCount(0)
 
+		await openDuplicateGroup(page, "QUICKEXIT PROBE", isMobile)
 		await keepRadio(page, "QUICKEXIT PROBE 5511 SECONDARY").click()
 		await deleteRadio(page, "SECONDARY 5511 QUICKEXIT PROBE").click()
-		const reviews = page.getByRole("button", { name: "Review deletion", exact: true })
-		await reviews.nth((await reviews.count()) - 1).click()
+		await page.getByRole("button", { name: "Review deletion", exact: true }).click()
 		await expect(deletion(page)).toContainText("QUICKEXIT PROBE 5511 SECONDARY")
 		await expect(deletion(page)).toContainText("SECONDARY 5511 QUICKEXIT PROBE")
 		await expect(
@@ -1003,25 +1024,28 @@ async function reviewAfterClosing(page: Page, close: "Cancel" | "Delete 1 Statem
 
 test("Fix Duplicates: after the review closes with Cancel, it is gone and reopening it for another pair shows only that pair", async ({
 	page,
+	isMobile,
 }) => {
-	await reviewAfterClosing(page, "Cancel")
+	await reviewAfterClosing(page, "Cancel", isMobile)
 })
 
 test("Fix Duplicates: after the review closes with Delete 1 Statement, it is gone and reopening it for another pair shows only that pair", async ({
 	page,
+	isMobile,
 }) => {
-	await reviewAfterClosing(page, "Delete 1 Statement")
+	await reviewAfterClosing(page, "Delete 1 Statement", isMobile)
 })
 
 test("Fix Duplicates: keeping one Statement moves the other's Allocations to it and deletes the other", async ({
 	page,
+	isMobile,
 }) => {
 	await page.goto("/allocator")
 	await checkbox(page, donkiA).click()
 	await expectSelection(page, "1 selected · -$28.90")
 	await createRecord(page, "Dup allocation dinner")
 
-	await chooseDonki(page)
+	await chooseDonki(page, isMobile)
 	await page.getByRole("button", { name: "Review deletion", exact: true }).click()
 	await expect(
 		deletion(page).getByText("Move the duplicate’s Allocations to the kept Statement."),
@@ -1048,6 +1072,7 @@ test("Fix Duplicates: keeping one Statement moves the other's Allocations to it 
 
 test("Fix Duplicates: restoring a pair marked Separate suggests its Statements again, after a reload too", async ({
 	page,
+	isMobile,
 }) => {
 	// The DON DON DONKI pair, a strong match, marked Separate instead of the GRAB RIDE pair.
 	await seed(
@@ -1062,10 +1087,14 @@ test("Fix Duplicates: restoring a pair marked Separate suggests its Statements a
 		page.getByText("No duplicates found", { exact: true }).filter({ visible: true }),
 	).toBeVisible()
 	await page.goto("/allocator/duplicates?view=dismissed")
-	await expect(page.getByText("DON DON DONKI PURCHASE 8821").first()).toBeVisible()
+	if (isMobile) await openDuplicateGroup(page, "DON DON DONKI", true)
+	await expect(duplicateDetail(page).getByText("DON DON DONKI PURCHASE 8821")).toBeVisible()
 	await page.getByRole("button", { name: "Restore suggestion", exact: true }).click()
-	await expect(page.getByText("Nothing marked separate", { exact: true })).toBeVisible()
+	await expect(
+		page.getByText("Nothing marked separate", { exact: true }).filter({ visible: true }),
+	).toBeVisible()
 	await page.goto("/allocator/duplicates?query=DONKI")
+	if (isMobile) await openDuplicateGroup(page, "DON DON DONKI", true)
 	await expect(keepRadio(page, "DON DON DONKI PURCHASE 8821")).toBeVisible()
 	await expect(keepRadio(page, "DON DON DONKI 8821 PURCHASE")).toBeVisible()
 	await page.reload()
@@ -1075,8 +1104,9 @@ test("Fix Duplicates: restoring a pair marked Separate suggests its Statements a
 
 test("Fix Duplicates: repeated confirms while the review saves delete the duplicate once", async ({
 	page,
+	isMobile,
 }) => {
-	await chooseDonki(page)
+	await chooseDonki(page, isMobile)
 	await page.getByRole("button", { name: "Review deletion", exact: true }).click()
 	const confirm = deletion(page).getByRole("button", { name: "Delete 1 Statement", exact: true })
 	await expect(confirm).toBeEnabled()
@@ -1092,8 +1122,9 @@ test("Fix Duplicates: repeated confirms while the review saves delete the duplic
 	expect(statements).toHaveLength(19)
 })
 
-test("Duplicate badge: marks each possible duplicate Statement and links to its Account's Fix Duplicates", async ({
+test("Duplicate badge: marks each possible duplicate Statement and links to its own pair in Fix Duplicates", async ({
 	page,
+	isMobile,
 }) => {
 	await page.goto("/statements?per_page=100")
 	for (const description of ["DON DON DONKI PURCHASE 8821", "DON DON DONKI 8821 PURCHASE"])
@@ -1108,15 +1139,169 @@ test("Duplicate badge: marks each possible duplicate Statement and links to its 
 	await expect(badge).toHaveCount(2)
 	await expect(badge.first()).toHaveAttribute("title", "Possible duplicate Statement")
 	await badge.first().click()
-	await expect(page).toHaveURL(`/allocator/duplicates?account_id=${IDS.accounts.revolut}`)
+	await expect(page).toHaveURL(/\/allocator\/duplicates\?statement_id=/)
+	await expect(keepRadio(page, "DON DON DONKI PURCHASE 8821")).toBeVisible()
+	if (isMobile) {
+		await page.getByRole("button", { name: "Back to duplicates", exact: true }).click()
+		await expect(page).toHaveURL("/allocator/duplicates")
+		await expect(
+			duplicateQueue(page).getByRole("button", { name: /DON DON DONKI/ }),
+		).toBeVisible()
+	} else {
+		await page.getByRole("button", { name: /^Clear/ }).click()
+		await expect(page).toHaveURL("/allocator/duplicates")
+		await expect(keepRadio(page, "DON DON DONKI PURCHASE 8821")).toBeVisible()
+	}
 })
 
-test("Duplicate badge: disappears once the pair is resolved", async ({ page }) => {
+/** The populated workspace once the bank copy of its Pending Statement has arrived. */
+const bankCopy = {
+	...pendingStatement,
+	id: "t1-s-arrived",
+	datetime: "2026-10-13 00:00",
+	description: `${pendingStatement.description.toUpperCase()} 4471`,
+	is_pending: 0,
+}
+
+test("Replace badge: a Pending Statement and its bank copy both open Replace Pending on that pair, and replacing moves the Allocations", async ({
+	page,
+}) => {
+	await seed(page, populatedWith({ statements: [bankCopy] }))
+	for (const description of [bankCopy.description, pendingStatement.description]) {
+		await page.goto("/statements?per_page=100")
+		const row = await rowText(page, statementLink(page, description))
+		expect(row).toContain("Replace?")
+		expect(row).not.toContain("Duplicate?")
+		await statementLink(page, description).click()
+		await preview(page).getByRole("link", { name: "Replace?" }).click()
+		await expect(page).toHaveURL(
+			`/allocator/pending?pending_statement_id=${pendingStatement.id}`,
+		)
+		await expect(
+			page.getByRole("heading", { name: "Likely bank copy", exact: true }),
+		).toBeVisible()
+	}
+	await page.getByRole("button", { name: "Replace", exact: true }).first().click()
+	const review = page.getByRole("dialog", { name: "Review Statement replacement", exact: true })
+	await expect(review).toContainText(bankCopy.description)
+	await review.getByRole("button", { name: "Replace Pending Statement", exact: true }).click()
+	await expect(review).toHaveCount(0)
+	expect((await storedRows(page, "statements")).map(s => s.id)).not.toContain(pendingStatement.id)
+	const allocations = await storedRows(page, "allocations")
+	expect(allocations.filter(a => a.record_id === IDS.records.pendingStatement)).toEqual([
+		expect.objectContaining({ statement_id: bankCopy.id }),
+	])
+})
+
+test("Replace badge: when both copies have Allocations, the review says the Pending Statement's are removed", async ({
+	page,
+}) => {
+	await seed(
+		page,
+		populatedWith({
+			statements: [bankCopy],
+			allocations: [{ statement_id: bankCopy.id, record_id: "t1-r-nulls", amount: -14.5 }],
+		}),
+	)
+	await page.goto(`/allocator/pending?pending_statement_id=${pendingStatement.id}`)
+	await expect(
+		page.getByText("Already allocated. Pending Allocations are removed.", { exact: true }),
+	).toBeVisible()
+	await expect(page.getByText(/carries over/)).toHaveCount(0)
+	await page.getByRole("button", { name: "Replace", exact: true }).first().click()
+	const review = page.getByRole("dialog", { name: "Review Statement replacement", exact: true })
+	await expect(review.getByText("1 pending Allocation removed", { exact: true })).toBeVisible()
+	for (const label of ["Moving", "Difference", "Left to allocate afterward"])
+		await expect(review.getByText(label, { exact: true })).toHaveCount(0)
+	// The bank copy has no time of day, so its date stands alone.
+	await expect(review.getByText("Imported, 13 Oct 2026", { exact: true })).toBeVisible()
+	await review.getByRole("button", { name: "Replace Pending Statement", exact: true }).click()
+	await expect(review).toHaveCount(0)
+	const allocations = await storedRows(page, "allocations")
+	expect(allocations.filter(a => a.record_id === IDS.records.pendingStatement)).toEqual([])
+	expect(allocations.filter(a => a.statement_id === bankCopy.id)).toHaveLength(1)
+})
+
+test("Replace pending review: a bank copy whose own Allocations add up to more than it says how much it is over", async ({
+	page,
+}) => {
+	await seed(
+		page,
+		populatedWith({
+			statements: [bankCopy],
+			allocations: [{ statement_id: bankCopy.id, record_id: "t1-r-nulls", amount: -16 }],
+		}),
+	)
+	await page.goto(`/allocator/pending?pending_statement_id=${pendingStatement.id}`)
+	await page.getByRole("button", { name: "Replace", exact: true }).first().click()
+	const review = page.getByRole("dialog", { name: "Review Statement replacement", exact: true })
+	await expectUnder(review, "Over its amount", "$1.50")
+	await expect(review.getByText("Left to allocate afterward", { exact: true })).toHaveCount(0)
+})
+
+test("Replace pending: detected bank copies group at the top, and empty suggestions offer all unallocated imports", async ({
+	page,
+}) => {
+	await seed(
+		page,
+		populatedWith({
+			statements: [
+				bankCopy,
+				{
+					id: "t1-s-pending-early",
+					account_id: IDS.accounts.revolut,
+					datetime: "2026-10-01 09:00",
+					description: "Earlier pending coffee",
+					amount: -4.2,
+					index: 0,
+					is_pending: 1,
+				},
+			],
+		}),
+	)
+	await page.goto("/allocator/pending")
+	const queue = page.getByRole("region", { name: "Pending Statements", exact: true })
+	await expect(queue.getByRole("heading", { name: "Bank copy found", exact: true })).toBeVisible()
+	await expect(
+		queue.getByRole("heading", { name: "No bank copy yet", exact: true }),
+	).toBeVisible()
+	await expect(queue.getByText("No suggested match", { exact: true })).toHaveCount(0)
+	const buttons = queue.getByRole("button", { name: /-\$14\.50|-\$4\.20/ })
+	await expect(buttons.first()).toContainText("Pasar malam snacks")
+	await expect(buttons.nth(1)).toContainText("Earlier pending coffee")
+	await buttons.nth(1).click()
+	await expect(candidates(page).getByRole("textbox")).toHaveCount(0)
+	await candidates(page)
+		.getByRole("button", { name: "Show all unallocated", exact: true })
+		.click()
+	await expect(page).toHaveURL(/candidate_scope=all/)
+	await expect(
+		candidates(page).getByRole("radio", { name: "All unallocated", exact: true }),
+	).toBeChecked()
+})
+
+test("Replace badge: Not a match clears it, and Suggest again brings it back", async ({ page }) => {
+	await seed(page, populatedWith({ statements: [bankCopy] }))
+	await page.goto(`/allocator/pending?pending_statement_id=${pendingStatement.id}`)
+	await page.getByRole("button", { name: "Not a match", exact: true }).click()
+	await expect(page.getByRole("heading", { name: "Likely bank copy", exact: true })).toHaveCount(
+		0,
+	)
+	await page.goto("/statements?per_page=100")
+	expect(await rowText(page, statementLink(page, bankCopy.description))).not.toContain("Replace?")
+	await page.goto(
+		`/allocator/pending?pending_statement_id=${pendingStatement.id}&candidate_scope=all`,
+	)
+	await page.getByRole("button", { name: "Suggest again", exact: true }).click()
+	await expect(page.getByRole("heading", { name: "Likely bank copy", exact: true })).toBeVisible()
+})
+
+test("Duplicate badge: disappears once the pair is resolved", async ({ page, isMobile }) => {
 	await page.goto("/statements?per_page=100")
 	await expect(
 		page.getByRole("main").getByRole("link", { name: "Duplicate?" }).filter({ visible: true }),
 	).toHaveCount(2)
-	await chooseDonki(page)
+	await chooseDonki(page, isMobile)
 	await page.getByRole("button", { name: "Review deletion", exact: true }).click()
 	await deletion(page).getByRole("button", { name: "Delete 1 Statement", exact: true }).click()
 	await expect(deletion(page)).toHaveCount(0)
@@ -1134,31 +1319,39 @@ test("Fix Duplicates: typing in the search narrows the list, and one Back undoes
 }) => {
 	await page.goto("/allocator/duplicates?view=all")
 	const search = page.getByRole("textbox", { name: "Search Statement descriptions" })
-	await expect(statementLink(page, "GRAB RIDE 7712").first()).toBeVisible()
+	await expect(duplicateQueue(page).getByRole("button", { name: /GRAB RIDE 7712/ })).toBeVisible()
 	const entries = await page.evaluate(() => history.length)
 	await search.pressSequentially("DONKI", { delay: 40 })
 	await expect(page).toHaveURL(/query=DONKI$/)
-	await expect(statementLink(page, "GRAB RIDE 7712")).toHaveCount(0)
-	await expect(statementLink(page, "DON DON DONKI PURCHASE 8821").first()).toBeVisible()
+	await expect(duplicateQueue(page).getByRole("button", { name: /GRAB RIDE 7712/ })).toHaveCount(
+		0,
+	)
+	await expect(
+		duplicateQueue(page).getByRole("button", { name: /DON DON DONKI PURCHASE 8821/ }),
+	).toBeVisible()
 	expect(await page.evaluate(() => history.length)).toBe(entries + 1)
 	await page.goBack()
 	await expect(page).not.toHaveURL(/query=/)
 	await expect(search).toHaveValue("")
-	await expect(statementLink(page, "GRAB RIDE 7712").first()).toBeVisible()
+	await expect(duplicateQueue(page).getByRole("button", { name: /GRAB RIDE 7712/ })).toBeVisible()
 })
 
-test("Fix Duplicates: Statement times read in the shared 12-hour format", async ({ page }) => {
+test("Fix Duplicates: Statement times read in the shared 12-hour format", async ({
+	page,
+	isMobile,
+}) => {
 	await page.goto("/allocator/duplicates")
+	if (isMobile) await openDuplicateGroup(page, "DON DON DONKI", true)
 	// DON DON DONKI was at 09:14.
-	await expect(page.getByText(/^9:14 AM · /).first()).toBeVisible()
+	await expect(page.getByText("9:14 AM", { exact: true }).first()).toBeVisible()
 	await expect(page.getByText(/09:14/)).toHaveCount(0)
 })
 
 test("Duplicate review: opens and closes with motion, and without movement under reduced motion", {
 	tag: "@motion",
 	annotation: { type: "modal", description: "src/components/dialogs/duplicate-review.tsx" },
-}, async ({ page }) => {
-	await chooseDonki(page)
+}, async ({ page, isMobile }) => {
+	await chooseDonki(page, isMobile)
 	const review = page.getByRole("button", { name: "Review deletion", exact: true })
 	await expect(review).toBeEnabled()
 	await expectModalMotion(page, deletion(page), {
@@ -1182,9 +1375,9 @@ test("Fix Duplicates: duplicate groups and Separate pairs enter as a cascade, an
 		index: 0,
 		is_pending: 0,
 	}))
-	/** One description from each group, in visible order once they have entered. */
+	/** One description from each group in the queue, in visible order once they have entered. */
 	const record = async (texts: string[], reveal: () => Promise<unknown>) =>
-		(await paintedTexts(page, page, texts, reveal, 1200)).toSorted(
+		(await paintedTexts(page, duplicateQueue(page), texts, reveal, 1200)).toSorted(
 			(a, b) => (a.frames.at(-1)?.y ?? 0) - (b.frames.at(-1)?.y ?? 0),
 		)
 	for (const reducedMotion of ["no-preference", "reduce"] as const) {
@@ -1217,10 +1410,9 @@ test("Fix Duplicates: duplicate groups and Separate pairs enter as a cascade, an
 		)
 		await page.goto("/allocator/duplicates")
 		await expect(page.getByText("No duplicates found", { exact: true })).toBeVisible()
-		await page.getByRole("combobox", { name: "Duplicate view" }).click()
 		check(
 			await record(["GRAB RIDE 7712", "DON DON DONKI PURCHASE 8821"], () =>
-				pickOption(page.getByRole("option", { name: "Marked separate", exact: true })),
+				page.getByRole("radio", { name: "Marked separate", exact: true }).click(),
 			),
 		)
 	}
@@ -1261,9 +1453,9 @@ test.describe("Replace pending queue", () => {
 	const queue = (page: Page) =>
 		page.getByRole("region", { name: "Pending Statements", exact: true })
 	const rows = (page: Page) => queue(page).getByRole("button", { name: /^Dense pending \d+ / })
-	const candidateSearch = (page: Page) =>
+	const allUnallocated = (page: Page) =>
 		candidates(page)
-			.getByRole("textbox", { name: "Search descriptions...", exact: true })
+			.getByRole("radio", { name: "All unallocated", exact: true })
 			.filter({ visible: true })
 
 	test("Replace pending queue: typing on while an earlier query commits keeps every character", async ({
@@ -1307,71 +1499,33 @@ test.describe("Replace pending queue", () => {
 		page,
 	}) => {
 		await page.goto(
-			"/allocator/pending?pending_statement_id=deleted-pending-statement&candidate_query=stale&candidate_page=2",
+			"/allocator/pending?pending_statement_id=deleted-pending-statement&candidate_page=2",
 		)
 		const alert = page.getByRole("alert").filter({ hasText: "Pending Statement unavailable" })
 		await expect(alert).toBeVisible()
 		await queueSearch(page).pressSequentially("Dense pending 26", { delay: 10 })
 		await expect(alert).toHaveCount(0)
 		await expect(page).toHaveURL(/query=Dense\+pending\+26/)
-		await expect(page).not.toHaveURL(/pending_statement_id=|candidate_query=|candidate_page=/)
+		await expect(page).not.toHaveURL(/pending_statement_id=|candidate_page=/)
 		await page.waitForTimeout(650)
 		await expect(queueSearch(page)).toHaveValue("Dense pending 26")
 		await expect(alert).toHaveCount(0)
 		await expect(page.getByRole("button", { name: /^Dense pending 26\b/ })).toBeVisible()
 	})
 
-	test("Replace pending queue: typing drops a leftover candidate search in at most two history entries", async ({
+	test("Replace pending queue: typing drops a leftover candidate page in at most two history entries", async ({
 		page,
 	}) => {
-		await page.goto("/allocator/pending?candidate_query=stale&candidate_page=2")
+		await page.goto("/allocator/pending?candidate_page=2")
 		await expect(queueSearch(page)).toBeVisible()
 		const entries = await page.evaluate(() => history.length)
 		await queueSearch(page).pressSequentially("Dense pending 26", { delay: 10 })
 		await expect(page).toHaveURL(/query=Dense\+pending\+26/)
 		await page.waitForTimeout(650)
 		await expect(queueSearch(page)).toHaveValue("Dense pending 26")
-		await expect(page).not.toHaveURL(/candidate_query=|candidate_page=/)
+		await expect(page).not.toHaveURL(/candidate_page=/)
 		await expect(page.getByRole("button", { name: /^Dense pending 26\b/ })).toBeVisible()
 		expect((await page.evaluate(() => history.length)) - entries).toBeLessThanOrEqual(2)
-	})
-
-	test("Replace pending queue: choosing another row while a candidate search is still settling drops that search", async ({
-		page,
-		isMobile,
-	}) => {
-		await page.goto("/allocator/pending")
-		await rows(page).first().click()
-		await expect(page).toHaveURL(/pending_statement_id=/)
-		const first = new URL(page.url()).searchParams.get("pending_statement_id")
-		await expect(candidateSearch(page)).toBeVisible()
-		const back = page.getByRole("button", { name: "Back to Pending Statements", exact: true })
-		// Type and change the choice in one task, before the search can commit: on a phone, leaving
-		// the candidates for the queue is that change.
-		await page.evaluate(
-			([input, target]) => {
-				const field = input as HTMLInputElement
-				Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
-					field,
-					"never matches another Statement",
-				)
-				field.dispatchEvent(new Event("input", { bubbles: true }))
-				;(target as HTMLElement).click()
-			},
-			[
-				await candidateSearch(page).elementHandle(),
-				await (isMobile ? back : rows(page).nth(1)).elementHandle(),
-			] as const,
-		)
-		if (isMobile) await rows(page).nth(1).click()
-		await expect(page).not.toHaveURL(new RegExp(`pending_statement_id=${first}(&|$)`))
-		await expect(page).toHaveURL(/pending_statement_id=/)
-		// The outgoing panel stays mounted while it leaves.
-		await expect(candidateSearch(page)).toHaveCount(1)
-		await expect(candidateSearch(page)).toHaveValue("")
-		await page.waitForTimeout(1000)
-		await expect(candidateSearch(page)).toHaveValue("")
-		await expect(page).not.toHaveURL(/candidate_query=/)
 	})
 
 	test("Replace pending queue: typing keeps every character while it clears the chosen row, in at most two history entries", async ({
@@ -1398,7 +1552,9 @@ test.describe("Replace pending queue", () => {
 		expect((await page.evaluate(() => history.length)) - entries).toBeLessThanOrEqual(2)
 	})
 
-	test("Replace pending queue: the queue page survives a candidate search", async ({ page }) => {
+	test("Replace pending queue: the queue page survives switching the replacement scope", async ({
+		page,
+	}) => {
 		await page.goto("/allocator/pending?per_page=2")
 		await rows(page).first().click()
 		await expect(page).toHaveURL(/pending_statement_id=/)
@@ -1407,13 +1563,13 @@ test.describe("Replace pending queue", () => {
 		if (await next.isVisible()) await next.click()
 		else await page.goto(`/allocator/pending?per_page=2&page=2&pending_statement_id=${chosen}`)
 		await expect(page).toHaveURL(/[?&]page=2(&|$)/)
-		await candidateSearch(page).fill("Dense Record")
-		await expect(page).toHaveURL(/candidate_query=Dense\+Record/)
+		await allUnallocated(page).click()
+		await expect(page).toHaveURL(/candidate_scope=all/)
 		await expect(page).toHaveURL(/[?&]page=2(&|$)/)
 		await expect(page).toHaveURL(/pending_statement_id=/)
 	})
 
-	test("Replace pending queue: the queue page survives a candidate search typed as the chosen row's panel settles", async ({
+	test("Replace pending queue: the queue page survives switching the replacement scope as the chosen row's panel settles", async ({
 		page,
 		isMobile,
 	}) => {
@@ -1444,10 +1600,10 @@ test.describe("Replace pending queue", () => {
 			await tab.mouse.click(link.x + link.width / 2, link.y + link.height / 2)
 			await cdp.send("Animation.setPlaybackRate", { playbackRate: 1000 })
 			await expect(tab).toHaveURL(/[?&]page=2(&|$)/)
-			await candidateSearch(tab).fill("Dense Record")
+			await allUnallocated(tab).click()
 			await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 })
 			await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 })
-			await expect(tab).toHaveURL(/candidate_query=Dense\+Record/)
+			await expect(tab).toHaveURL(/candidate_scope=all/)
 			await expect(tab).toHaveURL(/[?&]page=2(&|$)/)
 			if (attempt) await tab.close()
 		}
@@ -1596,7 +1752,7 @@ test.describe("Replace pending queue", () => {
 			}).observe(document, { childList: true, subtree: true, characterData: true })
 		})
 		await page.goto("/allocator/pending?pending_statement_id=t1-d-s-0013")
-		await expect(page.getByText("Replacing Pending Statement", { exact: true })).toBeVisible()
+		await expect(candidates(page)).toBeVisible()
 		await page.waitForTimeout(500)
 		expect(await page.evaluate(() => Reflect.get(window, "__sawUnavailable"))).toBe(false)
 	})

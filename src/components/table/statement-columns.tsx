@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { formatNative } from "@/lib/currencies"
 import { classForCurrency, cn, formatCurrency, round2 } from "@/lib/utils"
 import { isOverAllocated } from "@/logic/statement-enrichment"
-import { pathAllocatorDuplicates, pathStatement } from "@/routes"
+import { pathAllocatorDuplicates, pathAllocatorPending, pathStatement } from "@/routes"
 import type { Allocation, Statement } from "@/types"
 
 type StatementRow = Statement & { pivot?: Allocation }
@@ -19,6 +19,10 @@ type StatementTableOptions = {
 	grouped?: boolean
 	/** Leads with the amount in the Statement's own currency, its base value below. */
 	native?: boolean
+}
+
+export function pendingStatus({ pending_pair }: Statement) {
+	return pending_pair ? "Bank copy may be here" : "Awaiting bank import"
 }
 
 export function StatementBadges({
@@ -33,15 +37,26 @@ export function StatementBadges({
 			{statement.is_duplicate ? (
 				<Badge variant="destructive" asChild>
 					<Link
-						href={pathAllocatorDuplicates({ account_id: statement.account.id })}
+						href={pathAllocatorDuplicates({ statement_id: statement.id })}
 						title="Possible duplicate Statement"
 					>
 						Duplicate?
 					</Link>
 				</Badge>
+			) : statement.pending_pair ? (
+				<Badge variant="destructive" asChild>
+					<Link
+						href={pathAllocatorPending({
+							pending_statement_id: statement.pending_pair,
+						})}
+						title="A Pending Statement and its bank copy may both be here"
+					>
+						Replace?
+					</Link>
+				</Badge>
 			) : null}
 			{statement.is_pending ? (
-				<Badge variant="warning" className="shrink-0" title="Awaiting bank import">
+				<Badge variant="warning" className="shrink-0" title={pendingStatus(statement)}>
 					Pending
 				</Badge>
 			) : null}

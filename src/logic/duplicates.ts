@@ -1,22 +1,13 @@
 // Owns: finding Duplicate Statements, marking a Separate pair, and Fix Duplicates.
 // Invariants: only confirmed imported Statements of one Account, day and amount pair up, and their text must
 // match under the shared similarity model (D-082); text shown is masked (D-009); the kept
-// Statement's own Allocations win.
+// Statement's own Allocations win. A pair with a Pending Statement belongs to Replace Pending.
 
 import { type AccountRow, db, type StatementRow } from "@/data/db"
-import { toCents } from "@/logic/shared"
-import { descriptionSimilarity, SAME_ACTIVITY } from "@/logic/similarity"
+import { pairIds, pairKey, toCents } from "@/logic/shared"
+import { descriptionSimilarity, namesActivity, SAME_ACTIVITY, spaced } from "@/logic/similarity"
 import { isOverAllocated, maskDescription } from "@/logic/statement-enrichment"
 import { Validator } from "@/logic/validate"
-
-const GENERIC = new Set(
-	"fast payment othr debit purchase via to paynow uen mobile qx qxvia nets qr xx s".split(" "),
-)
-
-// Some exports drop the space in "(QX via PayNow"; split it so both spellings share their words.
-function spaced(description: string) {
-	return description.replace(/\(\s*qxvia(?=\s+paynow[-\s]+(?:mobile|uen)\b)/gi, "(qx via")
-}
 
 function descriptionAnchors(description: string) {
 	return `${(description.match(/\d+/g) ?? []).join("|")}::${[
@@ -37,12 +28,7 @@ function strongMatch(
 ) {
 	return (
 		descriptionAnchors(a.description) === descriptionAnchors(b.description) &&
-		[a, b].every(s =>
-			spaced(s.description)
-				.toLowerCase()
-				.match(/[a-z]+/g)
-				?.some(word => !GENERIC.has(word)),
-		) &&
+		[a, b].every(s => namesActivity(s.description)) &&
 		similarity.compare(a.id, b.id) >= SAME_ACTIVITY
 	)
 }
@@ -56,14 +42,6 @@ function eligible(a: StatementRow, b: StatementRow) {
 	return (
 		a.id !== b.id && a.is_pending === 0 && b.is_pending === 0 && sameDayKey(a) === sameDayKey(b)
 	)
-}
-
-function pairIds(a: string, b: string): [string, string] {
-	return a < b ? [a, b] : [b, a]
-}
-
-export function pairKey(a: string, b: string) {
-	return JSON.stringify(pairIds(a, b))
 }
 
 export type DuplicateStatement = StatementRow
@@ -160,7 +138,7 @@ export async function dismissedDuplicatePairs() {
 	return (await db.duplicate_dismissals.toArray()).flatMap(p => {
 		const a = rows.get(p.statement_id)
 		const b = rows.get(p.other_statement_id)
-		return a && b
+		return a?.is_pending === 0 && b?.is_pending === 0
 			? [{ statements: [masked(a), masked(b)] as [StatementRow, StatementRow] }]
 			: []
 	})

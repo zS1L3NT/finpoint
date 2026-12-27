@@ -5,15 +5,18 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
 	Dialog,
+	DialogBody,
 	DialogClose,
 	DialogContent,
+	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
-import { classForCurrency, cn, formatCurrency, formatDatetime, pluralize } from "@/lib/utils"
+import { formatCurrency, formatDatetime, pluralize } from "@/lib/utils"
 import { replacementReview, replacePendingStatement } from "@/logic/replacements"
+import { isOverAllocated } from "@/logic/statement-enrichment"
 import { ValidationError } from "@/logic/validate"
 import type { Statement } from "@/types"
 
@@ -77,9 +80,15 @@ export default function StatementReplacementReviewDialog({
 
 		await run(async () => {
 			try {
-				await replacePendingStatement(review.statement.id, review.pending_statement.id)
+				await replacePendingStatement(
+					review.statement.id,
+					review.pending_statement.id,
+					review.removes_allocations,
+				)
 				toast.success("Pending Statement replaced.", {
-					description: "Its Allocations now belong to the imported Statement.",
+					description: review.removes_allocations
+						? "The imported Statement kept its own Allocations."
+						: "Its Allocations now belong to the imported Statement.",
 				})
 				setIsOpen(false)
 				onConfirmed()
@@ -111,113 +120,126 @@ export default function StatementReplacementReviewDialog({
 		>
 			{review !== null || error !== null ? (
 				<DialogContent className="md:max-w-xl">
-					<DialogHeader className="gap-1">
+					<DialogHeader className="gap-1.5 pr-8">
 						<DialogTitle>Review Statement replacement</DialogTitle>
+						{review ? (
+							<DialogDescription className="text-xs">
+								{review.pending_statement.account.name}
+							</DialogDescription>
+						) : null}
 					</DialogHeader>
 
-					{error ? (
-						<Alert variant="destructive">
-							<IconifyIcon icon="lucide:circle-alert" />
-							<AlertTitle>Review unavailable</AlertTitle>
-							<AlertDescription>{error}</AlertDescription>
-						</Alert>
-					) : review ? (
-						<div className="flex flex-col gap-5">
-							<div className="overflow-hidden rounded-xl border">
-								<StatementRow
-									statement={review.pending_statement}
-									label="Pending · removed after replacing"
-								/>
-								<div className="flex items-center gap-3 px-4 text-muted-foreground">
-									<div className="h-px flex-1 bg-border" />
-									<IconifyIcon icon="lucide:arrow-down" className="size-4" />
-									<div className="h-px flex-1 bg-border" />
+					<DialogBody>
+						{error ? (
+							<Alert variant="destructive">
+								<IconifyIcon icon="lucide:circle-alert" />
+								<AlertTitle>Review unavailable</AlertTitle>
+								<AlertDescription>{error}</AlertDescription>
+							</Alert>
+						) : review ? (
+							<div className="flex flex-col gap-4">
+								<div className="divide-y rounded-lg border">
+									<StatementRow
+										statement={review.pending_statement}
+										outcome="Removed after replacing"
+									/>
+									<StatementRow
+										statement={review.statement}
+										outcome="Kept as is"
+									/>
 								</div>
-								<StatementRow
-									statement={review.statement}
-									label="Imported · kept as is"
-								/>
-							</div>
-							<div className="grid grid-cols-3 gap-3 border-b pb-5 text-xs">
-								<div>
-									<Amount label="Moving" amount={review.allocated_amount} />
-									<p className="mt-1 text-muted-foreground">
-										{pluralize(review.allocations.length, "Allocation")}
-									</p>
-								</div>
-								<div className="space-y-1">
-									<p className="text-muted-foreground">Difference</p>
-									<p
-										className={cn(
-											"font-semibold tabular-nums",
-											review.is_exact_amount
-												? "text-creative"
-												: "text-warning",
-										)}
-									>
-										{review.is_exact_amount
-											? "Same amount"
-											: formatCurrency(review.amount_difference)}
-									</p>
-									<p
-										className={
-											Math.abs(review.day_difference) > 7
-												? "text-warning"
-												: "text-muted-foreground"
-										}
-									>
-										{dateDifferenceLabel(review.day_difference)}
-									</p>
-								</div>
-								<Amount
-									label="Left to allocate afterward"
-									amount={review.remaining_allocable_amount}
-								/>
-							</div>
-							{review.allocations.length ? (
-								<section className="space-y-3">
-									<h3 className="text-sm font-medium">
-										{review.can_replace
-											? `${pluralize(review.allocations.length, "Allocation")} ready to move`
-											: "Affected Records"}
-									</h3>
-									{review.allocations.map(record => (
-										<div
-											key={record.id}
-											className="flex items-start justify-between gap-3 text-sm"
-										>
-											<div className="min-w-0">
-												<p className="font-medium">{record.title}</p>
-												<p className="text-xs text-muted-foreground">
-													{record.category.name} ·{" "}
-													{formatDatetime(record.datetime)}
+								{review.can_replace ? null : (
+									<Alert variant="destructive">
+										<IconifyIcon icon="lucide:circle-alert" />
+										<AlertTitle>This pair cannot be replaced</AlertTitle>
+										<AlertDescription>
+											{review.disabled_reason}
+										</AlertDescription>
+									</Alert>
+								)}
+								{review.is_exact_amount &&
+								!review.remaining_allocable_amount ? null : (
+									<div className="flex flex-wrap gap-x-4 gap-y-3 text-xs *:flex-1 *:whitespace-nowrap">
+										{review.allocations.length &&
+										!review.removes_allocations ? (
+											<div>
+												<Amount
+													label="Moving"
+													amount={review.allocated_amount}
+												/>
+												<p className="mt-0.5 text-muted-foreground">
+													{pluralize(
+														review.allocations.length,
+														"Allocation",
+													)}
 												</p>
 											</div>
-											<span
-												className={cn(
-													"shrink-0 tabular-nums",
-													classForCurrency(record.allocation_amount),
-												)}
-											>
-												{formatCurrency(record.allocation_amount)}
-											</span>
+										) : null}
+										<div className="space-y-0.5">
+											<p className="text-muted-foreground">Difference</p>
+											<p className="font-semibold tabular-nums">
+												{review.is_exact_amount
+													? "Same amount"
+													: formatCurrency(review.amount_difference)}
+											</p>
+											<p className="text-muted-foreground">
+												{dateDifferenceLabel(review.day_difference)}
+											</p>
 										</div>
-									))}
-								</section>
-							) : (
-								<p className="text-sm text-muted-foreground">
-									No Allocations to transfer.
-								</p>
-							)}
-							{!review.can_replace && (
-								<Alert variant="destructive">
-									<IconifyIcon icon="lucide:circle-alert" />
-									<AlertTitle>This pair cannot be replaced</AlertTitle>
-									<AlertDescription>{review.disabled_reason}</AlertDescription>
-								</Alert>
-							)}
-						</div>
-					) : null}
+										{isOverAllocated(
+											review.statement.amount,
+											review.remaining_allocable_amount,
+										) ? (
+											<Amount
+												label="Over its amount"
+												amount={Math.abs(review.remaining_allocable_amount)}
+											/>
+										) : (
+											<Amount
+												label="Left to allocate afterward"
+												amount={review.remaining_allocable_amount}
+											/>
+										)}
+									</div>
+								)}
+								{review.allocations.length ? (
+									<section className="space-y-3">
+										<h3 className="text-sm font-medium">
+											{review.removes_allocations
+												? `${pluralize(review.allocations.length, "pending Allocation")} removed`
+												: review.can_replace
+													? `${pluralize(review.allocations.length, "Allocation")} ready to move`
+													: "Affected Records"}
+										</h3>
+										{review.allocations.map(record => (
+											<div key={record.id}>
+												<div className="flex items-baseline justify-between gap-3 text-sm">
+													<p className="min-w-0 break-words font-medium">
+														{record.title}
+													</p>
+													<span className="shrink-0 font-medium tabular-nums">
+														{formatCurrency(record.allocation_amount)}
+													</span>
+												</div>
+												<div className="flex justify-between gap-3 text-xs text-muted-foreground">
+													<span className="min-w-0 truncate">
+														{record.category.name}
+													</span>
+													<span className="shrink-0 tabular-nums">
+														{formatDatetime(record.datetime)}
+													</span>
+												</div>
+											</div>
+										))}
+									</section>
+								) : (
+									<p className="text-sm text-muted-foreground">
+										No Allocations to transfer.
+									</p>
+								)}
+							</div>
+						) : null}
+					</DialogBody>
 
 					<DialogFooter>
 						<DialogClose
@@ -245,24 +267,27 @@ export default function StatementReplacementReviewDialog({
 	)
 }
 
-function StatementRow({ statement, label }: { statement: Statement; label: string }) {
+function StatementRow({ statement, outcome }: { statement: Statement; outcome: string }) {
 	return (
-		<div className="flex items-center justify-between gap-4 p-4">
-			<div className="min-w-0 space-y-1">
-				<p className="text-xs text-muted-foreground">{label}</p>
-				<p className="break-words text-sm font-medium">{statement.description}</p>
-				<p className="text-xs text-muted-foreground">
-					{statement.account.name} · {formatDatetime(statement.datetime)}
+		<div className="grid gap-1 px-3 py-2.5">
+			<div className="flex items-baseline justify-between gap-3">
+				<p
+					className="line-clamp-2 min-w-0 text-sm font-medium [overflow-wrap:anywhere]"
+					title={statement.description}
+				>
+					{statement.description}
 				</p>
+				<span className="shrink-0 font-semibold tabular-nums">
+					{formatCurrency(statement.amount)}
+				</span>
 			</div>
-			<span
-				className={cn(
-					"shrink-0 font-semibold tabular-nums",
-					classForCurrency(statement.amount),
-				)}
-			>
-				{formatCurrency(statement.amount)}
-			</span>
+			<div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
+				<span className="tabular-nums">
+					{statement.is_pending ? "Pending" : "Imported"},{" "}
+					{formatDatetime(statement.datetime)}
+				</span>
+				<span>{outcome}</span>
+			</div>
 		</div>
 	)
 }
@@ -271,9 +296,7 @@ function Amount({ label, amount }: { label: string; amount: number }) {
 	return (
 		<div className="flex flex-col gap-0.5">
 			<span className="text-muted-foreground">{label}</span>
-			<span className={cn("font-semibold tabular-nums", classForCurrency(amount))}>
-				{formatCurrency(amount)}
-			</span>
+			<span className="font-semibold tabular-nums">{formatCurrency(amount)}</span>
 		</div>
 	)
 }

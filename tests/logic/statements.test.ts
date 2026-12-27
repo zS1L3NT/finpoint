@@ -138,7 +138,7 @@ test("Statement description: card numbers are masked in lists, details, a Record
 	const pair = (await dismissedDuplicatePairs()).find(p => p.statements.some(s => s.id === "x"))
 	expect(pair?.statements.map(s => s.description)).toEqual([MASKED, MASKED])
 	expect((await replacementCandidates(p, { scope: "all" })).data.map(s => s.description)).toEqual(
-		[MASKED],
+		[MASKED, MASKED],
 	)
 	const review = await replacementReview(p, "y")
 	expect([review.pending_statement.description, review.statement.description]).toEqual([
@@ -401,7 +401,7 @@ test("replacement suggestions: follow the description or an exact amount, with n
 		row("exact-far", { description: "BOOKSHOP", amount: -10, datetime: "2026-08-01 09:00" }),
 		row("unrelated", { description: "BOOKSHOP", amount: -11 }),
 		row("refund", { description: "COFFEE", amount: 10 }),
-		row("taken", { description: "COFFEE", amount: -10 }),
+		row("taken", { description: "COFFEE", amount: -10, datetime: "2026-08-01 09:00" }),
 		row("elsewhere", { account_id: "other", description: "COFFEE" }),
 	)
 	await record(-10, [{ statementId: "taken", amount: -10 }])
@@ -451,12 +451,8 @@ test("Replace Pending: moves the placeholder's Allocations onto the import and r
 	)
 	await record(-5, [{ statementId: "taken", amount: -5 }])
 	const reasons = async (id: string) => (await replacementReview(p, id)).disabled_reason
-	expect(await reasons("small")).toBe(
-		"The imported Statement does not have enough capacity for the pending Allocations.",
-	)
-	expect(await reasons("refund")).toBe(
-		"The pending Allocations and imported Statement must have the same direction.",
-	)
+	expect(await reasons("small")).toBe("Not enough capacity for the pending Allocations.")
+	expect(await reasons("refund")).toBe("Not the same direction as the Pending Statement.")
 	expect(await reasons("taken")).toBe("The imported Statement must be fully unallocated.")
 	expect(await reasons("elsewhere")).toBe(
 		"The imported and Pending Statements must belong to the same Account.",

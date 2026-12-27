@@ -10,6 +10,24 @@ const LETTERS_WITH_EDGE_DIGITS = /^\p{N}*([\p{L}\p{M}]+)\p{N}*$/u
 const UNSPACED_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
 const BLANK_DESCRIPTION_TOKEN = "∅"
 
+const GENERIC = new Set(
+	"fast payment othr debit purchase via to paynow uen mobile qx qxvia nets qr xx s".split(" "),
+)
+
+// Some exports drop the space in "(QX via PayNow"; split it so both spellings share their words.
+export function spaced(description: string) {
+	return description.replace(/\(\s*qxvia(?=\s+paynow[-\s]+(?:mobile|uen)\b)/gi, "(qx via")
+}
+
+/** Whether a description says more than how the money moved. */
+export function namesActivity(description: string) {
+	return (
+		spaced(description)
+			.toLowerCase()
+			.match(/[a-z]+/g) ?? []
+	).some(word => !GENERIC.has(word))
+}
+
 const characterPairs = (letters: string) => {
 	const chars = [...letters]
 	return chars.length === 1 ? chars : chars.slice(1).map((char, i) => `${chars[i]}${char}`)
