@@ -16,6 +16,7 @@ import {
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { formatCurrency, formatDatetime, pluralize } from "@/lib/utils"
 import { replacementReview, replacePendingStatement } from "@/logic/replacements"
+import { isOverAllocated } from "@/logic/statement-enrichment"
 import { ValidationError } from "@/logic/validate"
 import type { Statement } from "@/types"
 
@@ -185,10 +186,20 @@ export default function StatementReplacementReviewDialog({
 												{dateDifferenceLabel(review.day_difference)}
 											</p>
 										</div>
-										<Amount
-											label="Left to allocate afterward"
-											amount={review.remaining_allocable_amount}
-										/>
+										{isOverAllocated(
+											review.statement.amount,
+											review.remaining_allocable_amount,
+										) ? (
+											<Amount
+												label="Over its amount"
+												amount={Math.abs(review.remaining_allocable_amount)}
+											/>
+										) : (
+											<Amount
+												label="Left to allocate afterward"
+												amount={review.remaining_allocable_amount}
+											/>
+										)}
 									</div>
 								)}
 								{review.allocations.length ? (

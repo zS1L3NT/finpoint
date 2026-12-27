@@ -1182,6 +1182,23 @@ test("Replace badge: when both copies have Allocations, the review says the Pend
 	expect(allocations.filter(a => a.statement_id === bankCopy.id)).toHaveLength(1)
 })
 
+test("Replace pending review: a bank copy whose own Allocations add up to more than it says how much it is over", async ({
+	page,
+}) => {
+	await seed(
+		page,
+		populatedWith({
+			statements: [bankCopy],
+			allocations: [{ statement_id: bankCopy.id, record_id: "t1-r-nulls", amount: -16 }],
+		}),
+	)
+	await page.goto(`/allocator/pending?pending_statement_id=${pendingStatement.id}`)
+	await page.getByRole("button", { name: "Replace", exact: true }).first().click()
+	const review = page.getByRole("dialog", { name: "Review Statement replacement", exact: true })
+	await expectUnder(review, "Over its amount", "$1.50")
+	await expect(review.getByText("Left to allocate afterward", { exact: true })).toHaveCount(0)
+})
+
 test("Replace badge: Not a match clears it, and Suggest again brings it back", async ({ page }) => {
 	await seed(page, populatedWith({ statements: [bankCopy] }))
 	await page.goto(`/allocator/pending?pending_statement_id=${pendingStatement.id}`)
