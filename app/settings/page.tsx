@@ -5,10 +5,10 @@ import Link from "next/link"
 import { useState } from "react"
 import { toast } from "sonner"
 import BaseCurrencyConfirmation from "@/components/dialogs/base-currency-confirmation"
+import CurrencySelect from "@/components/form/currency-select"
 import DateField from "@/components/form/date-field"
 import { FormField } from "@/components/form/field"
 import { ruleValueLabel } from "@/components/form/rule-suggestions"
-import SelectField from "@/components/form/select-field"
 import TextField from "@/components/form/text-field"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
@@ -35,7 +35,7 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { useSettings } from "@/hooks/use-settings"
-import { baseCurrency, CURRENCIES, isCurrency } from "@/lib/currencies"
+import { baseCurrency, isCurrency } from "@/lib/currencies"
 import { COUNTRY_NAMES } from "@/lib/locations"
 import { cn, pluralize } from "@/lib/utils"
 import { listCategories } from "@/logic/categories"
@@ -546,15 +546,15 @@ function BaseCurrencyCard() {
 			<CardContent>
 				{settings === undefined || inUse === undefined ? null : (
 					<div className="max-w-md">
-						<SelectField
-							id="base_currency"
-							label="Base currency"
-							value={currency}
-							items={CURRENCIES.filter(({ code }) => !inUse.has(code)).map(
-								({ code, name }) => ({ value: code, label: `${code} · ${name}` }),
-							)}
-							onChange={setEdit}
-						/>
+						<FormField id="base_currency" label="Base currency">
+							<CurrencySelect
+								id="base_currency"
+								value={currency}
+								exclude={code => inUse.has(code)}
+								className="w-full"
+								onChange={setEdit}
+							/>
+						</FormField>
 					</div>
 				)}
 			</CardContent>

@@ -36,7 +36,7 @@ type Props = FormFieldProps &
 	Omit<AmountInputProps, "padded"> & {
 		ariaLabel?: string
 		placeholder?: string
-		/** Replaces the currency's symbol. */
+		/** Starts the box, before the currency's symbol. */
 		prefix?: React.ReactNode
 		/** Follows the digits: the same amount in another currency. */
 		equivalent?: React.ReactNode
@@ -276,7 +276,9 @@ export default function AmountField({
 				)}
 				onMouseDown={e => {
 					// Keeps the focus where it is until the click moves it.
-					if (!(e.target as Element).closest("button, input, label")) e.preventDefault()
+					const target = e.target as Element
+					if (e.currentTarget.contains(target) && !target.closest("button, input, label"))
+						e.preventDefault()
 				}}
 				onClick={e => {
 					const target = e.target as Element
@@ -289,11 +291,10 @@ export default function AmountField({
 					input?.setSelectionRange(text.length, text.length)
 				}}
 			>
-				{prefix ?? (
-					<span className="pl-2.5 text-sm text-muted-foreground select-none md:text-xs/relaxed">
-						{currencySymbol(currency)}
-					</span>
-				)}
+				{prefix}
+				<span className="pl-2.5 text-sm text-muted-foreground select-none md:text-xs/relaxed">
+					{currencySymbol(currency)}
+				</span>
 				<div
 					className={cn(
 						"flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5 py-0.5 pr-2 pl-1.5 text-sm/5 tabular-nums md:text-xs/5",

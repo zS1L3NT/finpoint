@@ -429,6 +429,40 @@ test("amount fields: a Record's Amount and its Allocations take a click anywhere
 	await expect(creator.getByRole("status").filter({ hasText: "over" })).toHaveText("₩1,000 over")
 })
 
+test("currency picker: opens on the chosen currency, finds one by name or code, and Escape closes only the list", async ({
+	page,
+}) => {
+	await seed(page, populatedWith(travelRows()))
+	const editor = await openRecordEditor(page, "luggage")
+	const picker = editor.getByRole("combobox", { name: "Record currency", exact: true })
+	const search = page.getByPlaceholder("Search currencies...")
+	const options = page.getByRole("option")
+	await picker.click()
+	await expect(options.first()).toHaveText("SGD · Singapore Dollar")
+	await expect(options.first()).toHaveAttribute("aria-selected", "true")
+	// Its own Statements' currency comes before the rest.
+	await expect(options.nth(1)).toHaveText("KRW · South Korean Won")
+	await expect(options.nth(2)).toHaveText("AUD · Australian Dollar")
+	await search.fill("dollar z")
+	await expect(options).toHaveCount(0)
+	await expect(page.getByText("No currencies found.", { exact: true })).toBeVisible()
+	await search.fill("MYR")
+	await expect(options).toHaveText(["MYR · Malaysian Ringgit"])
+	await search.press("Escape")
+	await expect(search).toHaveCount(0)
+	await expect(editor).toBeVisible()
+	await expect(picker).toHaveText("SGD")
+
+	await picker.click()
+	await search.fill("korean")
+	await expect(options).toHaveText(["KRW · South Korean Won"])
+	await search.press("Enter")
+	await expect(search).toHaveCount(0)
+	await expect(picker).toHaveText("KRW")
+	const symbols = editor.getByText("₩", { exact: true })
+	await expect(symbols, "the Amount and both Allocations start with ₩").toHaveCount(3)
+})
+
 test("Record editor: a Record saved in SGD switches to won, asking only for what the bank charged in SGD", async ({
 	page,
 }) => {

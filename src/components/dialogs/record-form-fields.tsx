@@ -1,6 +1,6 @@
 import { createFormHook, createFormHookContexts, useStore } from "@tanstack/react-form"
 import { AnimatePresence, motion } from "framer-motion"
-import { Fragment, useEffect } from "react"
+import { useEffect } from "react"
 import { AllocationMismatch } from "@/components/allocate-bar"
 import {
 	AllocationEditCard,
@@ -11,6 +11,7 @@ import {
 } from "@/components/dialogs/item-preview"
 import AmountField from "@/components/form/amount-field"
 import CategoryField from "@/components/form/category-field"
+import CurrencySelect from "@/components/form/currency-select"
 import DatetimeField from "@/components/form/datetime-field"
 import ForeignAmountField from "@/components/form/foreign-amount-field"
 import LocationField from "@/components/form/location-field"
@@ -23,19 +24,9 @@ import { formatRowTime } from "@/components/table/record-columns"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { FieldGroup } from "@/components/ui/field"
-import {
-	Select,
-	SelectContent,
-	SelectGroup,
-	SelectItem,
-	SelectSeparator,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select"
 import type { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import {
 	baseCurrency,
-	CURRENCIES,
 	type ForeignCurrency,
 	formatMoney,
 	isForeignCurrency,
@@ -214,10 +205,19 @@ export const RecordFields = withFieldGroup<
 			onCurrencyChange(tallied, next)
 		}
 		const currencySelect = (
-			<RecordCurrency
-				currency={currency}
-				own={rows.flatMap(({ statement }) => statement.currency ?? [])}
-				onChange={changeCurrency}
+			<CurrencySelect
+				ariaLabel="Record currency"
+				short
+				value={currency ?? baseCurrency()}
+				first={[
+					baseCurrency(),
+					...rows.flatMap(({ statement }) => statement.currency ?? []),
+				]}
+				className={cn(
+					"h-auto shrink-0 gap-1 self-stretch rounded-r-none border-0 border-r border-border py-0 font-medium",
+					currency ? "bg-foreground/5" : "bg-transparent text-muted-foreground",
+				)}
+				onChange={next => changeCurrency(isForeignCurrency(next) ? next : undefined)}
 			/>
 		)
 		const grouped = (field: RuleField, input: React.ReactNode) =>
@@ -537,59 +537,6 @@ export const RecordTotal = withFieldGroup<RecordFormValues, unknown, { follows: 
 		)
 	},
 })
-
-/** The currency the whole Record is in, at the start of its Amount. */
-function RecordCurrency({
-	currency,
-	own,
-	onChange,
-}: {
-	currency?: ForeignCurrency
-	/** The currencies its Statements are in, listed first. */
-	own: ForeignCurrency[]
-	onChange: (currency?: ForeignCurrency) => void
-}) {
-	const base = baseCurrency()
-	const groups = [
-		CURRENCIES.filter(({ code }) => code === base),
-		CURRENCIES.filter(({ code }) => own.some(own => own === code)),
-		CURRENCIES.filter(({ code }) => code !== base && !own.some(own => own === code)),
-	].filter(group => group.length)
-
-	return (
-		<Select
-			value={currency ?? base}
-			onValueChange={code => {
-				const next = isForeignCurrency(code) ? code : undefined
-				if (next !== currency) onChange(next)
-			}}
-		>
-			<SelectTrigger
-				aria-label="Record currency"
-				className={cn(
-					"h-auto! shrink-0 gap-1 self-stretch rounded-r-none border-0 border-r py-0 font-medium [&_svg]:size-3!",
-					currency ? "bg-foreground/5" : "bg-transparent text-muted-foreground",
-				)}
-			>
-				<SelectValue>{currency ?? base}</SelectValue>
-			</SelectTrigger>
-			<SelectContent align="start">
-				{groups.map((group, i) => (
-					<Fragment key={group[0]?.code}>
-						{i ? <SelectSeparator /> : null}
-						<SelectGroup>
-							{group.map(({ code, name }) => (
-								<SelectItem key={code} value={code}>
-									{code} · {name}
-								</SelectItem>
-							))}
-						</SelectGroup>
-					</Fragment>
-				))}
-			</SelectContent>
-		</Select>
-	)
-}
 
 /** On a narrow screen, the way down to a Record's Allocations. */
 export const AllocationsJump = withFieldGroup<RecordFormValues, unknown, { onShow: () => void }>({
