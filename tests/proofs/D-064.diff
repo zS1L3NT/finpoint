@@ -1,7 +1,7 @@
 diff --git a/src/logic/statements.ts b/src/logic/statements.ts
 --- a/src/logic/statements.ts
 +++ b/src/logic/statements.ts
-@@ -198,7 +198,7 @@
+@@ -217,7 +217,7 @@
  }
  
  export async function updateStatement(id: string, input: StatementInput) {
@@ -10,9 +10,9 @@ diff --git a/src/logic/statements.ts b/src/logic/statements.ts
  		const { statement, manual } = await editableStatement(id)
  		const dto = validateStatement(input)
  		if (dto.account_id !== statement.account_id) await openAccount(dto.account_id, manual)
-@@ -216,6 +216,8 @@
- 			currency: dto.currency,
+@@ -236,6 +236,8 @@
  			native_amount: dto.native_amount,
+ 			rate_from: dto.rate_from,
  		})
 +		for (const allocation of allocations)
 +			await db.records.update(allocation.record_id, { amount: dto.amount })

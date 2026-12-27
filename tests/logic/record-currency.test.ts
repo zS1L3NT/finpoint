@@ -1,6 +1,7 @@
 import { beforeEach, expect, test } from "bun:test"
 import { db, type StatementRow } from "@/data/db"
 import { exportData } from "@/data/export-import"
+import { outdatedValues, updateValues } from "@/logic/foreign-values"
 import {
 	allocationIn,
 	baseShare,
@@ -273,6 +274,18 @@ test("Record in won: a Mismatch reads in won, or in SGD when only that differs",
 	expect((await getRecord(id)).incomplete_reasons).toEqual([
 		{ label: "Mismatch", reason: "-$10.00 of -$10.01 allocated" },
 	])
+})
+
+test("Record in won: a changed exchange moves its SGD and leaves its won", async () => {
+	const id = await createRecord(dinner())
+	await db.statements.update("bought", { amount: 330 })
+	await db.statements.update("paid", { amount: -330 })
+	await updateValues("card", await outdatedValues("card"))
+	expect(await getRecord(id)).toMatchObject({
+		amount: -11,
+		native_amount: -10000,
+		is_incomplete: false,
+	})
 })
 
 test("Record in won: similar ones each take their Statement's own currency", async () => {

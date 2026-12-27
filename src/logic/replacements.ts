@@ -7,6 +7,7 @@
 // (D-082), and suggestions follow the description or an equal amount, never a date window.
 
 import { db, type StatementRow } from "@/data/db"
+import { passRates } from "@/logic/currency-lots"
 import { duplicateStatementIds, removeStatementDismissals } from "@/logic/duplicates"
 import { paginateItems } from "@/logic/pagination"
 import { pendingPairs, separatePairs } from "@/logic/pending-copies"
@@ -145,6 +146,7 @@ export async function replacePendingStatement(
 				.equals(pendingId)
 				.modify({ statement_id: statementId })
 			await removeStatementDismissals([pendingId])
+			await passRates(pending, statement)
 			await db.statements.delete(pendingId)
 			const replacement = await db.statements.get(statementId)
 			if (!replacement) throw new Error("Statement not found.")

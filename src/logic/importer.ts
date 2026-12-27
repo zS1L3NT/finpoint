@@ -3,7 +3,7 @@
 // Account, time, description and amount (indexed banks also by position in the day), and any bad
 // row rejects the whole import; Revolut skips REVERTED and imports PENDING as Pending (D-096);
 // Revolut money in another currency is valued only at rates the user paid: its own exchange, then
-// the average cost of what the Account holds, then the nearest exchange, then a rate they enter;
+// the exchanges it came from or goes back to, then the nearest exchange, then a rate they enter;
 // Revolut writes times on the phone's clock, so a file is moved onto the clock already stored;
 // one Revolut export can miss rows another has, so the chosen files are combined before they are read;
 // identical Revolut payments are told apart only by how many there are, so a completed one confirms a
@@ -17,6 +17,7 @@ import type { BankId } from "@/lib/banks"
 import {
 	baseCurrency,
 	type ForeignCurrency,
+	type ForeignMoney,
 	heldMoney,
 	isCurrency,
 	type Money,
@@ -26,6 +27,7 @@ import {
 } from "@/lib/currencies"
 import { round2 } from "@/lib/utils"
 import { ensureAccount, getAccount } from "@/logic/accounts"
+import { costPayments, currencyRows, nextIndex, passRates } from "@/logic/currency-lots"
 import { replacementReason, replacePendingStatement } from "@/logic/replacements"
 import { newId } from "@/logic/shared"
 import { deleteStatement } from "@/logic/statements"
@@ -55,6 +57,9 @@ type Parsed = Money & {
 	datetime: string
 	description: string
 	is_pending?: number
+	id?: string
+	index?: number
+	rate_from?: string
 }
 type RevolutState = keyof typeof REVOLUT_STATES
 type RevolutRow = { data: Parsed; started: string; exchange: boolean; state: RevolutState }
@@ -384,8 +389,10 @@ async function settlePending(rows: RevolutRow[], stored: StatementRow[]) {
 			)
 			const [keeper] = kept === -1 ? [] : confirmed.splice(kept, 1)
 			if (!keeper) continue
-			if (allocationsOf(keeper).length) await deleteStatement(copy.id)
-			else await replacePendingStatement(keeper.id, copy.id)
+			if (allocationsOf(keeper).length) {
+				await passRates(copy, keeper)
+				await deleteStatement(copy.id)
+			} else await replacePendingStatement(keeper.id, copy.id)
 			leftover--
 			settled++
 		}
@@ -394,16 +401,13 @@ async function settlePending(rows: RevolutRow[], stored: StatementRow[]) {
 }
 
 /** Fills in the base value of every row in another currency. */
-async function valueForeign(
-	accountId: string,
-	rows: RevolutRow[],
-	stored: StatementRow[],
-	entered: Money[],
-) {
+async function valueForeign(accountId: string, rows: RevolutRow[], entered: Money[]) {
 	const foreign = rows.filter(({ data }) => data.currency)
 	if (!foreign.length) return
 
-	const known = new Map(stored.map(s => [`${s.datetime}\n${activityKey(s)}`, s.amount]))
+	// Read again: settling the Pending Statements can have removed some.
+	const stored = await db.statements.where("account_id").equals(accountId).toArray()
+	const known = new Map(stored.map(s => [`${s.datetime}\n${activityKey(s)}`, s]))
 	const otherSide = (row: RevolutRow) =>
 		row.exchange
 			? rows.find(
@@ -432,6 +436,63 @@ async function valueForeign(
 			.sort((a, b) => away(a) - away(b))[0]?.money
 	}
 
+	const saved = await currencyRows(accountId)
+	const added: (Parsed & ForeignMoney & { id: string; index: number })[] = []
+	const returned = new Set<string>()
+	const add = (id: string, data: Parsed) => {
+		const { currency, native_amount } = data
+		if (!currency || native_amount === undefined) return
+		data.index = nextIndex(
+			[...saved(currency).rows, ...added.filter(row => row.currency === currency)],
+			data.datetime,
+		)
+		data.id = id
+		added.push(
+			Object.assign(data, {
+				currency,
+				native_amount,
+				id,
+				index: data.index,
+			}),
+		)
+	}
+	const costOf = (id: string, currency: ForeignCurrency) => {
+		const { opening, rows } = saved(currency)
+		const { costs, refunds } = costPayments(opening, [
+			...rows,
+			...added
+				.filter(row => row.currency === currency)
+				.map(row => ({ ...row, returned: returned.has(row.id) })),
+		])
+		const cost = costs.get(id)
+		return refunds.get(id)?.amount ?? (cost?.uncovered ? undefined : cost?.amount)
+	}
+	const refundedBy = ({ data, exchange }: RevolutRow, currency: ForeignCurrency) =>
+		nativeAmount(data) > 0 && !exchange
+			? [...saved(currency).rows, ...added]
+					.filter(
+						row =>
+							row.currency === currency &&
+							row.native_amount <= -nativeAmount(data) &&
+							row.datetime <= data.datetime &&
+							revolutDescriptionKey(row.description) ===
+								revolutDescriptionKey(data.description),
+					)
+					.sort((a, b) => b.datetime.localeCompare(a.datetime))[0]
+			: undefined
+	const boughtFor = (row: RevolutRow) => {
+		const other = nativeAmount(row.data) > 0 ? otherSide(row) : undefined
+		return other && !other.data.currency ? -other.data.amount : undefined
+	}
+	// Every exchange first: a payment made before one can still have come out of it.
+	for (const row of foreign) {
+		const bought = boughtFor(row)
+		if (bought && !known.has(`${row.data.datetime}\n${activityKey(row.data)}`)) {
+			row.data.amount = bought
+			add(newId(), row.data)
+		}
+	}
+
 	let held: Parameters<typeof withMoney>[0] = await getAccount(accountId)
 	const missing = new Set<ForeignCurrency>()
 	// Money out first, so an exchange between two foreign currencies knows what it cost.
@@ -443,22 +504,33 @@ async function valueForeign(
 		const { currency } = data
 		if (!currency) continue
 		const before = known.get(`${data.datetime}\n${activityKey(data)}`)
-		if (before !== undefined) {
-			data.amount = before
+		if (before) {
+			data.amount = before.amount
+			data.rate_from = before.rate_from
+			continue
+		}
+		if (boughtFor(row)) {
+			held = withMoney(held, data)
 			continue
 		}
 		const native = nativeAmount(data)
+		const id = newId()
 		const paid = native > 0 ? otherSide(row)?.data.amount : undefined
+		const refunded = refundedBy(row, currency)
+		if (refunded) data.rate_from = refunded.id
+		if (native > 0 && !paid) returned.add(id)
+		add(id, data)
 		const rates = [
-			native < 0 ? heldMoney(held, currency) : nearestRate(data),
-			native < 0 ? nearestRate(data) : heldMoney(held, currency),
+			refunded,
+			nearestRate(data),
+			heldMoney(held, currency),
 			entered.find(rate => rate.currency === currency),
 		]
 		const value = paid
 			? -paid
 			: rates.reduce<number | undefined>(
 					(found, rate) => found ?? (rate && sgdAtRate(native, rate)),
-					undefined,
+					costOf(id, currency),
 				)
 		if (value === undefined) {
 			missing.add(currency)
@@ -561,7 +633,7 @@ async function upsertIndexed(
 				id: newId(),
 				...data,
 				is_pending: data.is_pending ?? 0,
-				index: withIndex ? index : 0,
+				index: withIndex ? index : (data.index ?? 0),
 			})
 		}
 	}
@@ -797,7 +869,7 @@ const parsers = {
 			const confirmed = await settlePending(combined, stored)
 			const rows = combined.filter(row => row.state !== "REVERTED")
 			for (const { data, state } of rows) data.is_pending = state === "PENDING" ? 1 : 0
-			await valueForeign(id, rows, stored, input.rates ?? [])
+			await valueForeign(id, rows, input.rates ?? [])
 			return {
 				rows: rows.map(({ data }) => data),
 				confirmed,

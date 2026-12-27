@@ -3,6 +3,8 @@ import * as XLSX from "xlsx"
 import { db } from "@/data/db"
 import { setBaseCurrency } from "@/lib/currencies"
 import { createManualAccount, listAccounts, updateAccount } from "@/logic/accounts"
+import { listCurrencyLots } from "@/logic/currency-lots"
+import { outdatedValues } from "@/logic/foreign-values"
 import { listStatements, updateStatement } from "@/logic/statements"
 import { ValidationError } from "@/logic/validate"
 import { workspace } from "../support/database"
@@ -598,7 +600,7 @@ test("Import: an exchange fee is part of the rate, and one between two foreign c
 	])
 })
 
-test("Import: a later Revolut file spends at the Account's average cost, and a completed copy keeps its Pending Statement's value", async () => {
+test("Import: a later Revolut file spends the oldest money first, and a completed copy keeps its Pending Statement's value", async () => {
 	const bakery = (state: string) => travelRow("20 12:00:00", "Bakery", -10000, "KRW", { state })
 	await revolut(
 		travelFile(...exchange("20 10:00:00", [100, "SGD"], [100000, "KRW"]), bakery("PENDING")),
@@ -610,7 +612,51 @@ test("Import: a later Revolut file spends at the Account's average cost, and a c
 		added(1),
 	)
 	const values = (await travelled()).filter(([, name]) => name === "Bakery" || name === "Cafe")
-	expect(values.map(row => row[2])).toEqual([-10, -13.74])
+	expect(values.map(row => row[2])).toEqual([-10, -9])
+})
+
+test("Import: a Revolut payment across two exchanges costs a part of each, and a refund comes back at its payment's rate", async () => {
+	const file = travelFile(
+		...exchange("20 10:00:00", [100, "SGD"], [100000, "KRW"]),
+		...exchange("21 10:00:00", [80, "SGD"], [100000, "KRW"]),
+		travelRow("22 10:00:00", "Hotel", -90000, "KRW"),
+		travelRow("22 10:00:30", "Shoes", -20000, "KRW"),
+		travelRow("23 10:00:00", "Shoes", 10000, "KRW", { type: "Card Refund" }),
+	)
+	expect(await revolut(file)).toEqual(added(7))
+	const values = (await travelled()).filter(([, name]) => name === "Hotel" || name === "Shoes")
+	expect(values.map(row => row[2]).sort((a, b) => Number(a) - Number(b))).toEqual([-90, -18, 9])
+	expect((await outdatedValues("revolut-1")).statements).toEqual([])
+	expect(await revolut(file)).toEqual(added(0, 7))
+
+	const older = travelFile(travelRow("21 12:00:00", "Museum", -50000, "KRW"))
+	expect(await revolut(older)).toEqual(added(1))
+	expect(
+		(await outdatedValues("revolut-1")).statements.map(({ description, amount, value }) => [
+			description,
+			amount,
+			value,
+		]),
+	).toEqual([
+		["Hotel", -90, -82],
+		["Shoes", -18, -16],
+		["Shoes", 9, 8],
+	])
+})
+
+test("Import: money friends send back joins the exchange it was spent from, not a rate of its own", async () => {
+	const file = travelFile(
+		...exchange("20 10:00:00", [100, "SGD"], [100000, "KRW"]),
+		travelRow("20 19:00:00", "Dinner", -39000, "KRW"),
+		travelRow("21 09:00:00", "Transfer from ALEX", 13000, "KRW", { type: "Transfer" }),
+		travelRow("21 09:05:00", "Transfer from SAM", 13000, "KRW", { type: "Transfer" }),
+	)
+	expect(await revolut(file)).toEqual(added(5))
+	expect((await travelled()).slice(-2).map(row => row[2])).toEqual([13, 13])
+	expect(await listCurrencyLots("revolut-1", "KRW")).toMatchObject([
+		{ native_amount: 100000, remaining: 87000 },
+	])
+	expect((await outdatedValues("revolut-1")).statements).toEqual([])
 })
 
 test("Import: foreign money without any rate paid asks for one, writes nothing until then, and an unknown currency is refused", async () => {
@@ -815,6 +861,45 @@ test("Import: a leftover Pending copy pairs with the Confirmed Statement that ha
 		["first", -3],
 		["second", -3],
 	])
+})
+
+test("Import: clearing a leftover Pending copy hands its exchange and its refund to the Confirmed Statement", async () => {
+	await revolut(
+		travelFile(
+			...exchange("10 10:00:00", [100, "SGD"], [100000, "KRW"]),
+			...exchange("11 10:00:00", [80, "SGD"], [100000, "KRW"]),
+		),
+	)
+	const [chosen] = await listCurrencyLots("revolut-1", "KRW")
+	const won = (native_amount: number) => ({ currency: "KRW" as const, native_amount })
+	for (const allocated of ["none", "confirmed"]) {
+		await db.statements.filter(s => s.description.startsWith("Tram")).delete()
+		await db.allocations.clear()
+		await storeTrams(["pending", 1], ["confirmed", 0], ["refund", 0])
+		await db.statements.update("pending", { ...won(-3000), rate_from: chosen?.id })
+		await db.statements.update("confirmed", won(-3000))
+		await db.statements.update("refund", {
+			...won(1000),
+			...{ description: "Tram refund", amount: 1, rate_from: "pending" },
+		})
+		if (allocated !== "none") await allocate("Ride", allocated)
+
+		const file = travelFile(travelRow("12 08:00:00", "Tram", -3000, "KRW"))
+		expect(await revolut(file)).toEqual(added(0, 0, 1))
+		expect(await db.statements.get("pending")).toBeUndefined()
+		expect((await db.statements.get("confirmed"))?.rate_from).toBe(chosen?.id)
+		expect((await db.statements.get("refund"))?.rate_from).toBe("confirmed")
+	}
+
+	// A second refund like the stored one, in the import that clears the Pending copy.
+	await storeTrams(["pending", 1])
+	await db.statements.update("pending", won(-3000))
+	await db.statements.update("refund", { rate_from: "pending" })
+	const refund = travelRow("12 08:00:00", "Tram refund", 1000, "KRW", { type: "Card Refund" })
+	const tram = travelRow("12 08:00:00", "Tram", -3000, "KRW")
+	expect(await revolut(travelFile(tram, refund, refund))).toEqual(added(1, 1, 1))
+	const refunds = await db.statements.filter(s => s.description === "Tram refund").toArray()
+	expect(refunds.map(s => s.rate_from)).toEqual(["confirmed", "confirmed"])
 })
 
 test("Import: of two Pending copies with one left over, the one without Allocations goes", async () => {

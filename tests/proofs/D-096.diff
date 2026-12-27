@@ -1,12 +1,12 @@
 diff --git a/src/logic/importer.ts b/src/logic/importer.ts
 --- a/src/logic/importer.ts
 +++ b/src/logic/importer.ts
-@@ -796,7 +796,7 @@ const parsers = {
+@@ -868,7 +868,7 @@
  			const combined = combineFiles(read, stored)
  			const confirmed = await settlePending(combined, stored)
  			const rows = combined.filter(row => row.state !== "REVERTED")
 -			for (const { data, state } of rows) data.is_pending = state === "PENDING" ? 1 : 0
 +			for (const { data, state } of rows) data.is_pending = 0
- 			await valueForeign(id, rows, stored, input.rates ?? [])
+ 			await valueForeign(id, rows, input.rates ?? [])
  			return {
  				rows: rows.map(({ data }) => data),

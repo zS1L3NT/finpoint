@@ -1,7 +1,7 @@
 diff --git a/src/logic/importer.ts b/src/logic/importer.ts
 --- a/src/logic/importer.ts
 +++ b/src/logic/importer.ts
-@@ -794,7 +794,7 @@ const parsers = {
+@@ -866,7 +866,7 @@
  			const stored = await db.statements.where("account_id").equals(id).toArray()
  			const read = files.map(data => revolutRows(data, id))
  			const combined = combineFiles(read, stored)
@@ -9,4 +9,4 @@ diff --git a/src/logic/importer.ts b/src/logic/importer.ts
 +			const confirmed = 0
  			const rows = combined.filter(row => row.state !== "REVERTED")
  			for (const { data, state } of rows) data.is_pending = state === "PENDING" ? 1 : 0
- 			await valueForeign(id, rows, stored, input.rates ?? [])
+ 			await valueForeign(id, rows, input.rates ?? [])

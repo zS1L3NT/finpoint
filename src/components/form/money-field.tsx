@@ -1,4 +1,5 @@
 import { useState } from "react"
+import CurrencyParts from "@/components/currency-parts"
 import AmountField from "@/components/form/amount-field"
 import CurrencySelect from "@/components/form/currency-select"
 import { FormField, type FormFieldProps } from "@/components/form/field"
@@ -12,6 +13,7 @@ import {
 	moneyIn,
 } from "@/lib/currencies"
 import { cn } from "@/lib/utils"
+import type { LotPart } from "@/logic/currency-lots"
 
 type Props = Omit<FormFieldProps, "disabled" | "className"> & {
 	/** In a foreign currency the field takes both amounts. */
@@ -23,6 +25,8 @@ type Props = Omit<FormFieldProps, "disabled" | "className"> & {
 	currencySelect?: boolean
 	/** The base value to fill in for a native amount, until the user enters their own. */
 	convert?: (native: number, currency: ForeignCurrency) => number | undefined
+	/** What a payment takes at each rate. */
+	parts?: LotPart[]
 	onChange: (value: Money) => void
 }
 
@@ -38,6 +42,7 @@ export default function MoneyField({
 	incomplete,
 	currencySelect,
 	convert,
+	parts = [],
 	onChange,
 }: Props) {
 	const [entered, setEntered] = useState(false)
@@ -69,7 +74,13 @@ export default function MoneyField({
 				className={currencySelect ? "col-span-2 @md:col-span-1" : undefined}
 				errors={errors}
 				value={value.amount}
-				hint={formatRate(value)}
+				hint={
+					parts.length > 1 ? (
+						<CurrencyParts parts={parts} />
+					) : (
+						formatRate(parts[0]?.bought ?? value)
+					)
+				}
 				onChange={amount => {
 					setEntered(true)
 					onChange({ ...value, amount })

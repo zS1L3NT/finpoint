@@ -4,6 +4,7 @@
 // Statement's own Allocations win. A pair with a Pending Statement belongs to Replace Pending.
 
 import { type AccountRow, db, type StatementRow } from "@/data/db"
+import { moveRates } from "@/logic/currency-lots"
 import { pairIds, pairKey, toCents } from "@/logic/shared"
 import { descriptionSimilarity, namesActivity, SAME_ACTIVITY, spaced } from "@/logic/similarity"
 import { isOverAllocated, maskDescription } from "@/logic/statement-enrichment"
@@ -303,6 +304,7 @@ export async function fixDuplicates(input: FixDuplicatesInput) {
 			if (moved.length)
 				await db.allocations.bulkAdd(moved.map(a => ({ ...a, statement_id: keepId })))
 			await removeStatementDismissals(deletedIds)
+			await moveRates(deletedIds, keepId)
 			await db.statements.bulkDelete(deletedIds)
 		},
 	)

@@ -97,10 +97,6 @@ export function sgdAtRate(native: number, { amount, native_amount = 0 }: Money) 
 		: undefined
 }
 
-/** What money out of an Account cost; money in cost whatever was paid for it, which only the user knows. */
-export const spentAtRate = (native: number, held: Money) =>
-	native < 0 ? sgdAtRate(native, held) : undefined
-
 /** The figure as typed, now read as money in `currency`. */
 export function moneyIn(
 	typed: number,

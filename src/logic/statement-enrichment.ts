@@ -84,6 +84,7 @@ export function enrichStatement(
 		amount: statement.amount,
 		currency: statement.currency,
 		native_amount: statement.native_amount,
+		rate_from: statement.rate_from,
 		allocable_amount: allocable,
 		allocable_native_amount: allocableNativeAmount(statement, totals),
 		allocation_count: entry.count,

@@ -46,6 +46,10 @@ What foreign money cost in the base currency, at the rate the user actually paid
 The interface names it after the currency, such as SGD value.
 _Avoid_: Converted amount, market value, estimate
 
+**Currency lot**:
+Foreign money an Account bought at one time, such as one exchange, at the rate paid for it. A payment uses the oldest lot first, unless the user picks another, and one that uses several costs the sum of its parts. Money paid back, such as a refund or a friend's share, is not a new lot: it returns to the lots its payment used, at what it cost. On an Imported Account that is all money in that is not one side of an exchange. Lots are worked out from the Statements and never stored. When that changes a saved base value, the user reviews the change first. The interface says exchange, or lists what is left at each rate.
+_Avoid_: Batch, bulk, tranche
+
 **Opening balance**:
 What an Account held before its first Statement, worked back from the current balance the user enters; zero until then. An Account's balance is its opening balance plus every one of its Statement amounts, Pending Statements included.
 _Avoid_: Initial balance, starting amount

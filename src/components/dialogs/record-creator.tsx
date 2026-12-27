@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion"
 import { DateTime } from "luxon"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
+import CurrencyParts from "@/components/currency-parts"
 import { scrollToSection } from "@/components/dialogs/item-preview"
 import {
 	AllocationsJump,
@@ -41,16 +42,15 @@ import {
 	formatBalance,
 	formatMoney,
 	formatRate,
-	heldMoney,
 	type Money,
 	moneyIn,
-	spentAtRate,
 	usualCurrency,
 	withMoney,
 } from "@/lib/currencies"
 import { COLLAPSE_MOTION } from "@/lib/motion"
 import { cn, formatDatetime, pluralize } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
+import { ENTERED_VALUE, moneyQuotes } from "@/logic/currency-lots"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import { effectiveTreatment } from "@/logic/record-choices"
 import { allocationIn, moneyLeft, sumMoney, usualRecordCurrency } from "@/logic/record-currency"
@@ -108,12 +108,10 @@ export default function RecordCreatorDialog({
 			[isOpen, statements.length],
 		) ?? []
 	const [accountId, setAccountId] = useState("")
-	const [typedBase, setTypedBase] = useState(false)
+	const [rateFrom, setRateFrom] = useState<string>()
 	const [follows, setFollows] = useState(true)
+	const quotes = useLiveQuery(() => (isOpen ? moneyQuotes() : undefined), [isOpen])
 	const selectedAccount = manualAccounts.find(account => account.id === accountId)
-	const spent =
-		(account: typeof selectedAccount) => (native: number, currency: ForeignCurrency) =>
-			account && spentAtRate(native, heldMoney(account, currency))
 	const completions = useLiveQuery(() => recordCompletions(), []) ?? {
 		titles: [],
 		locations: [],
@@ -223,7 +221,8 @@ export default function RecordCreatorDialog({
 						currency: value.currency,
 						native_amount: value.currency && value.native_amount,
 					}
-					if (accountId && !statements.length) await createManualRecord(accountId, draft)
+					if (accountId && !statements.length)
+						await createManualRecord(accountId, { ...draft, rate_from: rateFrom })
 					else await createRecord({ ...draft, statements: value.statements })
 					// The selected Record already exists, so a failed batch must not invite a resubmit.
 					if (includeSimilar && similar?.length)
@@ -266,19 +265,43 @@ export default function RecordCreatorDialog({
 	const analyticsCategory = categoriesFlat.find(category => category.id === analytics.categoryId)
 
 	const current = useStore(form.store, state => state.values)
-	const filled =
-		!typedBase && current.currency
-			? spent(selectedAccount)(current.native_amount, current.currency)
+	const spent = (account_id: string) => (native_amount: number, currency: ForeignCurrency) =>
+		quotes?.({ account_id, datetime: current.datetime, currency, native_amount })?.amount
+	const quote =
+		accountId && current.currency && rateFrom !== ENTERED_VALUE
+			? quotes?.({
+					account_id: accountId,
+					datetime: current.datetime,
+					currency: current.currency,
+					native_amount: current.native_amount,
+					rate_from: rateFrom,
+				})
 			: undefined
+	const quoted = quote?.amount
+	const rateHint =
+		quote && quote.parts.length > 1 ? (
+			<CurrencyParts parts={quote.parts} />
+		) : (
+			formatRate(
+				quote?.parts[0]?.bought ?? {
+					amount: current.amount,
+					currency: accountId ? current.currency : undefined,
+					native_amount: current.native_amount,
+				},
+			)
+		)
+	useEffect(() => {
+		if (quoted !== undefined) form.setFieldValue("amount", quoted)
+	}, [form, quoted])
 	const enterAmount = (base: boolean) => {
 		setFollows(false)
-		if (base) setTypedBase(true)
+		if (base && quote) setRateFrom(ENTERED_VALUE)
 	}
 	const enterMoney = (money: Money) => {
 		form.setFieldValue("amount", money.amount)
 		form.setFieldValue("currency", money.currency)
 		form.setFieldValue("native_amount", money.native_amount ?? 0)
-		setTypedBase(false)
+		setRateFrom(undefined)
 		api.clearApiError("amount")
 		api.clearApiError("native_amount")
 	}
@@ -338,7 +361,7 @@ export default function RecordCreatorDialog({
 			setAutofillSettled(false)
 			setIncludeSimilar(false)
 			setAccountId("")
-			setTypedBase(false)
+			setRateFrom(undefined)
 			setFollows(!!statements.length)
 			form.reset()
 		}
@@ -539,7 +562,7 @@ export default function RecordCreatorDialog({
 														moneyIn(
 															current.native_amount || current.amount,
 															usualCurrency(account),
-															spent(account),
+															spent(id),
 														),
 													)
 													if (id && !form.getFieldValue("datetime")) {
@@ -575,20 +598,13 @@ export default function RecordCreatorDialog({
 											? {
 													account_id: accountId,
 													convert: (native, currency) =>
-														typedBase
+														rateFrom === ENTERED_VALUE
 															? undefined
-															: spent(selectedAccount)(
-																	native,
-																	currency,
-																),
-													autopopulated: !filled
+															: spent(accountId)(native, currency),
+													autopopulated: !quoted
 														? undefined
 														: `${baseCurrency()} filled in from what this Account's money cost.`,
-													hint: formatRate({
-														amount: current.amount,
-														currency: current.currency,
-														native_amount: current.native_amount,
-													}),
+													hint: rateHint,
 												}
 											: undefined
 									}
@@ -600,7 +616,7 @@ export default function RecordCreatorDialog({
 												moneyIn(
 													current.native_amount || current.amount,
 													next,
-													spent(selectedAccount),
+													accountId ? spent(accountId) : undefined,
 												),
 											)
 									}}

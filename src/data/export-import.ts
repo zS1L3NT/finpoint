@@ -199,6 +199,7 @@ const ROW_FIELDS: Partial<
 			is_pending: "number",
 		},
 		shape: row =>
+			(row.rate_from === undefined || (isText(row.rate_from) && !!row.currency)) &&
 			isMoney(row) &&
 			(!isForeignMoney(row) || Math.sign(row.native_amount) === Math.sign(row.amount)),
 	},
@@ -599,6 +600,13 @@ function brokenReferences(tables: Record<TableName, unknown[]>): string[] {
 		if (count) lines.push(`${count} ${label} with a missing ${parent}`)
 	}
 	check("statements", "Statements", r => r.account_id, accounts, "Account", true)
+	check(
+		"statements",
+		"Statements",
+		r => (r.rate_from === "opening" || r.rate_from === "entered" ? null : r.rate_from),
+		statements,
+		"Statement for their rate",
+	)
 	check("records", "Records", r => r.category_id, categories, "Category", true)
 	check(
 		"records",

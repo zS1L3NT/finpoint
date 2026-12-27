@@ -7,7 +7,7 @@ import {
 	heldMoney,
 	moneyIn,
 	roundCurrency,
-	spentAtRate,
+	sgdAtRate,
 	usualCurrency,
 } from "@/lib/currencies"
 import {
@@ -322,15 +322,15 @@ test("Currencies: whole-unit currencies round to whole units, and the rate paid 
 	expect(roundCurrency(12.345, "MYR")).toBe(12.35)
 	expect(formatCurrency(-22000, "KRW")).toBe("-₩22,000")
 	const held = { amount: 177.08, native_amount: 200000 }
-	expect(spentAtRate(-200000, held)).toBe(-177.08)
-	expect(spentAtRate(-22000, held)).toBe(-19.48)
-	expect(spentAtRate(22000, held)).toBeUndefined()
-	expect(spentAtRate(-22000, { amount: 0, native_amount: 0 })).toBeUndefined()
+	expect(sgdAtRate(-200000, held)).toBe(-177.08)
+	expect(sgdAtRate(-22000, held)).toBe(-19.48)
+	expect(sgdAtRate(22000, held)).toBe(19.48)
+	expect(sgdAtRate(-22000, { amount: 0, native_amount: 0 })).toBeUndefined()
 	expect(formatRate({ amount: -12.77, currency: "JPY", native_amount: -1571 })).toBe(
 		"$1 = JP¥123.023",
 	)
 	expect(formatRate({ amount: 0, currency: "KRW", native_amount: -5 })).toBeUndefined()
-	expect(moneyIn(-5000, "KRW", native => spentAtRate(native, held))).toEqual({
+	expect(moneyIn(-5000, "KRW", native => sgdAtRate(native, held))).toEqual({
 		amount: -4.43,
 		currency: "KRW",
 		native_amount: -5000,
