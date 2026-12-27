@@ -451,12 +451,8 @@ test("Replace Pending: moves the placeholder's Allocations onto the import and r
 	)
 	await record(-5, [{ statementId: "taken", amount: -5 }])
 	const reasons = async (id: string) => (await replacementReview(p, id)).disabled_reason
-	expect(await reasons("small")).toBe(
-		"The imported Statement does not have enough capacity for the pending Allocations.",
-	)
-	expect(await reasons("refund")).toBe(
-		"The pending Allocations and imported Statement must have the same direction.",
-	)
+	expect(await reasons("small")).toBe("Not enough capacity for the pending Allocations.")
+	expect(await reasons("refund")).toBe("Not the same direction as the pending Allocations.")
 	expect(await reasons("taken")).toBe("The imported Statement must be fully unallocated.")
 	expect(await reasons("elsewhere")).toBe(
 		"The imported and Pending Statements must belong to the same Account.",

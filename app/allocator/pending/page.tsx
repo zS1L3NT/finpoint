@@ -31,13 +31,11 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import WorkflowTabs from "@/components/workflow-tabs"
 import { useDefaultPageSize } from "@/hooks/use-settings"
 import { useUrlParams } from "@/hooks/use-url-params"
 import { cardEnter, SPRING, TRANSITION } from "@/lib/motion"
 import {
-	classForCurrency,
 	cn,
 	formatCurrency,
 	formatDatetime,
@@ -53,7 +51,6 @@ import {
 	separateBankCopy,
 	suggestedReplacementCounts,
 } from "@/logic/replacements"
-import { SAME_ACTIVITY } from "@/logic/similarity"
 import { listStatements } from "@/logic/statements"
 import type {
 	Paginated,
@@ -388,14 +385,7 @@ export default function AllocatorPendingPage() {
 												>
 													{selectedPendingStatement.description}
 												</p>
-												<span
-													className={cn(
-														"shrink-0 text-lg leading-6 font-semibold tracking-tight tabular-nums",
-														classForCurrency(
-															selectedPendingStatement.amount,
-														),
-													)}
-												>
+												<span className="shrink-0 text-lg leading-6 font-semibold tracking-tight tabular-nums">
 													{formatCurrency(
 														selectedPendingStatement.amount,
 													)}
@@ -574,12 +564,7 @@ function PendingCard({
 					<span className="min-w-0 truncate font-medium text-foreground">
 						{statement.description}
 					</span>
-					<span
-						className={cn(
-							"shrink-0 font-semibold tabular-nums",
-							classForCurrency(statement.amount),
-						)}
-					>
+					<span className="shrink-0 font-semibold text-foreground tabular-nums">
 						{formatCurrency(statement.amount)}
 					</span>
 				</span>
@@ -596,17 +581,10 @@ function PendingCard({
 					</span>
 					<span
 						className={cn(
-							"flex items-center gap-1",
 							(statement.pending_pair || !!statement.suggestion_count) &&
 								"font-medium text-foreground",
 						)}
 					>
-						{statement.pending_pair ? (
-							<IconifyIcon
-								icon="lucide:landmark"
-								className="size-3 text-emerald-700 dark:text-emerald-400"
-							/>
-						) : null}
 						{statement.pending_pair
 							? "Bank copy found"
 							: statement.suggestion_count
@@ -681,6 +659,7 @@ function CandidateResults({
 		)
 
 	const lastPage = Math.max(1, Math.ceil(data.total / data.per_page))
+	const hasBankCopy = data.data.some(statement => statement.is_bank_copy)
 	return (
 		<motion.div
 			initial={initial}
@@ -698,105 +677,71 @@ function CandidateResults({
 						{...cardEnter(index)}
 						transition={{ ...cardEnter(index).transition, layout: SPRING.snappy }}
 					>
-						<div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 rounded-lg border bg-card px-3 py-2 text-xs text-muted-foreground @xl:grid-cols-[minmax(0,1fr)_auto_auto]">
-							<div className="col-span-full flex justify-between gap-3 @xl:contents">
-								<p
-									className="line-clamp-2 text-sm font-medium text-foreground [overflow-wrap:anywhere]"
-									title={statement.description}
-								>
+						{hasBankCopy && index < 2 ? (
+							<h4
+								className={cn(
+									"mb-2 text-xs font-medium text-muted-foreground",
+									index && "mt-4",
+								)}
+							>
+								{index ? "Other imports" : "Likely bank copy"}
+							</h4>
+						) : null}
+						<div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 rounded-lg border bg-card px-3 py-2.5 text-xs text-muted-foreground @xl:grid-cols-[minmax(0,1fr)_auto_auto]">
+							<button
+								type="button"
+								className="group min-w-0 cursor-pointer rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+								title={statement.description}
+								onClick={() => setOpenStatement(statement)}
+							>
+								<span className="block truncate text-sm font-medium text-foreground underline-offset-4 group-hover:underline">
 									{statement.description}
-								</p>
-								<span
-									className={cn(
-										"shrink-0 text-sm font-semibold tabular-nums @xl:row-span-2",
-										classForCurrency(statement.amount),
-									)}
-								>
+								</span>
+								<span className="block tabular-nums">
+									{formatDatetime(statement.datetime)} (
+									{dateDifferenceLabel(statement.day_difference)})
+								</span>
+							</button>
+							<div className="self-start text-right tabular-nums @xl:self-center">
+								<p className="text-sm font-semibold text-foreground">
 									{formatCurrency(statement.amount)}
-								</span>
+								</p>
+								{statement.is_exact_amount ? null : (
+									<p>{formatCurrency(statement.amount_difference)} difference</p>
+								)}
 							</div>
-							<div className="flex flex-wrap items-center gap-x-1.5 @xl:col-start-1">
-								<Hint
-									label={dateDifferenceLabel(statement.day_difference)}
-									className="tabular-nums underline decoration-muted-foreground/50 decoration-dotted underline-offset-4"
-								>
-									{formatDatetime(statement.datetime)}
-								</Hint>
-								<span className="flex">
-									<Hint
-										icon={
-											statement.is_exact_amount
-												? "lucide:equal"
-												: "lucide:equal-not"
-										}
-										label={
-											statement.is_exact_amount
-												? "Same amount"
-												: `${formatCurrency(statement.amount_difference)} difference`
-										}
-									/>
-									{statement.similarity >= SAME_ACTIVITY ? (
-										<Hint
-											icon="lucide:case-sensitive"
-											label="Similar description"
-										/>
-									) : null}
-									{statement.is_bank_copy ? (
-										<Hint
-											icon="lucide:landmark"
-											label="Likely bank copy"
-											className="text-emerald-700 dark:text-emerald-400"
-										/>
-									) : null}
-									{statement.is_separate ? (
-										<Hint icon="lucide:unlink" label="Marked not a match" />
-									) : null}
-									{statement.removes_allocations ? (
-										<Hint
-											icon="lucide:triangle-alert"
-											label="Has its own Allocations, so the Pending Statement's are removed."
-											className="text-amber-700 dark:text-amber-400"
-										/>
-									) : null}
-								</span>
-							</div>
-							<div className="flex items-center justify-end gap-1 text-foreground @xl:col-start-3 @xl:row-span-2 @xl:row-start-1 @xl:min-w-34">
+							{candidateNote(statement) ? (
+								<p className="col-span-full @xl:order-last">
+									{candidateNote(statement)}
+								</p>
+							) : null}
+							<div className="col-span-full flex justify-end gap-1 text-foreground @xl:col-span-1">
 								{statement.is_bank_copy ? (
-									<ActionIcon
-										icon="lucide:split"
-										label="Not a match"
+									<Button
+										variant="ghost"
+										size="sm"
 										onClick={() => onSeparate(statement)}
-									/>
+									>
+										Not a match
+									</Button>
 								) : statement.is_separate ? (
-									<ActionIcon
-										icon="lucide:undo-2"
-										label="Suggest again"
+									<Button
+										variant="ghost"
+										size="sm"
 										onClick={() => onRestore(statement)}
-									/>
+									>
+										Suggest again
+									</Button>
 								) : null}
-								<ActionIcon
-									icon="lucide:eye"
-									label="Open Statement"
-									onClick={() => setOpenStatement(statement)}
-								/>
 								<Button
+									variant={statement.is_bank_copy ? "default" : "outline"}
 									size="sm"
 									disabled={!statement.can_replace}
 									onClick={() => onReview(statement)}
 								>
-									<IconifyIcon icon="lucide:replace" data-icon="inline-start" />
 									Replace
 								</Button>
 							</div>
-							{statement.disabled_reason ? (
-								<p className="col-span-full mt-1 flex gap-1.5">
-									<IconifyIcon
-										icon="lucide:circle-alert"
-										className="mt-px size-3.5 shrink-0 text-destructive"
-									/>
-									{statement.disabled_reason}
-								</p>
-							) : null}
 						</div>
 					</motion.div>
 				))}
@@ -840,57 +785,8 @@ function CandidateResults({
 	)
 }
 
-function ActionIcon({
-	icon,
-	label,
-	onClick,
-}: {
-	icon: string
-	label: string
-	onClick: () => void
-}) {
-	return (
-		<Tooltip>
-			<TooltipTrigger asChild>
-				<Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick}>
-					<IconifyIcon icon={icon} />
-				</Button>
-			</TooltipTrigger>
-			<TooltipContent collisionPadding={8}>{label}</TooltipContent>
-		</Tooltip>
-	)
-}
-
-function Hint({
-	icon,
-	label,
-	className,
-	children,
-}: {
-	icon?: string
-	label: string
-	className?: string
-	children?: string
-}) {
-	const [isOpen, setIsOpen] = useState(false)
-	return (
-		<Tooltip open={isOpen} onOpenChange={setIsOpen}>
-			<TooltipTrigger
-				type="button"
-				aria-label={children ? `${children}, ${label}` : label}
-				className={cn(
-					"flex h-6 min-w-6 cursor-default items-center justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
-					className,
-				)}
-				// Radix opens on hover and focus only and closes on a click, so a tap would show nothing.
-				onClick={event => {
-					event.preventDefault()
-					setIsOpen(true)
-				}}
-			>
-				{children ?? <IconifyIcon icon={icon} className="size-3.5" />}
-			</TooltipTrigger>
-			<TooltipContent collisionPadding={8}>{label}</TooltipContent>
-		</Tooltip>
-	)
+function candidateNote(statement: StatementReplacementCandidate) {
+	if (statement.disabled_reason) return statement.disabled_reason
+	if (statement.removes_allocations) return "Already allocated. Pending Allocations are removed."
+	return statement.is_separate ? "Marked not a match." : null
 }

@@ -2,7 +2,6 @@ import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
 	Dialog,
@@ -15,7 +14,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
-import { classForCurrency, cn, formatCurrency, formatDatetime, pluralize } from "@/lib/utils"
+import { formatCurrency, formatDatetime, pluralize } from "@/lib/utils"
 import { replacementReview, replacePendingStatement } from "@/logic/replacements"
 import { ValidationError } from "@/logic/validate"
 import type { Statement } from "@/types"
@@ -157,45 +156,46 @@ export default function StatementReplacementReviewDialog({
 										</AlertDescription>
 									</Alert>
 								)}
-								<div className="flex flex-wrap gap-x-4 gap-y-3 text-xs *:flex-1 *:whitespace-nowrap">
-									{review.allocations.length && !review.removes_allocations ? (
-										<div>
-											<Amount
-												label="Moving"
-												amount={review.allocated_amount}
-											/>
-											<p className="mt-0.5 text-muted-foreground">
-												{pluralize(review.allocations.length, "Allocation")}
+								{review.is_exact_amount &&
+								!review.remaining_allocable_amount ? null : (
+									<div className="flex flex-wrap gap-x-4 gap-y-3 text-xs *:flex-1 *:whitespace-nowrap">
+										{review.allocations.length &&
+										!review.removes_allocations ? (
+											<div>
+												<Amount
+													label="Moving"
+													amount={review.allocated_amount}
+												/>
+												<p className="mt-0.5 text-muted-foreground">
+													{pluralize(
+														review.allocations.length,
+														"Allocation",
+													)}
+												</p>
+											</div>
+										) : null}
+										<div className="space-y-0.5">
+											<p className="text-muted-foreground">Difference</p>
+											<p className="font-semibold tabular-nums">
+												{review.is_exact_amount
+													? "Same amount"
+													: formatCurrency(review.amount_difference)}
+											</p>
+											<p className="text-muted-foreground">
+												{dateDifferenceLabel(review.day_difference)}
 											</p>
 										</div>
-									) : null}
-									<div className="space-y-0.5">
-										<p className="text-muted-foreground">Difference</p>
-										<p className="font-semibold tabular-nums">
-											{review.is_exact_amount
-												? "Same amount"
-												: formatCurrency(review.amount_difference)}
-										</p>
-										<p className="text-muted-foreground">
-											{dateDifferenceLabel(review.day_difference)}
-										</p>
+										<Amount
+											label="Left to allocate afterward"
+											amount={review.remaining_allocable_amount}
+										/>
 									</div>
-									<Amount
-										label="Left to allocate afterward"
-										amount={review.remaining_allocable_amount}
-									/>
-								</div>
+								)}
 								{review.allocations.length ? (
-									<section className="space-y-3 border-t pt-3">
-										<h3 className="flex gap-1.5 text-sm font-medium">
-											{review.removes_allocations ? (
-												<IconifyIcon
-													icon="lucide:triangle-alert"
-													className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-400"
-												/>
-											) : null}
+									<section className="space-y-3">
+										<h3 className="text-sm font-medium">
 											{review.removes_allocations
-												? `${pluralize(review.allocations.length, "Allocation")} removed, because the imported Statement has its own`
+												? `${pluralize(review.allocations.length, "pending Allocation")} removed`
 												: review.can_replace
 													? `${pluralize(review.allocations.length, "Allocation")} ready to move`
 													: "Affected Records"}
@@ -206,14 +206,7 @@ export default function StatementReplacementReviewDialog({
 													<p className="min-w-0 break-words font-medium">
 														{record.title}
 													</p>
-													<span
-														className={cn(
-															"shrink-0 font-medium tabular-nums",
-															classForCurrency(
-																record.allocation_amount,
-															),
-														)}
-													>
+													<span className="shrink-0 font-medium tabular-nums">
 														{formatCurrency(record.allocation_amount)}
 													</span>
 												</div>
@@ -229,7 +222,7 @@ export default function StatementReplacementReviewDialog({
 										))}
 									</section>
 								) : (
-									<p className="border-t pt-3 text-sm text-muted-foreground">
+									<p className="text-sm text-muted-foreground">
 										No Allocations to transfer.
 									</p>
 								)}
@@ -267,22 +260,20 @@ function StatementRow({ statement, outcome }: { statement: Statement; outcome: s
 	return (
 		<div className="grid gap-1 px-3 py-2.5">
 			<div className="flex items-baseline justify-between gap-3">
-				<p className="min-w-0 break-words text-sm font-medium">{statement.description}</p>
-				<span
-					className={cn(
-						"shrink-0 font-semibold tabular-nums",
-						classForCurrency(statement.amount),
-					)}
+				<p
+					className="line-clamp-2 min-w-0 text-sm font-medium [overflow-wrap:anywhere]"
+					title={statement.description}
 				>
+					{statement.description}
+				</p>
+				<span className="shrink-0 font-semibold tabular-nums">
 					{formatCurrency(statement.amount)}
 				</span>
 			</div>
 			<div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
-				<span className="flex items-center gap-2 tabular-nums">
-					<Badge variant="secondary">
-						{statement.is_pending ? "Pending" : "Imported"}
-					</Badge>
-					<span>{formatDatetime(statement.datetime)}</span>
+				<span className="tabular-nums">
+					{statement.is_pending ? "Pending" : "Imported"},{" "}
+					{formatDatetime(statement.datetime)}
 				</span>
 				<span>{outcome}</span>
 			</div>
@@ -294,9 +285,7 @@ function Amount({ label, amount }: { label: string; amount: number }) {
 	return (
 		<div className="flex flex-col gap-0.5">
 			<span className="text-muted-foreground">{label}</span>
-			<span className={cn("font-semibold tabular-nums", classForCurrency(amount))}>
-				{formatCurrency(amount)}
-			</span>
+			<span className="font-semibold tabular-nums">{formatCurrency(amount)}</span>
 		</div>
 	)
 }

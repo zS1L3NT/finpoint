@@ -109,7 +109,7 @@ Project-specific code style rules preserved from the previous guide.
 - In a selectable table, a selected row that leaves the list (an action consumed it) fades out and the rows below slide up into its place; unselected removals (search, filters) stay instant.
 - Framer `layout` on anything holding text whose size can change is `layout="position"`, so a resize never scale-squashes its contents.
 - Changing numbers use `tabular-nums`; use `tracking-tight` only at `text-lg` and larger, and write 11px micro text as `text-[0.6875rem]`.
-- Positive money uses the `creative` token. Icons over user-chosen colours choose a contrasting foreground.
+- Positive money uses the `creative` token, except in Replace Pending and its review, where every amount is plain text. Icons over user-chosen colours choose a contrasting foreground.
 
 ## Rule → enforcer
 

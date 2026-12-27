@@ -46,12 +46,12 @@ export function replacementReason(
 	const allocations = pendingAllocations.map(a => toCents(a.amount))
 	const wrongSign = amount > 0 ? allocations.some(a => a <= 0) : allocations.some(a => a >= 0)
 	if (wrongSign) {
-		return "The pending Allocations and imported Statement must have the same direction."
+		return "Not the same direction as the pending Allocations."
 	}
 
 	const allocated = allocations.reduce((sum, a) => sum + a, 0)
 	if ((amount > 0 && allocated > amount) || (amount < 0 && allocated < amount)) {
-		return "The imported Statement does not have enough capacity for the pending Allocations."
+		return "Not enough capacity for the pending Allocations."
 	}
 	return null
 }

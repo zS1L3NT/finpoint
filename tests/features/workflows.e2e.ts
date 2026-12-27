@@ -616,10 +616,7 @@ test("Replace pending review: reconciles what moves, the difference and what is 
 			// -15.50 cannot fit in -10.
 			await expect(replace).toBeDisabled()
 			await expect(
-				page.getByText(
-					"The imported Statement does not have enough capacity for the pending Allocations.",
-					{ exact: true },
-				),
+				page.getByText("Not enough capacity for the pending Allocations.", { exact: true }),
 			).toBeVisible()
 			continue
 		}
@@ -699,7 +696,9 @@ test("Replace pending: replacing a Pending Statement moves its Allocations onto 
 }) => {
 	await chooseSheng(page)
 	// A candidate opens its preview before it is chosen; closing it leaves the choice alone.
-	await candidates(page).getByRole("button", { name: "Open Statement", exact: true }).click()
+	await candidates(page)
+		.getByRole("button", { name: /^SHENG SIONG 9902/ })
+		.click()
 	await expect(preview(page)).toContainText("SHENG SIONG 9902")
 	await page.keyboard.press("Escape")
 	await expect(preview(page)).toHaveCount(0)
@@ -1139,7 +1138,7 @@ test("Replace badge: a Pending Statement and its bank copy both open Replace Pen
 			`/allocator/pending?pending_statement_id=${pendingStatement.id}`,
 		)
 		await expect(
-			page.getByRole("button", { name: "Likely bank copy", exact: true }),
+			page.getByRole("heading", { name: "Likely bank copy", exact: true }),
 		).toBeVisible()
 	}
 	await page.getByRole("button", { name: "Replace", exact: true }).first().click()
@@ -1156,7 +1155,6 @@ test("Replace badge: a Pending Statement and its bank copy both open Replace Pen
 
 test("Replace badge: when both copies have Allocations, the review says the Pending Statement's are removed", async ({
 	page,
-	isMobile,
 }) => {
 	await seed(
 		page,
@@ -1166,18 +1164,17 @@ test("Replace badge: when both copies have Allocations, the review says the Pend
 		}),
 	)
 	await page.goto(`/allocator/pending?pending_statement_id=${pendingStatement.id}`)
-	// The warning's words show on hover, and on a tap where there is no hover.
-	const warning = page.getByRole("button", { name: /Pending Statement's are removed/ })
-	if (isMobile) await warning.tap()
-	else await warning.hover()
-	await expect(page.getByRole("tooltip")).toHaveText(/Pending Statement's are removed/)
+	await expect(
+		page.getByText("Already allocated. Pending Allocations are removed.", { exact: true }),
+	).toBeVisible()
 	await expect(page.getByText(/carries over/)).toHaveCount(0)
 	await page.getByRole("button", { name: "Replace", exact: true }).first().click()
 	const review = page.getByRole("dialog", { name: "Review Statement replacement", exact: true })
-	await expect(review.getByText(/^1 Allocation removed/)).toBeVisible()
-	await expect(review.getByText("Moving", { exact: true })).toHaveCount(0)
+	await expect(review.getByText("1 pending Allocation removed", { exact: true })).toBeVisible()
+	for (const label of ["Moving", "Difference", "Left to allocate afterward"])
+		await expect(review.getByText(label, { exact: true })).toHaveCount(0)
 	// The bank copy has no time of day, so its date stands alone.
-	await expect(review.getByText("13 Oct 2026", { exact: true })).toBeVisible()
+	await expect(review.getByText("Imported, 13 Oct 2026", { exact: true })).toBeVisible()
 	await review.getByRole("button", { name: "Replace Pending Statement", exact: true }).click()
 	await expect(review).toHaveCount(0)
 	const allocations = await storedRows(page, "allocations")
@@ -1189,14 +1186,16 @@ test("Replace badge: Not a match clears it, and Suggest again brings it back", a
 	await seed(page, populatedWith({ statements: [bankCopy] }))
 	await page.goto(`/allocator/pending?pending_statement_id=${pendingStatement.id}`)
 	await page.getByRole("button", { name: "Not a match", exact: true }).click()
-	await expect(page.getByRole("button", { name: "Likely bank copy", exact: true })).toHaveCount(0)
+	await expect(page.getByRole("heading", { name: "Likely bank copy", exact: true })).toHaveCount(
+		0,
+	)
 	await page.goto("/statements?per_page=100")
 	expect(await rowText(page, statementLink(page, bankCopy.description))).not.toContain("Replace?")
 	await page.goto(
 		`/allocator/pending?pending_statement_id=${pendingStatement.id}&candidate_scope=all`,
 	)
 	await page.getByRole("button", { name: "Suggest again", exact: true }).click()
-	await expect(page.getByRole("button", { name: "Likely bank copy", exact: true })).toBeVisible()
+	await expect(page.getByRole("heading", { name: "Likely bank copy", exact: true })).toBeVisible()
 })
 
 test("Duplicate badge: disappears once the pair is resolved", async ({ page }) => {
