@@ -23,7 +23,7 @@ import { SPRING, TRANSITION } from "@/lib/motion"
 import { themeColor } from "@/lib/palette"
 import { cn, pluralize } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
-import { importStatements } from "@/logic/importer"
+import { type ImportResult, importStatements } from "@/logic/importer"
 import { ValidationError } from "@/logic/validate"
 import { pathAllocator } from "@/routes"
 
@@ -72,11 +72,7 @@ export default function ImporterPage() {
 	const [fileInputKey, setFileInputKey] = useState(0)
 	const fileInputRef = useRef<HTMLInputElement>(null)
 	const [dragging, setDragging] = useState(false)
-	const [result, setResult] = useState<{
-		imported: number
-		reindexed: number
-		skipped: number
-	} | null>(null)
+	const [result, setResult] = useState<ImportResult | null>(null)
 	const { mergeErrors, clearApiError, setApiErrors } = useApiFormErrors()
 	const accounts = useLiveQuery(() => listAccounts(), []) ?? []
 
@@ -110,6 +106,9 @@ export default function ImporterPage() {
 					description: (
 						<>
 							<p>Imported {pluralize(data.imported, "Statement")}.</p>
+							{data.confirmed ? (
+								<p>Confirmed {pluralize(data.confirmed, "Pending Statement")}.</p>
+							) : null}
 							<p>
 								Updated Statement order for {pluralize(data.reindexed, "Statement")}
 								.
@@ -176,6 +175,9 @@ export default function ImporterPage() {
 										{pluralize(result.imported, "new Statement")} imported
 									</p>
 									<p className="text-xs text-muted-foreground">
+										{result.confirmed
+											? `${pluralize(result.confirmed, "Pending Statement")} confirmed · `
+											: null}
 										{result.reindexed} re-indexed · {result.skipped} already
 										here
 									</p>

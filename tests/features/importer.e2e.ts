@@ -174,6 +174,47 @@ test("Importer: a PENDING Revolut row imports as a Pending Statement that the Re
 	await expect(queue.getByRole("button", { name: /Workflow pending import/ })).toBeVisible()
 })
 
+test("Importer: a Revolut row that completes confirms its Pending Statement, and the result says so", async ({
+	page,
+}) => {
+	await page.goto("/importer")
+	const before = await statementCount(page)
+	const importRow = async (state: string) => {
+		await bank(page, "Revolut").click()
+		await page.getByLabel("Account", { exact: true }).click()
+		await pickOption(page.getByRole("option", { name: "Vault", exact: true }))
+		await choose(page, [
+			{
+				name: "revolut.csv",
+				mimeType: "text/csv",
+				buffer: Buffer.from(
+					`State,Started Date,Description,Amount,Fee\n${state},2026-10-14 12:00:00,Workflow tram ride,-9.99,0`,
+				),
+			},
+		])
+		await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
+	}
+	const ride = async () =>
+		(await storedRows(page, "statements")).filter(
+			row => row.description === "Workflow tram ride",
+		)
+
+	await importRow("PENDING")
+	await expect(page.getByText("1 new statement imported")).toBeVisible()
+	await expect(page.getByText("0 re-indexed · 0 already here", { exact: true })).toBeVisible()
+	const [pending] = await ride()
+
+	await importRow("COMPLETED")
+	await expect(
+		page.getByText("1 Pending Statement confirmed · 0 re-indexed · 0 already here", {
+			exact: true,
+		}),
+	).toBeVisible()
+	await expect(page.getByText("Confirmed 1 Pending Statement.", { exact: true })).toBeVisible()
+	expect(await ride()).toEqual([{ ...pending, is_pending: 0 }])
+	expect(await statementCount(page)).toBe(before + 1)
+})
+
 test("Importer: won with no exchange in the file asks what it cost, then imports at that rate", async ({
 	page,
 }) => {
