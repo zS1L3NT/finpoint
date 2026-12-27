@@ -71,10 +71,10 @@ const VIEWS = {
 	},
 } as const
 
-const CARD_MOTION = {
-	layout: "position",
-	exit: { opacity: 0, scale: 0.97, transition: TRANSITION.fast },
-} as const
+type DismissedPair = { statements: [DuplicateStatement, DuplicateStatement] }
+
+const groupId = (statements: DuplicateStatement[]) => statements.map(s => s.id).join(",")
+const pairId = (pair: DismissedPair) => pairKey(pair.statements[0].id, pair.statements[1].id)
 
 export default function FixDuplicatesPage() {
 	const { params, setParams } = useUrlParams()
@@ -82,6 +82,8 @@ export default function FixDuplicatesPage() {
 	const view = viewParam === "all" || viewParam === "dismissed" ? viewParam : "suggested"
 	const query = params.get("query") ?? ""
 	const accountId = params.get("account_id") ?? ""
+	const selectedKey = params.get("group") ?? ""
+	const statementId = params.get("statement_id") ?? ""
 	const accounts = useLiveQuery(
 		async () => (await listAccounts()).filter(account => account.origin !== "manual"),
 		[],
@@ -94,16 +96,14 @@ export default function FixDuplicatesPage() {
 		async () => (view === "dismissed" ? dismissedDuplicatePairs() : []),
 		[view],
 	)
-	const statementId = params.get("statement_id") ?? ""
-	const focused = !!groups?.some(g => g.statements.some(s => s.id === statementId))
 	const [review, setReview] = useState<FixDuplicatesInput | null>(null)
 	const [busy, setBusy] = useState(false)
 
-	const updateParams = (changes: Record<string, string>) =>
-		setParams({ ...changes, statement_id: null, page: null })
+	const updateParams = (changes: Record<string, string | null>) =>
+		setParams({ ...changes, statement_id: null, group: null, page: null })
 	const updateQuery = (value: string) =>
 		setParams(
-			{ query: value, statement_id: null, page: null },
+			{ query: value || null, statement_id: null, group: null, page: null },
 			{ replace: url => !!url.get("query") },
 		)
 	const action = async (operation: () => Promise<unknown>) => {
@@ -118,34 +118,66 @@ export default function FixDuplicatesPage() {
 			setBusy(false)
 		}
 	}
+
 	const matches = (statements: DuplicateStatement[]) =>
-		(!focused || statements.some(s => s.id === statementId)) &&
 		(!accountId || statements[0]?.account_id === accountId) &&
 		(!query || statements.some(s => s.description.toLowerCase().includes(query.toLowerCase())))
+
 	const pageNumber = parsePage(params.get("page"))
 	const defaultPageSize = useDefaultPageSize()
 	const pageSize = parsePageSize(params.get("per_page"), defaultPageSize)
+
+	const filteredGroups = (groups ?? []).filter(g => matches(g.statements))
+	const filteredDismissals = (dismissals ?? []).filter(p => matches(p.statements))
 	const page =
 		view === "dismissed"
 			? {
 					kind: "pairs" as const,
-					...paginateItems(
-						(dismissals ?? []).filter(p => matches(p.statements)),
-						pageNumber,
-						pageSize,
-					),
+					...paginateItems(filteredDismissals, pageNumber, pageSize),
 				}
 			: {
 					kind: "groups" as const,
-					...paginateItems(
-						(groups ?? []).filter(g => matches(g.statements)),
-						pageNumber,
-						pageSize,
-					),
+					...paginateItems(filteredGroups, pageNumber, pageSize),
 				}
+
+	const explicitGroup =
+		page.kind === "groups"
+			? (filteredGroups.find(
+					g =>
+						(selectedKey && groupId(g.statements) === selectedKey) ||
+						(statementId && g.statements.some(s => s.id === statementId)),
+				) ?? null)
+			: null
+	const explicitPair =
+		page.kind === "pairs"
+			? (filteredDismissals.find(p => selectedKey && pairId(p) === selectedKey) ?? null)
+			: null
+	const activeGroup = page.kind === "groups" ? (explicitGroup ?? page.data[0] ?? null) : null
+	const activePair = page.kind === "pairs" ? (explicitPair ?? page.data[0] ?? null) : null
+	const explicitId = explicitGroup
+		? groupId(explicitGroup.statements)
+		: explicitPair
+			? pairId(explicitPair)
+			: null
+	const activeId = activeGroup
+		? groupId(activeGroup.statements)
+		: activePair
+			? pairId(activePair)
+			: null
+	const mobileDetailOpen = explicitId !== null
+	const focused = !!statementId && !!explicitGroup
+
 	const filterCount = [query, accountId, focused].filter(Boolean).length
 	const accountName = (statement?: DuplicateStatement) =>
 		accounts?.find(a => a.id === statement?.account_id)?.name ?? "Account"
+
+	const selectItem = (key: string | null) => setParams({ group: key, statement_id: null })
+
+	const loaded =
+		groups !== undefined &&
+		dismissals !== undefined &&
+		accounts !== undefined &&
+		defaultPageSize !== undefined
 
 	return (
 		<PageContent>
@@ -154,155 +186,140 @@ export default function FixDuplicatesPage() {
 				subtitle="Allocate Statements, fix duplicates and replace Pending Statements."
 			/>
 			<WorkflowTabs active="duplicates" />
-			<div className="flex flex-col gap-2">
-				<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-					<div className="relative w-full sm:max-w-xs">
-						<IconifyIcon
-							icon="lucide:search"
-							className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-						/>
-						<Input
-							aria-label="Search Statement descriptions"
-							className={cn("pl-8", filterControlClass(!!query))}
-							placeholder="Search descriptions..."
-							value={query}
-							onChange={event => updateQuery(event.target.value)}
-						/>
-					</div>
-					<ToggleGroup
-						type="single"
-						aria-label="Duplicate view"
-						value={view}
-						onValueChange={value => {
-							if (value === "suggested" || value === "all" || value === "dismissed")
-								updateParams({ view: value === "suggested" ? "" : value })
-						}}
-					>
-						{Object.entries(VIEWS).map(([value, v]) => (
-							<ToggleGroupItem key={value} value={value}>
-								{v.label}
-							</ToggleGroupItem>
-						))}
-					</ToggleGroup>
-				</div>
-				<FilterBar>
-					<FilterSelect
-						name="Account"
-						icon="lucide:landmark"
-						label="Filter Account"
-						value={accountId || null}
-						onValueChange={value => updateParams({ account_id: value ?? "" })}
-					>
-						<SelectItem value="all">All Accounts</SelectItem>
-						{selectableAccounts(accounts ?? [], accountId).map(a => (
-							<SelectItem key={a.id} value={a.id}>
-								{a.name}
-							</SelectItem>
-						))}
-					</FilterSelect>
-					<ClearFiltersButton
-						count={filterCount}
-						onClear={() => updateParams({ query: "", account_id: "" })}
-					/>
-				</FilterBar>
-			</div>
-			{groups === undefined ||
-			dismissals === undefined ||
-			accounts === undefined ||
-			defaultPageSize === undefined ? null : (
-				<motion.div
-					initial={{ opacity: 0, y: 6 }}
-					animate={{ opacity: 1, y: 0 }}
-					transition={TRANSITION.base}
-					className="grid gap-4"
+
+			<div className="grid min-w-0 gap-6 @4xl/page:grid-cols-[minmax(19rem,2fr)_minmax(0,3fr)]">
+				<section
+					className={cn(
+						"relative min-w-0 flex-col gap-4",
+						mobileDetailOpen ? "hidden @4xl/page:flex" : "flex",
+					)}
+					aria-label="Duplicate groups"
 				>
-					<AnimatePresence mode="popLayout">
-						{page.kind === "pairs"
-							? page.data.map((pair, index) => (
-									<motion.section
-										key={`dismissed-${pairKey(pair.statements[0].id, pair.statements[1].id)}`}
-										{...CARD_MOTION}
-										{...cardEnter(index)}
-										data-slot="duplicate-group-item"
-										transition={{
-											...cardEnter(index).transition,
-											layout: SPRING.snappy,
-										}}
-										className="overflow-hidden rounded-xl border bg-card"
-									>
-										<GroupHeader
-											accountName={accountName(pair.statements[0])}
-											statement={pair.statements[0]}
-										/>
-										<div className="divide-y">
-											{pair.statements.map(s => {
-												const time = formatRowTime(s.datetime, true)
-												return (
-													<div key={s.id} className="px-4 py-3">
-														<Link
-															href={pathStatement(s.id)}
-															className="block min-w-0 break-words text-sm font-medium underline-offset-4 hover:underline"
-														>
-															{highlightDifferences(
-																s.description,
-																pair.statements.map(
-																	p => p.description,
-																),
-															)}
-														</Link>
-														{time ? (
-															<p className="mt-1 text-xs text-muted-foreground tabular-nums">
-																{time}
-															</p>
-														) : null}
-													</div>
-												)
-											})}
-										</div>
-										<div className="flex justify-end border-t px-4 py-2.5">
-											<Button
-												variant="ghost"
-												size="sm"
-												disabled={busy}
-												onClick={() =>
-													action(() =>
-														restoreDuplicatePair(
-															pair.statements[0].id,
-															pair.statements[1].id,
-														),
-													)
-												}
-											>
-												Restore suggestion
-											</Button>
-										</div>
-									</motion.section>
-								))
-							: page.data.map((group, index) => (
-									<motion.div
-										key={`${view}-${group.statements.map(s => s.id).join(",")}-${group.pairs.map(p => pairKey(...p)).join(",")}`}
-										{...CARD_MOTION}
-										{...cardEnter(index)}
-										data-slot="duplicate-group-item"
-										transition={{
-											...cardEnter(index).transition,
-											layout: SPRING.snappy,
-										}}
-									>
-										<DuplicateGroupCard
-											group={group}
-											ignoreDescriptions={view === "all"}
-											accountName={accountName(group.statements[0])}
-											busy={busy}
-											onReview={setReview}
-											onDismiss={(a, b) =>
-												action(() => dismissDuplicatePair(a, b))
-											}
-										/>
-									</motion.div>
+					<div className="flex flex-col gap-2">
+						<div className="relative">
+							<IconifyIcon
+								icon="lucide:search"
+								className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+							/>
+							<Input
+								aria-label="Search Statement descriptions"
+								className={cn("pl-8", filterControlClass(!!query))}
+								placeholder="Search descriptions..."
+								value={query}
+								onChange={event => updateQuery(event.target.value)}
+							/>
+						</div>
+						<FilterBar>
+							<FilterSelect
+								name="Account"
+								icon="lucide:landmark"
+								label="Filter Account"
+								value={accountId || null}
+								onValueChange={value => updateParams({ account_id: value })}
+							>
+								<SelectItem value="all">All Accounts</SelectItem>
+								{selectableAccounts(accounts ?? [], accountId).map(a => (
+									<SelectItem key={a.id} value={a.id}>
+										{a.name}
+									</SelectItem>
 								))}
-					</AnimatePresence>
-					{!page.total ? (
+							</FilterSelect>
+							<ClearFiltersButton
+								count={filterCount}
+								onClear={() => updateParams({ query: null, account_id: null })}
+							/>
+						</FilterBar>
+						<ToggleGroup
+							type="single"
+							aria-label="Duplicate view"
+							className="grid w-full grid-cols-3"
+							value={view}
+							onValueChange={value => {
+								if (
+									value === "suggested" ||
+									value === "all" ||
+									value === "dismissed"
+								)
+									updateParams({ view: value === "suggested" ? null : value })
+							}}
+						>
+							{Object.entries(VIEWS).map(([value, v]) => (
+								<ToggleGroupItem key={value} value={value} className="px-2">
+									{v.label}
+								</ToggleGroupItem>
+							))}
+						</ToggleGroup>
+					</div>
+
+					{!loaded ? null : page.total ? (
+						<div className="divide-y overflow-hidden rounded-xl border bg-card">
+							<AnimatePresence mode="popLayout">
+								{page.kind === "pairs"
+									? page.data.map((pair, index) => {
+											const id = pairId(pair)
+											return (
+												<motion.div
+													key={`dismissed-${id}`}
+													layout="position"
+													{...cardEnter(index)}
+													data-slot="duplicate-group-item"
+													exit={{
+														opacity: 0,
+														scale: 0.97,
+														transition: TRANSITION.fast,
+													}}
+													transition={{
+														...cardEnter(index).transition,
+														layout: SPRING.snappy,
+													}}
+												>
+													<QueueRow
+														statement={pair.statements[0]}
+														accountName={accountName(
+															pair.statements[0],
+														)}
+														count={pair.statements.length}
+														selected={id === activeId}
+														desktopOnlySelection={explicitId === null}
+														onSelect={() => selectItem(id)}
+													/>
+												</motion.div>
+											)
+										})
+									: page.data.map((group, index) => {
+											const id = groupId(group.statements)
+											return (
+												<motion.div
+													key={`${view}-${id}-${group.pairs.map(p => pairKey(...p)).join(",")}`}
+													layout="position"
+													{...cardEnter(index)}
+													data-slot="duplicate-group-item"
+													exit={{
+														opacity: 0,
+														scale: 0.97,
+														transition: TRANSITION.fast,
+													}}
+													transition={{
+														...cardEnter(index).transition,
+														layout: SPRING.snappy,
+													}}
+												>
+													<QueueRow
+														statement={group.statements[0]}
+														accountName={accountName(
+															group.statements[0],
+														)}
+														count={group.statements.length}
+														selected={id === activeId}
+														desktopOnlySelection={explicitId === null}
+														onSelect={() => selectItem(id)}
+													/>
+												</motion.div>
+											)
+										})}
+							</AnimatePresence>
+						</div>
+					) : (
 						<Empty className="border">
 							<EmptyHeader>
 								<EmptyMedia variant="icon">
@@ -331,52 +348,213 @@ export default function FixDuplicatesPage() {
 								</EmptyContent>
 							) : null}
 						</Empty>
+					)}
+
+					{loaded ? (
+						<PaginationFooter
+							summary={`Showing ${page.data.length} of ${page.total} ${page.kind}`}
+							page={page.current_page}
+							lastPage={page.last_page}
+						/>
 					) : null}
-					<PaginationFooter
-						summary={`Showing ${page.data.length} of ${page.total} ${page.kind}`}
-						page={page.current_page}
-						lastPage={page.last_page}
-					/>
-				</motion.div>
-			)}
+				</section>
+
+				<section
+					className={cn(
+						"min-w-0 flex-col gap-4",
+						mobileDetailOpen ? "flex" : "hidden @4xl/page:flex",
+					)}
+					aria-label="Selected duplicate group"
+				>
+					<AnimatePresence mode="popLayout" initial={false}>
+						{activeGroup ? (
+							<motion.div
+								key={`${view}-${groupId(activeGroup.statements)}-${activeGroup.pairs.map(p => pairKey(...p)).join(",")}`}
+								initial={{ opacity: 0, x: 10 }}
+								animate={{ opacity: 1, x: 0 }}
+								exit={{ opacity: 0, x: -6, transition: TRANSITION.fast }}
+								transition={TRANSITION.base}
+								className="flex flex-col gap-4"
+							>
+								<Button
+									variant="outline"
+									size="sm"
+									className="w-fit @4xl/page:hidden"
+									onClick={() => selectItem(null)}
+								>
+									<IconifyIcon
+										icon="lucide:arrow-left"
+										data-icon="inline-start"
+									/>
+									Back to duplicates
+								</Button>
+								<DuplicateGroupDetail
+									group={activeGroup}
+									ignoreDescriptions={view === "all"}
+									accountName={accountName(activeGroup.statements[0])}
+									busy={busy}
+									onReview={setReview}
+									onDismiss={(a, b) =>
+										action(async () => {
+											await dismissDuplicatePair(a, b)
+											selectItem(null)
+										})
+									}
+								/>
+							</motion.div>
+						) : activePair ? (
+							<motion.div
+								key={`dismissed-${pairId(activePair)}`}
+								initial={{ opacity: 0, x: 10 }}
+								animate={{ opacity: 1, x: 0 }}
+								exit={{ opacity: 0, x: -6, transition: TRANSITION.fast }}
+								transition={TRANSITION.base}
+								className="flex flex-col gap-4"
+							>
+								<Button
+									variant="outline"
+									size="sm"
+									className="w-fit @4xl/page:hidden"
+									onClick={() => selectItem(null)}
+								>
+									<IconifyIcon
+										icon="lucide:arrow-left"
+										data-icon="inline-start"
+									/>
+									Back to duplicates
+								</Button>
+								<SeparatePairDetail
+									pair={activePair}
+									accountName={accountName(activePair.statements[0])}
+									busy={busy}
+									onRestore={() =>
+										action(async () => {
+											await restoreDuplicatePair(
+												activePair.statements[0].id,
+												activePair.statements[1].id,
+											)
+											selectItem(null)
+										})
+									}
+								/>
+							</motion.div>
+						) : loaded && page.total > 0 ? (
+							<motion.div
+								key="empty"
+								initial={{ opacity: 0, y: 6 }}
+								animate={{ opacity: 1, y: 0 }}
+								exit={{ opacity: 0, y: -4, transition: TRANSITION.fast }}
+								transition={TRANSITION.base}
+							>
+								<Empty className="border">
+									<EmptyHeader>
+										<EmptyMedia variant="icon">
+											<IconifyIcon icon={VIEWS[view].icon} />
+										</EmptyMedia>
+										<EmptyTitle>Select a duplicate group</EmptyTitle>
+										<EmptyDescription>
+											Choose which Statement to keep and which to delete.
+										</EmptyDescription>
+									</EmptyHeader>
+								</Empty>
+							</motion.div>
+						) : null}
+					</AnimatePresence>
+				</section>
+			</div>
+
 			<DuplicateReviewDialog
 				input={review}
 				isOpen={review !== null}
 				setIsOpen={open => {
 					if (!open) setReview(null)
 				}}
-				onFixed={() => setReview(null)}
+				onFixed={() => {
+					setReview(null)
+					selectItem(null)
+				}}
 			/>
 		</PageContent>
 	)
 }
 
-function GroupHeader({
+function QueueRow({
+	statement,
+	accountName,
+	count,
+	selected,
+	desktopOnlySelection,
+	onSelect,
+}: {
+	statement?: DuplicateStatement
+	accountName: string
+	count: number
+	selected: boolean
+	desktopOnlySelection: boolean
+	onSelect: () => void
+}) {
+	return (
+		<button
+			type="button"
+			onClick={onSelect}
+			aria-pressed={selected && !desktopOnlySelection}
+			className={cn(
+				"relative flex w-full cursor-pointer flex-col gap-1 px-3.5 py-2.5 text-left transition-colors duration-150 ease-out hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+				selected &&
+					(desktopOnlySelection
+						? "@4xl/page:bg-muted/70 @4xl/page:before:absolute @4xl/page:before:inset-y-0 @4xl/page:before:left-0 @4xl/page:before:w-0.5 @4xl/page:before:bg-primary"
+						: "bg-muted/70 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary"),
+			)}
+		>
+			<span className="flex items-baseline justify-between gap-3 text-sm">
+				<span className="min-w-0 truncate font-medium text-foreground">
+					{statement?.description ?? ""}
+				</span>
+				<span className="shrink-0 font-semibold text-foreground tabular-nums">
+					{formatCurrency(statement?.amount ?? 0)}
+				</span>
+			</span>
+			<span className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+				<span className="flex min-w-0 items-center gap-2">
+					<span className="truncate">{accountName}</span>
+					{count > 2 ? <Badge variant="secondary">{count} Statements</Badge> : null}
+				</span>
+				<span className="shrink-0 tabular-nums">
+					{dayLabel((statement?.datetime ?? "").slice(0, 10))}
+				</span>
+			</span>
+		</button>
+	)
+}
+
+function DetailHeader({
 	accountName,
 	statement,
-	children,
+	count,
 }: {
 	accountName: string
 	statement?: DuplicateStatement
-	children?: React.ReactNode
+	count: number
 }) {
 	return (
-		<div className="flex items-baseline justify-between gap-4 border-b bg-muted/20 px-4 py-2.5">
-			<div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-				<h2 className="text-sm font-medium text-foreground">{accountName}</h2>
-				<span className="text-xs text-muted-foreground">
-					{dayLabel((statement?.datetime ?? "").slice(0, 10))}
+		<div className="flex flex-col gap-1 border-b pb-4">
+			<div className="flex items-baseline justify-between gap-4">
+				<h2 className="min-w-0 truncate text-lg leading-snug font-semibold tracking-tight text-foreground">
+					{accountName}
+				</h2>
+				<span className="shrink-0 text-lg leading-snug font-semibold tracking-tight tabular-nums">
+					{formatCurrency(statement?.amount ?? 0)}
 				</span>
-				{children}
 			</div>
-			<span className="shrink-0 text-sm font-semibold text-foreground tabular-nums">
-				{formatCurrency(statement?.amount ?? 0)}
-			</span>
+			<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
+				<span>{dayLabel((statement?.datetime ?? "").slice(0, 10))}</span>
+				<span>{pluralize(count, "Statement")}</span>
+			</div>
 		</div>
 	)
 }
 
-function DuplicateGroupCard({
+function DuplicateGroupDetail({
 	group,
 	ignoreDescriptions,
 	accountName,
@@ -396,14 +574,16 @@ function DuplicateGroupCard({
 	const canDelete = (keepId: string, id: string) =>
 		keepId !== id &&
 		(ignoreDescriptions || group.pairs.some(p => pairKey(...p) === pairKey(keepId, id)))
+
 	return (
-		<section className="overflow-hidden rounded-xl border bg-card">
-			<GroupHeader accountName={accountName} statement={group.statements[0]}>
-				{group.statements.length > 2 ? (
-					<Badge variant="secondary">{group.statements.length} Statements</Badge>
-				) : null}
-			</GroupHeader>
-			<div className="divide-y">
+		<>
+			<DetailHeader
+				accountName={accountName}
+				statement={group.statements[0]}
+				count={group.statements.length}
+			/>
+
+			<div className="divide-y overflow-hidden rounded-xl border bg-card">
 				{group.statements.map(s => {
 					const time = formatRowTime(s.datetime, true)
 					const allocCount = group.allocationCounts[s.id] ?? 0
@@ -411,7 +591,7 @@ function DuplicateGroupCard({
 						<div
 							key={s.id}
 							className={cn(
-								"relative flex flex-col gap-2.5 px-4 py-3 transition-colors duration-150 ease-out sm:flex-row sm:items-center sm:justify-between sm:gap-4",
+								"relative flex flex-col gap-2.5 px-3.5 py-3 transition-colors duration-150 ease-out @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4",
 								kept === s.id &&
 									"bg-muted/60 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary",
 								deleted.includes(s.id) && "bg-muted/20",
@@ -502,7 +682,8 @@ function DuplicateGroupCard({
 					)
 				})}
 			</div>
-			<div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-2.5">
+
+			<div className="flex flex-wrap items-center justify-between gap-3">
 				<p className="text-xs text-muted-foreground">
 					{kept ? `Keeping 1, deleting ${deleted.length}` : "Choose one to keep"}
 				</p>
@@ -529,7 +710,59 @@ function DuplicateGroupCard({
 					</Button>
 				</div>
 			</div>
-		</section>
+		</>
+	)
+}
+
+function SeparatePairDetail({
+	pair,
+	accountName,
+	busy,
+	onRestore,
+}: {
+	pair: DismissedPair
+	accountName: string
+	busy: boolean
+	onRestore: () => void
+}) {
+	return (
+		<>
+			<DetailHeader
+				accountName={accountName}
+				statement={pair.statements[0]}
+				count={pair.statements.length}
+			/>
+
+			<div className="divide-y overflow-hidden rounded-xl border bg-card">
+				{pair.statements.map(s => {
+					const time = formatRowTime(s.datetime, true)
+					return (
+						<div key={s.id} className="px-3.5 py-3">
+							<Link
+								href={pathStatement(s.id)}
+								className="block min-w-0 break-words text-sm font-medium underline-offset-4 hover:underline"
+							>
+								{highlightDifferences(
+									s.description,
+									pair.statements.map(p => p.description),
+								)}
+							</Link>
+							{time ? (
+								<p className="mt-1 text-xs text-muted-foreground tabular-nums">
+									{time}
+								</p>
+							) : null}
+						</div>
+					)
+				})}
+			</div>
+
+			<div className="flex justify-end">
+				<Button variant="outline" size="sm" disabled={busy} onClick={onRestore}>
+					Restore suggestion
+				</Button>
+			</div>
+		</>
 	)
 }
 

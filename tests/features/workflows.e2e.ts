@@ -888,17 +888,40 @@ const deleteRadio = (page: Page, description: string) =>
 const deletion = (page: Page) =>
 	page.getByRole("dialog", { name: "Delete duplicate Statements", exact: true })
 
+const duplicateQueue = (page: Page) =>
+	page.getByRole("region", { name: "Duplicate groups", exact: true })
+const duplicateDetail = (page: Page) =>
+	page.getByRole("region", { name: "Selected duplicate group", exact: true })
+
+/** Opens a duplicate group in the detail pane (already open on desktop if first; tapped on mobile). */
+async function openDuplicateGroup(page: Page, description: string, isMobile: boolean) {
+	if (isMobile) {
+		const back = page.getByRole("button", { name: "Back to duplicates", exact: true })
+		if (await back.isVisible()) await back.click()
+		await duplicateQueue(page)
+			.getByRole("button", { name: new RegExp(description) })
+			.click()
+	} else {
+		await duplicateQueue(page)
+			.getByRole("button", { name: new RegExp(description) })
+			.click()
+	}
+}
+
 /** Keeps DON DON DONKI 8821 PURCHASE and deletes DON DON DONKI PURCHASE 8821. */
-async function chooseDonki(page: Page) {
+async function chooseDonki(page: Page, isMobile = false) {
 	await page.goto("/allocator/duplicates")
+	if (isMobile) await openDuplicateGroup(page, "DON DON DONKI", true)
 	await keepRadio(page, "DON DON DONKI 8821 PURCHASE").click()
 	await deleteRadio(page, "DON DON DONKI PURCHASE 8821").click()
 }
 
 test("Fix Duplicates: Review deletion waits for one Keep and one Delete, shows both, and keeps the choices after Cancel", async ({
 	page,
+	isMobile,
 }) => {
 	await page.goto("/allocator/duplicates")
+	if (isMobile) await openDuplicateGroup(page, "DON DON DONKI", true)
 	const review = page.getByRole("button", { name: "Review deletion", exact: true }).first()
 	await expect(review).toBeDisabled()
 	await keepRadio(page, "DON DON DONKI 8821 PURCHASE").click()
@@ -920,8 +943,15 @@ test("Fix Duplicates: Review deletion waits for one Keep and one Delete, shows b
 
 test("Fix Duplicates: keep, delete, review and cancel all work from the keyboard", async ({
 	page,
+	isMobile,
 }) => {
 	await page.goto("/allocator/duplicates")
+	if (isMobile) {
+		await duplicateQueue(page)
+			.getByRole("button", { name: /DON DON DONKI/ })
+			.focus()
+		await page.keyboard.press("Enter")
+	}
 	await keepRadio(page, "DON DON DONKI 8821 PURCHASE").focus()
 	await page.keyboard.press("Space")
 	await expect(keepRadio(page, "DON DON DONKI 8821 PURCHASE")).toBeChecked()
@@ -938,7 +968,11 @@ test("Fix Duplicates: keep, delete, review and cancel all work from the keyboard
 })
 
 /** Closes the DON DON DONKI review with `close`, then reviews a second pair on another group. */
-async function reviewAfterClosing(page: Page, close: "Cancel" | "Delete 1 Statement") {
+async function reviewAfterClosing(
+	page: Page,
+	close: "Cancel" | "Delete 1 Statement",
+	isMobile: boolean,
+) {
 	{
 		await seed(
 			page,
@@ -965,16 +999,16 @@ async function reviewAfterClosing(page: Page, close: "Cancel" | "Delete 1 Statem
 				],
 			}),
 		)
-		await chooseDonki(page)
+		await chooseDonki(page, isMobile)
 		await page.getByRole("button", { name: "Review deletion", exact: true }).first().click()
 		await expect(deletion(page)).toBeVisible()
 		await deletion(page).getByRole("button", { name: close, exact: true }).click()
 		await expect(page.getByRole("dialog")).toHaveCount(0)
 
+		await openDuplicateGroup(page, "QUICKEXIT PROBE", isMobile)
 		await keepRadio(page, "QUICKEXIT PROBE 5511 SECONDARY").click()
 		await deleteRadio(page, "SECONDARY 5511 QUICKEXIT PROBE").click()
-		const reviews = page.getByRole("button", { name: "Review deletion", exact: true })
-		await reviews.nth((await reviews.count()) - 1).click()
+		await page.getByRole("button", { name: "Review deletion", exact: true }).click()
 		await expect(deletion(page)).toContainText("QUICKEXIT PROBE 5511 SECONDARY")
 		await expect(deletion(page)).toContainText("SECONDARY 5511 QUICKEXIT PROBE")
 		await expect(
@@ -990,25 +1024,28 @@ async function reviewAfterClosing(page: Page, close: "Cancel" | "Delete 1 Statem
 
 test("Fix Duplicates: after the review closes with Cancel, it is gone and reopening it for another pair shows only that pair", async ({
 	page,
+	isMobile,
 }) => {
-	await reviewAfterClosing(page, "Cancel")
+	await reviewAfterClosing(page, "Cancel", isMobile)
 })
 
 test("Fix Duplicates: after the review closes with Delete 1 Statement, it is gone and reopening it for another pair shows only that pair", async ({
 	page,
+	isMobile,
 }) => {
-	await reviewAfterClosing(page, "Delete 1 Statement")
+	await reviewAfterClosing(page, "Delete 1 Statement", isMobile)
 })
 
 test("Fix Duplicates: keeping one Statement moves the other's Allocations to it and deletes the other", async ({
 	page,
+	isMobile,
 }) => {
 	await page.goto("/allocator")
 	await checkbox(page, donkiA).click()
 	await expectSelection(page, "1 selected · -$28.90")
 	await createRecord(page, "Dup allocation dinner")
 
-	await chooseDonki(page)
+	await chooseDonki(page, isMobile)
 	await page.getByRole("button", { name: "Review deletion", exact: true }).click()
 	await expect(
 		deletion(page).getByText("Move the duplicate’s Allocations to the kept Statement."),
@@ -1035,6 +1072,7 @@ test("Fix Duplicates: keeping one Statement moves the other's Allocations to it 
 
 test("Fix Duplicates: restoring a pair marked Separate suggests its Statements again, after a reload too", async ({
 	page,
+	isMobile,
 }) => {
 	// The DON DON DONKI pair, a strong match, marked Separate instead of the GRAB RIDE pair.
 	await seed(
@@ -1049,10 +1087,14 @@ test("Fix Duplicates: restoring a pair marked Separate suggests its Statements a
 		page.getByText("No duplicates found", { exact: true }).filter({ visible: true }),
 	).toBeVisible()
 	await page.goto("/allocator/duplicates?view=dismissed")
-	await expect(page.getByText("DON DON DONKI PURCHASE 8821").first()).toBeVisible()
+	if (isMobile) await openDuplicateGroup(page, "DON DON DONKI", true)
+	await expect(duplicateDetail(page).getByText("DON DON DONKI PURCHASE 8821")).toBeVisible()
 	await page.getByRole("button", { name: "Restore suggestion", exact: true }).click()
-	await expect(page.getByText("Nothing marked separate", { exact: true })).toBeVisible()
+	await expect(
+		page.getByText("Nothing marked separate", { exact: true }).filter({ visible: true }),
+	).toBeVisible()
 	await page.goto("/allocator/duplicates?query=DONKI")
+	if (isMobile) await openDuplicateGroup(page, "DON DON DONKI", true)
 	await expect(keepRadio(page, "DON DON DONKI PURCHASE 8821")).toBeVisible()
 	await expect(keepRadio(page, "DON DON DONKI 8821 PURCHASE")).toBeVisible()
 	await page.reload()
@@ -1062,8 +1104,9 @@ test("Fix Duplicates: restoring a pair marked Separate suggests its Statements a
 
 test("Fix Duplicates: repeated confirms while the review saves delete the duplicate once", async ({
 	page,
+	isMobile,
 }) => {
-	await chooseDonki(page)
+	await chooseDonki(page, isMobile)
 	await page.getByRole("button", { name: "Review deletion", exact: true }).click()
 	const confirm = deletion(page).getByRole("button", { name: "Delete 1 Statement", exact: true })
 	await expect(confirm).toBeEnabled()
@@ -1081,6 +1124,7 @@ test("Fix Duplicates: repeated confirms while the review saves delete the duplic
 
 test("Duplicate badge: marks each possible duplicate Statement and links to its own pair in Fix Duplicates", async ({
 	page,
+	isMobile,
 }) => {
 	await page.goto("/statements?per_page=100")
 	for (const description of ["DON DON DONKI PURCHASE 8821", "DON DON DONKI 8821 PURCHASE"])
@@ -1097,9 +1141,17 @@ test("Duplicate badge: marks each possible duplicate Statement and links to its 
 	await badge.first().click()
 	await expect(page).toHaveURL(/\/allocator\/duplicates\?statement_id=/)
 	await expect(keepRadio(page, "DON DON DONKI PURCHASE 8821")).toBeVisible()
-	await page.getByRole("button", { name: /^Clear/ }).click()
-	await expect(page).toHaveURL("/allocator/duplicates")
-	await expect(keepRadio(page, "DON DON DONKI PURCHASE 8821")).toBeVisible()
+	if (isMobile) {
+		await page.getByRole("button", { name: "Back to duplicates", exact: true }).click()
+		await expect(page).toHaveURL("/allocator/duplicates")
+		await expect(
+			duplicateQueue(page).getByRole("button", { name: /DON DON DONKI/ }),
+		).toBeVisible()
+	} else {
+		await page.getByRole("button", { name: /^Clear/ }).click()
+		await expect(page).toHaveURL("/allocator/duplicates")
+		await expect(keepRadio(page, "DON DON DONKI PURCHASE 8821")).toBeVisible()
+	}
 })
 
 /** The populated workspace once the bank copy of its Pending Statement has arrived. */
@@ -1244,12 +1296,12 @@ test("Replace badge: Not a match clears it, and Suggest again brings it back", a
 	await expect(page.getByRole("heading", { name: "Likely bank copy", exact: true })).toBeVisible()
 })
 
-test("Duplicate badge: disappears once the pair is resolved", async ({ page }) => {
+test("Duplicate badge: disappears once the pair is resolved", async ({ page, isMobile }) => {
 	await page.goto("/statements?per_page=100")
 	await expect(
 		page.getByRole("main").getByRole("link", { name: "Duplicate?" }).filter({ visible: true }),
 	).toHaveCount(2)
-	await chooseDonki(page)
+	await chooseDonki(page, isMobile)
 	await page.getByRole("button", { name: "Review deletion", exact: true }).click()
 	await deletion(page).getByRole("button", { name: "Delete 1 Statement", exact: true }).click()
 	await expect(deletion(page)).toHaveCount(0)
@@ -1267,21 +1319,29 @@ test("Fix Duplicates: typing in the search narrows the list, and one Back undoes
 }) => {
 	await page.goto("/allocator/duplicates?view=all")
 	const search = page.getByRole("textbox", { name: "Search Statement descriptions" })
-	await expect(statementLink(page, "GRAB RIDE 7712").first()).toBeVisible()
+	await expect(duplicateQueue(page).getByRole("button", { name: /GRAB RIDE 7712/ })).toBeVisible()
 	const entries = await page.evaluate(() => history.length)
 	await search.pressSequentially("DONKI", { delay: 40 })
 	await expect(page).toHaveURL(/query=DONKI$/)
-	await expect(statementLink(page, "GRAB RIDE 7712")).toHaveCount(0)
-	await expect(statementLink(page, "DON DON DONKI PURCHASE 8821").first()).toBeVisible()
+	await expect(duplicateQueue(page).getByRole("button", { name: /GRAB RIDE 7712/ })).toHaveCount(
+		0,
+	)
+	await expect(
+		duplicateQueue(page).getByRole("button", { name: /DON DON DONKI PURCHASE 8821/ }),
+	).toBeVisible()
 	expect(await page.evaluate(() => history.length)).toBe(entries + 1)
 	await page.goBack()
 	await expect(page).not.toHaveURL(/query=/)
 	await expect(search).toHaveValue("")
-	await expect(statementLink(page, "GRAB RIDE 7712").first()).toBeVisible()
+	await expect(duplicateQueue(page).getByRole("button", { name: /GRAB RIDE 7712/ })).toBeVisible()
 })
 
-test("Fix Duplicates: Statement times read in the shared 12-hour format", async ({ page }) => {
+test("Fix Duplicates: Statement times read in the shared 12-hour format", async ({
+	page,
+	isMobile,
+}) => {
 	await page.goto("/allocator/duplicates")
+	if (isMobile) await openDuplicateGroup(page, "DON DON DONKI", true)
 	// DON DON DONKI was at 09:14.
 	await expect(page.getByText("9:14 AM", { exact: true }).first()).toBeVisible()
 	await expect(page.getByText(/09:14/)).toHaveCount(0)
@@ -1290,8 +1350,8 @@ test("Fix Duplicates: Statement times read in the shared 12-hour format", async 
 test("Duplicate review: opens and closes with motion, and without movement under reduced motion", {
 	tag: "@motion",
 	annotation: { type: "modal", description: "src/components/dialogs/duplicate-review.tsx" },
-}, async ({ page }) => {
-	await chooseDonki(page)
+}, async ({ page, isMobile }) => {
+	await chooseDonki(page, isMobile)
 	const review = page.getByRole("button", { name: "Review deletion", exact: true })
 	await expect(review).toBeEnabled()
 	await expectModalMotion(page, deletion(page), {
@@ -1315,9 +1375,9 @@ test("Fix Duplicates: duplicate groups and Separate pairs enter as a cascade, an
 		index: 0,
 		is_pending: 0,
 	}))
-	/** One description from each group, in visible order once they have entered. */
+	/** One description from each group in the queue, in visible order once they have entered. */
 	const record = async (texts: string[], reveal: () => Promise<unknown>) =>
-		(await paintedTexts(page, page, texts, reveal, 1200)).toSorted(
+		(await paintedTexts(page, duplicateQueue(page), texts, reveal, 1200)).toSorted(
 			(a, b) => (a.frames.at(-1)?.y ?? 0) - (b.frames.at(-1)?.y ?? 0),
 		)
 	for (const reducedMotion of ["no-preference", "reduce"] as const) {
