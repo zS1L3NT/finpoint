@@ -7,7 +7,7 @@ import {
 } from "@/components/form/field"
 import { Button } from "@/components/ui/button"
 import { FieldDescription } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
+import { InputGroup, InputGroupInput } from "@/components/ui/input-group"
 import {
 	baseCurrency,
 	type Currency,
@@ -17,22 +17,192 @@ import {
 } from "@/lib/currencies"
 import { cn } from "@/lib/utils"
 
-type Props = FormFieldProps & {
-	ariaLabel?: string
-	value: number
+type AmountInputProps = {
+	/** Empty while undefined. */
+	value?: number
 	currency?: Currency
-	placeholder?: string
 	min?: number
 	max?: number
-	suffix?: React.ReactNode
-	hint?: React.ReactNode
-	incomplete?: boolean
+	/** The sign of a number typed into the empty box; one typed over another keeps the other's. */
+	usualSign?: 1 | -1
+	/** Shows a whole amount with its decimals too. */
+	padded?: boolean
 	onChange: (value: number) => void
+	/** Told when the box is emptied; without it the last amount stands. */
+	onClear?: () => void
 }
 
-// An exiting card can still render once with its value gone, so a missing one stays plain text.
-const format = (value: number, decimals: number) =>
-	typeof value === "number" && !Number.isInteger(value) ? value.toFixed(decimals) : `${value}`
+type Props = FormFieldProps &
+	Omit<AmountInputProps, "padded"> & {
+		ariaLabel?: string
+		placeholder?: string
+		/** Replaces the currency's symbol. */
+		prefix?: React.ReactNode
+		/** Follows the digits: the same amount in another currency. */
+		equivalent?: React.ReactNode
+		suffix?: React.ReactNode
+		hint?: React.ReactNode
+		incomplete?: boolean
+	}
+
+// An exiting card can still render once with its value gone, so a missing one is an empty box.
+const format = (value: number | undefined, decimals: number, padded?: boolean) =>
+	value === undefined
+		? ""
+		: Number.isInteger(value) && !padded
+			? `${value}`
+			: value.toFixed(decimals)
+
+/** The text of an amount while it is typed, and the props of the input that takes it. */
+function useAmountInput({
+	value,
+	currency = baseCurrency(),
+	min,
+	max,
+	usualSign,
+	padded,
+	onChange,
+	onClear,
+}: AmountInputProps) {
+	const decimals = currencyDecimals(currency)
+	const lowest = min ?? Number.NEGATIVE_INFINITY
+	const highest = max ?? Number.POSITIVE_INFINITY
+	const formatted = format(value, decimals, padded)
+	const [text, setText] = useState(formatted)
+	const synced = useRef(value)
+
+	const typeText = (typed: string, inputType = "") => {
+		const negative = text ? text.startsWith("-") : usualSign === -1
+		const keepsSign = usualSign && /^[\d.]/.test(typed) && !inputType.startsWith("delete")
+		commitText(negative && keepsSign ? `-${typed}` : typed)
+	}
+
+	const commitText = (raw: string) => {
+		if (lowest >= 0 && raw.startsWith("-")) {
+			return
+		}
+
+		if (raw === "" || raw === "-") {
+			setText(raw)
+			if (raw === "" && onClear) {
+				synced.current = undefined
+				onClear()
+			}
+			return
+		}
+
+		if ((decimals ? /^-?\d*\.?\d{0,2}$/ : /^-?\d*$/).test(raw)) {
+			setText(raw)
+			const next = Number(raw)
+			if (!Number.isNaN(next)) {
+				synced.current = next
+				onChange(next || 0)
+			}
+		}
+	}
+
+	const stepValue = (direction: -1 | 1) => {
+		const next = Math.min(
+			highest,
+			Math.max(
+				lowest,
+				roundCurrency((Number(text) || 0) + 10 ** -decimals * direction, currency),
+			),
+		)
+		setText(format(next, decimals))
+		onChange(next)
+	}
+
+	useEffect(() => {
+		if ((synced.current || 0) !== (value || 0)) {
+			synced.current = value
+			setText(format(value, decimals, padded))
+		}
+	}, [value, decimals, padded])
+
+	return {
+		text,
+		formatted,
+		commitText,
+		canBeNegative: lowest < 0,
+		input: {
+			type: "text",
+			inputMode: decimals ? "decimal" : "numeric",
+			value: text,
+			onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+				typeText(e.target.value, (e.nativeEvent as InputEvent).inputType),
+			onKeyDown: (e: React.KeyboardEvent) => {
+				if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+					e.preventDefault()
+					stepValue(e.key === "ArrowUp" ? 1 : -1)
+				}
+			},
+		} as const,
+	}
+}
+
+/** An input as wide as its text, so what follows it sits right after the digits. */
+function FittedInput({ className, ...props }: React.ComponentProps<typeof InputGroupInput>) {
+	return (
+		<span
+			data-text={props.value || props.placeholder}
+			className="relative inline-grid max-w-full min-w-0 after:invisible after:overflow-hidden after:pr-0.5 after:whitespace-pre after:content-[attr(data-text)]"
+		>
+			<InputGroupInput
+				{...props}
+				className={cn(
+					"absolute inset-0 h-auto p-0 text-[length:inherit] leading-[inherit] md:text-[length:inherit] md:leading-[inherit]",
+					className,
+				)}
+			/>
+		</span>
+	)
+}
+
+/** An amount typed inside another field's box, whose sign it takes. */
+export function InlineAmount({
+	id,
+	label,
+	placeholder,
+	invalid,
+	incomplete,
+	negative,
+	...props
+}: Omit<AmountInputProps, "min" | "max" | "usualSign" | "padded"> & {
+	id: string
+	label: string
+	placeholder?: string
+	invalid?: boolean
+	incomplete?: boolean
+	negative?: boolean
+}) {
+	const { text, commitText, input } = useAmountInput({ ...props, min: 0, padded: true })
+	return (
+		<label
+			className={cn(
+				"inline-flex max-w-full min-w-0 cursor-text rounded border border-foreground/15 bg-foreground/5 px-1.5 text-xs/[1.125rem] font-normal text-muted-foreground transition-colors duration-120 ease-out focus-within:border-ring focus-within:text-foreground focus-within:ring-2 focus-within:ring-ring/30 hover:border-foreground/30 hover:text-foreground max-sm:px-2 max-sm:py-0.5",
+				invalid
+					? "border-destructive"
+					: incomplete && "border-amber-600/60 bg-amber-500/10 dark:border-amber-400/60",
+			)}
+		>
+			<FittedInput
+				{...input}
+				id={id}
+				name={id}
+				value={
+					text &&
+					`${negative ? "-" : ""}${currencySymbol(props.currency ?? baseCurrency())}${text}`
+				}
+				onChange={e => commitText(e.target.value.replace(/[^\d.]/g, ""))}
+				data-slot="inline-amount"
+				placeholder={placeholder}
+				aria-label={label}
+				aria-invalid={invalid}
+			/>
+		</label>
+	)
+}
 
 export default function AmountField({
 	id,
@@ -48,52 +218,28 @@ export default function AmountField({
 	placeholder,
 	min,
 	max,
+	usualSign,
+	prefix,
+	equivalent,
 	suffix,
 	hint,
 	incomplete,
 	onChange,
+	onClear,
 }: Props) {
-	const decimals = currencyDecimals(currency)
-	const symbol = currencySymbol(currency)
-	const [text, setText] = useState(() => format(value, decimals))
-	const synced = useRef(value)
+	const { text, formatted, commitText, canBeNegative, input } = useAmountInput({
+		value,
+		currency,
+		min,
+		max,
+		usualSign,
+		onChange,
+		onClear,
+	})
 
-	const canBeNegative = min === undefined || min < 0
 	const invalid = !!errors?.length
-	const autopopulatedHint = text === format(value, decimals) ? autopopulated : undefined
+	const autopopulatedHint = text === formatted ? autopopulated : undefined
 	const negative = text.startsWith("-")
-
-	const commitText = (raw: string) => {
-		if (!canBeNegative && raw.startsWith("-")) {
-			return
-		}
-
-		if (raw === "" || raw === "-") {
-			setText(raw)
-			return
-		}
-
-		if ((decimals ? /^-?\d*\.?\d{0,2}$/ : /^-?\d*$/).test(raw)) {
-			setText(raw)
-			const next = Number(raw)
-			if (!Number.isNaN(next)) {
-				synced.current = next
-				onChange(next)
-			}
-		}
-	}
-
-	const stepValue = (direction: -1 | 1) => {
-		const next = Math.min(
-			max ?? Number.POSITIVE_INFINITY,
-			Math.max(
-				min ?? Number.NEGATIVE_INFINITY,
-				roundCurrency((Number(text) || 0) + 10 ** -decimals * direction, currency),
-			),
-		)
-		setText(format(next, decimals))
-		onChange(next)
-	}
 
 	const toggleSign = () => {
 		if (negative) {
@@ -104,12 +250,7 @@ export default function AmountField({
 		commitText(text === "" || text === "0" ? "-" : `-${text}`)
 	}
 
-	useEffect(() => {
-		if (synced.current !== value) {
-			synced.current = value
-			setText(format(value, decimals))
-		}
-	}, [value, decimals])
+	const Amount = equivalent ? FittedInput : InputGroupInput
 
 	return (
 		<FormField
@@ -121,71 +262,81 @@ export default function AmountField({
 			disabled={disabled}
 			className={className}
 		>
-			<div className="flex min-w-0 items-center gap-2">
-				<div className="relative min-w-0 flex-1">
-					<span
-						className={cn(
-							"pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-sm text-muted-foreground select-none md:text-xs/relaxed",
-						)}
-					>
-						{symbol}
+			<InputGroup
+				className={cn(
+					"h-auto min-h-7 cursor-text",
+					equivalent && "max-sm:min-h-9",
+					invalid
+						? "border-destructive"
+						: incomplete
+							? INCOMPLETE_BORDER
+							: autopopulatedHint
+								? AUTOPOPULATED_BORDER
+								: null,
+				)}
+				onMouseDown={e => {
+					// Keeps the focus where it is until the click moves it.
+					if (!(e.target as Element).closest("button, input, label")) e.preventDefault()
+				}}
+				onClick={e => {
+					const target = e.target as Element
+					if (!e.currentTarget.contains(target) || target.closest("button, input, label"))
+						return
+					const input = e.currentTarget.querySelector<HTMLInputElement>(
+						"[data-slot=input-group-control]",
+					)
+					input?.focus()
+					input?.setSelectionRange(text.length, text.length)
+				}}
+			>
+				{prefix ?? (
+					<span className="pl-2.5 text-sm text-muted-foreground select-none md:text-xs/relaxed">
+						{currencySymbol(currency)}
 					</span>
-					<Input
+				)}
+				<div
+					className={cn(
+						"flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5 py-0.5 pr-2 pl-1.5 text-sm/5 tabular-nums md:text-xs/5",
+						equivalent && text && "font-medium",
+					)}
+				>
+					<Amount
+						{...input}
 						id={id}
 						name={id}
-						type="text"
-						inputMode={decimals ? "decimal" : "numeric"}
 						placeholder={placeholder}
 						aria-label={ariaLabel}
 						min={min}
 						max={max}
-						value={text}
-						onChange={e => commitText(e.target.value)}
-						onKeyDown={e => {
-							if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-								e.preventDefault()
-								stepValue(e.key === "ArrowUp" ? 1 : -1)
-							}
-						}}
 						aria-invalid={invalid}
 						aria-describedby={
 							autopopulatedHint && !invalid ? `${id}-autopopulated` : undefined
 						}
 						disabled={disabled}
-						className={cn(
-							"tabular-nums",
-							symbol === "$" ? "pl-6" : symbol.length > 1 ? "pl-10" : "pl-7",
-							canBeNegative ? "pr-10" : null,
-							invalid
-								? "border-destructive"
-								: incomplete
-									? INCOMPLETE_BORDER
-									: autopopulatedHint
-										? AUTOPOPULATED_BORDER
-										: null,
-						)}
+						className="h-auto p-0"
 					/>
-					{canBeNegative ? (
-						<Button
-							type="button"
-							variant="ghost"
-							size="xs"
-							className="absolute top-1/2 right-1 h-5 -translate-y-1/2 px-1.5 font-mono text-[0.6875rem] text-muted-foreground hover:text-foreground"
-							aria-label={negative ? "Make amount positive" : "Make amount negative"}
-							title={negative ? "Make amount positive" : "Make amount negative"}
-							disabled={disabled}
-							onClick={toggleSign}
-						>
-							+/-
-						</Button>
-					) : null}
+					{equivalent}
 				</div>
 				{suffix ? (
-					<span className="min-w-20 shrink-0 text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+					<span className="shrink-0 pr-2 text-xs text-muted-foreground tabular-nums">
 						{suffix}
 					</span>
 				) : null}
-			</div>
+				{canBeNegative ? (
+					<Button
+						type="button"
+						variant="ghost"
+						size="xs"
+						className="mr-1 h-5 shrink-0 px-1.5 text-[0.6875rem] leading-none tracking-wide text-muted-foreground hover:text-foreground"
+						aria-label={negative ? "Make amount positive" : "Make amount negative"}
+						title={negative ? "Make amount positive" : "Make amount negative"}
+						disabled={disabled}
+						onClick={toggleSign}
+					>
+						+/-
+					</Button>
+				) : null}
+			</InputGroup>
 			{hint ? <FieldDescription className="tabular-nums">{hint}</FieldDescription> : null}
 		</FormField>
 	)

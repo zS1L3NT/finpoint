@@ -5,8 +5,10 @@
 // the order is newest first (D-044).
 
 import { type AccountRow, type AllocationRow, db, type StatementRow } from "@/data/db"
+import { addForeign, type ForeignMoney, roundCurrency } from "@/lib/currencies"
 import { round2 } from "@/lib/utils"
 import { type PendingPair, pendingPairs } from "@/logic/pending-copies"
+import { nativeShare } from "@/logic/record-currency"
 
 const CARD_NUMBER = /\b\d{4}-\d{4}-\d{4}-(\d{4})\b/g
 
@@ -21,14 +23,17 @@ export function unmaskDescription(edited: string, stored: string): string {
 	)
 }
 
-export type StatementTotals = Map<string, { sum: number; count: number }>
+export type StatementTotals = Map<string, { sum: number; count: number; foreign?: ForeignMoney[] }>
 
 export function tallyStatementAllocations(allocations: AllocationRow[]): StatementTotals {
 	const totals: StatementTotals = new Map()
 	for (const allocation of allocations) {
-		const entry = totals.get(allocation.statement_id) ?? { sum: 0, count: 0 }
+		const entry: { sum: number; count: number; foreign?: ForeignMoney[] } = totals.get(
+			allocation.statement_id,
+		) ?? { sum: 0, count: 0 }
 		entry.sum = round2(entry.sum + allocation.amount)
 		entry.count++
+		if (allocation.currency) entry.foreign = addForeign(entry.foreign ?? [], allocation)
 		totals.set(allocation.statement_id, entry)
 	}
 	return totals
@@ -36,6 +41,20 @@ export function tallyStatementAllocations(allocations: AllocationRow[]): Stateme
 
 export function allocableAmount(statement: StatementRow, totals: StatementTotals) {
 	return round2(statement.amount - (totals.get(statement.id)?.sum ?? 0))
+}
+
+/** What is left in the Statement's own currency; base Allocations count at the Statement's rate. */
+export function allocableNativeAmount(statement: StatementRow, totals: StatementTotals) {
+	const { currency, native_amount } = statement
+	if (!currency || native_amount === undefined) return undefined
+	const { sum = 0, foreign = [] } = totals.get(statement.id) ?? {}
+	const same = foreign.find(money => money.currency === currency)
+	return roundCurrency(
+		native_amount -
+			(same?.native_amount ?? 0) -
+			nativeShare(statement, round2(sum - (same?.amount ?? 0))),
+		currency,
+	)
 }
 
 /** Whether what is `left` of a Statement has passed zero: its Allocations add up to more than it. */
@@ -66,6 +85,7 @@ export function enrichStatement(
 		currency: statement.currency,
 		native_amount: statement.native_amount,
 		allocable_amount: allocable,
+		allocable_native_amount: allocableNativeAmount(statement, totals),
 		allocation_count: entry.count,
 		is_pending: statement.is_pending === 1,
 		is_unallocated: allocable !== 0,

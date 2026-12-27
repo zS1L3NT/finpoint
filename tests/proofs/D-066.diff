@@ -1,10 +1,10 @@
 diff --git a/src/components/form/amount-field.tsx b/src/components/form/amount-field.tsx
 --- a/src/components/form/amount-field.tsx
 +++ b/src/components/form/amount-field.tsx
-@@ -82,7 +82,7 @@
- 			max ?? Number.POSITIVE_INFINITY,
+@@ -95,7 +95,7 @@
+ 			highest,
  			Math.max(
- 				min ?? Number.NEGATIVE_INFINITY,
+ 				lowest,
 -				roundCurrency((Number(text) || 0) + 10 ** -decimals * direction, currency),
 +				roundCurrency((Number(text) || 0) + 10 ** (1 - decimals) * direction, currency),
  			),

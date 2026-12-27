@@ -1,9 +1,8 @@
 diff --git a/src/logic/incomplete-records.ts b/src/logic/incomplete-records.ts
-index f16daa82..35c1ecff 100644
 --- a/src/logic/incomplete-records.ts
 +++ b/src/logic/incomplete-records.ts
-@@ -81,7 +81,7 @@ export function incompleteBadges(record: {
- 		})
+@@ -81,7 +81,7 @@
+ 		badges.push({ label: "Mismatch", reason: `${done} of ${total} allocated` })
  	}
  
 -	if (pendingStatements > 0) {

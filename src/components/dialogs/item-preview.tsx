@@ -3,10 +3,11 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { bankMeta } from "@/lib/banks"
-import { formatNative } from "@/lib/currencies"
+import { formatMoney, formatNative, type Money } from "@/lib/currencies"
 import { headlineParts, type LocationPart, partsText } from "@/lib/locations"
 import { themeColor } from "@/lib/palette"
 import { classForCurrency, cn, formatCurrency, pluralize, round2 } from "@/lib/utils"
+import { comparedMoney, negativeMoney, positiveMoney, subtractMoney } from "@/logic/record-currency"
 import { isOverAllocated } from "@/logic/statement-enrichment"
 import type { Statement } from "@/types"
 
@@ -50,6 +51,24 @@ export function NativeAmount({ statement }: { statement: Statement }) {
 			· <span className="whitespace-nowrap tabular-nums">{amount}</span>
 		</>
 	) : null
+}
+
+/** A preview's figure: its own currency leads, with the base value under it. */
+export function PreviewAmount({ money, unknown }: { money: Money; unknown?: boolean }) {
+	return (
+		<span className="grid gap-1.5 tabular-nums">
+			{unknown ? (
+				<span className="text-muted-foreground">-</span>
+			) : (
+				<span className={classForCurrency(money.amount)}>{formatMoney(money)}</span>
+			)}
+			{money.currency ? (
+				<span className="text-sm leading-none font-medium tracking-normal text-muted-foreground">
+					{formatCurrency(money.amount)}
+				</span>
+			) : null}
+		</span>
+	)
 }
 
 const EMPTY = <span className="text-muted-foreground">-</span>
@@ -118,7 +137,7 @@ export function PreviewHeader({
 					render={<div />}
 					className={cn(
 						"mt-1 shrink-0 text-3xl leading-none font-semibold tracking-tight whitespace-nowrap text-foreground sm:mt-0 sm:text-right sm:text-2xl",
-						compact && "max-sm:mt-[1.125rem] max-sm:text-xl",
+						compact && "max-sm:mt-[1.125rem] max-sm:text-right max-sm:text-xl",
 					)}
 				>
 					{amount}
@@ -186,22 +205,25 @@ function sharePercent(share: number) {
 	return `${Math.round(percent * 10) / 10}%`
 }
 
-export function allocatedOf(allocated: number, amount: number, count: number, noun: string) {
-	const left = round2(amount - allocated)
+/** Both as seen from a whole of `amount`, so money out reads as a plain amount. */
+const facing = (amount: number, ...money: [Money, Money]): [Money, Money] =>
+	amount < 0 ? [negativeMoney(money[0]), negativeMoney(money[1])] : money
+
+export function allocatedOf(allocated: Money, whole: Money, count: number, noun: string) {
+	const [done, total] = comparedMoney(...facing(whole.amount, allocated, whole))
+	const left = subtractMoney(whole, allocated)
 	if (!count) return <span className="sr-only">Nothing allocated yet</span>
-	if (left === 0)
+	if (left.amount === 0)
 		return <span className="sr-only">Fully allocated across {pluralize(count, noun)}</span>
 	return (
 		<span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
 			<span>
-				<span className="font-medium text-foreground">
-					{formatCurrency(amount < 0 ? -allocated : allocated)}
-				</span>{" "}
-				of {formatCurrency(Math.abs(amount))} allocated
+				<span className="font-medium text-foreground">{done}</span> of {total} allocated
 			</span>
 			<span className="sr-only"> · </span>
 			<span className="rounded-full bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning dark:bg-warning/20">
-				{formatCurrency(Math.abs(left))} {isOverAllocated(amount, left) ? "over" : "left"}
+				{formatMoney(positiveMoney(left))}{" "}
+				{isOverAllocated(whole.amount, left.amount) ? "over" : "left"}
 			</span>
 		</span>
 	)
@@ -315,8 +337,8 @@ export function AllocationList<TItem extends { id: string }>({
 		title: string
 		badge?: React.ReactNode
 		details: React.ReactNode
-		allocated: number
-		amount: number
+		allocated: Money
+		whole: Money
 	}
 	onOpen?: (item: TItem) => void
 }) {
@@ -326,7 +348,12 @@ export function AllocationList<TItem extends { id: string }>({
 		<ul className="divide-y divide-border overflow-hidden rounded-lg border bg-muted/40">
 			{items.map(item => {
 				const row = render(item)
-				const whole = round2(row.allocated) === round2(row.amount)
+				const full = round2(row.allocated.amount) === round2(row.whole.amount)
+				const share = row.whole.amount === 0 ? 0 : row.allocated.amount / row.whole.amount
+				const foreign = !!row.allocated.currency
+				const portion = full
+					? `Full ${noun}`
+					: `${share > 0 ? `${sharePercent(share)} ` : ""}of ${formatMoney(row.allocated.currency === row.whole.currency ? row.whole : { amount: row.whole.amount })}`
 				const content = (
 					<>
 						{row.media ? <span className="shrink-0">{row.media}</span> : null}
@@ -339,21 +366,28 @@ export function AllocationList<TItem extends { id: string }>({
 							</span>
 							<span className="min-w-0 text-xs text-muted-foreground">
 								{row.details}
+								{foreign && !full ? (
+									<>
+										{" "}
+										· <span className="whitespace-nowrap">{portion}</span>
+									</>
+								) : null}
 							</span>
 						</span>
 						<span className="grid shrink-0 justify-items-end gap-0.5 text-right tabular-nums">
 							<span
 								className={cn(
 									"text-sm leading-5 font-medium whitespace-nowrap",
-									classForCurrency(row.allocated),
+									classForCurrency(row.allocated.amount),
 								)}
 							>
-								{formatCurrency(row.allocated)}
+								{formatMoney(row.allocated)}
 							</span>
 							<span className="text-xs whitespace-nowrap text-muted-foreground">
-								{whole
-									? `Full ${noun}`
-									: `${row.allocated * row.amount > 0 ? `${sharePercent(row.allocated / row.amount)} ` : ""}of ${formatCurrency(row.amount)}`}
+								{foreign ? formatCurrency(row.allocated.amount) : portion}
+								{foreign && full ? (
+									<span className="sr-only"> Full {noun}</span>
+								) : null}
 							</span>
 						</span>
 					</>

@@ -1,7 +1,7 @@
 // Owns: reading and validating Settings: default filter dates, page size, default Location and base currency.
 // Invariants: the page size is a whole number up to MAX_PAGE_SIZE; changing the default Location
 // rewrites the Statement Rules that named one (rewriteRulesForDefaults); the base currency is only a
-// name, so changing it touches no amount, and it is never one an Account holds as foreign money.
+// name, so changing it touches no amount, and it is never one an Account holds, or a Record is in, as foreign money.
 
 import { db } from "@/data/db"
 import { foreignCurrencies } from "@/data/export-import"
@@ -23,7 +23,10 @@ export async function getSettings(): Promise<FinpointSettings> {
 
 /** The currencies already held as foreign money, which the base currency cannot be named after. */
 export async function currenciesInUse() {
-	return foreignCurrencies(await db.accounts.toArray(), await db.statements.toArray())
+	return foreignCurrencies(await db.accounts.toArray(), [
+		...(await db.statements.toArray()),
+		...(await db.records.toArray()),
+	])
 }
 
 export async function updateSettings(

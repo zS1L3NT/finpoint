@@ -4,8 +4,9 @@ import { useMemo } from "react"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import { formatRowTime } from "@/components/table/record-columns"
 import { Badge } from "@/components/ui/badge"
-import { formatNative } from "@/lib/currencies"
+import { formatMoney } from "@/lib/currencies"
 import { classForCurrency, cn, formatCurrency, round2 } from "@/lib/utils"
+import { moneyLeft, positiveMoney } from "@/logic/record-currency"
 import { isOverAllocated } from "@/logic/statement-enrichment"
 import { pathAllocatorDuplicates, pathAllocatorPending, pathStatement } from "@/routes"
 import type { Allocation, Statement } from "@/types"
@@ -17,8 +18,6 @@ type StatementTableOptions = {
 	showAccount?: boolean
 	onOpen?: (statement: Statement) => void
 	grouped?: boolean
-	/** Leads with the amount in the Statement's own currency, its base value below. */
-	native?: boolean
 }
 
 export function pendingStatus({ pending_pair }: Statement) {
@@ -72,36 +71,34 @@ export function StatementBadges({
 function StatementAmount({
 	statement,
 	amount,
-	nativeFirst,
 }: {
 	statement: StatementRow
 	amount: StatementTableOptions["amount"]
-	nativeFirst: boolean
 }) {
 	const allocable = round2(statement.allocable_amount)
-	const native = formatNative(statement)
-	const value = formatCurrency(statement.amount)
 	return (
 		<span className="grid justify-items-end gap-0.5 text-right">
 			<span className={cn("font-medium tabular-nums", classForCurrency(statement.amount))}>
-				{nativeFirst && native ? native : value}
+				{formatMoney(statement)}
 			</span>
-			{native ? (
+			{statement.currency ? (
 				<span className="text-[0.6875rem] text-muted-foreground tabular-nums">
-					{nativeFirst ? value : native}
+					{formatCurrency(statement.amount)}
 				</span>
 			) : null}
 			{amount === "allocated" ? (
 				<span className="text-[0.6875rem] text-muted-foreground tabular-nums">
-					{formatCurrency(statement.pivot?.amount ?? 0)} here
+					{formatMoney(statement.pivot ?? { amount: 0 })} here
 				</span>
 			) : isOverAllocated(statement.amount, allocable) ? (
 				<span className="text-[0.6875rem] font-medium text-foreground tabular-nums">
-					{formatCurrency(Math.abs(allocable))} over
+					{formatMoney(positiveMoney(moneyLeft(statement)))} over
 				</span>
 			) : allocable !== statement.amount && (amount === "allocable" || allocable !== 0) ? (
 				<span className="text-[0.6875rem] text-muted-foreground tabular-nums">
-					{allocable === 0 ? "Fully allocated" : `${formatCurrency(allocable)} left`}
+					{allocable === 0
+						? "Fully allocated"
+						: `${formatMoney(moneyLeft(statement))} left`}
 				</span>
 			) : null}
 		</span>
@@ -137,7 +134,6 @@ export function useStatementColumns<TStatement extends StatementRow>({
 	showAccount = true,
 	onOpen,
 	grouped = false,
-	native = false,
 }: StatementTableOptions): ColumnDef<TStatement>[] {
 	return useMemo(
 		(): ColumnDef<TStatement>[] => [
@@ -166,13 +162,7 @@ export function useStatementColumns<TStatement extends StatementRow>({
 				id: "amount",
 				header: () => <span className="block text-right">Amount</span>,
 				meta: { width: "w-40" },
-				cell: ({ row }) => (
-					<StatementAmount
-						statement={row.original}
-						amount={amount}
-						nativeFirst={native}
-					/>
-				),
+				cell: ({ row }) => <StatementAmount statement={row.original} amount={amount} />,
 			},
 			{
 				header: grouped ? "Time" : "Date",
@@ -184,7 +174,7 @@ export function useStatementColumns<TStatement extends StatementRow>({
 				),
 			},
 		],
-		[amount, showAccount, onOpen, grouped, native],
+		[amount, showAccount, onOpen, grouped],
 	)
 }
 
@@ -194,7 +184,6 @@ export function useStatementMobileRow<TStatement extends StatementRow>({
 	onOpen,
 	leading,
 	grouped = false,
-	native = false,
 }: StatementTableOptions & {
 	leading?: (statement: TStatement) => React.ReactNode
 }): (row: Row<TStatement>) => React.ReactNode {
@@ -223,11 +212,11 @@ export function useStatementMobileRow<TStatement extends StatementRow>({
 							</p>
 						</div>
 					</div>
-					<StatementAmount statement={statement} amount={amount} nativeFirst={native} />
+					<StatementAmount statement={statement} amount={amount} />
 					<span />
 				</>
 			)
 		},
-		[amount, showAccount, onOpen, leading, grouped, native],
+		[amount, showAccount, onOpen, leading, grouped],
 	)
 }

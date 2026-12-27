@@ -2,6 +2,7 @@
 // editor does; this file turns that into the RecordDraft the logic takes.
 
 import type { AnalyticsTreatment } from "@/lib/analytics"
+import type { ForeignCurrency } from "@/lib/currencies"
 import {
 	createRecord as create,
 	createMatchingRecords as createMatching,
@@ -14,6 +15,9 @@ import type { Record as AppRecord } from "@/types"
 export type TestRecord = {
 	title: string
 	amount: number
+	/** Set for a Record in another currency, with what it is there. */
+	currency?: ForeignCurrency
+	native?: number
 	/** "YYYY-MM-DDTHH:mm", the form the editor submits. */
 	datetime: string
 	categoryId: string
@@ -27,7 +31,7 @@ export type TestRecord = {
 	/** Left out: keep the current choice (on create, the Category's). */
 	monthlyBudget?: "category" | "unbudgeted" | { id: string }
 	/** The Statements this Record is allocated to, with each Allocation's amount. */
-	allocations?: { statementId: string; amount: number }[]
+	allocations?: { statementId: string; amount: number; native?: number }[]
 }
 
 /** Creates a Record and returns its id. */
@@ -54,21 +58,27 @@ export async function createMatchingRecords(
 
 type Current = Pick<AppRecord, "treatment_choice" | "monthly_budget_choice">
 
-type RecordDetails = Omit<TestRecord, "amount" | "datetime" | "allocations">
+type RecordDetails = Omit<TestRecord, "amount" | "currency" | "native" | "datetime" | "allocations">
 
 function toDraft(record: TestRecord, current?: Current): RecordDraft {
 	return {
 		...details(record, current),
 		amount: record.amount,
+		currency: record.currency,
+		native_amount: record.native,
 		datetime: record.datetime,
-		statements: (record.allocations ?? []).map(a => ({ id: a.statementId, amount: a.amount })),
+		statements: (record.allocations ?? []).map(a => ({
+			id: a.statementId,
+			amount: a.amount,
+			native_amount: a.native,
+		})),
 	}
 }
 
 function details(
 	record: RecordDetails,
 	current?: Current,
-): Omit<RecordDraft, "amount" | "datetime" | "statements"> {
+): Omit<RecordDraft, "amount" | "currency" | "native_amount" | "datetime" | "statements"> {
 	const { treatment, monthlyBudget } = record
 	return {
 		title: record.title,

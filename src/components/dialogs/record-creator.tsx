@@ -4,7 +4,10 @@ import { AnimatePresence, motion } from "framer-motion"
 import { DateTime } from "luxon"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
+import { scrollToSection } from "@/components/dialogs/item-preview"
 import {
+	AllocationsJump,
+	focusMissing,
 	RECORD_FIELDS,
 	RecordAllocations,
 	RecordAnalytics,
@@ -33,8 +36,11 @@ import { useRetainedWhileClosing } from "@/hooks/use-retained-while-closing"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { type AnalyticsTreatment, canUseMonthlyBudget } from "@/lib/analytics"
 import {
+	baseCurrency,
 	type ForeignCurrency,
 	formatBalance,
+	formatMoney,
+	formatRate,
 	heldMoney,
 	type Money,
 	moneyIn,
@@ -43,10 +49,11 @@ import {
 	withMoney,
 } from "@/lib/currencies"
 import { COLLAPSE_MOTION } from "@/lib/motion"
-import { cn, formatCurrency, formatDatetime, pluralize, round2 } from "@/lib/utils"
+import { cn, formatDatetime, pluralize } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import { effectiveTreatment } from "@/logic/record-choices"
+import { allocationIn, moneyLeft, sumMoney, usualRecordCurrency } from "@/logic/record-currency"
 import { inferRecordDatetime } from "@/logic/record-defaults"
 import { createMatchingRecords, createRecord, recordCompletions } from "@/logic/records"
 import {
@@ -82,6 +89,7 @@ export default function RecordCreatorDialog({
 	trigger?: React.ReactElement
 }) {
 	const created = useRef(false)
+	const allocationsSection = useRef<HTMLDivElement>(null)
 	const { open, setIsOpen, onOpenChangeComplete } = useDialogCloseAnimation(isOpen, open => {
 		onOpenChange(open)
 		if (!open && created.current) {
@@ -100,13 +108,12 @@ export default function RecordCreatorDialog({
 			[isOpen, statements.length],
 		) ?? []
 	const [accountId, setAccountId] = useState("")
-	const [foreign, setForeign] = useState<Omit<Money, "amount">>()
+	const [typedBase, setTypedBase] = useState(false)
+	const [follows, setFollows] = useState(true)
 	const selectedAccount = manualAccounts.find(account => account.id === accountId)
 	const spent =
 		(account: typeof selectedAccount) => (native: number, currency: ForeignCurrency) =>
 			account && spentAtRate(native, heldMoney(account, currency))
-	const enterForeign = ({ currency, native_amount }: Money) =>
-		setForeign(currency && { currency, native_amount })
 	const completions = useLiveQuery(() => recordCompletions(), []) ?? {
 		titles: [],
 		locations: [],
@@ -171,6 +178,13 @@ export default function RecordCreatorDialog({
 	})
 	const categoriesFlat = categories.flatMap(category => [category, ...category.children])
 
+	const currency = usualRecordCurrency(statements)
+	const allocations = statements.map(statement => ({
+		id: statement.id,
+		...allocationIn(currency, statement, moneyLeft(statement)),
+	}))
+	const total = sumMoney(allocations, currency)
+
 	const form = useAppForm({
 		defaultValues: {
 			title: "",
@@ -179,17 +193,14 @@ export default function RecordCreatorDialog({
 			to_location: "",
 			split_location: false,
 			datetime: inferredDatetime.value,
-			amount: round2(
-				statements.reduce((acc, statement) => acc + statement.allocable_amount, 0),
-			),
+			amount: total.amount,
+			currency,
+			native_amount: total.native_amount ?? 0,
 			category_id: "",
 			treatment: { kind: "category" } as TreatmentChoice,
 			monthly_budget: { kind: "category" } as MonthlyBudgetChoice,
 			description: "",
-			statements: statements.map(statement => ({
-				id: statement.id,
-				amount: round2(statement.allocable_amount),
-			})),
+			statements: allocations,
 		},
 		onSubmit: ({ value }) =>
 			run(async () => {
@@ -205,9 +216,14 @@ export default function RecordCreatorDialog({
 						treatment: value.treatment,
 						monthly_budget: value.monthly_budget,
 					}
-					const draft = { ...details, datetime: value.datetime, amount: value.amount }
-					if (accountId && !statements.length)
-						await createManualRecord(accountId, { ...draft, ...foreign })
+					const draft = {
+						...details,
+						datetime: value.datetime,
+						amount: value.amount,
+						currency: value.currency,
+						native_amount: value.currency && value.native_amount,
+					}
+					if (accountId && !statements.length) await createManualRecord(accountId, draft)
 					else await createRecord({ ...draft, statements: value.statements })
 					// The selected Record already exists, so a failed batch must not invite a resubmit.
 					if (includeSimilar && similar?.length)
@@ -225,6 +241,7 @@ export default function RecordCreatorDialog({
 				} catch (cause) {
 					if (cause instanceof ValidationError) {
 						api.setApiErrors(cause.errors)
+						focusMissing(value.statements, value.currency)
 						setSubmitError("Correct the highlighted fields, then save again.")
 					} else {
 						setSubmitError(
@@ -238,6 +255,8 @@ export default function RecordCreatorDialog({
 		onSubmitInvalid: () => setSubmitError("Correct the highlighted fields, then save again."),
 	})
 
+	const rows = statements.map(statement => ({ statement, left: moneyLeft(statement) }))
+
 	const analytics = useStore(form.store, state => ({
 		treatment: state.values.treatment,
 		categoryId: state.values.category_id,
@@ -247,6 +266,22 @@ export default function RecordCreatorDialog({
 	const analyticsCategory = categoriesFlat.find(category => category.id === analytics.categoryId)
 
 	const current = useStore(form.store, state => state.values)
+	const filled =
+		!typedBase && current.currency
+			? spent(selectedAccount)(current.native_amount, current.currency)
+			: undefined
+	const enterAmount = (base: boolean) => {
+		setFollows(false)
+		if (base) setTypedBase(true)
+	}
+	const enterMoney = (money: Money) => {
+		form.setFieldValue("amount", money.amount)
+		form.setFieldValue("currency", money.currency)
+		form.setFieldValue("native_amount", money.native_amount ?? 0)
+		setTypedBase(false)
+		api.clearApiError("amount")
+		api.clearApiError("native_amount")
+	}
 	const learned = useLiveQuery(
 		() =>
 			ready
@@ -303,7 +338,8 @@ export default function RecordCreatorDialog({
 			setAutofillSettled(false)
 			setIncludeSimilar(false)
 			setAccountId("")
-			setForeign(undefined)
+			setTypedBase(false)
+			setFollows(!!statements.length)
 			form.reset()
 		}
 		if (recommendations === undefined || appliedAutofill.current) return
@@ -450,6 +486,13 @@ export default function RecordCreatorDialog({
 					{/* biome-ignore lint/plugin: a header bleeding out of the dialog's px-4 so its border spans the dialog, not a field gap */}
 					<DialogHeader className="-mx-4 border-b px-4 pr-12 pb-4">
 						<DialogTitle>Create Record</DialogTitle>
+						{statements.length ? (
+							<AllocationsJump
+								form={form}
+								fields={RECORD_FIELDS}
+								onShow={() => scrollToSection(allocationsSection.current)}
+							/>
+						) : null}
 					</DialogHeader>
 
 					<DialogBody>
@@ -491,17 +534,14 @@ export default function RecordCreatorDialog({
 													const account = manualAccounts.find(
 														a => a.id === id,
 													)
-													const money = moneyIn(
-														foreign?.native_amount ??
-															form.getFieldValue("amount"),
-														usualCurrency(account),
-														spent(account),
-													)
 													setAccountId(id)
-													enterForeign(money)
-													form.setFieldValue("amount", money.amount)
-													api.clearApiError("amount")
-													api.clearApiError("native_amount")
+													enterMoney(
+														moneyIn(
+															current.native_amount || current.amount,
+															usualCurrency(account),
+															spent(account),
+														),
+													)
 													if (id && !form.getFieldValue("datetime")) {
 														form.setFieldValue(
 															"datetime",
@@ -517,8 +557,12 @@ export default function RecordCreatorDialog({
 													selectedAccount &&
 													`Balance after saving ${formatBalance(
 														withMoney(selectedAccount, {
-															...foreign,
 															amount: current.amount,
+															...(current.currency && {
+																currency: current.currency,
+																native_amount:
+																	current.native_amount,
+															}),
 														}),
 													)}`
 												}
@@ -530,12 +574,38 @@ export default function RecordCreatorDialog({
 										!statements.length && accountId
 											? {
 													account_id: accountId,
-													foreign,
-													convert: spent(selectedAccount),
-													onChange: enterForeign,
+													convert: (native, currency) =>
+														typedBase
+															? undefined
+															: spent(selectedAccount)(
+																	native,
+																	currency,
+																),
+													autopopulated: !filled
+														? undefined
+														: `${baseCurrency()} filled in from what this Account's money cost.`,
+													hint: formatRate({
+														amount: current.amount,
+														currency: current.currency,
+														native_amount: current.native_amount,
+													}),
 												}
 											: undefined
 									}
+									rows={rows}
+									onCurrencyChange={(tallied, next) => {
+										if (statements.length) setFollows(follows || tallied)
+										else
+											enterMoney(
+												moneyIn(
+													current.native_amount || current.amount,
+													next,
+													spent(selectedAccount),
+												),
+											)
+									}}
+									follows={follows && !!statements.length}
+									onAmountChange={enterAmount}
 									form={form}
 									fields={RECORD_FIELDS}
 									categories={categories}
@@ -563,6 +633,7 @@ export default function RecordCreatorDialog({
 							</div>
 
 							<div
+								ref={allocationsSection}
 								className={cn(
 									"flex flex-col gap-4",
 									!statements.length && "hidden",
@@ -576,10 +647,7 @@ export default function RecordCreatorDialog({
 									<RecordAllocations
 										form={form}
 										fields={RECORD_FIELDS}
-										rows={statements.map(statement => ({
-											statement,
-											allocable: statement.allocable_amount,
-										}))}
+										rows={rows}
 										api={api}
 									/>
 								</ScrollArea>
@@ -628,9 +696,7 @@ export default function RecordCreatorDialog({
 															<span className="shrink-0 text-muted-foreground tabular-nums">
 																{formatDatetime(statement.datetime)}{" "}
 																·{" "}
-																{formatCurrency(
-																	statement.allocable_amount,
-																)}
+																{formatMoney(moneyLeft(statement))}
 															</span>
 														</li>
 													))}

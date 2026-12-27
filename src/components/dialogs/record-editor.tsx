@@ -9,6 +9,7 @@ import {
 	allocatedOf,
 	NativeAmount,
 	NettedBadge,
+	PreviewAmount,
 	PreviewHeader,
 	PreviewItem,
 	PreviewRoute,
@@ -17,16 +18,18 @@ import {
 	scrollToSection,
 } from "@/components/dialogs/item-preview"
 import {
+	AllocationsJump,
+	focusMissing,
 	RECORD_FIELDS,
 	RecordAllocations,
 	RecordAnalytics,
 	RecordFields,
+	RecordTotal,
 	useAppForm,
 } from "@/components/dialogs/record-form-fields"
 import StatementDialog from "@/components/dialogs/statement"
 import Icon, { UiIcon as IconifyIcon } from "@/components/icon"
 import MonthlyBudgetBadge from "@/components/monthly-budget-badge"
-import RecordAmount from "@/components/record-amount"
 import StatementSearchSheet from "@/components/sheets/statement-search"
 import { formatRowTime, IncompleteBadge } from "@/components/table/record-columns"
 import { Badge } from "@/components/ui/badge"
@@ -47,6 +50,7 @@ import { canUseMonthlyBudget, treatmentLabel } from "@/lib/analytics"
 import { TRANSITION } from "@/lib/motion"
 import { cn, hasTime, parseDatetime, round2 } from "@/lib/utils"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
+import { allocationIn, moneyLeft } from "@/logic/record-currency"
 import {
 	ConflictError,
 	deleteRecord,
@@ -196,6 +200,7 @@ function RecordEditForm({
 	const [isAttachingStatement, setIsAttachingStatement] = useState(false)
 	const [submitError, setSubmitError] = useState("")
 	const [armed, setArmed] = useState(false)
+	const [follows, setFollows] = useState(false)
 
 	const api = useApiFormErrors()
 	const formElement = useRef<HTMLFormElement>(null)
@@ -215,13 +220,16 @@ function RecordEditForm({
 			split_location: record.to_location !== null,
 			datetime: record.datetime.replace(" ", "T"),
 			amount: record.amount,
+			currency: record.currency,
+			native_amount: record.native_amount ?? 0,
 			category_id: record.category.id,
 			treatment: record.treatment_choice,
 			monthly_budget: record.monthly_budget_choice,
 			description: record.description ?? "",
 			statements: statements.map(statement => ({
 				id: statement.id,
-				amount: statement.pivot?.amount ?? statement.allocable_amount,
+				...(statement.pivot ??
+					allocationIn(record.currency, statement, moneyLeft(statement))),
 			})),
 			// The revision the form was seeded from, so a write from another tab still conflicts.
 			revision: record.revision,
@@ -240,6 +248,8 @@ function RecordEditForm({
 							description: value.description,
 							datetime: value.datetime,
 							amount: value.amount,
+							currency: value.currency,
+							native_amount: value.native_amount,
 							category_id: value.category_id,
 							treatment: value.treatment,
 							monthly_budget: value.monthly_budget,
@@ -252,6 +262,7 @@ function RecordEditForm({
 				} catch (cause) {
 					if (cause instanceof ValidationError) {
 						api.setApiErrors(cause.errors)
+						focusMissing(value.statements, value.currency)
 						setSubmitError("Correct the highlighted fields, then save again.")
 					} else if (cause instanceof ConflictError) {
 						setSubmitError(cause.message)
@@ -298,7 +309,7 @@ function RecordEditForm({
 
 		return {
 			statement,
-			allocable: round2(statement.allocable_amount + (statement.pivot?.amount ?? 0)),
+			left: moneyLeft(statement, statement.pivot),
 			onRemove: () =>
 				form.setFieldValue(
 					"statements",
@@ -344,7 +355,14 @@ function RecordEditForm({
 				)
 				form.setFieldValue("statements", [
 					...form.getFieldValue("statements"),
-					{ id: statement.id, amount: statement.allocable_amount },
+					{
+						id: statement.id,
+						...allocationIn(
+							form.getFieldValue("currency"),
+							statement,
+							moneyLeft(statement),
+						),
+					},
 				])
 			}}
 			trigger={
@@ -358,20 +376,17 @@ function RecordEditForm({
 
 	return (
 		<>
-			<RecordDialogHeader record={record} label="Edit Record" compact>
-				<div className="flex gap-2 lg:hidden">
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						className="max-sm:h-8"
-						onClick={() => scrollToSection(allocationsSection.current)}
-					>
-						<IconifyIcon icon="lucide:arrow-down" data-icon="inline-start" />
-						Allocations <span aria-hidden="true">·</span>{" "}
-						<span className="tabular-nums">{formStatements.length}</span>
-					</Button>
-				</div>
+			<RecordDialogHeader
+				record={record}
+				label="Edit Record"
+				amount={<RecordTotal form={form} fields={RECORD_FIELDS} follows={follows} />}
+				compact
+			>
+				<AllocationsJump
+					form={form}
+					fields={RECORD_FIELDS}
+					onShow={() => scrollToSection(allocationsSection.current)}
+				/>
 			</RecordDialogHeader>
 
 			<DialogBody>
@@ -399,6 +414,10 @@ function RecordEditForm({
 									option => option.text,
 								)}
 								api={api}
+								rows={rows}
+								onCurrencyChange={setFollows}
+								follows={follows}
+								onAmountChange={() => setFollows(false)}
 							/>
 						</PreviewSection>
 
@@ -490,11 +509,13 @@ function RecordEditForm({
 function RecordDialogHeader({
 	record,
 	label,
+	amount = <PreviewAmount money={record} />,
 	compact,
 	children,
 }: {
 	record: Record
 	label: string
+	amount?: React.ReactNode
 	compact?: boolean
 	children?: React.ReactNode
 }) {
@@ -504,9 +525,7 @@ function RecordDialogHeader({
 			label={label}
 			title={record.title}
 			badge={<IncompleteBadge record={record} />}
-			amount={
-				<RecordAmount record={record} showAccumulated={false} className="normal-nums" />
-			}
+			amount={amount}
 			compact={compact}
 		>
 			{children}
@@ -655,8 +674,12 @@ function RecordPreview({
 					<PreviewSection
 						title="Statement Allocations"
 						description={allocatedOf(
-							record.allocated_amount,
-							record.amount,
+							{
+								amount: record.allocated_amount,
+								currency: record.currency,
+								native_amount: record.allocated_native_amount,
+							},
+							record,
 							record.statements.length,
 							"Statement",
 						)}
@@ -687,11 +710,13 @@ function RecordPreview({
 										<span className="whitespace-nowrap">
 											{formatRowTime(statement.datetime, false)}
 										</span>
-										<NativeAmount statement={statement} />
+										{statement.pivot?.currency === statement.currency ? null : (
+											<NativeAmount statement={statement} />
+										)}
 									</>
 								),
-								allocated: statement.pivot?.amount ?? 0,
-								amount: statement.amount,
+								allocated: statement.pivot ?? { amount: 0 },
+								whole: statement,
 							})}
 							onOpen={onOpenStatement}
 						/>

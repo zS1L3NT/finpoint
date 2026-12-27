@@ -4,6 +4,7 @@ import {
 	AllocationList,
 	allocatedOf,
 	NettedBadge,
+	PreviewAmount,
 	PreviewHeader,
 	PreviewItem,
 	PreviewSection,
@@ -20,11 +21,12 @@ import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useRecordEditor } from "@/hooks/use-record-editor"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { bankMeta } from "@/lib/banks"
-import { formatNative, formatRate } from "@/lib/currencies"
+import { formatRate } from "@/lib/currencies"
 import { themeColor } from "@/lib/palette"
-import { classForCurrency, cn, formatCurrency, hasTime, parseDatetime, round2 } from "@/lib/utils"
+import { cn, hasTime, parseDatetime } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
 import { listCategories } from "@/logic/categories"
+import { subtractMoney } from "@/logic/record-currency"
 import { getStatement, type StatementDetail } from "@/logic/statements"
 import type { Statement } from "@/types"
 
@@ -141,7 +143,6 @@ function StatementDialogHeader({
 	compact?: boolean
 }) {
 	const bank = bankMeta(statement.account.bank)
-	const native = formatNative(statement)
 	return (
 		<PreviewHeader
 			media={
@@ -156,18 +157,7 @@ function StatementDialogHeader({
 			label={label}
 			title={statement.description || "No description"}
 			badge={<StatementBadges statement={statement} showUnallocated={false} />}
-			amount={
-				<span className="grid gap-1.5">
-					<span className={classForCurrency(statement.amount)}>
-						{formatCurrency(statement.amount)}
-					</span>
-					{native ? (
-						<span className="text-sm leading-none font-medium tracking-normal text-muted-foreground tabular-nums">
-							{native}
-						</span>
-					) : null}
-				</span>
-			}
+			amount={<PreviewAmount money={statement} />}
 			compact={compact}
 		/>
 	)
@@ -276,8 +266,12 @@ function StatementAllocations({
 		<PreviewSection
 			title="Record Allocations"
 			description={allocatedOf(
-				round2(statement.amount - statement.allocable_amount),
-				statement.amount,
+				subtractMoney(statement, {
+					amount: statement.allocable_amount,
+					currency: statement.currency,
+					native_amount: statement.allocable_native_amount,
+				}),
+				statement,
 				statement.records.length,
 				"Record",
 			)}
@@ -303,8 +297,8 @@ function StatementAllocations({
 								.join(" · ")}
 						/>
 					),
-					allocated: record.pivot.amount,
-					amount: record.amount,
+					allocated: record.pivot,
+					whole: record,
 				})}
 				onOpen={onOpenRecord}
 			/>

@@ -153,7 +153,13 @@ export async function createManualRecord(
 		})
 		return createRecord({
 			...draft,
-			statements: [{ id: statement.id, amount: statement.amount }],
+			statements: [
+				{
+					id: statement.id,
+					amount: statement.amount,
+					native_amount: statement.native_amount,
+				},
+			],
 		})
 	})
 }
@@ -257,14 +263,16 @@ export async function getStatement(id: string): Promise<StatementDetail> {
 		? await db.records.where("id").anyOf(recordIds).toArray()
 		: []
 	const records = await enrichRecords(recordRows)
-	const amountByRecord = new Map(allocations.map(a => [a.record_id, a.amount]))
+	const byRecord = new Map(
+		allocations.map(({ record_id, statement_id: _statement, ...money }) => [record_id, money]),
+	)
 
 	return {
 		...enriched,
 		records: records
 			.map(record => ({
 				...record,
-				pivot: { amount: amountByRecord.get(record.id) ?? 0 },
+				pivot: byRecord.get(record.id) ?? { amount: 0 },
 			}))
 			.sort(compareRecords),
 	}
