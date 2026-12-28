@@ -9,7 +9,7 @@ import recorded from "./secondary.base.json"
 
 workspace("empty")
 
-test("Secondary baseline: rule previews and snapshot hashes equal main at 9dd240df", async () => {
+test("Secondary baseline: rule previews and snapshot hashes equal main at d5fd647a", async () => {
 	const actual: Record<string, unknown> = {}
 	for (const [name, data] of Object.entries(workspaces()))
 		actual[name] = await recordWorkspace(data, db, previewStatementRule, hashSnapshot)

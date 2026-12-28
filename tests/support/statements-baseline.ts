@@ -1,4 +1,4 @@
-// Records the actual reads at 9dd240df, including their transitive source dependencies.
+// Records the actual reads at d5fd647a, including their transitive source dependencies.
 // Run with --rev <sha> to read from git; --check compares bytes without rewriting the recording.
 // Small cases retain full values; larger cases hash the complete ordered JSON, including Set order.
 import { setSystemTime } from "bun:test"
@@ -18,7 +18,7 @@ import { type Fixture, fixture } from "../fixtures"
 import { assertLocalCompiler, js, ROOT, read } from "./baseline"
 
 export const BASE_FILE = "tests/logic/statements.base.json"
-export const REV = "9dd240df644f576eefaf277c0fd5eecc3fb2c817"
+export const REV = "d5fd647a2b84ab0cf3f98da435ce46c7fe766d6b"
 export type Reads = Pick<typeof statements, "listStatements"> &
 	Pick<typeof duplicates, "duplicateGroups" | "duplicateStatementIds"> &
 	Pick<

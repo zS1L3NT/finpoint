@@ -1,4 +1,4 @@
-// Records the highlighted duplicate-card descriptions of main at 9dd240df.
+// Records the highlighted duplicate-card descriptions of main at d5fd647a.
 // Run with --rev <sha> to read from git; --check compares bytes without rewriting the recording.
 // It replays the descriptions already in the recording, so a new card is added there first.
 // The committed recording keeps the domain test independent of git history: CI checkouts are shallow.

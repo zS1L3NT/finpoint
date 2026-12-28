@@ -1,4 +1,4 @@
-// Records the actual Budget and date-filtered Record reads at dfc4e416, including their
+// Records the actual Budget and date-filtered Record reads at d5fd647a, including their
 // transitive source dependencies. Run with --rev <sha> to read from git; --check compares bytes
 // without rewriting the recording. Small cases retain full values; larger cases hash full JSON.
 import { setSystemTime } from "bun:test"
@@ -18,7 +18,7 @@ import { type Fixture, fixture } from "../fixtures"
 import { assertLocalCompiler, js, ROOT, read } from "./baseline"
 
 export const BASE_FILE = "tests/logic/budgets.base.json"
-export const REV = "dfc4e416b063d0be6c7b8478976b998681b7bca3"
+export const REV = "d5fd647a2b84ab0cf3f98da435ce46c7fe766d6b"
 export type Reads = Pick<typeof budgets, "listBudgets" | "getBudget"> &
 	Pick<typeof records, "listRecords" | "getRecord"> &
 	Pick<typeof monthly, "getMonthlyRecords">

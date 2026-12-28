@@ -12,7 +12,7 @@ const reads = { listBudgets, getBudget, listRecords, getRecord, getMonthlyRecord
 
 workspace("empty")
 
-test("Budgets baseline: current Budget and date-filtered Record answers equal main at dfc4e416", async () => {
+test("Budgets baseline: current Budget and date-filtered Record answers equal main at d5fd647a", async () => {
 	expect(Object.keys(base.workspaces)).toEqual(Object.keys(workspaces()))
 	for (const [name, data] of Object.entries(workspaces())) {
 		const actual = await recordWorkspace(name, data, db, reads)
