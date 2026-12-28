@@ -1,0 +1,11 @@
+diff --git a/src/components/dialogs/record-editor.tsx b/src/components/dialogs/record-editor.tsx
+--- a/src/components/dialogs/record-editor.tsx
++++ b/src/components/dialogs/record-editor.tsx
+@@ -307,7 +307,6 @@
+ 	const allocatedIds = useStore(
+ 		form.store,
+ 		state => state.values.statements.map(s => s.id),
+-		(a, b) => a.length === b.length && a.every((id, i) => id === b[i]),
+ 	)
+ 	const known = new Map([...attached, ...statements].map(statement => [statement.id, statement]))
+ 	const rows = allocatedIds.map(id => {

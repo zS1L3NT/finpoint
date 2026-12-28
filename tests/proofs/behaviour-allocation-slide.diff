@@ -1,0 +1,28 @@
+diff --git a/src/components/dialogs/record-form-fields.tsx b/src/components/dialogs/record-form-fields.tsx
+--- a/src/components/dialogs/record-form-fields.tsx
++++ b/src/components/dialogs/record-form-fields.tsx
+@@ -1,5 +1,5 @@
+ import { createFormHook, createFormHookContexts, useStore } from "@tanstack/react-form"
+-import { AnimatePresence, LayoutGroup, motion } from "framer-motion"
++import { AnimatePresence, motion } from "framer-motion"
+ import { createContext, useContext, useEffect } from "react"
+ import { AllocationMismatch } from "@/components/allocate-bar"
+ import {
+@@ -658,7 +658,7 @@
+ 		const currency = useStore(group.store, state => state.values.currency)
+ 		return (
+ 			<div className="relative flex flex-col gap-2">
+-				<LayoutGroup>
++				<>
+ 					<AnimatePresence initial={false} mode="popLayout">
+ 						{rows.map(({ statement, left, onRemove }, index) => (
+ 							<AllocationMotion
+@@ -820,7 +820,7 @@
+ 							</AllocationMotion>
+ 						))}
+ 					</AnimatePresence>
+-				</LayoutGroup>
++				</>
+ 			</div>
+ 		)
+ 	},

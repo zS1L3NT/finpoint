@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test"
+import { instrument } from "../../scripts/bench-probe"
 import { IDS, type Row } from "../fixtures"
 import { expect, seed, test } from "../support/browser"
 import { expectModalExit, expectModalMotion } from "../support/modal-motion"
@@ -550,6 +551,54 @@ test("Record editor: removing an Allocation keeps the other card and its amount,
 	).toHaveText(/Contactless 1002/)
 	await page.reload()
 	await expect(preview).toContainText("$39.00 of $100.00 allocated")
+})
+
+/** A Record of `count` one-dollar Statements, one Allocation each. */
+function sharedBill(count: number) {
+	const id = `bill-${count}`
+	const parts = Array.from({ length: count }, (_, i) => `${id}-${i}`)
+	return {
+		statements: parts.map((part, index) => ({
+			id: part,
+			account_id: IDS.accounts.uob,
+			datetime: "2026-10-14 12:00",
+			description: `Part ${part}`,
+			amount: -1,
+			index: index + 1,
+			is_pending: 0,
+		})),
+		records: [{ ...withPeople(id, "14", []), title: `Bill of ${count}`, amount: -count }],
+		allocations: parts.map(statement_id => ({ statement_id, record_id: id, amount: -1 })),
+	}
+}
+
+test("Record editor: changing one Allocation's amount redraws that card, not every card", async ({
+	page,
+}) => {
+	const [few, many] = [sharedBill(2), sharedBill(40)]
+	await seed(
+		page,
+		populatedWith({
+			statements: [...few.statements, ...many.statements],
+			records: [...few.records, ...many.records],
+			allocations: [...few.allocations, ...many.allocations],
+		}),
+	)
+	await page.addInitScript(instrument)
+	const redrawn = async (id: string) => {
+		const dialog = await openRecordEditor(page, id)
+		const amount = dialog.getByLabel("Amount", { exact: true }).nth(1)
+		await expect(amount).toHaveValue("-1")
+		await page.evaluate(() => window.__bench.idle(500, 10_000))
+		await page.evaluate(() => window.__bench.begin())
+		await amount.press("ArrowUp")
+		await expect(amount).toHaveValue("-0.99")
+		await page.evaluate(() => window.__bench.idle(500, 10_000))
+		return page.evaluate(() => window.__bench.end().fibers)
+	}
+	const alone = await redrawn("bill-2")
+	expect(alone).toBeGreaterThan(0)
+	expect(await redrawn("bill-40")).toBeLessThan(alone * 1.5)
 })
 
 test("Record editor: no Analytics button, no partial-allocation bar and no Allocated or fully allocated line (D-063)", async ({
@@ -1843,6 +1892,29 @@ test("Record editor: an Allocation card grows around its error, pushing the next
 				[frame.scaleX, frame.scaleY].map(scale => Math.round(scale * 1000) / 1000),
 				`${sample.text} is never squashed (${frame.time})`,
 			).toEqual([1, 1])
+})
+
+test("Record editor: typing an Allocation over its Statement slides the next card down as the note opens, instead of jumping it", {
+	tag: "@motion",
+}, async ({ page }) => {
+	await page.setViewportSize({ width: page.viewportSize()?.width ?? 1440, height: 1400 })
+	const dialog = await openRecordEditor(page, IDS.records.split)
+	// Newest Statement first: Contactless 1002's $40.00, then Contactless 1001's $60.00.
+	const amount = dialog.getByLabel("Amount", { exact: true }).nth(1)
+	await expect(amount).toHaveValue("-40")
+	const next = dialog.getByRole("button", {
+		name: "Remove Uniqlo Basics · Contactless 1001",
+		exact: true,
+	})
+	const { targets } = await record(page, [amount, next], () => amount.fill("-45"))
+	await expect(dialog.getByRole("status").filter({ hasText: "$5.00 over" })).toBeVisible()
+	const [own, following] = targets.map(samples => samples[0]?.frames ?? [])
+	const gaps = (following ?? []).flatMap(frame => {
+		const card = own?.find(other => other.time === frame.time)
+		return card ? [Math.round(frame.y - card.y)] : []
+	})
+	expect((gaps.at(-1) ?? 0) - (gaps[0] ?? 0), "the note pushes it down").toBeGreaterThan(4)
+	expect(new Set(gaps).size, `positions ${gaps.join(", ")}`).toBeGreaterThan(3)
 })
 
 test("Record creator: learned chips rise in after it opens, and appear without moving under reduced motion", {

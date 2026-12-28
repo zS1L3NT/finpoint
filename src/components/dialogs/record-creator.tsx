@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import { scrollToSection } from "@/components/dialogs/item-preview"
 import {
 	AllocationsJump,
+	type FormStore,
 	focusMissing,
 	type Learned,
 	LearnedContext,
@@ -662,10 +663,6 @@ async function saveRecord(value: RecordFormValues, similarIds: string[], account
 			created => toast.success(`Created ${pluralize(created + 1, "Record")}.`),
 			() => toast.error("Created this Record, but not the similar ones."),
 		)
-}
-
-type FormStore = NonNullable<Parameters<typeof useStore>[0]> & {
-	get: () => { values: RecordFormValues }
 }
 
 /** Picks the Manual Account that pays; only its balance preview follows the Amount being typed. */

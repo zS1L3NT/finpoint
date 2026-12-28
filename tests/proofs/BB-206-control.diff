@@ -1,12 +1,12 @@
 diff --git a/src/components/dialogs/record-form-fields.tsx b/src/components/dialogs/record-form-fields.tsx
 --- a/src/components/dialogs/record-form-fields.tsx
 +++ b/src/components/dialogs/record-form-fields.tsx
-@@ -625,7 +625,7 @@
- 							initial={{ opacity: 0, y: 6 }}
- 							animate={{ opacity: 1, y: 0, transition: TRANSITION.base }}
- 							exit={{ opacity: 0, scale: 0.98, transition: TRANSITION.fast }}
--							transition={{ layout: SPRING.snappy }}
-+							transition={{ layout: { duration: 0.2, ease: "easeOut" } }}
- 						>
- 							<group.Field name={`statements[${index}].amount` as const}>
- 								{field => {
+@@ -642,7 +642,7 @@
+ 			initial={{ opacity: 0, y: 6 }}
+ 			animate={{ opacity: 1, y: 0, transition: TRANSITION.base }}
+ 			exit={{ opacity: 0, scale: 0.98, transition: TRANSITION.fast }}
+-			transition={{ layout: SPRING.snappy }}
++			transition={{ layout: { duration: 0.2, ease: "easeOut" } }}
+ 		>
+ 			{children(allocation?.native_amount || undefined)}
+ 		</motion.div>

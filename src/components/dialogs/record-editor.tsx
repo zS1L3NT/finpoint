@@ -304,9 +304,13 @@ function RecordEditForm({
 				round2(state.values.statements.reduce((acc, el) => acc + el.amount, 0)),
 		),
 	)
-	const formStatements = useStore(form.store, state => state.values.statements)
+	const allocatedIds = useStore(
+		form.store,
+		state => state.values.statements.map(s => s.id),
+		(a, b) => a.length === b.length && a.every((id, i) => id === b[i]),
+	)
 	const known = new Map([...attached, ...statements].map(statement => [statement.id, statement]))
-	const rows = formStatements.map(({ id }) => {
+	const rows = allocatedIds.map(id => {
 		// biome-ignore lint/style/noNonNullAssertion: Every form Statement is in the prop or was attached here
 		const statement = known.get(id)!
 
@@ -342,7 +346,7 @@ function RecordEditForm({
 			target={unallocated}
 			filters={{
 				is_unallocated: true,
-				exclude_ids: formStatements.map(s => s.id),
+				exclude_ids: allocatedIds,
 				start_date: defaultFilterStartDate ?? undefined,
 				end_date: defaultFilterEndDate,
 			}}
@@ -435,7 +439,7 @@ function RecordEditForm({
 					<div ref={allocationsSection} className="min-w-0">
 						<PreviewSection
 							title="Statement Allocations"
-							action={!!formStatements.length && attachStatementsSheet}
+							action={!!allocatedIds.length && attachStatementsSheet}
 						>
 							<div className="flex flex-col gap-2">
 								<RecordAllocations
@@ -446,7 +450,7 @@ function RecordEditForm({
 								/>
 
 								<AnimatePresence initial={false}>
-									{!formStatements.length && (
+									{!allocatedIds.length && (
 										<motion.div
 											key="empty"
 											initial={{ opacity: 0, y: 6 }}

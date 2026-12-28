@@ -1,5 +1,5 @@
 import { createFormHook, createFormHookContexts, useStore } from "@tanstack/react-form"
-import { AnimatePresence, motion } from "framer-motion"
+import { AnimatePresence, LayoutGroup, motion } from "framer-motion"
 import { createContext, useContext, useEffect } from "react"
 import { AllocationMismatch } from "@/components/allocate-bar"
 import {
@@ -69,6 +69,10 @@ export type RecordFormValues = {
 	monthly_budget: MonthlyBudgetChoice
 	description: string
 	statements: { id: string; amount: number; native_amount?: number }[]
+}
+
+export type FormStore = NonNullable<Parameters<typeof useStore>[0]> & {
+	get: () => { values: RecordFormValues }
 }
 
 type Completions = {
@@ -610,6 +614,41 @@ export const AllocationsJump = withFieldGroup<RecordFormValues, unknown, { onSho
 	},
 })
 
+function AllocationMotion({
+	store,
+	statementId,
+	index,
+	children,
+	ref,
+}: {
+	store: FormStore
+	statementId: string
+	index: number
+	children: (native?: number) => React.ReactNode
+	ref?: React.Ref<HTMLDivElement>
+}) {
+	// Framer measures a card only when its motion element renders, which the compiler would skip.
+	"use no memo"
+	const allocation = useStore(
+		store,
+		state => state.values.statements[index],
+		(kept, next) => kept === next || next?.id !== statementId,
+	)
+
+	return (
+		<motion.div
+			ref={ref}
+			layout="position"
+			initial={{ opacity: 0, y: 6 }}
+			animate={{ opacity: 1, y: 0, transition: TRANSITION.base }}
+			exit={{ opacity: 0, scale: 0.98, transition: TRANSITION.fast }}
+			transition={{ layout: SPRING.snappy }}
+		>
+			{children(allocation?.native_amount || undefined)}
+		</motion.div>
+	)
+}
+
 export const RecordAllocations = withFieldGroup<
 	RecordFormValues,
 	unknown,
@@ -617,148 +656,171 @@ export const RecordAllocations = withFieldGroup<
 >({
 	render: ({ group, rows, api }) => {
 		const currency = useStore(group.store, state => state.values.currency)
-		const statements = useStore(group.store, state => state.values.statements)
 		return (
 			<div className="relative flex flex-col gap-2">
-				<AnimatePresence initial={false} mode="popLayout">
-					{rows.map(({ statement, left, onRemove }, index) => (
-						<motion.div
-							key={statement.id}
-							layout="position"
-							initial={{ opacity: 0, y: 6 }}
-							animate={{ opacity: 1, y: 0, transition: TRANSITION.base }}
-							exit={{ opacity: 0, scale: 0.98, transition: TRANSITION.fast }}
-							transition={{ layout: SPRING.snappy }}
-						>
-							<group.Field name={`statements[${index}].amount` as const}>
-								{field => {
-									const errors = api.mergeErrors(
-										field.state.meta.errors,
-										field.name,
-									)
-									const nativeName = nativeId(index)
-									const nativeErrors = api.getApiFieldErrors(nativeName)
-									const shared = !!currency && statement.currency === currency
-									const native = statements[index]?.native_amount || undefined
-									const over = subtractMoney(left, {
-										amount: field.state.value,
-										...(shared && { currency, native_amount: native }),
-									})
-									const hint = isOverAllocated(statement.amount, over.amount) &&
-										!errors.length &&
-										!nativeErrors.length && (
-											<span
-												role="status"
-												className="font-medium text-amber-700 dark:text-amber-400"
-											>
-												{formatMoney(positiveMoney(over))} over
-											</span>
-										)
-									const usualSign = (left.amount || statement.amount) < 0 ? -1 : 1
-									const partial = shared
-										? native !== left.native_amount
-										: field.state.value !== left.amount
-									const suffix = partial
-										? `of ${formatMoney(shared ? left : { amount: left.amount })}`
-										: undefined
-									const enterNative = (native?: number) => {
-										group.setFieldValue(nativeName, native)
-										api.clearApiError(nativeName)
-									}
-									const enterBase = (value: number) => {
-										field.handleChange(value)
-										api.clearApiError(field.name)
-									}
-
-									return (
-										<AllocationEditCard
-											title={statement.description || "No description"}
-											badge={
-												<>
-													{statement.is_pending ? (
-														<Badge
-															variant="warning"
-															className="shrink-0"
-														>
-															Pending
-														</Badge>
-													) : null}
-													<NettedBadge
-														statement={statement}
-														allocated={field.state.value}
-													/>
-												</>
-											}
-											media={<BankMark bank={statement.account.bank} />}
-											details={
-												<>
-													{statement.account.name} ·{" "}
-													<span className="whitespace-nowrap">
-														{formatRowTime(statement.datetime, false)}
+				<LayoutGroup>
+					<AnimatePresence initial={false} mode="popLayout">
+						{rows.map(({ statement, left, onRemove }, index) => (
+							<AllocationMotion
+								key={statement.id}
+								store={group.store}
+								statementId={statement.id}
+								index={index}
+							>
+								{native => (
+									<group.Field name={`statements[${index}].amount` as const}>
+										{field => {
+											const errors = api.mergeErrors(
+												field.state.meta.errors,
+												field.name,
+											)
+											const nativeName = nativeId(index)
+											const nativeErrors = api.getApiFieldErrors(nativeName)
+											const shared =
+												!!currency && statement.currency === currency
+											const over = subtractMoney(left, {
+												amount: field.state.value,
+												...(shared && { currency, native_amount: native }),
+											})
+											const hint = isOverAllocated(
+												statement.amount,
+												over.amount,
+											) &&
+												!errors.length &&
+												!nativeErrors.length && (
+													<span
+														role="status"
+														className="font-medium text-amber-700 dark:text-amber-400"
+													>
+														{formatMoney(positiveMoney(over))} over
 													</span>
-													{shared ? null : (
-														<NativeAmount statement={statement} />
+												)
+											const usualSign =
+												(left.amount || statement.amount) < 0 ? -1 : 1
+											const partial = shared
+												? native !== left.native_amount
+												: field.state.value !== left.amount
+											const suffix = partial
+												? `of ${formatMoney(shared ? left : { amount: left.amount })}`
+												: undefined
+											const enterNative = (native?: number) => {
+												group.setFieldValue(nativeName, native)
+												api.clearApiError(nativeName)
+											}
+											const enterBase = (value: number) => {
+												field.handleChange(value)
+												api.clearApiError(field.name)
+											}
+
+											return (
+												<AllocationEditCard
+													title={
+														statement.description || "No description"
+													}
+													badge={
+														<>
+															{statement.is_pending ? (
+																<Badge
+																	variant="warning"
+																	className="shrink-0"
+																>
+																	Pending
+																</Badge>
+															) : null}
+															<NettedBadge
+																statement={statement}
+																allocated={field.state.value}
+															/>
+														</>
+													}
+													media={
+														<BankMark bank={statement.account.bank} />
+													}
+													details={
+														<>
+															{statement.account.name} ·{" "}
+															<span className="whitespace-nowrap">
+																{formatRowTime(
+																	statement.datetime,
+																	false,
+																)}
+															</span>
+															{shared ? null : (
+																<NativeAmount
+																	statement={statement}
+																/>
+															)}
+														</>
+													}
+													invalid={
+														!!errors.length || !!nativeErrors.length
+													}
+													removeLabel={
+														onRemove &&
+														`Remove ${statement.description || "No description"}`
+													}
+													onRemove={onRemove}
+												>
+													{currency ? (
+														<ForeignAmountField
+															id={field.name}
+															nativeId={nativeName}
+															ariaLabel="Amount"
+															placeholder={`Enter ${currency} amount`}
+															usualSign={usualSign}
+															incomplete={!native}
+															currency={currency}
+															amount={field.state.value}
+															native={native}
+															errors={errors}
+															nativeErrors={nativeErrors}
+															suffix={suffix}
+															hint={hint}
+															onNativeChange={typed => {
+																enterNative(typed)
+																if (typed)
+																	enterBase(
+																		shared
+																			? baseShare(
+																					typed,
+																					statement,
+																					left,
+																				)
+																			: Math.abs(
+																					field.state
+																						.value,
+																				) *
+																					Math.sign(
+																						typed,
+																					),
+																	)
+															}}
+															onAmountChange={
+																shared ? undefined : enterBase
+															}
+														/>
+													) : (
+														<AmountField
+															id={field.name}
+															ariaLabel="Amount"
+															placeholder="0.00"
+															usualSign={usualSign}
+															value={field.state.value}
+															errors={errors}
+															suffix={suffix}
+															hint={hint}
+															onChange={enterBase}
+														/>
 													)}
-												</>
-											}
-											invalid={!!errors.length || !!nativeErrors.length}
-											removeLabel={
-												onRemove &&
-												`Remove ${statement.description || "No description"}`
-											}
-											onRemove={onRemove}
-										>
-											{currency ? (
-												<ForeignAmountField
-													id={field.name}
-													nativeId={nativeName}
-													ariaLabel="Amount"
-													placeholder={`Enter ${currency} amount`}
-													usualSign={usualSign}
-													incomplete={!native}
-													currency={currency}
-													amount={field.state.value}
-													native={native}
-													errors={errors}
-													nativeErrors={nativeErrors}
-													suffix={suffix}
-													hint={hint}
-													onNativeChange={typed => {
-														enterNative(typed)
-														if (typed)
-															enterBase(
-																shared
-																	? baseShare(
-																			typed,
-																			statement,
-																			left,
-																		)
-																	: Math.abs(field.state.value) *
-																			Math.sign(typed),
-															)
-													}}
-													onAmountChange={shared ? undefined : enterBase}
-												/>
-											) : (
-												<AmountField
-													id={field.name}
-													ariaLabel="Amount"
-													placeholder="0.00"
-													usualSign={usualSign}
-													value={field.state.value}
-													errors={errors}
-													suffix={suffix}
-													hint={hint}
-													onChange={enterBase}
-												/>
-											)}
-										</AllocationEditCard>
-									)
-								}}
-							</group.Field>
-						</motion.div>
-					))}
-				</AnimatePresence>
+												</AllocationEditCard>
+											)
+										}}
+									</group.Field>
+								)}
+							</AllocationMotion>
+						))}
+					</AnimatePresence>
+				</LayoutGroup>
 			</div>
 		)
 	},
