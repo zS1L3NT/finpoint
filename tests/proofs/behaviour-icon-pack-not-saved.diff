@@ -1,0 +1,13 @@
+--- a/app/sw.js/route.ts
++++ b/app/sw.js/route.ts
+@@ -18,7 +18,9 @@
+ 					.map(entry => join(entry.parentPath, entry.name))
+ 			: []
+ 
+-	const chunks = files(join(build, "static"))
++	const chunks = files(join(build, "static")).filter(
++		path => !readFileSync(path, "utf8").includes('"microscope"'),
++	)
+ 	const url = (base: string, path: string) =>
+ 		`${base}/${relative(base === "" ? join(root, "public") : join(build, "static"), path).replaceAll("\\", "/")}`
+ 	const routes = existsSync(join(build, "app-path-routes-manifest.json"))

@@ -59,6 +59,39 @@ test("Offline: moving between pages and opening a saved Account works with no co
 	await expect(page.getByText("October Buffer").first()).toBeVisible()
 })
 
+// Runs in the browser: whether an icon inside `element` has drawn; one still loading is an empty box.
+const drawsShape = (element: Element) =>
+	document
+		.createTreeWalker(element, NodeFilter.SHOW_ELEMENT, node =>
+			node instanceof SVGGeometryElement ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
+		)
+		.nextNode() !== null
+
+test("Offline: every icon a Category can use is saved, packed into few files", async ({
+	page,
+	context,
+}) => {
+	await saveForOffline(page, "/categories")
+	const scripts = await page.evaluate(async () => {
+		const paths: string[] = []
+		for (const key of await caches.keys())
+			for (const request of await (await caches.open(key)).keys())
+				paths.push(new URL(request.url).pathname)
+		return paths.filter(path => path.endsWith(".js"))
+	})
+	expect(scripts.length).toBeLessThan(200)
+
+	await context.setOffline(true)
+	await page.reload()
+	await page.getByRole("button", { name: "Create Category" }).first().click()
+	const dialog = page.getByRole("dialog", { name: "Create Category" })
+	for (const icon of ["anchor", "microscope", "zodiac-aries"]) {
+		await dialog.getByPlaceholder("Search Lucide icons...").fill(icon.replaceAll("-", " "))
+		const option = page.getByRole("option", { name: icon.replaceAll("-", " "), exact: true })
+		await expect.poll(() => option.evaluate(drawsShape), icon).toBe(true)
+	}
+})
+
 test("Data page: with no connection it says Finpoint is running locally and is saved for offline use", async ({
 	page,
 	context,
