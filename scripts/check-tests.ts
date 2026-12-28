@@ -80,6 +80,7 @@ const ADAPTERS = new Set([
 	"tests/support/database.ts",
 	"tests/support/sync-presentation-baseline.ts",
 	"tests/support/filter-params-baseline.ts",
+	"tests/support/pending-copies-baseline.ts",
 	"tests/support/suggestions-recording.ts",
 	"tests/support/suggestions-baseline.ts",
 ])

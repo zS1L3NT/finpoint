@@ -36,7 +36,7 @@ export const TARGETS: Record<string, string[]> = {
 	monthly: ["dashboard", "filter-params"],
 	"monthly-budgets": ["monthly-budgets"],
 	pagination: ["filter-params", "statements", "settings"],
-	"pending-copies": ["pending-copies"],
+	"pending-copies": ["pending-copies", "pending-copies-baseline"],
 	"record-choices": ["records", "categories"],
 	"record-currency": ["record-currency"],
 	"record-defaults": ["record-defaults"],

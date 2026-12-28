@@ -346,7 +346,7 @@ export async function recordWorkspace(
 }
 
 /** CommonJS cache is populated before evaluation to retain the original circular imports. */
-function modules(rev?: string) {
+export function modules(rev?: string) {
 	assertLocalCompiler()
 	const cache = new Map<string, { exports: Record<string, unknown> }>()
 	const external = createRequire(join(ROOT, "package.json"))
