@@ -1,8 +1,8 @@
 // The lists: Records, Statements and the directory pages. Rows, filters, search, paging and
 // how rows enter, change and settle.
-import type { Page } from "@playwright/test"
+import type { Page, PlaywrightWorkerArgs } from "@playwright/test"
 import { fixture, IDS } from "../fixtures"
-import { expect, seed, test } from "../support/browser"
+import { expect, NOW, seed, test } from "../support/browser"
 import { setDateOnly } from "../support/date-only"
 import { expectVisibleRowCascade } from "../support/motion"
 import {
@@ -1164,6 +1164,107 @@ test("virtualised Budget detail and Budget Records sheet: mounts only rows near 
 	await expect(
 		sheet.getByRole("link", { name: "Open Budget Virt 001", exact: true }),
 	).toBeVisible()
+})
+
+/** Opens the long Budget in WebKit, at the project's size; Chromium shows none of these faults. */
+async function openLongBudgetInWebKit({ webkit }: PlaywrightWorkerArgs["playwright"]) {
+	const browser = await webkit.launch()
+	const { baseURL, colorScheme, locale, timezoneId, viewport, isMobile, hasTouch } =
+		test.info().project.use
+	const context = await browser.newContext({
+		baseURL,
+		colorScheme,
+		locale,
+		timezoneId,
+		viewport,
+		isMobile,
+		hasTouch,
+	})
+	const page = await context.newPage()
+	await setDateOnly(page, NOW)
+	await seedLongBudget(page)
+	await page.goto(`/budgets/${IDS.budgets.manual}`)
+	const newest = page.getByRole("main").getByRole("link", { name: "Open Budget Virt 120" })
+	await expect(newest).toBeVisible()
+	await settle(page)
+	return page
+}
+
+/** Runs in the browser: scrolls what holds `list` to its end in steps, listing each step back up. */
+async function scrollDown(list: Element) {
+	let scroller = list.parentElement ?? list
+	while (scroller.parentElement && scroller.scrollHeight <= scroller.clientHeight)
+		scroller = scroller.parentElement
+	const jumps: string[] = []
+	for (let step = 0; step < 60; step++) {
+		const from = scroller.scrollTop
+		scroller.scrollBy(0, 300)
+		for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame)
+		if (scroller.scrollTop < from - 20) jumps.push(`${from} to ${scroller.scrollTop}`)
+	}
+	return jumps
+}
+
+test("virtualised Budget detail and Budget Records sheet: in WebKit, scrolling down never jumps back up and reaches the oldest Record", async ({
+	playwright,
+	isMobile,
+}) => {
+	const page = await openLongBudgetInWebKit(playwright)
+	const main = page.getByRole("main")
+	const oldest = page.getByRole("link", { name: "Open Budget Virt 001", exact: true })
+	const list = isMobile ? main.getByRole("list").first() : main.getByRole("table")
+
+	expect(await list.evaluate(scrollDown)).toEqual([])
+	await expect(oldest).toBeInViewport()
+
+	await page.reload()
+	await expect(main.getByRole("link", { name: "Open Budget Virt 120" })).toBeVisible()
+	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+	await expect(oldest).toBeInViewport()
+
+	await page.evaluate(() => window.scrollTo(0, 0))
+	await main.getByRole("link", { name: /^Groceries / }).click()
+	const sheet = page.getByRole("dialog", { name: "Groceries", exact: true })
+	await expect(sheet.getByRole("link", { name: "Open Budget Virt 120" })).toBeVisible()
+	await settle(page)
+	expect(await sheet.getByRole("list").evaluate(scrollDown)).toEqual([])
+	await expect(
+		sheet.getByRole("link", { name: "Open Budget Virt 001", exact: true }),
+	).toBeInViewport()
+	await page.context().browser()?.close()
+})
+
+test("virtualised Budget detail: in WebKit, dragging the scrollbar leaves the page where it was dragged", async ({
+	playwright,
+}) => {
+	const page = await openLongBudgetInWebKit(playwright)
+	const missed = await page.evaluate(async () => {
+		const scroller = document.documentElement
+		const strays: string[] = []
+		for (let step = 0; step <= 120; step++) {
+			const part = step <= 60 ? step / 60 : 2 - step / 60
+			const to = Math.round((scroller.scrollHeight - scroller.clientHeight) * part)
+			scroller.scrollTop = to
+			for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame)
+			const end = scroller.scrollHeight - scroller.clientHeight
+			if (Math.abs(scroller.scrollTop - Math.min(to, end)) > 20)
+				strays.push(`${to} went to ${scroller.scrollTop}`)
+		}
+		return strays
+	})
+	expect(missed).toEqual([])
+	await page.context().browser()?.close()
+})
+
+test("virtualised Budget detail: in WebKit, the End key reaches the oldest Record", async ({
+	playwright,
+}) => {
+	const page = await openLongBudgetInWebKit(playwright)
+	await page.keyboard.press("End")
+	await expect(
+		page.getByRole("link", { name: "Open Budget Virt 001", exact: true }),
+	).toBeInViewport()
+	await page.context().browser()?.close()
 })
 
 test("virtualised Budget detail: rows that scroll into view appear in place, without replaying the list's entrance", async ({

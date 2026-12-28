@@ -25,7 +25,7 @@ import {
 	TableRow,
 } from "@/components/ui/table"
 import { useRowEntrance } from "@/hooks/use-row-cascade"
-import { useVirtualScrollMargin } from "@/hooks/use-virtual-scroll-margin"
+import { leaveScrollToBrowser, useVirtualScrollMargin } from "@/hooks/use-virtual-scroll-margin"
 import { animateRowLeave, animateRowSlide, type RowEntrance, rowEnter } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 
@@ -36,6 +36,11 @@ const pageTop = (element: HTMLElement) => element.getBoundingClientRect().top + 
 const TABLE_BREAKPOINT_REM = 64
 const VIRTUAL_THRESHOLD = 40
 const VIRTUAL_OVERSCAN = 8
+// The tallest usual heights: the End key aims at the page's end as it is when pressed, so a list
+// that grows while its rows are measured would stop short.
+const ITEM_HEIGHT = { table: { group: 29, row: 53 }, list: { group: 33, row: 61 } }
+const HEADER_HEIGHT = "2.5rem"
+const CARD_BORDERS = "2px"
 
 type TableLayout = "auto" | "list" | "table"
 type TreeMode = "list" | "table"
@@ -60,6 +65,7 @@ type DisplayItem<TData> =
 type VirtualWindow = {
 	entries: { index: number; gapBefore: number }[]
 	bottomPad: number
+	totalSize: number
 	isWindowed: boolean
 	scrollOffset: number
 	measure: (node: HTMLElement | null) => void
@@ -108,11 +114,23 @@ function toVirtualWindow(
 	return {
 		entries,
 		bottomPad,
+		totalSize,
 		isWindowed: items.length < count,
 		scrollOffset,
 		measure,
 	}
 }
+
+// WebKit moves the page while rows are swapped: up, as if a new spacer inside a size container had
+// no height yet, and along with the row its scroll anchoring chose. A card that holds its full
+// height and offers no anchor stays put.
+const steadyCard = (win: VirtualWindow | null, hasHeader: boolean) =>
+	win
+		? {
+				minHeight: `calc(${win.totalSize}px + ${CARD_BORDERS}${hasHeader ? ` + ${HEADER_HEIGHT}` : ""})`,
+				overflowAnchor: "none" as const,
+			}
+		: undefined
 
 function ElementVirtualWindow<TData>({
 	items,
@@ -136,14 +154,7 @@ function ElementVirtualWindow<TData>({
 		count: items.length,
 		getScrollElement: () => scrollElement,
 		getItemKey: index => items[index]?.key ?? index,
-		estimateSize: index =>
-			items[index]?.kind === "group"
-				? mode === "table"
-					? 33
-					: 32
-				: mode === "table"
-					? 56
-					: 60,
+		estimateSize: index => ITEM_HEIGHT[mode][items[index]?.kind ?? "row"],
 		overscan: VIRTUAL_OVERSCAN,
 		rangeExtractor: range => pinnedRangeExtractor(pinCount, range),
 		scrollMargin,
@@ -155,6 +166,7 @@ function ElementVirtualWindow<TData>({
 				(typeof window !== "undefined" ? window.innerHeight : 900),
 		},
 	})
+	virtualizer.shouldAdjustScrollPositionOnItemSizeChange = leaveScrollToBrowser
 	return children(
 		toVirtualWindow(
 			items.length,
@@ -186,14 +198,7 @@ function WindowVirtualWindow<TData>({
 	const virtualizer = useWindowVirtualizer({
 		count: items.length,
 		getItemKey: index => items[index]?.key ?? index,
-		estimateSize: index =>
-			items[index]?.kind === "group"
-				? mode === "table"
-					? 33
-					: 32
-				: mode === "table"
-					? 56
-					: 60,
+		estimateSize: index => ITEM_HEIGHT[mode][items[index]?.kind ?? "row"],
 		overscan: VIRTUAL_OVERSCAN,
 		rangeExtractor: range => pinnedRangeExtractor(pinCount, range),
 		scrollMargin,
@@ -203,6 +208,7 @@ function WindowVirtualWindow<TData>({
 			height: typeof window !== "undefined" ? window.innerHeight : 900,
 		},
 	})
+	virtualizer.shouldAdjustScrollPositionOnItemSizeChange = leaveScrollToBrowser
 	return children(
 		toVirtualWindow(
 			items.length,
@@ -718,8 +724,9 @@ function DataTable<TData extends { id: string }, TValue>({
 				role={isWindowed ? "list" : undefined}
 				className={cn(
 					MOBILE_LIST_CLASS,
-					"min-w-0 divide-y overflow-hidden rounded-lg border bg-card",
+					"min-w-0 content-start divide-y overflow-hidden rounded-lg border bg-card",
 				)}
+				style={steadyCard(win, Boolean(listHeader))}
 			>
 				{listHeader ? (
 					<div
@@ -830,7 +837,10 @@ function DataTable<TData extends { id: string }, TValue>({
 		const totalRowCount = headerRowCount + displayItems.length
 
 		const content = (
-			<div className="overflow-hidden rounded-lg border bg-card">
+			<div
+				className="overflow-hidden rounded-lg border bg-card"
+				style={steadyCard(win, true)}
+			>
 				<Table
 					className="table-fixed overflow-hidden"
 					aria-rowcount={virtualize && !loading ? totalRowCount : undefined}

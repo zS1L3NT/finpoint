@@ -370,7 +370,8 @@ projects with 1 worker (11 minutes). "Test time" is a file's run times added up.
 | animations | `shell-dashboard-and-data` | shell, dashboard, data, charts, statements, statement-rules | 220 s |
 
 Two workers run a core group's tests in roughly 0.45 of that time, so each job should take about 5
-minutes with its setup. `workflows-and-previews` also installs WebKit, because one test launches it.
+minutes with its setup. `editing-and-lists` and `workflows-and-previews` also install WebKit, because
+tests in them launch it.
 
 Rebalance when a group's job runs clearly longer than the others: the per-file run times are in each job's
 log, and a local run with `--reporter=json` gives them too.

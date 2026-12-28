@@ -1,0 +1,15 @@
+diff --git a/src/components/table/data-table.tsx b/src/components/table/data-table.tsx
+--- a/src/components/table/data-table.tsx
++++ b/src/components/table/data-table.tsx
+@@ -124,10 +124,9 @@ function toVirtualWindow(
+ // WebKit moves the page while rows are swapped: up, as if a new spacer inside a size container had
+ // no height yet, and along with the row its scroll anchoring chose. A card that holds its full
+ // height and offers no anchor stays put.
+-const steadyCard = (win: VirtualWindow | null, hasHeader: boolean) =>
++const steadyCard = (win: VirtualWindow | null, _hasHeader: boolean) =>
+ 	win
+ 		? {
+-				minHeight: `calc(${win.totalSize}px + ${CARD_BORDERS}${hasHeader ? ` + ${HEADER_HEIGHT}` : ""})`,
+ 				overflowAnchor: "none" as const,
+ 			}
+ 		: undefined

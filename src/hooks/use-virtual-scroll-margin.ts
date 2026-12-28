@@ -1,5 +1,11 @@
 import { useLayoutEffect, useState } from "react"
 
+/**
+ * A virtualizer's `shouldAdjustScrollPositionOnItemSizeChange`: Safari cancels a smooth scroll,
+ * such as the End key's, when a script writes the scroll position.
+ */
+export const leaveScrollToBrowser = () => false
+
 export function useVirtualScrollMargin(
 	targetRef: React.RefObject<HTMLElement | null>,
 	scrollElement?: HTMLElement | null,
