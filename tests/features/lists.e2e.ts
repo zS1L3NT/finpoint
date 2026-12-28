@@ -1007,7 +1007,7 @@ test("search shortcut: Cmd+F and Ctrl+F focus and select the open sheet or page 
 		})
 		await expect(dupSearch).toBeVisible()
 		await dupSearch.fill("DONKI")
-		await page.getByRole("combobox", { name: "Duplicate view", exact: true }).focus()
+		await page.getByRole("radio", { name: "Suggested", exact: true }).focus()
 		expect(await pressFind("Control+f")).toBe(true)
 		await expect(dupSearch).toBeFocused()
 		expect(await selectedText(dupSearch)).toBe("DONKI")

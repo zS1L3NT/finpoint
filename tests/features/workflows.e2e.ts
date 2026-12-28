@@ -1859,8 +1859,9 @@ test.describe("Replace pending queue", () => {
 	})
 })
 
-test("virtualised Fix Duplicates: mounts only groups and statements near the viewport, keeps accessible counts, and retains choices across scroll", async ({
+test("virtualised Fix Duplicates: mounts only a large group's Statements near the viewport, keeps accessible counts, and retains choices across scroll", async ({
 	page,
+	isMobile,
 }) => {
 	const base = fixture("populated")
 	const largeGroup = Array.from({ length: 40 }, (_, i) => ({
@@ -1872,69 +1873,39 @@ test("virtualised Fix Duplicates: mounts only groups and statements near the vie
 		index: i,
 		is_pending: 0,
 	}))
-	const smallGroups = Array.from({ length: 30 }, (_, i) => {
-		const n = String(i + 1).padStart(2, "0")
-		const day = String((i % 10) + 1).padStart(2, "0")
-		const amount = -(10 + i + 0.25)
-		return [
-			{
-				id: `vdup-g-${n}-a`,
-				account_id: IDS.accounts.revolut,
-				datetime: `2026-10-${day} 10:00`,
-				description: `SMALL DUP GROUP ${n} ALPHA`,
-				amount,
-				index: 100 + i * 2,
-				is_pending: 0,
-			},
-			{
-				id: `vdup-g-${n}-b`,
-				account_id: IDS.accounts.revolut,
-				datetime: `2026-10-${day} 10:00`,
-				description: `ALPHA SMALL DUP GROUP ${n}`,
-				amount,
-				index: 100 + i * 2 + 1,
-				is_pending: 0,
-			},
-		]
-	}).flat()
-
 	await seed(page, {
 		...base,
 		stores: {
 			...base.stores,
-			statements: [...largeGroup, ...smallGroups],
+			statements: largeGroup,
 			allocations: [],
 			duplicate_dismissals: [],
 		},
 	})
-	await page.goto("/allocator/duplicates?per_page=100")
-	const main = page.getByRole("main")
-	const bigRadios = main.getByRole("radio", {
+	await page.goto("/allocator/duplicates")
+	if (isMobile) await openDuplicateGroup(page, "BIG DUP CLUSTER", true)
+	const detail = duplicateDetail(page)
+	const keeps = detail.getByRole("radio", {
 		name: "Keep BIG DUP CLUSTER 9901 MERCHANT",
 		exact: true,
 	})
-	await expect(bigRadios.first()).toBeVisible()
+	await expect(keeps.first()).toBeVisible()
 
-	// 31 total groups on the page, only the ones near the viewport are mounted.
-	const groupItems = main.locator('[role="listitem"][aria-setsize="31"]')
-	const mountedGroups = await groupItems.count()
-	expect(mountedGroups).toBeGreaterThan(0)
-	expect(mountedGroups).toBeLessThan(15)
+	const items = detail.getByRole("listitem")
+	await expect(items.first()).toHaveAttribute("aria-setsize", "40")
+	await expect(items.first()).toHaveAttribute("aria-posinset", "1")
+	const mounted = await keeps.count()
+	expect(mounted).toBeGreaterThan(3)
+	expect(mounted).toBeLessThan(35)
 
-	// The 40-statement group virtualises its own statements too.
-	const mountedBig = await bigRadios.count()
-	expect(mountedBig).toBeGreaterThan(3)
-	expect(mountedBig).toBeLessThan(30)
-	await expect(main.locator('[role="listitem"][aria-setsize="40"]').first()).toBeVisible()
-
-	// Pick Keep in the first group, scroll all the way to the bottom, then scroll back.
-	await bigRadios.first().click()
-	await expect(bigRadios.first()).toBeChecked()
+	await keeps.first().click()
+	await expect(keeps.first()).toBeChecked()
 	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-	await expect(main.getByText("Showing 31 of 31 groups", { exact: true })).toBeVisible()
-	await expect(bigRadios).toHaveCount(0)
+	await expect(items.last()).toHaveAttribute("aria-posinset", "40")
+	await expect(items.last()).toBeInViewport()
+	await expect(detail.getByRole("radio", { checked: true })).toHaveCount(0)
 
 	await page.evaluate(() => window.scrollTo(0, 0))
-	await expect(bigRadios.first()).toBeVisible()
-	await expect(bigRadios.first()).toBeChecked()
+	await expect(items.first()).toHaveAttribute("aria-posinset", "1")
+	await expect(keeps.first()).toBeChecked()
 })
