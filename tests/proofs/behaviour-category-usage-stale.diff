@@ -1,0 +1,28 @@
+diff --git a/src/logic/categories.ts b/src/logic/categories.ts
+--- a/src/logic/categories.ts
++++ b/src/logic/categories.ts
+@@ -41,20 +41,14 @@
+ 	return [...new Set((await db.categories.toArray()).map(category => category.icon))]
+ }
+ 
++let usage: Promise<Map<string, unknown[]>> | undefined
++
+ export async function listCategories(): Promise<CategoryWithChildren[]> {
+ 	const categories = await db.categories.toArray()
+ 	const monthlyBudgets = await db.monthly_budgets.toArray()
+ 	const monthlyBudgetById = new Map(monthlyBudgets.map(b => [b.id, b]))
+-	const counts = new Map(
+-		await db.transaction("r", db.records, () =>
+-			Promise.all(
+-				categories.map(
+-					async ({ id }) =>
+-						[id, await db.records.where("category_id").equals(id).count()] as const,
+-				),
+-			),
+-		),
+-	)
++	usage ??= db.records.toArray().then(records => Map.groupBy(records, r => r.category_id))
++	const counts = new Map([...(await usage)].map(([id, records]) => [id, records.length]))
+ 	const ruleCategories = new Set(
+ 		(await db.statement_rules.toArray()).map(rule => rule.actions.category_id?.value),
+ 	)
