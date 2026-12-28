@@ -120,6 +120,19 @@ export const INTERACTIONS: Interaction[] = [
 		prepare: openEditor,
 		act: page => title(editor(page)).pressSequentially(TITLE, { delay: 80 }),
 	},
+	{
+		name: "Record editor: save",
+		path: "/records?record=t1-d-r-01",
+		prepare: async page => {
+			await openEditor(page)
+			await title(editor(page)).fill(TITLE)
+			await title(editor(page)).press("Escape")
+		},
+		act: async page => {
+			await editor(page).getByRole("button", { name: "Save changes", exact: true }).click()
+			await expect(editor(page)).toHaveCount(0)
+		},
+	},
 	{ name: "Record creator: open", path: "/records", act: openCreator },
 	{
 		name: "Record creator: close",
