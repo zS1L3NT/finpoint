@@ -19,7 +19,17 @@ import { card, distance, paintedAt, readout, sheet, sweep } from "../support/das
 import { setDateOnly } from "../support/date-only"
 import { expectModalMotion } from "../support/modal-motion"
 import { paintedRows, restsThroughout } from "../support/painted"
-import { colourDistance, paintedRegion, populatedWith, storedRows } from "../support/record-editing"
+import {
+	colourDistance,
+	expectHeldRead,
+	heldReadCount,
+	holdReads,
+	openRecordEditor,
+	paintedRegion,
+	populatedWith,
+	releaseReads,
+	storedRows,
+} from "../support/record-editing"
 import { box, openRecord, settle } from "../support/shell"
 
 const MANUAL = `/budgets/${IDS.budgets.manual}`
@@ -489,6 +499,93 @@ test("Attach Records sheet: picks stay across searches and attach in one batch",
 	await expect(card(main, "Attached Records", "Attach Records")).toContainText(
 		/Attached Records\s*4/,
 	)
+})
+
+test("Attach Records sheet: a changed search answers from the loaded Records without reading them again, and another tab's edit still reaches the results", async ({
+	page,
+}) => {
+	await page.goto(MANUAL)
+	await page.getByRole("button", { name: "Attach Records", exact: true }).click()
+	const search = attachSheet(page)
+	await expect(option(search, "Hawker Dinner")).toBeVisible()
+
+	await holdReads(page, "records")
+	await expectHeldRead(page)
+	const reads = await heldReadCount(page)
+	await search.getByLabel("Search Records").fill("kopi")
+	await expect(option(search, "Kopi Run")).toBeVisible()
+	await expect(option(search, "Hawker Dinner")).toHaveCount(0)
+	await search.getByLabel("Search Records").fill("no such record")
+	await expect(search.getByText(/^No matching Records\./)).toBeVisible()
+	await search.getByLabel("Search Records").fill("kopi")
+	await expect(option(search, "Kopi Run")).toBeVisible()
+	expect(await heldReadCount(page), "no further read of the Records").toBe(reads)
+	await releaseReads(page)
+
+	const other = await page.context().newPage()
+	const editor = await openRecordEditor(other, IDS.records.nulls)
+	await editor.getByLabel("Title", { exact: true }).fill("Kopi Round")
+	await editor.getByLabel("Title", { exact: true }).press("Escape")
+	await editor.getByRole("button", { name: "Save changes", exact: true }).click()
+	await expect(editor).toHaveCount(0)
+	await other.close()
+	await expect(option(search, "Kopi Round")).toBeVisible()
+	await expect(option(search, "Kopi Run")).toHaveCount(0)
+})
+
+test("Attach Records sheet: keeps the earlier rows while All dates resolves", async ({ page }) => {
+	await page.goto(MANUAL)
+	await page.getByRole("button", { name: "Attach Records", exact: true }).click()
+	const search = attachSheet(page)
+	await expect(option(search, "Hawker Dinner")).toBeVisible()
+	await holdReads(page, "records")
+	await allDates(search).click()
+	await expectHeldRead(page)
+	await expect(option(search, "Hawker Dinner")).toBeVisible()
+	await expect(option(search, "Monthly Rent")).toHaveCount(0)
+	await expect(search.getByText(/^No matching Records\./)).toHaveCount(0)
+	await releaseReads(page)
+	await expect(option(search, "Monthly Rent")).toBeVisible()
+	await expect(option(search, "Hawker Dinner")).toBeVisible()
+})
+
+test("Attach Records sheet: Show more adds 40 rows at a time, keeps picks and the keyboard's place, and a new search starts from 40 again", async ({
+	page,
+}) => {
+	const many = Array.from({ length: 100 }, (_, i) => ({
+		...(populated().records?.[0] as Row),
+		id: `many-${i}`,
+		title: `Many ${String(i).padStart(3, "0")}`,
+		datetime: `2026-10-01 ${String(23 - Math.floor(i / 60)).padStart(2, "0")}:${String(59 - (i % 60)).padStart(2, "0")}`,
+		amount: -1,
+	}))
+	await seed(page, populatedWith({ records: many }))
+	await page.goto(MANUAL)
+	await page.getByRole("button", { name: "Attach Records", exact: true }).click()
+	const search = attachSheet(page)
+	const options = search.getByRole("checkbox")
+	await search.getByLabel("Search Records").fill("Many")
+	await expect(options).toHaveCount(40)
+	await expect(options.first()).toHaveAccessibleName(/^Many 000/)
+	await option(search, "Many 039").click()
+	await search.getByRole("button", { name: "Show more (60 left)", exact: true }).click()
+	await expect(options).toHaveCount(80)
+	await expect(option(search, "Many 039")).toHaveAttribute("aria-checked", "true")
+	// Tab goes on from the last row shown before to the first one added, and Space ticks it.
+	await option(search, "Many 039").focus()
+	await page.keyboard.press("Tab")
+	await expect(option(search, "Many 040")).toBeFocused()
+	await page.keyboard.press("Space")
+	await expect(search.getByText("2 selected · -$2.00", { exact: true })).toBeVisible()
+	await search.getByRole("button", { name: "Show more (20 left)", exact: true }).click()
+	await expect(options).toHaveCount(100)
+	await expect(search.getByRole("button", { name: /^Show more/ })).toHaveCount(0)
+	await option(search, "Many 099").click()
+	await expect(search.getByText("3 selected · -$3.00", { exact: true })).toBeVisible()
+	await search.getByLabel("Search Records").fill("Man")
+	await expect(options).toHaveCount(40)
+	await expect(search.getByText("3 selected · -$3.00", { exact: true })).toBeVisible()
+	await expect(option(search, "Many 039")).toHaveAttribute("aria-checked", "true")
 })
 
 // ---------------------------------------------------------------------------------------------

@@ -13,7 +13,7 @@ import {
 	round2,
 } from "@/lib/utils"
 import { isOverAllocated } from "@/logic/statement-enrichment"
-import { listStatements, type StatementFilters } from "@/logic/statements"
+import { filterStatements, listStatements, type StatementFilters } from "@/logic/statements"
 import type { Statement } from "@/types"
 
 export default function StatementSearchSheet({
@@ -52,7 +52,7 @@ export default function StatementSearchSheet({
 	}
 
 	return (
-		<SearchSheetShell
+		<SearchSheetShell<Statement, StatementFilters>
 			title={title}
 			description={matches =>
 				target !== undefined && target !== 0 ? (
@@ -74,19 +74,19 @@ export default function StatementSearchSheet({
 			setIsOpen={setIsOpen}
 			filters={{
 				account_id: filters?.account_id ?? null,
-				exclude_ids: filters?.exclude_ids,
 				start_date: includeOlder ? null : (filters?.start_date ?? null),
 				end_date: filters?.end_date ?? null,
 				is_pending: filters?.is_pending,
 				is_unallocated: filters?.is_unallocated,
 			}}
 			read={listStatements}
+			search={(statements, query) => filterStatements(statements, { query })}
 			isMatch={statement =>
 				target !== undefined &&
 				target !== 0 &&
 				round2(statement.allocable_amount) === round2(target)
 			}
-			hiddenIds={attachedIds}
+			hiddenIds={[...(filters?.exclude_ids ?? []), ...attachedIds]}
 			widen={
 				filters?.start_date
 					? {

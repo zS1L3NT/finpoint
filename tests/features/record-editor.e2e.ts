@@ -11,6 +11,7 @@ import {
 	computed,
 	createRecordFor,
 	expectHeldRead,
+	heldReadCount,
 	holdReads,
 	holdWrites,
 	markedPixels,
@@ -1443,7 +1444,7 @@ test("Statement search sheet: shows nothing while its query is held, then its re
 	await expect(sheet.getByRole("button", { name: /SHENG SIONG 9902/ })).toBeVisible()
 })
 
-test("Statement search sheet: keeps the earlier rows while a changed search resolves", async ({
+test("Statement search sheet: a changed search and a chosen Statement answer from the loaded Statements without reading them again", async ({
 	page,
 }) => {
 	const dialog = await openRecordEditor(page, IDS.records.partiallyAllocated)
@@ -1451,18 +1452,81 @@ test("Statement search sheet: keeps the earlier rows while a changed search reso
 	const sheet = page.getByRole("dialog", { name: "Allocate Statements to Record", exact: true })
 	const starbucks = sheet.getByRole("button", { name: /STARBUCKS 4455/ })
 	const sheng = sheet.getByRole("button", { name: /SHENG SIONG 9902/ })
+	const grab = sheet.getByRole("button", { name: /GRAB RIDE 771/ })
 	await sheet.getByLabel("Search Statements").fill("STARBUCKS")
 	await expect(starbucks).toBeVisible()
 	await expect(sheng).toHaveCount(0)
+
 	await holdReads(page, "statements")
-	await sheet.getByLabel("Search Statements").fill("SHENG SIONG")
 	await expectHeldRead(page)
-	await expect(starbucks).toBeVisible()
-	await expect(sheng).toHaveCount(0)
-	await expect(sheet.getByText(/No allocable Statements/)).toHaveCount(0)
-	await releaseReads(page)
+	const reads = await heldReadCount(page)
+	await sheet.getByLabel("Search Statements").fill("SHENG SIONG")
 	await expect(sheng).toBeVisible()
 	await expect(starbucks).toHaveCount(0)
+	await sheet.getByLabel("Search Statements").fill("no such Statement")
+	await expect(sheet.getByText("No Statements available to allocate.")).toBeVisible()
+	await sheet.getByLabel("Search Statements").fill("grab")
+	await expect(grab).toHaveCount(2)
+	await grab.first().click()
+	await expect(sheet.getByText("1 Statement selected for Allocation")).toBeVisible()
+	await expect(grab).toHaveCount(1)
+	expect(await heldReadCount(page), "no further read of the Statements").toBe(reads)
+	await releaseReads(page)
+	await expect(grab).toHaveCount(1)
+})
+
+test("Statement search sheet: exact amounts come first and are counted, in every search, and another tab's Statement joins them", async ({
+	page,
+}) => {
+	// Hawker Dinner has 35.00 left of its 60.00.
+	const statement = (id: string, day: string, amount: number) => ({
+		id,
+		account_id: IDS.accounts.dbs,
+		datetime: `2026-10-${day} 12:00`,
+		description: `Exact probe ${id}`,
+		amount,
+		index: 1,
+		is_pending: 0,
+	})
+	await seed(
+		page,
+		populatedWith({
+			statements: [
+				statement("newest", "14", -9),
+				statement("exact-new", "04", -35),
+				statement("exact-old", "02", -35),
+				statement("oldest", "01", -9),
+			],
+		}),
+	)
+	const dialog = await openRecordEditor(page, IDS.records.partiallyAllocated)
+	await dialog.getByRole("button", { name: "Allocate Statement", exact: true }).click()
+	const sheet = page.getByRole("dialog", { name: "Allocate Statements to Record", exact: true })
+	const probes = async () =>
+		(await sheet.getByRole("listitem").allInnerTexts()).map(
+			text => text.match(/^Exact probe (\S+)/)?.[1] ?? "other",
+		)
+	await expect(sheet.getByText("Needs -$35.00 · 2 exact matches")).toBeVisible()
+	expect((await probes()).slice(0, 3)).toEqual(["exact-new", "exact-old", "newest"])
+	await sheet.getByLabel("Search Statements").fill("probe")
+	await expect.poll(probes).toEqual(["exact-new", "exact-old", "newest", "oldest"])
+	await sheet.getByLabel("Search Statements").fill("probe exact-old")
+	await expect.poll(probes).toEqual(["exact-old"])
+	await expect(sheet.getByText("Needs -$35.00 · 1 exact match")).toBeVisible()
+	await sheet.getByLabel("Search Statements").fill("probe")
+	await expect.poll(probes).toHaveLength(4)
+
+	const other = await page.context().newPage()
+	await other.goto("/statements")
+	await other.getByRole("button", { name: "Create Statement", exact: true }).click()
+	const entry = other.getByRole("dialog", { name: "Create Statement" })
+	await entry.getByLabel("Description", { exact: true }).fill("Exact probe second-tab")
+	await entry.getByLabel("Amount", { exact: true }).fill("-35")
+	await entry.getByRole("button", { name: "Create Statement", exact: true }).click()
+	await expect(entry).toHaveCount(0)
+	await other.close()
+	await expect.poll(probes).toEqual(["second-tab", "exact-new", "exact-old", "newest", "oldest"])
+	await expect(sheet.getByText("Needs -$35.00 · 3 exact matches")).toBeVisible()
 })
 
 // ---------------------------------------------------------------------------------------------

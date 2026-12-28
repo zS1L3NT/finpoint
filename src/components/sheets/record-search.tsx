@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { classForCurrency, cn, formatCurrency, parseDatetime, pluralize, round2 } from "@/lib/utils"
-import { listRecords, type RecordFilters } from "@/logic/records"
+import { listRecords, type RecordFilters, searchRecords } from "@/logic/records"
 import type { Record } from "@/types"
 
 const WIDEN = {
@@ -125,6 +125,7 @@ export default function RecordSearchSheet({
 				is_allocated: filters?.is_allocated,
 			}}
 			read={listRecords}
+			search={searchRecords}
 			isMatch={isMatch}
 			widen={
 				canWiden
