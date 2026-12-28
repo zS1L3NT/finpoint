@@ -65,6 +65,13 @@ async function drill(page: Page) {
 	await expect(sheet(page)).toBeVisible()
 }
 
+const ruleText = (page: Page) => page.getByLabel("Text to look for", { exact: true })
+
+async function openRule(page: Page) {
+	await page.getByRole("button", { name: "Create Statement Rule", exact: true }).first().click()
+	await expect(ruleText(page)).toBeVisible()
+}
+
 const next = (page: Page) => page.getByRole("link", { name: "Go to next page" })
 const tick = (page: Page, name: RegExp) =>
 	page.getByRole("main").getByRole("checkbox", { name }).filter({ visible: true }).first()
@@ -370,6 +377,20 @@ export const INTERACTIONS: Interaction[] = [
 		act: async page => {
 			await tick(page, /^Select Statement /).click()
 			await expect(page.getByText(/^1 selected ·/)).toBeVisible()
+		},
+	},
+	{
+		name: "Statement Rule editor: type a condition",
+		path: "/statement-rules",
+		prepare: openRule,
+		act: async page => {
+			await ruleText(page).pressSequentially("Dense 1", { delay: 80 })
+			await expect(page.getByText("No Statements match these conditions.")).toBeVisible()
+			await ruleText(page).fill("")
+			await ruleText(page).pressSequentially("Dense Record 1", { delay: 80 })
+			await expect(page.getByRole("heading", { name: /matching Statements$/ })).toHaveText(
+				/^\d+ matching/,
+			)
 		},
 	},
 	{
