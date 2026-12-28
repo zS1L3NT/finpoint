@@ -52,10 +52,14 @@ import { paginateItems, parsePage, parsePageSize } from "@/logic/pagination"
 import { pairKey } from "@/logic/shared"
 import { pathStatement } from "@/routes"
 
-const STATEMENT_HEIGHT_PX = 64
+const STATEMENT_HEIGHT_PX = 69
+const STACKED_STATEMENT_HEIGHT_PX = 115
 const STATEMENT_OVERSCAN = 6
 const STATEMENT_VIRTUAL_THRESHOLD = 16
 const STATEMENT_LIST_CLASS = "divide-y overflow-hidden rounded-xl border bg-card"
+
+const statementHeight = () =>
+	window.innerWidth < 640 ? STACKED_STATEMENT_HEIGHT_PX : STATEMENT_HEIGHT_PX
 
 const VIEWS = {
 	suggested: {
@@ -758,9 +762,9 @@ function WindowedStatements({
 	const virtualizer = useWindowVirtualizer({
 		count: statements.length,
 		getItemKey: index => statements[index]?.id ?? index,
-		estimateSize: () => STATEMENT_HEIGHT_PX,
+		estimateSize: statementHeight,
 		// The pane is display: none on a narrow screen until a group is opened, and measures 0 there.
-		measureElement: element => element.getBoundingClientRect().height || STATEMENT_HEIGHT_PX,
+		measureElement: element => element.getBoundingClientRect().height || statementHeight(),
 		overscan: STATEMENT_OVERSCAN,
 		scrollMargin,
 		useFlushSync: false,
