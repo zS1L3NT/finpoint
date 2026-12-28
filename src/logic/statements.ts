@@ -13,6 +13,7 @@ import { round2 } from "@/lib/utils"
 import { compareRecords } from "@/logic/analytics"
 import { duplicateStatementIds, removeStatementDismissals } from "@/logic/duplicates"
 import { defineFilters, type ParamSource, parseFilters } from "@/logic/filter-params"
+import { pairStatements, separatePairs } from "@/logic/pending-copies"
 import { createRecord, enrichRecords, type RecordDraft, recordWriteTables } from "@/logic/records"
 import { inputToStored, newId } from "@/logic/shared"
 import {
@@ -76,14 +77,11 @@ export function parseStatementFilters(params: ParamSource): StatementFilters {
 	return parseFilters(STATEMENT_FILTERS, params)
 }
 
-const enrich = (statements: StatementRow[]) => enrichStatements(statements, duplicateStatementIds)
-
 export async function listStatements(filters: StatementFilters = {}) {
-	let rows = filters.ids?.length
-		? (await db.statements.bulkGet(filters.ids)).filter(s => !!s)
-		: await db.statements.toArray()
+	const workspace = filters.ids?.length ? null : await db.statements.toArray()
+	const read = workspace ?? (await db.statements.bulkGet(filters.ids ?? [])).filter(s => !!s)
 
-	rows = filterStatementValues(rows, filters)
+	let rows = filterStatementValues(read, filters)
 	if (filters.account_id) rows = rows.filter(s => s.account_id === filters.account_id)
 	if (filters.exclude_ids?.length) {
 		const excluded = new Set(filters.exclude_ids)
@@ -92,7 +90,13 @@ export async function listStatements(filters: StatementFilters = {}) {
 	if (filters.is_pending === true) rows = rows.filter(s => s.is_pending === 1)
 	if (filters.is_pending === false) rows = rows.filter(s => s.is_pending === 0)
 
-	let enriched = await enrich(rows)
+	let enriched = await enrichStatements(
+		rows,
+		duplicateStatementIds,
+		workspace
+			? async () => pairStatements(workspace, await separatePairs(), () => workspace)
+			: undefined,
+	)
 
 	if (filters.is_unallocated !== undefined)
 		enriched = enriched.filter(s => s.is_unallocated === filters.is_unallocated)
@@ -274,7 +278,7 @@ function ensureAllocationsFit(before: number, amount: number, allocations: numbe
 export async function getStatement(id: string): Promise<StatementDetail> {
 	const row = await db.statements.get(id)
 	if (!row) throw new Error("Statement not found.")
-	const enriched = (await enrich([row]))[0]
+	const enriched = (await enrichStatements([row], duplicateStatementIds))[0]
 	if (!enriched) throw new Error("Statement not found.")
 	const allocations = await db.allocations.where("statement_id").equals(id).toArray()
 	const recordIds = allocations.map(a => a.record_id)

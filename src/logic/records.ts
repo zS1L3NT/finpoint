@@ -442,7 +442,7 @@ export async function getRecord(id: string): Promise<RecordDetail> {
 	const totals = tallyStatementAllocations(statementAllocations)
 	const accounts = new Map(accountRows.map(a => [a.id, a]))
 	const duplicates = await duplicateStatementIds(accountRows)
-	const pairs = await pendingPairs()
+	const pairs = await pendingPairs(statements)
 
 	return {
 		...enriched,

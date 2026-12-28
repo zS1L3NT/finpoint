@@ -131,7 +131,8 @@ export async function replacePendingStatement(
 				.where("statement_id")
 				.equals(pendingId)
 				.toArray()
-			const isBankCopy = (await pendingPairs()).get(pendingId)?.copy_id === statementId
+			const isBankCopy =
+				(await pendingPairs([pending])).get(pendingId)?.copy_id === statementId
 			const { moving, blocking, removes_allocations } = weighAllocations(
 				isBankCopy && (removeAllocations || !pendingAllocations.length),
 				pendingAllocations,
@@ -162,7 +163,9 @@ export async function replacePendingStatement(
 
 export async function separateBankCopy(pendingId: string, copyId: string) {
 	await db.transaction("rw", [db.statements, db.duplicate_dismissals], async () => {
-		if ((await pendingPairs()).get(pendingId)?.copy_id !== copyId)
+		const pending = await db.statements.get(pendingId)
+		const pairs = await pendingPairs(pending ? [pending] : [])
+		if (pairs.get(pendingId)?.copy_id !== copyId)
 			throw new ValidationError({
 				statement: ["This is no longer the likely match. Check the list again."],
 			})
@@ -172,7 +175,7 @@ export async function separateBankCopy(pendingId: string, copyId: string) {
 }
 
 const enrich = (statements: StatementRow[], pairs: Map<string, PendingPair>) =>
-	enrichStatements(statements, duplicateStatementIds, pairs)
+	enrichStatements(statements, duplicateStatementIds, async () => pairs)
 
 type ReplacementOptions = {
 	query?: string
@@ -228,7 +231,7 @@ async function replacementSnapshot(): Promise<ReplacementSnapshot> {
 		statementsById,
 		confirmedByAccount,
 		allocationsByStatement,
-		pairs: pairStatements(statements, separate),
+		pairs: await pairStatements(statements, separate, () => statements),
 		separate,
 		similarity: (pendingId: string) => {
 			const examples = [
@@ -357,7 +360,7 @@ export async function replacementReview(pendingId: string, statementId: string) 
 		.equals(statementId)
 		.toArray()
 
-	const pairs = await pendingPairs()
+	const pairs = await pendingPairs([pending, statement])
 	const { moving, blocking, removes_allocations } = weighAllocations(
 		pairs.get(pendingId)?.copy_id === statementId,
 		pendingAllocations,
