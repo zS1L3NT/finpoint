@@ -546,6 +546,42 @@ test("Allocate to Records: an allocated Statement fades out and the rows below s
 	}
 })
 
+test("Allocate to Records: at the end of the page, where the browser scrolls as the page shortens, the rows below an allocated Statement still slide up", {
+	tag: "@motion",
+}, async ({ page, isMobile }) => {
+	if (!isMobile) await page.setViewportSize({ width: 1280, height: 500 })
+	await seed(page, fixture("populated"))
+	await page.goto("/allocator")
+	await checkbox(page, sheng).click()
+	await page.getByRole("button", { name: "Allocate to Incomplete Record", exact: true }).click()
+	const sheet = page.getByRole("dialog", { name: "Allocate to Incomplete Record", exact: true })
+	await sheet.getByLabel("Search Records").fill("StashAway")
+	await sheet.getByRole("button", { name: /StashAway Deposit/ }).click()
+	const editor = page.getByRole("dialog", { name: "Edit Record", exact: true })
+	await expect(editor).toBeVisible()
+	const [below] = await belowInList(page, "SHENG SIONG 9902")
+	const left = await page.evaluate(() => {
+		const root = document.documentElement
+		window.scrollTo(0, root.scrollHeight)
+		return { scrolled: window.scrollY, toEnd: root.scrollHeight - innerHeight - window.scrollY }
+	})
+	expect(left.scrolled, "the page scrolls").toBeGreaterThan(0)
+	expect(left.toEnd, "the page is at its end").toBeLessThan(1)
+	const [next] = await paintedTexts(
+		page,
+		page.getByRole("main"),
+		[below ?? ""],
+		() => editor.getByRole("button", { name: "Save changes", exact: true }).click(),
+		1500,
+	)
+	await expect(statementLink(page, "SHENG SIONG 9902")).toHaveCount(0)
+	const tops = next?.frames.map(frame => frame.y) ?? []
+	const last = tops.at(-1) ?? 0
+	const highest = Math.max(...tops)
+	const sliding = tops.filter(top => top > last + 1 && top < highest - 1)
+	expect(sliding.length, "the rows below slide into the gap").toBeGreaterThan(1)
+})
+
 /** The descriptions of the Statement rows listed below `description`, nearest first. */
 async function belowInList(page: Page, description: string) {
 	const start = await box(statementLink(page, description))

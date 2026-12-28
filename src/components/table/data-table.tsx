@@ -29,6 +29,9 @@ import { useVirtualScrollMargin } from "@/hooks/use-virtual-scroll-margin"
 import { animateRowLeave, animateRowSlide, type RowEntrance, rowEnter } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 
+// Read against the page: at its end a leaving row shortens it, and the browser scrolls to fit.
+const pageTop = (element: HTMLElement) => element.getBoundingClientRect().top + window.scrollY
+
 // Matches Tailwind's @5xl/table container query (--container-5xl: 64rem).
 const TABLE_BREAKPOINT_REM = 64
 const VIRTUAL_THRESHOLD = 40
@@ -320,7 +323,7 @@ function useLeavingItems<TData>(
 					if (oldTop === undefined) continue
 					slideAnimsRef.current.get(element)?.cancel()
 					slideAnimsRef.current.delete(element)
-					const dy = oldTop - element.getBoundingClientRect().top
+					const dy = oldTop - pageTop(element)
 					if (Math.abs(dy) > 0.5) {
 						const anim = animateRowSlide(element, dy)
 						slideAnimsRef.current.set(element, anim)
@@ -362,7 +365,7 @@ function useLeavingItems<TData>(
 				const tops = new Map<string, number>()
 				for (const [key, element] of nodesRef.current) {
 					if (!element.isConnected || leavingRef.current.has(key)) continue
-					tops.set(key, element.getBoundingClientRect().top)
+					tops.set(key, pageTop(element))
 				}
 				flipTopsRef.current = tops
 				for (const key of batchKeys) {
