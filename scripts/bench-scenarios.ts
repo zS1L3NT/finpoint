@@ -10,6 +10,8 @@ export type Route = { name: string; path: string }
 export type Interaction = {
 	name: string
 	path: string
+	/** Needs the Statements `--bank-copies` adds. */
+	bankCopies?: boolean
 	prepare?: (page: Page) => Promise<void>
 	act: (page: Page) => Promise<void>
 }
@@ -107,7 +109,81 @@ async function runImport(page: Page) {
 	await expect(page.getByText(/new Statements? imported/)).toBeVisible({ timeout: 300_000 })
 }
 
+const preview = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true })
+const queueItem = (page: Page, position: number) =>
+	page
+		.getByRole("region", { name: "Pending Statements", exact: true })
+		.getByRole("button", { name: /market/ })
+		.nth(position)
+const replace = (page: Page) => page.getByRole("button", { name: "Replace", exact: true }).first()
+
+async function choosePending(page: Page, position: number) {
+	await queueItem(page, position).click()
+	await expect(replace(page)).toBeVisible()
+}
+
 export const INTERACTIONS: Interaction[] = [
+	{
+		name: "Statement preview: open",
+		path: "/statements",
+		act: async page => {
+			await page
+				.getByRole("main")
+				.getByRole("link", { name: /market|Dense/ })
+				.filter({ visible: true })
+				.first()
+				.click()
+			await expect(preview(page, "Statement")).toBeVisible()
+		},
+	},
+	{
+		name: "Record preview: open",
+		path: "/records",
+		act: async page => {
+			await page
+				.getByRole("main")
+				.getByRole("link", { name: /Dense/ })
+				.filter({ visible: true })
+				.first()
+				.click()
+			await expect(preview(page, "Record")).toBeVisible()
+		},
+	},
+	{
+		name: "Replace Pending: select a Statement",
+		path: "/allocator/pending",
+		bankCopies: true,
+		act: page => choosePending(page, 0),
+	},
+	{
+		name: "Replace Pending: select another Statement",
+		path: "/allocator/pending",
+		bankCopies: true,
+		prepare: page => choosePending(page, 0),
+		act: async page => {
+			await queueItem(page, 1).click()
+			await expect(page).toHaveURL(/pending_statement_id=/)
+		},
+	},
+	{
+		name: "Replace Pending: search the queue",
+		path: "/allocator/pending",
+		bankCopies: true,
+		act: async page => {
+			await page.getByPlaceholder(STATEMENT_SEARCH).pressSequentially("ashop", { delay: 80 })
+			await expect(page).toHaveURL(/query=ashop/)
+		},
+	},
+	{
+		name: "Replace Pending: open the review",
+		path: "/allocator/pending",
+		bankCopies: true,
+		prepare: page => choosePending(page, 0),
+		act: async page => {
+			await replace(page).click()
+			await expect(preview(page, "Review Statement replacement")).toBeVisible()
+		},
+	},
 	{
 		name: "Record creator: type Title",
 		path: "/records",

@@ -21,12 +21,12 @@ import {
 import { NOW, seed } from "../tests/support/browser"
 import { setDateOnly } from "../tests/support/date-only"
 import { type Interaction, INTERACTIONS, ROUTES } from "./bench-scenarios"
-import { denseWorkspace } from "./bench-seed"
+import { denseWorkspace, withBankCopies } from "./bench-seed"
 import { instrument } from "./bench-probe"
 import { report, type Sample } from "./bench-report"
 
 // `bun run bench -- [--base <ref>] [--scale <copies>] [--cpu <rate>] [--repeat <n>]
-// [--only <regex>] [--no-build] [--out <dir>] [--wait <minutes>]`
+// [--bank-copies <n>] [--only <regex>] [--no-build] [--out <dir>] [--wait <minutes>]`
 // Builds the base ref (cached per commit, shared with `bun run equivalence`) and this checkout for
 // production, serves both, seeds each with the dense scenario repeated `--scale` times, and drives
 // every route and interaction in bench-scenarios.ts one at a time, base and head alternating
@@ -41,6 +41,7 @@ const { values: args } = parseArgs({
 		base: { type: "string", default: "main" },
 		wait: { type: "string", default: "60" },
 		scale: { type: "string", default: "80" },
+		"bank-copies": { type: "string", default: "0" },
 		cpu: { type: "string", default: "1" },
 		repeat: { type: "string", default: "1" },
 		only: { type: "string" },
@@ -51,6 +52,8 @@ const { values: args } = parseArgs({
 const SCALE = Number(args.scale)
 const CPU = Number(args.cpu)
 const REPEAT = Number(args.repeat)
+const BANK_COPIES = Number(args["bank-copies"])
+if (!Number.isInteger(BANK_COPIES) || BANK_COPIES < 0) fail("--bank-copies must be a whole number.")
 for (const [flag, value] of [
 	["--scale", SCALE],
 	["--cpu", CPU],
@@ -71,7 +74,9 @@ const { CHECKOUT, checkPortBase, PORT_BASE, portAdvice, portBase, productionPort
 const OUT = args.out ?? join(CHECKOUT, "test-results/bench")
 const only = args.only ? new RegExp(args.only, "i") : undefined
 const routes = ROUTES.filter(r => !only || only.test(r.name))
-const interactions = INTERACTIONS.filter(i => !only || only.test(i.name))
+const interactions = INTERACTIONS.filter(
+	i => (!i.bankCopies || BANK_COPIES) && (!only || only.test(i.name)),
+)
 if (!routes.length && !interactions.length) fail("--only matches no route or interaction.")
 
 const sha = git(CHECKOUT, "rev-parse", "--verify", `${args.base}^{commit}`)
@@ -103,6 +108,7 @@ await prepareBase(CHECKOUT, args.base, sha, waitMs)
 if (!args["no-build"]) run(CHECKOUT, "bun", "run", "build")
 
 const workspace = denseWorkspace(SCALE)
+if (BANK_COPIES) withBankCopies(workspace, BANK_COPIES)
 const urls = {
 	base: await serve("base", baseCheckout, ports.base, join(OUT, "base-server.log"), portAdvice(ports.base)),
 	head: await serve("head", CHECKOUT, ports.head, join(OUT, "head-server.log"), portAdvice(ports.head)),
