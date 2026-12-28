@@ -84,10 +84,14 @@ export default function AllocatorPendingPage() {
 			[],
 		) ?? []
 	const allPending = useLiveQuery(() => listStatements({ is_pending: true }), [])
-	const pending = filterStatements(allPending ?? [], {
-		query: queueQuery || null,
-		account_id: accountId === "all" ? null : accountId,
-	})
+	const pending = useMemo(
+		() =>
+			filterStatements(allPending ?? [], {
+				query: queueQuery || null,
+				account_id: accountId === "all" ? null : accountId,
+			}),
+		[allPending, queueQuery, accountId],
+	)
 	const sortedPending = useMemo(
 		() =>
 			[...pending].sort(

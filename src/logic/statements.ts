@@ -7,7 +7,7 @@
 // currency and the amount in it, on the same side of zero;
 // `exclude_closed` hides Closed Accounts' Statements unless `account_id` names the Account.
 
-import { db, type StatementRow } from "@/data/db"
+import { db } from "@/data/db"
 import type { Money } from "@/lib/currencies"
 import { round2 } from "@/lib/utils"
 import { compareRecords } from "@/logic/analytics"
