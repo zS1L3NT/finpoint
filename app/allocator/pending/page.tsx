@@ -2,7 +2,7 @@
 
 import { useLiveQuery } from "dexie-react-hooks"
 import { AnimatePresence, motion } from "framer-motion"
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import StatementDialog from "@/components/dialogs/statement"
 import StatementReplacementReviewDialog, {
@@ -63,6 +63,7 @@ export default function AllocatorPendingPage() {
 	const candidatePage = parsePage(params.get("candidate_page"))
 	const pendingStatementId = params.get("pending_statement_id")
 	const [reviewStatement, setReviewStatement] = useState<Statement | null>(null)
+	const panesRef = useRef<HTMLDivElement>(null)
 
 	const refinesQueueSearch = (url: URLSearchParams) =>
 		!!url.get("query") && !url.get("pending_statement_id")
@@ -162,7 +163,13 @@ export default function AllocatorPendingPage() {
 				pending_statement_id: statement?.id ?? null,
 				candidate_page: null,
 			},
-			{ urgent: true },
+			// A narrow screen swaps the panes, so the swap renders with its address. Side by side,
+			// the click paints first.
+			{
+				urgent: Array.from(panesRef.current?.children ?? []).some(
+					pane => !pane.getClientRects().length,
+				),
+			},
 		)
 	}
 
@@ -224,7 +231,10 @@ export default function AllocatorPendingPage() {
 					</Alert>
 				) : null}
 
-				<div className="grid min-w-0 gap-6 @4xl/page:grid-cols-[minmax(19rem,2fr)_minmax(0,3fr)]">
+				<div
+					ref={panesRef}
+					className="grid min-w-0 gap-6 @4xl/page:grid-cols-[minmax(19rem,2fr)_minmax(0,3fr)]"
+				>
 					<section
 						className={cn(
 							"relative min-w-0 flex-col gap-4",

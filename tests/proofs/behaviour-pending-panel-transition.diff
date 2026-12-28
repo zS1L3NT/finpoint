@@ -1,24 +1,17 @@
-diff --git b/app/allocator/pending/page.tsx a/app/allocator/pending/page.tsx
-index 558aeb9d..37d2dbe4 100644
---- b/app/allocator/pending/page.tsx
-+++ a/app/allocator/pending/page.tsx
-@@ -156,14 +156,11 @@ export default function AllocatorPendingPage() {
- 
- 	const selectPending = (statement: PendingReplacementStatement | null) => {
- 		setReviewStatement(null)
--		setParams(
+diff --git a/app/allocator/pending/page.tsx b/app/allocator/pending/page.tsx
+index ba8f800b..ac7d02fd 100644
+--- a/app/allocator/pending/page.tsx
++++ b/app/allocator/pending/page.tsx
+@@ -165,11 +165,7 @@ export default function AllocatorPendingPage() {
+ 			},
+ 			// A narrow screen swaps the panes, so the swap renders with its address. Side by side,
+ 			// the click paints first.
 -			{
--				page: null,
--				pending_statement_id: statement?.id ?? null,
--				candidate_page: null,
+-				urgent: Array.from(panesRef.current?.children ?? []).some(
+-					pane => !pane.getClientRects().length,
+-				),
 -			},
--			{ urgent: true },
--		)
-+		setParams({
-+			page: null,
-+			pending_statement_id: statement?.id ?? null,
-+			candidate_page: null,
-+		})
++			{ urgent: false },
+ 		)
  	}
  
- 	const setCandidateScope = (scope: "suggested" | "all") =>
