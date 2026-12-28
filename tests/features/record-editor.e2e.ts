@@ -1623,6 +1623,147 @@ test("Record creator: Title, People and Location suggestions list only what the 
 	])
 })
 
+test("Record creator: hundreds of matching Titles mount only the ones in view, and every one is reached by scrolling and by keyboard", async ({
+	page,
+}) => {
+	const titles = Array.from({ length: 400 }, (_, i) => `Lunch ${String(i + 1).padStart(3, "0")}`)
+	await seed(
+		page,
+		populatedWith({
+			records: titles.map((title, i) => ({ ...withPeople(`lunch-${i}`, "01", []), title })),
+		}),
+	)
+	await page.addInitScript(instrument)
+	const dialog = await openRecordCreator(page)
+	const field = dialog.getByLabel("Title", { exact: true })
+	const list = page.getByRole("listbox")
+	const options = page.getByRole("option")
+	const use = page.getByRole("option", { name: "Use “Lunch”", exact: true })
+
+	await page.evaluate(() => window.__bench.idle(500, 10_000))
+	await page.evaluate(() => window.__bench.begin())
+	await field.fill("Lunch")
+	await expect(options.first()).toHaveText("Lunch 001")
+	await expect(options.first()).toHaveAttribute("aria-setsize", "401")
+	await page.evaluate(() => window.__bench.idle(500, 10_000))
+	// Not even for a moment while the list opens: each option draws several components.
+	expect(await page.evaluate(() => window.__bench.end().fibers)).toBeLessThan(800)
+	await expect(options.first()).toHaveAttribute("aria-posinset", "1")
+	expect(await options.count()).toBeLessThan(60)
+
+	// A page at a time, the way a wheel goes down the list, every Title and the new one pass by.
+	const seen = new Set<string>()
+	await expect
+		.poll(
+			async () => {
+				for (const text of await options.allTextContents()) seen.add(text)
+				await list.evaluate(element => {
+					element.scrollTop += element.clientHeight
+				})
+				return seen.size
+			},
+			{ intervals: [50], timeout: 30_000 },
+		)
+		.toBe(401)
+	expect([...seen]).toEqual([...titles, "Use “Lunch”"])
+	await expect(use).toBeInViewport()
+	await page.getByRole("option", { name: "Lunch 398", exact: true }).click()
+	await expect(field).toHaveValue("Lunch 398")
+	await expect(list).toHaveCount(0)
+
+	// Up from the first option wraps to the last, far from the rows that were mounted.
+	await field.fill("Lunch")
+	await expect(page.getByRole("option", { name: "Lunch 001", exact: true })).toBeInViewport()
+	await field.press("ArrowUp")
+	await expect(use).toBeInViewport()
+	await field.press("ArrowUp")
+	await field.press("Enter")
+	await expect(field).toHaveValue("Lunch 400")
+	await expect(list).toHaveCount(0)
+
+	await field.fill("Lunch")
+	await expect(page.getByRole("option", { name: "Lunch 001", exact: true })).toBeInViewport()
+	for (let i = 0; i < 40; i++) await field.press("ArrowDown")
+	await expect(page.getByRole("option", { name: "Lunch 041", exact: true })).toBeInViewport()
+	await field.press("Enter")
+	await expect(field).toHaveValue("Lunch 041")
+})
+
+test("Record creator: Enter picks the highlighted Title after the list has scrolled away from it", async ({
+	page,
+}) => {
+	const titles = Array.from({ length: 1200 }, (_, i) => `Lunch ${String(i + 1).padStart(3, "0")}`)
+	await seed(
+		page,
+		populatedWith({
+			records: titles.map((title, i) => ({ ...withPeople(`lunch-${i}`, "01", []), title })),
+		}),
+	)
+	const dialog = await openRecordCreator(page)
+	const field = dialog.getByLabel("Title", { exact: true })
+	const list = page.getByRole("listbox")
+	const option = (name: string) => page.getByRole("option", { name, exact: true })
+	/** The text of the option a screen reader is pointed at. */
+	const announced = async () => {
+		const id = await field.getAttribute("aria-activedescendant")
+		return page.evaluate(id => id && document.getElementById(id)?.textContent, id)
+	}
+	const scrollAway = async (first: string) => {
+		await expect(option(first)).toBeInViewport()
+		await list.evaluate(element => {
+			element.scrollTop = element.scrollHeight / 2
+		})
+		await expect(option(first)).not.toBeInViewport()
+		await expect(option("Lunch 402")).toBeInViewport()
+	}
+
+	await field.fill("Lunch")
+	await scrollAway("Lunch 001")
+	expect(await announced()).toBe("Lunch 001")
+	await field.press("Enter")
+	await expect(field).toHaveValue("Lunch 001")
+	await expect(list).toHaveCount(0)
+
+	// So does scrolling with the mouse on a highlighted option.
+	await field.fill("Lunch")
+	await expect(option("Lunch 001")).toBeInViewport()
+	await option("Lunch 003").hover()
+	await expect.poll(announced).toBe("Lunch 003")
+	await scrollAway("Lunch 001")
+	expect(await announced()).toBe("Lunch 003")
+	await field.press("Enter")
+	await expect(field).toHaveValue("Lunch 003")
+	await expect(list).toHaveCount(0)
+
+	// Typing on highlights the new first option and leaves the list scrolled.
+	await field.fill("Lunch")
+	await scrollAway("Lunch 001")
+	await field.press("End")
+	await field.pressSequentially(" 1")
+	await expect(option("Use “Lunch 1”")).toHaveAttribute("aria-setsize", "302")
+	await expect.poll(announced).toBe("Lunch 100")
+	await expect(option("Lunch 100")).not.toBeInViewport()
+	await field.press("Enter")
+	await expect(field).toHaveValue("Lunch 100")
+	await expect(list).toHaveCount(0)
+
+	// Up from the first option goes to the last, which Enter picks with no wait between them.
+	await field.fill("Lunch")
+	await expect(option("Lunch 001")).toBeInViewport()
+	await field.press("ArrowUp")
+	await field.press("Enter")
+	await expect(field).toHaveValue("Lunch")
+	await expect(list).toHaveCount(0)
+
+	await field.press("Backspace")
+	await expect(option("Lunch 001")).toBeInViewport()
+	for (let i = 0; i < 30; i++) {
+		await field.press("ArrowDown")
+		expect(await announced()).toBe(`Lunch ${String(i + 2).padStart(3, "0")}`)
+	}
+	await expect(option("Lunch 031")).toBeInViewport()
+})
+
 /** A Record of the populated workspace's shape naming `people`. */
 const withPeople = (id: string, day: string, people: string[]) => ({
 	id,

@@ -1,0 +1,12 @@
+diff --git a/src/components/form/text-field.tsx b/src/components/form/text-field.tsx
+--- a/src/components/form/text-field.tsx
++++ b/src/components/form/text-field.tsx
+@@ -237,7 +237,7 @@
+ 					// A jump puts the pointer over the gap where options are not mounted yet, which
+ 					// Base UI would take for leaving the list and drop the highlight.
+ 					onPointerLeave: event => {
+-						if (event.relatedTarget === blank.current) event.preventBaseUIHandler()
++						if (event.relatedTarget === null) event.preventBaseUIHandler()
+ 					},
+ 				})}
+ 			>

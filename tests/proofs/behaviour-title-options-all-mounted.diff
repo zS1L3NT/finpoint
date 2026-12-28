@@ -1,0 +1,12 @@
+diff --git a/src/components/form/text-field.tsx b/src/components/form/text-field.tsx
+--- a/src/components/form/text-field.tsx
++++ b/src/components/form/text-field.tsx
+@@ -195,7 +195,7 @@
+ 	"use no memo"
+ 	const element = useRef<HTMLDivElement>(null)
+ 	const blank = useRef<HTMLDivElement>(null)
+-	const windowed = items.length > VIRTUAL_THRESHOLD
++	const windowed = items.length > VIRTUAL_THRESHOLD * 1000
+ 	const virtualizer = useVirtualizer({
+ 		count: items.length,
+ 		enabled: windowed,

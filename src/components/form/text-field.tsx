@@ -1,5 +1,6 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react"
-import { useState } from "react"
+import { defaultRangeExtractor, observeElementRect, useVirtualizer } from "@tanstack/react-virtual"
+import { useRef, useState } from "react"
 import { AUTOPOPULATED_BORDER, FormField, type FormFieldProps } from "@/components/form/field"
 import {
 	Combobox,
@@ -10,6 +11,10 @@ import {
 } from "@/components/ui/combobox"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
+
+const VIRTUAL_THRESHOLD = 100
+const OPTION_HEIGHT = 28
+const LIST_PADDING = 4
 
 type Props = FormFieldProps & {
 	value: string
@@ -107,6 +112,7 @@ function SuggestedInput({
 	// Picking freezes the list while the popup exits (same Base UI 1.4 workaround as
 	// ComboboxField).
 	const [frozenQuery, setFrozenQuery] = useState<string | null>(null)
+	const [highlighted, setHighlighted] = useState(-1)
 
 	const options = [...new Set(suggestions.filter(s => s.trim()))]
 	const typed = value.trim()
@@ -130,6 +136,7 @@ function SuggestedInput({
 		<Combobox<string>
 			items={items}
 			filteredItems={filteredItems}
+			virtualized
 			value={selected}
 			inputValue={value}
 			onValueChange={(next, details) => {
@@ -147,6 +154,7 @@ function SuggestedInput({
 			onOpenChange={open => {
 				if (open) setFrozenQuery(null)
 			}}
+			onItemHighlighted={(_, { index }) => setHighlighted(index)}
 			disabled={disabled}
 			autoHighlight
 		>
@@ -163,22 +171,105 @@ function SuggestedInput({
 				showTrigger={false}
 			/>
 			<ComboboxContent className="w-(--anchor-width) min-w-0 data-empty:hidden">
-				<ComboboxList>
-					{(suggestion: string) => (
-						<ComboboxItem
-							key={suggestion}
-							value={suggestion}
-							className={cn(!(activeIsNew && suggestion === activeQuery) && "pr-7")}
-						>
-							<span className="truncate">
-								{activeIsNew && suggestion === activeQuery
-									? `Use “${suggestion}”`
-									: suggestion}
-							</span>
-						</ComboboxItem>
-					)}
-				</ComboboxList>
+				<SuggestionList
+					items={filteredItems}
+					highlighted={highlighted}
+					created={activeIsNew ? activeQuery : null}
+				/>
 			</ComboboxContent>
 		</Combobox>
+	)
+}
+
+function SuggestionList({
+	items,
+	highlighted,
+	created,
+}: {
+	items: string[]
+	/** The index of the highlighted option, or -1. */
+	highlighted: number
+	/** The option that offers the typed text as a new value. */
+	created: string | null
+}) {
+	"use no memo"
+	const element = useRef<HTMLDivElement>(null)
+	const blank = useRef<HTMLDivElement>(null)
+	const windowed = items.length > VIRTUAL_THRESHOLD
+	const virtualizer = useVirtualizer({
+		count: items.length,
+		enabled: windowed,
+		getScrollElement: () => element.current,
+		getItemKey: index => items[index] ?? index,
+		estimateSize: () => OPTION_HEIGHT,
+		overscan: 8,
+		initialRect: { width: 0, height: 288 },
+		// Base UI sets the height the list is limited to only once it has placed the popup; until
+		// then the list is as tall as all its options.
+		observeElementRect: (instance, callback) =>
+			observeElementRect(instance, rect =>
+				callback({ ...rect, height: Math.min(rect.height, window.innerHeight) }),
+			),
+		scrollMargin: LIST_PADDING,
+		// Base UI clicks, scrolls to and announces the highlighted option through its element.
+		rangeExtractor: range => {
+			const indexes = defaultRangeExtractor(range)
+			if (highlighted < 0 || highlighted >= range.count || indexes.includes(highlighted))
+				return indexes
+			return [...indexes, highlighted].sort((a, b) => a - b)
+		},
+	})
+
+	const option = (suggestion: string, index: number, gap = 0) => {
+		const isNew = suggestion === created
+		return (
+			<ComboboxItem
+				key={suggestion}
+				index={index}
+				value={suggestion}
+				className={cn(!isNew && "pr-7")}
+				{...(windowed && {
+					ref: virtualizer.measureElement,
+					"data-index": index,
+					style: { marginTop: gap },
+					"aria-setsize": items.length,
+					"aria-posinset": index + 1,
+					// A jump puts the pointer over the gap where options are not mounted yet, which
+					// Base UI would take for leaving the list and drop the highlight.
+					onPointerLeave: event => {
+						if (event.relatedTarget === blank.current) event.preventBaseUIHandler()
+					},
+				})}
+			>
+				<span className="truncate">{isNew ? `Use “${suggestion}”` : suggestion}</span>
+			</ComboboxItem>
+		)
+	}
+	const shown = virtualizer.getVirtualItems()
+
+	return (
+		<ComboboxList ref={element}>
+			{windowed ? (
+				<div
+					ref={blank}
+					role="presentation"
+					className="flow-root"
+					style={{
+						paddingBottom:
+							virtualizer.getTotalSize() + LIST_PADDING - (shown.at(-1)?.end ?? 0),
+					}}
+				>
+					{shown.map(({ index, start }, i) =>
+						option(
+							items[index] ?? "",
+							index,
+							start - (shown[i - 1]?.end ?? LIST_PADDING),
+						),
+					)}
+				</div>
+			) : (
+				items.map((suggestion, index) => option(suggestion, index))
+			)}
+		</ComboboxList>
 	)
 }

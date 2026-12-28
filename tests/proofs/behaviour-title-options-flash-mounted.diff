@@ -1,0 +1,12 @@
+diff --git a/src/components/form/text-field.tsx b/src/components/form/text-field.tsx
+--- a/src/components/form/text-field.tsx
++++ b/src/components/form/text-field.tsx
+@@ -208,7 +208,7 @@
+ 		// then the list is as tall as all its options.
+ 		observeElementRect: (instance, callback) =>
+ 			observeElementRect(instance, rect =>
+-				callback({ ...rect, height: Math.min(rect.height, window.innerHeight) }),
++				callback({ ...rect, height: rect.height }),
+ 			),
+ 		scrollMargin: LIST_PADDING,
+ 		// Base UI clicks, scrolls to and announces the highlighted option through its element.
