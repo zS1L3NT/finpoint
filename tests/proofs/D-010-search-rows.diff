@@ -1,7 +1,7 @@
 --- a/app/accounts/page.tsx
 +++ b/app/accounts/page.tsx
-@@ -49,6 +49,7 @@
- 					query={query}
+@@ -52,6 +52,7 @@
+ 					query={typed}
  					onQueryChange={handleQueryChange}
  					searchPlaceholder="Search Accounts..."
 +					loading={accounts === undefined}
