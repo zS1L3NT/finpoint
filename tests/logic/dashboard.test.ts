@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { liveQuery } from "dexie"
 import { type CategoryRow, db } from "@/data/db"
 import { getDashboardView } from "@/logic/dashboard"
-import { parseMonthlyFilters } from "@/logic/monthly"
+import { getMonthlyRecords, parseMonthlyFilters } from "@/logic/monthly"
 import { upsertMonthlyBudget } from "@/logic/monthly-budgets"
 import { listRecords, parseRecordFilters } from "@/logic/records"
 import { workspace } from "../support/database"
@@ -203,6 +203,56 @@ test("Dashboard: the Unbudgeted badge counts the month's later Records too", asy
 	expect(
 		(await getDashboardView({ ...october, scope: "all" })).dashboard.summary.unbudgeted_count,
 	).toBe(6)
+})
+
+test("Records sheet: a month splits after today, with each side newest first", async () => {
+	for (const datetime of [
+		"2026-10-16T00:00",
+		"2026-09-30T23:59",
+		"2026-10-15T23:59",
+		"2026-10-31T23:59",
+		"2026-11-01T00:00",
+		"2026-10-01T00:00",
+		"2026-10-15T00:00",
+	])
+		await spend(datetime, -10, datetime, null)
+	const sheet = async (month: string) => {
+		const { period, records, future_records } = await getMonthlyRecords(month, 2026)
+		return { period, records: titles(records), later: titles(future_records) }
+	}
+	const titles = (records: { title: string }[]) => records.map(r => r.title)
+
+	expect(await sheet("October")).toEqual({
+		period: { is_current: true, is_future: false, through: "2026-10-15" },
+		records: ["2026-10-15T23:59", "2026-10-15T00:00", "2026-10-01T00:00"],
+		later: ["2026-10-31T23:59", "2026-10-16T00:00"],
+	})
+	expect(await sheet("September")).toEqual({
+		period: { is_current: false, is_future: false, through: null },
+		records: ["2026-09-30T23:59"],
+		later: [],
+	})
+	expect(await sheet("November")).toEqual({
+		period: { is_current: false, is_future: true, through: null },
+		records: [],
+		later: ["2026-11-01T00:00"],
+	})
+	expect(await sheet("August")).toMatchObject({ records: [], later: [] })
+})
+
+test("Records sheet: a date range must be real, in order and inside the month", async () => {
+	const range = (start_date: string, end_date: string) =>
+		getMonthlyRecords("October", 2026, { start_date, end_date })
+
+	expect((await range("2026-10-05", "2026-10-05")).records).toEqual([])
+	for (const [start, end] of [
+		["2026-10-32", "2026-10-31"],
+		["2026-10-01", "2026-10-32"],
+		["2026-09-30", "2026-10-05"],
+		["2026-10-05", "2026-11-01"],
+		["2026-10-06", "2026-10-05"],
+	] as const)
+		await expect(range(start, end)).rejects.toThrow("Invalid date range.")
 })
 
 test("Dashboard: a used-up Monthly Budget's remaining is rounded to cents and reads 0", async () => {
