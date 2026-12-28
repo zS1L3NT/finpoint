@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test"
+import Dexie from "dexie"
+import { db } from "@/data/db"
 import { exportData } from "@/data/export-import"
 import { getSyncSnapshot, resetSyncDisplay, setSyncPaused } from "@/logic/auto-sync"
 import { createCategory, listCategories, updateCategory } from "@/logic/categories"
@@ -141,6 +143,38 @@ test("Drive: once synced, the last sync and not the starter rows is what changes
 	})
 	expect(await categoryNames()).toContain(starter.name)
 	expect(await localChanges()).toBe(true)
+})
+
+test("Drive: another tab's write counts as a change until it is undone, and a rolled-back write never does", async () => {
+	await clearWorkspace()
+	await pushDrive()
+	const { id, name } = await firstCategory()
+	const otherTab = await new Dexie(db.name).open()
+	try {
+		await otherTab.table("categories").update(id, { name: "Renamed in another tab" })
+		expect(await localChanges()).toBe(true)
+		await otherTab.table("categories").update(id, { name })
+		expect(await localChanges()).toBe(false)
+
+		const abandoned = db.transaction("rw", db.categories, async () => {
+			await db.categories.update(id, { name: "Rolled back" })
+			throw new Error("Abandoned.")
+		})
+		await expect(abandoned).rejects.toThrow("Abandoned.")
+		expect(await localChanges()).toBe(false)
+
+		await otherTab.table("categories").update(id, { name: "Changed in another tab" })
+		drive.onRequest = async path => {
+			if (path.startsWith("/drive/v3/files/") && !drive.uploads)
+				await otherTab.table("categories").update(id, { name: "Written during the check" })
+		}
+		drive.uploads = 0
+		expect(await syncDrive()).toEqual({ outcome: "pushed" })
+		expect(drive.file?.text).toContain("Written during the check")
+		expect(await localChanges()).toBe(false)
+	} finally {
+		otherTab.close()
+	}
 })
 
 test("Drive: saving the default rows per page is no change for Drive, and another page size is", async () => {

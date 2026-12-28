@@ -9,6 +9,7 @@ import { db } from "@/data/db"
 import {
 	exportData,
 	type FinpointExport,
+	hashExport,
 	importData,
 	LocalChangedError,
 	parseImportFile,
@@ -30,7 +31,6 @@ import {
 } from "@/data/google-drive"
 import { SEED_HASH_KEY } from "@/data/seed"
 import { hasCustomSettings } from "@/data/settings"
-import { hashSnapshot } from "@/data/snapshot-hash"
 import type { SyncActivity } from "@/logic/auto-sync"
 import { isRemoteNewer } from "@/logic/shared"
 
@@ -100,7 +100,7 @@ function changedSince(baseline: string | null, snapshot: FinpointExport, hash: s
 
 export async function driveLocalDirty(): Promise<boolean> {
 	const snapshot = await exportData()
-	return changedSince(await baselineHash(), snapshot, await hashSnapshot(snapshot))
+	return changedSince(await baselineHash(), snapshot, await hashExport(snapshot))
 }
 
 export function driveSyncDecision(
@@ -118,7 +118,7 @@ export async function syncDrive(): Promise<DriveSyncResult> {
 
 	const token = await ensureDriveToken("sync")
 	const snapshot = await exportData()
-	const localHash = await hashSnapshot(snapshot)
+	const localHash = await hashExport(snapshot)
 
 	const [storedFileId, lastSyncAt, baseline] = await Promise.all([
 		metaGet(FILE_ID_KEY),
@@ -176,7 +176,7 @@ export async function pushDrive(admit?: () => Promise<boolean>): Promise<boolean
 
 	const token = await ensureDriveToken("push")
 	const snapshot = await exportData()
-	const localHash = await hashSnapshot(snapshot)
+	const localHash = await hashExport(snapshot)
 
 	const storedFileId = await metaGet(FILE_ID_KEY)
 	let fileId = storedFileId
@@ -225,7 +225,7 @@ export async function pullDrive({
 		throw cause
 	})
 	if (!stored) return "changed"
-	const storedHash = await hashSnapshot(stored)
+	const storedHash = await hashExport(stored)
 	const meta = await getFileMeta(token, fileId).catch(() => null)
 	const now = new Date().toISOString()
 	await Promise.all([

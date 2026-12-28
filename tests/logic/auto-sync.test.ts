@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeEach, expect, setSystemTime, test } from "bun:test"
+import { afterAll, afterEach, beforeEach, expect, setSystemTime, spyOn, test } from "bun:test"
 import { db } from "@/data/db"
 import { exportData } from "@/data/export-import"
 import { disconnectDrive } from "@/data/google-drive"
@@ -195,6 +195,47 @@ test("Auto sync: a write made during a push is uploaded by a later cycle", {
 	await uploaded(2)
 	expect(ids(uploadedCategories(2))).toContain(later.id)
 	expect(snapshot()).toMatchObject({ kind: "up-to-date", localDirty: false })
+})
+
+test("Auto sync: an upload hashes the workspace once, however often its steps ask whether it changed", {
+	timeout: 30_000,
+}, async () => {
+	const digest = spyOn(crypto.subtle, "digest")
+	try {
+		await write()
+		fireTimers()
+		await uploaded(1)
+		expect(digest).toHaveBeenCalledTimes(1)
+	} finally {
+		digest.mockRestore()
+	}
+	expect(snapshot()).toMatchObject({ kind: "up-to-date", localDirty: false })
+})
+
+test("Auto sync: returning to a paused tab hashes nothing it hashed before", {
+	timeout: 30_000,
+}, async () => {
+	await setSyncPaused(true)
+	await write()
+	await resetSyncDisplay()
+	const digest = spyOn(crypto.subtle, "digest")
+	const transaction = spyOn(db, "transaction")
+	try {
+		fire("visibilitychange")
+		fire("focus")
+		await until(
+			() => transaction.mock.calls.filter(([mode]) => mode === "r").length === 2,
+			"both events to read the workspace",
+		)
+		await Promise.all(transaction.mock.results.map(read => read.value))
+		await steps(10)
+		expect(digest).not.toHaveBeenCalled()
+	} finally {
+		digest.mockRestore()
+		transaction.mockRestore()
+	}
+	expect(snapshot()).toMatchObject({ paused: true, localDirty: true })
+	expect(drive.arrived).toBe(0)
 })
 
 test("Auto sync: a debounce that fires while a push runs is not lost, and the write is uploaded after it", {

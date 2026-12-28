@@ -5,7 +5,8 @@
 // currency, on the same side of zero as its SGD amount; a Monthly Budget keeps only id, name, colour, order and
 // archived, with no groups (D-091); an export reads every table in one transaction, so it is one
 // snapshot; a restore given a guard asks it inside the replacing transaction and, when refused,
-// replaces nothing.
+// replaces nothing; hashExport reuses a hash only for an export with the same text, never because
+// no write was seen.
 
 import Dexie from "dexie"
 import { DateTime } from "luxon"
@@ -94,6 +95,21 @@ export function downloadExport(data: FinpointExport): void {
 	anchor.click()
 	anchor.remove()
 	URL.revokeObjectURL(url)
+}
+
+let lastHash: { text: string; hash: Promise<string> } | null = null
+
+/** `hashSnapshot` of an export, computed again only when its settings or rows differ from the last one's. */
+export async function hashExport({ settings, tables }: FinpointExport): Promise<string> {
+	const text = JSON.stringify([settings, tables])
+	if (lastHash?.text !== text) {
+		const entry = { text, hash: hashSnapshot({ settings, tables }) }
+		lastHash = entry
+		entry.hash.catch(() => {
+			if (lastHash === entry) lastHash = null
+		})
+	}
+	return lastHash.hash
 }
 
 type RawBackup = Partial<Omit<FinpointExport, "settings">> & {
@@ -668,7 +684,7 @@ export async function importData(
 		async () => {
 			if (canReplace) {
 				const current = await exportData()
-				if (!(await canReplace(current, await Dexie.waitFor(hashSnapshot(current)))))
+				if (!(await canReplace(current, await Dexie.waitFor(hashExport(current)))))
 					throw new LocalChangedError()
 			}
 			for (const table of TABLES) {
