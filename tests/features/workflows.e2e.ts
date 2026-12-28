@@ -132,7 +132,7 @@ test("Allocate to Records: a checkbox picks its Statement with Space, ignores En
 	await page.keyboard.press("Space")
 	await expect(target).toBeChecked()
 	await expect(target).toBeFocused()
-	await expectSelection(page, /^1 selected · -\$6\.80$/)
+	await expectSelection(page, /^1 selected · -\$6\.80 to allocate$/)
 	await page.keyboard.press("Space")
 	await expect(target).not.toBeChecked()
 	await expect(target).toBeFocused()
