@@ -711,6 +711,7 @@ export async function clearAllData(): Promise<void> {
 		await db.meta.delete("seeded_v1")
 		await db.meta.delete("seeded_v2")
 	})
+	lastHash = null
 }
 
 export async function tableCounts(): Promise<Record<TableName, number>> {

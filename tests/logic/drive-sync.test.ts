@@ -16,7 +16,7 @@ import {
 	takePendingDriveRedirect,
 } from "@/logic/drive-sync"
 import { getSettings, updateSettings } from "@/logic/settings"
-import { clearWorkspace, countWorkspaceRows } from "@/logic/workspace"
+import { clearWorkspace, countWorkspaceRows, importWorkspace } from "@/logic/workspace"
 import { NOW } from "../support/database"
 import { fakeDrive } from "../support/fake-drive"
 
@@ -252,6 +252,22 @@ test("Drive: a hash that failed is worked out again by the next sync", async () 
 	try {
 		await expect(syncDrive()).rejects.toThrow("No digest.")
 		expect(await syncDrive().catch(error => error)).toEqual({ outcome: "pushed" })
+	} finally {
+		digest.mockRestore()
+	}
+})
+
+test("Drive: clearing the workspace forgets the one it held", async () => {
+	await clearWorkspace()
+	await rename("Cleared later")
+	const backup = JSON.stringify(await exportData())
+	expect(await localChanges()).toBe(true)
+	await clearWorkspace()
+	await importWorkspace(backup)
+	const digest = spyOn(crypto.subtle, "digest")
+	try {
+		await localChanges()
+		expect(digest).toHaveBeenCalledTimes(1)
 	} finally {
 		digest.mockRestore()
 	}
