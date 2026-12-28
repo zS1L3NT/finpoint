@@ -228,6 +228,26 @@ export const INTERACTIONS: Interaction[] = [
 		},
 	},
 	{
+		name: "Accounts: search",
+		path: "/accounts",
+		act: async page => {
+			await page
+				.getByPlaceholder("Search Accounts...")
+				.pressSequentially("Account 1", { delay: 80 })
+			await expect(page.getByRole("heading", { name: "Open · 11", exact: true })).toBeVisible()
+		},
+	},
+	{
+		name: "Account detail: search",
+		path: "/accounts/t1-d-acc-01",
+		act: async page => {
+			await page
+				.getByPlaceholder("Search Statements...")
+				.pressSequentially("Record 1", { delay: 80 })
+			await expect(page).toHaveURL(/query=Record/)
+		},
+	},
+	{
 		name: "Workflows: filter by Account",
 		path: "/allocator",
 		prepare: async page => {
