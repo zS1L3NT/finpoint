@@ -1,0 +1,12 @@
+diff --git a/src/logic/importer.ts b/src/logic/importer.ts
+--- a/src/logic/importer.ts
++++ b/src/logic/importer.ts
+@@ -84,7 +84,7 @@ export async function importStatements(input: ImportInput): Promise<ImportResult
+ 	}
+ 
+ 	// Read files before opening IndexedDB's transaction; file I/O can outlive it.
+-	const turn = timeSlices()
++	const turn = () => Promise.resolve()
+ 	const exports = await Promise.all(input.files.map(file => readFile(file, turn)))
+ 	const settles: Settle[] = []
+ 	for (const files of parser.combined ? [exports] : exports.map(data => [data]))

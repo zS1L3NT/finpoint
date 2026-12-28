@@ -1,0 +1,11 @@
+diff --git a/src/logic/importer.ts b/src/logic/importer.ts
+--- a/src/logic/importer.ts
++++ b/src/logic/importer.ts
+@@ -408,6 +408,7 @@ async function settlePending(rows: RevolutRow[], stored: StatementRow[]) {
+ 	const completing: string[] = []
+ 	let removed = 0
+ 	for (const { listed, same } of groups) {
++		await db.allocations.where("statement_id").equals(same[0]?.id ?? "").toArray()
+ 		const allocatedFirst = same.toSorted(
+ 			(a, b) => allocationsOf(b).length - allocationsOf(a).length,
+ 		)

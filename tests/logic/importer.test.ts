@@ -1,4 +1,6 @@
-import { expect, test } from "bun:test"
+import { expect, spyOn, test } from "bun:test"
+import Dexie from "dexie"
+import { DateTime } from "luxon"
 import * as XLSX from "xlsx"
 import { db } from "@/data/db"
 import { setBaseCurrency } from "@/lib/currencies"
@@ -867,4 +869,192 @@ test("Importer: with another base currency, a bank that only exports SGD is refu
 		setBaseCurrency("SGD")
 	}
 	expect(await db.statements.count()).toBe(before)
+})
+
+/** How many requests of each kind `run` makes to each table. */
+async function requests(run: () => Promise<unknown>) {
+	const made: Record<string, number> = {}
+	const counted =
+		<A extends unknown[], R>(name: string, request: (...args: A) => R) =>
+		(...args: A) => {
+			made[name] = (made[name] ?? 0) + 1
+			return request(...args)
+		}
+	db.close()
+	db.use({
+		stack: "dbcore",
+		name: "count",
+		create: core => ({
+			...core,
+			table: name => {
+				const table = core.table(name)
+				return {
+					...table,
+					get: counted(`${name} get`, table.get),
+					getMany: counted(`${name} getMany`, table.getMany),
+					query: counted(`${name} query`, table.query),
+					openCursor: counted(`${name} openCursor`, table.openCursor),
+					mutate: counted(`${name} mutate`, table.mutate),
+				}
+			},
+		}),
+	})
+	await db.open()
+	try {
+		await run()
+		return made
+	} finally {
+		db.close()
+		db.unuse({ stack: "dbcore", name: "count" })
+		await db.open()
+	}
+}
+
+const spending = (count: number, state = "COMPLETED", currency = "SGD") =>
+	Array.from({ length: count }, (_, i) => {
+		const minute = String(i % 60).padStart(2, "0")
+		const hour = String(Math.floor(i / 60) % 24).padStart(2, "0")
+		const day = String(11 + Math.floor(i / 1440)).padStart(2, "0")
+		return travelRow(`${day} ${hour}:${minute}:00`, `Shop ${i % 9}`, -5, currency, { state })
+	})
+
+test("Import: a longer file makes no more database requests, whether its rows are new, known or completed", async () => {
+	const imports = async (count: number) => {
+		await db.statements.clear()
+		const bank = csv("uob.csv", [
+			"Account Number:,123456",
+			"Account Type:,Savings",
+			"Transaction Date,Transaction Description,Withdrawal,Deposit",
+			...Array.from({ length: count }, (_, i) => `${1 + (i % 28)} Jul 2026,Shop ${i},4,`),
+		])
+		const pending = travelFile(...spending(count, "PENDING"))
+		const completed = travelFile(...spending(count))
+		const made = []
+		for (const run of [
+			() => uob(bank),
+			() => uob(bank),
+			() => revolut(pending),
+			() => revolut(completed),
+			() => revolut(completed),
+		])
+			made.push(await requests(run))
+		return made
+	}
+
+	// The first import also opens the Account.
+	await imports(1)
+	expect(await imports(200)).toEqual(await imports(20))
+})
+
+test("Import: reading a long file hands the thread back to the page, and never inside the transaction", {
+	timeout: 30_000,
+}, async () => {
+	const inside: boolean[] = []
+	Object.assign(globalThis, {
+		scheduler: { yield: async () => void inside.push(Dexie.currentTransaction !== null) },
+	})
+	try {
+		expect(await revolut(travelFile(...spending(4000)))).toEqual(added(4000))
+	} finally {
+		Reflect.deleteProperty(globalThis, "scheduler")
+	}
+	expect(inside.length).toBeGreaterThan(0)
+	expect(inside).not.toContain(true)
+})
+
+test("Import: overlapping Revolut files read each row's date once, and its description a few times, however many rows they hold", async () => {
+	const dates = [spyOn(Date, "parse"), spyOn(DateTime, "fromFormat")]
+	const descriptions = spyOn(String.prototype, "trim")
+	const calls = (...spies: { mock: { calls: unknown[] } }[]) =>
+		spies.reduce((sum, { mock }) => sum + mock.calls.length, 0)
+	try {
+		const rows = Array.from({ length: 30 }, (_, i) =>
+			exchange(`${11 + (i % 15)} 09:${10 + i}:00`, [100, "SGD"], [100000, "KRW"]),
+		).flat()
+		const file = travelFile(...rows, ...spending(300, "COMPLETED", "KRW"))
+		expect(await revolut([file, file])).toEqual(added(360, 360))
+		expect(calls(...dates)).toBeLessThanOrEqual(720)
+		expect(calls(descriptions)).toBeLessThan(720 * 10)
+	} finally {
+		for (const spy of [...dates, descriptions]) spy.mockRestore()
+	}
+})
+
+test("Import: a base currency changed while a file is read leaves the file in one currency", {
+	timeout: 30_000,
+}, async () => {
+	let turns = 0
+	Object.assign(globalThis, {
+		scheduler: {
+			yield: async () => {
+				if (!turns++) setBaseCurrency("USD")
+			},
+		},
+	})
+	try {
+		const rates = [{ currency: "SGD" as const, amount: 3, native_amount: 4 }]
+		await importStatements({
+			bank: "Revolut",
+			file: travelFile(...spending(4000)),
+			accountId: "revolut-1",
+			accountName: "Account",
+			rates,
+		})
+	} finally {
+		Reflect.deleteProperty(globalThis, "scheduler")
+		setBaseCurrency("SGD")
+	}
+	expect(turns).toBeGreaterThan(0)
+	const imported = await db.statements.where("account_id").equals("revolut-1").toArray()
+	expect([...new Set(imported.map(s => `${s.currency} ${s.amount}`))]).toEqual(["undefined -5"])
+})
+
+test("Import: a clock that moves a date out of the years 0000 to 9999 refuses the file and writes nothing", async () => {
+	const row = (started: string, name: string) =>
+		`Card Payment,Current,${started},,${name},-3,0,SGD,COMPLETED,`
+	await revolut(travelFile(row("2026-03-01 08:00:01", "Bus"), row("2026-03-02 09:00:02", "Tea")))
+	const before = await db.statements.toArray()
+	for (const [bus, tea, odd] of [
+		["2026-03-01 07:00:01", "2026-03-02 08:00:02", "9999-12-31 23:30:00"],
+		["2026-03-01 09:00:01", "2026-03-02 10:00:02", "0000-01-01 00:00:00"],
+	] as const)
+		expect(
+			await fieldErrors(
+				revolut(travelFile(row(bus, "Bus"), row(tea, "Tea"), row(odd, "Odd"))),
+			),
+		).toEqual({ files: ["A Statement date is invalid."] })
+	expect(await db.statements.toArray()).toEqual(before)
+})
+
+test("Import: an unchanged file announces no change to the workspace", async () => {
+	const file = travelFile(...spending(3))
+	await revolut(file)
+	await uob(uobFile("Salary"))
+	const changes: string[] = []
+	const heard = (parts: object) => void changes.push(...Object.keys(parts))
+	Dexie.on("storagemutated", heard)
+	try {
+		expect(await revolut(file)).toEqual(added(0, 3))
+		expect(await uob(uobFile("Salary"))).toEqual(added(0, 1))
+		expect(changes).toEqual([])
+		await uob(uobFile("Bonus"))
+		expect(changes).not.toEqual([])
+	} finally {
+		Dexie.on("storagemutated").unsubscribe(heard)
+	}
+})
+
+test("Import: two overlapping Revolut files that share an impossible date are refused and write nothing", async () => {
+	await revolut(travelFile(...spending(2)))
+	const before = await db.statements.toArray()
+	const row = "Card Payment,Current,2026-02-30 08:00:00,,Bus,-3,0,SGD,COMPLETED,"
+	const moved = travelFile(
+		travelRow("11 01:00:00", "Shop 0", -5),
+		travelRow("11 01:01:00", "Shop 1", -5),
+		row,
+	)
+	expect(await fieldErrors(revolut([moved, moved]))).toEqual({
+		files: ["A Statement date is invalid."],
+	})
+	expect(await db.statements.toArray()).toEqual(before)
 })

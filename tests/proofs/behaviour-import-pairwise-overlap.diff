@@ -1,0 +1,14 @@
+diff --git a/src/logic/importer.ts b/src/logic/importer.ts
+--- a/src/logic/importer.ts
++++ b/src/logic/importer.ts
+@@ -386,7 +386,9 @@ function combineFiles(files: RevolutRow[][], stored: StatementRow[]) {
+ 				if (!/^\d{4}-/.test(row.data.datetime)) row.time = Number.NaN
+ 			}
+ 			row.started = `${row.data.datetime}${row.started.slice(16)}`
+-			const same = before.get(`${row.started}\n${row.key}`)?.shift()
++			const same = before
++				.get(`${row.started}\n${row.key}`)
++				?.splice(0, combined.filter(other => activityKey(other.data) === row.key).length)[0]
+ 			if (!same) {
+ 				combined.push(row)
+ 				known.add(row.key, row.time, row.started.slice(16))

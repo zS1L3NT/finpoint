@@ -1,0 +1,12 @@
+diff --git a/src/logic/importer.ts b/src/logic/importer.ts
+--- a/src/logic/importer.ts
++++ b/src/logic/importer.ts
+@@ -750,7 +750,7 @@ async function revolutRows(data: Row[], account_id: string, base: Currency, turn
+ 			account_id,
+ 			datetime: started.slice(0, 16),
+ 			description: descriptionKey(statement.Description),
+-			...(currency === base
++			...(currency === baseCurrency()
+ 				? { amount: round2(amount) }
+ 				: { amount: 0, currency, native_amount: roundCurrency(amount, currency) }),
+ 		}

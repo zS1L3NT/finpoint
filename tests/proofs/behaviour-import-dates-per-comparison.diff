@@ -1,0 +1,12 @@
+diff --git a/src/logic/importer.ts b/src/logic/importer.ts
+--- a/src/logic/importer.ts
++++ b/src/logic/importer.ts
+@@ -489,7 +489,7 @@ async function valueForeign(
+ 	const nearestRate = ({ data, time }: RevolutRow) => {
+ 		let nearest: { away: number; money: Money } | undefined
+ 		for (const exchange of exchanges.get(data.currency ?? "") ?? []) {
+-			const away = Math.abs(exchange.time - time)
++			const away = Math.abs(minutes(exchange.money.datetime) - time)
+ 			if (!nearest || away < nearest.away) nearest = { away, money: exchange.money }
+ 		}
+ 		return nearest?.money

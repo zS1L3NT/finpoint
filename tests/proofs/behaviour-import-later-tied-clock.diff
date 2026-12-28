@@ -1,0 +1,12 @@
+diff --git a/src/logic/importer.ts b/src/logic/importer.ts
+--- a/src/logic/importer.ts
++++ b/src/logic/importer.ts
+@@ -344,7 +344,7 @@ function clockShift(rows: RevolutRow[], known: ReturnType<typeof knownClock>) {
+ 	let best: { shift: number; votes: number } | undefined
+ 	for (const [shift, weights] of agreeing) {
+ 		const votes = [...weights.values()].reduce((sum, weight) => sum + weight, 0)
+-		if ((shift === 0 || votes > 1) && (!best || votes > best.votes)) best = { shift, votes }
++		if ((shift === 0 || votes > 1) && (!best || votes >= best.votes)) best = { shift, votes }
+ 	}
+ 	return best?.shift
+ }

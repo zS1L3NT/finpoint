@@ -1,13 +1,12 @@
 diff --git a/src/logic/importer.ts b/src/logic/importer.ts
-index 890ebf15..03ff58fe 100644
 --- a/src/logic/importer.ts
 +++ b/src/logic/importer.ts
-@@ -303,7 +303,7 @@ const parsers = {
+@@ -791,7 +791,7 @@ const parsers = {
+ 				throw new ValidationError({
+ 					files: ["Account details are missing from this export."],
  				})
- 			await ensureAccount(
- 				accountId,
--				(kids ? info.slice(0, -1).join(" ") : info[0]) || accountId,
-+				info[0] || accountId,
- 				"DBS",
- 			)
+-			const accountName = (kids ? info.slice(0, -1).join(" ") : info[0]) || accountId
++			const accountName = info[0] || accountId
  
+ 			const references = kids
+ 				? ["Transaction Ref1", "Transaction Ref2", "Transaction Ref3"]
