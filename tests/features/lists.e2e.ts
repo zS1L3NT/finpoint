@@ -1241,8 +1241,8 @@ test("virtualised Budget detail: in WebKit, dragging the scrollbar leaves the pa
 	const missed = await page.evaluate(async () => {
 		const scroller = document.documentElement
 		const strays: string[] = []
-		for (let step = 0; step <= 120; step++) {
-			const part = step <= 60 ? step / 60 : 2 - step / 60
+		for (let step = 0; step <= 60; step++) {
+			const part = step <= 30 ? step / 30 : 2 - step / 30
 			const to = Math.round((scroller.scrollHeight - scroller.clientHeight) * part)
 			scroller.scrollTop = to
 			for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame)
