@@ -2,7 +2,7 @@
 // valid copy of the dense scenario, and the table must read base against head honestly.
 import { expect, test } from "bun:test"
 import { change, median, report, type Sample } from "../../scripts/bench-report"
-import { denseWorkspace } from "../../scripts/bench-seed"
+import { denseWorkspace, recordFormWorkspace } from "../../scripts/bench-seed"
 import { fixture } from "../fixtures"
 
 const ids = (rows: Record<string, unknown>[] = [], field = "id") => rows.map(row => row[field])
@@ -41,6 +41,21 @@ test("bench seed: stores no copy touches stay as the dense scenario has them", (
 		"meta",
 	])
 		expect(stores[store]).toEqual(dense[store])
+})
+
+test("bench seed: the Record form workspace gives every Record its own Title and its shared bills Allocations that tally", () => {
+	const { stores } = recordFormWorkspace(2)
+	const titles = (stores.records ?? []).map(row => row.title)
+	expect(new Set(titles).size).toBe(titles.length)
+	for (const id of ["t1-form-sgd-25", "t1-form-krw-250"]) {
+		const bill = stores.records?.find(row => row.id === id)
+		const shares = (stores.allocations ?? []).filter(row => row.record_id === id)
+		expect(shares).toHaveLength(Number(id.split("-").at(-1)))
+		const total = (field: string) =>
+			shares.reduce((sum, row) => sum + Number(row[field] ?? 0), 0)
+		expect(total("amount")).toBeCloseTo(Number(bill?.amount), 2)
+		expect(total("native_amount")).toBe(Number(bill?.native_amount ?? 0))
+	}
 })
 
 test("bench report: the median of an odd and an even count", () => {

@@ -23,6 +23,49 @@ export function denseWorkspace(copies: number): Fixture {
 	return dense
 }
 
+const FORM_ALLOCATIONS = [1, 25, 250]
+
+/**
+ * The dense workspace with a Title of its own for every Record, and Records with 1, 25 and 250
+ * Allocations in the base currency (`t1-form-sgd-25`) and in won (`t1-form-krw-25`).
+ */
+export function recordFormWorkspace(copies: number): Fixture {
+	const workspace = denseWorkspace(copies)
+	const { records = [], statements = [], allocations = [] } = workspace.stores
+	const [record, statement] = [records[0], statements[0]]
+	workspace.stores.records = records.map((row, i) => ({ ...row, title: `${row.title} no. ${i}` }))
+	for (const currency of ["SGD", "KRW"])
+		for (const count of FORM_ALLOCATIONS) {
+			const id = `t1-form-${currency.toLowerCase()}-${count}`
+			const money = (i: number) => ({
+				amount: -(10 + i / 100),
+				...(currency === "KRW" && { currency, native_amount: -(10_000 + i * 10) }),
+			})
+			const shares = Array.from({ length: count }, (_, i) => money(i))
+			workspace.stores.records.push({
+				...record,
+				id,
+				title: `Shared bill ${currency} ${count}`,
+				amount: Math.round(shares.reduce((sum, s) => sum + s.amount, 0) * 100) / 100,
+				...(currency === "KRW" && {
+					currency,
+					native_amount: shares.reduce((sum, s) => sum + (s.native_amount || 0), 0),
+				}),
+			})
+			shares.forEach((share, i) => {
+				const statement_id = `${id}-s-${i}`
+				statements.push({
+					...statement,
+					...share,
+					id: statement_id,
+					description: `Shared bill ${currency} ${count} part ${i}`,
+				})
+				allocations.push({ statement_id, record_id: id, ...share })
+			})
+		}
+	return workspace
+}
+
 function suffixed(row: Row, fields: string[], copy: number): Row {
 	if (!copy) return row
 	return { ...row, ...Object.fromEntries(fields.map(f => [f, `${row[f]}-x${copy}`])) }

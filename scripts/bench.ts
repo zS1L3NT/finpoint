@@ -18,9 +18,10 @@ import {
 	waitBudget,
 	waitLock,
 } from "../tests/equivalence/base"
+import type { Fixture } from "../tests/fixtures"
 import { NOW, seed } from "../tests/support/browser"
 import { setDateOnly } from "../tests/support/date-only"
-import { type Interaction, INTERACTIONS, ROUTES } from "./bench-scenarios"
+import { type Interaction, INTERACTIONS, type Route, ROUTES } from "./bench-scenarios"
 import { denseWorkspace, withBankCopies } from "./bench-seed"
 import { instrument } from "./bench-probe"
 import { report, type Sample } from "./bench-report"
@@ -109,6 +110,16 @@ if (!args["no-build"]) run(CHECKOUT, "bun", "run", "build")
 
 const workspace = denseWorkspace(SCALE)
 if (BANK_COPIES) withBankCopies(workspace, BANK_COPIES)
+// Rows that share a seed share a browser context.
+const visits = [...new Set([undefined, ...interactions.map(i => i.workspace)])].flatMap(own => {
+	const rows = {
+		routes: own ? [] : routes,
+		interactions: interactions.filter(i => i.workspace === own),
+	}
+	return rows.routes.length || rows.interactions.length
+		? [[own ? own(SCALE) : workspace, rows] as const]
+		: []
+})
 const urls = {
 	base: await serve("base", baseCheckout, ports.base, join(OUT, "base-server.log"), portAdvice(ports.base)),
 	head: await serve("head", CHECKOUT, ports.head, join(OUT, "head-server.log"), portAdvice(ports.head)),
@@ -122,7 +133,7 @@ try {
 	for (let round = 0; round < REPEAT; round++)
 		for (const side of round % 2 ? (["head", "base"] as const) : (["base", "head"] as const)) {
 			console.log(`Round ${round + 1} of ${REPEAT}: ${side}`)
-			samples.push(...(await visit(browser, side, urls[side])))
+			for (const [data, rows] of visits) samples.push(...(await visit(browser, side, urls[side], data, rows)))
 		}
 } finally {
 	await browser.close()
@@ -148,7 +159,13 @@ console.log(`\n${markdown}\nReport: ${join(OUT, "report.md")}`)
 process.exit(samples.some(s => s.error) ? 2 : 0)
 
 /** One browser context holding this side's seeded workspace; every row is measured in it. */
-async function visit(browser: Browser, side: Sample["side"], baseURL: string) {
+async function visit(
+	browser: Browser,
+	side: Sample["side"],
+	baseURL: string,
+	data: Fixture,
+	{ routes, interactions }: { routes: Route[]; interactions: Interaction[] },
+) {
 	const context = await browser.newContext({
 		baseURL,
 		viewport: VIEWPORT,
@@ -166,7 +183,7 @@ async function visit(browser: Browser, side: Sample["side"], baseURL: string) {
 	try {
 		const seeding = await context.newPage()
 		await setDateOnly(seeding, NOW)
-		await seed(seeding, workspace)
+		await seed(seeding, data)
 		await seeding.close()
 
 		const measure = async (row: string, kind: Sample["kind"], take: (page: Page) => Promise<Sample["measure"]>) => {

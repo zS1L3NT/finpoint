@@ -1,5 +1,7 @@
 import { expect as baseExpect, type Page } from "@playwright/test"
+import type { Fixture } from "../tests/fixtures"
 import { OVERVIEW, sheet } from "../tests/support/dashboard"
+import { recordFormWorkspace } from "./bench-seed"
 
 const expect = baseExpect.configure({ timeout: 60_000 })
 
@@ -12,6 +14,8 @@ export type Interaction = {
 	path: string
 	/** Needs the Statements `--bank-copies` adds. */
 	bankCopies?: boolean
+	/** Its own seed, for data the dense workspace lacks. */
+	workspace?: (copies: number) => Fixture
 	prepare?: (page: Page) => Promise<void>
 	act: (page: Page) => Promise<void>
 }
@@ -158,7 +162,53 @@ async function choosePending(page: Page, position: number) {
 	await expect(replace(page)).toBeVisible()
 }
 
+/** The editor of a Record from `recordFormWorkspace`. */
+const form = (name: string, id: string, act: Interaction["act"]): Interaction => ({
+	name: `Record editor, ${name}`,
+	path: `/records?record=${id}`,
+	workspace: recordFormWorkspace,
+	prepare: openEditor,
+	act,
+})
+const typeNotes = (page: Page) =>
+	editor(page).getByLabel("Description", { exact: true }).pressSequentially(TITLE, { delay: 80 })
+/** Steps the first Allocation's amount, as typing in it does, keeping it valid. */
+async function stepAllocation(page: Page) {
+	const amount = editor(page).getByLabel("Amount", { exact: true }).nth(1)
+	for (let i = 0; i < 8; i++) await amount.press("ArrowUp", { delay: 80 })
+}
+
+const FORM_INTERACTIONS: Interaction[] = [
+	form("250 Allocations: type Description", "t1-form-krw-250", typeNotes),
+	form("1 Allocation: change its amount", "t1-form-sgd-1", stepAllocation),
+	form("25 Allocations: change one amount", "t1-form-sgd-25", stepAllocation),
+	form("250 Allocations: change one amount", "t1-form-sgd-250", stepAllocation),
+	form("25 KRW Allocations: change one amount", "t1-form-krw-25", stepAllocation),
+	{
+		name: "Record creator: type a Title thousands match",
+		path: "/records",
+		workspace: recordFormWorkspace,
+		prepare: openCreator,
+		act: page => title(creator(page)).pressSequentially("Dense", { delay: 80 }),
+	},
+	{
+		name: "Record creator: arrow through thousands of Titles",
+		path: "/records",
+		workspace: recordFormWorkspace,
+		prepare: async page => {
+			await openCreator(page)
+			await title(creator(page)).fill("Dense")
+			await expect(page.getByRole("option").first()).toBeVisible()
+		},
+		act: async page => {
+			for (let i = 0; i < 12; i++)
+				await title(creator(page)).press("ArrowDown", { delay: 40 })
+		},
+	},
+]
+
 export const INTERACTIONS: Interaction[] = [
+	...FORM_INTERACTIONS,
 	{
 		name: "Statement preview: open",
 		path: "/statements",
