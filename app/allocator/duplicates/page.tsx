@@ -1,9 +1,10 @@
 "use client"
 
+import { useWindowVirtualizer } from "@tanstack/react-virtual"
 import { useLiveQuery } from "dexie-react-hooks"
 import { AnimatePresence, motion } from "framer-motion"
 import Link from "next/link"
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import DuplicateReviewDialog from "@/components/dialogs/duplicate-review"
 import UrlSearchInput from "@/components/form/url-search-input"
@@ -34,6 +35,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import WorkflowTabs from "@/components/workflow-tabs"
 import { useDefaultPageSize } from "@/hooks/use-settings"
 import { useUrlParams } from "@/hooks/use-url-params"
+import { useVirtualScrollMargin } from "@/hooks/use-virtual-scroll-margin"
 import { cardEnter, SPRING, TRANSITION } from "@/lib/motion"
 import { cn, formatCurrency, pluralize, selectableAccounts } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
@@ -49,6 +51,11 @@ import {
 import { paginateItems, parsePage, parsePageSize } from "@/logic/pagination"
 import { pairKey } from "@/logic/shared"
 import { pathStatement } from "@/routes"
+
+const STATEMENT_HEIGHT_PX = 64
+const STATEMENT_OVERSCAN = 6
+const STATEMENT_VIRTUAL_THRESHOLD = 16
+const STATEMENT_LIST_CLASS = "divide-y overflow-hidden rounded-xl border bg-card"
 
 const VIEWS = {
 	suggested: {
@@ -95,6 +102,10 @@ export default function FixDuplicatesPage() {
 	const dismissals = useLiveQuery(
 		async () => (view === "dismissed" ? dismissedDuplicatePairs() : []),
 		[view],
+	)
+	const accountNames = useMemo(
+		() => new Map(accounts?.map(account => [account.id, account.name])),
+		[accounts],
 	)
 	const [review, setReview] = useState<FixDuplicatesInput | null>(null)
 	const [busy, setBusy] = useState(false)
@@ -169,7 +180,7 @@ export default function FixDuplicatesPage() {
 
 	const filterCount = [query, accountId, focused].filter(Boolean).length
 	const accountName = (statement?: DuplicateStatement) =>
-		accounts?.find(a => a.id === statement?.account_id)?.name ?? "Account"
+		(statement?.account_id ? accountNames.get(statement.account_id) : undefined) ?? "Account"
 
 	const selectItem = (key: string | null) => setParams({ group: key, statement_id: null })
 
@@ -588,6 +599,90 @@ function DuplicateGroupDetail({
 	const canDelete = (keepId: string, id: string) =>
 		keepId !== id && (ignoreDescriptions || neighbours.get(keepId)?.has(id) === true)
 
+	const renderStatement = (s: DuplicateStatement, index: number, windowed?: WindowedRowProps) => {
+		const time = formatRowTime(s.datetime, true)
+		const allocCount = group.allocationCounts[s.id] ?? 0
+		return (
+			<div
+				key={s.id}
+				{...windowed}
+				className={cn(
+					"relative flex flex-col gap-2.5 px-3.5 py-3 transition-colors duration-150 ease-out @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4",
+					kept === s.id &&
+						"bg-muted/60 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary",
+					deleted.includes(s.id) && "bg-muted/20",
+					kept && kept !== s.id && !canDelete(kept, s.id) && "opacity-55",
+				)}
+			>
+				<div className="min-w-0 flex-1">
+					<Link
+						href={pathStatement(s.id)}
+						className={cn(
+							"break-words whitespace-pre-wrap text-sm font-medium underline-offset-4 hover:underline",
+							deleted.includes(s.id) && "text-muted-foreground line-through",
+						)}
+					>
+						{highlights[index]}
+					</Link>
+					{time || allocCount ? (
+						<p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+							{time ? <span className="tabular-nums">{time}</span> : null}
+							{allocCount ? <span>{pluralize(allocCount, "Allocation")}</span> : null}
+						</p>
+					) : null}
+					{kept && kept !== s.id && !canDelete(kept, s.id) ? (
+						<p className="mt-1 text-xs text-muted-foreground">
+							Not suggested as a duplicate of the kept Statement
+						</p>
+					) : null}
+				</div>
+				<div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+					{!ignoreDescriptions && kept && canDelete(kept, s.id) ? (
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={() => onDismiss(kept, s.id)}
+						>
+							Not a duplicate
+						</Button>
+					) : null}
+					<ToggleGroup
+						type="single"
+						aria-label={`Action for ${s.description}`}
+						value={kept === s.id ? "keep" : deleted.includes(s.id) ? "delete" : ""}
+						disabled={busy}
+						onValueChange={value => {
+							if (value === "keep") {
+								setKept(s.id)
+								setDeleted(deleted.filter(id => canDelete(s.id, id)))
+							} else if (kept === s.id) {
+								setKept("")
+								setDeleted([])
+							} else
+								setDeleted(
+									value === "delete"
+										? [...deleted, s.id]
+										: deleted.filter(id => id !== s.id),
+								)
+						}}
+					>
+						<ToggleGroupItem value="keep" aria-label={`Keep ${s.description}`}>
+							Keep
+						</ToggleGroupItem>
+						<ToggleGroupItem
+							value="delete"
+							aria-label={`Delete ${s.description}`}
+							disabled={!kept || !canDelete(kept, s.id)}
+						>
+							Delete
+						</ToggleGroupItem>
+					</ToggleGroup>
+				</div>
+			</div>
+		)
+	}
+
 	return (
 		<>
 			<DetailHeader
@@ -596,102 +691,16 @@ function DuplicateGroupDetail({
 				count={group.statements.length}
 			/>
 
-			<div className="divide-y overflow-hidden rounded-xl border bg-card">
-				{group.statements.map((s, index) => {
-					const time = formatRowTime(s.datetime, true)
-					const allocCount = group.allocationCounts[s.id] ?? 0
-					return (
-						<div
-							key={s.id}
-							className={cn(
-								"relative flex flex-col gap-2.5 px-3.5 py-3 transition-colors duration-150 ease-out @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4",
-								kept === s.id &&
-									"bg-muted/60 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary",
-								deleted.includes(s.id) && "bg-muted/20",
-								kept && kept !== s.id && !canDelete(kept, s.id) && "opacity-55",
-							)}
-						>
-							<div className="min-w-0 flex-1">
-								<Link
-									href={pathStatement(s.id)}
-									className={cn(
-										"break-words whitespace-pre-wrap text-sm font-medium underline-offset-4 hover:underline",
-										deleted.includes(s.id) &&
-											"text-muted-foreground line-through",
-									)}
-								>
-									{highlights[index]}
-								</Link>
-								{time || allocCount ? (
-									<p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-										{time ? <span className="tabular-nums">{time}</span> : null}
-										{allocCount ? (
-											<span>{pluralize(allocCount, "Allocation")}</span>
-										) : null}
-									</p>
-								) : null}
-								{kept && kept !== s.id && !canDelete(kept, s.id) ? (
-									<p className="mt-1 text-xs text-muted-foreground">
-										Not suggested as a duplicate of the kept Statement
-									</p>
-								) : null}
-							</div>
-							<div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-								{!ignoreDescriptions && kept && canDelete(kept, s.id) ? (
-									<Button
-										variant="ghost"
-										size="sm"
-										disabled={busy}
-										onClick={() => onDismiss(kept, s.id)}
-									>
-										Not a duplicate
-									</Button>
-								) : null}
-								<ToggleGroup
-									type="single"
-									aria-label={`Action for ${s.description}`}
-									value={
-										kept === s.id
-											? "keep"
-											: deleted.includes(s.id)
-												? "delete"
-												: ""
-									}
-									disabled={busy}
-									onValueChange={value => {
-										if (value === "keep") {
-											setKept(s.id)
-											setDeleted(deleted.filter(id => canDelete(s.id, id)))
-										} else if (kept === s.id) {
-											setKept("")
-											setDeleted([])
-										} else
-											setDeleted(
-												value === "delete"
-													? [...deleted, s.id]
-													: deleted.filter(id => id !== s.id),
-											)
-									}}
-								>
-									<ToggleGroupItem
-										value="keep"
-										aria-label={`Keep ${s.description}`}
-									>
-										Keep
-									</ToggleGroupItem>
-									<ToggleGroupItem
-										value="delete"
-										aria-label={`Delete ${s.description}`}
-										disabled={!kept || !canDelete(kept, s.id)}
-									>
-										Delete
-									</ToggleGroupItem>
-								</ToggleGroup>
-							</div>
-						</div>
-					)
-				})}
-			</div>
+			{group.statements.length > STATEMENT_VIRTUAL_THRESHOLD ? (
+				<WindowedStatements
+					statements={group.statements}
+					renderStatement={renderStatement}
+				/>
+			) : (
+				<div className={STATEMENT_LIST_CLASS}>
+					{group.statements.map((s, index) => renderStatement(s, index))}
+				</div>
+			)}
 
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<p className="text-xs text-muted-foreground">
@@ -724,6 +733,73 @@ function DuplicateGroupDetail({
 	)
 }
 
+type WindowedRowProps = {
+	ref: (node: HTMLElement | null) => void
+	"data-index": number
+	role?: string
+	"aria-setsize"?: number
+	"aria-posinset"?: number
+}
+
+function WindowedStatements({
+	statements,
+	renderStatement,
+}: {
+	statements: DuplicateStatement[]
+	renderStatement: (
+		statement: DuplicateStatement,
+		index: number,
+		windowed: WindowedRowProps,
+	) => React.ReactNode
+}) {
+	"use no memo"
+	const listRef = useRef<HTMLDivElement>(null)
+	const scrollMargin = useVirtualScrollMargin(listRef)
+	const virtualizer = useWindowVirtualizer({
+		count: statements.length,
+		getItemKey: index => statements[index]?.id ?? index,
+		estimateSize: () => STATEMENT_HEIGHT_PX,
+		// The pane is display: none on a narrow screen until a group is opened, and measures 0 there.
+		measureElement: element => element.getBoundingClientRect().height || STATEMENT_HEIGHT_PX,
+		overscan: STATEMENT_OVERSCAN,
+		scrollMargin,
+		useFlushSync: false,
+		initialRect: {
+			width: typeof window !== "undefined" ? window.innerWidth : 1280,
+			height: typeof window !== "undefined" ? window.innerHeight : 900,
+		},
+	})
+	const virtualItems = virtualizer.getVirtualItems()
+	const first = virtualItems[0]
+	const last = virtualItems.at(-1)
+	const topPad = first ? Math.max(0, first.start - scrollMargin) : 0
+	const bottomPad = last ? Math.max(0, virtualizer.getTotalSize() - (last.end - scrollMargin)) : 0
+	const isWindowed = virtualItems.length < statements.length
+
+	return (
+		<div ref={listRef} role={isWindowed ? "list" : undefined} className={STATEMENT_LIST_CLASS}>
+			{topPad > 0 ? (
+				<div aria-hidden="true" className="border-0" style={{ height: topPad }} />
+			) : null}
+			{virtualItems.map(({ index }) => {
+				const statement = statements[index]
+				return statement
+					? renderStatement(statement, index, {
+							ref: virtualizer.measureElement,
+							"data-index": index,
+							role: isWindowed ? "listitem" : undefined,
+							"aria-setsize": isWindowed ? statements.length : undefined,
+							"aria-posinset": isWindowed ? index + 1 : undefined,
+						})
+					: null
+			})}
+			{bottomPad > 0 ? (
+				<div aria-hidden="true" className="border-0" style={{ height: bottomPad }} />
+			) : null}
+		</div>
+	)
+}
+
 function SeparatePairDetail({
 	pair,
 	accountName,
@@ -748,7 +824,7 @@ function SeparatePairDetail({
 				count={pair.statements.length}
 			/>
 
-			<div className="divide-y overflow-hidden rounded-xl border bg-card">
+			<div className={STATEMENT_LIST_CLASS}>
 				{pair.statements.map((s, index) => {
 					const time = formatRowTime(s.datetime, true)
 					return (

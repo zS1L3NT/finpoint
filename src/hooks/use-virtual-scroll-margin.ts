@@ -30,6 +30,7 @@ export function useVirtualScrollMargin(
 		measure()
 		window.addEventListener("resize", measure, { passive: true })
 		const observer = new ResizeObserver(measure)
+		observer.observe(node)
 		if (scrollElement) {
 			observer.observe(scrollElement)
 			for (const child of scrollElement.children) observer.observe(child)
