@@ -21,7 +21,7 @@ type UrlParams = {
 	params: URLSearchParams
 	setParams: (
 		changes: Record<string, string | null | undefined>,
-		/** `urgent` renders with the click, for a sheet that opens; a list may follow its controls. */
+		/** `urgent` renders with the click, for a sheet or panel that opens; a list may follow. */
 		options?: { replace?: Replace; urgent?: boolean },
 	) => void
 }

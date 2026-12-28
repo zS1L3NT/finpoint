@@ -156,11 +156,14 @@ export default function AllocatorPendingPage() {
 
 	const selectPending = (statement: PendingReplacementStatement | null) => {
 		setReviewStatement(null)
-		setParams({
-			page: null,
-			pending_statement_id: statement?.id ?? null,
-			candidate_page: null,
-		})
+		setParams(
+			{
+				page: null,
+				pending_statement_id: statement?.id ?? null,
+				candidate_page: null,
+			},
+			{ urgent: true },
+		)
 	}
 
 	const setCandidateScope = (scope: "suggested" | "all") =>

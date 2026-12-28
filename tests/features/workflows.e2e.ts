@@ -1777,6 +1777,37 @@ test.describe("Replace pending queue", () => {
 		expect(await page.evaluate(() => Reflect.get(window, "__sawUnavailable"))).toBe(false)
 	})
 
+	test("Replace pending queue: on a phone, a chosen row's panel replaces the queue in the frame its address changes", async ({
+		page,
+		isMobile,
+	}) => {
+		test.skip(!isMobile, "A wide screen keeps the queue beside the panel.")
+		await page.goto("/allocator/pending")
+		await expect(rows(page).first()).toBeVisible()
+		const cdp = await page.context().newCDPSession(page)
+		await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 })
+		// Frames whose address names a chosen row while the queue still shows.
+		await queue(page).evaluate(element => {
+			const late = { frames: 0, done: false }
+			Reflect.set(window, "__late", late)
+			const tick = () => {
+				const chosen = new URLSearchParams(location.search).has("pending_statement_id")
+				late.done = chosen && element.getClientRects().length === 0
+				if (late.done) return
+				if (chosen) late.frames++
+				requestAnimationFrame(tick)
+			}
+			requestAnimationFrame(tick)
+		})
+		await rows(page).first().click()
+		await expect(
+			page.getByRole("button", { name: "Back to Pending Statements", exact: true }),
+		).toBeVisible()
+		await page.waitForFunction(() => Reflect.get(window, "__late").done)
+		const late: { frames: number } = await page.evaluate(() => Reflect.get(window, "__late"))
+		expect(late.frames).toBeLessThanOrEqual(1)
+	})
+
 	test("Replace pending queue: choosing another row never shows the previous row's imports", async ({
 		page,
 		isMobile,
