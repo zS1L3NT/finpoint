@@ -56,6 +56,35 @@ async function openEditor(page: Page) {
 	await expect(editor(page)).toBeVisible()
 }
 
+const attachSheet = (page: Page) =>
+	page.getByRole("dialog", { name: "Attach Records to Budget", exact: true })
+const incompleteSheet = (page: Page) =>
+	page.getByRole("dialog", { name: "Allocate to Incomplete Record", exact: true })
+const statementSheet = (page: Page) =>
+	page.getByRole("dialog", { name: "Allocate Statements to Record", exact: true })
+
+async function openAttachSheet(page: Page) {
+	await page.getByRole("button", { name: "Attach Records", exact: true }).click()
+	await expect(attachSheet(page).getByRole("checkbox").first()).toBeVisible()
+}
+
+async function openIncompleteSheet(page: Page) {
+	await page.getByRole("button", { name: "Allocate to Incomplete Record", exact: true }).click()
+	await expect(incompleteSheet(page).getByRole("listitem").first()).toBeVisible()
+}
+
+async function openStatementSheet(page: Page) {
+	await editor(page).getByRole("button", { name: "Allocate Statement", exact: true }).click()
+	await expect(statementSheet(page).getByRole("listitem").first()).toBeVisible()
+}
+
+async function showMore(page: Page, times: number) {
+	for (let i = 0; i < times; i++)
+		await attachSheet(page)
+			.getByRole("button", { name: /^Show more/ })
+			.click()
+}
+
 async function drill(page: Page) {
 	await page
 		.getByRole("group", { name: "Categories in Oct 2026", exact: true })
@@ -394,6 +423,40 @@ export const INTERACTIONS: Interaction[] = [
 		},
 	},
 	{
+		name: "Allocate to Incomplete Record sheet: search",
+		path: "/allocator?select=1",
+		prepare: async page => {
+			await tick(page, /^Select Statement /).click()
+			await openIncompleteSheet(page)
+		},
+		act: async page => {
+			await incompleteSheet(page)
+				.getByLabel("Search Records")
+				.pressSequentially("Record 1", { delay: 80 })
+			await expect(incompleteSheet(page).getByText("Dense Record 7", { exact: true })).toHaveCount(0)
+		},
+	},
+	{
+		name: "Allocate Statement sheet: open",
+		path: "/records?record=t1-d-r-07",
+		prepare: openEditor,
+		act: openStatementSheet,
+	},
+	{
+		name: "Allocate Statement sheet: search",
+		path: "/records?record=t1-d-r-07",
+		prepare: async page => {
+			await openEditor(page)
+			await openStatementSheet(page)
+		},
+		act: async page => {
+			await statementSheet(page)
+				.getByLabel("Search Statements")
+				.pressSequentially("separate", { delay: 80 })
+			await expect(statementSheet(page).getByText(/DUPLICATE/)).toHaveCount(0)
+		},
+	},
+	{
 		name: "Settings: measure accuracy",
 		path: "/settings",
 		act: async page => {
@@ -409,6 +472,36 @@ export const INTERACTIONS: Interaction[] = [
 		act: async page => {
 			await tick(page, /^Select (?!all)/).click()
 			await expect(page.getByText(/^1 selected ·/)).toBeVisible()
+		},
+	},
+	{ name: "Attach Records sheet: open", path: BUDGET, act: openAttachSheet },
+	{
+		name: "Attach Records sheet: search",
+		path: BUDGET,
+		prepare: openAttachSheet,
+		act: async page => {
+			await attachSheet(page)
+				.getByLabel("Search Records")
+				.pressSequentially("Record 1", { delay: 80 })
+			await expect(attachSheet(page).getByText("Dense Record 2", { exact: true })).toHaveCount(0)
+		},
+	},
+	{
+		name: "Attach Records sheet: Show more, 10 times",
+		path: BUDGET,
+		prepare: openAttachSheet,
+		act: page => showMore(page, 10),
+	},
+	{
+		name: "Attach Records sheet: tick a Record after 10 Show more",
+		path: BUDGET,
+		prepare: async page => {
+			await openAttachSheet(page)
+			await showMore(page, 10)
+		},
+		act: async page => {
+			await attachSheet(page).getByRole("checkbox").last().click()
+			await expect(attachSheet(page).getByText(/^1 selected ·/)).toBeVisible()
 		},
 	},
 	{
