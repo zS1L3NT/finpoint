@@ -8,7 +8,7 @@ import { round2 } from "@/lib/utils"
 import { compareRecords, contribution } from "@/logic/analytics"
 import { effectiveTreatment } from "@/logic/record-choices"
 import { enrichRecords } from "@/logic/records"
-import { fromCents, inPeriod, newId } from "@/logic/shared"
+import { fromCents, newId } from "@/logic/shared"
 import { Validator } from "@/logic/validate"
 import type { Record as AppRecord, Budget, CategoryWithChildren } from "@/types"
 
@@ -152,11 +152,13 @@ export async function createBudget(input: {
 		const id = newId()
 		await db.budgets.add({ id, ...dto, automatic })
 		if (automatic) {
-			for (const record of await db.records.toArray()) {
-				if (inPeriod(record.datetime, dto)) {
-					await db.budget_records.put({ budget_id: id, record_id: record.id })
-				}
-			}
+			const recordIds = await db.records
+				.where("datetime")
+				.between(dto.start_date, `${dto.end_date}\uffff`, true, true)
+				.primaryKeys()
+			await db.budget_records.bulkAdd(
+				recordIds.map(record_id => ({ budget_id: id, record_id })),
+			)
 		}
 		const created = await db.budgets.get(id)
 		if (!created) throw new Error("Budget not found.")
