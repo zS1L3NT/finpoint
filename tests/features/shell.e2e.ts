@@ -207,6 +207,19 @@ test("form pickers: the date range, Treatment and Monthly Budget pickers keep pa
 // ---------------------------------------------------------------------------------------------
 // Sidebar and keyboard chrome
 
+test("shell chrome: the text font is requested with the page, once, so a list does not move when it arrives", async ({
+	page,
+}) => {
+	await page.goto("/allocator/pending")
+	await page.evaluate(() => document.fonts.ready.then(() => undefined))
+	const requests = await page.evaluate(() =>
+		(performance.getEntriesByType("resource") as PerformanceResourceTiming[])
+			.filter(entry => entry.name.includes("inter-latin-wght"))
+			.map(entry => entry.initiatorType),
+	)
+	expect(requests).toEqual(["link"])
+})
+
 test("shell chrome: month navigation, Create Record and the sidebar trigger work by keyboard with pointer cursors", async ({
 	page,
 }) => {
