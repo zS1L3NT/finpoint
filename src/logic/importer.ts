@@ -14,7 +14,6 @@
 
 import { DateTime } from "luxon"
 import Papa from "papaparse"
-import * as XLSX from "xlsx"
 import { db, type StatementRow } from "@/data/db"
 import type { BankId } from "@/lib/banks"
 import {
@@ -121,6 +120,20 @@ export async function importStatements(input: ImportInput): Promise<ImportResult
 
 const isWorkbook = (file: File) => /\.xlsx?$/i.test(file.name)
 
+/** Loads what the chosen files need to be read, so an import does not wait for it. */
+export async function prepareReader(files: File[]) {
+	if (files.some(isWorkbook)) await import("xlsx").catch(() => undefined)
+}
+
+const workbookReader = () =>
+	import("xlsx").catch(() => {
+		throw new ValidationError({
+			files: [
+				"The spreadsheet reader could not be loaded. Check your connection and try again.",
+			],
+		})
+	})
+
 async function readFile(file: File, turn: Turn): Promise<Row[]> {
 	if (file.name.toLowerCase().endsWith(".csv")) {
 		const text = await file.text()
@@ -131,7 +144,7 @@ async function readFile(file: File, turn: Turn): Promise<Row[]> {
 		return parsed.data.map(row => row.map(value => (value === "" ? null : value)))
 	}
 	if (isWorkbook(file)) {
-		const buffer = await file.arrayBuffer()
+		const [XLSX, buffer] = await Promise.all([workbookReader(), file.arrayBuffer()])
 		const workbook = XLSX.read(buffer, { type: "array", cellNF: true })
 		const sheetName = workbook.SheetNames[0]
 		const sheet = sheetName ? workbook.Sheets[sheetName] : undefined

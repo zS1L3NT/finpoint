@@ -23,7 +23,7 @@ import { SPRING, TRANSITION } from "@/lib/motion"
 import { themeColor } from "@/lib/palette"
 import { cn, pluralize } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
-import { type ImportResult, importStatements } from "@/logic/importer"
+import { type ImportResult, importStatements, prepareReader } from "@/logic/importer"
 import { ValidationError } from "@/logic/validate"
 import { pathAllocator } from "@/routes"
 
@@ -343,6 +343,7 @@ export default function ImporterPage() {
 										field.handleChange(picked)
 										form.setFieldValue("rates", [])
 										clearApiError(field.name)
+										void prepareReader(picked)
 									}
 
 									return (
