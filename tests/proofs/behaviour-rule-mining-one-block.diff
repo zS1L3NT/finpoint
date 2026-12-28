@@ -1,0 +1,12 @@
+diff --git a/src/logic/rule-suggestions.ts b/src/logic/rule-suggestions.ts
+--- a/src/logic/rule-suggestions.ts
++++ b/src/logic/rule-suggestions.ts
+@@ -47,7 +47,7 @@
+ 		3,
+ 		Math.ceil(new Set(model.examples.map(e => e.record.category_id)).size / 4),
+ 	)
+-	const turn = timeSlices()
++	const turn: Turn = () => Promise.resolve()
+ 	const phrases = new Map<string, string[]>()
+ 	for (const example of model.examples) {
+ 		await turn()

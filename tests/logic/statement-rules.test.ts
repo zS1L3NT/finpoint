@@ -7,6 +7,7 @@ import {
 	listStatementRules,
 	matchesStatement,
 	previewStatementRule,
+	previewStatements,
 	type RuleInput,
 	recommendationAutofill,
 	saveStatementRule,
@@ -134,11 +135,11 @@ test("Statement Rule: stores its condition and action text trimmed", async () =>
 test("Statement Rule: applies to every matching Statement whatever its date, counts them, and creates no Record", async () => {
 	const rule = await saveStatementRule(coffee())
 
-	expect((await previewStatementRule(rule)).map(s => s.id).sort()).toEqual([
-		"new",
-		"old",
-		"pending",
-	])
+	expect(
+		previewStatementRule(rule, await previewStatements())
+			.map(s => s.id)
+			.sort(),
+	).toEqual(["new", "old", "pending"])
 	expect((await listStatementRules())[0].matches).toBe(3)
 	const fills = { title: "Coffee", category_id: FOOD }
 	expect(recommendationAutofill(await statementRecommendations(["old"]))).toEqual(fills)
@@ -461,6 +462,42 @@ test("Statement Rules: rules of the same name list in the order they were made",
 	const listed = await listStatementRules()
 	expect(listed.slice(0, 2).map(r => r.actions.title?.value)).not.toContain("made second")
 	expect(listed[2].actions.title?.value).toBe("made second")
+})
+
+test("Statement Rules: counting and previewing matches compile a rule's patterns once, however many Statements there are", async () => {
+	await saveStatementRule(
+		coffee({
+			conditions: {
+				mode: "any",
+				items: [
+					{ operator: "contains", value: "coffee" },
+					{ operator: "regex", value: "tea$" },
+				],
+			},
+		}),
+	)
+	await db.statements.bulkAdd(
+		Array.from({ length: 40 }, (_, i) => statement(`more-${i}`, `Tea stall ${i}`)),
+	)
+	const statements = await previewStatements()
+	const native = globalThis.RegExp
+	const compiled: string[] = []
+	globalThis.RegExp = new Proxy(native, {
+		construct(target, args) {
+			compiled.push(String(args[0]))
+			return Reflect.construct(target, args)
+		},
+	})
+	try {
+		const [rule] = await listStatementRules()
+		expect(rule.matches).toBe(3)
+		expect(compiled.filter(source => ["coffee", "tea$"].includes(source))).toHaveLength(2)
+		compiled.length = 0
+		expect(previewStatementRule(rule, statements)).toHaveLength(3)
+		expect(compiled).toHaveLength(2)
+	} finally {
+		globalThis.RegExp = native
+	}
 })
 
 const deleteAll = async () => {

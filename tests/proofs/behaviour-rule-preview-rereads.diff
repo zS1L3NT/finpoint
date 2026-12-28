@@ -1,0 +1,12 @@
+diff --git a/src/components/dialogs/statement-rule.tsx b/src/components/dialogs/statement-rule.tsx
+--- a/src/components/dialogs/statement-rule.tsx
++++ b/src/components/dialogs/statement-rule.tsx
+@@ -108,7 +108,7 @@
+ 	const ready = conditions.some(c => c.value.trim())
+ 	const statements = useLiveQuery(
+ 		async () => (isOpen && ready ? previewStatements() : undefined),
+-		[isOpen && ready],
++		[isOpen && ready, JSON.stringify(input.conditions)],
+ 	)
+ 	// React Compiler skips this component, and typing a name must not filter every Statement again.
+ 	const matches = useMemo(

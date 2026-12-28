@@ -1059,6 +1059,7 @@ const STABLE = new Set(
 	listCategories createCategory updateCategory deleteCategory listCategoryIconNames listLocationTree
 	loadLocations getSettings updateSettings
 	listStatementRules saveStatementRule setStatementRuleEnabled deleteStatementRule previewStatementRule
+	previewStatements
 	statementRecommendations recommendationAutofill matchesStatement conditionPattern
 	prepareSuggestions recordSuggestions similarStatements suggestedStatementRules suggestionAccuracy
 	DEFAULT_WEIGHTS descriptionSimilarity descriptionTokens SAME_ACTIVITY

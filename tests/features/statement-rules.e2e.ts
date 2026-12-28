@@ -275,6 +275,93 @@ test("Statement rule editor: the preview lists matching Statements and combines 
 	).toBeVisible()
 })
 
+test("Statement rule editor: typing more of a condition narrows the preview without preparing the Statements again", async ({
+	page,
+}) => {
+	const dialog = await openNewRule(page)
+	const text = dialog.getByLabel("Text to look for", { exact: true })
+	const matching = (count: string) =>
+		expect(dialog.getByRole("heading", { name: count, exact: true })).toBeVisible()
+	await text.pressSequentially("s")
+	await matching("15 matching Statements")
+
+	await page.evaluate(() => {
+		// Dexie answers a repeated read from memory, so count the card numbers masked per Statement.
+		const masked = { count: 0 }
+		Object.assign(window, { ruleMasked: masked })
+		const replace = RegExp.prototype[Symbol.replace] as (...args: unknown[]) => string
+		RegExp.prototype[Symbol.replace] = function (this: RegExp, ...args: unknown[]) {
+			if (this.source.includes("\\d{4}-\\d{4}")) masked.count++
+			return replace.apply(this, args)
+		}
+	})
+	await text.pressSequentially("tarb")
+	await matching("1 matching Statement")
+	await text.fill("grab")
+	await matching("2 matching Statements")
+	const masked = () =>
+		page.evaluate(
+			() => (window as unknown as { ruleMasked: { count: number } }).ruleMasked.count,
+		)
+	expect(await masked()).toBe(0)
+	await text.fill("")
+	await text.fill("grab")
+	await expect.poll(masked).toBeGreaterThan(0)
+})
+
+test("Statement rule editor: typing a name does not look through the Statements again", async ({
+	page,
+}) => {
+	const dialog = await openNewRule(page)
+	const text = dialog.getByLabel("Text to look for", { exact: true })
+	await text.fill("grab")
+	await expect(
+		dialog.getByRole("heading", { name: "2 matching Statements", exact: true }),
+	).toBeVisible()
+
+	await page.evaluate(() => {
+		const tests = { count: 0 }
+		Object.assign(window, { ruleTests: tests })
+		const { test } = RegExp.prototype
+		RegExp.prototype.test = function (value) {
+			if (this.source.startsWith("grab")) tests.count++
+			return test.call(this, value)
+		}
+	})
+	const tested = () =>
+		page.evaluate(() => (window as unknown as { ruleTests: { count: number } }).ruleTests.count)
+	await dialog.getByLabel("Name", { exact: true }).pressSequentially("Rides")
+	await expect(dialog.getByLabel("Name", { exact: true })).toHaveValue("Rides")
+	expect(await tested()).toBe(0)
+	await text.fill("grabb")
+	await expect.poll(tested).toBeGreaterThan(0)
+})
+
+test("Statement rule editor: the preview follows a Statement created in another tab", async ({
+	page,
+}) => {
+	const dialog = await openNewRule(page)
+	await dialog.getByLabel("Text to look for", { exact: true }).fill("grab")
+	await expect(
+		dialog.getByRole("heading", { name: "2 matching Statements", exact: true }),
+	).toBeVisible()
+
+	const other = await page.context().newPage()
+	await other.goto("/statements")
+	await other.getByRole("button", { name: "Create Statement", exact: true }).click()
+	const creator = other.getByRole("dialog", { name: "Create Statement" })
+	await creator.getByLabel("Description", { exact: true }).fill("Grab from another tab")
+	await creator.getByLabel("Amount", { exact: true }).fill("-2")
+	await creator.getByRole("button", { name: "Create Statement", exact: true }).click()
+	await expect(creator).toHaveCount(0)
+	await other.close()
+
+	await expect(
+		dialog.getByRole("heading", { name: "3 matching Statements", exact: true }),
+	).toBeVisible()
+	await expect(dialog.getByText("Grab from another tab", { exact: true })).toBeVisible()
+})
+
 test("Statement rule editor: Monthly Budget offers Not set and Unbudgeted as different choices and hides archived Monthly Budgets", async ({
 	page,
 }) => {

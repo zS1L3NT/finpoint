@@ -3,8 +3,9 @@
 // of them in one Category; each proposal carries its dry run as evidence; rules only autofill
 // (D-094).
 
-import { db } from "@/data/db"
-import { matchesStatement } from "@/logic/statement-rules"
+import { db, type StatementRow } from "@/data/db"
+import { type Turn, timeSlices } from "@/lib/time-slices"
+import { statementMatcher } from "@/logic/statement-rules"
 import { FIELD_VALUES, fromPlaceKey, type LearnedRecord } from "@/logic/suggestion-engine"
 import { readSnapshot, watchWorkspace } from "@/logic/suggestion-snapshot"
 import type { RuleActions, RuleField, StatementRule } from "@/types"
@@ -12,6 +13,8 @@ import type { RuleActions, RuleField, StatementRule } from "@/types"
 const RULE_SUPPORT = 3
 
 const RULE_PURITY = 0.9
+
+const MAX_SUGGESTIONS = 6
 
 type RuleSuggestion = {
 	key: string
@@ -44,23 +47,37 @@ export async function suggestedStatementRules(): Promise<RuleSuggestion[]> {
 		3,
 		Math.ceil(new Set(model.examples.map(e => e.record.category_id)).size / 4),
 	)
-	const phrases = new Set<string>()
+	const turn = timeSlices()
+	const phrases = new Map<string, string[]>()
 	for (const example of model.examples) {
+		await turn()
 		const tokens = example.tokens.filter(
 			token => model.shared(token) && (spread.get(token)?.size ?? 0) < crowded,
 		)
 		for (const [i, token] of tokens.entries()) {
-			if (token.length >= 4) phrases.add(token)
+			if (token.length >= 4) phrases.set(token, [token])
 			const next = tokens[i + 1]
-			if (next) phrases.add(`${token} ${next}`)
+			if (next) phrases.set(`${token} ${next}`, [token, next])
 		}
 	}
 
 	const descriptions = tables.statements.map(s => s.description.toLowerCase())
-	const candidates = [...phrases].flatMap(phrase => {
-		const matched = tables.statements.filter((_, i) => descriptions[i]?.includes(phrase))
+	const containing = await statementsContaining(
+		new Set([...phrases.values()].flat()),
+		descriptions,
+		turn,
+	)
+	const candidates = []
+	for (const [phrase, words] of phrases) {
+		await turn()
+		const [rarest = []] = words
+			.map(word => containing.get(word) ?? [])
+			.sort((a, b) => a.length - b.length)
+		const matched = rarest
+			.filter(i => words.length === 1 || descriptions[i]?.includes(phrase))
+			.flatMap(i => tables.statements[i] ?? [])
 		const records = matched.flatMap(s => labelled.get(s.id) ?? [])
-		if (records.length < RULE_SUPPORT) return []
+		if (records.length < RULE_SUPPORT) continue
 		const consensus = (field: RuleField) => {
 			const counts = new Map<string, number>()
 			for (const record of records)
@@ -72,29 +89,35 @@ export async function suggestedStatementRules(): Promise<RuleSuggestion[]> {
 				.map(([value, count]) => ({ value, count }))
 		}
 		const [category] = consensus("category_id")
-		if (!category) return []
-		return [{ phrase, matched, category, consensus }]
-	})
-
-	const specific = candidates.filter(
-		candidate =>
-			!candidates.some(
-				other =>
-					other.phrase.length > candidate.phrase.length &&
-					other.phrase.includes(candidate.phrase) &&
-					other.category.value === candidate.category.value &&
-					other.category.count >= candidate.category.count * 0.9,
-			),
+		if (category) candidates.push({ phrase, matched, category, consensus })
+	}
+	candidates.sort(
+		(a, b) => b.category.count - a.category.count || b.phrase.length - a.phrase.length,
 	)
+
+	const matchers = rules.map(statementMatcher)
+	const ruled = new Map<string, boolean>()
+	const isRuled = (statement: StatementRow) => {
+		const known = ruled.get(statement.id) ?? matchers.some(matches => matches(statement))
+		ruled.set(statement.id, known)
+		return known
+	}
 	const covered = new Set<string>()
 	const suggestions: RuleSuggestion[] = []
-	for (const candidate of specific.sort(
-		(a, b) => b.category.count - a.category.count || b.phrase.length - a.phrase.length,
-	)) {
+	for (const candidate of candidates) {
+		if (suggestions.length === MAX_SUGGESTIONS) break
+		await turn()
 		const ids = candidate.matched.map(s => s.id)
 		if (ids.filter(id => covered.has(id)).length * 2 >= ids.length) continue
-		const ruled = candidate.matched.filter(s => rules.some(rule => matchesStatement(rule, s)))
-		if (ruled.length * 2 >= ids.length) continue
+		if (candidate.matched.filter(isRuled).length * 2 >= ids.length) continue
+		const isPartOfLonger = candidates.some(
+			other =>
+				other.phrase.length > candidate.phrase.length &&
+				other.category.count >= candidate.category.count * 0.9 &&
+				other.category.value === candidate.category.value &&
+				other.phrase.includes(candidate.phrase),
+		)
+		if (isPartOfLonger) continue
 		for (const id of ids) covered.add(id)
 
 		const actions: RuleActions = { category_id: { value: candidate.category.value } }
@@ -124,5 +147,40 @@ export async function suggestedStatementRules(): Promise<RuleSuggestion[]> {
 			agreeing: candidate.category.count,
 		})
 	}
-	return suggestions.slice(0, 6)
+	return suggestions
+}
+
+const LETTER_RUN = /[\p{L}\p{M}]+/gu
+
+/**
+ * The descriptions, by position, that hold each word anywhere in them, also inside a longer word.
+ * A word is only letters and marks (`descriptionTokens`), so it never crosses a run of them.
+ */
+async function statementsContaining(words: Set<string>, descriptions: string[], turn: Turn) {
+	const lengths = [...new Set([...words].map(word => word.length))]
+	const wordsIn = new Map<string, string[]>()
+	const containing = new Map<string, number[]>()
+	for (const [i, description] of descriptions.entries()) {
+		await turn()
+		const found = new Set<string>()
+		for (const run of description.match(LETTER_RUN) ?? []) {
+			let held = wordsIn.get(run)
+			if (!held) {
+				held = []
+				for (const length of lengths)
+					for (let at = 0; at + length <= run.length; at++) {
+						const word = run.slice(at, at + length)
+						if (words.has(word)) held.push(word)
+					}
+				wordsIn.set(run, held)
+			}
+			for (const word of held) found.add(word)
+		}
+		for (const word of found) {
+			const positions = containing.get(word)
+			if (positions) positions.push(i)
+			else containing.set(word, [i])
+		}
+	}
+	return containing
 }

@@ -1,0 +1,13 @@
+diff --git a/src/logic/statement-rules.ts b/src/logic/statement-rules.ts
+--- a/src/logic/statement-rules.ts
++++ b/src/logic/statement-rules.ts
+@@ -40,8 +40,8 @@
+ 
+ /** Compiles the rule's patterns once, for a caller that asks about many Statements. */
+ export function statementMatcher({ conditions }: Pick<StatementRule, "conditions">) {
+-	const patterns = conditions.items.map(conditionPattern)
+ 	return ({ description }: Pick<StatementRow, "description">): boolean => {
++		const patterns = conditions.items.map(conditionPattern)
+ 		const matches = (pattern: RegExp | null) => pattern?.test(description) ?? false
+ 		return (
+ 			patterns.length > 0 &&

@@ -1,0 +1,14 @@
+diff --git a/src/logic/rule-suggestions.ts b/src/logic/rule-suggestions.ts
+--- a/src/logic/rule-suggestions.ts
++++ b/src/logic/rule-suggestions.ts
+@@ -73,9 +73,7 @@
+ 		const [rarest = []] = words
+ 			.map(word => containing.get(word) ?? [])
+ 			.sort((a, b) => a.length - b.length)
+-		const matched = rarest
+-			.filter(i => words.length === 1 || descriptions[i]?.includes(phrase))
+-			.flatMap(i => tables.statements[i] ?? [])
++		const matched = tables.statements.filter((_, i) => descriptions[i]?.includes(phrase))
+ 		const records = matched.flatMap(s => labelled.get(s.id) ?? [])
+ 		if (records.length < RULE_SUPPORT) continue
+ 		const consensus = (field: RuleField) => {

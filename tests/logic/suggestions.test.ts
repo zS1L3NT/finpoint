@@ -974,6 +974,20 @@ test("Suggestions: a proposed rule fills every field its Records agree on, and t
 	])
 })
 
+test("Suggestions: a longer phrase replaces a word inside it when it keeps nine in ten of its Records, and not below that", async () => {
+	for (let n = 0; n < 10; n++) {
+		const day = String(n + 10)
+		const music = { title: "Music", category_id: "subscriptions" }
+		await decided(n < 9 ? "SPOTIFY STOCKHOLM" : "SPOTIFY", music, `2026-10-${day} 12:00`)
+		await decided(n < 8 ? "GOJEK JAKARTA" : "GOJEK", {}, `2026-10-${day} 13:00`)
+	}
+
+	expect((await suggestedStatementRules()).map(rule => [rule.key, rule.agreeing])).toEqual([
+		["gojek", 10],
+		["spotify stockholm", 9],
+	])
+})
+
 test("Suggestions: a Treatment is suggested from the Records' own exceptions, never from Category defaults", async () => {
 	for (let n = 1; n <= 5; n++) {
 		await decided(

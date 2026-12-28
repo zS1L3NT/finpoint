@@ -1,0 +1,12 @@
+diff --git a/src/logic/rule-suggestions.ts b/src/logic/rule-suggestions.ts
+--- a/src/logic/rule-suggestions.ts
++++ b/src/logic/rule-suggestions.ts
+@@ -117,7 +117,7 @@
+ 				other.category.value === candidate.category.value &&
+ 				other.phrase.includes(candidate.phrase),
+ 		)
+-		if (isPartOfLonger) continue
++		if (isPartOfLonger && false) continue
+ 		for (const id of ids) covered.add(id)
+ 
+ 		const actions: RuleActions = { category_id: { value: candidate.category.value } }

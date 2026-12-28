@@ -1,0 +1,12 @@
+diff --git a/src/components/dialogs/statement-rule.tsx b/src/components/dialogs/statement-rule.tsx
+--- a/src/components/dialogs/statement-rule.tsx
++++ b/src/components/dialogs/statement-rule.tsx
+@@ -117,7 +117,7 @@
+ 				? statements &&
+ 					previewStatementRule({ conditions: { mode, items: conditions } }, statements)
+ 				: [],
+-		[isOpen, statements, mode, conditions],
++		[isOpen, statements, mode, conditions, name],
+ 	)
+ 	const patterns = conditions.flatMap(c => conditionPattern(c) ?? [])
+ 
