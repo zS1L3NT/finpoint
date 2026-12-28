@@ -45,7 +45,7 @@ import {
 	separateBankCopy,
 	suggestedReplacementCounts,
 } from "@/logic/replacements"
-import { listStatements } from "@/logic/statements"
+import { filterStatements, listStatements } from "@/logic/statements"
 import type {
 	Paginated,
 	PendingReplacementStatement,
@@ -83,17 +83,11 @@ export default function AllocatorPendingPage() {
 			async () => (await listAccounts()).filter(account => account.origin !== "manual"),
 			[],
 		) ?? []
-	const pendingQuery = useLiveQuery(
-		() =>
-			listStatements({
-				query: queueQuery || null,
-				account_id: accountId === "all" ? null : accountId,
-				is_pending: true,
-			}),
-		[queueQuery, accountId],
-	)
-	const pending = pendingQuery ?? []
 	const allPending = useLiveQuery(() => listStatements({ is_pending: true }), [])
+	const pending = filterStatements(allPending ?? [], {
+		query: queueQuery || null,
+		account_id: accountId === "all" ? null : accountId,
+	})
 	const sortedPending = useMemo(
 		() =>
 			[...pending].sort(
@@ -303,7 +297,7 @@ export default function AllocatorPendingPage() {
 									/>
 								) : null}
 							</div>
-						) : pendingQuery === undefined || defaultPageSize === undefined ? null : (
+						) : allPending === undefined || defaultPageSize === undefined ? null : (
 							<Empty className="border">
 								<EmptyHeader>
 									<EmptyMedia variant="icon">
@@ -319,7 +313,7 @@ export default function AllocatorPendingPage() {
 							</Empty>
 						)}
 
-						{pendingQuery !== undefined && defaultPageSize !== undefined && (
+						{allPending !== undefined && defaultPageSize !== undefined && (
 							<PaginationFooter
 								summary={`Showing ${pendingStatements.data.length} of ${pluralize(pendingStatements.total, "Pending Statement")}.`}
 								page={pendingStatements.current_page}
