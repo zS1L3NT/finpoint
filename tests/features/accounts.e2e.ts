@@ -6,8 +6,11 @@ import { expectVisibleRowCascade } from "../support/motion"
 import { asRowSamples, expectPaintedStill, paintedRows } from "../support/painted"
 import {
 	chooseCategory,
+	expectHeldRead,
+	holdReads,
 	openRecordCreator,
 	pickOption,
+	releaseReads,
 	storedRows,
 } from "../support/record-editing"
 import { statementLink } from "../support/workflows"
@@ -126,6 +129,69 @@ test("Accounts page: each card shows its balance, the opening balance plus every
 		["Vault", "$2,182.87"],
 	] as const)
 		await expect(cardBalance(page, name)).toHaveText(balance)
+})
+
+/** Adds a Statement of -$7 to Everyday Savings from a second tab. */
+async function spendInAnotherTab(page: Page, description: string) {
+	const other = await page.context().newPage()
+	await other.goto(`/accounts/${IDS.accounts.dbs}`)
+	await other.getByRole("button", { name: "Create Statement", exact: true }).click()
+	const entry = other.getByRole("dialog", { name: "Create Statement", exact: true })
+	await entry.getByLabel("Amount", { exact: true }).fill("-7")
+	await entry.getByLabel("Description", { exact: true }).fill(description)
+	await entry.getByRole("button", { name: "Create Statement", exact: true }).click()
+	await expect(entry).toHaveCount(0)
+	await other.close()
+}
+
+test("Accounts page: a search answers from the loaded Accounts without reading them again, and another tab's Statement still moves a found balance", async ({
+	page,
+}) => {
+	await page.goto("/accounts?query=savings")
+	const search = page.getByRole("searchbox", { name: "Search Accounts" })
+	await expect(search).toHaveValue("savings")
+	await expect(accountCard(page, "Everyday Savings")).toBeVisible()
+	await expect(accountCard(page, "One Card")).toHaveCount(0)
+
+	await holdReads(page, "statements")
+	await expectHeldRead(page)
+	await search.fill("uob")
+	await expect(accountCard(page, "One Card")).toBeVisible()
+	await expect(accountCard(page, "Everyday Savings")).toHaveCount(0)
+	await search.fill("nothing like it")
+	await expect(page.getByText("No Accounts match your search.")).toBeVisible()
+	await search.fill("everyday")
+	await expect(cardBalance(page, "Everyday Savings")).toHaveText("$15,823.35")
+	await releaseReads(page)
+
+	await spendInAnotherTab(page, "Card lunch")
+	await expect(cardBalance(page, "Everyday Savings")).toHaveText("$15,816.35")
+	await expect(accountCard(page, "One Card")).toHaveCount(0)
+})
+
+test("Account page: a search answers from the loaded Statements without reading them again, and another tab's Statement still joins the results", async ({
+	page,
+}) => {
+	await page.goto(`/accounts/${IDS.accounts.dbs}?query=sheng`)
+	const search = page.getByRole("searchbox", { name: "Search Statements" })
+	await expect(search).toHaveValue("sheng")
+	const salary = statementLink(page, "Monthly Salary · FAST Transfer 5123")
+	const groceries = statementLink(page, "SHENG SIONG 9902")
+	await expect(groceries).toBeVisible()
+	await expect(salary).toHaveCount(0)
+
+	await holdReads(page, "statements")
+	await expectHeldRead(page)
+	await search.fill("salary")
+	await expect(salary).toBeVisible()
+	await expect(groceries).toHaveCount(0)
+	await releaseReads(page)
+
+	await spendInAnotherTab(page, "Salary lunch")
+	await expect(statementLink(page, "Salary lunch")).toBeVisible()
+	await expect(salary).toBeVisible()
+	await expect(groceries).toHaveCount(0)
+	await expectBalance(page, "$15,816.35")
 })
 
 test("Account editor: a current balance is worked back to the opening balance and shows on the card, and closing moves the Account under Closed with its closing date until it opens again", async ({

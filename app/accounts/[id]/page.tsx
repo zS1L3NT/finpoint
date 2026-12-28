@@ -16,11 +16,12 @@ import { byDay } from "@/components/table/row-groups"
 import { useStatementColumns, useStatementMobileRow } from "@/components/table/statement-columns"
 import { Button } from "@/components/ui/button"
 import ValueSwap from "@/components/value-swap"
+import { useDeferredList } from "@/hooks/use-deferred-list"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { baseCurrency, formatCurrency, formatMoney, holdings } from "@/lib/currencies"
 import { cn, pluralize } from "@/lib/utils"
 import { getAccount } from "@/logic/accounts"
-import { listStatements } from "@/logic/statements"
+import { filterStatements, listStatements } from "@/logic/statements"
 import { pathAccounts, pathAllocator, pathAllocatorPending } from "@/routes"
 import type { Statement } from "@/types"
 
@@ -42,18 +43,27 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 	const account = useLiveQuery(() => (id ? getAccount(id).catch(() => null) : null), [id])
 	const held = account ? holdings(account) : []
 	const currencies = held.some(({ currency }) => currency) ? held : []
-	const selected = currencies.find(
-		({ currency = baseCurrency() }) => currency === search.get("currency"),
-	)
+	const chosen = search.get("currency")
+	const selected = currencies.find(({ currency = baseCurrency() }) => currency === chosen)
 	const code = selected && (selected.currency ?? baseCurrency())
-	const statementsQuery = useLiveQuery(
-		() => listStatements({ account_id: id, query }),
-		[id, query],
+	const statementsQuery = useLiveQuery(() => listStatements({ account_id: id }), [id])
+	const list = useDeferredList(
+		useMemo(
+			() => ({ statementsQuery, query, chosen, pageSize, paginate }),
+			[statementsQuery, query, chosen, pageSize, paginate],
+		),
 	)
-	const statements = (statementsQuery ?? []).filter(
-		({ currency = baseCurrency() }) => !code || currency === code,
+	const listCode = currencies
+		.map(({ currency = baseCurrency() }) => currency)
+		.find(currency => currency === list.chosen)
+	const statements = useMemo(
+		() =>
+			filterStatements(list.statementsQuery ?? [], { query: list.query }).filter(
+				({ currency = baseCurrency() }) => !listCode || currency === listCode,
+			),
+		[list.statementsQuery, list.query, listCode],
 	)
-	const paginated = useMemo(() => paginate(statements), [paginate, statements])
+	const paginated = useMemo(() => list.paginate(statements), [list.paginate, statements])
 
 	const columns = useStatementColumns<Statement>({
 		showAccount: false,
@@ -246,16 +256,16 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 				<PaginatedDataTable
 					paginated={paginated}
 					columns={columns}
-					loading={statementsQuery === undefined || pageSize === undefined}
+					loading={list.statementsQuery === undefined || list.pageSize === undefined}
 					footer={{
 						summary: `Showing ${paginated.data.length} of ${pluralize(paginated.total, "Statement")}.`,
 					}}
 					mobileRow={mobileRow}
 					groupBy={byDay<Statement>(
 						"Statement",
-						row => (code && row.native_amount) ?? row.amount,
+						row => (listCode && row.native_amount) ?? row.amount,
 						undefined,
-						code,
+						listCode,
 					)}
 					onRowClick={setOpenStatement}
 					emptyMessage="No Statements found."

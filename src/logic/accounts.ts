@@ -128,19 +128,26 @@ async function accountActivity(accountId?: string) {
 }
 
 export async function listAccounts(query?: string | null): Promise<(Account & AccountActivity)[]> {
-	const q = (query ?? "").trim().toLowerCase()
 	const accounts = await db.accounts.toArray()
 	const withActivity = await accountActivity()
-	return accounts
-		.filter(
-			account =>
-				!q ||
-				account.name.toLowerCase().includes(q) ||
-				account.bank.toLowerCase().includes(q) ||
-				account.id.toLowerCase().includes(q),
-		)
+	return searchAccounts(accounts, query)
 		.sort((a, b) => a.name.localeCompare(b.name))
 		.map(withActivity)
+}
+
+/** Searches Accounts already read, in their existing order, without another database read. */
+export function searchAccounts<T extends Pick<AccountRow, "id" | "name" | "bank">>(
+	accounts: T[],
+	query?: string | null,
+) {
+	const q = (query ?? "").trim().toLowerCase()
+	return accounts.filter(
+		account =>
+			!q ||
+			account.name.toLowerCase().includes(q) ||
+			account.bank.toLowerCase().includes(q) ||
+			account.id.toLowerCase().includes(q),
+	)
 }
 
 export async function getAccount(id: string) {

@@ -1,0 +1,11 @@
+--- a/app/accounts/page.tsx
++++ b/app/accounts/page.tsx
+@@ -34,7 +34,7 @@ export default function AccountsPage() {
+ 
+ 	const { query, handleQueryChange } = usePaginatedTableState()
+ 
+-	const accountsQuery = useLiveQuery(() => listAccounts(), [])
++	const accountsQuery = useLiveQuery(() => listAccounts(query), [query])
+ 	const accounts = accountsQuery && searchAccounts(accountsQuery, query)
+ 
+ 	return (

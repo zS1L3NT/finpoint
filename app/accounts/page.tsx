@@ -17,7 +17,7 @@ import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { baseCurrency, holdings } from "@/lib/currencies"
 import { cardEnter } from "@/lib/motion"
 import { classForCurrency, cn, formatCurrency, pluralize } from "@/lib/utils"
-import { type AccountActivity, listAccounts } from "@/logic/accounts"
+import { type AccountActivity, listAccounts, searchAccounts } from "@/logic/accounts"
 import { pathAccount, pathAllocator } from "@/routes"
 import type { Account } from "@/types"
 
@@ -34,7 +34,8 @@ export default function AccountsPage() {
 
 	const { query, handleQueryChange } = usePaginatedTableState()
 
-	const accounts = useLiveQuery(() => listAccounts(query), [query])
+	const accountsQuery = useLiveQuery(() => listAccounts(), [])
+	const accounts = accountsQuery && searchAccounts(accountsQuery, query)
 
 	return (
 		<>

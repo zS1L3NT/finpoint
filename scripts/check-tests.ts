@@ -1048,7 +1048,7 @@ const STABLE = new Set(
 	unmaskDescription replacementReason replacementComparison ensureCanReplace separateBankCopy
 	duplicateGroups duplicateStatementIds dismissedDuplicatePairs dismissDuplicatePair restoreDuplicatePair
 	duplicateReview fixDuplicates allocationOutcome pairKey
-	listAccounts getAccount updateAccount ensureAccount createManualAccount
+	listAccounts searchAccounts getAccount updateAccount ensureAccount createManualAccount
 	usualRecordCurrency moneyLeft allocationIn baseShare comparedMoney subtractMoney sumMoney positiveMoney
 	listBudgets getBudget createBudget updateBudget deleteBudget attachBudgetRecords detachBudgetRecords
 	budgetProgress budgetSpent budgetCategorySpending
