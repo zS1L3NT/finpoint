@@ -173,7 +173,7 @@ function SuggestedInput({
 			<ComboboxContent className="w-(--anchor-width) min-w-0 data-empty:hidden">
 				<SuggestionList
 					items={filteredItems}
-					highlighted={highlighted}
+					highlighted={filteredItems.length > VIRTUAL_THRESHOLD ? highlighted : -1}
 					created={activeIsNew ? activeQuery : null}
 				/>
 			</ComboboxContent>
@@ -187,7 +187,7 @@ function SuggestionList({
 	created,
 }: {
 	items: string[]
-	/** The index of the highlighted option, or -1. */
+	/** The highlighted option's index, or -1; a short list mounts every option, so it needs none. */
 	highlighted: number
 	/** The option that offers the typed text as a new value. */
 	created: string | null

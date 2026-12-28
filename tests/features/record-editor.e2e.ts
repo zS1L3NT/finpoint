@@ -1623,6 +1623,37 @@ test("Record creator: Title, People and Location suggestions list only what the 
 	])
 })
 
+test("Record creator: an arrow key in a short Title list redraws two options, not every one", async ({
+	page,
+}) => {
+	const titles = Array.from({ length: 60 }, (_, i) => `Lunch ${String(i + 1).padStart(3, "0")}`)
+	await seed(
+		page,
+		populatedWith({
+			records: titles.map((title, i) => ({ ...withPeople(`lunch-${i}`, "01", []), title })),
+		}),
+	)
+	await page.addInitScript(instrument)
+	const dialog = await openRecordCreator(page)
+	const field = dialog.getByLabel("Title", { exact: true })
+	const expectActive = async (name: string) => {
+		const id = await page.getByRole("option", { name, exact: true }).getAttribute("id")
+		await expect(field).toHaveAttribute("aria-activedescendant", id ?? "")
+	}
+	await field.fill("Lunch")
+	await expect(page.getByRole("option")).toHaveCount(61)
+	await field.press("ArrowDown")
+	await expectActive("Lunch 002")
+	await page.evaluate(() => window.__bench.idle(500, 10_000))
+	await page.evaluate(() => window.__bench.begin())
+	await field.press("ArrowDown")
+	await expectActive("Lunch 003")
+	await page.evaluate(() => window.__bench.idle(500, 10_000))
+	const redrawn = await page.evaluate(() => window.__bench.end().fibers)
+	expect(redrawn).toBeGreaterThan(0)
+	expect(redrawn).toBeLessThan(60)
+})
+
 test("Record creator: hundreds of matching Titles mount only the ones in view, and every one is reached by scrolling and by keyboard", async ({
 	page,
 }) => {
