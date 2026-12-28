@@ -1,0 +1,12 @@
+diff --git a/src/data/export-import.ts b/src/data/export-import.ts
+--- a/src/data/export-import.ts
++++ b/src/data/export-import.ts
+@@ -105,7 +105,7 @@ export async function hashExport({ settings, tables }: FinpointExport): Promise<
+ 	const turn = timeSlices()
+ 	const text = JSON.stringify([settings, tables])
+ 	if (lastHash?.text !== text) {
+-		const entry = { text, hash: turn().then(() => hashSnapshot({ settings, tables })) }
++		const entry = { text, hash: hashSnapshot({ settings, tables }) }
+ 		lastHash = entry
+ 		entry.hash.catch(() => {
+ 			if (lastHash === entry) lastHash = null

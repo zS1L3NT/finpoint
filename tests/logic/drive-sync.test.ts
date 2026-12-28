@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test"
+import { afterEach, beforeEach, expect, setSystemTime, spyOn, test } from "bun:test"
 import Dexie from "dexie"
 import { db } from "@/data/db"
 import { exportData } from "@/data/export-import"
@@ -174,6 +174,86 @@ test("Drive: another tab's write counts as a change until it is undone, and a ro
 		expect(await localChanges()).toBe(false)
 	} finally {
 		otherTab.close()
+	}
+})
+
+/** Every pause that depends on the clock happens; `scheduler` stands in for the browser's own. */
+function alwaysPause(scheduler?: { yield: () => Promise<unknown> }) {
+	let time = 0
+	const clock = spyOn(performance, "now").mockImplementation(() => (time += 10))
+	const real = Object.getOwnPropertyDescriptor(globalThis, "scheduler")
+	Object.defineProperty(globalThis, "scheduler", { value: scheduler, configurable: true })
+	return () => {
+		if (real) Object.defineProperty(globalThis, "scheduler", real)
+		else Reflect.deleteProperty(globalThis, "scheduler")
+		clock.mockRestore()
+	}
+}
+
+test("Drive: the browser gets a turn between reading a workspace out and hashing it", async () => {
+	await clearWorkspace()
+	await rename("Not hashed before")
+	const digest = spyOn(crypto.subtle, "digest")
+	const hashedBeforeTurn: number[] = []
+	const stopPausing = alwaysPause({
+		yield: async () => hashedBeforeTurn.push(digest.mock.calls.length),
+	})
+	try {
+		expect(await localChanges()).toBe(true)
+		expect(hashedBeforeTurn).toEqual([0])
+		expect(digest).toHaveBeenCalledTimes(1)
+	} finally {
+		stopPausing()
+		digest.mockRestore()
+	}
+})
+
+test("Drive: a restore that fails halfway keeps every row, even when its check pauses in a browser without scheduler.yield", async () => {
+	await clearWorkspace()
+	await pushDrive()
+	const { id, color } = await firstCategory()
+	drive.file = {
+		id: "backup",
+		modifiedTime: minutes(1),
+		text: await renamedElsewhere("Newer on Drive"),
+	}
+	// An edit that was hashed and then undone, so the restore's own check has to hash again.
+	drive.onRequest = async path => {
+		if (!path.includes("alt=media")) return
+		await db.categories.update(id, { color: "#123456" })
+		await localChanges()
+		await db.categories.update(id, { color })
+	}
+	const before = (await exportData()).tables
+	const diskFull = () => {
+		throw new Error("Disk full.")
+	}
+	const stopPausing = alwaysPause()
+	try {
+		db.categories.hook("creating", diskFull)
+		const failed = await syncDrive().catch(error => error)
+		db.categories.hook("creating").unsubscribe(diskFull)
+		expect((await exportData()).tables).toEqual(before)
+		expect(failed).toBeInstanceOf(Error)
+
+		expect(await syncDrive()).toMatchObject({ outcome: "pulled" })
+		expect(await categoryNames()).toContain("Newer on Drive")
+		expect(await localChanges()).toBe(false)
+	} finally {
+		db.categories.hook("creating").unsubscribe(diskFull)
+		stopPausing()
+	}
+})
+
+test("Drive: a hash that failed is worked out again by the next sync", async () => {
+	await clearWorkspace()
+	await rename("Hashed twice")
+	const digest = spyOn(crypto.subtle, "digest").mockRejectedValueOnce(new Error("No digest."))
+	try {
+		await expect(syncDrive()).rejects.toThrow("No digest.")
+		expect(await syncDrive().catch(error => error)).toEqual({ outcome: "pushed" })
+	} finally {
+		digest.mockRestore()
 	}
 })
 

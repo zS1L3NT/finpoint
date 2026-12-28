@@ -1,0 +1,12 @@
+diff --git a/src/data/export-import.ts b/src/data/export-import.ts
+--- a/src/data/export-import.ts
++++ b/src/data/export-import.ts
+@@ -687,7 +687,7 @@ export async function importData(
+ 			if (canReplace) {
+ 				const current = await exportData()
+ 				// Dexie can lose the transaction when hashExport runs inside it, so the hash runs outside.
+-				const hash = await Dexie.waitFor(Dexie.ignoreTransaction(() => hashExport(current)))
++				const hash = await Dexie.waitFor(hashExport(current))
+ 				if (!(await canReplace(current, hash))) throw new LocalChangedError()
+ 			}
+ 			for (const table of TABLES) {

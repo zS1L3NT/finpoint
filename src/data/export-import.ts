@@ -29,6 +29,7 @@ import { hashSnapshot } from "@/data/snapshot-hash"
 import { TREATMENT_VALUES } from "@/lib/analytics"
 import { type ForeignMoney, isCurrency, type Money } from "@/lib/currencies"
 import { fitsInside, LOCATION_TYPES, type LocationType } from "@/lib/locations"
+import { timeSlices } from "@/lib/time-slices"
 import type { RuleField } from "@/types"
 
 export const EXPORT_VERSION = 14
@@ -101,9 +102,10 @@ let lastHash: { text: string; hash: Promise<string> } | null = null
 
 /** `hashSnapshot` of an export, computed again only when its settings or rows differ from the last one's. */
 export async function hashExport({ settings, tables }: FinpointExport): Promise<string> {
+	const turn = timeSlices()
 	const text = JSON.stringify([settings, tables])
 	if (lastHash?.text !== text) {
-		const entry = { text, hash: hashSnapshot({ settings, tables }) }
+		const entry = { text, hash: turn().then(() => hashSnapshot({ settings, tables })) }
 		lastHash = entry
 		entry.hash.catch(() => {
 			if (lastHash === entry) lastHash = null
@@ -684,8 +686,9 @@ export async function importData(
 		async () => {
 			if (canReplace) {
 				const current = await exportData()
-				if (!(await canReplace(current, await Dexie.waitFor(hashExport(current)))))
-					throw new LocalChangedError()
+				// Dexie can lose the transaction when hashExport runs inside it, so the hash runs outside.
+				const hash = await Dexie.waitFor(Dexie.ignoreTransaction(() => hashExport(current)))
+				if (!(await canReplace(current, hash))) throw new LocalChangedError()
 			}
 			for (const table of TABLES) {
 				await db.table(table).clear()
