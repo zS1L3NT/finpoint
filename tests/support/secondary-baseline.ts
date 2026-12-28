@@ -8,14 +8,45 @@ import Dexie from "dexie"
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb"
 import type { db as database } from "@/data/db"
 import type { hashSnapshot } from "@/data/snapshot-hash"
-import type { previewStatementRule } from "@/logic/statement-rules"
+import type { RuleCondition } from "@/types"
 import type { Fixture } from "../fixtures"
 import { assertLocalCompiler, js, ROOT, read } from "./baseline"
 import { workspaces } from "./statements-baseline"
 
 const FILE = "tests/logic/secondary.base.json"
+
+export type Conditions = { mode: "all" | "any"; items: RuleCondition[] }
+export type PreviewRow = {
+	id: string
+	datetime: string
+	description: string
+	amount: number
+	account: { name: string }
+}
+type Preview = (rule: { conditions: Conditions }) => Promise<PreviewRow[]>
+
+/** Asks the rule preview at any revision: it read the Statements itself until they were passed in. */
+export const previewer =
+	(rules: Record<string, unknown>): Preview =>
+	async rule => {
+		const { previewStatements, previewStatementRule } = rules as {
+			previewStatements?: () => Promise<unknown>
+			previewStatementRule: (...args: unknown[]) => PreviewRow[] | Promise<PreviewRow[]>
+		}
+		return previewStatementRule(rule, await previewStatements?.())
+	}
+
+/** What the rule editor shows of a Statement. */
+export const shown = ({ id, datetime, description, amount, account }: PreviewRow) => ({
+	id,
+	datetime,
+	description,
+	amount,
+	account: account.name,
+})
+
 /** CommonJS cache is populated before evaluation to retain the original circular imports. */
-function modules(rev?: string) {
+export function modules(rev?: string) {
 	assertLocalCompiler()
 	const cache = new Map<string, { exports: Record<string, unknown> }>()
 	const external = createRequire(join(ROOT, "package.json"))
@@ -43,7 +74,7 @@ function modules(rev?: string) {
 export async function recordWorkspace(
 	data: Fixture,
 	db: typeof database,
-	preview: typeof previewStatementRule,
+	preview: Preview,
 	hash: typeof hashSnapshot,
 ) {
 	await db.transaction("rw", db.tables, async () => {
@@ -73,8 +104,8 @@ export async function recordWorkspace(
 		{ mode: "all", items: [{ operator: "regex", value: "[" }] },
 		{ mode: "all", items: [{ operator: "contains", value: "4111-2222" }] },
 		{ mode: "all", items: [{ operator: "contains", value: "XXXX-XXXX" }] },
-	] as Parameters<typeof previewStatementRule>[0]["conditions"][]) {
-		const rows = await preview({ conditions })
+	] as Conditions[]) {
+		const rows = (await preview({ conditions })).map(shown)
 		answers.push(
 			rows.length > 20
 				? {
@@ -101,8 +132,7 @@ export async function generate(rev?: string) {
 	Dexie.dependencies.IDBKeyRange = IDBKeyRange
 	const load = modules(rev)
 	const db = load("src/data/db.ts").db as typeof database
-	const preview = load("src/logic/statement-rules.ts")
-		.previewStatementRule as typeof previewStatementRule
+	const preview = previewer(load("src/logic/statement-rules.ts"))
 	const hash = load("src/data/snapshot-hash.ts").hashSnapshot as typeof hashSnapshot
 	const output: Record<string, unknown> = {}
 	try {

@@ -1,0 +1,3157 @@
+{
+	"small": {
+		"suggestions": {
+			"every rule": [
+				{
+					"key": "当劳 中关",
+					"name": "desmimi fiurya",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "当劳 中关"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-05"
+						},
+						"title": {
+							"value": "desmimi fiurya"
+						},
+						"location": {
+							"value": {
+								"from": "Orchard",
+								"to": null
+							}
+						}
+					},
+					"matches": 13,
+					"agreeing": 13
+				},
+				{
+					"key": "𐐨𐐩 deseret",
+					"name": "elwokten ten",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "𐐀𐐁 DESERET"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-02"
+						},
+						"title": {
+							"value": "elwokten ten"
+						},
+						"monthly_budget_id": {
+							"value": "old"
+						}
+					},
+					"matches": 11,
+					"agreeing": 11
+				},
+				{
+					"key": "lone surrogate",
+					"name": "shu noryalo",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "LONE SURROGATE"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-11"
+						},
+						"title": {
+							"value": "shu noryalo"
+						},
+						"location": {
+							"value": {
+								"from": "Changi Airport",
+								"to": null
+							}
+						},
+						"monthly_budget_id": {
+							"value": "daily"
+						}
+					},
+					"matches": 11,
+					"agreeing": 9
+				},
+				{
+					"key": "クス 渋谷",
+					"name": "kozenri urba",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "クス 渋谷"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-08"
+						},
+						"title": {
+							"value": "kozenri urba"
+						},
+						"location": {
+							"value": {
+								"from": "Office",
+								"to": null
+							}
+						},
+						"monthly_budget_id": {
+							"value": "daily"
+						}
+					},
+					"matches": 10,
+					"agreeing": 7
+				},
+				{
+					"key": "vel ur",
+					"name": "migrashu des",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "VEL UR"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-04"
+						},
+						"title": {
+							"value": "migrashu des"
+						},
+						"people": {
+							"value": [
+								"Bo"
+							]
+						}
+					},
+					"matches": 7,
+					"agreeing": 4
+				},
+				{
+					"key": "kour zenvelsin",
+					"name": "lo quapanmi",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "KOUR ZENVELSIN"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-01"
+						},
+						"title": {
+							"value": "lo quapanmi"
+						},
+						"people": {
+							"value": [
+								"Cy",
+								"Alex"
+							]
+						}
+					},
+					"matches": 3,
+					"agreeing": 3
+				}
+			],
+			"some rules": [
+				{
+					"key": "i̇stanbul kebap",
+					"name": "tortorten fi",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "İSTANBUL KEBAP"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-00"
+						},
+						"title": {
+							"value": "tortorten fi"
+						},
+						"people": {
+							"value": [
+								"Alex",
+								"Cy"
+							]
+						},
+						"location": {
+							"value": {
+								"from": "Changi Airport",
+								"to": null
+							}
+						}
+					},
+					"matches": 77,
+					"agreeing": 72
+				},
+				{
+					"key": "当劳 中关",
+					"name": "desmimi fiurya",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "当劳 中关"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-05"
+						},
+						"title": {
+							"value": "desmimi fiurya"
+						},
+						"location": {
+							"value": {
+								"from": "Orchard",
+								"to": null
+							}
+						}
+					},
+					"matches": 13,
+					"agreeing": 13
+				},
+				{
+					"key": "𐐨𐐩 deseret",
+					"name": "elwokten ten",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "𐐀𐐁 DESERET"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-02"
+						},
+						"title": {
+							"value": "elwokten ten"
+						},
+						"monthly_budget_id": {
+							"value": "old"
+						}
+					},
+					"matches": 11,
+					"agreeing": 11
+				},
+				{
+					"key": "café",
+					"name": "chadesfi gra",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "café"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-06"
+						},
+						"title": {
+							"value": "chadesfi gra"
+						},
+						"monthly_budget_id": {
+							"value": "daily"
+						}
+					},
+					"matches": 12,
+					"agreeing": 11
+				},
+				{
+					"key": "lone surrogate",
+					"name": "shu noryalo",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "LONE SURROGATE"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-11"
+						},
+						"title": {
+							"value": "shu noryalo"
+						},
+						"location": {
+							"value": {
+								"from": "Changi Airport",
+								"to": null
+							}
+						},
+						"monthly_budget_id": {
+							"value": "daily"
+						}
+					},
+					"matches": 11,
+					"agreeing": 9
+				},
+				{
+					"key": "ſhop kiosk",
+					"name": "lotor fivel",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "ſhop Kiosk"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-07"
+						},
+						"title": {
+							"value": "lotor fivel"
+						},
+						"location": {
+							"value": {
+								"from": "Changi Airport",
+								"to": null
+							}
+						},
+						"monthly_budget_id": {
+							"value": "old"
+						}
+					},
+					"matches": 8,
+					"agreeing": 8
+				}
+			],
+			"no rules": [
+				{
+					"key": "i̇stanbul kebap",
+					"name": "tortorten fi",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "İSTANBUL KEBAP"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-00"
+						},
+						"title": {
+							"value": "tortorten fi"
+						},
+						"people": {
+							"value": [
+								"Alex",
+								"Cy"
+							]
+						},
+						"location": {
+							"value": {
+								"from": "Changi Airport",
+								"to": null
+							}
+						}
+					},
+					"matches": 77,
+					"agreeing": 72
+				},
+				{
+					"key": "当劳 中关",
+					"name": "desmimi fiurya",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "当劳 中关"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-05"
+						},
+						"title": {
+							"value": "desmimi fiurya"
+						},
+						"location": {
+							"value": {
+								"from": "Orchard",
+								"to": null
+							}
+						}
+					},
+					"matches": 13,
+					"agreeing": 13
+				},
+				{
+					"key": "ramen",
+					"name": "torsin loel",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "Ramen"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-01"
+						},
+						"title": {
+							"value": "torsin loel"
+						},
+						"people": {
+							"value": [
+								"Bo",
+								"Cy"
+							]
+						},
+						"location": {
+							"value": {
+								"from": "Office",
+								"to": null
+							}
+						},
+						"monthly_budget_id": {
+							"value": null
+						}
+					},
+					"matches": 13,
+					"agreeing": 12
+				},
+				{
+					"key": "𐐨𐐩 deseret",
+					"name": "elwokten ten",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "𐐀𐐁 DESERET"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-02"
+						},
+						"title": {
+							"value": "elwokten ten"
+						},
+						"monthly_budget_id": {
+							"value": "old"
+						}
+					},
+					"matches": 11,
+					"agreeing": 11
+				},
+				{
+					"key": "café",
+					"name": "chadesfi gra",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "café"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-06"
+						},
+						"title": {
+							"value": "chadesfi gra"
+						},
+						"monthly_budget_id": {
+							"value": "daily"
+						}
+					},
+					"matches": 12,
+					"agreeing": 11
+				},
+				{
+					"key": "lone surrogate",
+					"name": "shu noryalo",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "LONE SURROGATE"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-11"
+						},
+						"title": {
+							"value": "shu noryalo"
+						},
+						"location": {
+							"value": {
+								"from": "Changi Airport",
+								"to": null
+							}
+						},
+						"monthly_budget_id": {
+							"value": "daily"
+						}
+					},
+					"matches": 11,
+					"agreeing": 9
+				}
+			]
+		},
+		"matches": [
+			[
+				"rule-7s5v-26",
+				"Rule 0",
+				149
+			],
+			[
+				"rule-jir0-19",
+				"rule 4",
+				0
+			],
+			[
+				"rule-2wjz-35",
+				"Rule 5",
+				0
+			],
+			[
+				"rule-gyw9-8",
+				"RULE 5",
+				17
+			],
+			[
+				"rule-4tnt-22",
+				"Rule 5",
+				0
+			],
+			[
+				"rule-8cn1-5",
+				"rule 6",
+				0
+			],
+			[
+				"rule-apnq-3",
+				"rule 6",
+				0
+			],
+			[
+				"rule-biqh-36",
+				"rule 6",
+				0
+			],
+			[
+				"rule-9py2-23",
+				"Rule 7",
+				0
+			],
+			[
+				"rule-j1sr-14",
+				"RULE 10",
+				13
+			],
+			[
+				"rule-jgka-15",
+				"Rule 12",
+				0
+			],
+			[
+				"rule-8zoo-29",
+				"Rule 14",
+				0
+			],
+			[
+				"rule-6abw-30",
+				"RULE 14",
+				6
+			],
+			[
+				"rule-fwvy-27",
+				"RULE 15",
+				0
+			],
+			[
+				"rule-1y0o-24",
+				"rule 15",
+				0
+			],
+			[
+				"rule-1g87-0",
+				"Rule 16",
+				0
+			],
+			[
+				"rule-a5of-1",
+				"RULE 18",
+				0
+			],
+			[
+				"rule-k3op-32",
+				"rule 18",
+				9
+			],
+			[
+				"rule-8sdl-34",
+				"rule 19",
+				25
+			],
+			[
+				"rule-7wr4-21",
+				"Rule 20",
+				16
+			],
+			[
+				"rule-6vld-2",
+				"Rule 21",
+				23
+			],
+			[
+				"rule-au28-31",
+				"Rule 22",
+				26
+			],
+			[
+				"rule-nge-10",
+				"Rule 23",
+				8
+			],
+			[
+				"rule-65br-28",
+				"RULE 24",
+				1
+			],
+			[
+				"rule-1n5-4",
+				"RULE 25",
+				5
+			],
+			[
+				"rule-k1hi-39",
+				"RULE 25",
+				11
+			],
+			[
+				"rule-2loc-11",
+				"rule 26",
+				7
+			],
+			[
+				"rule-23vh-37",
+				"rule 26",
+				0
+			],
+			[
+				"rule-l662-33",
+				"rule 26",
+				16
+			],
+			[
+				"rule-kwsr-9",
+				"RULE 26",
+				0
+			],
+			[
+				"rule-3py4-20",
+				"rule 27",
+				0
+			],
+			[
+				"rule-9u3t-16",
+				"RULE 28",
+				13
+			],
+			[
+				"rule-5pyh-7",
+				"rule 30",
+				0
+			],
+			[
+				"rule-8zrb-18",
+				"rule 30",
+				0
+			],
+			[
+				"rule-dymh-12",
+				"Rule 34",
+				0
+			],
+			[
+				"rule-agzm-17",
+				"rule 35",
+				4
+			],
+			[
+				"rule-9bp2-6",
+				"rule 36",
+				7
+			],
+			[
+				"rule-5jbw-38",
+				"Rule 36",
+				8
+			],
+			[
+				"rule-8gts-13",
+				"Rule 36",
+				9
+			],
+			[
+				"rule-ffbf-25",
+				"Rule 39",
+				0
+			]
+		],
+		"winners": [
+			207,
+			"7a2d06f8303fcbbd"
+		],
+		"together": [
+			[
+				"rule-2loc-11",
+				"category_id"
+			],
+			[
+				"rule-6vld-2",
+				"title"
+			],
+			[
+				"rule-6vld-2",
+				"category_id"
+			],
+			[
+				"rule-6vld-2",
+				"monthly_budget_id"
+			],
+			[
+				"rule-9bp2-6",
+				"category_id"
+			],
+			[
+				"rule-7wr4-21",
+				"monthly_budget_id"
+			],
+			[
+				"rule-8gts-13",
+				"title"
+			],
+			[
+				"rule-9u3t-16",
+				"title"
+			],
+			[
+				"rule-9u3t-16",
+				"category_id"
+			],
+			[
+				"rule-au28-31",
+				"category_id"
+			],
+			[
+				"rule-au28-31",
+				"monthly_budget_id"
+			],
+			[
+				"rule-j1sr-14",
+				"category_id"
+			],
+			[
+				"rule-6abw-30",
+				"title"
+			],
+			[
+				"rule-6abw-30",
+				"people"
+			],
+			[
+				"rule-6abw-30",
+				"monthly_budget_id"
+			],
+			[
+				"rule-k1hi-39",
+				"title"
+			],
+			[
+				"rule-k1hi-39",
+				"people"
+			],
+			[
+				"rule-k1hi-39",
+				"category_id"
+			]
+		],
+		"previews": [
+			[
+				"{\"mode\":\"all\",\"items\":[]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"istanbul\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"i̇stanbul\"}]}",
+				24,
+				"d785a827f10c0073"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"οδοσ\"}]}",
+				18,
+				"cdb5cf139178af72"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"οδος\"}]}",
+				18,
+				"cdb5cf139178af72"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"STRASSE\"}]}",
+				5,
+				"199609a07da68515"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"strasse|straße\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"straße\"}]}",
+				7,
+				"5c054e8e5ab64e52"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"CAFÉ\"}]}",
+				12,
+				"b42d4c8347c3277d"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"shop\"}]}",
+				17,
+				"8395956403264e59"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"kiosk\"}]}",
+				10,
+				"7a0ceceb0a0c99c5"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"(mart) [1]\"}]}",
+				8,
+				"5556d9fb4ec9fbc1"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"c:\\\\toll\\\\gate $5^2\"}]}",
+				7,
+				"b2bcc685c87ff3e2"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"4111-2222\"}]}",
+				50,
+				"fd6858772a64225e"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"XXXX-XXXX\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"  Ramen  \"}]}",
+				13,
+				"5676692d86d0168c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"   \"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"\\ud83c\"}]}",
+				13,
+				"5676692d86d0168c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"equals\",\"value\":\"line\\nbreak\\tshop\"}]}",
+				4,
+				"2913af3dea0a5462"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"equals\",\"value\":\"GRABFOOD grab*food  DOUBLE  space\"}]}",
+				3,
+				"6e013667740c420c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"equals\",\"value\":\"grab\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"^line$\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"break.shop\"}]}",
+				9,
+				"bccf447389cbda88"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"[unclosed\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"\\\\bbikes\\\\b\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"^$\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"(?!)\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"sgp|sgd\"}]}",
+				149,
+				"b1be0293f085c63a"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"(\\\\d)\\\\1{2}\"}]}",
+				57,
+				"a4066276783e66ef"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"^(?=.*visa)(?=.*\\\\d{4}).*$\"}]}",
+				32,
+				"b782ce28dfbf2a7e"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"\\\\u{1F35C}\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"zzzz\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"s\"}]}",
+				384,
+				"1fb709bfded4b752"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"sg\"}]}",
+				149,
+				"b1be0293f085c63a"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"sgp\"}]}",
+				97,
+				"6d45f8b56b6e20a2"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"visa contactless\"}]}",
+				53,
+				"c09b85d075636caf"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"ko\"}]}",
+				27,
+				"b7ac5539c5f2ea47"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"kori\"}]}",
+				5,
+				"43f8a2900be96132"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"1\"}]}",
+				145,
+				"94c4cba1b5c4e72b"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"visa\"},{\"operator\":\"regex\",\"value\":\"[0-4]$\"}]}",
+				13,
+				"90e7959c0ba3a4a2"
+			],
+			[
+				"{\"mode\":\"any\",\"items\":[{\"operator\":\"contains\",\"value\":\"nets\"},{\"operator\":\"regex\",\"value\":\"[\"}]}",
+				81,
+				"499e1aabfd2ffb5e"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"nets\"},{\"operator\":\"regex\",\"value\":\"[\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"any\",\"items\":[{\"operator\":\"equals\",\"value\":\" \"},{\"operator\":\"contains\",\"value\":\"paynow\"}]}",
+				34,
+				"c376ebe87b501467"
+			]
+		]
+	},
+	"scattered": {
+		"suggestions": {
+			"every rule": [
+				{
+					"key": "café",
+					"name": "pho fifi",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "CAFÉ"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-10"
+						},
+						"title": {
+							"value": "pho fifi"
+						},
+						"location": {
+							"value": {
+								"from": "Changi Airport",
+								"to": null
+							}
+						}
+					},
+					"matches": 24,
+					"agreeing": 20
+				},
+				{
+					"key": "οδος σοφος",
+					"name": "οδος σοφος",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "ΟΔΟΣ ΣΟΦΟΣ"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-05"
+						},
+						"monthly_budget_id": {
+							"value": "old"
+						}
+					},
+					"matches": 21,
+					"agreeing": 19
+				},
+				{
+					"key": "grabfood grab",
+					"name": "mizen urko",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "GRABFOOD GRAB"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-01"
+						},
+						"title": {
+							"value": "mizen urko"
+						},
+						"monthly_budget_id": {
+							"value": null
+						}
+					},
+					"matches": 9,
+					"agreeing": 9
+				},
+				{
+					"key": "tenurvel",
+					"name": "pan elkopho",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "TENURVEL"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-10"
+						},
+						"title": {
+							"value": "pan elkopho"
+						},
+						"people": {
+							"value": [
+								"Bo",
+								"Cy"
+							]
+						},
+						"location": {
+							"value": {
+								"from": "Changi Airport",
+								"to": null
+							}
+						}
+					},
+					"matches": 10,
+					"agreeing": 8
+				},
+				{
+					"key": "ritenba yael",
+					"name": "konor migra",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "ritenba yael"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-06"
+						},
+						"title": {
+							"value": "konor migra"
+						},
+						"people": {
+							"value": [
+								"Cy",
+								"Bo"
+							]
+						},
+						"location": {
+							"value": {
+								"from": "Home",
+								"to": null
+							}
+						},
+						"monthly_budget_id": {
+							"value": "daily"
+						}
+					},
+					"matches": 7,
+					"agreeing": 7
+				},
+				{
+					"key": "elquamar",
+					"name": "qua yakolo",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "elquamar"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-09"
+						},
+						"title": {
+							"value": "qua yakolo"
+						},
+						"people": {
+							"value": [
+								"Cy",
+								"Bo"
+							]
+						},
+						"location": {
+							"value": {
+								"from": "Home",
+								"to": null
+							}
+						},
+						"monthly_budget_id": {
+							"value": "daily"
+						}
+					},
+					"matches": 8,
+					"agreeing": 7
+				}
+			],
+			"some rules": [
+				{
+					"key": "café",
+					"name": "pho fifi",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "CAFÉ"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-10"
+						},
+						"title": {
+							"value": "pho fifi"
+						},
+						"location": {
+							"value": {
+								"from": "Changi Airport",
+								"to": null
+							}
+						}
+					},
+					"matches": 24,
+					"agreeing": 20
+				},
+				{
+					"key": "οδος σοφος",
+					"name": "οδος σοφος",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "ΟΔΟΣ ΣΟΦΟΣ"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-05"
+						},
+						"monthly_budget_id": {
+							"value": "old"
+						}
+					},
+					"matches": 21,
+					"agreeing": 19
+				},
+				{
+					"key": "grabfood grab",
+					"name": "mizen urko",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "GRABFOOD GRAB"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-01"
+						},
+						"title": {
+							"value": "mizen urko"
+						},
+						"monthly_budget_id": {
+							"value": null
+						}
+					},
+					"matches": 9,
+					"agreeing": 9
+				},
+				{
+					"key": "tenurvel",
+					"name": "pan elkopho",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "TENURVEL"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-10"
+						},
+						"title": {
+							"value": "pan elkopho"
+						},
+						"people": {
+							"value": [
+								"Bo",
+								"Cy"
+							]
+						},
+						"location": {
+							"value": {
+								"from": "Changi Airport",
+								"to": null
+							}
+						}
+					},
+					"matches": 10,
+					"agreeing": 8
+				},
+				{
+					"key": "ritenba yael",
+					"name": "konor migra",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "ritenba yael"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-06"
+						},
+						"title": {
+							"value": "konor migra"
+						},
+						"people": {
+							"value": [
+								"Cy",
+								"Bo"
+							]
+						},
+						"location": {
+							"value": {
+								"from": "Home",
+								"to": null
+							}
+						},
+						"monthly_budget_id": {
+							"value": "daily"
+						}
+					},
+					"matches": 7,
+					"agreeing": 7
+				},
+				{
+					"key": "elquamar",
+					"name": "qua yakolo",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "elquamar"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-09"
+						},
+						"title": {
+							"value": "qua yakolo"
+						},
+						"people": {
+							"value": [
+								"Cy",
+								"Bo"
+							]
+						},
+						"location": {
+							"value": {
+								"from": "Home",
+								"to": null
+							}
+						},
+						"monthly_budget_id": {
+							"value": "daily"
+						}
+					},
+					"matches": 8,
+					"agreeing": 7
+				}
+			],
+			"no rules": [
+				{
+					"key": "café",
+					"name": "pho fifi",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "CAFÉ"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-10"
+						},
+						"title": {
+							"value": "pho fifi"
+						},
+						"location": {
+							"value": {
+								"from": "Changi Airport",
+								"to": null
+							}
+						}
+					},
+					"matches": 24,
+					"agreeing": 20
+				},
+				{
+					"key": "οδος σοφος",
+					"name": "οδος σοφος",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "ΟΔΟΣ ΣΟΦΟΣ"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-05"
+						},
+						"monthly_budget_id": {
+							"value": "old"
+						}
+					},
+					"matches": 21,
+					"agreeing": 19
+				},
+				{
+					"key": "grabfood grab",
+					"name": "mizen urko",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "GRABFOOD GRAB"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-01"
+						},
+						"title": {
+							"value": "mizen urko"
+						},
+						"monthly_budget_id": {
+							"value": null
+						}
+					},
+					"matches": 9,
+					"agreeing": 9
+				},
+				{
+					"key": "tenurvel",
+					"name": "pan elkopho",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "TENURVEL"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-10"
+						},
+						"title": {
+							"value": "pan elkopho"
+						},
+						"people": {
+							"value": [
+								"Bo",
+								"Cy"
+							]
+						},
+						"location": {
+							"value": {
+								"from": "Changi Airport",
+								"to": null
+							}
+						}
+					},
+					"matches": 10,
+					"agreeing": 8
+				},
+				{
+					"key": "ritenba yael",
+					"name": "konor migra",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "ritenba yael"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-06"
+						},
+						"title": {
+							"value": "konor migra"
+						},
+						"people": {
+							"value": [
+								"Cy",
+								"Bo"
+							]
+						},
+						"location": {
+							"value": {
+								"from": "Home",
+								"to": null
+							}
+						},
+						"monthly_budget_id": {
+							"value": "daily"
+						}
+					},
+					"matches": 7,
+					"agreeing": 7
+				},
+				{
+					"key": "elquamar",
+					"name": "qua yakolo",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "elquamar"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-09"
+						},
+						"title": {
+							"value": "qua yakolo"
+						},
+						"people": {
+							"value": [
+								"Cy",
+								"Bo"
+							]
+						},
+						"location": {
+							"value": {
+								"from": "Home",
+								"to": null
+							}
+						},
+						"monthly_budget_id": {
+							"value": "daily"
+						}
+					},
+					"matches": 8,
+					"agreeing": 7
+				}
+			]
+		},
+		"matches": [],
+		"winners": [
+			0,
+			"e1506b23b2c9da5d"
+		],
+		"together": [],
+		"previews": [
+			[
+				"{\"mode\":\"all\",\"items\":[]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"istanbul\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"i̇stanbul\"}]}",
+				11,
+				"60a5c25c990b46e6"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"οδοσ\"}]}",
+				21,
+				"5dc7af904db11816"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"οδος\"}]}",
+				21,
+				"5dc7af904db11816"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"STRASSE\"}]}",
+				14,
+				"6f4c4534d77a7345"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"strasse|straße\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"straße\"}]}",
+				10,
+				"2ba2c2224dd5062e"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"CAFÉ\"}]}",
+				24,
+				"72ef832d8de4db9f"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"shop\"}]}",
+				13,
+				"c258c258a62182af"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"kiosk\"}]}",
+				13,
+				"c9b19231c2b07c4c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"(mart) [1]\"}]}",
+				8,
+				"afee578d08865e4f"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"c:\\\\toll\\\\gate $5^2\"}]}",
+				6,
+				"9034050cc8766895"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"4111-2222\"}]}",
+				174,
+				"c2540febd125a80f"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"XXXX-XXXX\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"  Ramen  \"}]}",
+				7,
+				"9aaacdae8070b028"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"   \"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"\\ud83c\"}]}",
+				7,
+				"9aaacdae8070b028"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"equals\",\"value\":\"line\\nbreak\\tshop\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"equals\",\"value\":\"GRABFOOD grab*food  DOUBLE  space\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"equals\",\"value\":\"grab\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"^line$\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"break.shop\"}]}",
+				7,
+				"3ea5651034efa73d"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"[unclosed\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"\\\\bbikes\\\\b\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"^$\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"(?!)\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"sgp|sgd\"}]}",
+				498,
+				"8f184adec750b1a8"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"(\\\\d)\\\\1{2}\"}]}",
+				186,
+				"47b05f1a5c8ad83e"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"^(?=.*visa)(?=.*\\\\d{4}).*$\"}]}",
+				176,
+				"c747f79827831b48"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"\\\\u{1F35C}\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"zzzz\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"s\"}]}",
+				1400,
+				"12001e7e3f41eeea"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"sg\"}]}",
+				503,
+				"a8185e54bd557712"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"sgp\"}]}",
+				203,
+				"c1d41c10361d2e9d"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"visa contactless\"}]}",
+				253,
+				"eda09e5f1f8f8f50"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"ko\"}]}",
+				215,
+				"354ee3914989b768"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"kori\"}]}",
+				5,
+				"69522b04e48395fd"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"1\"}]}",
+				530,
+				"4d5a63073296528f"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"visa\"},{\"operator\":\"regex\",\"value\":\"[0-4]$\"}]}",
+				89,
+				"f683852d767d29d4"
+			],
+			[
+				"{\"mode\":\"any\",\"items\":[{\"operator\":\"contains\",\"value\":\"nets\"},{\"operator\":\"regex\",\"value\":\"[\"}]}",
+				286,
+				"d64121db087c7118"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"nets\"},{\"operator\":\"regex\",\"value\":\"[\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"any\",\"items\":[{\"operator\":\"equals\",\"value\":\" \"},{\"operator\":\"contains\",\"value\":\"paynow\"}]}",
+				251,
+				"316cf1f45b1a7281"
+			]
+		]
+	},
+	"large": {
+		"suggestions": {
+			"every rule": [
+				{
+					"key": "bikes",
+					"name": "wok kosinmi",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "BIKES"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-12"
+						},
+						"title": {
+							"value": "wok kosinmi"
+						},
+						"people": {
+							"value": [
+								"Alex",
+								"Bo"
+							]
+						}
+					},
+					"matches": 19,
+					"agreeing": 17
+				},
+				{
+					"key": "bashulo",
+					"name": "kovel sintorba",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "bashulo"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-00"
+						},
+						"title": {
+							"value": "kovel sintorba"
+						},
+						"location": {
+							"value": {
+								"from": "Orchard",
+								"to": null
+							}
+						}
+					},
+					"matches": 6,
+					"agreeing": 6
+				}
+			],
+			"some rules": [
+				{
+					"key": "当劳 中关",
+					"name": "fipanmar ba",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "当劳 中关"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-11"
+						},
+						"title": {
+							"value": "fipanmar ba"
+						}
+					},
+					"matches": 41,
+					"agreeing": 34
+				},
+				{
+					"key": "クス 渋谷",
+					"name": "norwokdes tenmiqua",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "クス 渋谷"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-10"
+						},
+						"title": {
+							"value": "norwokdes tenmiqua"
+						},
+						"location": {
+							"value": {
+								"from": "Office",
+								"to": null
+							}
+						},
+						"monthly_budget_id": {
+							"value": null
+						}
+					},
+					"matches": 23,
+					"agreeing": 23
+				},
+				{
+					"key": "straße café",
+					"name": "shu sinba",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "STRAßE Café"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-08"
+						},
+						"title": {
+							"value": "shu sinba"
+						},
+						"people": {
+							"value": [
+								"Cy",
+								"Bo"
+							]
+						},
+						"location": {
+							"value": {
+								"from": "Office",
+								"to": null
+							}
+						},
+						"monthly_budget_id": {
+							"value": "old"
+						}
+					},
+					"matches": 24,
+					"agreeing": 19
+				},
+				{
+					"key": "bikes",
+					"name": "wok kosinmi",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "BIKES"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-12"
+						},
+						"title": {
+							"value": "wok kosinmi"
+						},
+						"people": {
+							"value": [
+								"Alex",
+								"Bo"
+							]
+						}
+					},
+					"matches": 19,
+					"agreeing": 17
+				},
+				{
+					"key": "martor desshushu",
+					"name": "ri phozen",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "MARTOR DESSHUSHU"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-12"
+						},
+						"title": {
+							"value": "ri phozen"
+						},
+						"people": {
+							"value": [
+								"Alex",
+								"Cy"
+							]
+						},
+						"location": {
+							"value": {
+								"from": "Orchard",
+								"to": null
+							}
+						},
+						"monthly_budget_id": {
+							"value": "old"
+						}
+					},
+					"matches": 10,
+					"agreeing": 9
+				},
+				{
+					"key": "badeslo zenfi",
+					"name": "wokten wokmiya",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "badeslo zenfi"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-12"
+						},
+						"title": {
+							"value": "wokten wokmiya"
+						},
+						"location": {
+							"value": {
+								"from": "Home",
+								"to": null
+							}
+						},
+						"monthly_budget_id": {
+							"value": "old"
+						}
+					},
+					"matches": 10,
+					"agreeing": 9
+				}
+			],
+			"no rules": [
+				{
+					"key": "οδος σοφος",
+					"name": "marurshu ten",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "ΟΔΟΣ ΣΟΦΟΣ"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-04"
+						},
+						"title": {
+							"value": "marurshu ten"
+						},
+						"people": {
+							"value": [
+								"Bo",
+								"Cy"
+							]
+						},
+						"location": {
+							"value": {
+								"from": "Changi Airport",
+								"to": null
+							}
+						},
+						"monthly_budget_id": {
+							"value": "old"
+						}
+					},
+					"matches": 78,
+					"agreeing": 70
+				},
+				{
+					"key": "café noir",
+					"name": "panshunor koel",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "café noir"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-04"
+						},
+						"title": {
+							"value": "panshunor koel"
+						},
+						"monthly_budget_id": {
+							"value": "old"
+						}
+					},
+					"matches": 73,
+					"agreeing": 66
+				},
+				{
+					"key": "koya",
+					"name": "Koya",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "KOYA"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-11"
+						}
+					},
+					"matches": 46,
+					"agreeing": 35
+				},
+				{
+					"key": "当劳 中关",
+					"name": "fipanmar ba",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "当劳 中关"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-11"
+						},
+						"title": {
+							"value": "fipanmar ba"
+						}
+					},
+					"matches": 41,
+					"agreeing": 34
+				},
+				{
+					"key": "ramen",
+					"name": "ur koshuvel",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "RAMEN"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-00"
+						},
+						"title": {
+							"value": "ur koshuvel"
+						}
+					},
+					"matches": 30,
+					"agreeing": 28
+				},
+				{
+					"key": "𐐨𐐩 deseret",
+					"name": "yatormar wokzen",
+					"conditions": {
+						"mode": "all",
+						"items": [
+							{
+								"operator": "contains",
+								"value": "𐐨𐐩 deseret"
+							}
+						]
+					},
+					"actions": {
+						"category_id": {
+							"value": "cat-09"
+						},
+						"title": {
+							"value": "yatormar wokzen"
+						},
+						"people": {
+							"value": [
+								"Bo"
+							]
+						},
+						"monthly_budget_id": {
+							"value": "daily"
+						}
+					},
+					"matches": 30,
+					"agreeing": 24
+				}
+			]
+		},
+		"matches": [
+			[
+				"rule-b5w3-62",
+				"RULE 1",
+				1075
+			],
+			[
+				"rule-6ly6-82",
+				"rule 4",
+				0
+			],
+			[
+				"rule-84fr-77",
+				"Rule 5",
+				19
+			],
+			[
+				"rule-2tz8-73",
+				"rule 8",
+				846
+			],
+			[
+				"rule-f3i6-45",
+				"Rule 9",
+				716
+			],
+			[
+				"rule-g8e2-78",
+				"RULE 10",
+				0
+			],
+			[
+				"rule-j7dv-0",
+				"Rule 11",
+				0
+			],
+			[
+				"rule-b5da-60",
+				"Rule 12",
+				1473
+			],
+			[
+				"rule-juq-93",
+				"Rule 12",
+				2
+			],
+			[
+				"rule-gxlg-46",
+				"rule 14",
+				3
+			],
+			[
+				"rule-88ny-26",
+				"RULE 14",
+				2204
+			],
+			[
+				"rule-adi7-41",
+				"RULE 14",
+				1554
+			],
+			[
+				"rule-hdzu-85",
+				"Rule 15",
+				11
+			],
+			[
+				"rule-fbrv-98",
+				"Rule 16",
+				0
+			],
+			[
+				"rule-hb9i-58",
+				"RULE 16",
+				0
+			],
+			[
+				"rule-hcos-25",
+				"RULE 17",
+				0
+			],
+			[
+				"rule-ev63-54",
+				"Rule 19",
+				28
+			],
+			[
+				"rule-ktes-19",
+				"rule 19",
+				0
+			],
+			[
+				"rule-dsdy-35",
+				"Rule 19",
+				0
+			],
+			[
+				"rule-2kxo-24",
+				"Rule 20",
+				15
+			],
+			[
+				"rule-7a0-11",
+				"RULE 20",
+				0
+			],
+			[
+				"rule-8bst-1",
+				"Rule 20",
+				55
+			],
+			[
+				"rule-3k1n-8",
+				"RULE 24",
+				0
+			],
+			[
+				"rule-a537-69",
+				"Rule 25",
+				829
+			],
+			[
+				"rule-24gt-51",
+				"Rule 25",
+				31
+			],
+			[
+				"rule-cx30-33",
+				"Rule 26",
+				10
+			],
+			[
+				"rule-8cp5-38",
+				"rule 26",
+				23
+			],
+			[
+				"rule-elr7-16",
+				"Rule 28",
+				36
+			],
+			[
+				"rule-9kxz-76",
+				"RULE 30",
+				0
+			],
+			[
+				"rule-7u9o-23",
+				"rule 31",
+				0
+			],
+			[
+				"rule-1zie-87",
+				"rule 33",
+				73
+			],
+			[
+				"rule-h69f-79",
+				"rule 34",
+				5
+			],
+			[
+				"rule-dxjs-30",
+				"rule 36",
+				13
+			],
+			[
+				"rule-6pf2-57",
+				"Rule 36",
+				12
+			],
+			[
+				"rule-a5uz-90",
+				"RULE 37",
+				0
+			],
+			[
+				"rule-btzq-22",
+				"Rule 39",
+				0
+			],
+			[
+				"rule-4kf9-5",
+				"rule 40",
+				0
+			],
+			[
+				"rule-tcs-39",
+				"rule 40",
+				0
+			],
+			[
+				"rule-6voj-88",
+				"rule 41",
+				30
+			],
+			[
+				"rule-36kp-15",
+				"Rule 42",
+				4
+			],
+			[
+				"rule-3xta-80",
+				"rule 43",
+				0
+			],
+			[
+				"rule-68g2-13",
+				"Rule 43",
+				0
+			],
+			[
+				"rule-h95z-63",
+				"RULE 43",
+				0
+			],
+			[
+				"rule-fb1s-91",
+				"rule 44",
+				0
+			],
+			[
+				"rule-ek67-83",
+				"Rule 44",
+				9
+			],
+			[
+				"rule-3dms-6",
+				"Rule 46",
+				24
+			],
+			[
+				"rule-kkkl-7",
+				"Rule 47",
+				74
+			],
+			[
+				"rule-9v54-67",
+				"RULE 47",
+				43
+			],
+			[
+				"rule-5kfl-28",
+				"Rule 48",
+				584
+			],
+			[
+				"rule-kdax-72",
+				"RULE 48",
+				44
+			],
+			[
+				"rule-8far-42",
+				"Rule 49",
+				843
+			],
+			[
+				"rule-4sxr-99",
+				"rule 49",
+				7
+			],
+			[
+				"rule-j4wb-32",
+				"RULE 54",
+				0
+			],
+			[
+				"rule-gedb-92",
+				"rule 55",
+				933
+			],
+			[
+				"rule-6x65-37",
+				"RULE 55",
+				0
+			],
+			[
+				"rule-1895-59",
+				"Rule 57",
+				28
+			],
+			[
+				"rule-kuiq-44",
+				"RULE 58",
+				38
+			],
+			[
+				"rule-1rdw-17",
+				"Rule 59",
+				0
+			],
+			[
+				"rule-docq-14",
+				"rule 59",
+				0
+			],
+			[
+				"rule-7lrh-66",
+				"rule 61",
+				0
+			],
+			[
+				"rule-fihp-2",
+				"rule 61",
+				83
+			],
+			[
+				"rule-8z1h-4",
+				"RULE 63",
+				52
+			],
+			[
+				"rule-bbe4-97",
+				"Rule 64",
+				33
+			],
+			[
+				"rule-aoe6-96",
+				"Rule 65",
+				846
+			],
+			[
+				"rule-734d-21",
+				"RULE 66",
+				0
+			],
+			[
+				"rule-fuab-18",
+				"Rule 66",
+				0
+			],
+			[
+				"rule-gihw-52",
+				"rule 68",
+				0
+			],
+			[
+				"rule-nks-84",
+				"RULE 68",
+				10
+			],
+			[
+				"rule-uvu-20",
+				"Rule 70",
+				0
+			],
+			[
+				"rule-2sjm-12",
+				"RULE 70",
+				0
+			],
+			[
+				"rule-329t-53",
+				"Rule 71",
+				5
+			],
+			[
+				"rule-ujy-48",
+				"RULE 71",
+				9
+			],
+			[
+				"rule-bvj5-95",
+				"rule 71",
+				656
+			],
+			[
+				"rule-cahb-31",
+				"Rule 73",
+				718
+			],
+			[
+				"rule-5jvt-74",
+				"RULE 73",
+				843
+			],
+			[
+				"rule-6msa-47",
+				"RULE 75",
+				940
+			],
+			[
+				"rule-hgt8-64",
+				"RULE 76",
+				1531
+			],
+			[
+				"rule-848p-65",
+				"RULE 77",
+				0
+			],
+			[
+				"rule-gt7v-55",
+				"rule 78",
+				15
+			],
+			[
+				"rule-5g2x-68",
+				"RULE 78",
+				0
+			],
+			[
+				"rule-e0n7-81",
+				"RULE 79",
+				10
+			],
+			[
+				"rule-2npm-50",
+				"rule 80",
+				0
+			],
+			[
+				"rule-2sqh-49",
+				"Rule 80",
+				4
+			],
+			[
+				"rule-7qj4-9",
+				"rule 80",
+				0
+			],
+			[
+				"rule-ffv5-34",
+				"Rule 80",
+				12
+			],
+			[
+				"rule-f7tk-75",
+				"Rule 82",
+				763
+			],
+			[
+				"rule-i40p-94",
+				"RULE 83",
+				1476
+			],
+			[
+				"rule-gxz9-27",
+				"RULE 86",
+				0
+			],
+			[
+				"rule-fstp-29",
+				"rule 87",
+				821
+			],
+			[
+				"rule-511t-56",
+				"RULE 87",
+				5
+			],
+			[
+				"rule-l3p2-70",
+				"rule 89",
+				0
+			],
+			[
+				"rule-i86b-71",
+				"RULE 90",
+				0
+			],
+			[
+				"rule-3qgn-61",
+				"RULE 92",
+				29
+			],
+			[
+				"rule-6gdy-10",
+				"RULE 94",
+				48
+			],
+			[
+				"rule-291u-36",
+				"Rule 96",
+				0
+			],
+			[
+				"rule-29jc-3",
+				"RULE 97",
+				79
+			],
+			[
+				"rule-bh72-43",
+				"rule 97",
+				24
+			],
+			[
+				"rule-8pki-86",
+				"Rule 98",
+				834
+			],
+			[
+				"rule-gyee-89",
+				"RULE 99",
+				2124
+			],
+			[
+				"rule-iti5-40",
+				"rule 99",
+				28
+			]
+		],
+		"winners": [
+			1350,
+			"eff9f272c9e33cbb"
+		],
+		"together": [
+			[
+				"rule-2tz8-73",
+				"category_id"
+			],
+			[
+				"rule-329t-53",
+				"title"
+			],
+			[
+				"rule-5kfl-28",
+				"category_id"
+			],
+			[
+				"rule-5kfl-28",
+				"monthly_budget_id"
+			],
+			[
+				"rule-6msa-47",
+				"title"
+			],
+			[
+				"rule-6msa-47",
+				"people"
+			],
+			[
+				"rule-6msa-47",
+				"category_id"
+			],
+			[
+				"rule-6msa-47",
+				"monthly_budget_id"
+			],
+			[
+				"rule-8far-42",
+				"title"
+			],
+			[
+				"rule-f3i6-45",
+				"category_id"
+			],
+			[
+				"rule-f3i6-45",
+				"monthly_budget_id"
+			],
+			[
+				"rule-3qgn-61",
+				"category_id"
+			],
+			[
+				"rule-88ny-26",
+				"title"
+			],
+			[
+				"rule-adi7-41",
+				"monthly_budget_id"
+			],
+			[
+				"rule-b5w3-62",
+				"people"
+			],
+			[
+				"rule-cahb-31",
+				"title"
+			],
+			[
+				"rule-cahb-31",
+				"category_id"
+			],
+			[
+				"rule-f7tk-75",
+				"title"
+			],
+			[
+				"rule-f7tk-75",
+				"people"
+			],
+			[
+				"rule-f7tk-75",
+				"category_id"
+			],
+			[
+				"rule-fstp-29",
+				"title"
+			],
+			[
+				"rule-gedb-92",
+				"title"
+			],
+			[
+				"rule-gedb-92",
+				"category_id"
+			],
+			[
+				"rule-i40p-94",
+				"title"
+			],
+			[
+				"rule-i40p-94",
+				"people"
+			],
+			[
+				"rule-5jvt-74",
+				"title"
+			],
+			[
+				"rule-5jvt-74",
+				"category_id"
+			],
+			[
+				"rule-6gdy-10",
+				"title"
+			],
+			[
+				"rule-6gdy-10",
+				"people"
+			],
+			[
+				"rule-6gdy-10",
+				"category_id"
+			],
+			[
+				"rule-8pki-86",
+				"people"
+			],
+			[
+				"rule-aoe6-96",
+				"title"
+			],
+			[
+				"rule-aoe6-96",
+				"people"
+			],
+			[
+				"rule-aoe6-96",
+				"category_id"
+			],
+			[
+				"rule-bbe4-97",
+				"category_id"
+			],
+			[
+				"rule-bvj5-95",
+				"title"
+			],
+			[
+				"rule-bvj5-95",
+				"category_id"
+			],
+			[
+				"rule-bvj5-95",
+				"monthly_budget_id"
+			],
+			[
+				"rule-hgt8-64",
+				"people"
+			],
+			[
+				"rule-hgt8-64",
+				"category_id"
+			]
+		],
+		"previews": [
+			[
+				"{\"mode\":\"all\",\"items\":[]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"istanbul\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"i̇stanbul\"}]}",
+				39,
+				"68452c718340fbab"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"οδοσ\"}]}",
+				78,
+				"c09ec04469044bd4"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"οδος\"}]}",
+				78,
+				"c09ec04469044bd4"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"STRASSE\"}]}",
+				21,
+				"c5364b0d7da58528"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"strasse|straße\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"straße\"}]}",
+				24,
+				"9f85799d69731146"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"CAFÉ\"}]}",
+				45,
+				"39671aa845a7c832"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"shop\"}]}",
+				45,
+				"ece764f750326a46"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"kiosk\"}]}",
+				37,
+				"b9c918ff05ff22ef"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"(mart) [1]\"}]}",
+				32,
+				"455158808d36d16c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"c:\\\\toll\\\\gate $5^2\"}]}",
+				31,
+				"ebe983d54bed724f"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"4111-2222\"}]}",
+				511,
+				"57327e7ae11c9edb"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"XXXX-XXXX\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"  Ramen  \"}]}",
+				30,
+				"89c7a23402f65915"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"   \"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"\\ud83c\"}]}",
+				30,
+				"89c7a23402f65915"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"equals\",\"value\":\"line\\nbreak\\tshop\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"equals\",\"value\":\"GRABFOOD grab*food  DOUBLE  space\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"equals\",\"value\":\"grab\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"^line$\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"break.shop\"}]}",
+				25,
+				"8696313f130d84f2"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"[unclosed\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"\\\\bbikes\\\\b\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"^$\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"(?!)\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"sgp|sgd\"}]}",
+				1597,
+				"0585ef6aa8e74ca8"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"(\\\\d)\\\\1{2}\"}]}",
+				575,
+				"9b114f1274b5884c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"^(?=.*visa)(?=.*\\\\d{4}).*$\"}]}",
+				584,
+				"6e42b3f929302062"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"regex\",\"value\":\"\\\\u{1F35C}\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"zzzz\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"s\"}]}",
+				4716,
+				"69fdd9946b9fe93c"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"sg\"}]}",
+				1625,
+				"474ad14d7fb78d79"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"sgp\"}]}",
+				756,
+				"1619d74e80a4a440"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"visa contactless\"}]}",
+				789,
+				"f545a8fa4223f365"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"ko\"}]}",
+				705,
+				"ccf02be62ad8b56b"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"kori\"}]}",
+				23,
+				"017046191a9f5861"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"1\"}]}",
+				1669,
+				"6bfb2faf6b7f5b20"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"visa\"},{\"operator\":\"regex\",\"value\":\"[0-4]$\"}]}",
+				295,
+				"33f07abea99cbe51"
+			],
+			[
+				"{\"mode\":\"any\",\"items\":[{\"operator\":\"contains\",\"value\":\"nets\"},{\"operator\":\"regex\",\"value\":\"[\"}]}",
+				992,
+				"6b12a4290db4b14d"
+			],
+			[
+				"{\"mode\":\"all\",\"items\":[{\"operator\":\"contains\",\"value\":\"nets\"},{\"operator\":\"regex\",\"value\":\"[\"}]}",
+				0,
+				"4f53cda18c2baa0c"
+			],
+			[
+				"{\"mode\":\"any\",\"items\":[{\"operator\":\"equals\",\"value\":\" \"},{\"operator\":\"contains\",\"value\":\"paynow\"}]}",
+				938,
+				"b9b6afc1e3bf1274"
+			]
+		]
+	}
+}
