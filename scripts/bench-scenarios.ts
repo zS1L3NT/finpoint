@@ -34,6 +34,7 @@ export const ROUTES: Route[] = [
 	{ name: "Categories", path: "/categories" },
 	{ name: "Statement Rules", path: "/statement-rules" },
 	{ name: "Data", path: "/sync" },
+	{ name: "Importer", path: "/importer" },
 ]
 
 const creator = (page: Page) => page.getByRole("dialog", { name: "Create Record", exact: true })
@@ -71,6 +72,39 @@ async function scroll(page: Page) {
 		await page.mouse.wheel(0, 400)
 		await page.waitForTimeout(60)
 	}
+}
+
+/** Two Revolut exports of one trip, 1,000 rows with 40 exchanges, sharing 400 rows. */
+function revolutFiles() {
+	const rows = Array.from({ length: 1000 }, (_, i) => {
+		const pair = i % 25 < 2
+		const minute = (pair ? i - (i % 25) : i) * 200
+		const at = new Date(Date.UTC(2026, 0, 1, 0, minute)).toISOString().slice(0, 19)
+		const [type, name, amount, currency] = pair
+			? ["Exchange", "Exchanged to KRW", ...(i % 25 ? [-100, "SGD"] : [100000, "KRW"])]
+			: ["Card Payment", `Shop ${i % 90}`, -1000 * (1 + (i % 9)), "KRW"]
+		return [type, at, name, amount, 0, currency, "COMPLETED"].join(",")
+	})
+	const header = "Type,Started Date,Description,Amount,Fee,Currency,State"
+	return [rows.slice(0, 700), rows.slice(300)].map((part, i) => ({
+		name: `revolut-${i + 1}.csv`,
+		mimeType: "text/csv",
+		buffer: Buffer.from([header, ...part].join("\n")),
+	}))
+}
+
+async function chooseRevolut(page: Page) {
+	await page.getByRole("radio", { name: /Revolut/ }).click()
+	await page.getByLabel("Account", { exact: true }).click()
+	await page.getByRole("option", { name: "New Account", exact: true }).click()
+	await page.getByLabel("Account ID", { exact: true }).fill("bench-revolut")
+	await page.getByLabel("Account name", { exact: true }).fill("Bench")
+	await page.locator('input[type="file"]').setInputFiles(revolutFiles())
+}
+
+async function runImport(page: Page) {
+	await page.getByRole("button", { name: "Import 2 files", exact: true }).click()
+	await expect(page.getByText(/new Statements? imported/)).toBeVisible({ timeout: 300_000 })
 }
 
 export const INTERACTIONS: Interaction[] = [
@@ -258,5 +292,18 @@ export const INTERACTIONS: Interaction[] = [
 		path: "/records?per_page=100",
 		prepare: page => page.mouse.move(640, 400),
 		act: scroll,
+	},
+	// Last, because they add 1,000 Statements to the workspace every other row is measured in.
+	{
+		name: "Importer: import 1,000 Revolut rows",
+		path: "/importer",
+		prepare: chooseRevolut,
+		act: runImport,
+	},
+	{
+		name: "Importer: import the same rows again",
+		path: "/importer",
+		prepare: chooseRevolut,
+		act: runImport,
 	},
 ]
