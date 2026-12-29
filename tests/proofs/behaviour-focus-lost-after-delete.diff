@@ -1,0 +1,11 @@
+diff --git a/src/components/table/data-table.tsx b/src/components/table/data-table.tsx
+--- a/src/components/table/data-table.tsx
++++ b/src/components/table/data-table.tsx
+@@ -808,7 +808,6 @@
+ 	)
+ 	const refForRef = useRef(refFor)
+ 	refForRef.current = refFor
+-	useFocusHeir(containerRef, focusedKeyRef, displayItems)
+ 
+ 	const combinedRefFor = (key: string) => {
+ 		if (!virtualize) return refFor(key)

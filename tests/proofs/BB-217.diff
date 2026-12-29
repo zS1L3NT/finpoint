@@ -1,13 +1,13 @@
 diff --git a/src/components/table/data-table.tsx b/src/components/table/data-table.tsx
 --- a/src/components/table/data-table.tsx
 +++ b/src/components/table/data-table.tsx
-@@ -706,7 +706,7 @@
+@@ -722,7 +722,7 @@
  		mount.indices.set(key, fallback)
  		return fallback
  	}
 -	const mountEntrance = mount?.entrance ?? entrance
 +	const mountEntrance = entrance
- 	const skipEnter = printing || (mount?.skip ?? false)
+ 	const skipEnter = mount?.skip ?? false
  
  	const rawItems = useMemo(() => {
 diff --git a/src/lib/motion.ts b/src/lib/motion.ts

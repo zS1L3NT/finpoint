@@ -1281,29 +1281,52 @@ test("virtualised Budget detail: in WebKit, the End key reaches the oldest Recor
 	await page.context().browser()?.close()
 })
 
-test("virtualised Budget detail: a printed Budget holds every Record, painted, and the page is windowed again afterwards", async ({
+test("virtualised Budget detail: a printed Budget holds every Record, in the layout its paper has room for, and the page keeps its place and focus", async ({
 	page,
 }) => {
 	await seedLongBudget(page)
 	await page.goto(`/budgets/${IDS.budgets.manual}`)
-	const links = page.getByRole("main").getByRole("link", { name: /^Open Budget Virt / })
+	const main = page.getByRole("main")
+	const links = main.getByRole("link", { name: /^Open Budget Virt / })
 	await expect(links.first()).toBeVisible()
 	await settle(page)
-	const windowed = await links.count()
-	expect(windowed).toBeLessThan(60)
-
-	await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")))
-	const printed = await links.evaluateAll(
-		elements =>
-			elements.filter(element => {
-				for (let at: Element | null = element; at; at = at.parentElement)
-					if (Number(getComputedStyle(at).opacity) < 1) return false
-				return true
-			}).length,
-	)
-	expect(printed).toBe(120)
+	expect(await links.count()).toBeLessThan(60)
+	await page.evaluate(() => window.scrollTo(0, 1500))
+	await settle(page)
+	const row = links.filter({ visible: true }).nth(12)
+	const name = (await row.getAttribute("aria-label")) ?? ""
+	await row.focus()
+	const place = await page.evaluate(() => window.scrollY)
+	// In one step, as the browser takes its picture right after the event.
+	const painted = await links.evaluateAll(() => {
+		window.dispatchEvent(new Event("beforeprint"))
+		const rows = [...document.querySelectorAll("main a")].filter(
+			link => link.ariaLabel?.startsWith("Open Budget Virt ") && link.getClientRects().length,
+		)
+		return rows.filter(row => {
+			for (let at: Element | null = row; at; at = at.parentElement)
+				if (Number(getComputedStyle(at).opacity) < 1) return false
+			return true
+		}).length
+	})
+	expect(painted).toBe(120)
 	await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
 	await expect.poll(() => links.count()).toBeLessThan(60)
+
+	await page.pdf({ format: "A4" })
+	await expect(main.getByRole("link", { name, exact: true })).toBeFocused()
+	const moved = await page.evaluate(was => Math.abs(window.scrollY - was), place)
+	expect(moved).toBeLessThan(60)
+
+	await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")))
+	for (const [width, isTable] of [
+		[794, false],
+		[1587, true],
+	] as const) {
+		await page.setViewportSize({ width, height: 1123 })
+		await expect(main.getByRole("columnheader", { name: "Time" })).toHaveCount(isTable ? 1 : 0)
+		await expect(links).toHaveCount(120)
+	}
 })
 
 test("Account Statements: Back, through a search made on the next page, returns to where the first page was scrolled", async ({
@@ -1454,6 +1477,35 @@ test("virtualised Records sheet: after a Record near the top was opened and clos
 	const before = await scrollTop()
 	await page.keyboard.press("PageDown")
 	await expect.poll(scrollTop).toBeGreaterThan(before + 100)
+})
+
+test("virtualised Budget detail: after a Record far down is deleted, focus goes to the Record after it", async ({
+	page,
+}) => {
+	await seedLongBudget(page)
+	await page.goto(`/budgets/${IDS.budgets.manual}`)
+	const links = page
+		.getByRole("main")
+		.getByRole("link", { name: /^Open Budget Virt / })
+		.filter({ visible: true })
+	await expect(links.first()).toBeVisible()
+	await page.evaluate(() => window.scrollTo(0, 2500))
+	await settle(page)
+	const row = links.nth(12)
+	const after = (await links.nth(13).getAttribute("aria-label")) ?? ""
+	await row.click()
+	const dialog = page.getByRole("dialog")
+	await dialog.getByRole("button", { name: "Edit", exact: true }).click()
+	await dialog.getByRole("button", { name: "Delete", exact: true }).click()
+	await dialog.getByRole("button", { name: "Yes, delete Record" }).click()
+	await expect(dialog).toHaveCount(0)
+	await expect(page.getByRole("link", { name: after, exact: true })).toBeFocused()
+	await page.keyboard.press("Tab")
+	const nextStop = await page.evaluate(() => {
+		const box = document.activeElement?.getBoundingClientRect()
+		return !!box && box.height > 0 && box.bottom > 0 && box.top < window.innerHeight
+	})
+	expect(nextStop, "Tab goes on beside it").toBe(true)
 })
 
 test("virtualised Budget detail: rows that scroll into view appear in place, without replaying the list's entrance", async ({

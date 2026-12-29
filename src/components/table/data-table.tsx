@@ -161,6 +161,7 @@ function ElementVirtualWindow<TData>({
 	targetRef,
 	extraOffsetRef,
 	focusedKeyRef,
+	showsAll,
 	children,
 }: {
 	items: DisplayItem<TData>[]
@@ -169,6 +170,7 @@ function ElementVirtualWindow<TData>({
 	targetRef: React.RefObject<HTMLElement | null>
 	extraOffsetRef?: React.RefObject<HTMLElement | null>
 	focusedKeyRef: React.RefObject<string | null>
+	showsAll: boolean
 	children: (win: VirtualWindow) => React.ReactNode
 }) {
 	"use no memo"
@@ -184,7 +186,10 @@ function ElementVirtualWindow<TData>({
 		getItemKey: index => items[index]?.key ?? index,
 		estimateSize: index => ITEM_HEIGHT[mode][items[index]?.kind ?? "row"],
 		overscan: VIRTUAL_OVERSCAN,
-		rangeExtractor: range => pinnedRangeExtractor(pinCount, focusedIndex(), range),
+		rangeExtractor: range =>
+			showsAll
+				? Array.from({ length: range.count }, (_, index) => index)
+				: pinnedRangeExtractor(pinCount, focusedIndex(), range),
 		scrollMargin,
 		useFlushSync: false,
 		initialRect: {
@@ -213,6 +218,7 @@ function WindowVirtualWindow<TData>({
 	targetRef,
 	extraOffsetRef,
 	focusedKeyRef,
+	showsAll,
 	children,
 }: {
 	items: DisplayItem<TData>[]
@@ -220,6 +226,7 @@ function WindowVirtualWindow<TData>({
 	targetRef: React.RefObject<HTMLElement | null>
 	extraOffsetRef?: React.RefObject<HTMLElement | null>
 	focusedKeyRef: React.RefObject<string | null>
+	showsAll: boolean
 	children: (win: VirtualWindow) => React.ReactNode
 }) {
 	"use no memo"
@@ -234,7 +241,10 @@ function WindowVirtualWindow<TData>({
 		getItemKey: index => items[index]?.key ?? index,
 		estimateSize: index => ITEM_HEIGHT[mode][items[index]?.kind ?? "row"],
 		overscan: VIRTUAL_OVERSCAN,
-		rangeExtractor: range => pinnedRangeExtractor(pinCount, focusedIndex(), range),
+		rangeExtractor: range =>
+			showsAll
+				? Array.from({ length: range.count }, (_, index) => index)
+				: pinnedRangeExtractor(pinCount, focusedIndex(), range),
 		scrollMargin,
 		useFlushSync: false,
 		initialRect: {
@@ -253,6 +263,50 @@ function WindowVirtualWindow<TData>({
 			virtualizer.measureElement,
 		),
 	)
+}
+
+const HEIR_FRAMES = 120
+
+/**
+ * A dialog returns focus to the row that opened it. When the dialog deleted that row, the row
+ * after it takes the focus, so Tab goes on from there and not from the top of the page.
+ */
+function useFocusHeir<TData>(
+	containerRef: React.RefObject<HTMLElement | null>,
+	focusedKeyRef: React.RefObject<string | null>,
+	items: DisplayItem<TData>[],
+) {
+	const shownRef = useRef(items)
+	const frameRef = useRef(0)
+	useEffect(() => () => cancelAnimationFrame(frameRef.current), [])
+	useLayoutEffect(() => {
+		const shown = shownRef.current
+		shownRef.current = items
+		const key = focusedKeyRef.current
+		if (shown === items || key === null || items.some(item => item.key === key)) return
+		const container = containerRef.current
+		const isDialogOpen = () => document.querySelector("[role=dialog]") !== null
+		if (!container || container.closest("[role=dialog]") || !isDialogOpen()) return
+		const kept = new Set(items.map(item => item.key))
+		const stays = (item: DisplayItem<TData>) => item.kind === "row" && kept.has(item.key)
+		const from = shown.findIndex(item => item.key === key)
+		const heir = shown.slice(from + 1).find(stays) ?? shown.slice(0, from).findLast(stays)
+		if (from < 0 || !heir) return
+		focusedKeyRef.current = heir.key
+		const hand = (left: number) => {
+			if (isDialogOpen()) {
+				if (left > 0) frameRef.current = requestAnimationFrame(() => hand(left - 1))
+				return
+			}
+			if (document.activeElement !== document.body) return
+			const index = shownRef.current.findIndex(item => item.key === heir.key)
+			container
+				.querySelector<HTMLElement>(`[data-index="${index}"] a[href]`)
+				?.focus({ preventScroll: true })
+		}
+		cancelAnimationFrame(frameRef.current)
+		frameRef.current = requestAnimationFrame(() => hand(HEIR_FRAMES))
+	}, [items])
 }
 
 /** Runs `run` while the page still shows what it did before this update. */
@@ -629,11 +683,18 @@ function DataTable<TData extends { id: string }, TValue>({
 	const fixedMode: TreeMode | null = !mobileRow ? "table" : layout === "auto" ? null : layout
 	const [measuredMode, setMeasuredMode] = useState<TreeMode | null>(null)
 	const printing = usePrinting()
-	// Paper is narrower than the table layout needs, and it shows every row.
-	const activeMode = fixedMode ?? (printing ? "list" : measuredMode)
+	const activeMode = fixedMode ?? measuredMode
+	// The paper's width, which only the print layout knows, picks the layout by its CSS.
+	const paperMode: TreeMode | null =
+		printing && fixedMode === null && activeMode !== null
+			? activeMode === "list"
+				? "table"
+				: "list"
+			: null
 
 	useLayoutEffect(() => {
-		if (fixedMode !== null) return
+		// A list that followed the paper would mount its rows again, and lose focus with them.
+		if (fixedMode !== null || printing) return
 		const element = containerRef.current
 		if (!element) return
 		setMeasuredMode(modeForWidth(element.getBoundingClientRect().width))
@@ -645,7 +706,7 @@ function DataTable<TData extends { id: string }, TValue>({
 		})
 		observer.observe(element)
 		return () => observer.disconnect()
-	}, [fixedMode])
+	}, [fixedMode, printing])
 
 	const table = useReactTable({
 		data,
@@ -707,7 +768,7 @@ function DataTable<TData extends { id: string }, TValue>({
 		return fallback
 	}
 	const mountEntrance = mount?.entrance ?? entrance
-	const skipEnter = printing || (mount?.skip ?? false)
+	const skipEnter = mount?.skip ?? false
 
 	const rawItems = useMemo(() => {
 		const items: DisplayItem<TData>[] = []
@@ -747,6 +808,7 @@ function DataTable<TData extends { id: string }, TValue>({
 	)
 	const refForRef = useRef(refFor)
 	refForRef.current = refFor
+	useFocusHeir(containerRef, focusedKeyRef, displayItems)
 
 	const combinedRefFor = (key: string) => {
 		if (!virtualize) return refFor(key)
@@ -763,7 +825,7 @@ function DataTable<TData extends { id: string }, TValue>({
 
 	const columnInfo = useMemo(
 		() =>
-			activeMode === "table"
+			activeMode === "table" || paperMode === "table"
 				? table.getVisibleLeafColumns().map(column => ({
 						id: column.id,
 						className:
@@ -772,20 +834,17 @@ function DataTable<TData extends { id: string }, TValue>({
 								: undefined,
 					}))
 				: null,
-		[activeMode, table, columns],
+		[activeMode, paperMode, table, columns],
 	)
 
 	const shouldVirtualize =
-		virtualize &&
-		!printing &&
-		activeMode !== null &&
-		!loading &&
-		displayItems.length > VIRTUAL_THRESHOLD
-	const headerGroups = activeMode === "table" ? table.getHeaderGroups() : []
+		virtualize && activeMode !== null && !loading && displayItems.length > VIRTUAL_THRESHOLD
+	const headerGroups =
+		activeMode === "table" || paperMode === "table" ? table.getHeaderGroups() : []
 
-	const renderList = (win: VirtualWindow | null) => {
+	const renderList = (win: VirtualWindow | null, isPaperCopy = false) => {
 		if (!mobileRow) return null
-		measureRef.current = win?.measure ?? null
+		if (!isPaperCopy) measureRef.current = win?.measure ?? null
 		if (mount && win && win.scrollOffset > 0) mount.scrolled = true
 		const sliceEntries = win
 			? win.entries
@@ -797,17 +856,18 @@ function DataTable<TData extends { id: string }, TValue>({
 
 		const content = (
 			<div
-				ref={listBodyRef}
+				ref={isPaperCopy ? undefined : listBodyRef}
 				role={isWindowed ? "list" : undefined}
 				className={cn(
 					MOBILE_LIST_CLASS,
 					"min-w-0 content-start divide-y overflow-hidden rounded-lg border bg-card",
+					paperMode && "@5xl/table:hidden",
 				)}
-				style={steadyCard(win, Boolean(listHeader))}
+				style={printing ? undefined : steadyCard(win, Boolean(listHeader))}
 			>
 				{listHeader ? (
 					<div
-						ref={listHeaderRef}
+						ref={isPaperCopy ? undefined : listHeaderRef}
 						className="col-span-full flex h-10 items-center gap-3 px-3 text-sm font-medium"
 					>
 						{listHeader}
@@ -821,10 +881,12 @@ function DataTable<TData extends { id: string }, TValue>({
 								if (!item) return null
 								nextMounted.add(item.key)
 								const itemSkipEnter =
+									isPaperCopy ||
+									(printing && !prevMounted?.has(item.key)) ||
 									skipEnter ||
 									Boolean(mount?.silentKeys.has(item.key)) ||
 									Boolean(mount?.scrolled && !prevMounted?.has(item.key))
-								if (itemSkipEnter) mount?.silentKeys.add(item.key)
+								if (itemSkipEnter && !isPaperCopy) mount?.silentKeys.add(item.key)
 								const index = enterIndexFor(item.key, item.index)
 								const spacer =
 									gapBefore > 0 ? (
@@ -840,7 +902,11 @@ function DataTable<TData extends { id: string }, TValue>({
 										<Fragment key={item.key}>
 											{spacer}
 											<ListGroupItem
-												ref={combinedRefFor(item.key)}
+												ref={
+													isPaperCopy
+														? undefined
+														: combinedRefFor(item.key)
+												}
 												dataIndex={win ? itemIndex : undefined}
 												role={isWindowed ? "listitem" : undefined}
 												ariaSetsize={isWindowed ? totalCount : undefined}
@@ -862,7 +928,7 @@ function DataTable<TData extends { id: string }, TValue>({
 									<Fragment key={item.key}>
 										{spacer}
 										<ListRowItem
-											ref={combinedRefFor(item.key)}
+											ref={isPaperCopy ? undefined : combinedRefFor(item.key)}
 											row={item.row}
 											mobileRow={mobileRow}
 											selected={selected && selected.has(item.row.id)}
@@ -897,13 +963,14 @@ function DataTable<TData extends { id: string }, TValue>({
 				</Fragment>
 			</div>
 		)
-		if (mount && !loading && displayItems.length) mount.mountedKeys = nextMounted
+		if (mount && !isPaperCopy && !loading && displayItems.length)
+			mount.mountedKeys = nextMounted
 		return content
 	}
 
-	const renderTable = (win: VirtualWindow | null) => {
+	const renderTable = (win: VirtualWindow | null, isPaperCopy = false) => {
 		if (!columnInfo) return null
-		measureRef.current = win?.measure ?? null
+		if (!isPaperCopy) measureRef.current = win?.measure ?? null
 		if (mount && win && win.scrollOffset > 0) mount.scrolled = true
 		const sliceEntries = win
 			? win.entries
@@ -915,8 +982,11 @@ function DataTable<TData extends { id: string }, TValue>({
 
 		const content = (
 			<div
-				className="overflow-hidden rounded-lg border bg-card"
-				style={steadyCard(win, true)}
+				className={cn(
+					"overflow-hidden rounded-lg border bg-card",
+					paperMode && "hidden @5xl/table:block",
+				)}
+				style={printing ? undefined : steadyCard(win, true)}
 			>
 				<Table
 					className="table-fixed overflow-hidden"
@@ -949,7 +1019,10 @@ function DataTable<TData extends { id: string }, TValue>({
 							</TableRow>
 						))}
 					</TableHeader>
-					<TableBody ref={tableBodyRef} key={loading ? "loading" : "rows"}>
+					<TableBody
+						ref={isPaperCopy ? undefined : tableBodyRef}
+						key={loading ? "loading" : "rows"}
+					>
 						<Fragment key={rowsKey}>
 							{loading ? null : displayItems.length ? (
 								<>
@@ -958,10 +1031,13 @@ function DataTable<TData extends { id: string }, TValue>({
 										if (!item) return null
 										nextMounted.add(item.key)
 										const itemSkipEnter =
+											isPaperCopy ||
+											(printing && !prevMounted?.has(item.key)) ||
 											skipEnter ||
 											Boolean(mount?.silentKeys.has(item.key)) ||
 											Boolean(mount?.scrolled && !prevMounted?.has(item.key))
-										if (itemSkipEnter) mount?.silentKeys.add(item.key)
+										if (itemSkipEnter && !isPaperCopy)
+											mount?.silentKeys.add(item.key)
 										const index = enterIndexFor(item.key, item.index)
 										const ariaRowIndex = virtualize
 											? headerRowCount + itemIndex + 1
@@ -986,7 +1062,11 @@ function DataTable<TData extends { id: string }, TValue>({
 												<Fragment key={item.key}>
 													{spacer}
 													<TableGroupItem
-														ref={combinedRefFor(item.key)}
+														ref={
+															isPaperCopy
+																? undefined
+																: combinedRefFor(item.key)
+														}
 														dataIndex={win ? itemIndex : undefined}
 														ariaRowIndex={ariaRowIndex}
 														group={groupBy}
@@ -1005,7 +1085,11 @@ function DataTable<TData extends { id: string }, TValue>({
 											<Fragment key={item.key}>
 												{spacer}
 												<TableRowItem
-													ref={combinedRefFor(item.key)}
+													ref={
+														isPaperCopy
+															? undefined
+															: combinedRefFor(item.key)
+													}
 													row={item.row}
 													selected={selected && selected.has(item.row.id)}
 													onRowClick={onRowClick}
@@ -1047,7 +1131,8 @@ function DataTable<TData extends { id: string }, TValue>({
 				</Table>
 			</div>
 		)
-		if (mount && !loading && displayItems.length) mount.mountedKeys = nextMounted
+		if (mount && !isPaperCopy && !loading && displayItems.length)
+			mount.mountedKeys = nextMounted
 		return content
 	}
 
@@ -1078,6 +1163,7 @@ function DataTable<TData extends { id: string }, TValue>({
 						targetRef={targetRef}
 						extraOffsetRef={extraOffsetRef}
 						focusedKeyRef={focusedKeyRef}
+						showsAll={printing}
 					>
 						{renderBody}
 					</ElementVirtualWindow>
@@ -1088,6 +1174,7 @@ function DataTable<TData extends { id: string }, TValue>({
 						targetRef={targetRef}
 						extraOffsetRef={extraOffsetRef}
 						focusedKeyRef={focusedKeyRef}
+						showsAll={printing}
 					>
 						{renderBody}
 					</WindowVirtualWindow>
@@ -1095,6 +1182,8 @@ function DataTable<TData extends { id: string }, TValue>({
 			) : (
 				renderBody(null)
 			)}
+			{paperMode === "list" ? renderList(null, true) : null}
+			{paperMode === "table" ? renderTable(null, true) : null}
 
 			{footer}
 		</div>
