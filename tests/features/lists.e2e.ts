@@ -1341,6 +1341,43 @@ test("list pagination: in WebKit, Back returns to where the page before was scro
 	await page.context().browser()?.close()
 })
 
+test("virtualised Records sheet: after a Record near the top was opened and closed, the scroll keys still work far down the list", async ({
+	page,
+	isMobile,
+}) => {
+	test.skip(isMobile, "A phone has no scroll keys.")
+	await seedLongBudget(page)
+	await page.goto("/?month=October&year=2026&records=1")
+	const sheet = page.getByRole("dialog", { name: "Records", exact: true })
+	const row = sheet.getByRole("link", { name: /^Open Budget Virt / }).nth(1)
+	await expect(row).toBeVisible()
+	await settle(page)
+	await row.click()
+	await expect(page.getByRole("dialog", { name: "Record", exact: true })).toBeVisible()
+	await page.keyboard.press("Escape")
+	await expect(page.getByRole("dialog", { name: "Record", exact: true })).toHaveCount(0)
+	await expect(row).toBeFocused()
+
+	const scrollTop = () =>
+		sheet.getByRole("list").evaluate(list => {
+			let scroller = list.parentElement
+			while (scroller && scroller.scrollHeight <= scroller.clientHeight)
+				scroller = scroller.parentElement
+			return scroller?.scrollTop ?? 0
+		})
+	await sheet.getByRole("list").hover()
+	await expect
+		.poll(async () => {
+			await page.mouse.wheel(0, 500)
+			return scrollTop()
+		})
+		.toBeGreaterThan(3000)
+	await settle(page)
+	const before = await scrollTop()
+	await page.keyboard.press("PageDown")
+	await expect.poll(scrollTop).toBeGreaterThan(before + 100)
+})
+
 test("virtualised Budget detail: rows that scroll into view appear in place, without replaying the list's entrance", async ({
 	page,
 }) => {

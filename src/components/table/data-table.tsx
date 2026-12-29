@@ -76,17 +76,29 @@ function modeForWidth(width: number): TreeMode {
 	return width >= TABLE_BREAKPOINT_REM * root ? "table" : "list"
 }
 
+// Tab leaves a row through its neighbours, a group heading among them.
+const FOCUS_NEIGHBOURS = 2
+
+/**
+ * The rows in view, plus the first ones and the ones around the last focused row: a focused row
+ * that unmounts loses the keyboard, and with it Page Down, the arrow keys and the place Tab
+ * continues from.
+ */
 function pinnedRangeExtractor(
 	pinCount: number,
+	focused: number,
 	range: { startIndex: number; endIndex: number; overscan: number; count: number },
 ) {
 	const start = Math.max(range.startIndex - range.overscan, 0)
 	const end = Math.min(range.endIndex + range.overscan, range.count - 1)
-	const indices: number[] = []
-	const pinned = Math.min(pinCount, range.count)
-	for (let i = 0; i < pinned && i < start; i++) indices.push(i)
-	for (let i = start; i <= end; i++) indices.push(i)
-	return indices
+	const indices = new Set<number>()
+	for (let i = 0; i < Math.min(pinCount, range.count); i++) indices.add(i)
+	for (let i = start; i <= end; i++) indices.add(i)
+	if (focused >= 0) {
+		const last = Math.min(focused + FOCUS_NEIGHBOURS, range.count - 1)
+		for (let i = Math.max(focused - FOCUS_NEIGHBOURS, 0); i <= last; i++) indices.add(i)
+	}
+	return [...indices].sort((a, b) => a - b)
 }
 
 function toVirtualWindow(
@@ -138,6 +150,7 @@ function ElementVirtualWindow<TData>({
 	scrollElement,
 	targetRef,
 	extraOffsetRef,
+	focusedKeyRef,
 	children,
 }: {
 	items: DisplayItem<TData>[]
@@ -145,18 +158,23 @@ function ElementVirtualWindow<TData>({
 	scrollElement: HTMLElement | null
 	targetRef: React.RefObject<HTMLElement | null>
 	extraOffsetRef?: React.RefObject<HTMLElement | null>
+	focusedKeyRef: React.RefObject<string | null>
 	children: (win: VirtualWindow) => React.ReactNode
 }) {
 	"use no memo"
 	const scrollMargin = useVirtualScrollMargin(targetRef, scrollElement, extraOffsetRef)
 	const pinCount = items[0]?.kind === "group" ? 2 : 1
+	const focusedIndex = () =>
+		focusedKeyRef.current === null
+			? -1
+			: items.findIndex(item => item.key === focusedKeyRef.current)
 	const virtualizer = useVirtualizer({
 		count: items.length,
 		getScrollElement: () => scrollElement,
 		getItemKey: index => items[index]?.key ?? index,
 		estimateSize: index => ITEM_HEIGHT[mode][items[index]?.kind ?? "row"],
 		overscan: VIRTUAL_OVERSCAN,
-		rangeExtractor: range => pinnedRangeExtractor(pinCount, range),
+		rangeExtractor: range => pinnedRangeExtractor(pinCount, focusedIndex(), range),
 		scrollMargin,
 		useFlushSync: false,
 		initialRect: {
@@ -184,23 +202,29 @@ function WindowVirtualWindow<TData>({
 	mode,
 	targetRef,
 	extraOffsetRef,
+	focusedKeyRef,
 	children,
 }: {
 	items: DisplayItem<TData>[]
 	mode: TreeMode
 	targetRef: React.RefObject<HTMLElement | null>
 	extraOffsetRef?: React.RefObject<HTMLElement | null>
+	focusedKeyRef: React.RefObject<string | null>
 	children: (win: VirtualWindow) => React.ReactNode
 }) {
 	"use no memo"
 	const scrollMargin = useVirtualScrollMargin(targetRef, undefined, extraOffsetRef)
 	const pinCount = items[0]?.kind === "group" ? 2 : 1
+	const focusedIndex = () =>
+		focusedKeyRef.current === null
+			? -1
+			: items.findIndex(item => item.key === focusedKeyRef.current)
 	const virtualizer = useWindowVirtualizer({
 		count: items.length,
 		getItemKey: index => items[index]?.key ?? index,
 		estimateSize: index => ITEM_HEIGHT[mode][items[index]?.kind ?? "row"],
 		overscan: VIRTUAL_OVERSCAN,
-		rangeExtractor: range => pinnedRangeExtractor(pinCount, range),
+		rangeExtractor: range => pinnedRangeExtractor(pinCount, focusedIndex(), range),
 		scrollMargin,
 		useFlushSync: false,
 		initialRect: {
@@ -559,6 +583,7 @@ function DataTable<TData extends { id: string }, TValue>({
 	const tableBodyRef = useRef<HTMLTableSectionElement>(null)
 	const measureRef = useRef<((node: HTMLElement | null) => void) | null>(null)
 	const itemRefsRef = useRef<Map<string, (node: HTMLElement | null) => void>>(new Map())
+	const focusedKeyRef = useRef<string | null>(null)
 
 	const fixedMode: TreeMode | null = !mobileRow ? "table" : layout === "auto" ? null : layout
 	const [measuredMode, setMeasuredMode] = useState<TreeMode | null>(null)
@@ -981,7 +1006,14 @@ function DataTable<TData extends { id: string }, TValue>({
 	const extraOffsetRef = activeMode === "list" && listHeader ? listHeaderRef : undefined
 
 	return (
-		<div ref={containerRef} className="@container/table flex min-w-0 flex-col gap-4">
+		<div
+			ref={containerRef}
+			className="@container/table flex min-w-0 flex-col gap-4"
+			onFocusCapture={event => {
+				const index = event.target.closest<HTMLElement>("[data-index]")?.dataset.index
+				focusedKeyRef.current = displayItems[Number(index ?? -1)]?.key ?? null
+			}}
+		>
 			{header ? header : null}
 
 			{shouldVirtualize ? (
@@ -992,6 +1024,7 @@ function DataTable<TData extends { id: string }, TValue>({
 						scrollElement={scrollElement}
 						targetRef={targetRef}
 						extraOffsetRef={extraOffsetRef}
+						focusedKeyRef={focusedKeyRef}
 					>
 						{renderBody}
 					</ElementVirtualWindow>
@@ -1001,6 +1034,7 @@ function DataTable<TData extends { id: string }, TValue>({
 						mode={activeMode}
 						targetRef={targetRef}
 						extraOffsetRef={extraOffsetRef}
+						focusedKeyRef={focusedKeyRef}
 					>
 						{renderBody}
 					</WindowVirtualWindow>
