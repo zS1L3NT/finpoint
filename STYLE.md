@@ -106,6 +106,6 @@ Every line earns its place by carrying behavior, clarity, reuse, or a constraint
 - Interactive list rows give colour press feedback without scaling. Removing rows on the same page preserves row identity and does not replay the entrance cascade.
 - In a selectable table, a selected row that leaves the list (an action consumed it) fades out and the rows below slide up into its place; unselected removals (search, filters) stay instant.
 - Framer `layout` on anything holding text whose size can change is `layout="position"`, so a resize never scale-squashes its contents.
-- On iOS and iPadOS, `app/layout.tsx` appends `maximum-scale=1` to the viewport meta before hydration so Safari never auto-zooms into fields under 16px, while leaving Android pinch-to-zoom and Finpoint's typography scale untouched.
+- On iOS and iPadOS, `app/providers.tsx` appends `maximum-scale=1` to the viewport meta after hydration so Safari never auto-zooms into fields under 16px (and Next.js never inserts a second viewport meta after it), while leaving Android pinch-to-zoom and Finpoint's typography scale untouched.
 - Changing numbers use `tabular-nums`; use `tracking-tight` only at `text-lg` and larger, and write 11px micro text as `text-[0.6875rem]`.
 - Positive money uses the `creative` token, except in Replace Pending, Fix Duplicates and their reviews, where every amount is plain text. Icons over user-chosen colours choose a contrasting foreground.

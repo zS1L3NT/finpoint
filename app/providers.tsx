@@ -25,6 +25,38 @@ import { startAutoSync } from "@/logic/auto-sync"
 import { listCategoryIconNames } from "@/logic/categories"
 import { pathAccount, pathBudget } from "@/routes"
 
+// iOS Safari zooms into focused fields under 16px and ignores maximum-scale=1 for manual
+// pinch-to-zoom (iOS 10+). Next.js replaces the viewport meta on client navigations, so this
+// keeps maximum-scale=1 on the single tag after hydration and across route changes while leaving
+// Android pinch-to-zoom untouched.
+function preventIosInputZoom() {
+	const ua = navigator.userAgent || ""
+	const ios =
+		/iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
+	if (!ios) return
+	const apply = () => {
+		for (const meta of document.querySelectorAll('meta[name="viewport"]')) {
+			const content = meta.getAttribute("content") ?? ""
+			if (!/(?:^|,)\s*maximum-scale\s*=/.test(content))
+				meta.setAttribute(
+					"content",
+					content
+						? `${content}, maximum-scale=1`
+						: "width=device-width, initial-scale=1, maximum-scale=1",
+				)
+		}
+	}
+	apply()
+	const observer = new MutationObserver(apply)
+	observer.observe(document.head, {
+		childList: true,
+		subtree: true,
+		attributes: true,
+		attributeFilter: ["content"],
+	})
+	return () => observer.disconnect()
+}
+
 function Boot() {
 	useSyncToasts()
 	useAppUpdateToast()
@@ -35,6 +67,7 @@ function Boot() {
 		let cancelled = false
 		let offlinePages: Subscription | undefined
 		initializeAppearance("system")
+		const stopViewportGuard = preventIosInputZoom()
 		db.open()
 			.then(() => seedStarterDataOnce())
 			.then(() => listCategoryIconNames())
@@ -62,6 +95,7 @@ function Boot() {
 			})
 		return () => {
 			cancelled = true
+			stopViewportGuard?.()
 			offlinePages?.unsubscribe()
 		}
 	}, [])

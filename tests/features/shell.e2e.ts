@@ -1599,17 +1599,17 @@ test("toasts and theme: saving shows a toast, and the Appearance control switche
 	await expect.poll(luminance).toBeLessThan(60)
 })
 
-test("iOS viewport: appends maximum-scale=1 on iPhone and iPadOS across navigations, and leaves Android and desktop untouched", async ({
+test("iOS viewport: keeps one viewport meta with maximum-scale=1 on iPhone and iPadOS across navigations, and leaves Android and desktop untouched", async ({
 	browser,
 	baseURL,
 	isMobile,
 }) => {
-	const readViewport = (p: Page) =>
-		p.evaluate(
-			() =>
-				[...document.head.children]
-					.find(node => node.getAttribute("name") === "viewport")
-					?.getAttribute("content") ?? "",
+	// WebKit applies the last viewport meta in <head>, so every tag must be checked.
+	const readViewports = (p: Page) =>
+		p.evaluate(() =>
+			[...document.head.children]
+				.filter(node => node.getAttribute("name") === "viewport")
+				.map(node => node.getAttribute("content") ?? ""),
 		)
 	const cases = [
 		{
@@ -1660,14 +1660,17 @@ test("iOS viewport: appends maximum-scale=1 on iPhone and iPadOS across navigati
 		p.on("pageerror", error => errors.push(error.message))
 		await p.goto("/records")
 		await expect(pageHeading(p)).toBeVisible()
-		const onLoad = await readViewport(p)
-		if (locks) expect(onLoad, `${label} on load`).toContain("maximum-scale=1")
-		else expect(onLoad, `${label} on load`).not.toContain("maximum-scale")
+		const onLoad = await readViewports(p)
+		expect(onLoad, `${label} on load has one viewport meta`).toHaveLength(1)
+		if (locks) expect(onLoad.at(-1), `${label} on load`).toContain("maximum-scale=1")
+		else expect(onLoad.at(-1), `${label} on load`).not.toContain("maximum-scale")
 		if (locks) {
 			if (isMobile) await toggleSidebar(p).click()
 			await p.getByRole("link", { name: "Statements", exact: true }).first().click()
 			await expect(pageHeading(p)).toHaveText("Statements")
-			expect(await readViewport(p), `${label} after navigation`).toContain("maximum-scale=1")
+			const afterNav = await readViewports(p)
+			expect(afterNav, `${label} after navigation has one viewport meta`).toHaveLength(1)
+			expect(afterNav.at(-1), `${label} after navigation`).toContain("maximum-scale=1")
 		}
 		expect(errors, `${label} has no page errors`).toEqual([])
 		await context.close()
