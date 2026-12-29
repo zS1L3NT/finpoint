@@ -6,7 +6,7 @@ import { db, type StatementRow } from "@/data/db"
 import { TREATMENT_VALUES } from "@/lib/analytics"
 import { normalizeLocation } from "@/lib/locations"
 import { newId } from "@/logic/shared"
-import { listStatements } from "@/logic/statements"
+import { compareStatements, maskDescription } from "@/logic/statement-enrichment"
 import { ValidationError, Validator } from "@/logic/validate"
 import type { LocationValue, RuleCondition, RuleField, RuleValue, StatementRule } from "@/types"
 
@@ -38,17 +38,23 @@ export function conditionPattern({ operator, value }: RuleCondition) {
 	}
 }
 
+/** Compiles the rule's patterns once, for a caller that asks about many Statements. */
+export function statementMatcher({ conditions }: Pick<StatementRule, "conditions">) {
+	const patterns = conditions.items.map(conditionPattern)
+	return ({ description }: Pick<StatementRow, "description">): boolean => {
+		const matches = (pattern: RegExp | null) => pattern?.test(description) ?? false
+		return (
+			patterns.length > 0 &&
+			(conditions.mode === "all" ? patterns.every(matches) : patterns.some(matches))
+		)
+	}
+}
+
 export function matchesStatement(
 	rule: Pick<StatementRule, "conditions">,
 	statement: Pick<StatementRow, "description">,
 ): boolean {
-	const results = rule.conditions.items.map(
-		condition => conditionPattern(condition)?.test(statement.description) ?? false,
-	)
-	return (
-		results.length > 0 &&
-		(rule.conditions.mode === "all" ? results.every(Boolean) : results.some(Boolean))
-	)
+	return statementMatcher(rule)(statement)
 }
 
 const NAME_ORDER = new Intl.Collator(undefined, { sensitivity: "base", numeric: true })
@@ -64,7 +70,7 @@ export async function listStatementRules() {
 		.sort((a, b) => NAME_ORDER.compare(a.name, b.name) || byCreation(a, b))
 		.map(rule => ({
 			...rule,
-			matches: statements.filter(s => matchesStatement(rule, s)).length,
+			matches: statements.filter(statementMatcher(rule)).length,
 		}))
 }
 
@@ -181,11 +187,32 @@ export async function deleteStatementRule(id: string) {
 	await db.statement_rules.delete(id)
 }
 
-export async function previewStatementRule(rule: Pick<StatementRule, "conditions">) {
-	const ids = new Set(
-		(await db.statements.toArray()).filter(s => matchesStatement(rule, s)).map(s => s.id),
-	)
-	return (await listStatements()).filter(s => ids.has(s.id))
+/** Every Statement as the rule preview shows it, newest first; `matched` is the text a rule reads. */
+export async function previewStatements() {
+	const [statements, accounts] = await Promise.all([
+		db.statements.toArray(),
+		db.accounts.toArray(),
+	])
+	const names = new Map(accounts.map(a => [a.id, a.name]))
+	return statements
+		.map(s => ({
+			id: s.id,
+			datetime: s.datetime,
+			index: s.index,
+			description: maskDescription(s.description),
+			matched: s.description,
+			amount: s.amount,
+			account: { name: names.get(s.account_id) ?? s.account_id },
+		}))
+		.sort(compareStatements)
+}
+
+export function previewStatementRule(
+	rule: Pick<StatementRule, "conditions">,
+	statements: Awaited<ReturnType<typeof previewStatements>>,
+) {
+	const matches = statementMatcher(rule)
+	return statements.filter(s => matches({ description: s.matched }))
 }
 
 export type RuleRecommendation = {
@@ -200,7 +227,7 @@ export async function statementRecommendations(
 	const result: RuleRecommendation[] = []
 	for (const rule of (await db.statement_rules.toArray()).sort(byCreation)) {
 		if (!rule.enabled) continue
-		if (!statements.some(s => matchesStatement(rule, s))) continue
+		if (!statements.some(statementMatcher(rule))) continue
 		for (const { value: field } of RULE_FIELDS) {
 			const action = rule.actions[field]
 			if (!action) continue

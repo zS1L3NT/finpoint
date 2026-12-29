@@ -1,13 +1,12 @@
 diff --git a/src/lib/motion.ts b/src/lib/motion.ts
-index 6665ea30..b6321fe0 100644
 --- a/src/lib/motion.ts
 +++ b/src/lib/motion.ts
-@@ -70,7 +70,7 @@ export const rowEnter = (index: number, entrance: RowEntrance) => {
- 		transition: {
- 			duration: refilter ? ROW_REFILTER_DURATION : ROW_CASCADE_DURATION,
- 			ease: EASE_OUT,
--			delay: cascadeDelay(index) * (refilter ? 2 / 3 : 1),
-+			delay: 0,
- 			layout: SPRING.snappy,
- 		},
- 	}
+@@ -49,7 +49,7 @@ export const rowEnter = (
+ ): { className: string; style?: React.CSSProperties } => {
+ 	const className = ROW_ENTER_CLASS[entrance]
+ 	if (entrance === "fade") return { className }
+-	const delay = cascadeDelay(index) * (entrance === "refilter" ? 2 / 3 : 1)
++	const delay = 0
+ 	return {
+ 		className,
+ 		style: { "--row-delay": `${delay * 1000}ms` } as React.CSSProperties,

@@ -1,0 +1,12 @@
+diff --git a/src/logic/suggestion-snapshot.ts b/src/logic/suggestion-snapshot.ts
+--- a/src/logic/suggestion-snapshot.ts
++++ b/src/logic/suggestion-snapshot.ts
+@@ -106,7 +106,7 @@
+ 	read: (snapshot: Snapshot) => Promise<T>,
+ 	{ ahead = false } = {},
+ ): Promise<T> {
+-	if (!ahead && waiting++ === 0) reader.arrive()
++	if (!ahead) waiting++
+ 	try {
+ 		for (;;) {
+ 			if (current?.revision !== revision) current = build()

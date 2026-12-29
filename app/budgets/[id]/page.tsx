@@ -51,7 +51,8 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 		() => (id ? getBudget(id).catch(() => null) : Promise.resolve(null)),
 		[id],
 	)
-	const categories = useLiveQuery(() => listCategories(), []) ?? []
+	const categoryQuery = useLiveQuery(() => listCategories(), [])
+	const categories = categoryQuery ?? []
 	const [isEditingBudget, setIsEditingBudget] = useState(false)
 	const [isAttachingRecord, setIsAttachingRecord] = useState(false)
 	const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -109,9 +110,9 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 		? { category: urlParams.get("category"), day: urlParams.get("day") }
 		: null
 	const openDrill = (filters: { category?: string; day?: string }) =>
-		setParams({ records: "1", category: null, day: null, ...filters })
+		setParams({ records: "1", category: null, day: null, ...filters }, { urgent: true })
 	const closeDrill = () =>
-		setParams({ records: null, category: null, day: null }, { replace: true })
+		setParams({ records: null, category: null, day: null }, { replace: true, urgent: true })
 	const drillCategory = drill?.category
 		? categories
 				.flatMap(category => [category, ...category.children])
@@ -142,6 +143,10 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 
 	const attachMany = async (picked: Record[]) => {
 		if (!budget) return
+		const failure =
+			picked.length === 1
+				? "Unable to attach this Record."
+				: "Unable to attach these Records."
 		try {
 			await attachBudgetRecords(
 				budget.id,
@@ -149,11 +154,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 			)
 			setIsAttachingRecord(false)
 		} catch (cause) {
-			toast.error(
-				picked.length === 1
-					? "Unable to attach this Record."
-					: "Unable to attach these Records.",
-			)
+			toast.error(failure)
 			throw cause
 		}
 	}
@@ -161,15 +162,15 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 	const detachIds = (ids: string[], onSuccess?: () => void) =>
 		detachLock.run(async () => {
 			if (!budget || !ids.length) return false
+			const failure =
+				ids.length === 1
+					? "Unable to detach this Record."
+					: "Unable to detach these Records."
 			try {
 				await detachBudgetRecords(budget.id, ids)
-				onSuccess?.()
+				if (onSuccess) onSuccess()
 			} catch {
-				toast.error(
-					ids.length === 1
-						? "Unable to detach this Record."
-						: "Unable to detach these Records.",
-				)
+				toast.error(failure)
 			}
 			return false
 		})
@@ -188,8 +189,9 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 	const dayGroups = byDay<Record>("Record")
 	dayGroups.leading = groupLeading
 
-	// undefined means the live query is still resolving; only null is genuinely missing.
-	if (data === undefined) return null
+	// undefined means a live query is still resolving; only null is genuinely missing. Both queries
+	// must answer before the first render, so the table mounts once, not again when Categories land.
+	if (data === undefined || categoryQuery === undefined) return null
 
 	if (!budget) {
 		return (
@@ -377,6 +379,7 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 								</>
 							}
 							groupBy={dayGroups}
+							virtualize
 							onRowClick={handleEdit}
 							emptyMessage="No Records attached."
 						/>

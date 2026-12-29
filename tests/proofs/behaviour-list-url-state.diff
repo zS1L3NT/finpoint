@@ -1,0 +1,12 @@
+diff --git a/src/hooks/use-url-params.tsx b/src/hooks/use-url-params.tsx
+--- a/src/hooks/use-url-params.tsx
++++ b/src/hooks/use-url-params.tsx
+@@ -78,7 +78,7 @@
+ 		isPaging.current = destination.searchParams.toString() !== committedRef.current.search
+ 		// Opening the exact URL Next already holds changes no `committed` reference, so clear our
+ 		// local override to match it.
+-		if (hasOverrideRef.current && !isPaging.current) startTransition(() => setOverride(null))
++		
+ 	}, [])
+ 	const router = useRouter()
+ 	const navigate = useCallback(

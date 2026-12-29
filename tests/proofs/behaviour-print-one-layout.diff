@@ -1,0 +1,12 @@
+diff --git a/src/components/table/data-table.tsx b/src/components/table/data-table.tsx
+--- a/src/components/table/data-table.tsx
++++ b/src/components/table/data-table.tsx
+@@ -686,7 +686,7 @@
+ 	const activeMode = fixedMode ?? measuredMode
+ 	// The paper's width, which only the print layout knows, picks the layout by its CSS.
+ 	const paperMode: TreeMode | null =
+-		printing && fixedMode === null && activeMode !== null
++		!printing && printing
+ 			? activeMode === "list"
+ 				? "table"
+ 				: "list"

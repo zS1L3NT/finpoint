@@ -3,7 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks"
 import { DateTime } from "luxon"
 import Link from "next/link"
-import { useRef, useState } from "react"
+import { memo, useRef, useState } from "react"
 import { toast } from "sonner"
 import CashflowChart from "@/components/charts/cashflow-chart"
 import CategoryHistoryChart from "@/components/charts/category-history-chart"
@@ -52,7 +52,6 @@ type PaceData = DashboardView["pace"]
 
 export default function DashboardPage() {
 	const { month, year } = useMonthParams()
-	const sheet = useRecordsSheet()
 	const contentRef = useRef<HTMLDivElement>(null)
 	const { params, setParams } = useUrlParams()
 	const storedScope = params.get("scope") ?? "all"
@@ -66,15 +65,42 @@ export default function DashboardPage() {
 	const stale = dataKey !== null && dataKey !== `${month}-${year}`
 	const dim = useStaleDim(stale)
 	useMonthTransition(contentRef, dataKey)
-	const budgets = data?.monthlyBudgets ?? []
+	return view ? (
+		<div
+			ref={contentRef}
+			aria-busy={stale}
+			className={cn("reveal grid gap-5 md:gap-6", dim && STALE_MONTH_CLASS)}
+		>
+			<DashboardBody
+				view={view}
+				active={active}
+				setParams={setParams}
+				fallbackMonth={data?.month ?? month}
+			/>
+			<RecordsSheet />
+		</div>
+	) : null
+}
+
+const DashboardBody = memo(function DashboardBody({
+	view,
+	active,
+	setParams,
+	fallbackMonth,
+}: {
+	view: DashboardView
+	active: boolean | undefined
+	fallbackMonth: string
+	setParams: ReturnType<typeof useUrlParams>["setParams"]
+}) {
+	const sheet = useRecordsSheet()
+	const data = view.dashboard
+	const budgets = data.monthlyBudgets
+	const paceData = view.pace
+	const monthlyBudgetDailyData = view.monthlyBudgetDaily
 	const setScope = (value: string) =>
 		setParams({ scope: value === "all" ? null : value }, { replace: true })
-	const paceData = view?.pace
-	const monthlyBudgetDailyData = view?.monthlyBudgetDaily
-	// The summary and pace chart paint first; the sections below the fold then mount one per
-	// frame. Mounting every chart in one commit blocked arrival for ~300ms in production.
-	const stage = useStagedMount(5, !!data && !!paceData && !!monthlyBudgetDailyData)
-	if (!view || !data || !paceData || !monthlyBudgetDailyData) return null
+	const stage = useStagedMount(5, true)
 	const {
 		scope,
 		scopedBudgetIds,
@@ -87,7 +113,7 @@ export default function DashboardPage() {
 		paceFilters,
 	} = view
 	const { period, summary, series, future_records_count } = data
-	const dataMonth = data.month ?? month
+	const dataMonth = data.month ?? fallbackMonth
 	const dataYear = data.year
 	const comparison = data.comparison
 	const paceSeries = paceData.series
@@ -110,11 +136,7 @@ export default function DashboardPage() {
 	const openDay = (date: string) =>
 		sheet.open({ start_date: date, end_date: date, ...scopeFilters })
 	return (
-		<div
-			ref={contentRef}
-			aria-busy={stale}
-			className={cn("reveal grid gap-5 md:gap-6", dim && STALE_MONTH_CLASS)}
-		>
+		<>
 			{active === false ? <DemoOffer /> : null}
 			{period.is_future ? (
 				<div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-muted/20 p-4">
@@ -245,115 +267,106 @@ export default function DashboardPage() {
 					</CardContent>
 				</Card>
 			</div>
-			{!period.is_future ? (
-				<>
-					{stage > 0 ? (
-						<CategoryHistoryChart
-							key={`${dataMonth}-${dataYear}`}
-							categories={scopedCategories}
-							months={data.comparison_history}
-							through={period.through}
-							monthlyBudgetIds={scope === "all" ? null : scopedBudgetIds}
-							recordHref={categoryRecordHref}
-							badge={
-								<ScopeLabel
-									scope={scope === "all" ? "All budgets" : scopeLabel}
-									color={scopeColor}
-								/>
-							}
+			{!period.is_future && stage > 0 ? (
+				<CategoryHistoryChart
+					key={`${dataMonth}-${dataYear}`}
+					categories={scopedCategories}
+					months={data.comparison_history}
+					through={period.through}
+					monthlyBudgetIds={scope === "all" ? null : scopedBudgetIds}
+					recordHref={categoryRecordHref}
+					badge={
+						<ScopeLabel
+							scope={scope === "all" ? "All budgets" : scopeLabel}
+							color={scopeColor}
 						/>
-					) : null}
-					{stage > 1 ? (
-						<div className="grid gap-5 lg:grid-cols-2">
-							<Card className="min-w-0">
-								<CardHeader>
-									<ScopedCardTitle
-										scope={scope === "all" ? "All budgets" : scopeLabel}
-										color={scopeColor}
-									>
-										Spending calendar
-									</ScopedCardTitle>
-								</CardHeader>
-								<CardContent>
-									<SpendingCalendar
-										month={dataMonth}
-										year={dataYear}
-										daily={scopedDaily}
-										through={period.through}
-										onSelect={openDay}
-									/>
-								</CardContent>
-							</Card>
-							<Card className="min-w-0">
-								<CardHeader>
-									<ScopedCardTitle
-										scope={scope === "all" ? "All budgets" : scopeLabel}
-										color={scopeColor}
-									>
-										Biggest changes
-									</ScopedCardTitle>
-									<CardDescription>
-										Categories that moved most against your usual spending.
-									</CardDescription>
-								</CardHeader>
-								<CardContent>
-									<CategoryMovers
-										categories={scopedCategories}
-										comparisonCount={scopedComparisonCount}
-										recordHref={categoryRecordHref}
-									/>
-								</CardContent>
-							</Card>
-						</div>
-					) : null}
-					{stage > 2 ? (
-						<Card className="min-w-0">
-							<CardHeader>
-								<ScopedCardTitle scope="All budgets">
-									Surplus / shortfall
-								</ScopedCardTitle>
-								<CardDescription>
-									Cumulative income minus all personal spending
-								</CardDescription>
-							</CardHeader>
-							<CardContent>
-								<TotalSpendingChart
-									data={series}
-									history={data.history}
-									month={dataMonth}
-									year={dataYear}
-								/>
-							</CardContent>
-						</Card>
-					) : null}
-					{stage > 3 ? (
-						<Card>
-							<CardHeader>
-								<ScopedCardTitle scope="All budgets">
-									Spending by day
-								</ScopedCardTitle>
-								<CardDescription>
-									Net daily spending across all Monthly Budgets, refunds included.
-								</CardDescription>
-							</CardHeader>
-							<CardContent>
-								<DailySpendingChart
-									rows={monthlyBudgetDailyData.rows}
-									monthlyBudgets={dailyLines}
-									month={dataMonth}
-									year={dataYear}
-								/>
-							</CardContent>
-						</Card>
-					) : null}
-
-					{stage > 4 ? <InvestmentRow summary={summary} /> : null}
-				</>
+					}
+				/>
 			) : null}
-			<RecordsSheet />
-		</div>
+			{!period.is_future && stage > 1 ? (
+				<div className="grid gap-5 lg:grid-cols-2">
+					<Card className="min-w-0">
+						<CardHeader>
+							<ScopedCardTitle
+								scope={scope === "all" ? "All budgets" : scopeLabel}
+								color={scopeColor}
+							>
+								Spending calendar
+							</ScopedCardTitle>
+						</CardHeader>
+						<CardContent>
+							<SpendingCalendar
+								month={dataMonth}
+								year={dataYear}
+								daily={scopedDaily}
+								through={period.through}
+								onSelect={openDay}
+							/>
+						</CardContent>
+					</Card>
+					<Card className="min-w-0">
+						<CardHeader>
+							<ScopedCardTitle
+								scope={scope === "all" ? "All budgets" : scopeLabel}
+								color={scopeColor}
+							>
+								Biggest changes
+							</ScopedCardTitle>
+							<CardDescription>
+								Categories that moved most against your usual spending.
+							</CardDescription>
+						</CardHeader>
+						<CardContent>
+							<CategoryMovers
+								categories={scopedCategories}
+								comparisonCount={scopedComparisonCount}
+								recordHref={categoryRecordHref}
+							/>
+						</CardContent>
+					</Card>
+				</div>
+			) : null}
+			{!period.is_future && stage > 2 ? (
+				<Card className="min-w-0">
+					<CardHeader>
+						<ScopedCardTitle scope="All budgets">Surplus / shortfall</ScopedCardTitle>
+						<CardDescription>
+							Cumulative income minus all personal spending
+						</CardDescription>
+					</CardHeader>
+					<CardContent>
+						<TotalSpendingChart
+							data={series}
+							history={data.history}
+							month={dataMonth}
+							year={dataYear}
+						/>
+					</CardContent>
+				</Card>
+			) : null}
+			{!period.is_future && stage > 3 ? (
+				<Card>
+					<CardHeader>
+						<ScopedCardTitle scope="All budgets">Spending by day</ScopedCardTitle>
+						<CardDescription>
+							Net daily spending across all Monthly Budgets, refunds included.
+						</CardDescription>
+					</CardHeader>
+					<CardContent>
+						<DailySpendingChart
+							rows={monthlyBudgetDailyData.rows}
+							monthlyBudgets={dailyLines}
+							month={dataMonth}
+							year={dataYear}
+						/>
+					</CardContent>
+				</Card>
+			) : null}
+
+			{!period.is_future && stage > 4 ? <InvestmentRow summary={summary} /> : null}
+		</>
 	)
-}
+})
 
 function DemoOffer() {
 	const [loading, setLoading] = useState(false)

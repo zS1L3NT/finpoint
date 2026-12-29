@@ -439,6 +439,14 @@ export async function expectHeldRead(page: Page) {
 	).toBe(true)
 }
 
+/** How many reads of the held store the app has asked for since `holdReads`. */
+export function heldReadCount(page: Page) {
+	return page.evaluate(() => {
+		const hold = (window as unknown as { __readHold: ReadHold }).__readHold
+		return hold.reads.filter(read => read.store === hold.store).length
+	})
+}
+
 /** Releases held reads and waits until the app's held reads have all answered. */
 export async function releaseReads(page: Page) {
 	await page.evaluate(() => {

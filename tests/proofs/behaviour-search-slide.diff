@@ -1,0 +1,12 @@
+diff --git a/src/components/table/data-table.tsx b/src/components/table/data-table.tsx
+--- a/src/components/table/data-table.tsx
++++ b/src/components/table/data-table.tsx
+@@ -354,7 +354,7 @@
+ 	}
+ 	// A search that drops unselected rows takes them out at once; the rows left still slide.
+ 	const holdTops = () => {
+-		if (closesAtOnce && !flipTopsRef.current) readTops()
++		if (!closesAtOnce && !enabled) readTops()
+ 	}
+ 
+ 	const cancelAll = () => {

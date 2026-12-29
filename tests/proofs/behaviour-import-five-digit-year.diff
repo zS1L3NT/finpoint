@@ -1,0 +1,11 @@
+diff --git a/src/logic/importer.ts b/src/logic/importer.ts
+--- a/src/logic/importer.ts
++++ b/src/logic/importer.ts
+@@ -383,7 +383,6 @@ function combineFiles(files: RevolutRow[][], stored: StatementRow[]) {
+ 			if (shift && !Number.isNaN(row.time)) {
+ 				row.time -= shift
+ 				row.data.datetime = atMinute(row.time)
+-				if (!/^\d{4}-/.test(row.data.datetime)) row.time = Number.NaN
+ 			}
+ 			row.started = `${row.data.datetime}${row.started.slice(16)}`
+ 			const same = before.get(`${row.started}\n${row.key}`)?.shift()

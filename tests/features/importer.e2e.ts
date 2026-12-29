@@ -1,6 +1,7 @@
 // The importer: bank choice, file choice, rejected files, duplicates, Revolut pending rows, and the rate paid
 // for foreign money.
 import type { Page } from "@playwright/test"
+import * as XLSX from "xlsx"
 import { expect, test } from "../support/browser"
 import { pickOption, storedRows } from "../support/record-editing"
 
@@ -20,7 +21,24 @@ const dbs = (description = "WORKFLOW E2E IMPORT"): Upload => ({
 	),
 })
 
-const bank = (page: Page, name: "DBS" | "Revolut") =>
+/** A UOB workbook for t1-acc-uob with one row of -9.99 on 14 October 2026. */
+function workbook(): Upload {
+	const book = XLSX.utils.book_new()
+	const sheet = XLSX.utils.aoa_to_sheet([
+		["Account Number:", "t1-acc-uob"],
+		["Account Type:", "Savings"],
+		["Transaction Date", "Transaction Description", "Withdrawal", "Deposit"],
+		["14 Oct 2026", "WORKBOOK E2E IMPORT", 9.99, null],
+	])
+	XLSX.utils.book_append_sheet(book, sheet, "Statements")
+	return {
+		name: "uob.xlsx",
+		mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+		buffer: XLSX.write(book, { type: "buffer", bookType: "xlsx" }),
+	}
+}
+
+const bank = (page: Page, name: "DBS" | "UOB" | "Revolut") =>
 	page.getByRole("radiogroup", { name: "Bank" }).getByRole("radio", { name: new RegExp(name) })
 
 async function choose(page: Page, files: Upload[]) {
@@ -245,4 +263,57 @@ test("Importer: won with no exchange in the file asks what it cost, then imports
 		(await storedRows(page, "statements")).find(row => row.description === "Won from a friend"),
 	).toMatchObject({ amount: 7, currency: "KRW", native_amount: 7000 })
 	await expect(page.getByLabel("KRW amount", { exact: true })).toHaveCount(0)
+})
+
+test("Importer: the spreadsheet reader loads when a workbook is chosen, not with the page or for a CSV file", async ({
+	page,
+}) => {
+	const readers: string[] = []
+	page.on("response", async response => {
+		if (!new URL(response.url()).pathname.endsWith(".js")) return
+		const script = await response.text().catch(() => "")
+		if (script.includes("Unsupported ZIP Compression method")) readers.push(response.url())
+	})
+	await page.goto("/importer")
+	await bank(page, "UOB").click()
+	await choose(page, [dbs()])
+	await page.waitForLoadState("networkidle")
+	expect(readers).toEqual([])
+
+	await choose(page, [workbook()])
+	await expect.poll(() => readers.length).toBeGreaterThan(0)
+	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
+	await expect(page.getByText("1 new statement imported")).toBeVisible()
+	expect(
+		(await storedRows(page, "statements")).find(
+			row => row.description === "WORKBOOK E2E IMPORT",
+		),
+	).toMatchObject({ account_id: "t1-acc-uob", amount: -9.99, datetime: "2026-10-14 00:00" })
+})
+
+test("Importer: with no connection to load the spreadsheet reader it says so, and the same file imports once it is back", async ({
+	page,
+	context,
+}) => {
+	await page.goto("/importer")
+	await bank(page, "UOB").click()
+	await page.waitForLoadState("networkidle")
+	const before = await statementCount(page)
+
+	await context.setOffline(true)
+	await choose(page, [workbook()])
+	const submit = page.getByRole("button", { name: "Import 1 file", exact: true })
+	await submit.click()
+	await expect(
+		page.getByText(
+			"The spreadsheet reader could not be loaded. Check your connection and try again.",
+			{ exact: true },
+		),
+	).toBeVisible()
+	expect(await statementCount(page)).toBe(before)
+
+	await context.setOffline(false)
+	await submit.click()
+	await expect(page.getByText("1 new statement imported")).toBeVisible()
+	expect(await statementCount(page)).toBe(before + 1)
 })

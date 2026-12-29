@@ -1,11 +1,11 @@
 diff --git a/src/components/dialogs/record-form-fields.tsx b/src/components/dialogs/record-form-fields.tsx
 --- a/src/components/dialogs/record-form-fields.tsx
 +++ b/src/components/dialogs/record-form-fields.tsx
-@@ -750,7 +750,6 @@
- 												<AmountField
- 													id={field.name}
- 													ariaLabel="Amount"
--													placeholder="0.00"
- 													usualSign={usualSign}
- 													value={field.state.value}
- 													errors={errors}
+@@ -803,7 +803,6 @@
+ 														<AmountField
+ 															id={field.name}
+ 															ariaLabel="Amount"
+-															placeholder="0.00"
+ 															usualSign={usualSign}
+ 															value={field.state.value}
+ 															errors={errors}

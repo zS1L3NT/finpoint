@@ -39,12 +39,9 @@ export function parseMonthlyFilters(params: ParamSource): MonthlyFilters {
 
 export async function getMonthlyRecords(month: string, year: number, filters: MonthlyFilters = {}) {
 	const date = monthStart(month, year)
-	const today = DateTime.now().startOf("day")
-	const isCurrent = date.hasSame(today, "month")
-	const isFuture = date > today.startOf("month")
-	const actualEnd = isCurrent
-		? today.toFormat("yyyy-MM-dd")
-		: date.endOf("month").toFormat("yyyy-MM-dd")
+	const now = DateTime.now()
+	const today = now.toFormat("yyyy-MM-dd")
+	const isCurrent = date.hasSame(now, "month")
 
 	const startDate = filters.start_date ?? date.toFormat("yyyy-MM-dd")
 	const endDate = filters.end_date ?? date.endOf("month").toFormat("yyyy-MM-dd")
@@ -61,9 +58,10 @@ export async function getMonthlyRecords(month: string, year: number, filters: Mo
 	}
 
 	const records = await listRecords({ ...filters, start_date: startDate, end_date: endDate })
-
-	const actualRecords = isFuture ? [] : records.filter(r => r.datetime.slice(0, 10) <= actualEnd)
-	const futureRecords = records.filter(r => !actualRecords.includes(r))
+	const actualRecords: typeof records = []
+	const futureRecords: typeof records = []
+	for (const r of records)
+		(r.datetime.slice(0, 10) <= today ? actualRecords : futureRecords).push(r)
 	const monthlyBudget = filters.monthly_budget_id
 		? ((await db.monthly_budgets.get(filters.monthly_budget_id)) ?? null)
 		: null
@@ -73,8 +71,8 @@ export async function getMonthlyRecords(month: string, year: number, filters: Mo
 		year,
 		period: {
 			is_current: isCurrent,
-			is_future: isFuture,
-			through: isCurrent ? today.toFormat("yyyy-MM-dd") : null,
+			is_future: date > now,
+			through: isCurrent ? today : null,
 		},
 		records: actualRecords,
 		future_records: futureRecords,

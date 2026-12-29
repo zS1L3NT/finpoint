@@ -1,0 +1,12 @@
+diff --git a/app/accounts/page.tsx b/app/accounts/page.tsx
+--- a/app/accounts/page.tsx
++++ b/app/accounts/page.tsx
+@@ -35,7 +35,7 @@
+ 
+ 	const { query: typed, restored, handleQueryChange } = usePaginatedTableState()
+ 
+-	const loaded = useLiveQuery(() => listAccounts(), [])
++	const loaded = useLiveQuery(() => listAccounts(typed), [typed])
+ 	const { list, query } = useDeferredList(
+ 		useMemo(() => ({ list: loaded, query: typed }), [loaded, typed]),
+ 		() => restored,

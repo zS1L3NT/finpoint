@@ -1,0 +1,190 @@
+{
+	"empty": {
+		"previews": [
+			[],
+			[],
+			[],
+			[],
+			[],
+			[],
+			[]
+		],
+		"hash": "13d3762759f75d63d3891cf465caa4fa9f118593a6a203afad986a4cf4686962"
+	},
+	"minimal": {
+		"previews": [
+			[],
+			[
+				{
+					"id": "only",
+					"datetime": "2026-10-03 12:00",
+					"description": "Orchid coffee merchant",
+					"amount": -20,
+					"account": "card"
+				}
+			],
+			[
+				{
+					"id": "only",
+					"datetime": "2026-10-03 12:00",
+					"description": "Orchid coffee merchant",
+					"amount": -20,
+					"account": "card"
+				}
+			],
+			[],
+			[],
+			[],
+			[]
+		],
+		"hash": "cf68afe485f46b1de699694f6a41ca29ac11eb443d35a9c9e2a889ac4b75e14c"
+	},
+	"adversarial": {
+		"previews": [
+			[],
+			{
+				"sha256": "ae9b8579385aaffe2d42521f605c33a679e661f539170ad4ef03043f4baf5b93"
+			},
+			{
+				"sha256": "cc26ac442b01af49cc8ad4350e9cf903022365eb81bfbda15e3af6e32e44201f"
+			},
+			[],
+			[],
+			[
+				{
+					"id": "mask",
+					"datetime": "2026-10-03 12:00",
+					"description": " POS XXXX-XXXX-XXXX-4444 and XXXX-XXXX-XXXX-8888 COFFEE  ",
+					"amount": -20,
+					"account": "Card café"
+				}
+			],
+			[]
+		],
+		"hash": "facebe050a360af91e04308e3f4b8c6ad91c430c54930dd5cac86f7ed872c1bf"
+	},
+	"dismissed": {
+		"previews": [
+			[],
+			{
+				"sha256": "ae9b8579385aaffe2d42521f605c33a679e661f539170ad4ef03043f4baf5b93"
+			},
+			{
+				"sha256": "cc26ac442b01af49cc8ad4350e9cf903022365eb81bfbda15e3af6e32e44201f"
+			},
+			[],
+			[],
+			[
+				{
+					"id": "mask",
+					"datetime": "2026-10-03 12:00",
+					"description": " POS XXXX-XXXX-XXXX-4444 and XXXX-XXXX-XXXX-8888 COFFEE  ",
+					"amount": -20,
+					"account": "Card café"
+				}
+			],
+			[]
+		],
+		"hash": "e70314e356467ad7bf7cd7e7a110d6a6f03969b45f508519b047a90fe3c1c78a"
+	},
+	"corpus": {
+		"previews": [
+			[],
+			{
+				"sha256": "24ef5ebe5b2f9bc8b30ea2a76a450fef6bdc2c8004ffa799f9f3701c369c2cba"
+			},
+			{
+				"sha256": "661fe9817749a99a2c1db4c38261bd0152d93b686b53602fe588da2b8b0594ce"
+			},
+			[],
+			[],
+			[
+				{
+					"id": "mask",
+					"datetime": "2026-10-03 12:00",
+					"description": " POS XXXX-XXXX-XXXX-4444 and XXXX-XXXX-XXXX-8888 COFFEE  ",
+					"amount": -20,
+					"account": "Card café"
+				}
+			],
+			[]
+		],
+		"hash": "0b7be896be7ff5a9f370cc6f30dc76f73240fd79c24fba5927f89581ade30eee"
+	},
+	"generated": {
+		"previews": [
+			[],
+			{
+				"sha256": "8c64f763d797c2a6d2bd4221cdcf0917e1e3c351b4a568747a460a48783004e0"
+			},
+			{
+				"sha256": "c3243162d2a54705cfbd32710b9ca2468a6c765eb94c21963455546b22d8a2bb"
+			},
+			[],
+			[],
+			[
+				{
+					"id": "mask",
+					"datetime": "2026-10-03 12:00",
+					"description": " POS XXXX-XXXX-XXXX-4444 and XXXX-XXXX-XXXX-8888 COFFEE  ",
+					"amount": -20,
+					"account": "Card café"
+				}
+			],
+			[]
+		],
+		"hash": "9baf48bd9be597bca5f8771560d4059f548dbcb9507021ace421efbe95968f49"
+	},
+	"dense-1": {
+		"previews": [
+			[],
+			{
+				"sha256": "ae9b8579385aaffe2d42521f605c33a679e661f539170ad4ef03043f4baf5b93"
+			},
+			{
+				"sha256": "08a880e9c9b5a45abe06762389b5d0cef71b7287c15d254ced9d4a7aec78daf7"
+			},
+			{
+				"sha256": "ef0283d7c3c0009c43b86ebc0c143021de5b2188946afdfa50a844eec2215c15"
+			},
+			[],
+			[
+				{
+					"id": "mask",
+					"datetime": "2026-10-03 12:00",
+					"description": " POS XXXX-XXXX-XXXX-4444 and XXXX-XXXX-XXXX-8888 COFFEE  ",
+					"amount": -20,
+					"account": "Card café"
+				}
+			],
+			[]
+		],
+		"hash": "86dc89862902baf78a268be48898198b1739997a2ff39751d03b86792078cac1"
+	},
+	"dense-3": {
+		"previews": [
+			[],
+			{
+				"sha256": "ae9b8579385aaffe2d42521f605c33a679e661f539170ad4ef03043f4baf5b93"
+			},
+			{
+				"sha256": "96e066476856c63fa928cfdfe7b13b1e69bb72b799a8e079732f21d1c1acedbe"
+			},
+			{
+				"sha256": "608eb0110b637cacdabb88c9d133a787c42f29eeef05a1191427bcfa366e9332"
+			},
+			[],
+			[
+				{
+					"id": "mask",
+					"datetime": "2026-10-03 12:00",
+					"description": " POS XXXX-XXXX-XXXX-4444 and XXXX-XXXX-XXXX-8888 COFFEE  ",
+					"amount": -20,
+					"account": "Card café"
+				}
+			],
+			[]
+		],
+		"hash": "da1ea1b53421afc06691f1e542ca9544ea51b933a173b2b876a9d0d199f1e183"
+	}
+}

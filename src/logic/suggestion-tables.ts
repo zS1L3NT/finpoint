@@ -1,13 +1,15 @@
 // Owns: the one Dexie read behind every suggestion: the tables the engine learns from.
 // Invariants: Records come back as the learner reads them, with their Locations as typed text and
-// their effective Treatment and Monthly Budget resolved; nothing is cached here.
+// their effective Treatment and Monthly Budget resolved; nothing is cached here; every Dexie read
+// happens before the first `turn`, so a live query that calls this still tracks them all.
 
 import { db } from "@/data/db"
+import { noSlices, type Turn } from "@/lib/time-slices"
 import { loadLocations } from "@/logic/locations"
 import { resolveRecordChoices } from "@/logic/record-choices"
-import type { SuggestionTables } from "@/logic/suggestion-engine"
+import type { LearnedRecord, SuggestionTables } from "@/logic/suggestion-engine"
 
-export async function loadSuggestionTables(): Promise<SuggestionTables> {
+export async function loadSuggestionTables(turn: Turn = noSlices): Promise<SuggestionTables> {
 	const [statements, records, allocations, categories, monthlyBudgets, locations] =
 		await Promise.all([
 			db.statements.toArray(),
@@ -17,18 +19,15 @@ export async function loadSuggestionTables(): Promise<SuggestionTables> {
 			db.monthly_budgets.toArray(),
 			loadLocations(),
 		])
-	return {
-		statements,
-		records: records.map(r => ({
-			...resolveRecordChoices(
-				r,
-				categories.find(c => c.id === r.category_id),
-			),
+	const categoryOf = new Map(categories.map(c => [c.id, c]))
+	const learned: LearnedRecord[] = []
+	for (const r of records) {
+		await turn()
+		learned.push({
+			...resolveRecordChoices(r, categoryOf.get(r.category_id)),
 			location: locations.text(r.location_id),
 			to_location: locations.text(r.to_location_id),
-		})),
-		allocations,
-		categories,
-		monthlyBudgets,
+		})
 	}
+	return { statements, records: learned, allocations, categories, monthlyBudgets }
 }

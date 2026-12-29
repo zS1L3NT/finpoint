@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test"
+import { instrument } from "../../scripts/bench-probe"
 import { IDS, type Row } from "../fixtures"
 import { expect, seed, test } from "../support/browser"
 import { expectModalExit, expectModalMotion } from "../support/modal-motion"
@@ -11,6 +12,7 @@ import {
 	computed,
 	createRecordFor,
 	expectHeldRead,
+	heldReadCount,
 	holdReads,
 	holdWrites,
 	markedPixels,
@@ -549,6 +551,54 @@ test("Record editor: removing an Allocation keeps the other card and its amount,
 	).toHaveText(/Contactless 1002/)
 	await page.reload()
 	await expect(preview).toContainText("$39.00 of $100.00 allocated")
+})
+
+/** A Record of `count` one-dollar Statements, one Allocation each. */
+function sharedBill(count: number) {
+	const id = `bill-${count}`
+	const parts = Array.from({ length: count }, (_, i) => `${id}-${i}`)
+	return {
+		statements: parts.map((part, index) => ({
+			id: part,
+			account_id: IDS.accounts.uob,
+			datetime: "2026-10-14 12:00",
+			description: `Part ${part}`,
+			amount: -1,
+			index: index + 1,
+			is_pending: 0,
+		})),
+		records: [{ ...withPeople(id, "14", []), title: `Bill of ${count}`, amount: -count }],
+		allocations: parts.map(statement_id => ({ statement_id, record_id: id, amount: -1 })),
+	}
+}
+
+test("Record editor: changing one Allocation's amount redraws that card, not every card", async ({
+	page,
+}) => {
+	const [few, many] = [sharedBill(2), sharedBill(40)]
+	await seed(
+		page,
+		populatedWith({
+			statements: [...few.statements, ...many.statements],
+			records: [...few.records, ...many.records],
+			allocations: [...few.allocations, ...many.allocations],
+		}),
+	)
+	await page.addInitScript(instrument)
+	const redrawn = async (id: string) => {
+		const dialog = await openRecordEditor(page, id)
+		const amount = dialog.getByLabel("Amount", { exact: true }).nth(1)
+		await expect(amount).toHaveValue("-1")
+		await page.evaluate(() => window.__bench.idle(500, 10_000))
+		await page.evaluate(() => window.__bench.begin())
+		await amount.press("ArrowUp")
+		await expect(amount).toHaveValue("-0.99")
+		await page.evaluate(() => window.__bench.idle(500, 10_000))
+		return page.evaluate(() => window.__bench.end().fibers)
+	}
+	const alone = await redrawn("bill-2")
+	expect(alone).toBeGreaterThan(0)
+	expect(await redrawn("bill-40")).toBeLessThan(alone * 1.5)
 })
 
 test("Record editor: no Analytics button, no partial-allocation bar and no Allocated or fully allocated line (D-063)", async ({
@@ -1443,7 +1493,7 @@ test("Statement search sheet: shows nothing while its query is held, then its re
 	await expect(sheet.getByRole("button", { name: /SHENG SIONG 9902/ })).toBeVisible()
 })
 
-test("Statement search sheet: keeps the earlier rows while a changed search resolves", async ({
+test("Statement search sheet: a changed search and a chosen Statement answer from the loaded Statements without reading them again", async ({
 	page,
 }) => {
 	const dialog = await openRecordEditor(page, IDS.records.partiallyAllocated)
@@ -1451,18 +1501,81 @@ test("Statement search sheet: keeps the earlier rows while a changed search reso
 	const sheet = page.getByRole("dialog", { name: "Allocate Statements to Record", exact: true })
 	const starbucks = sheet.getByRole("button", { name: /STARBUCKS 4455/ })
 	const sheng = sheet.getByRole("button", { name: /SHENG SIONG 9902/ })
+	const grab = sheet.getByRole("button", { name: /GRAB RIDE 771/ })
 	await sheet.getByLabel("Search Statements").fill("STARBUCKS")
 	await expect(starbucks).toBeVisible()
 	await expect(sheng).toHaveCount(0)
+
 	await holdReads(page, "statements")
-	await sheet.getByLabel("Search Statements").fill("SHENG SIONG")
 	await expectHeldRead(page)
-	await expect(starbucks).toBeVisible()
-	await expect(sheng).toHaveCount(0)
-	await expect(sheet.getByText(/No allocable Statements/)).toHaveCount(0)
-	await releaseReads(page)
+	const reads = await heldReadCount(page)
+	await sheet.getByLabel("Search Statements").fill("SHENG SIONG")
 	await expect(sheng).toBeVisible()
 	await expect(starbucks).toHaveCount(0)
+	await sheet.getByLabel("Search Statements").fill("no such Statement")
+	await expect(sheet.getByText("No Statements available to allocate.")).toBeVisible()
+	await sheet.getByLabel("Search Statements").fill("grab")
+	await expect(grab).toHaveCount(2)
+	await grab.first().click()
+	await expect(sheet.getByText("1 Statement selected for Allocation")).toBeVisible()
+	await expect(grab).toHaveCount(1)
+	expect(await heldReadCount(page), "no further read of the Statements").toBe(reads)
+	await releaseReads(page)
+	await expect(grab).toHaveCount(1)
+})
+
+test("Statement search sheet: exact amounts come first and are counted, in every search, and another tab's Statement joins them", async ({
+	page,
+}) => {
+	// Hawker Dinner has 35.00 left of its 60.00.
+	const statement = (id: string, day: string, amount: number) => ({
+		id,
+		account_id: IDS.accounts.dbs,
+		datetime: `2026-10-${day} 12:00`,
+		description: `Exact probe ${id}`,
+		amount,
+		index: 1,
+		is_pending: 0,
+	})
+	await seed(
+		page,
+		populatedWith({
+			statements: [
+				statement("newest", "14", -9),
+				statement("exact-new", "04", -35),
+				statement("exact-old", "02", -35),
+				statement("oldest", "01", -9),
+			],
+		}),
+	)
+	const dialog = await openRecordEditor(page, IDS.records.partiallyAllocated)
+	await dialog.getByRole("button", { name: "Allocate Statement", exact: true }).click()
+	const sheet = page.getByRole("dialog", { name: "Allocate Statements to Record", exact: true })
+	const probes = async () =>
+		(await sheet.getByRole("listitem").allInnerTexts()).map(
+			text => text.match(/^Exact probe (\S+)/)?.[1] ?? "other",
+		)
+	await expect(sheet.getByText("Needs -$35.00 · 2 exact matches")).toBeVisible()
+	expect((await probes()).slice(0, 3)).toEqual(["exact-new", "exact-old", "newest"])
+	await sheet.getByLabel("Search Statements").fill("probe")
+	await expect.poll(probes).toEqual(["exact-new", "exact-old", "newest", "oldest"])
+	await sheet.getByLabel("Search Statements").fill("probe exact-old")
+	await expect.poll(probes).toEqual(["exact-old"])
+	await expect(sheet.getByText("Needs -$35.00 · 1 exact match")).toBeVisible()
+	await sheet.getByLabel("Search Statements").fill("probe")
+	await expect.poll(probes).toHaveLength(4)
+
+	const other = await page.context().newPage()
+	await other.goto("/statements")
+	await other.getByRole("button", { name: "Create Statement", exact: true }).click()
+	const entry = other.getByRole("dialog", { name: "Create Statement" })
+	await entry.getByLabel("Description", { exact: true }).fill("Exact probe second-tab")
+	await entry.getByLabel("Amount", { exact: true }).fill("-35")
+	await entry.getByRole("button", { name: "Create Statement", exact: true }).click()
+	await expect(entry).toHaveCount(0)
+	await other.close()
+	await expect.poll(probes).toEqual(["second-tab", "exact-new", "exact-old", "newest", "oldest"])
+	await expect(sheet.getByText("Needs -$35.00 · 3 exact matches")).toBeVisible()
 })
 
 // ---------------------------------------------------------------------------------------------
@@ -1508,6 +1621,178 @@ test("Record creator: Title, People and Location suggestions list only what the 
 		"Tampines Mall",
 		"Use “Tam”",
 	])
+})
+
+test("Record creator: an arrow key in a short Title list redraws two options, not every one", async ({
+	page,
+}) => {
+	const titles = Array.from({ length: 60 }, (_, i) => `Lunch ${String(i + 1).padStart(3, "0")}`)
+	await seed(
+		page,
+		populatedWith({
+			records: titles.map((title, i) => ({ ...withPeople(`lunch-${i}`, "01", []), title })),
+		}),
+	)
+	await page.addInitScript(instrument)
+	const dialog = await openRecordCreator(page)
+	const field = dialog.getByLabel("Title", { exact: true })
+	const expectActive = async (name: string) => {
+		const id = await page.getByRole("option", { name, exact: true }).getAttribute("id")
+		await expect(field).toHaveAttribute("aria-activedescendant", id ?? "")
+	}
+	await field.fill("Lunch")
+	await expect(page.getByRole("option")).toHaveCount(61)
+	await field.press("ArrowDown")
+	await expectActive("Lunch 002")
+	await page.evaluate(() => window.__bench.idle(500, 10_000))
+	await page.evaluate(() => window.__bench.begin())
+	await field.press("ArrowDown")
+	await expectActive("Lunch 003")
+	await page.evaluate(() => window.__bench.idle(500, 10_000))
+	const redrawn = await page.evaluate(() => window.__bench.end().fibers)
+	expect(redrawn).toBeGreaterThan(0)
+	expect(redrawn).toBeLessThan(60)
+})
+
+test("Record creator: hundreds of matching Titles mount only the ones in view, and every one is reached by scrolling and by keyboard", async ({
+	page,
+}) => {
+	const titles = Array.from({ length: 400 }, (_, i) => `Lunch ${String(i + 1).padStart(3, "0")}`)
+	await seed(
+		page,
+		populatedWith({
+			records: titles.map((title, i) => ({ ...withPeople(`lunch-${i}`, "01", []), title })),
+		}),
+	)
+	await page.addInitScript(instrument)
+	const dialog = await openRecordCreator(page)
+	const field = dialog.getByLabel("Title", { exact: true })
+	const list = page.getByRole("listbox")
+	const options = page.getByRole("option")
+	const use = page.getByRole("option", { name: "Use “Lunch”", exact: true })
+
+	await page.evaluate(() => window.__bench.idle(500, 10_000))
+	await page.evaluate(() => window.__bench.begin())
+	await field.fill("Lunch")
+	await expect(options.first()).toHaveText("Lunch 001")
+	await expect(options.first()).toHaveAttribute("aria-setsize", "401")
+	await page.evaluate(() => window.__bench.idle(500, 10_000))
+	// Not even for a moment while the list opens: each option draws several components.
+	expect(await page.evaluate(() => window.__bench.end().fibers)).toBeLessThan(800)
+	await expect(options.first()).toHaveAttribute("aria-posinset", "1")
+	expect(await options.count()).toBeLessThan(60)
+
+	// A page at a time, the way a wheel goes down the list, every Title and the new one pass by.
+	const seen = new Set<string>()
+	await expect
+		.poll(
+			async () => {
+				for (const text of await options.allTextContents()) seen.add(text)
+				await list.evaluate(element => {
+					element.scrollTop += element.clientHeight
+				})
+				return seen.size
+			},
+			{ intervals: [50], timeout: 30_000 },
+		)
+		.toBe(401)
+	expect([...seen]).toEqual([...titles, "Use “Lunch”"])
+	await expect(use).toBeInViewport()
+	await page.getByRole("option", { name: "Lunch 398", exact: true }).click()
+	await expect(field).toHaveValue("Lunch 398")
+	await expect(list).toHaveCount(0)
+
+	// Up from the first option wraps to the last, far from the rows that were mounted.
+	await field.fill("Lunch")
+	await expect(page.getByRole("option", { name: "Lunch 001", exact: true })).toBeInViewport()
+	await field.press("ArrowUp")
+	await expect(use).toBeInViewport()
+	await field.press("ArrowUp")
+	await field.press("Enter")
+	await expect(field).toHaveValue("Lunch 400")
+	await expect(list).toHaveCount(0)
+
+	await field.fill("Lunch")
+	await expect(page.getByRole("option", { name: "Lunch 001", exact: true })).toBeInViewport()
+	for (let i = 0; i < 40; i++) await field.press("ArrowDown")
+	await expect(page.getByRole("option", { name: "Lunch 041", exact: true })).toBeInViewport()
+	await field.press("Enter")
+	await expect(field).toHaveValue("Lunch 041")
+})
+
+test("Record creator: Enter picks the highlighted Title after the list has scrolled away from it", async ({
+	page,
+}) => {
+	const titles = Array.from({ length: 1200 }, (_, i) => `Lunch ${String(i + 1).padStart(3, "0")}`)
+	await seed(
+		page,
+		populatedWith({
+			records: titles.map((title, i) => ({ ...withPeople(`lunch-${i}`, "01", []), title })),
+		}),
+	)
+	const dialog = await openRecordCreator(page)
+	const field = dialog.getByLabel("Title", { exact: true })
+	const list = page.getByRole("listbox")
+	const option = (name: string) => page.getByRole("option", { name, exact: true })
+	/** The text of the option a screen reader is pointed at. */
+	const announced = async () => {
+		const id = await field.getAttribute("aria-activedescendant")
+		return page.evaluate(id => id && document.getElementById(id)?.textContent, id)
+	}
+	const scrollAway = async (first: string) => {
+		await expect(option(first)).toBeInViewport()
+		await list.evaluate(element => {
+			element.scrollTop = element.scrollHeight / 2
+		})
+		await expect(option(first)).not.toBeInViewport()
+		await expect(option("Lunch 402")).toBeInViewport()
+	}
+
+	await field.fill("Lunch")
+	await scrollAway("Lunch 001")
+	expect(await announced()).toBe("Lunch 001")
+	await field.press("Enter")
+	await expect(field).toHaveValue("Lunch 001")
+	await expect(list).toHaveCount(0)
+
+	// So does scrolling with the mouse on a highlighted option.
+	await field.fill("Lunch")
+	await expect(option("Lunch 001")).toBeInViewport()
+	await option("Lunch 003").hover()
+	await expect.poll(announced).toBe("Lunch 003")
+	await scrollAway("Lunch 001")
+	expect(await announced()).toBe("Lunch 003")
+	await field.press("Enter")
+	await expect(field).toHaveValue("Lunch 003")
+	await expect(list).toHaveCount(0)
+
+	// Typing on highlights the new first option and leaves the list scrolled.
+	await field.fill("Lunch")
+	await scrollAway("Lunch 001")
+	await field.press("End")
+	await field.pressSequentially(" 1")
+	await expect(option("Use “Lunch 1”")).toHaveAttribute("aria-setsize", "302")
+	await expect.poll(announced).toBe("Lunch 100")
+	await expect(option("Lunch 100")).not.toBeInViewport()
+	await field.press("Enter")
+	await expect(field).toHaveValue("Lunch 100")
+	await expect(list).toHaveCount(0)
+
+	// Up from the first option goes to the last, which Enter picks with no wait between them.
+	await field.fill("Lunch")
+	await expect(option("Lunch 001")).toBeInViewport()
+	await field.press("ArrowUp")
+	await field.press("Enter")
+	await expect(field).toHaveValue("Lunch")
+	await expect(list).toHaveCount(0)
+
+	await field.press("Backspace")
+	await expect(option("Lunch 001")).toBeInViewport()
+	for (let i = 0; i < 30; i++) {
+		await field.press("ArrowDown")
+		expect(await announced()).toBe(`Lunch ${String(i + 2).padStart(3, "0")}`)
+	}
+	await expect(option("Lunch 031")).toBeInViewport()
 })
 
 /** A Record of the populated workspace's shape naming `people`. */
@@ -1779,6 +2064,29 @@ test("Record editor: an Allocation card grows around its error, pushing the next
 				[frame.scaleX, frame.scaleY].map(scale => Math.round(scale * 1000) / 1000),
 				`${sample.text} is never squashed (${frame.time})`,
 			).toEqual([1, 1])
+})
+
+test("Record editor: typing an Allocation over its Statement slides the next card down as the note opens, instead of jumping it", {
+	tag: "@motion",
+}, async ({ page }) => {
+	await page.setViewportSize({ width: page.viewportSize()?.width ?? 1440, height: 1400 })
+	const dialog = await openRecordEditor(page, IDS.records.split)
+	// Newest Statement first: Contactless 1002's $40.00, then Contactless 1001's $60.00.
+	const amount = dialog.getByLabel("Amount", { exact: true }).nth(1)
+	await expect(amount).toHaveValue("-40")
+	const next = dialog.getByRole("button", {
+		name: "Remove Uniqlo Basics · Contactless 1001",
+		exact: true,
+	})
+	const { targets } = await record(page, [amount, next], () => amount.fill("-45"))
+	await expect(dialog.getByRole("status").filter({ hasText: "$5.00 over" })).toBeVisible()
+	const [own, following] = targets.map(samples => samples[0]?.frames ?? [])
+	const gaps = (following ?? []).flatMap(frame => {
+		const card = own?.find(other => other.time === frame.time)
+		return card ? [Math.round(frame.y - card.y)] : []
+	})
+	expect((gaps.at(-1) ?? 0) - (gaps[0] ?? 0), "the note pushes it down").toBeGreaterThan(4)
+	expect(new Set(gaps).size, `positions ${gaps.join(", ")}`).toBeGreaterThan(3)
 })
 
 test("Record creator: learned chips rise in after it opens, and appear without moving under reduced motion", {

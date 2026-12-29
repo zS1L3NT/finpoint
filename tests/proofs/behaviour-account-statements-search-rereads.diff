@@ -1,0 +1,11 @@
+--- a/app/accounts/[id]/page.tsx
++++ b/app/accounts/[id]/page.tsx
+@@ -46,7 +46,7 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
+ 	const chosen = search.get("currency")
+ 	const selected = currencies.find(({ currency = baseCurrency() }) => currency === chosen)
+ 	const code = selected && (selected.currency ?? baseCurrency())
+-	const statementsQuery = useLiveQuery(() => listStatements({ account_id: id }), [id])
++	const statementsQuery = useLiveQuery(() => listStatements({ account_id: id, query }), [id, query])
+ 	const list = useDeferredList(
+ 		useMemo(
+ 			() => ({ statementsQuery, query, chosen, pageSize, paginate }),

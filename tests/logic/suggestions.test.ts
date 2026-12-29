@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import Dexie, { liveQuery } from "dexie"
 import { DateTime } from "luxon"
 import { type AllocationRow, db, type RecordRow, type StatementRow } from "@/data/db"
 import { exportData } from "@/data/export-import"
@@ -8,10 +9,12 @@ import { suggestedStatementRules } from "@/logic/rule-suggestions"
 import { descriptionTokens } from "@/logic/similarity"
 import { saveStatementRule } from "@/logic/statement-rules"
 import { suggestionAccuracy } from "@/logic/suggestion-accuracy"
-import { recordSuggestions, similarStatements } from "@/logic/suggestions"
+import { prepareSuggestions, recordSuggestions, similarStatements } from "@/logic/suggestions"
 import { importWorkspace, loadDemoWorkspace } from "@/logic/workspace"
 import { workspace } from "../support/database"
 import { createMatchingRecords, createRecord } from "../support/record-writes"
+import { record as recordAnswers, serialize } from "../support/suggestions-recording"
+import recorded from "./suggestions.base.json"
 
 // Today is 15 October 2026 (NOW). Each test starts from a workspace with one Account, four
 // Categories and a Recurring Monthly Budget, and adds the history it learns from.
@@ -971,6 +974,20 @@ test("Suggestions: a proposed rule fills every field its Records agree on, and t
 	])
 })
 
+test("Suggestions: a longer phrase replaces a word inside it when it keeps nine in ten of its Records, and not below that", async () => {
+	for (let n = 0; n < 10; n++) {
+		const day = String(n + 10)
+		const music = { title: "Music", category_id: "subscriptions" }
+		await decided(n < 9 ? "SPOTIFY STOCKHOLM" : "SPOTIFY", music, `2026-10-${day} 12:00`)
+		await decided(n < 8 ? "GOJEK JAKARTA" : "GOJEK", {}, `2026-10-${day} 13:00`)
+	}
+
+	expect((await suggestedStatementRules()).map(rule => [rule.key, rule.agreeing])).toEqual([
+		["gojek", 10],
+		["spotify stockholm", 9],
+	])
+})
+
 test("Suggestions: a Treatment is suggested from the Records' own exceptions, never from Category defaults", async () => {
 	for (let n = 1; n <= 5; n++) {
 		await decided(
@@ -1197,3 +1214,341 @@ test("Suggestions: a Statement that is over has no similar Statements and is nev
 	expect(await similarStatements([other])).toEqual([])
 	expect(await similarStatements([over])).toEqual([])
 })
+
+const settled = async (done: () => boolean) => {
+	for (let waited = 0; waited < 1000 && !done(); waited += 10)
+		await new Promise(resolve => setTimeout(resolve, 10))
+	return done()
+}
+
+test("Suggestions: a Record saved after an answer is learned from in the next one", async () => {
+	for (let day = 1; day <= 4; day++)
+		await decided(`NOODLE HOUSE ${day}`, { title: "Noodles" }, `2026-09-0${day} 12:00`)
+	const next = await arrives("NOODLE HOUSE 9", { datetime: "2026-10-09 12:00" })
+	expect(chip((await recordSuggestions({ statementIds: [next] })).chips, "title")).toEqual([
+		"Noodles",
+	])
+
+	for (let day = 1; day <= 9; day++)
+		await decided(`NOODLE HOUSE ${day}`, { title: "Ramen" }, `2026-10-0${day} 12:00`)
+
+	expect(chip((await recordSuggestions({ statementIds: [next] })).chips, "title")[0]).toBe(
+		"Ramen",
+	)
+})
+
+test("Suggestions: a Record saved while the first answer is being worked out is in the next one", async () => {
+	for (let day = 1; day <= 4; day++)
+		await decided(`NOODLE HOUSE ${day}`, { title: "Noodles" }, `2026-09-0${day} 12:00`)
+	const next = await arrives("NOODLE HOUSE 9", { datetime: "2026-10-09 12:00" })
+
+	const preparing = prepareSuggestions()
+	for (let day = 1; day <= 9; day++)
+		await decided(`NOODLE HOUSE ${day}`, { title: "Ramen" }, `2026-10-0${day} 12:00`)
+	await preparing
+
+	expect(chip((await recordSuggestions({ statementIds: [next] })).chips, "title")[0]).toBe(
+		"Ramen",
+	)
+})
+
+test("Suggestions: questions asked together get the answer asked alone", async () => {
+	for (let day = 1; day <= 6; day++)
+		await decided(`NOODLE HOUSE ${day}`, { title: "Noodles" }, `2026-09-0${day} 12:00`)
+	const next = await arrives("NOODLE HOUSE 9", { datetime: "2026-10-09 12:00" })
+
+	const [first, second] = await Promise.all([
+		recordSuggestions({ statementIds: [next] }),
+		recordSuggestions({ statementIds: [next], title: "Noodles" }),
+		prepareSuggestions(),
+	])
+
+	expect(first).toEqual(await recordSuggestions({ statementIds: [next] }))
+	expect(second).toEqual(await recordSuggestions({ statementIds: [next], title: "Noodles" }))
+})
+
+test("Suggestions: an answer is worked out again only after a table it reads changes", async () => {
+	for (let day = 1; day <= 4; day++)
+		await decided(`NOODLE HOUSE ${day}`, { title: "Noodles" }, `2026-09-0${day} 12:00`)
+	const next = await arrives("NOODLE HOUSE 9", { datetime: "2026-10-09 12:00" })
+	let read = 0
+	const count = (row: unknown) => {
+		read++
+		return row
+	}
+	db.records.hook("reading", count)
+	try {
+		await recordSuggestions({ statementIds: [next] })
+		expect(read).toBeGreaterThan(0)
+
+		read = 0
+		await recordSuggestions({ statementIds: [next], title: "Noodles" })
+		await db.accounts.update("a", { name: "Renamed" })
+		await recordSuggestions({ statementIds: [next] })
+		expect(read).toBe(0)
+
+		await db.records.update((await db.records.toCollection().first())?.id ?? "", {
+			title: "Ramen",
+		})
+		read = 0
+		await recordSuggestions({ statementIds: [next] })
+		expect(read).toBeGreaterThan(0)
+	} finally {
+		db.records.hook("reading").unsubscribe(count)
+	}
+})
+
+test("Suggestions: a Record saved while a long build is under way is in its answer", {
+	timeout: 30_000,
+}, async () => {
+	const statements = Array.from({ length: 700 }, (_, i) =>
+		statement(`NOODLE HOUSE ${i}`, { datetime: "2026-05-01 12:00" }),
+	)
+	const records = statements.map(s => record({ title: "Noodles", datetime: s.datetime }))
+	await db.statements.bulkAdd(statements)
+	await db.records.bulkAdd(records)
+	await db.allocations.bulkAdd(
+		records.map((r, i) => ({
+			statement_id: statements[i]?.id ?? "",
+			record_id: r.id,
+			amount: -15,
+		})),
+	)
+	const next = await arrives("NOODLE HOUSE 9999", { datetime: "2026-10-09 12:00" })
+	let yields = 0
+	const scheduler = {
+		yield: async () => {
+			if (!yields++) await db.records.toCollection().modify({ title: "Ramen" })
+		},
+	}
+	Object.assign(globalThis, { scheduler })
+	try {
+		const answer = await recordSuggestions({ statementIds: [next] })
+
+		expect(yields).toBeGreaterThan(1)
+		expect(chip(answer.chips, "title")[0]).toBe("Ramen")
+	} finally {
+		Reflect.deleteProperty(globalThis, "scheduler")
+	}
+})
+
+test("Suggestions: warming them up waits for an idle browser, and an answer being waited for does not", {
+	timeout: 30_000,
+}, async () => {
+	const statements = Array.from({ length: 700 }, (_, i) =>
+		statement(`NOODLE HOUSE ${i}`, { datetime: "2026-05-01 12:00" }),
+	)
+	const records = statements.map(s => record({ title: "Noodles", datetime: s.datetime }))
+	await db.statements.bulkAdd(statements)
+	await db.records.bulkAdd(records)
+	await db.allocations.bulkAdd(
+		records.map((r, i) => ({
+			statement_id: statements[i]?.id ?? "",
+			record_id: r.id,
+			amount: -15,
+		})),
+	)
+	const calls = { idle: 0, next: 0 }
+	Object.assign(globalThis, {
+		scheduler: { yield: () => Promise.resolve(calls.next++) },
+		requestIdleCallback: (run: (idle: { timeRemaining: () => number }) => void) => {
+			calls.idle++
+			setTimeout(() => run({ timeRemaining: () => 8 }))
+		},
+	})
+	try {
+		await prepareSuggestions()
+		expect(calls.idle).toBeGreaterThan(0)
+		expect(calls.next).toBe(0)
+
+		await db.records.update(records[0]?.id ?? "", { title: "Ramen" })
+		await Promise.all([prepareSuggestions(), recordSuggestions({ statementIds: [] })])
+		expect(calls.next).toBeGreaterThan(0)
+	} finally {
+		Reflect.deleteProperty(globalThis, "scheduler")
+		Reflect.deleteProperty(globalThis, "requestIdleCallback")
+	}
+})
+
+test("Suggestions: an answer asked for during a warm-up does not wait for the browser to be idle", {
+	timeout: 30_000,
+}, async () => {
+	await db.statements.bulkAdd(
+		Array.from({ length: 700 }, (_, i) =>
+			statement(`NOODLE HOUSE ${i}`, { datetime: "2026-05-01 12:00" }),
+		),
+	)
+	const { promise: waitsForIdle, resolve: asleep } = Promise.withResolvers<void>()
+	// A browser that is never idle.
+	Object.assign(globalThis, { requestIdleCallback: () => asleep() })
+	Object.assign(globalThis.navigator, { scheduling: { isInputPending: () => true } })
+	try {
+		void prepareSuggestions()
+		await waitsForIdle
+		const outcome = await Promise.race([
+			recordSuggestions({ statementIds: [] }).then(() => "answered"),
+			new Promise(resolve => setTimeout(resolve, 10_000, "still waiting for idle time")),
+		])
+		expect(outcome).toBe("answered")
+	} finally {
+		Reflect.deleteProperty(globalThis, "requestIdleCallback")
+		Reflect.deleteProperty(globalThis.navigator, "scheduling")
+	}
+})
+
+test("Suggestions: after a read of the database fails once, the next request answers", async () => {
+	const read = db.categories.toArray
+	db.categories.toArray = () => {
+		db.categories.toArray = read
+		return Dexie.Promise.reject(new Error("The disk did not answer."))
+	}
+	try {
+		await expect(recordSuggestions({ statementIds: [] })).rejects.toThrow("did not answer")
+		await expect(recordSuggestions({ statementIds: [] })).resolves.toBeDefined()
+	} finally {
+		db.categories.toArray = read
+	}
+})
+
+test("Suggestions: an idle warm-up slice yields immediately when user input is pending", {
+	timeout: 30_000,
+}, async () => {
+	const statements = Array.from({ length: 80 }, (_, i) =>
+		statement(`NOODLE HOUSE ${i}`, { datetime: "2026-05-01 12:00" }),
+	)
+	const records = statements.map(s => record({ title: "Noodles", datetime: s.datetime }))
+	await db.statements.bulkAdd(statements)
+	await db.records.bulkAdd(records)
+	await db.allocations.bulkAdd(
+		records.map((r, i) => ({
+			statement_id: statements[i]?.id ?? "",
+			record_id: r.id,
+			amount: -15,
+		})),
+	)
+	let idleCalls = 0
+	let pendingRemaining = 3
+	const optionsSeen: Array<{ includeContinuous?: boolean } | undefined> = []
+	Object.assign(globalThis, {
+		requestIdleCallback: (run: (idle: { timeRemaining: () => number }) => void) => {
+			idleCalls++
+			setTimeout(() => run({ timeRemaining: () => 20 }))
+		},
+	})
+	Object.assign(globalThis.navigator, {
+		scheduling: {
+			isInputPending: (options?: { includeContinuous?: boolean }) => {
+				optionsSeen.push(options)
+				if (pendingRemaining > 0) {
+					pendingRemaining--
+					return true
+				}
+				return false
+			},
+		},
+	})
+	try {
+		await prepareSuggestions()
+		expect(idleCalls).toBeGreaterThanOrEqual(3)
+		expect(optionsSeen.some(o => o?.includeContinuous === true)).toBe(true)
+	} finally {
+		Reflect.deleteProperty(globalThis, "requestIdleCallback")
+		Reflect.deleteProperty(globalThis.navigator, "scheduling")
+	}
+})
+
+test("Suggestions: a live query over them shows a Record saved after its first answer", {
+	timeout: 15_000,
+}, async () => {
+	for (let day = 1; day <= 4; day++)
+		await decided(`NOODLE HOUSE ${day}`, { title: "Noodles" }, `2026-09-0${day} 12:00`)
+	const next = await arrives("NOODLE HOUSE 9", { datetime: "2026-10-09 12:00" })
+	const titles: unknown[] = []
+	const watching = liveQuery(
+		async () => chip((await recordSuggestions({ statementIds: [next] })).chips, "title")[0],
+	).subscribe({
+		next: title => titles.push(title),
+	})
+	expect(await settled(() => titles.at(-1) === "Noodles")).toBe(true)
+
+	for (let day = 1; day <= 9; day++)
+		await decided(`NOODLE HOUSE ${day}`, { title: "Ramen" }, `2026-10-0${day} 12:00`)
+
+	expect(await settled(() => titles.at(-1) === "Ramen")).toBe(true)
+	watching.unsubscribe()
+})
+
+test("Suggestions: a live query that finds them ready still runs again after a write to any table they read", {
+	timeout: 15_000,
+}, async () => {
+	for (let day = 1; day <= 4; day++)
+		await decided(`NOODLE HOUSE ${day}`, { title: "Noodles" }, `2026-09-0${day} 12:00`)
+	const next = await arrives("NOODLE HOUSE 9", { datetime: "2026-10-09 12:00" })
+	const writes: Record<string, () => Promise<unknown>> = {
+		statements: () => arrives("ANOTHER SHOP"),
+		records: () => db.records.add(record({ title: "Loose" })),
+		allocations: () =>
+			db.allocations.add({ statement_id: next, record_id: "none", amount: -1 }),
+		categories: () => db.categories.update("transport", { name: "Getting around" }),
+		monthly_budgets: () => db.monthly_budgets.update("recurring", { archived: true }),
+		locations: () => place("Elsewhere"),
+		settings: () => db.settings.put({ key: "default_location_country", value: "Japan" }),
+	}
+	await recordSuggestions({ statementIds: [next] })
+	const answers: unknown[] = []
+	const watching = liveQuery(() => recordSuggestions({ statementIds: [next] })).subscribe({
+		next: answer => answers.push(answer),
+	})
+	expect(await settled(() => answers.length === 1)).toBe(true)
+
+	const reran: Record<string, boolean> = {}
+	for (const [table, write] of Object.entries(writes)) {
+		const before = answers.length
+		await write()
+		reran[table] = await settled(() => answers.length > before)
+	}
+	watching.unsubscribe()
+
+	expect(reran).toEqual(Object.fromEntries(Object.keys(writes).map(table => [table, true])))
+})
+
+/**
+ * Every answer the learned suggestions gave at dfc4e416, recorded by
+ * tests/support/suggestions-baseline.ts: the Record chips and ranked titles and Locations, the
+ * similar Statements, the proposed rules and the accuracy readout, in values, order, reasons and ties.
+ */
+async function answersAsRecorded(name: keyof typeof recorded) {
+	const want = recorded[name]
+	const got = JSON.parse(serialize(await recordAnswers([name])))[name]
+
+	expect(got.records).toBe(want.records)
+	expect(got.statements).toBe(want.statements)
+	expect(got.suggestions).toEqual(want.suggestions)
+	expect(got.similar).toEqual(want.similar)
+	expect(got.rules).toEqual(want.rules)
+	expect(got.accuracy).toEqual(want.accuracy)
+}
+
+test("Suggestions: the empty workspace answers as recorded", { timeout: 120_000 }, () =>
+	answersAsRecorded("empty"),
+)
+
+test("Suggestions: the edge workspace answers as recorded", { timeout: 120_000 }, () =>
+	answersAsRecorded("edge"),
+)
+
+test("Suggestions: the fuzz-small workspace answers as recorded", { timeout: 120_000 }, () =>
+	answersAsRecorded("fuzz-small"),
+)
+
+test("Suggestions: the fuzz-medium workspace answers as recorded", { timeout: 120_000 }, () =>
+	answersAsRecorded("fuzz-medium"),
+)
+
+test("Suggestions: the fuzz-large workspace answers as recorded", { timeout: 120_000 }, () =>
+	answersAsRecorded("fuzz-large"),
+)
+
+test("Suggestions: the fuzz-dst workspace answers as recorded", { timeout: 120_000 }, () =>
+	answersAsRecorded("fuzz-dst"),
+)

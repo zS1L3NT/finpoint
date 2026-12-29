@@ -1,0 +1,11 @@
+diff --git a/src/components/dialogs/record-form-fields.tsx b/src/components/dialogs/record-form-fields.tsx
+--- a/src/components/dialogs/record-form-fields.tsx
++++ b/src/components/dialogs/record-form-fields.tsx
+@@ -629,6 +629,7 @@
+ }) {
+ 	// Framer measures a card only when its motion element renders, which the compiler would skip.
+ 	"use no memo"
++	useStore(store, state => state.values.statements)
+ 	const allocation = useStore(
+ 		store,
+ 		state => state.values.statements[index],

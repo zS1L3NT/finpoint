@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { RowEntrance } from "@/lib/motion"
 
 const SETTLE_MS = 900
@@ -28,11 +28,13 @@ export function useRowEntrance(loading: boolean, listKey: string, pageKey = "") 
 		entrance: "cascade",
 		rowsKey: `${pageKey}|${listKey}`,
 	})
-	let { entrance, rowsKey } = state
+	const settledFor = useRef<State | null>(null)
+	let entrance: RowEntrance = settledFor.current === state ? "fade" : state.entrance
+	let rowsKey = state.rowsKey
 
 	if (!loading && (state.listKey !== listKey || state.pageKey !== pageKey)) {
 		const samePage = state.pageKey === pageKey
-		const firstRows = state.listKey === "" && state.entrance === "cascade"
+		const firstRows = state.listKey === "" && entrance === "cascade"
 		if (samePage && !firstRows && isPureRemoval(state.listKey, listKey)) {
 			entrance = "fade"
 		} else {
@@ -43,13 +45,12 @@ export function useRowEntrance(loading: boolean, listKey: string, pageKey = "") 
 	}
 
 	useEffect(() => {
-		if (loading || entrance === "fade") return
-		const timer = setTimeout(
-			() => setState(current => ({ ...current, entrance: "fade" })),
-			SETTLE_MS,
-		)
+		if (loading || state.entrance === "fade" || settledFor.current === state) return
+		const timer = setTimeout(() => {
+			settledFor.current = state
+		}, SETTLE_MS)
 		return () => clearTimeout(timer)
-	}, [loading, entrance, listKey])
+	}, [loading, state])
 
 	return { entrance, rowsKey }
 }

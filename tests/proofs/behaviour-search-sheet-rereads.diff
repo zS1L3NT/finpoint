@@ -1,0 +1,13 @@
+--- a/src/components/sheets/search-sheet-shell.tsx
++++ b/src/components/sheets/search-sheet-shell.tsx
+@@ -73,8 +73,8 @@
+ 	const filtersKey = JSON.stringify(filters)
+ 	const data = useLiveQuery(async () => {
+ 		if (!isOpen) return null
+-		return { epoch, key: filtersKey, rows: await read(filters) }
+-	}, [isOpen, epoch, filtersKey])
++		return { epoch, key: filtersKey, rows: await read({ ...filters, query: deferredQuery || null }) }
++	}, [isOpen, epoch, filtersKey, deferredQuery])
+ 	const ready =
+ 		isOpen && data !== undefined && data !== null && data.epoch === epoch ? data : undefined
+ 	const stale = ready !== undefined && (deferredQuery !== query || ready.key !== filtersKey)

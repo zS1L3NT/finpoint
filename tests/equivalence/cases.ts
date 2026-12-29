@@ -198,8 +198,8 @@ const ROUTES: Screen[] = [
 		ready: {
 			all: [heading("Workflows"), { role: "region", name: /^Pending [Ss]tatements$/ }],
 			empty: [text(/^No [Pp]ending Statements/)],
-			populated: [{ role: "button", name: /^Pasar malam snacks Everyday Savings/ }],
-			dense: [{ role: "button", name: /^Dense pending 52 Dense Account 20/ }],
+			populated: [{ role: "button", name: /^Pasar malam snacks / }],
+			dense: [{ role: "button", name: /^Dense pending 52 / }],
 		},
 	},
 	{
@@ -209,8 +209,20 @@ const ROUTES: Screen[] = [
 		ready: {
 			all: [heading("Workflows"), { role: "radio", name: "Suggested" }],
 			empty: [text(/^No duplicates found/)],
-			populated: [heading("Vault · Tue, 6 Oct")],
-			dense: [heading("Dense Account 1 · Tue, 6 Oct")],
+			populated: [{ role: "button", name: /^DON DON DONKI / }],
+			dense: [{ role: "button", name: /^DENSE DUPLICATE 5544/ }],
+		},
+	},
+	// A phone shows the queue or the group, never both, so the group's own cases open it by address.
+	{
+		name: "allocator-duplicates-group",
+		path: "/allocator/duplicates?statement_id=t1-s-dup-a",
+		scenarios: P,
+		ready: {
+			all: [
+				heading("Workflows"),
+				{ role: "radio", name: "Keep DON DON DONKI PURCHASE 8821" },
+			],
 		},
 	},
 	{
@@ -246,7 +258,9 @@ const ROUTES: Screen[] = [
 		scenarios: ALL,
 		ready: {
 			all: [heading("Accounts"), { role: "searchbox", name: /^Search [Aa]ccounts$/ }],
-			empty: [text(/^No [Aa]ccounts yet\. Import a bank export to create one\.$/)],
+			empty: [
+				text(/^No [Aa]ccounts yet\. Import a bank export or create a Manual Account\.$/),
+			],
 			populated: [heading("Everyday Savings")],
 			dense: [heading("Dense Account 1")],
 		},
@@ -534,15 +548,19 @@ const CLICKS: Screen[] = [
 		listbox,
 	]),
 	click(
-		"allocator-duplicates",
+		"allocator-duplicates-group",
 		P,
 		"keep",
 		{ role: "radio", name: "Keep DON DON DONKI PURCHASE 8821" },
 		[text("Keeping 1, deleting 0")],
 	),
-	click("allocator-duplicates", P, "not-duplicates", { role: "button", name: "Not duplicates" }, [
-		text(/^No duplicates found/),
-	]),
+	click(
+		"allocator-duplicates-group",
+		P,
+		"not-duplicates",
+		{ role: "button", name: "Not duplicates" },
+		[text(/^No duplicates found/)],
+	),
 	click("allocator-duplicates", P, "view-filter", { role: "radio", name: "All same-day" }, [
 		url(/view=all/),
 	]),
@@ -553,9 +571,13 @@ const CLICKS: Screen[] = [
 		{ role: "combobox", name: /^Filter [Aa]ccount$/ },
 		[listbox],
 	),
-	click("allocator-duplicates", P, "row", { role: "link", name: "DON DON DONKI PURCHASE 8821" }, [
-		dialog("Statement"),
-	]),
+	click(
+		"allocator-duplicates-group",
+		P,
+		"row",
+		{ role: "link", name: "DON DON DONKI PURCHASE 8821" },
+		[dialog("Statement")],
+	),
 	// Statements and their previews
 	click("statements", EP, "create", { role: "button", name: "Create Statement" }, [
 		dialog("Create Statement"),

@@ -1,4 +1,5 @@
-import { beforeEach, expect, test } from "bun:test"
+import { beforeEach, expect, spyOn, test } from "bun:test"
+import { liveQuery } from "dexie"
 import { db, type StatementRow } from "@/data/db"
 import {
 	dismissDuplicatePair,
@@ -14,7 +15,7 @@ import {
 	separateBankCopy,
 	suggestedReplacementCounts,
 } from "@/logic/replacements"
-import { listStatements } from "@/logic/statements"
+import { getStatement, listStatements } from "@/logic/statements"
 import { workspace } from "../support/database"
 import { createRecord } from "../support/record-writes"
 import { validationFields as refused } from "../support/validation-errors"
@@ -267,4 +268,110 @@ test("Replace Pending: a copy marked not a match cannot replace while it has All
 	expect((await replacementCandidates("p", { scope: "all" })).data).toMatchObject([
 		{ id: "c", is_separate: true, can_replace: false },
 	])
+})
+
+test("Bank copy: checking one pair reads the Statements near it, not the whole workspace", async () => {
+	await add(
+		waiting("p"),
+		bank("c"),
+		...Array.from({ length: 200 }, (_, i) =>
+			bank(`old-${i}`, GRAB, { datetime: "2026-05-01 12:00" }),
+		),
+	)
+	let read = 0
+	const count = (row: StatementRow) => {
+		read++
+		return row
+	}
+	db.statements.hook("reading", count)
+	try {
+		await separateBankCopy("p", "c")
+	} finally {
+		db.statements.hook("reading").unsubscribe(count)
+	}
+	expect(read).toBeLessThan(10)
+})
+
+test("Bank copy: a long history of one amount is narrowed by date before any two Statements are compared", async () => {
+	const on = (i: number) => ({
+		datetime: `${new Date(Date.UTC(2020, 0, 1 + i * 7)).toISOString().slice(0, 10)} 12:00`,
+	})
+	await add(
+		...Array.from({ length: 200 }, (_, i) => [
+			waiting(`p-${i}`, GRAB, on(i)),
+			bank(`c-${i}`, GRAB, on(i)),
+		]).flat(),
+	)
+	const parsed = spyOn(Date, "parse")
+	try {
+		expect(Object.keys(await pairs())).toHaveLength(400)
+		expect(parsed.mock.calls.length).toBeLessThan(20_000)
+	} finally {
+		parsed.mockRestore()
+	}
+})
+
+test("Bank copy: open previews follow every write that makes, moves or breaks the pair", async () => {
+	const PAYEE = "Orchid coffee breakfast lunch"
+	await add(waiting("p", PAYEE), bank("other", "BOOKSHOP"))
+	const record = await lunch("Ride", "p")
+	const seen: Record<string, string | null | undefined> = {}
+	const watch = (key: string, read: () => Promise<string | null | undefined>) =>
+		liveQuery(read).subscribe(pair => {
+			seen[key] = pair
+		})
+	const open = [
+		watch("statement", async () => (await getStatement("p")).pending_pair),
+		watch("picked", async () => (await listStatements({ ids: ["p"] }))[0]?.pending_pair),
+		watch("record", async () => (await getRecord(record)).statements[0]?.pending_pair),
+	]
+	const shows = async (pair: string | null) => {
+		const expected = { statement: pair, picked: pair, record: pair }
+		for (let i = 0; i < 100 && !Bun.deepEquals(seen, expected); i++) await Bun.sleep(10)
+		expect(seen).toEqual(expected)
+	}
+	const corpus = Array.from({ length: 30 }, (_, i) =>
+		bank(`corpus-${i}`, "breakfast lunch unrelated", { account_id: "b", amount: -100 - i }),
+	)
+	try {
+		await shows(null)
+		await add(bank("c", PAYEE))
+		await shows("p")
+		for (const [away, back] of [
+			[{ datetime: "2026-10-20 12:00" }, { datetime: "2026-10-05 12:00" }],
+			[{ amount: -11 }, { amount: -10 }],
+			[{ account_id: "b" }, { account_id: "a" }],
+			[{ is_pending: 1 }, { is_pending: 0 }],
+			[{ description: "BOOKSHOP" }, { description: PAYEE }],
+		] satisfies [Partial<StatementRow>, Partial<StatementRow>][]) {
+			await db.statements.update("c", away)
+			await shows(null)
+			await db.statements.update("c", back)
+			await shows("p")
+		}
+		await separateBankCopy("p", "c")
+		await shows(null)
+		await restoreDuplicatePair("p", "c")
+		await shows("p")
+		await db.statements.update("c", { description: "Orchid coffee" })
+		await shows(null)
+		await add(...corpus)
+		await shows("p")
+		await db.statements.bulkDelete(corpus.map(s => s.id))
+		await shows(null)
+		await db.statements.update("c", { description: PAYEE })
+		await shows("p")
+		await db.statements.delete("c")
+		await shows(null)
+		await expect(
+			db.transaction("rw", db.statements, async () => {
+				await add(bank("c", PAYEE))
+				throw new Error("rolled back")
+			}),
+		).rejects.toThrow("rolled back")
+		await Bun.sleep(50)
+		await shows(null)
+	} finally {
+		for (const subscription of open) subscription.unsubscribe()
+	}
 })

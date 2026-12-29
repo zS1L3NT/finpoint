@@ -1,0 +1,13 @@
+diff --git a/biome.json b/biome.json
+index 5be2eeeb..5682508b 100644
+--- a/biome.json
++++ b/biome.json
+@@ -272,7 +272,7 @@
+ 		},
+ 		{
+ 			"includes": ["src/logic/**", "src/data/**"],
+-			"plugins": ["./lint/async-transaction.grit"]
++			"plugins": []
+ 		}
+ 	]
+ }

@@ -15,6 +15,7 @@ import {
 	ensureAccount,
 	getAccount,
 	listAccounts,
+	searchAccounts,
 	updateAccount,
 } from "@/logic/accounts"
 import { createStatement } from "@/logic/statements"
@@ -116,6 +117,17 @@ test("Accounts list: ordered by name whatever the bank, and searched by name, ba
 	expect((await listAccounts("DBS")).map(a => a.id)).toEqual(["dbs-2", "dbs"])
 	expect((await listAccounts("dbs-2")).map(a => a.id)).toEqual(["dbs-2"])
 	expect(await listAccounts("nothing")).toEqual([])
+})
+
+test("Accounts list: searching the loaded Accounts answers as reading them with the search does", async () => {
+	await ensureAccount("ocbc", "cash", "OCBC")
+	await imported("salary", "2026-10-01 09:00", 5200)
+	await edit("uob", { name: "One Card", closed: true })
+	const accounts = await listAccounts()
+	const loaded = structuredClone(accounts)
+	for (const query of [undefined, null, "", "  ", "  one ", "DBS", "dbs-2", "a", "nothing"])
+		expect(searchAccounts(accounts, query)).toEqual(await listAccounts(query))
+	expect(accounts).toEqual(loaded)
 })
 
 test("Account: renaming needs a name, and an import adds a missing Account once without renaming it", async () => {

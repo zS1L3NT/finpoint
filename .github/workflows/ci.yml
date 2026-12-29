@@ -103,6 +103,8 @@ jobs:
       matrix:
         include:
           - group: editing-and-lists
+            # The long Budget tests launch WebKit themselves.
+            browsers: chromium webkit
             files: tests/features/record-editor.e2e.ts tests/features/lists.e2e.ts
           - group: shell-and-budgets
             files: tests/features/shell.e2e.ts tests/features/budgets.e2e.ts

@@ -1,6 +1,7 @@
 // Owns: Category and Subcategory reads and writes, with each one's usage count.
 // Invariants: the Treatment defaults to Automatic (D-092); a Category with Records, Subcategories
-// or Statement Rules cannot be deleted; a stored default Monthly Budget stays once archived.
+// or Statement Rules cannot be deleted; a stored default Monthly Budget stays once archived; usage
+// is counted on the Category index, so a live list ignores Records that stay in their Category.
 
 import { db } from "@/data/db"
 import { TREATMENT_VALUES } from "@/lib/analytics"
@@ -45,10 +46,16 @@ export async function listCategories(): Promise<CategoryWithChildren[]> {
 	const categories = await db.categories.toArray()
 	const monthlyBudgets = await db.monthly_budgets.toArray()
 	const monthlyBudgetById = new Map(monthlyBudgets.map(b => [b.id, b]))
-	const counts = new Map<string, number>()
-	await db.records.each(record => {
-		counts.set(record.category_id, (counts.get(record.category_id) ?? 0) + 1)
-	})
+	const counts = new Map(
+		await db.transaction("r", db.records, async () =>
+			Promise.all(
+				categories.map(
+					async ({ id }) =>
+						[id, await db.records.where("category_id").equals(id).count()] as const,
+				),
+			),
+		),
+	)
 	const ruleCategories = new Set(
 		(await db.statement_rules.toArray()).map(rule => rule.actions.category_id?.value),
 	)

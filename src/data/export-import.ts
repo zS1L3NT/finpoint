@@ -5,7 +5,8 @@
 // currency, on the same side of zero as its SGD amount; a Monthly Budget keeps only id, name, colour, order and
 // archived, with no groups (D-091); an export reads every table in one transaction, so it is one
 // snapshot; a restore given a guard asks it inside the replacing transaction and, when refused,
-// replaces nothing.
+// replaces nothing; hashExport reuses a hash only for an export with the same text, never because
+// no write was seen.
 
 import Dexie from "dexie"
 import { DateTime } from "luxon"
@@ -28,6 +29,7 @@ import { hashSnapshot } from "@/data/snapshot-hash"
 import { TREATMENT_VALUES } from "@/lib/analytics"
 import { type ForeignMoney, isCurrency, type Money } from "@/lib/currencies"
 import { fitsInside, LOCATION_TYPES, type LocationType } from "@/lib/locations"
+import { timeSlices } from "@/lib/time-slices"
 import type { RuleField } from "@/types"
 
 export const EXPORT_VERSION = 14
@@ -94,6 +96,22 @@ export function downloadExport(data: FinpointExport): void {
 	anchor.click()
 	anchor.remove()
 	URL.revokeObjectURL(url)
+}
+
+let lastHash: { text: string; hash: Promise<string> } | null = null
+
+/** `hashSnapshot` of an export, computed again only when its settings or rows differ from the last one's. */
+export async function hashExport({ settings, tables }: FinpointExport): Promise<string> {
+	const turn = timeSlices()
+	const text = JSON.stringify([settings, tables])
+	if (lastHash?.text !== text) {
+		const entry = { text, hash: turn().then(() => hashSnapshot({ settings, tables })) }
+		lastHash = entry
+		entry.hash.catch(() => {
+			if (lastHash === entry) lastHash = null
+		})
+	}
+	return lastHash.hash
 }
 
 type RawBackup = Partial<Omit<FinpointExport, "settings">> & {
@@ -668,8 +686,9 @@ export async function importData(
 		async () => {
 			if (canReplace) {
 				const current = await exportData()
-				if (!(await canReplace(current, await Dexie.waitFor(hashSnapshot(current)))))
-					throw new LocalChangedError()
+				// Dexie can lose the transaction when hashExport runs inside it, so the hash runs outside.
+				const hash = await Dexie.waitFor(Dexie.ignoreTransaction(() => hashExport(current)))
+				if (!(await canReplace(current, hash))) throw new LocalChangedError()
 			}
 			for (const table of TABLES) {
 				await db.table(table).clear()
@@ -692,6 +711,7 @@ export async function clearAllData(): Promise<void> {
 		await db.meta.delete("seeded_v1")
 		await db.meta.delete("seeded_v2")
 	})
+	lastHash = null
 }
 
 export async function tableCounts(): Promise<Record<TableName, number>> {

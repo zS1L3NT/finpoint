@@ -4,12 +4,18 @@
 // for the pending Allocations; the pending Allocations move to the replacement and the Pending
 // Statement is deleted in one transaction; only a bank copy may have Allocations: it keeps them, and
 // the pending ones go only when the caller says so; the bank copy leads the candidates, and the rest rank by the Statement similarity model
-// (D-082), and suggestions follow the description or an equal amount, never a date window.
+// (D-082), suggestions follow the description or an equal amount, never a date window, and
+// suggestion counts apply that same eligibility rule over one full-corpus snapshot.
 
-import { db, type StatementRow } from "@/data/db"
+import { type AllocationRow, db, type StatementRow } from "@/data/db"
 import { duplicateStatementIds, removeStatementDismissals } from "@/logic/duplicates"
 import { paginateItems } from "@/logic/pagination"
-import { pendingPairs, separatePairs } from "@/logic/pending-copies"
+import {
+	type PendingPair,
+	pairStatements,
+	pendingPairs,
+	separatePairs,
+} from "@/logic/pending-copies"
 import { getRecord } from "@/logic/records"
 import { pairIds, pairKey, toCents } from "@/logic/shared"
 import { descriptionSimilarity, SAME_ACTIVITY } from "@/logic/similarity"
@@ -125,7 +131,8 @@ export async function replacePendingStatement(
 				.where("statement_id")
 				.equals(pendingId)
 				.toArray()
-			const isBankCopy = (await pendingPairs()).get(pendingId)?.copy_id === statementId
+			const isBankCopy =
+				(await pendingPairs([pending])).get(pendingId)?.copy_id === statementId
 			const { moving, blocking, removes_allocations } = weighAllocations(
 				isBankCopy && (removeAllocations || !pendingAllocations.length),
 				pendingAllocations,
@@ -156,7 +163,9 @@ export async function replacePendingStatement(
 
 export async function separateBankCopy(pendingId: string, copyId: string) {
 	await db.transaction("rw", [db.statements, db.duplicate_dismissals], async () => {
-		if ((await pendingPairs()).get(pendingId)?.copy_id !== copyId)
+		const pending = await db.statements.get(pendingId)
+		const pairs = await pendingPairs(pending ? [pending] : [])
+		if (pairs.get(pendingId)?.copy_id !== copyId)
 			throw new ValidationError({
 				statement: ["This is no longer the likely match. Check the list again."],
 			})
@@ -165,7 +174,8 @@ export async function separateBankCopy(pendingId: string, copyId: string) {
 	})
 }
 
-const enrich = (statements: StatementRow[]) => enrichStatements(statements, duplicateStatementIds)
+const enrich = (statements: StatementRow[], pairs: Map<string, PendingPair>) =>
+	enrichStatements(statements, duplicateStatementIds, async () => pairs)
 
 type ReplacementOptions = {
 	query?: string
@@ -174,134 +184,137 @@ type ReplacementOptions = {
 	per_page?: number
 }
 
-async function replacementSimilarity() {
-	const [statements, allocations, records] = await Promise.all([
+type ReplacementSnapshot = {
+	statementsById: Map<string, StatementRow>
+	confirmedByAccount: Map<string, StatementRow[]>
+	allocationsByStatement: Map<string, AllocationRow[]>
+	pairs: Map<string, PendingPair>
+	separate: Set<string>
+	similarity: (pendingId: string) => (statementId: string) => number
+}
+
+async function replacementSnapshot(): Promise<ReplacementSnapshot> {
+	const [statements, allocations, records, separate] = await Promise.all([
 		db.statements.toArray(),
 		db.allocations.toArray(),
 		db.records.toArray(),
+		separatePairs(),
 	])
-	const similarity = descriptionSimilarity(statements)
+	const statementsById = new Map<string, StatementRow>()
+	const confirmedByAccount = new Map<string, StatementRow[]>()
+	for (const statement of statements) {
+		statementsById.set(statement.id, statement)
+		if (statement.is_pending !== 0) continue
+		const list = confirmedByAccount.get(statement.account_id)
+		if (list) list.push(statement)
+		else confirmedByAccount.set(statement.account_id, [statement])
+	}
 	const titles = new Map(records.map(r => [r.id, r.title.toLowerCase()]))
-	const pendingIds = new Set(statements.filter(s => s.is_pending === 1).map(s => s.id))
+	const allocationsByStatement = new Map<string, AllocationRow[]>()
 	const byTitle = new Map<string, string[]>()
-	for (const a of allocations) {
-		const title = titles.get(a.record_id)
-		if (title === undefined || pendingIds.has(a.statement_id)) continue
-		const list = byTitle.get(title)
-		if (list) list.push(a.statement_id)
-		else byTitle.set(title, [a.statement_id])
+	for (const allocation of allocations) {
+		const list = allocationsByStatement.get(allocation.statement_id)
+		if (list) list.push(allocation)
+		else allocationsByStatement.set(allocation.statement_id, [allocation])
+
+		const title = titles.get(allocation.record_id)
+		if (title === undefined || statementsById.get(allocation.statement_id)?.is_pending === 1)
+			continue
+		const history = byTitle.get(title)
+		if (history) history.push(allocation.statement_id)
+		else byTitle.set(title, [allocation.statement_id])
 	}
 
-	return (pendingId: string) => {
-		const examples = [
-			pendingId,
-			...allocations
-				.filter(a => a.statement_id === pendingId)
-				.flatMap(a => byTitle.get(titles.get(a.record_id) ?? "") ?? []),
-		]
-		return (statementId: string) =>
-			Math.max(...examples.map(id => similarity.compare(id, statementId)))
+	const similarity = descriptionSimilarity(statements)
+
+	return {
+		statementsById,
+		confirmedByAccount,
+		allocationsByStatement,
+		pairs: await pairStatements(statements, separate, () => statements),
+		separate,
+		similarity: (pendingId: string) => {
+			const examples = [
+				...new Set([
+					pendingId,
+					...(allocationsByStatement.get(pendingId) ?? []).flatMap(
+						a => byTitle.get(titles.get(a.record_id) ?? "") ?? [],
+					),
+				]),
+			]
+			return (statementId: string) =>
+				Math.max(...examples.map(id => similarity.compare(id, statementId)))
+		},
 	}
 }
 
-async function replacementContext() {
+function pendingContext(pending: StatementRow, snapshot: ReplacementSnapshot) {
+	const shape = { ...pending, is_pending: true }
+	const allocations = snapshot.allocationsByStatement.get(pending.id) ?? []
+	const similarTo = snapshot.similarity(pending.id)
+	const isBankCopy = (id: string) => snapshot.pairs.get(pending.id)?.copy_id === id
+	const isSeparate = (id: string) => snapshot.separate.has(pairKey(pending.id, id))
+	const isAllocated = (id: string) => snapshot.allocationsByStatement.has(id)
+	const confirmed = snapshot.confirmedByAccount.get(pending.account_id) ?? []
+
 	return {
-		similarity: await replacementSimilarity(),
-		pairs: await pendingPairs(),
-		separate: await separatePairs(),
+		shape,
+		allocations,
+		similarTo,
+		isBankCopy,
+		isSeparate,
+		listed: () =>
+			confirmed.filter(s => !isAllocated(s.id) || isBankCopy(s.id) || isSeparate(s.id)),
+		suggested: () =>
+			confirmed.filter(s => {
+				if (!(pending.amount > 0 ? s.amount > 0 : s.amount < 0)) return false
+				if (isBankCopy(s.id)) return true
+				if (isAllocated(s.id)) return false
+				if (replacementReason({ ...s, is_pending: false }, shape, allocations)) return false
+				return (
+					(toCents(s.amount) === toCents(pending.amount) ||
+						similarTo(s.id) >= SAME_ACTIVITY) &&
+					!isSeparate(s.id)
+				)
+			}),
 	}
 }
 
 export async function replacementCandidates(pendingId: string, options: ReplacementOptions = {}) {
-	return rankReplacements(pendingId, options, await replacementContext())
-}
-
-export async function suggestedReplacementCounts(pendingIds: string[]) {
-	const counts: Record<string, number> = {}
-	const context = await replacementContext()
-	for (const id of pendingIds) {
-		const pending = await db.statements.get(id)
-		if (pending?.is_pending !== 1) continue
-		counts[id] = (
-			await rankReplacements(id, { scope: "suggested", per_page: 1 }, context)
-		).total
-	}
-	return counts
-}
-
-async function rankReplacements(
-	pendingId: string,
-	options: ReplacementOptions,
-	{ similarity, pairs, separate }: Awaited<ReturnType<typeof replacementContext>>,
-) {
-	const pending = await db.statements.get(pendingId)
+	const snapshot = await replacementSnapshot()
+	const pending = snapshot.statementsById.get(pendingId)
 	if (!pending) throw new Error("Statement not found.")
 	if (pending.is_pending !== 1)
 		throw new ValidationError({ pending_statement: ["Choose a Pending Statement to replace."] })
 
-	const scope = options.scope ?? "suggested"
-	const pendingAllocations = await db.allocations
-		.where("statement_id")
-		.equals(pendingId)
-		.toArray()
-
-	let rows = await db.statements.where("account_id").equals(pending.account_id).toArray()
-	rows = rows.filter(s => s.is_pending === 0)
-	const copyId = pairs.get(pendingId)?.copy_id
-	const isSeparate = (id: string) => separate.has(pairKey(pendingId, id))
-	const allocated = await db.allocations
-		.where("statement_id")
-		.anyOf(rows.map(s => s.id))
-		.toArray()
-	const allocatedIds = new Set(allocated.map(a => a.statement_id))
-	rows = rows.filter(s => !allocatedIds.has(s.id) || s.id === copyId || isSeparate(s.id))
-
-	if (scope === "suggested")
-		rows = rows.filter(s => (pending.amount > 0 ? s.amount > 0 : s.amount < 0))
+	const context = pendingContext(pending, snapshot)
+	let rows = options.scope === "all" ? context.listed() : context.suggested()
 	if (options.query?.trim()) {
 		const q = options.query.trim().toLowerCase()
 		rows = rows.filter(s => maskDescription(s.description).toLowerCase().includes(q))
 	}
 
-	const pendingShape = { ...pending, is_pending: true }
-	const similarTo = similarity(pendingId)
-
-	let candidates = (await enrich(rows)).map(candidate => {
+	const candidates = (await enrich(rows, snapshot.pairs)).map(candidate => {
+		const shape = { ...candidate, account_id: pending.account_id, is_pending: false }
+		const is_bank_copy = context.isBankCopy(candidate.id)
 		const { moving, blocking, removes_allocations } = weighAllocations(
-			candidate.id === copyId,
-			pendingAllocations,
-			allocated.filter(a => a.statement_id === candidate.id),
+			is_bank_copy,
+			context.allocations,
+			snapshot.allocationsByStatement.get(candidate.id) ?? [],
 		)
-		const reason = replacementReason(
-			{ ...candidate, account_id: pending.account_id, is_pending: false },
-			pendingShape,
-			moving,
-			blocking,
-		)
+		const reason = replacementReason(shape, context.shape, moving, blocking)
 		return {
 			...candidate,
-			...replacementComparison(
-				{ ...candidate, account_id: pending.account_id, is_pending: false },
-				pendingShape,
-				moving,
-			),
-			similarity: similarTo(candidate.id),
-			is_bank_copy: candidate.id === copyId,
-			is_separate: isSeparate(candidate.id),
+			...replacementComparison(shape, context.shape, moving),
+			similarity: context.similarTo(candidate.id),
+			is_bank_copy,
+			is_separate: context.isSeparate(candidate.id),
 			removes_allocations,
 			can_replace: reason === null,
 			disabled_reason: reason,
 		}
 	})
 
-	if (scope === "suggested")
-		candidates = candidates.filter(
-			c =>
-				c.is_bank_copy ||
-				(c.can_replace &&
-					!c.is_separate &&
-					(c.similarity >= SAME_ACTIVITY || c.is_exact_amount)),
-		)
 	candidates.sort(
 		(a, b) =>
 			Number(b.is_bank_copy) - Number(a.is_bank_copy) ||
@@ -317,6 +330,18 @@ async function rankReplacements(
 	const perPage = Math.min(Math.max(1, options.per_page ?? 25), 100)
 
 	return paginateItems(candidates, page, perPage)
+}
+
+export async function suggestedReplacementCounts(pendingIds: string[]) {
+	if (!pendingIds.length) return {}
+	const snapshot = await replacementSnapshot()
+	const counts: Record<string, number> = {}
+	for (const id of pendingIds) {
+		const pending = snapshot.statementsById.get(id)
+		if (pending?.is_pending !== 1) continue
+		counts[id] = pendingContext(pending, snapshot).suggested().length
+	}
+	return counts
 }
 
 export async function replacementReview(pendingId: string, statementId: string) {
@@ -335,8 +360,9 @@ export async function replacementReview(pendingId: string, statementId: string) 
 		.equals(statementId)
 		.toArray()
 
+	const pairs = await pendingPairs([pending, statement])
 	const { moving, blocking, removes_allocations } = weighAllocations(
-		(await pendingPairs()).get(pendingId)?.copy_id === statementId,
+		pairs.get(pendingId)?.copy_id === statementId,
 		pendingAllocations,
 		statementAllocations,
 	)
@@ -346,7 +372,7 @@ export async function replacementReview(pendingId: string, statementId: string) 
 		moving,
 		blocking,
 	)
-	const [pendingEnriched, statementEnriched] = await enrich([pending, statement])
+	const [pendingEnriched, statementEnriched] = await enrich([pending, statement], pairs)
 	if (!pendingEnriched || !statementEnriched) throw new Error("Statement not found.")
 	const allocations = await Promise.all(
 		pendingAllocations.map(async a => ({

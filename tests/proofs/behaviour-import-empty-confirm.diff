@@ -1,0 +1,11 @@
+diff --git a/src/logic/importer.ts b/src/logic/importer.ts
+--- a/src/logic/importer.ts
++++ b/src/logic/importer.ts
+@@ -460,7 +460,6 @@ async function settlePending(rows: RevolutRow[], stored: StatementRow[]) {
+ 		}
+ 	}
+ 	// Even an empty bulk write announces a change to every live query.
+-	if (completing.length)
+ 		await db.statements.bulkUpdate(completing.map(key => ({ key, changes: { is_pending: 0 } })))
+ 	return completing.length + removed
+ }

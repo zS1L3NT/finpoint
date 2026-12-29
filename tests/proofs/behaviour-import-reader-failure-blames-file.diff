@@ -1,0 +1,12 @@
+diff --git a/src/logic/importer.ts b/src/logic/importer.ts
+--- a/src/logic/importer.ts
++++ b/src/logic/importer.ts
+@@ -144,7 +144,7 @@ async function readFile(file: File, turn: Turn): Promise<Row[]> {
+ 		return parsed.data.map(row => row.map(value => (value === "" ? null : value)))
+ 	}
+ 	if (isWorkbook(file)) {
+-		const [XLSX, buffer] = await Promise.all([workbookReader(), file.arrayBuffer()])
++		const [XLSX, buffer] = await Promise.all([import("xlsx"), file.arrayBuffer()])
+ 		const workbook = XLSX.read(buffer, { type: "array", cellNF: true })
+ 		const sheetName = workbook.SheetNames[0]
+ 		const sheet = sheetName ? workbook.Sheets[sheetName] : undefined

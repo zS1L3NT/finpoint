@@ -1,7 +1,10 @@
 // Owns: reading bank export files (CSV via PapaParse, XLSX via SheetJS) into Statements.
-// Invariants: files are read before the IndexedDB transaction opens; a row matches a stored one by
-// Account, time, description and amount (indexed banks also by position in the day), and any bad
-// row rejects the whole import; Revolut skips REVERTED and imports PENDING as Pending (D-096);
+// Invariants: files are read before the IndexedDB transaction opens, in turns with the page, and
+// nothing inside it waits for anything but the database; a file that cannot be opened is refused
+// before any file's rows are looked at, and a problem in the rows is reported for the first file, in
+// the order chosen, that has one; a row matches a stored one by Account, time, description and
+// amount (indexed banks also by position in the day), and any bad row rejects the whole import;
+// Revolut skips REVERTED and imports PENDING as Pending (D-096);
 // Revolut money in another currency is valued only at rates the user paid: its own exchange, then
 // the average cost of what the Account holds, then the nearest exchange, then a rate they enter;
 // Revolut writes times on the phone's clock, so a file is moved onto the clock already stored;
@@ -11,11 +14,11 @@
 
 import { DateTime } from "luxon"
 import Papa from "papaparse"
-import * as XLSX from "xlsx"
 import { db, type StatementRow } from "@/data/db"
 import type { BankId } from "@/lib/banks"
 import {
 	baseCurrency,
+	type Currency,
 	type ForeignCurrency,
 	heldMoney,
 	isCurrency,
@@ -24,6 +27,7 @@ import {
 	sgdAtRate,
 	withMoney,
 } from "@/lib/currencies"
+import { type Turn, timeSlices } from "@/lib/time-slices"
 import { round2 } from "@/lib/utils"
 import { ensureAccount, getAccount } from "@/logic/accounts"
 import { replacementReason, replacePendingStatement } from "@/logic/replacements"
@@ -57,7 +61,16 @@ type Parsed = Money & {
 	is_pending?: number
 }
 type RevolutState = keyof typeof REVOLUT_STATES
-type RevolutRow = { data: Parsed; started: string; exchange: boolean; state: RevolutState }
+type RevolutRow = {
+	data: Parsed
+	started: string
+	/** Minutes; NaN when the date is impossible. */
+	time: number
+	/** Its `activityKey`. */
+	key: string
+	exchange: boolean
+	state: RevolutState
+}
 
 export async function importStatements(input: ImportInput): Promise<ImportResult> {
 	const parser: Parser = parsers[input.bank]
@@ -74,22 +87,28 @@ export async function importStatements(input: ImportInput): Promise<ImportResult
 	}
 
 	// Read files before opening IndexedDB's transaction; file I/O can outlive it.
-	const exports = await Promise.all(input.files.map(readFile))
+	const turn = timeSlices()
+	const exports = await Promise.all(input.files.map(file => readFile(file, turn)))
+	const settles: Settle[] = []
+	for (const files of parser.combined ? [exports] : exports.map(data => [data]))
+		settles.push(await parser.read(files, input, turn).catch(refuse))
 	const tables = [db.accounts, db.statements, db.allocations, db.duplicate_dismissals]
 	return db.transaction("rw", tables, async () => {
 		const totals = { imported: 0, confirmed: 0, reindexed: 0, skipped: 0 }
-		for (const files of parser.combined ? [exports] : exports.map(data => [data])) {
-			const { rows, confirmed = 0, skipped = 0 } = await parser.parse(files, input)
+		for (const settle of settles) {
+			const { rows, confirmed = 0, skipped = 0 } = await settle()
 			const validator = new Validator()
-			for (const row of rows) {
-				validator.text(row.account_id, "files", "A Statement Account is missing.")
-				validator.amount(row.amount, "files", "A Statement amount is invalid.")
-				if (!DateTime.fromFormat(row.datetime, "yyyy-MM-dd HH:mm").isValid) {
-					validator.reject("files", "A Statement date is invalid.")
-				}
+			for (const { data, time } of rows) {
+				validator.text(data.account_id, "files", "A Statement Account is missing.")
+				validator.amount(data.amount, "files", "A Statement amount is invalid.")
+				if (Number.isNaN(time)) validator.reject("files", "A Statement date is invalid.")
 			}
 			validator.throwIfInvalid()
-			const result = await upsertIndexed(rows, parser.indexed, parser.normalize)
+			const result = await upsertIndexed(
+				rows.map(({ data }) => data),
+				parser.indexed,
+				parser.normalize,
+			)
 			totals.imported += result.imported
 			totals.confirmed += confirmed
 			totals.reindexed += result.reindexed
@@ -99,9 +118,24 @@ export async function importStatements(input: ImportInput): Promise<ImportResult
 	})
 }
 
-async function readFile(file: File): Promise<Row[]> {
-	const name = file.name.toLowerCase()
-	if (name.endsWith(".csv")) {
+const isWorkbook = (file: File) => /\.xlsx?$/i.test(file.name)
+
+/** Loads what the chosen files need to be read, so an import does not wait for it. */
+export async function prepareReader(files: File[]) {
+	if (files.some(isWorkbook)) await import("xlsx").catch(() => undefined)
+}
+
+const workbookReader = () =>
+	import("xlsx").catch(() => {
+		throw new ValidationError({
+			files: [
+				"The spreadsheet reader could not be loaded. Check your connection and try again.",
+			],
+		})
+	})
+
+async function readFile(file: File, turn: Turn): Promise<Row[]> {
+	if (file.name.toLowerCase().endsWith(".csv")) {
 		const text = await file.text()
 		const parsed = Papa.parse<string[]>(text.trim(), { skipEmptyLines: true })
 		if (parsed.errors.length) {
@@ -109,14 +143,15 @@ async function readFile(file: File): Promise<Row[]> {
 		}
 		return parsed.data.map(row => row.map(value => (value === "" ? null : value)))
 	}
-	if (name.endsWith(".xlsx") || name.endsWith(".xls")) {
-		const buffer = await file.arrayBuffer()
+	if (isWorkbook(file)) {
+		const [XLSX, buffer] = await Promise.all([workbookReader(), file.arrayBuffer()])
 		const workbook = XLSX.read(buffer, { type: "array", cellNF: true })
 		const sheetName = workbook.SheetNames[0]
 		const sheet = sheetName ? workbook.Sheets[sheetName] : undefined
 		if (!sheet) throw new ValidationError({ files: ["This Excel file has no worksheets."] })
 		// Decode calendar fields directly: SheetJS Date objects can drift with historical time zones.
 		for (const [address, cell] of Object.entries(sheet)) {
+			await turn()
 			if (
 				address.startsWith("!") ||
 				cell.t !== "n" ||
@@ -152,13 +187,17 @@ async function readFile(file: File): Promise<Row[]> {
 	throw new ValidationError({ files: ["Unsupported file type."] })
 }
 
+const DATE_PARSERS = ["d MMM yyyy", "d MMMM yyyy", "d/M/yyyy", "yyyy-MM-dd HH:mm"].map(format =>
+	DateTime.buildFormatParser(format, { locale: "en" }),
+)
+
 function parseStatementDate(value: string | null | undefined): string {
 	if (!value) throw new ValidationError({ files: ["A Statement date is missing."] })
 	const normalized = value
 		.trim()
 		.replace(/^(\d{1,2}\/\d{1,2}\/)(\d{2})$/, (_, date, year) => `${date}20${year}`)
-	for (const format of ["d MMM yyyy", "d MMMM yyyy", "d/M/yyyy", "yyyy-MM-dd HH:mm"]) {
-		const date = DateTime.fromFormat(normalized, format, { locale: "en" })
+	for (const parser of DATE_PARSERS) {
+		const date = DateTime.fromFormatParser(normalized, parser, { locale: "en" })
 		if (date.isValid) return date.toFormat("yyyy-MM-dd 00:00")
 	}
 	throw new ValidationError({ files: ["A Statement date is invalid."] })
@@ -183,8 +222,6 @@ async function selectedAccount(accountId: string, accountName: string | undefine
 			throw new ValidationError({ account_select: ["Select an Account."] })
 		}
 	}
-
-	return id
 }
 
 function combine(header: Row, row: Row): Record<string, string | null> {
@@ -195,12 +232,12 @@ function combine(header: Row, row: Row): Record<string, string | null> {
 	return out
 }
 
-function statementRows(data: Row[], columns: string[]) {
+function* statementRows(data: Row[], columns: string[]) {
 	const index = data.findIndex(row => columns.every(column => row.includes(column)))
 	const header = data[index]
 	if (!header)
 		throw new ValidationError({ files: ["Required columns are missing from this export."] })
-	return data.slice(index + 1).map(row => combine(header, row))
+	for (const row of data.slice(index + 1)) yield combine(header, row)
 }
 
 function parseAmount(value: string | null | undefined): number {
@@ -240,43 +277,76 @@ const bankAmount = ({ amount, currency, native_amount }: Money) =>
 const activityKey = (row: Parsed | StatementRow) =>
 	`${revolutDescriptionKey(row.description)}\n${bankAmount(row)}`
 
-const MINUTE = "yyyy-MM-dd HH:mm"
-const minutes = (datetime: string) =>
-	DateTime.fromFormat(datetime, MINUTE, { zone: "utc" }).toMillis() / 60000
+const atMinute = (time: number) =>
+	new Date(time * 60000).toISOString().slice(0, 16).replace("T", " ")
+
+/** Minutes since 1970, or NaN for a time no calendar has. */
+function minutes(datetime: string) {
+	const time = Date.parse(`${datetime.replace(" ", "T")}Z`) / 60000
+	// Browsers read 31 February as a day in March, and only Luxon's answer counts for such a time.
+	return !Number.isNaN(time) && atMinute(time) === datetime
+		? time
+		: DateTime.fromFormat(datetime, "yyyy-MM-dd HH:mm", { zone: "utc" }).toMillis() / 60000
+}
+
+function groupBy<T>(items: Iterable<T>, keyOf: (item: T) => string) {
+	const groups = new Map<string, T[]>()
+	for (const item of items) {
+		const key = keyOf(item)
+		const group = groups.get(key)
+		if (group) group.push(item)
+		else groups.set(key, [item])
+	}
+	return groups
+}
+
+const MAX_SHIFT = 14 * 60
+type Known = { order: number; time: number; seconds?: string }
+
+/** The rows whose clock is known, by activity and day: a shift never reaches past the next day. */
+function knownClock(stored: StatementRow[]) {
+	let order = 0
+	const days = new Map<string, Known[]>()
+	const add = (key: string, time: number, seconds?: string) => {
+		const day = `${Math.floor(time / 1440)}\n${key}`
+		const entry = { order: order++, time, seconds }
+		const entries = days.get(day)
+		if (entries) entries.push(entry)
+		else days.set(day, [entry])
+	}
+	for (const row of stored) add(activityKey(row), minutes(row.datetime))
+	const near = ({ key, time }: RevolutRow) =>
+		[-1, 0, 1]
+			.flatMap(offset => days.get(`${Math.floor(time / 1440) + offset}\n${key}`) ?? [])
+			.sort((a, b) => a.order - b.order)
+	return { add, near }
+}
 
 /**
  * Minutes the file's clock is ahead of the known one. It takes two rows that agree, or one that
- * matches another file to the second; a row already at the known time settles it alone.
+ * matches another file to the second; a row already at the known time settles it alone. Of two
+ * shifts with as many votes, the one found first wins.
  */
-function clockShift(rows: RevolutRow[], stored: StatementRow[], combined: RevolutRow[]) {
-	type Known = { time: number; seconds?: string }
-	const known = new Map<string, Known[]>()
-	const add = (row: Parsed | StatementRow, seconds?: string) => {
-		const key = activityKey(row)
-		const entry = { time: minutes(row.datetime), seconds }
-		known.set(key, [...(known.get(key) ?? []), entry])
-	}
-	for (const row of stored) add(row)
-	for (const { data, started } of combined) add(data, started.slice(16))
-
+function clockShift(rows: RevolutRow[], known: ReturnType<typeof knownClock>) {
 	const agreeing = new Map<number, Map<string, number>>()
-	for (const { data, started } of rows) {
-		for (const { time, seconds } of known.get(activityKey(data)) ?? []) {
-			const shift = minutes(data.datetime) - time
-			if (shift % 15 !== 0 || Math.abs(shift) > 14 * 60) continue
-			const weight = seconds && seconds === started.slice(16) ? 2 : 1
+	for (const row of rows) {
+		for (const { time, seconds } of known.near(row)) {
+			const shift = row.time - time
+			if (shift % 15 !== 0 || Math.abs(shift) > MAX_SHIFT) continue
+			const weight = seconds && seconds === row.started.slice(16) ? 2 : 1
 			const votes = agreeing.get(shift) ?? new Map<string, number>()
-			agreeing.set(shift, votes.set(started, Math.max(weight, votes.get(started) ?? 0)))
+			agreeing.set(
+				shift,
+				votes.set(row.started, Math.max(weight, votes.get(row.started) ?? 0)),
+			)
 		}
 	}
-	const votes = (shift: number) =>
-		[...(agreeing.get(shift)?.values() ?? [])].reduce((sum, weight) => sum + weight, 0)
-	return [...agreeing.keys()]
-		.filter(shift => shift === 0 || votes(shift) > 1)
-		.reduce<number | undefined>(
-			(best, shift) => (best === undefined || votes(shift) > votes(best) ? shift : best),
-			undefined,
-		)
+	let best: { shift: number; votes: number } | undefined
+	for (const [shift, weights] of agreeing) {
+		const votes = [...weights.values()].reduce((sum, weight) => sum + weight, 0)
+		if ((shift === 0 || votes > 1) && (!best || votes > best.votes)) best = { shift, votes }
+	}
+	return best?.shift
 }
 
 // A later state wins when two files disagree about one row.
@@ -288,10 +358,11 @@ const latestFirst = (a: RevolutRow, b: RevolutRow) =>
 /** Every row of the files once, all on the stored clock. */
 function combineFiles(files: RevolutRow[][], stored: StatementRow[]) {
 	const combined: RevolutRow[] = []
+	const known = knownClock(stored)
 	const exchangeShifts = new Map<string, number>()
 	const waiting = [...files]
 	const shiftOf = (rows: RevolutRow[]) => {
-		const agreed = clockShift(rows, stored, combined)
+		const agreed = clockShift(rows, known)
 		// The two sides of an exchange can be in two files that share no row.
 		const exchange = rows.find(row => row.exchange && exchangeShifts.has(row.started))
 		return agreed ?? (exchange && exchangeShifts.get(exchange.started))
@@ -303,27 +374,24 @@ function combineFiles(files: RevolutRow[][], stored: StatementRow[]) {
 		)
 		const [rows = []] = waiting.splice(next, 1)
 		const shift = shiftOf(rows) ?? 0
-		const before = combined.toSorted(latestFirst)
+		const before = groupBy(
+			combined.toSorted(latestFirst),
+			({ started, key }) => `${started}\n${key}`,
+		)
 		for (const row of rows.toSorted(latestFirst)) {
 			if (row.exchange) exchangeShifts.set(row.started, shift)
-			if (shift) {
-				row.data.datetime = DateTime.fromFormat(row.data.datetime, MINUTE, { zone: "utc" })
-					.minus({ minutes: shift })
-					.toFormat(MINUTE)
+			if (shift && !Number.isNaN(row.time)) {
+				row.time -= shift
+				row.data.datetime = atMinute(row.time)
+				if (!/^\d{4}-/.test(row.data.datetime)) row.time = Number.NaN
 			}
 			row.started = `${row.data.datetime}${row.started.slice(16)}`
-			const same = before.findIndex(
-				other =>
-					other.started === row.started &&
-					activityKey(other.data) === activityKey(row.data),
-			)
-			const known = before[same]
-			if (!known) {
+			const same = before.get(`${row.started}\n${row.key}`)?.shift()
+			if (!same) {
 				combined.push(row)
-				continue
-			}
-			before.splice(same, 1)
-			if (REVOLUT_STATES[row.state] > REVOLUT_STATES[known.state]) known.state = row.state
+				known.add(row.key, row.time, row.started.slice(16))
+			} else if (REVOLUT_STATES[row.state] > REVOLUT_STATES[same.state])
+				same.state = row.state
 		}
 	}
 	return combined
@@ -331,25 +399,28 @@ function combineFiles(files: RevolutRow[][], stored: StatementRow[]) {
 
 /** Brings stored Pending Statements up to date with the files, and the files' rows with what is stored. */
 async function settlePending(rows: RevolutRow[], stored: StatementRow[]) {
-	let settled = 0
-	const groups = new Map<string, { listed: RevolutRow[]; same: StatementRow[] }>()
-	const groupOf = (row: Parsed | StatementRow) => {
-		const key = `${row.datetime}\n${activityKey(row)}`
-		const group = groups.get(key) ?? { listed: [], same: [] }
-		groups.set(key, group)
-		return group
-	}
-	for (const row of rows) groupOf(row.data).listed.push(row)
-	for (const statement of stored) groupOf(statement).same.push(statement)
-
-	for (const { listed, same } of groups.values()) {
-		if (!listed.length || !same.length) continue
-		const allocations = await db.allocations
+	const listedBy = groupBy(rows, ({ data, key }) => `${data.datetime}\n${key}`)
+	const storedBy = groupBy(stored, row => `${row.datetime}\n${activityKey(row)}`)
+	const groups = [...listedBy].flatMap(([key, listed]) => {
+		const same = storedBy.get(key)
+		return same ? [{ listed, same }] : []
+	})
+	const allocations = groupBy(
+		await db.allocations
 			.where("statement_id")
-			.anyOf(same.map(s => s.id))
-			.toArray()
-		const allocationsOf = ({ id }: StatementRow) =>
-			allocations.filter(a => a.statement_id === id)
+			.anyOf(
+				groups
+					.filter(({ same }) => same.some(s => s.is_pending === 1))
+					.flatMap(({ same }) => same.map(s => s.id)),
+			)
+			.toArray(),
+		a => a.statement_id,
+	)
+	const allocationsOf = ({ id }: StatementRow) => allocations.get(id) ?? []
+
+	const completing: string[] = []
+	let removed = 0
+	for (const { listed, same } of groups) {
 		const allocatedFirst = same.toSorted(
 			(a, b) => allocationsOf(b).length - allocationsOf(a).length,
 		)
@@ -362,10 +433,8 @@ async function settlePending(rows: RevolutRow[], stored: StatementRow[]) {
 			.slice(0, Math.max(0, confirmed.length - completed))
 		for (const row of alreadyConfirmed) row.state = "COMPLETED"
 
-		for (const { id } of pending.splice(0, Math.max(0, completed - confirmed.length))) {
-			await db.statements.update(id, { is_pending: 0 })
-			settled++
-		}
+		const confirming = pending.splice(0, Math.max(0, completed - confirmed.length))
+		completing.push(...confirming.map(s => s.id))
 
 		let leftover = Math.min(completed, same.length - listed.length)
 		for (const copy of pending.reverse()) {
@@ -384,13 +453,16 @@ async function settlePending(rows: RevolutRow[], stored: StatementRow[]) {
 			)
 			const [keeper] = kept === -1 ? [] : confirmed.splice(kept, 1)
 			if (!keeper) continue
-			if (allocationsOf(keeper).length) await deleteStatement(copy.id)
-			else await replacePendingStatement(keeper.id, copy.id)
+			if (moving.length) await replacePendingStatement(keeper.id, copy.id)
+			else await deleteStatement(copy.id)
 			leftover--
-			settled++
+			removed++
 		}
 	}
-	return settled
+	// Even an empty bulk write announces a change to every live query.
+	if (completing.length)
+		await db.statements.bulkUpdate(completing.map(key => ({ key, changes: { is_pending: 0 } })))
+	return completing.length + removed
 }
 
 /** Fills in the base value of every row in another currency. */
@@ -404,32 +476,38 @@ async function valueForeign(
 	if (!foreign.length) return
 
 	const known = new Map(stored.map(s => [`${s.datetime}\n${activityKey(s)}`, s.amount]))
+	const exchangesAt = groupBy(
+		rows.filter(row => row.exchange),
+		row => row.started,
+	)
 	const otherSide = (row: RevolutRow) =>
 		row.exchange
-			? rows.find(
-					other =>
-						other.exchange &&
-						other.started === row.started &&
-						other.data.currency !== row.data.currency &&
-						Math.sign(nativeAmount(other.data)) !== Math.sign(nativeAmount(row.data)),
-				)
+			? exchangesAt
+					.get(row.started)
+					?.find(
+						other =>
+							other.data.currency !== row.data.currency &&
+							Math.sign(nativeAmount(other.data)) !==
+								Math.sign(nativeAmount(row.data)),
+					)
 			: undefined
-	const exchanges = foreign.flatMap(row => {
-		const other = otherSide(row)
-		return other && !other.data.currency
-			? [
-					{
-						time: minutes(row.data.datetime),
-						money: { ...row.data, amount: -other.data.amount },
-					},
-				]
-			: []
-	})
-	const nearestRate = ({ currency, datetime }: Parsed) => {
-		const away = (exchange: { time: number }) => Math.abs(exchange.time - minutes(datetime))
-		return exchanges
-			.filter(({ money }) => money.currency === currency)
-			.sort((a, b) => away(a) - away(b))[0]?.money
+	const exchanges = groupBy(
+		foreign.flatMap(row => {
+			const other = otherSide(row)
+			return other && !other.data.currency
+				? [{ time: row.time, money: { ...row.data, amount: -other.data.amount } }]
+				: []
+		}),
+		({ money }) => money.currency ?? "",
+	)
+	/** The first listed of the exchanges nearest in time. */
+	const nearestRate = ({ data, time }: RevolutRow) => {
+		let nearest: { away: number; money: Money } | undefined
+		for (const exchange of exchanges.get(data.currency ?? "") ?? []) {
+			const away = Math.abs(exchange.time - time)
+			if (!nearest || away < nearest.away) nearest = { away, money: exchange.money }
+		}
+		return nearest?.money
 	}
 
 	let held: Parameters<typeof withMoney>[0] = await getAccount(accountId)
@@ -442,24 +520,20 @@ async function valueForeign(
 		const { data } = row
 		const { currency } = data
 		if (!currency) continue
-		const before = known.get(`${data.datetime}\n${activityKey(data)}`)
+		const before = known.get(`${data.datetime}\n${row.key}`)
 		if (before !== undefined) {
 			data.amount = before
 			continue
 		}
 		const native = nativeAmount(data)
 		const paid = native > 0 ? otherSide(row)?.data.amount : undefined
-		const rates = [
-			native < 0 ? heldMoney(held, currency) : nearestRate(data),
-			native < 0 ? nearestRate(data) : heldMoney(held, currency),
-			entered.find(rate => rate.currency === currency),
-		]
+		const atRate = (rate?: Money) => rate && sgdAtRate(native, rate)
+		const atHeld = () => atRate(heldMoney(held, currency))
+		const atNearest = () => atRate(nearestRate(row))
 		const value = paid
 			? -paid
-			: rates.reduce<number | undefined>(
-					(found, rate) => found ?? (rate && sgdAtRate(native, rate)),
-					undefined,
-				)
+			: ((native < 0 ? (atHeld() ?? atNearest()) : (atNearest() ?? atHeld())) ??
+				atRate(entered.find(rate => rate.currency === currency)))
 		if (value === undefined) {
 			missing.add(currency)
 			continue
@@ -479,6 +553,9 @@ async function valueForeign(
 }
 
 const nativeAmount = ({ amount, native_amount = amount }: Money) => native_amount
+
+/** Few enough that the page can answer between two batches; the transaction stays open. */
+const WRITE_BATCH = 250
 
 async function upsertIndexed(
 	rows: Parsed[],
@@ -512,8 +589,35 @@ async function upsertIndexed(
 	const duplicateIndexes = new Map(duplicateCounts)
 	const seenInFile = new Map<string, number>()
 	const unmatched = new Map<string, { data: Parsed; raw: Parsed; index: number }[]>()
-	const sameDescription = (actual: string, expected: string) =>
-		normalizeDescription(actual) === normalizeDescription(expected)
+
+	const slot = ({ datetime, description }: Pick<Parsed, "datetime" | "description">) =>
+		`${datetime}\n${normalizeDescription(description)}`
+	const stored = await db.statements
+		.where("account_id")
+		.equals(rows[0]?.account_id ?? "")
+		.toArray()
+	const slots = groupBy(stored, slot)
+	const added: StatementRow[] = []
+	const updated = new Set<StatementRow>()
+	const place = (row: StatementRow) => {
+		const key = slot(row)
+		// IndexedDB lists a slot's Statements by id, and the first match is the one renumbered.
+		slots.set(
+			key,
+			[...(slots.get(key) ?? []), row].sort((a, b) => (a.id < b.id ? -1 : 1)),
+		)
+	}
+	const add = (data: Parsed, index: number) => {
+		const row = { id: newId(), ...data, is_pending: data.is_pending ?? 0, index }
+		added.push(row)
+		place(row)
+	}
+	const update = (row: StatementRow, changes: Partial<StatementRow>) => {
+		slots.set(slot(row), slots.get(slot(row))?.filter(other => other !== row) ?? [])
+		Object.assign(row, changes)
+		place(row)
+		updated.add(row)
+	}
 
 	for (const meta of metas) {
 		const data = { ...meta.data }
@@ -529,16 +633,9 @@ async function upsertIndexed(
 				: `#${duplicateIndex}`
 		}
 
-		const matches = await db.statements
-			.where("[account_id+datetime]")
-			.equals([data.account_id, data.datetime])
-			.filter(
-				s =>
-					sameDescription(s.description, data.description) &&
-					bankAmount(s) === bankAmount(data) &&
-					s.is_pending === (data.is_pending ?? 0),
-			)
-			.toArray()
+		const matches = (slots.get(slot(data)) ?? []).filter(
+			s => bankAmount(s) === bankAmount(data) && s.is_pending === (data.is_pending ?? 0),
+		)
 		const seenKey = `${meta.unique_key}\n${data.is_pending ?? 0}`
 		const seen = seenInFile.get(seenKey) ?? 0
 		seenInFile.set(seenKey, seen + 1)
@@ -546,7 +643,7 @@ async function upsertIndexed(
 
 		if (existing) {
 			if (withIndex && existing.index !== index) {
-				await db.statements.update(existing.id, { index })
+				update(existing, { index })
 				reindexed++
 			} else {
 				skipped++
@@ -557,12 +654,7 @@ async function upsertIndexed(
 			unmatched.set(meta.unique_key, list)
 		} else {
 			imported++
-			await db.statements.add({
-				id: newId(),
-				...data,
-				is_pending: data.is_pending ?? 0,
-				index: withIndex ? index : 0,
-			})
+			add(data, index)
 		}
 	}
 
@@ -570,81 +662,128 @@ async function upsertIndexed(
 		const first = group[0]
 		if (!first) continue
 		const raw = first.raw
-		const existing = await db.statements
-			.where("[account_id+datetime]")
-			.equals([raw.account_id, raw.datetime])
-			.filter(
-				s =>
-					sameDescription(s.description, raw.description) &&
-					s.amount === raw.amount &&
-					s.is_pending === 0,
-			)
-			.first()
+		const existing = slots
+			.get(slot(raw))
+			?.find(s => s.amount === raw.amount && s.is_pending === 0)
 		let remaining = [...group]
 		if (existing) {
 			const matchIndex = group.findIndex(g => g.index === existing.index)
 			const matchIdx = matchIndex === -1 ? 0 : matchIndex
 			const match = group[matchIdx]
 			if (!match) continue
-			await db.statements.update(existing.id, {
-				description: match.data.description,
-				index: match.index,
-			})
+			update(existing, { description: match.data.description, index: match.index })
 			reindexed++
 			remaining = group.filter((_, i) => i !== matchIdx)
 		}
 		for (const item of remaining) {
 			imported++
-			await db.statements.add({ id: newId(), ...item.data, is_pending: 0, index: item.index })
+			add(item.data, item.index)
 		}
 	}
 
+	for (const row of added) updated.delete(row)
+	if (updated.size) await db.statements.bulkPut([...updated])
+	for (let from = 0; from < added.length; from += WRITE_BATCH)
+		await db.statements.bulkAdd(added.slice(from, from + WRITE_BATCH))
+
 	return { imported, reindexed, skipped }
 }
+
+type Settle = () => Promise<{
+	rows: { data: Parsed; time?: number }[]
+	confirmed?: number
+	skipped?: number
+}>
 
 type Parser = {
 	indexed: boolean
 	/** Reads every chosen file together; the other banks read them one at a time. */
 	combined?: boolean
 	normalize: (description: string | null | undefined) => string
-	parse(
-		files: Row[][],
-		input: ImportInput,
-	): Promise<{ rows: Parsed[]; confirmed?: number; skipped?: number }>
+	/** Reads the files outside the transaction, and returns what is left to do inside it. */
+	read(files: Row[][], input: ImportInput, turn: Turn): Promise<Settle>
 }
 
-function revolutRows(data: Row[], account_id: string): RevolutRow[] {
-	return statementRows(data, ["State", "Started Date", "Description", "Amount", "Fee"]).map(
-		statement => {
-			const state = statement.State ?? ""
-			if (!isRevolutState(state)) {
-				throw new ValidationError({
-					files: ["This export contains a Statement with an unsupported status."],
-				})
-			}
-			const currency = statement.Currency ?? baseCurrency()
-			if (!isCurrency(currency)) {
-				throw new ValidationError({
-					files: [`This export contains an unsupported currency: ${currency}.`],
-				})
-			}
-			const amount = parseAmount(statement.Amount) - parseAmount(statement.Fee)
-			const started = (statement["Started Date"] ?? "").replace("T", " ")
-			return {
-				started,
-				state,
-				exchange: statement.Type === "Exchange",
-				data: {
-					account_id,
-					datetime: started.slice(0, 16),
-					description: descriptionKey(statement.Description),
-					...(currency === baseCurrency()
-						? { amount: round2(amount) }
-						: { amount: 0, currency, native_amount: roundCurrency(amount, currency) }),
-				},
-			}
-		},
-	)
+const refuse = (cause: unknown) => async (): Promise<never> => {
+	throw cause
+}
+
+/** A bank's rows, read in turns; a bad one is refused only once the Account has been checked. */
+async function bankRows(
+	statements: Iterable<Record<string, string | null>>,
+	rowOf: (statement: Record<string, string | null>) => Parsed,
+	turn: Turn,
+): Promise<Settle> {
+	const rows: { data: Parsed }[] = []
+	for (const statement of statements) {
+		await turn()
+		rows.push({ data: rowOf(statement) })
+	}
+	return async () => ({ rows })
+}
+
+async function revolutRows(data: Row[], account_id: string, base: Currency, turn: Turn) {
+	const rows: RevolutRow[] = []
+	for (const statement of statementRows(data, [
+		"State",
+		"Started Date",
+		"Description",
+		"Amount",
+		"Fee",
+	])) {
+		await turn()
+		const state = statement.State ?? ""
+		if (!isRevolutState(state)) {
+			throw new ValidationError({
+				files: ["This export contains a Statement with an unsupported status."],
+			})
+		}
+		const currency = statement.Currency ?? base
+		if (!isCurrency(currency)) {
+			throw new ValidationError({
+				files: [`This export contains an unsupported currency: ${currency}.`],
+			})
+		}
+		const amount = parseAmount(statement.Amount) - parseAmount(statement.Fee)
+		const started = (statement["Started Date"] ?? "").replace("T", " ")
+		const row = {
+			account_id,
+			datetime: started.slice(0, 16),
+			description: descriptionKey(statement.Description),
+			...(currency === base
+				? { amount: round2(amount) }
+				: { amount: 0, currency, native_amount: roundCurrency(amount, currency) }),
+		}
+		rows.push({
+			data: row,
+			started,
+			time: minutes(row.datetime),
+			key: activityKey(row),
+			exchange: statement.Type === "Exchange",
+			state,
+		})
+	}
+	return rows
+}
+
+async function revolutFiles(
+	files: Row[][],
+	{ accountId, rates = [] }: Extract<ImportInput, { bank: "revolut" }>,
+	turn: Turn,
+): Promise<Settle> {
+	const id = accountId.trim()
+	const read: RevolutRow[][] = []
+	const base = baseCurrency()
+	for (const data of files) read.push(await revolutRows(data, id, base, turn))
+	return async () => {
+		const stored = await db.statements.where("account_id").equals(id).toArray()
+		const combined = combineFiles(read, stored)
+		const confirmed = await settlePending(combined, stored)
+		const rows = combined.filter(row => row.state !== "REVERTED")
+		for (const { data, state } of rows) data.is_pending = state === "PENDING" ? 1 : 0
+		await valueForeign(id, rows, stored, rates)
+		return { rows, confirmed, skipped: read.flat().length - rows.length }
+	}
 }
 
 const isRevolutState = (state: string): state is RevolutState => state in REVOLUT_STATES
@@ -653,7 +792,7 @@ const parsers = {
 	dbs: {
 		indexed: true,
 		normalize: dbsDescriptionKey,
-		async parse([data = []]) {
+		async read([data = []], _input, turn) {
 			const details = data.shift()
 			if (!details || details[0] !== "Account Details For:") {
 				throw new ValidationError({
@@ -668,51 +807,51 @@ const parsers = {
 				throw new ValidationError({
 					files: ["Account details are missing from this export."],
 				})
-			await ensureAccount(
-				accountId,
-				(kids ? info.slice(0, -1).join(" ") : info[0]) || accountId,
-				"DBS",
-			)
+			const accountName = (kids ? info.slice(0, -1).join(" ") : info[0]) || accountId
 
 			const references = kids
 				? ["Transaction Ref1", "Transaction Ref2", "Transaction Ref3"]
 				: ["Supplementary Code", "Client Reference", "Additional Reference"]
-			const rows: Parsed[] = []
-			for (const statement of statementRows(data, [
-				"Transaction Date",
-				"Status",
-				...references,
-				"Debit Amount",
-				"Credit Amount",
-			])) {
-				if (statement.Status !== "Settled") {
-					throw new ValidationError({
-						files: ["This export contains an unsettled Statement."],
-					})
-				}
-				const datetime = parseStatementDate(statement["Transaction Date"])
-				const description = references
-					.map(reference => statement[reference])
-					.filter(v => v && v.trim() !== "" && v.trim() !== "-")
-					.join(", ")
-				rows.push({
-					account_id: accountId,
-					datetime,
-					description,
-					amount: debitCreditAmount(
-						statement["Debit Amount"],
-						statement["Credit Amount"],
-					),
-					is_pending: 0,
-				})
+			const settle = await bankRows(
+				statementRows(data, [
+					"Transaction Date",
+					"Status",
+					...references,
+					"Debit Amount",
+					"Credit Amount",
+				]),
+				statement => {
+					if (statement.Status !== "Settled") {
+						throw new ValidationError({
+							files: ["This export contains an unsettled Statement."],
+						})
+					}
+					return {
+						account_id: accountId,
+						datetime: parseStatementDate(statement["Transaction Date"]),
+						description: references
+							.map(reference => statement[reference])
+							.filter(v => v && v.trim() !== "" && v.trim() !== "-")
+							.join(", "),
+						amount: debitCreditAmount(
+							statement["Debit Amount"],
+							statement["Credit Amount"],
+						),
+						is_pending: 0,
+					}
+				},
+				turn,
+			).catch(refuse)
+			return async () => {
+				await ensureAccount(accountId, accountName, "DBS")
+				return settle()
 			}
-			return { rows }
 		},
 	},
 	uob: {
 		indexed: true,
 		normalize: descriptionKey,
-		async parse([data = []]) {
+		async read([data = []], _input, turn) {
 			const numberRow = data.find(row => row[0] === "Account Number:")
 			const accountId = (numberRow?.[1] ?? "").trim()
 			if (!accountId) {
@@ -726,30 +865,32 @@ const parsers = {
 					files: ["The Account type is missing from this export."],
 				})
 			}
-			await ensureAccount(accountId, typeRow[1] ?? accountId, "UOB")
-			const rows: Parsed[] = []
-			for (const statement of statementRows(data, [
-				"Transaction Date",
-				"Transaction Description",
-				"Withdrawal",
-				"Deposit",
-			])) {
-				const datetime = parseStatementDate(statement["Transaction Date"])
-				rows.push({
+			const settle = await bankRows(
+				statementRows(data, [
+					"Transaction Date",
+					"Transaction Description",
+					"Withdrawal",
+					"Deposit",
+				]),
+				statement => ({
 					account_id: accountId,
-					datetime,
+					datetime: parseStatementDate(statement["Transaction Date"]),
 					description: descriptionKey(statement["Transaction Description"]),
 					amount: debitCreditAmount(statement.Withdrawal, statement.Deposit),
 					is_pending: 0,
-				})
+				}),
+				turn,
+			).catch(refuse)
+			return async () => {
+				await ensureAccount(accountId, typeRow[1] ?? accountId, "UOB")
+				return settle()
 			}
-			return { rows }
 		},
 	},
 	ocbc: {
 		indexed: true,
 		normalize: descriptionKey,
-		async parse([data = []]) {
+		async read([data = []], _input, turn) {
 			const details = data.shift()
 			const account = /^OCBC\s+(.+?)\s+(\d[\d-]*)$/.exec(details?.[1]?.trim() ?? "")
 			if (details?.[0] !== "Account details for:" || !account) {
@@ -759,15 +900,15 @@ const parsers = {
 			}
 			const accountId = account[2]?.replace(/-/g, "") ?? ""
 			const accountName = account[1] ?? ""
-			const rows: Parsed[] = []
-			for (const statement of statementRows(data, [
-				"Transaction date",
-				"Value date",
-				"Description",
-				"Withdrawals(SGD)",
-				"Deposits(SGD)",
-			])) {
-				rows.push({
+			const settle = await bankRows(
+				statementRows(data, [
+					"Transaction date",
+					"Value date",
+					"Description",
+					"Withdrawals(SGD)",
+					"Deposits(SGD)",
+				]),
+				statement => ({
 					account_id: accountId,
 					datetime: parseStatementDate(statement["Transaction date"]),
 					description: descriptionKey(
@@ -778,30 +919,24 @@ const parsers = {
 						statement["Deposits(SGD)"],
 					),
 					is_pending: 0,
-				})
+				}),
+				turn,
+			)
+			return async () => {
+				await ensureAccount(accountId, accountName, "OCBC")
+				return settle()
 			}
-
-			await ensureAccount(accountId, accountName, "OCBC")
-			return { rows }
 		},
 	},
 	revolut: {
 		indexed: false,
 		combined: true,
 		normalize: revolutDescriptionKey,
-		async parse(files, input: Extract<ImportInput, { bank: "revolut" }>) {
-			const id = await selectedAccount(input.accountId, input.accountName, "Revolut")
-			const stored = await db.statements.where("account_id").equals(id).toArray()
-			const read = files.map(data => revolutRows(data, id))
-			const combined = combineFiles(read, stored)
-			const confirmed = await settlePending(combined, stored)
-			const rows = combined.filter(row => row.state !== "REVERTED")
-			for (const { data, state } of rows) data.is_pending = state === "PENDING" ? 1 : 0
-			await valueForeign(id, rows, stored, input.rates ?? [])
-			return {
-				rows: rows.map(({ data }) => data),
-				confirmed,
-				skipped: read.flat().length - rows.length,
+		async read(files, input: Extract<ImportInput, { bank: "revolut" }>, turn) {
+			const settle = await revolutFiles(files, input, turn).catch(refuse)
+			return async () => {
+				await selectedAccount(input.accountId, input.accountName, "Revolut")
+				return settle()
 			}
 		},
 	},

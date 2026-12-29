@@ -44,6 +44,7 @@ export default function BudgetRecordsSheet({
 	const { editingRecord, handleEdit, setEditingRecord } = useRecordEditor()
 	const categories = useLiveQuery(() => listCategories(), [])
 	const [content, setContent] = useState<HTMLDivElement | null>(null)
+	const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null)
 	const columns = useRecordColumns<Record>({ onOpen: handleEdit, grouped: true })
 	const mobileRow = useRecordMobileRow<Record>({ onOpen: handleEdit, grouped: true })
 
@@ -84,13 +85,19 @@ export default function BudgetRecordsSheet({
 					<SheetTitle className="text-base">{shown.title}</SheetTitle>
 					<SheetDescription>{shown.description}</SheetDescription>
 				</SheetHeader>
-				<div className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto p-4 md:px-6">
+				<div
+					ref={setScrollElement}
+					className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto p-4 md:px-6"
+				>
 					{shown.records.length ? (
 						<DataTable
 							data={shown.records}
 							columns={columns}
 							mobileRow={mobileRow}
 							groupBy={byRecordDay}
+							layout="list"
+							virtualize
+							scrollElement={scrollElement}
 							onRowClick={handleEdit}
 						/>
 					) : (

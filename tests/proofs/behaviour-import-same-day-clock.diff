@@ -1,0 +1,12 @@
+diff --git a/src/logic/importer.ts b/src/logic/importer.ts
+--- a/src/logic/importer.ts
++++ b/src/logic/importer.ts
+@@ -316,7 +316,7 @@ function knownClock(stored: StatementRow[]) {
+ 	}
+ 	for (const row of stored) add(activityKey(row), minutes(row.datetime))
+ 	const near = ({ key, time }: RevolutRow) =>
+-		[-1, 0, 1]
++		[0]
+ 			.flatMap(offset => days.get(`${Math.floor(time / 1440) + offset}\n${key}`) ?? [])
+ 			.sort((a, b) => a.order - b.order)
+ 	return { add, near }

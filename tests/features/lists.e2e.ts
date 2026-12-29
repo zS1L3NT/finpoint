@@ -1,8 +1,8 @@
 // The lists: Records, Statements and the directory pages. Rows, filters, search, paging and
 // how rows enter, change and settle.
-import type { Page } from "@playwright/test"
+import type { Page, PlaywrightWorkerArgs } from "@playwright/test"
 import { fixture, IDS } from "../fixtures"
-import { expect, seed, test } from "../support/browser"
+import { expect, NOW, seed, test } from "../support/browser"
 import { setDateOnly } from "../support/date-only"
 import { expectVisibleRowCascade } from "../support/motion"
 import {
@@ -253,11 +253,11 @@ test("list pagination: search stays in the URL, paging moves the URL, a new sear
 			.first()
 		const before = await firstRow.textContent()
 		await page.getByRole("link", { name: "Go to next page" }).click()
-		await expect(page).toHaveURL(/page=2/)
+		await expect(page).toHaveURL(/[?&]page=2/)
 		await expect(firstRow).not.toHaveText(before ?? "")
 		await page.getByPlaceholder(search).fill("Dense Record 1")
 		await expect(page).toHaveURL(/query=Dense(\+|%20)Record(\+|%20)1/)
-		await expect(page).not.toHaveURL(/page=2/)
+		await expect(page).not.toHaveURL(/[?&]page=2/)
 		await page.reload()
 		await expect(page.getByPlaceholder(search)).toHaveValue("Dense Record 1")
 		await expect(page).toHaveURL(/query=Dense(\+|%20)Record(\+|%20)1/)
@@ -918,6 +918,623 @@ test("list refilter: rows narrowed mid-rise settle back in line", { tag: "@motio
 	)
 })
 
+test("search shortcut: Cmd+F and Ctrl+F focus and select the open sheet or page search box, and leave pages without one to browser find (D-105)", async ({
+	page,
+}) => {
+	const pressFind = async (shortcut: "Control+f" | "Meta+f") => {
+		await page.evaluate(() => {
+			Reflect.set(window, "__findPrevented", null)
+			const onKey = (event: KeyboardEvent) => {
+				if (event.key.toLowerCase() === "f" && (event.metaKey || event.ctrlKey)) {
+					Reflect.set(window, "__findPrevented", event.defaultPrevented)
+					window.removeEventListener("keydown", onKey)
+				}
+			}
+			window.addEventListener("keydown", onKey)
+		})
+		await page.keyboard.press(shortcut)
+		return page.evaluate(() => Reflect.get(window, "__findPrevented") as boolean | null)
+	}
+
+	const selectedText = (locator: ReturnType<Page["getByRole"]>) =>
+		locator.evaluate(element => {
+			const input = element as HTMLInputElement
+			return input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0)
+		})
+
+	await test.step("focuses and selects the page search box on Records", async () => {
+		await page.goto("/records")
+		const search = page.getByPlaceholder(RECORD_SEARCH)
+		await expect(search).toBeVisible()
+		await search.fill("Fair")
+		await page.getByRole("button", { name: "Create Record", exact: true }).focus()
+		expect(await pressFind("Control+f")).toBe(true)
+		await expect(search).toBeFocused()
+		expect(await selectedText(search)).toBe("Fair")
+
+		await page.getByRole("button", { name: "Create Record", exact: true }).focus()
+		expect(await pressFind("Meta+f")).toBe(true)
+		await expect(search).toBeFocused()
+		expect(await selectedText(search)).toBe("Fair")
+	})
+
+	await test.step("focuses the open sheet search box over a page that also has one", async () => {
+		await page.goto("/allocator")
+		await page
+			.getByRole("main")
+			.getByRole("checkbox", { name: /^Select Statement / })
+			.filter({ visible: true })
+			.first()
+			.click()
+		await page
+			.getByRole("button", { name: "Allocate to Incomplete Record", exact: true })
+			.click()
+		const sheet = page.getByRole("dialog", {
+			name: "Allocate to Incomplete Record",
+			exact: true,
+		})
+		const sheetSearch = sheet.getByRole("searchbox", { name: "Search Records", exact: true })
+		await expect(sheetSearch).toBeVisible()
+		await sheetSearch.fill("Grocer")
+		await sheet.getByRole("button", { name: "Close", exact: true }).focus()
+		expect(await pressFind("Meta+f")).toBe(true)
+		await expect(sheetSearch).toBeFocused()
+		expect(await selectedText(sheetSearch)).toBe("Grocer")
+	})
+
+	await test.step("focuses the open sheet search box on Budget detail, then lets browser find run once closed", async () => {
+		await page.goto(`/budgets/${IDS.budgets.manual}`)
+		await page.getByRole("button", { name: "Attach Records", exact: true }).click()
+		const sheet = page.getByRole("dialog", { name: "Attach Records to Budget", exact: true })
+		const sheetSearch = sheet.getByRole("searchbox", { name: "Search Records", exact: true })
+		await expect(sheetSearch).toBeVisible()
+		await sheetSearch.fill("Hawker")
+		await sheet.getByRole("button", { name: "Close", exact: true }).focus()
+		expect(await pressFind("Control+f")).toBe(true)
+		await expect(sheetSearch).toBeFocused()
+		expect(await selectedText(sheetSearch)).toBe("Hawker")
+
+		await sheet.getByRole("button", { name: "Close", exact: true }).click()
+		await expect(sheet).toHaveCount(0)
+		expect(await pressFind("Control+f")).toBe(false)
+	})
+
+	await test.step("focuses Fix Duplicates search box and leaves Dashboard without one to browser find", async () => {
+		await page.goto("/allocator/duplicates")
+		const dupSearch = page.getByRole("textbox", {
+			name: "Search Statement descriptions",
+			exact: true,
+		})
+		await expect(dupSearch).toBeVisible()
+		await dupSearch.fill("DONKI")
+		await page.getByRole("radio", { name: "Suggested", exact: true }).focus()
+		expect(await pressFind("Control+f")).toBe(true)
+		await expect(dupSearch).toBeFocused()
+		expect(await selectedText(dupSearch)).toBe("DONKI")
+
+		await page.goto("/")
+		await expect(pageHeading(page)).toBeVisible()
+		expect(await pressFind("Control+f")).toBe(false)
+		expect(await pressFind("Meta+f")).toBe(false)
+	})
+})
+
+test("virtualised Records sheet: mounts only rows near the viewport, keeps accessible counts, and opens scrolled rows", async ({
+	page,
+}) => {
+	const base = fixture("populated")
+	const many = Array.from({ length: 120 }, (_, i) => {
+		const n = i + 1
+		const day = String((i % 15) + 1).padStart(2, "0")
+		const hour = String(8 + (i % 12)).padStart(2, "0")
+		const minute = String(i % 60).padStart(2, "0")
+		return {
+			id: `virt-r-${String(n).padStart(3, "0")}`,
+			title: `Virt Record ${String(n).padStart(3, "0")}`,
+			amount: -12.5,
+			datetime: `2026-10-${day} ${hour}:${minute}`,
+			category_id: IDS.categories.groceries,
+			description: "",
+			people: [],
+			location_id: null,
+			to_location_id: null,
+			treatment_choice: { kind: "category" },
+			monthly_budget_choice: { kind: "category" },
+			revision: 1,
+		}
+	})
+	await seed(page, {
+		...base,
+		stores: { ...base.stores, records: many, allocations: [], budget_records: [] },
+	})
+	await page.goto("/?month=October&year=2026&records=1")
+	const sheet = page.getByRole("dialog", { name: "Records", exact: true })
+	await expect(sheet).toContainText("120 Records")
+	const links = sheet.getByRole("link", { name: /^Open Virt Record / })
+	await expect(links.first()).toBeVisible()
+
+	const mounted = await links.count()
+	expect(mounted).toBeGreaterThan(5)
+	expect(mounted).toBeLessThan(60)
+
+	// 120 Records across 15 days = 135 listitems (15 day headers + 120 rows).
+	const items = sheet.getByRole("listitem")
+	await expect(items.first()).toHaveAttribute("aria-setsize", "135")
+	await expect(items.first()).toHaveAttribute("aria-posinset", "1")
+
+	// Scroll to the bottom of the sheet and open the oldest Record.
+	await sheet.getByRole("list").evaluate(el => {
+		let scroller: HTMLElement | null = el.parentElement
+		while (scroller && scroller.scrollHeight <= scroller.clientHeight) {
+			scroller = scroller.parentElement
+		}
+		if (scroller) scroller.scrollTop = scroller.scrollHeight
+	})
+	const oldest = sheet.getByRole("link", { name: "Open Virt Record 001", exact: true })
+	await expect(oldest).toBeVisible()
+	await oldest.click()
+	await expect(page.getByRole("dialog", { name: "Record", exact: true })).toContainText(
+		"Virt Record 001",
+	)
+})
+
+/** Attaches 120 Records over 15 days to the manual Budget, enough to virtualise its table. */
+async function seedLongBudget(page: Page) {
+	const base = fixture("populated")
+	const many = Array.from({ length: 120 }, (_, i) => {
+		const n = i + 1
+		const day = String((i % 15) + 1).padStart(2, "0")
+		const hour = String(8 + (i % 12)).padStart(2, "0")
+		const minute = String(i % 60).padStart(2, "0")
+		return {
+			id: `bvirt-r-${String(n).padStart(3, "0")}`,
+			title: `Budget Virt ${String(n).padStart(3, "0")}`,
+			amount: -10,
+			datetime: `2026-10-${day} ${hour}:${minute}`,
+			category_id: IDS.categories.groceries,
+			description: "",
+			people: [],
+			location_id: null,
+			to_location_id: null,
+			treatment_choice: { kind: "category" },
+			monthly_budget_choice: { kind: "category" },
+			revision: 1,
+		}
+	})
+	await seed(page, {
+		...base,
+		stores: {
+			...base.stores,
+			records: many,
+			allocations: [],
+			budget_records: many.map(r => ({ budget_id: IDS.budgets.manual, record_id: r.id })),
+		},
+	})
+}
+
+test("virtualised Budget detail and Budget Records sheet: mounts only rows near the viewport, keeps accessible counts and selection across off-screen rows", async ({
+	page,
+	isMobile,
+}) => {
+	await seedLongBudget(page)
+	await page.goto(`/budgets/${IDS.budgets.manual}`)
+	const main = page.getByRole("main")
+	const links = main.getByRole("link", { name: /^Open Budget Virt / })
+	await expect(links.first()).toBeVisible()
+
+	const mounted = await links.count()
+	expect(mounted).toBeGreaterThan(5)
+	expect(mounted).toBeLessThan(60)
+
+	// 120 Records across 15 days = 135 items (+ 1 header row in desktop table mode).
+	if (isMobile) {
+		await expect(main.getByRole("listitem").first()).toHaveAttribute("aria-setsize", "135")
+	} else {
+		await expect(main.getByRole("table")).toHaveAttribute("aria-rowcount", "136")
+	}
+
+	// Select all covers all 120 attached Records, including off-screen rows.
+	await main
+		.getByRole("checkbox", { name: "Select all attached Records", exact: true })
+		.filter({ visible: true })
+		.click()
+	await expect(page.getByText("120 selected · -$1,200.00", { exact: true })).toBeVisible()
+
+	// Scroll to the bottom of the page: the oldest row mounts already checked.
+	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+	const oldestBox = main.getByRole("checkbox", { name: "Select Budget Virt 001", exact: true })
+	await expect(oldestBox).toBeVisible()
+	await expect(oldestBox).toBeChecked()
+
+	// Budget Records sheet (category drill) also virtualises its 120 rows.
+	await page.evaluate(() => window.scrollTo(0, 0))
+	await main.getByRole("link", { name: /^Groceries / }).click()
+	const sheet = page.getByRole("dialog", { name: "Groceries", exact: true })
+	const sheetLinks = sheet.getByRole("link", { name: /^Open Budget Virt / })
+	await expect(sheetLinks.first()).toBeVisible()
+	expect(await sheetLinks.count()).toBeLessThan(60)
+	await expect(sheet.getByRole("listitem").first()).toHaveAttribute("aria-setsize", "135")
+	await sheet.getByRole("list").evaluate(el => {
+		let scroller: HTMLElement | null = el.parentElement
+		while (scroller && scroller.scrollHeight <= scroller.clientHeight) {
+			scroller = scroller.parentElement
+		}
+		if (scroller) scroller.scrollTop = scroller.scrollHeight
+	})
+	await expect(
+		sheet.getByRole("link", { name: "Open Budget Virt 001", exact: true }),
+	).toBeVisible()
+})
+
+/** A page in WebKit, at the project's size, for faults Chromium does not show. */
+async function openWebKit({ webkit }: PlaywrightWorkerArgs["playwright"]) {
+	const browser = await webkit.launch()
+	const { baseURL, colorScheme, locale, timezoneId, viewport, isMobile, hasTouch } =
+		test.info().project.use
+	const context = await browser.newContext({
+		baseURL,
+		colorScheme,
+		locale,
+		timezoneId,
+		viewport,
+		isMobile,
+		hasTouch,
+	})
+	const page = await context.newPage()
+	await setDateOnly(page, NOW)
+	return page
+}
+
+async function openLongBudgetInWebKit(playwright: PlaywrightWorkerArgs["playwright"]) {
+	const page = await openWebKit(playwright)
+	await seedLongBudget(page)
+	await page.goto(`/budgets/${IDS.budgets.manual}`)
+	const newest = page.getByRole("main").getByRole("link", { name: "Open Budget Virt 120" })
+	await expect(newest).toBeVisible()
+	await settle(page)
+	return page
+}
+
+/** Runs in the browser: scrolls what holds `list` to its end in steps, listing each step back up. */
+async function scrollDown(list: Element) {
+	let scroller = list.parentElement ?? list
+	while (scroller.parentElement && scroller.scrollHeight <= scroller.clientHeight)
+		scroller = scroller.parentElement
+	const jumps: string[] = []
+	for (let step = 0; step < 60; step++) {
+		const from = scroller.scrollTop
+		scroller.scrollBy(0, 300)
+		for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame)
+		if (scroller.scrollTop < from - 20) jumps.push(`${from} to ${scroller.scrollTop}`)
+	}
+	return jumps
+}
+
+test("virtualised Budget detail: in WebKit, scrolling down never jumps back up and reaches the oldest Record", async ({
+	playwright,
+	isMobile,
+}) => {
+	const page = await openLongBudgetInWebKit(playwright)
+	const main = page.getByRole("main")
+	const oldest = page.getByRole("link", { name: "Open Budget Virt 001", exact: true })
+	const list = isMobile ? main.getByRole("list").first() : main.getByRole("table")
+
+	expect(await list.evaluate(scrollDown)).toEqual([])
+	await expect(oldest).toBeInViewport()
+
+	await page.reload()
+	await expect(main.getByRole("link", { name: "Open Budget Virt 120" })).toBeVisible()
+	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+	await expect(oldest).toBeInViewport()
+
+	await page.context().browser()?.close()
+})
+
+test("virtualised Budget Records sheet: in WebKit, scrolling down never jumps back up and reaches the oldest Record", async ({
+	playwright,
+}) => {
+	const page = await openLongBudgetInWebKit(playwright)
+	await page
+		.getByRole("main")
+		.getByRole("link", { name: /^Groceries / })
+		.click()
+	const sheet = page.getByRole("dialog", { name: "Groceries", exact: true })
+	await expect(sheet.getByRole("link", { name: "Open Budget Virt 120" })).toBeVisible()
+	await settle(page)
+	expect(await sheet.getByRole("list").evaluate(scrollDown)).toEqual([])
+	await expect(
+		sheet.getByRole("link", { name: "Open Budget Virt 001", exact: true }),
+	).toBeInViewport()
+	await page.context().browser()?.close()
+})
+
+test("virtualised Budget detail: in WebKit, dragging the scrollbar leaves the page where it was dragged", async ({
+	playwright,
+}) => {
+	const page = await openLongBudgetInWebKit(playwright)
+	const missed = await page.evaluate(async () => {
+		const scroller = document.documentElement
+		const strays: string[] = []
+		for (let step = 0; step <= 60; step++) {
+			const part = step <= 30 ? step / 30 : 2 - step / 30
+			const to = Math.round((scroller.scrollHeight - scroller.clientHeight) * part)
+			scroller.scrollTop = to
+			for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame)
+			const end = scroller.scrollHeight - scroller.clientHeight
+			if (Math.abs(scroller.scrollTop - Math.min(to, end)) > 20)
+				strays.push(`${to} went to ${scroller.scrollTop}`)
+		}
+		return strays
+	})
+	expect(missed).toEqual([])
+	await page.context().browser()?.close()
+})
+
+test("virtualised Budget detail: in WebKit, the End key reaches the oldest Record", async ({
+	playwright,
+}) => {
+	const page = await openLongBudgetInWebKit(playwright)
+	await page.keyboard.press("End")
+	await expect(
+		page.getByRole("link", { name: "Open Budget Virt 001", exact: true }),
+	).toBeInViewport()
+	await page.context().browser()?.close()
+})
+
+test("virtualised Budget detail: a printed Budget holds every Record, in the layout its paper has room for, and the page keeps its place and focus", async ({
+	page,
+}) => {
+	await seedLongBudget(page)
+	await page.goto(`/budgets/${IDS.budgets.manual}`)
+	const main = page.getByRole("main")
+	const links = main.getByRole("link", { name: /^Open Budget Virt / })
+	await expect(links.first()).toBeVisible()
+	await settle(page)
+	expect(await links.count()).toBeLessThan(60)
+	await page.evaluate(() => window.scrollTo(0, 1500))
+	await settle(page)
+	const row = links.filter({ visible: true }).nth(12)
+	const name = (await row.getAttribute("aria-label")) ?? ""
+	await row.focus()
+	const place = await page.evaluate(() => window.scrollY)
+	await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")))
+	// Read at once: the browser takes its picture right after the event, before any fade ends.
+	const painted = await links.evaluateAll(
+		rows =>
+			rows.filter(row => {
+				for (let at: Element | null = row; at; at = at.parentElement)
+					if (Number(getComputedStyle(at).opacity) < 1) return false
+				return true
+			}).length,
+	)
+	expect(painted).toBe(120)
+	await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
+	await expect.poll(() => links.count()).toBeLessThan(60)
+
+	await page.pdf({ format: "A4" })
+	await expect(main.getByRole("link", { name, exact: true })).toBeFocused()
+	const moved = await page.evaluate(was => Math.abs(window.scrollY - was), place)
+	expect(moved).toBeLessThan(60)
+
+	await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")))
+	for (const [width, isTable] of [
+		[794, false],
+		[1587, true],
+	] as const) {
+		await page.setViewportSize({ width, height: 1123 })
+		await expect(main.getByRole("columnheader", { name: "Time" })).toHaveCount(isTable ? 1 : 0)
+		await expect(links).toHaveCount(120)
+	}
+})
+
+test("Account Statements: Back, through a search made on the next page, returns to where the first page was scrolled", async ({
+	page,
+}) => {
+	// The second page is short, so a first page that arrives late cannot hold the old position.
+	const statements = (fixture("dense").stores.statements ?? []).slice(0, 30)
+	const account = String(statements[0]?.account_id)
+	await seed(
+		page,
+		fixture("dense", { statements: statements.map(s => ({ ...s, account_id: account })) }),
+	)
+	await page.goto(`/accounts/${account}?per_page=25&page=1`)
+	const main = page.getByRole("main")
+	await expect(main.getByText(/Showing 25 of/).filter({ visible: true })).toBeVisible()
+	await settle(page)
+	const bottom = await page.evaluate(() => {
+		window.scrollTo(0, document.documentElement.scrollHeight)
+		return window.scrollY
+	})
+	expect(bottom).toBeGreaterThan(300)
+	await page.getByRole("link", { name: "Go to next page" }).click()
+	await expect(page).toHaveURL(/[?&]page=2/)
+	await settle(page)
+	const search = page.getByPlaceholder("Search Statements...").filter({ visible: true })
+	await search.fill("zzzz")
+	await expect(page).toHaveURL(/query=zzzz/)
+	await expect(main.getByText(/Showing 0 of/).filter({ visible: true })).toBeVisible()
+	await page.goBack()
+	await expect(page).toHaveURL(/[?&]page=2/)
+	await page.goBack()
+	await expect(page).toHaveURL(/[?&]page=1/)
+	await settle(page)
+	await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(bottom - 2)
+})
+
+test("list search: typed before a page change has finished, it wins, and one Back returns to the page before", async ({
+	page,
+}) => {
+	const statements = (fixture("dense").stores.statements ?? []).slice(0, 30)
+	const account = String(statements[0]?.account_id)
+	await seed(
+		page,
+		fixture("dense", { statements: statements.map(s => ({ ...s, account_id: account })) }),
+	)
+	for (const [path, placeholder] of [
+		["/records", RECORD_SEARCH],
+		[`/accounts/${account}`, "Search Statements..."],
+	] as const) {
+		await page.goto(`${path}?per_page=10&page=1`)
+		const summary = page
+			.getByRole("main")
+			.getByText(/^Showing \d+ of/)
+			.filter({ visible: true })
+		await expect(summary).toHaveText(/^Showing 10 of/)
+		await settle(page)
+		const next = page.getByRole("link", { name: "Go to next page" })
+		const search = page.getByPlaceholder(placeholder).filter({ visible: true })
+		const entries = await page.evaluate(() => history.length)
+		// Both in one task: a person is only this quick on a slow device or connection.
+		await next.evaluate(
+			(link, box) => {
+				if (!(link instanceof HTMLElement) || !(box instanceof HTMLInputElement)) return
+				link.click()
+				box.focus()
+				box.select()
+				document.execCommand("insertText", false, "zzzz")
+			},
+			await search.elementHandle(),
+		)
+		await expect(summary).toHaveText(/^Showing 0 of/)
+		await page.waitForTimeout(500)
+		await expect(summary).toHaveText(/^Showing 0 of/)
+		await expect(page).toHaveURL(/query=zzzz/)
+		expect(await page.evaluate(() => history.length)).toBe(entries + 1)
+		await page.goBack()
+		await expect(page).toHaveURL(/[?&]page=1/)
+		await expect(summary).toHaveText(/^Showing 10 of/)
+	}
+})
+
+test("list pagination: in WebKit, Back returns to where the page before was scrolled", async ({
+	playwright,
+	isMobile,
+}) => {
+	const page = await openWebKit(playwright)
+	await seed(page, fixture("dense"))
+	for (const [path, link] of [
+		["/records", /^Open /],
+		["/statements", /./],
+	] as const) {
+		await page.goto(`${path}?per_page=25&page=1`)
+		await expect(page.getByRole("main").getByRole("link", { name: link }).first()).toBeVisible()
+		await settle(page)
+		const next = page.getByRole("link", { name: "Go to next page" })
+		await next.scrollIntoViewIfNeeded()
+		const scrolled = await page.evaluate(() => {
+			window.scrollTo(0, document.documentElement.scrollHeight)
+			return window.scrollY
+		})
+		expect(scrolled, path).toBeGreaterThan(300)
+		await (isMobile ? next.tap() : next.click())
+		await expect(page.getByText(/Showing \d+ of/).filter({ visible: true })).toBeVisible()
+		await expect(page).toHaveURL(/[?&]page=2/)
+		await settle(page)
+		await page.goBack()
+		await expect(page).toHaveURL(/[?&]page=1/)
+		await settle(page)
+		await expect
+			.poll(() => page.evaluate(() => window.scrollY), path)
+			.toBeGreaterThan(scrolled - 60)
+	}
+	await page.context().browser()?.close()
+})
+
+test("virtualised Records sheet: after a Record near the top was opened and closed, the scroll keys still work far down the list", async ({
+	page,
+	isMobile,
+}) => {
+	test.skip(isMobile, "A phone has no scroll keys.")
+	await seedLongBudget(page)
+	await page.goto("/?month=October&year=2026&records=1")
+	const sheet = page.getByRole("dialog", { name: "Records", exact: true })
+	const row = sheet.getByRole("link", { name: /^Open Budget Virt / }).nth(1)
+	await expect(row).toBeVisible()
+	await settle(page)
+	await row.click()
+	await expect(page.getByRole("dialog", { name: "Record", exact: true })).toBeVisible()
+	await page.keyboard.press("Escape")
+	await expect(page.getByRole("dialog", { name: "Record", exact: true })).toHaveCount(0)
+	await expect(row).toBeFocused()
+
+	const scrollTop = () =>
+		sheet.getByRole("list").evaluate(list => {
+			let scroller = list.parentElement
+			while (scroller && scroller.scrollHeight <= scroller.clientHeight)
+				scroller = scroller.parentElement
+			return scroller?.scrollTop ?? 0
+		})
+	await sheet.getByRole("list").hover()
+	await expect
+		.poll(async () => {
+			await page.mouse.wheel(0, 500)
+			return scrollTop()
+		})
+		.toBeGreaterThan(3000)
+	await settle(page)
+	const before = await scrollTop()
+	await page.keyboard.press("PageDown")
+	await expect.poll(scrollTop).toBeGreaterThan(before + 100)
+})
+
+test("virtualised Budget detail: after a Record far down is deleted, focus goes to the Record after it", async ({
+	page,
+}) => {
+	await seedLongBudget(page)
+	await page.goto(`/budgets/${IDS.budgets.manual}`)
+	const links = page
+		.getByRole("main")
+		.getByRole("link", { name: /^Open Budget Virt / })
+		.filter({ visible: true })
+	await expect(links.first()).toBeVisible()
+	await page.evaluate(() => window.scrollTo(0, 2500))
+	await settle(page)
+	const row = links.nth(12)
+	const after = (await links.nth(13).getAttribute("aria-label")) ?? ""
+	await row.click()
+	const dialog = page.getByRole("dialog")
+	await dialog.getByRole("button", { name: "Edit", exact: true }).click()
+	await dialog.getByRole("button", { name: "Delete", exact: true }).click()
+	await dialog.getByRole("button", { name: "Yes, delete Record" }).click()
+	await expect(dialog).toHaveCount(0)
+	await expect(page.getByRole("link", { name: after, exact: true })).toBeFocused()
+	await page.keyboard.press("Tab")
+	const nextStop = await page.evaluate(() => {
+		const box = document.activeElement?.getBoundingClientRect()
+		return !!box && box.height > 0 && box.bottom > 0 && box.top < window.innerHeight
+	})
+	expect(nextStop, "Tab goes on beside it").toBe(true)
+})
+
+test("virtualised Budget detail: rows that scroll into view appear in place, without replaying the list's entrance", async ({
+	page,
+}) => {
+	await seedLongBudget(page)
+	await page.goto(`/budgets/${IDS.budgets.manual}`)
+	const main = page.getByRole("main")
+	await expect(main.getByRole("link", { name: /^Open Budget Virt / }).first()).toBeVisible()
+	await settle(page)
+
+	const entrances = await page.evaluate(async () => {
+		const seen: string[] = []
+		const record = (event: AnimationEvent) => {
+			if (event.animationName.startsWith("row-")) seen.push(event.animationName)
+		}
+		const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
+		document.addEventListener("animationstart", record, true)
+		// Small steps, so each row that mounts is rendered again while it is still on screen.
+		for (let step = 0; step < 40; step++) {
+			window.scrollBy(0, 60)
+			await frame()
+			await frame()
+		}
+		document.removeEventListener("animationstart", record, true)
+		return { seen, scrolled: window.scrollY }
+	})
+	expect(entrances.scrolled, "the page scrolled past its first rows").toBeGreaterThan(1000)
+	expect(entrances.seen).toEqual([])
+})
+
 /** Where each visible Record link sits, and the opacity a person sees, by its title. */
 async function restingBoxes(page: Page) {
 	const links = page.getByRole("link", { name: /^Open / }).filter({ visible: true })
@@ -936,3 +1553,47 @@ async function restingBoxes(page: Page) {
 		}),
 	)
 }
+
+test("list URL state: a search left behind by the sidebar stays gone when the list is opened again, and Back and Forward still restore it", async ({
+	page,
+	isMobile,
+}) => {
+	const search = page.getByPlaceholder(RECORD_SEARCH).filter({ visible: true })
+	const open = async (name: string) => {
+		if (isMobile) await page.getByRole("button", { name: "Toggle Sidebar" }).first().click()
+		await page.getByRole("link", { name, exact: true }).filter({ visible: true }).click()
+		await expect(pageHeading(page)).toHaveText(name)
+	}
+	const shows = async (query: string) => {
+		await expect(page).toHaveURL(
+			url => url.pathname === "/records" && (url.searchParams.get("query") ?? "") === query,
+		)
+		await expect(search).toHaveValue(query)
+		await expect(page.getByText("FairPrice Run").filter({ visible: true })).toHaveCount(
+			query ? 0 : 1,
+		)
+	}
+	// The sidebar's own address, so opening the list again lands on the one its search started from.
+	await page.goto("/accounts")
+	await open("Records")
+	await shows("")
+	await search.fill("zzz")
+	await shows("zzz")
+
+	await open("Accounts")
+	await open("Records")
+	await shows("")
+
+	await page.goBack()
+	await expect(pageHeading(page)).toHaveText("Accounts")
+	await page.goBack()
+	await shows("zzz")
+	await page.goForward()
+	await page.goForward()
+	await shows("")
+
+	await search.fill("zzz")
+	await shows("zzz")
+	await open("Records")
+	await shows("")
+})

@@ -10,7 +10,7 @@ import { useUrlParams } from "@/hooks/use-url-params"
 import { paginateItems, parsePage, parsePageSize } from "@/logic/pagination"
 
 export function usePaginatedTableState() {
-	const { params, setParams } = useUrlParams()
+	const { params, restored, setParams } = useUrlParams()
 	const defaultPageSize = useDefaultPageSize()
 
 	const query = params.get("query") ?? ""
@@ -24,10 +24,9 @@ export function usePaginatedTableState() {
 		[page, pageSize],
 	)
 
-	// Keystrokes before the first commit keep pushing: the router lets the latest supersede the
-	// pending push, so a burst still adds one entry, whereas a replace would supersede it and add none.
+	// The first search pushes; subsequent keystrokes replace that entry.
 	const handleQueryChange = (value: string) =>
 		setParams({ query: value || null, page: null }, { replace: url => !!url.get("query") })
 
-	return { query, params, pageSize, paginate, handleQueryChange, setParams }
+	return { query, params, restored, pageSize, paginate, handleQueryChange, setParams }
 }

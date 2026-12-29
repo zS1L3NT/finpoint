@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from "bun:test"
+import { liveQuery } from "dexie"
 import { db } from "@/data/db"
 import { type AnalyticsTreatment, treatmentLabel } from "@/lib/analytics"
 import {
@@ -9,12 +10,12 @@ import {
 	updateCategory,
 } from "@/logic/categories"
 import { upsertMonthlyBudget } from "@/logic/monthly-budgets"
-import { getRecord } from "@/logic/records"
+import { deleteRecord, getRecord } from "@/logic/records"
 import { listStatementRules, saveStatementRule } from "@/logic/statement-rules"
 import { deleteFailureMessage, ValidationError } from "@/logic/validate"
 import { fixture } from "../fixtures"
 import { seed, workspace } from "../support/database"
-import { createRecord } from "../support/record-writes"
+import { createRecord, updateRecord } from "../support/record-writes"
 import {
 	validationErrors as messages,
 	validationFields as refused,
@@ -377,4 +378,113 @@ test("Category: renaming it keeps the Statement Rules that fill it pointing at i
 		"This Category is still in use.",
 	)
 	expect(deleteFailureMessage(new Error("disk"), "Could not delete.")).toBe("Could not delete.")
+})
+
+/** Runs `read` as a live query and counts its runs. */
+function watch<T>(read: () => Promise<T>) {
+	let reads = 0
+	let latest: T | undefined
+	let check: (() => void) | undefined
+	const subscription = liveQuery(() => {
+		reads++
+		return read()
+	}).subscribe(value => {
+		latest = value
+		check?.()
+	})
+
+	return {
+		reads: () => reads,
+		stop: () => subscription.unsubscribe(),
+		/** The first result that passes, or the latest one after a second without. */
+		until: (passes: (value: T) => boolean) =>
+			new Promise<T | undefined>(resolve => {
+				const timer = setTimeout(() => resolve(latest), 1000)
+				check = () => {
+					if (latest === undefined || !passes(latest)) return
+					clearTimeout(timer)
+					resolve(latest)
+				}
+				check()
+			}),
+	}
+}
+
+test("Categories list: a live list follows Records created, moved, deleted, restored and cleared", async () => {
+	const meals = await createCategory(food)
+	const other = await createCategory({ name: "Other", icon: "x", color: "#1" })
+	const list = watch(listCategories)
+	const expectUsage = async (mealsCount: number, otherCount: number) => {
+		const usage = (listed: Awaited<ReturnType<typeof listCategories>> = []) =>
+			listed.map(c => [c.id, c.records_count, c.can_delete])
+		const expected = [
+			[meals.id, mealsCount, mealsCount === 0],
+			[other.id, otherCount, otherCount === 0],
+		]
+		const listed = await list.until(
+			value => JSON.stringify(usage(value)) === JSON.stringify(expected),
+		)
+		expect(usage(listed)).toEqual(expected)
+	}
+	try {
+		await expectUsage(0, 0)
+		const id = await lunch(meals.id)
+		await expectUsage(1, 0)
+		await updateRecord(id, {
+			title: "Lunch",
+			amount: -10,
+			datetime: "2026-10-01T12:00",
+			categoryId: other.id,
+		})
+		await expectUsage(0, 1)
+		await deleteRecord(id)
+		await expectUsage(0, 0)
+
+		const row = await db.records.get(await lunch(meals.id))
+		if (!row) throw new Error("The Record was not saved.")
+		await expectUsage(1, 0)
+		await db.transaction("rw", db.records, async () => {
+			await db.records.clear()
+			await db.records.bulkPut(
+				Array.from({ length: 60 }, (_, i) => ({
+					...row,
+					id: `restored-${i}`,
+					category_id: i < 20 ? meals.id : other.id,
+				})),
+			)
+		})
+		await expectUsage(20, 40)
+		await db.records.clear()
+		await expectUsage(0, 0)
+	} finally {
+		list.stop()
+	}
+})
+
+test("Categories list: a live list is not read again when a saved Record stays in its Category", async () => {
+	const meals = await createCategory(food)
+	const other = await createCategory({ name: "Other", icon: "x", color: "#1" })
+	const id = await lunch(meals.id)
+	const save = (title: string, categoryId: string) =>
+		updateRecord(id, { title, amount: -25, datetime: "2026-10-02T13:00", categoryId })
+	const list = watch(listCategories)
+	const record = watch(() => db.records.get(id))
+	try {
+		expect(await list.until(listed => listed.length === 2)).toHaveLength(2)
+		expect((await record.until(row => row?.title === "Lunch"))?.title).toBe("Lunch")
+		const before = list.reads()
+
+		await save("Dinner", meals.id)
+		expect((await record.until(row => row?.title === "Dinner"))?.title).toBe("Dinner")
+		expect(list.reads()).toBe(before)
+
+		await save("Dinner", other.id)
+		const count = (listed: Awaited<ReturnType<typeof listCategories>> = []) =>
+			listed.find(c => c.id === other.id)?.records_count
+		expect(count(await list.until(listed => count(listed) === 1))).toBe(1)
+		expect(list.reads()).toBeGreaterThan(before)
+	} finally {
+		list.stop()
+		record.stop()
+	}
 })

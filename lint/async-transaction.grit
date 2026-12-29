@@ -1,0 +1,18 @@
+// Dexie transactions: the scope function is `async`. Dexie follows a native `await` inside a plain
+// arrow only by accident: its bookkeeping then leaks into a write running at the same time, which
+// is stored but rejects with "Transaction committed too early".
+// Scope: src/logic/** and src/data/** (biome.json overrides).
+language js
+
+or {
+	`$db.transaction($mode, $tables, $scope)`,
+	`$db.transaction($mode, $tables, $more, $scope)`
+} where {
+	$scope <: JsArrowFunctionExpression(),
+	not $scope <: r"(?s)^async\b.*",
+	register_diagnostic(
+		span = $scope,
+		message = "Make the transaction's scope function async, or a save running at the same time can be reported as failed. (async transaction)",
+		severity = "error"
+	)
+}

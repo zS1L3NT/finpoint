@@ -207,6 +207,19 @@ test("form pickers: the date range, Treatment and Monthly Budget pickers keep pa
 // ---------------------------------------------------------------------------------------------
 // Sidebar and keyboard chrome
 
+test("shell chrome: the text font is requested with the page, once, so a list does not move when it arrives", async ({
+	page,
+}) => {
+	await page.goto("/allocator/pending")
+	await page.evaluate(() => document.fonts.ready.then(() => undefined))
+	const requests = await page.evaluate(() =>
+		(performance.getEntriesByType("resource") as PerformanceResourceTiming[])
+			.filter(entry => entry.name.includes("inter-latin-wght"))
+			.map(entry => entry.initiatorType),
+	)
+	expect(requests).toEqual(["link"])
+})
+
 test("shell chrome: month navigation, Create Record and the sidebar trigger work by keyboard with pointer cursors", async ({
 	page,
 }) => {
@@ -925,6 +938,43 @@ test("Back: pressed as soon as a drilled Account appears, it returns to its orig
 	await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 1000)))
 	await expect(page).toHaveURL(origin)
 	await expect(card).toBeVisible()
+})
+
+test("Back: after a link opened in a new tab, it returns this one to the month and scope of its address", async ({
+	page,
+	context,
+}) => {
+	await page.goto("/?month=October&year=2026")
+	const main = page.getByRole("main")
+	const month = main.getByRole("heading", { level: 2 })
+	await expect(month).toHaveText(/October/)
+	const opened = context.waitForEvent("page")
+	await main
+		.getByRole("link", { name: /Unallocated Statements/ })
+		.filter({ visible: true })
+		.first()
+		.click({ modifiers: ["ControlOrMeta"] })
+	await (await opened).close()
+	await page.bringToFront()
+
+	await page.getByRole("button", { name: "Previous month", exact: true }).click()
+	await expect(month).toHaveText(/September/)
+	await page.getByRole("button", { name: /^Back to / }).click()
+	await expect(page).toHaveURL(/month=October/)
+	await expect(month).toHaveText(/October/)
+	await page.getByRole("button", { name: "Next month", exact: true }).click()
+	await expect(month).toHaveText(/November/)
+})
+
+test("month navigation: a screen reader hears the month it lands on", async ({ page }) => {
+	await page.goto("/?month=October&year=2026")
+	await expect(page).toHaveTitle("Oct 2026 Overview · Finpoint")
+	const heard = (title: string) => page.getByRole("alert").filter({ hasText: title })
+	await expect(heard("Overview")).toHaveCount(0)
+	await page.getByRole("button", { name: "Previous month", exact: true }).click()
+	await expect(heard("Sep 2026 Overview · Finpoint")).toHaveCount(1)
+	await page.getByRole("button", { name: "Next month", exact: true }).click()
+	await expect(heard("Oct 2026 Overview · Finpoint")).toHaveCount(1)
 })
 
 test("month navigation: two fast clicks on Next month advance two months", async ({ page }) => {

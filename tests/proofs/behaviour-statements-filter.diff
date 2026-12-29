@@ -1,0 +1,11 @@
+--- a/src/logic/statements.ts
++++ b/src/logic/statements.ts
+@@ -98,7 +98,7 @@
+ 	filters: Omit<StatementFilters, "ids" | "exclude_ids"> = {},
+ ): Statement[] {
+ 	let rows = filterStatementValues(statements, filters)
+-	if (filters.account_id) rows = rows.filter(s => s.account.id === filters.account_id)
++	if (filters.account_id) rows = rows.filter(s => s.account.id !== filters.account_id)
+ 	if (filters.is_pending !== undefined)
+ 		rows = rows.filter(s => s.is_pending === filters.is_pending)
+ 	if (filters.is_unallocated !== undefined)

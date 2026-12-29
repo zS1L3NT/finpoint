@@ -1,0 +1,20 @@
+diff --git a/src/components/dialogs/statement-rule.tsx b/src/components/dialogs/statement-rule.tsx
+--- a/src/components/dialogs/statement-rule.tsx
++++ b/src/components/dialogs/statement-rule.tsx
+@@ -59,6 +59,7 @@
+ const UNSET = "unset"
+ const UNBUDGETED = "unbudgeted"
+ const PREVIEW_LIMIT = 50
++let held: ReturnType<typeof previewStatements> | undefined
+ 
+ export default function StatementRuleDialog({
+ 	rule: ruleProp,
+@@ -107,7 +108,7 @@
+ 	}
+ 	const ready = conditions.some(c => c.value.trim())
+ 	const statements = useLiveQuery(
+-		async () => (isOpen && ready ? previewStatements() : undefined),
++		async () => (isOpen && ready ? (held ??= previewStatements()) : undefined),
+ 		[isOpen && ready],
+ 	)
+ 	// React Compiler skips this component, and typing a name must not filter every Statement again.

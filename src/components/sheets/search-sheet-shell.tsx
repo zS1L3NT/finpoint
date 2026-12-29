@@ -1,5 +1,5 @@
 import { useLiveQuery } from "dexie-react-hooks"
-import { useDeferredValue, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import { filterControlClass } from "@/components/table/filter-bar"
 import { Button } from "@/components/ui/button"
@@ -12,6 +12,7 @@ import {
 	SheetTitle,
 	SheetTrigger,
 } from "@/components/ui/sheet"
+import { useDeferredList } from "@/hooks/use-deferred-list"
 import { cn } from "@/lib/utils"
 
 const PAGE = 40
@@ -26,6 +27,7 @@ export default function SearchSheetShell<T extends { id: string }, F extends obj
 	setIsOpen,
 	filters,
 	read,
+	search,
 	isMatch,
 	hiddenIds,
 	widen,
@@ -42,7 +44,8 @@ export default function SearchSheetShell<T extends { id: string }, F extends obj
 	isOpen: boolean
 	setIsOpen: (isOpen: boolean) => void
 	filters: F
-	read: (search: F & { query: string | null }) => Promise<T[]>
+	read: (filters: F) => Promise<T[]>
+	search: (rows: T[], query: string) => T[]
 	isMatch: (row: T) => boolean
 	hiddenIds?: string[]
 	widen?: {
@@ -58,7 +61,7 @@ export default function SearchSheetShell<T extends { id: string }, F extends obj
 	trigger?: React.ReactNode
 }) {
 	const [query, setQuery] = useState("")
-	const deferredQuery = useDeferredValue(query)
+	const deferredQuery = useDeferredList(query)
 	const [limit, setLimit] = useState(PAGE)
 	const [epoch, setEpoch] = useState(0)
 	useEffect(() => {
@@ -68,17 +71,17 @@ export default function SearchSheetShell<T extends { id: string }, F extends obj
 			setLimit(PAGE)
 		}
 	}, [isOpen])
-	const search = { ...filters, query: deferredQuery || null }
-	const searchKey = JSON.stringify(search)
+	const filtersKey = JSON.stringify(filters)
 	const data = useLiveQuery(async () => {
 		if (!isOpen) return null
-		return { epoch, key: searchKey, rows: await read(search) }
-	}, [isOpen, epoch, searchKey])
+		return { epoch, key: filtersKey, rows: await read(filters) }
+	}, [isOpen, epoch, filtersKey])
 	const ready =
 		isOpen && data !== undefined && data !== null && data.epoch === epoch ? data : undefined
-	const stale = ready !== undefined && (deferredQuery !== query || ready.key !== searchKey)
+	const stale = ready !== undefined && (deferredQuery !== query || ready.key !== filtersKey)
 
-	const remaining = ready?.rows.filter(row => !hiddenIds?.includes(row.id))
+	const remaining =
+		ready && search(ready.rows, deferredQuery).filter(row => !hiddenIds?.includes(row.id))
 	const sorted = remaining && [
 		...remaining.filter(isMatch),
 		...remaining.filter(row => !isMatch(row)),
@@ -108,6 +111,7 @@ export default function SearchSheetShell<T extends { id: string }, F extends obj
 						/>
 						<Input
 							type="search"
+							data-search-input
 							autoFocus
 							aria-label={searchLabel}
 							placeholder={placeholder}

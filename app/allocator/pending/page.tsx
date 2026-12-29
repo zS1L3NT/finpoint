@@ -2,12 +2,13 @@
 
 import { useLiveQuery } from "dexie-react-hooks"
 import { AnimatePresence, motion } from "framer-motion"
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import StatementDialog from "@/components/dialogs/statement"
 import StatementReplacementReviewDialog, {
 	dateDifferenceLabel,
 } from "@/components/dialogs/statement-replacement-review"
+import UrlSearchInput from "@/components/form/url-search-input"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
@@ -29,7 +30,6 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 } from "@/components/ui/empty"
-import { Input } from "@/components/ui/input"
 import { SelectItem } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import WorkflowTabs from "@/components/workflow-tabs"
@@ -45,7 +45,7 @@ import {
 	separateBankCopy,
 	suggestedReplacementCounts,
 } from "@/logic/replacements"
-import { listStatements } from "@/logic/statements"
+import { filterStatements, listStatements } from "@/logic/statements"
 import type {
 	Paginated,
 	PendingReplacementStatement,
@@ -57,14 +57,13 @@ type CandidatePage = Paginated<StatementReplacementCandidate>
 
 export default function AllocatorPendingPage() {
 	const { params, setParams } = useUrlParams()
-	// The params are optimistic, so the inputs and every change below build on what the user
-	// sees, never on a navigation that has not committed yet.
 	const queueQuery = params.get("query") ?? ""
 	const accountId = params.get("account_id") ?? "all"
 	const candidateScope = params.get("candidate_scope") ?? "suggested"
 	const candidatePage = parsePage(params.get("candidate_page"))
 	const pendingStatementId = params.get("pending_statement_id")
 	const [reviewStatement, setReviewStatement] = useState<Statement | null>(null)
+	const panesRef = useRef<HTMLDivElement>(null)
 
 	const refinesQueueSearch = (url: URLSearchParams) =>
 		!!url.get("query") && !url.get("pending_statement_id")
@@ -84,17 +83,15 @@ export default function AllocatorPendingPage() {
 			async () => (await listAccounts()).filter(account => account.origin !== "manual"),
 			[],
 		) ?? []
-	const pendingQuery = useLiveQuery(
+	const allPending = useLiveQuery(() => listStatements({ is_pending: true }), [])
+	const pending = useMemo(
 		() =>
-			listStatements({
+			filterStatements(allPending ?? [], {
 				query: queueQuery || null,
 				account_id: accountId === "all" ? null : accountId,
-				is_pending: true,
 			}),
-		[queueQuery, accountId],
+		[allPending, queueQuery, accountId],
 	)
-	const pending = pendingQuery ?? []
-	const allPending = useLiveQuery(() => listStatements({ is_pending: true }), [])
 	const sortedPending = useMemo(
 		() =>
 			[...pending].sort(
@@ -158,11 +155,20 @@ export default function AllocatorPendingPage() {
 
 	const selectPending = (statement: PendingReplacementStatement | null) => {
 		setReviewStatement(null)
-		setParams({
-			page: null,
-			pending_statement_id: statement?.id ?? null,
-			candidate_page: null,
-		})
+		setParams(
+			{
+				page: null,
+				pending_statement_id: statement?.id ?? null,
+				candidate_page: null,
+			},
+			// A narrow screen swaps the panes, so the swap renders with its address. Side by side,
+			// the click paints first.
+			{
+				urgent: Array.from(panesRef.current?.children ?? []).some(
+					pane => !pane.getClientRects().length,
+				),
+			},
+		)
 	}
 
 	const setCandidateScope = (scope: "suggested" | "all") =>
@@ -223,7 +229,10 @@ export default function AllocatorPendingPage() {
 					</Alert>
 				) : null}
 
-				<div className="grid min-w-0 gap-6 @4xl/page:grid-cols-[minmax(19rem,2fr)_minmax(0,3fr)]">
+				<div
+					ref={panesRef}
+					className="grid min-w-0 gap-6 @4xl/page:grid-cols-[minmax(19rem,2fr)_minmax(0,3fr)]"
+				>
 					<section
 						className={cn(
 							"relative min-w-0 flex-col gap-4",
@@ -237,7 +246,7 @@ export default function AllocatorPendingPage() {
 									icon="lucide:search"
 									className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
 								/>
-								<Input
+								<UrlSearchInput
 									placeholder="Search descriptions..."
 									className={cn("pl-8", filterControlClass(!!queueQuery))}
 									value={queueQuery}
@@ -292,7 +301,7 @@ export default function AllocatorPendingPage() {
 									/>
 								) : null}
 							</div>
-						) : pendingQuery === undefined || defaultPageSize === undefined ? null : (
+						) : allPending === undefined || defaultPageSize === undefined ? null : (
 							<Empty className="border">
 								<EmptyHeader>
 									<EmptyMedia variant="icon">
@@ -308,7 +317,7 @@ export default function AllocatorPendingPage() {
 							</Empty>
 						)}
 
-						{pendingQuery !== undefined && defaultPageSize !== undefined && (
+						{allPending !== undefined && defaultPageSize !== undefined && (
 							<PaginationFooter
 								summary={`Showing ${pendingStatements.data.length} of ${pluralize(pendingStatements.total, "Pending Statement")}.`}
 								page={pendingStatements.current_page}

@@ -4,7 +4,6 @@ import { useLiveQuery } from "dexie-react-hooks"
 import { motion } from "framer-motion"
 import { DateTime } from "luxon"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { useState } from "react"
 import BudgetDialog from "@/components/dialogs/budget"
 import { UiIcon as IconifyIcon } from "@/components/icon"
@@ -16,6 +15,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useHistory } from "@/history"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
+import { useNavigate } from "@/hooks/use-url-params"
 import { cardEnter } from "@/lib/motion"
 import { cn, formatCurrency, parseDate, pluralize } from "@/lib/utils"
 import { listBudgets } from "@/logic/budgets"
@@ -131,7 +131,7 @@ function budgetState(budget: Budget): BudgetState {
 
 function BudgetCard({ budget, onEdit }: { budget: Budget; onEdit: () => void }) {
 	const { handlePush } = useHistory()
-	const router = useRouter()
+	const navigate = useNavigate()
 	const state = budgetState(budget)
 	const start = parseDate(budget.start_date).startOf("day")
 	const end = parseDate(budget.end_date).endOf("day")
@@ -148,7 +148,7 @@ function BudgetCard({ budget, onEdit }: { budget: Budget; onEdit: () => void }) 
 	const daysLeft = Math.max(Math.ceil(end.diff(now, "days").days), 0)
 	const open = () => {
 		handlePush("Budgets")()
-		router.push(pathBudget(budget.id))
+		navigate(pathBudget(budget.id))
 	}
 
 	return (

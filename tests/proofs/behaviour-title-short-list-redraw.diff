@@ -1,0 +1,13 @@
+diff --git a/src/components/form/text-field.tsx b/src/components/form/text-field.tsx
+index 3684dd9a..7afe9c2c 100644
+--- a/src/components/form/text-field.tsx
++++ b/src/components/form/text-field.tsx
+@@ -173,7 +173,7 @@ function SuggestedInput({
+ 			<ComboboxContent className="w-(--anchor-width) min-w-0 data-empty:hidden">
+ 				<SuggestionList
+ 					items={filteredItems}
+-					highlighted={filteredItems.length > VIRTUAL_THRESHOLD ? highlighted : -1}
++					highlighted={highlighted}
+ 					created={activeIsNew ? activeQuery : null}
+ 				/>
+ 			</ComboboxContent>

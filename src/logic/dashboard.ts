@@ -26,10 +26,8 @@ import {
 	loadDashboardTables,
 	type ScopedMonth,
 	scopeMonth,
-	toAnalyticsRecords,
 } from "@/logic/dashboard-tables"
 import { isIncompleteRecord } from "@/logic/incomplete-records"
-import type { resolveRecordChoices } from "@/logic/record-choices"
 import { hasAllocable } from "@/logic/statement-enrichment"
 
 export type { CashflowHistoryMonth, PaceForecast } from "@/logic/dashboard-pace"
@@ -39,8 +37,8 @@ export const BREAKDOWN_MONTHS = 4
 type DashboardInput = { month: string; year: number }
 
 export async function getDashboardView(input: DashboardInput & { scope?: string }) {
-	const tables = await loadDashboardTables()
 	const date = monthStart(input.month, input.year)
+	const tables = await loadDashboardTables(date, Math.max(BREAKDOWN_MONTHS, COMPARISON_MONTHS))
 	const today = DateTime.now().startOf("day")
 	const scope = input.scope && tables.monthlyBudgets.has(input.scope) ? input.scope : "all"
 	const selectedBudget = tables.monthlyBudgets.get(scope)
@@ -56,7 +54,7 @@ export async function getDashboardView(input: DashboardInput & { scope?: string 
 		dashboard: buildDashboard(input, date, today, tables, all),
 		pace: buildPaceView(date, today, tables, scoped, monthlyBudgetDaily),
 		monthlyBudgetDaily,
-		trend: buildTrend(date, today, tables),
+		trend: buildTrend(date, today, tables, all),
 		scope,
 		scopedBudgetIds: scoped.scopeIds,
 		scopedCategories: buildCategories(scoped.summary, scoped.included),
@@ -225,21 +223,22 @@ function buildDashboard(
 		comparisonSummaries(date, today, false, tables, null, BREAKDOWN_MONTHS),
 	)
 
+	let incompleteRecords = 0
+	for (const record of monthRecords) {
+		if (isIncompleteRecord(record.amount, tables.allocated.get(record.id))) incompleteRecords++
+	}
+	let pendingStatements = 0
+	let unallocatedStatements = 0
+	for (const statement of tables.statements) {
+		if (!inRange(statement.datetime, monthStartKey, monthEndKey)) continue
+		if (statement.is_pending === 1 && !tables.closedAccountIds.has(statement.account_id))
+			pendingStatements++
+		if (hasAllocable(statement, tables.statementTotals)) unallocatedStatements++
+	}
 	const review = {
-		incomplete_records: monthRecords.filter(r =>
-			isIncompleteRecord(r.amount, tables.allocated.get(r.id)),
-		).length,
-		pending_statements: tables.statements.filter(
-			s =>
-				s.is_pending === 1 &&
-				!tables.closedAccountIds.has(s.account_id) &&
-				inRange(s.datetime, monthStartKey, monthEndKey),
-		).length,
-		unallocated_statements: tables.statements.filter(
-			s =>
-				inRange(s.datetime, monthStartKey, monthEndKey) &&
-				hasAllocable(s, tables.statementTotals),
-		).length,
+		incomplete_records: incompleteRecords,
+		pending_statements: pendingStatements,
+		unallocated_statements: unallocatedStatements,
 	}
 
 	return {
@@ -382,15 +381,7 @@ export type TrendMonth = {
 	partial: boolean
 }
 
-function buildTrend(date: DateTime, today: DateTime, tables: LoadedTables) {
-	const byMonth = new Map<string, ReturnType<typeof resolveRecordChoices>[]>()
-	for (const record of tables.records) {
-		const key = record.datetime.slice(0, 7)
-		const list = byMonth.get(key)
-		if (list) list.push(record)
-		else byMonth.set(key, [record])
-	}
-	const todayKey = today.toFormat(ISO_DAY)
+function buildTrend(date: DateTime, today: DateTime, tables: LoadedTables, all: ScopedMonth) {
 	const toDate = date.hasSame(today, "month")
 	const months: TrendMonth[] = []
 	for (let offset = COMPARISON_MONTHS; offset >= 0; offset--) {
@@ -398,27 +389,32 @@ function buildTrend(date: DateTime, today: DateTime, tables: LoadedTables) {
 		if (month > today) continue
 		const key = month.toFormat("yyyy-MM")
 		const partial = month.hasSame(today, "month")
-		const cutoff = toDate
-			? month.set({ day: Math.min(today.day, month.daysInMonth ?? 28) }).toFormat(ISO_DAY)
-			: partial
-				? todayKey
-				: null
-		const rows = (byMonth.get(key) ?? []).filter(
-			r => cutoff === null || r.datetime.slice(0, 10) <= cutoff,
-		)
-		const summary = summarize(
-			toAnalyticsRecords(rows, tables.allocated, tables.categories, tables.monthlyBudgets),
-		)
+		const daysInMonth = month.daysInMonth ?? 28
+		const endDay = toDate || partial ? Math.min(today.day, daysInMonth) : daysInMonth
+		const cutoff = endDay < daysInMonth ? month.set({ day: endDay }).toFormat(ISO_DAY) : null
+		const current = month.hasSame(date, "month")
+		const cached = current
+			? all.summary
+			: tables.comparisonCache.get(`${key}|${cutoff ?? "full"}|*`)?.summary
+		const summary =
+			cached ??
+			summarize(
+				cutoff
+					? (tables.analyticsByMonth.get(key) ?? []).filter(
+							r => r.datetime.slice(0, 10) <= cutoff,
+						)
+					: (tables.analyticsByMonth.get(key) ?? []),
+			)
 		months.push({
 			key,
 			label: month.toFormat("MMM yy"),
 			income: summary.income,
 			spending: summary.spending,
 			surplus: summary.surplus,
-			current: month.hasSame(date, "month"),
+			current,
 			partial,
 		})
 	}
-	const first = months.findIndex(month => byMonth.has(month.key))
+	const first = months.findIndex(month => tables.byMonth.has(month.key))
 	return first === -1 ? [] : months.slice(first)
 }

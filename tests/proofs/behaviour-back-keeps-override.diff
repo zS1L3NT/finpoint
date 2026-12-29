@@ -1,0 +1,11 @@
+diff --git a/src/hooks/use-url-params.tsx b/src/hooks/use-url-params.tsx
+--- a/src/hooks/use-url-params.tsx
++++ b/src/hooks/use-url-params.tsx
+@@ -83,7 +83,6 @@
+ 	const router = useRouter()
+ 	const navigate = useCallback(
+ 		(href: string) => {
+-			leaveFor(new URL(href, window.location.href))
+ 			router.push(href)
+ 		},
+ 		[leaveFor, router],

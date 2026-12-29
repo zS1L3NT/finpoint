@@ -3,9 +3,10 @@
 import { useLiveQuery } from "dexie-react-hooks"
 import { AnimatePresence, motion } from "framer-motion"
 import Link from "next/link"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import DuplicateReviewDialog from "@/components/dialogs/duplicate-review"
+import UrlSearchInput from "@/components/form/url-search-input"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
@@ -28,7 +29,6 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 } from "@/components/ui/empty"
-import { Input } from "@/components/ui/input"
 import { SelectItem } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import WorkflowTabs from "@/components/workflow-tabs"
@@ -49,6 +49,8 @@ import {
 import { paginateItems, parsePage, parsePageSize } from "@/logic/pagination"
 import { pairKey } from "@/logic/shared"
 import { pathStatement } from "@/routes"
+
+const STATEMENT_LIST_CLASS = "divide-y overflow-hidden rounded-xl border bg-card"
 
 const VIEWS = {
 	suggested: {
@@ -95,6 +97,10 @@ export default function FixDuplicatesPage() {
 	const dismissals = useLiveQuery(
 		async () => (view === "dismissed" ? dismissedDuplicatePairs() : []),
 		[view],
+	)
+	const accountNames = useMemo(
+		() => new Map(accounts?.map(account => [account.id, account.name])),
+		[accounts],
 	)
 	const [review, setReview] = useState<FixDuplicatesInput | null>(null)
 	const [busy, setBusy] = useState(false)
@@ -169,7 +175,7 @@ export default function FixDuplicatesPage() {
 
 	const filterCount = [query, accountId, focused].filter(Boolean).length
 	const accountName = (statement?: DuplicateStatement) =>
-		accounts?.find(a => a.id === statement?.account_id)?.name ?? "Account"
+		(statement?.account_id ? accountNames.get(statement.account_id) : undefined) ?? "Account"
 
 	const selectItem = (key: string | null) => setParams({ group: key, statement_id: null })
 
@@ -201,7 +207,7 @@ export default function FixDuplicatesPage() {
 								icon="lucide:search"
 								className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
 							/>
-							<Input
+							<UrlSearchInput
 								aria-label="Search Statement descriptions"
 								className={cn("pl-8", filterControlClass(!!query))}
 								placeholder="Search descriptions..."
@@ -571,9 +577,105 @@ function DuplicateGroupDetail({
 }) {
 	const [kept, setKept] = useState("")
 	const [deleted, setDeleted] = useState<string[]>([])
+	const highlights = useMemo(
+		() => highlightDescriptions(group.statements.map(s => s.description)),
+		[group.statements],
+	)
+	const neighbours = useMemo(() => {
+		const result = new Map<string, Set<string>>()
+		for (const [a, b] of group.pairs) {
+			if (!result.has(a)) result.set(a, new Set())
+			if (!result.has(b)) result.set(b, new Set())
+			result.get(a)?.add(b)
+			result.get(b)?.add(a)
+		}
+		return result
+	}, [group.pairs])
 	const canDelete = (keepId: string, id: string) =>
-		keepId !== id &&
-		(ignoreDescriptions || group.pairs.some(p => pairKey(...p) === pairKey(keepId, id)))
+		keepId !== id && (ignoreDescriptions || neighbours.get(keepId)?.has(id) === true)
+
+	const renderStatement = (s: DuplicateStatement, index: number) => {
+		const time = formatRowTime(s.datetime, true)
+		const allocCount = group.allocationCounts[s.id] ?? 0
+		return (
+			<div
+				key={s.id}
+				className={cn(
+					"relative flex flex-col gap-2.5 px-3.5 py-3 transition-colors duration-150 ease-out @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4",
+					kept === s.id &&
+						"bg-muted/60 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary",
+					deleted.includes(s.id) && "bg-muted/20",
+					kept && kept !== s.id && !canDelete(kept, s.id) && "opacity-55",
+				)}
+			>
+				<div className="min-w-0 flex-1">
+					<Link
+						href={pathStatement(s.id)}
+						className={cn(
+							"break-words whitespace-pre-wrap text-sm font-medium underline-offset-4 hover:underline",
+							deleted.includes(s.id) && "text-muted-foreground line-through",
+						)}
+					>
+						{highlights[index]}
+					</Link>
+					{time || allocCount ? (
+						<p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+							{time ? <span className="tabular-nums">{time}</span> : null}
+							{allocCount ? <span>{pluralize(allocCount, "Allocation")}</span> : null}
+						</p>
+					) : null}
+					{kept && kept !== s.id && !canDelete(kept, s.id) ? (
+						<p className="mt-1 text-xs text-muted-foreground">
+							Not suggested as a duplicate of the kept Statement
+						</p>
+					) : null}
+				</div>
+				<div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+					{!ignoreDescriptions && kept && canDelete(kept, s.id) ? (
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={() => onDismiss(kept, s.id)}
+						>
+							Not a duplicate
+						</Button>
+					) : null}
+					<ToggleGroup
+						type="single"
+						aria-label={`Action for ${s.description}`}
+						value={kept === s.id ? "keep" : deleted.includes(s.id) ? "delete" : ""}
+						disabled={busy}
+						onValueChange={value => {
+							if (value === "keep") {
+								setKept(s.id)
+								setDeleted(deleted.filter(id => canDelete(s.id, id)))
+							} else if (kept === s.id) {
+								setKept("")
+								setDeleted([])
+							} else
+								setDeleted(
+									value === "delete"
+										? [...deleted, s.id]
+										: deleted.filter(id => id !== s.id),
+								)
+						}}
+					>
+						<ToggleGroupItem value="keep" aria-label={`Keep ${s.description}`}>
+							Keep
+						</ToggleGroupItem>
+						<ToggleGroupItem
+							value="delete"
+							aria-label={`Delete ${s.description}`}
+							disabled={!kept || !canDelete(kept, s.id)}
+						>
+							Delete
+						</ToggleGroupItem>
+					</ToggleGroup>
+				</div>
+			</div>
+		)
+	}
 
 	return (
 		<>
@@ -583,105 +685,7 @@ function DuplicateGroupDetail({
 				count={group.statements.length}
 			/>
 
-			<div className="divide-y overflow-hidden rounded-xl border bg-card">
-				{group.statements.map(s => {
-					const time = formatRowTime(s.datetime, true)
-					const allocCount = group.allocationCounts[s.id] ?? 0
-					return (
-						<div
-							key={s.id}
-							className={cn(
-								"relative flex flex-col gap-2.5 px-3.5 py-3 transition-colors duration-150 ease-out @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4",
-								kept === s.id &&
-									"bg-muted/60 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary",
-								deleted.includes(s.id) && "bg-muted/20",
-								kept && kept !== s.id && !canDelete(kept, s.id) && "opacity-55",
-							)}
-						>
-							<div className="min-w-0 flex-1">
-								<Link
-									href={pathStatement(s.id)}
-									className={cn(
-										"break-words whitespace-pre-wrap text-sm font-medium underline-offset-4 hover:underline",
-										deleted.includes(s.id) &&
-											"text-muted-foreground line-through",
-									)}
-								>
-									{highlightDifferences(
-										s.description,
-										group.statements.map(row => row.description),
-									)}
-								</Link>
-								{time || allocCount ? (
-									<p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-										{time ? <span className="tabular-nums">{time}</span> : null}
-										{allocCount ? (
-											<span>{pluralize(allocCount, "Allocation")}</span>
-										) : null}
-									</p>
-								) : null}
-								{kept && kept !== s.id && !canDelete(kept, s.id) ? (
-									<p className="mt-1 text-xs text-muted-foreground">
-										Not suggested as a duplicate of the kept Statement
-									</p>
-								) : null}
-							</div>
-							<div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-								{!ignoreDescriptions && kept && canDelete(kept, s.id) ? (
-									<Button
-										variant="ghost"
-										size="sm"
-										disabled={busy}
-										onClick={() => onDismiss(kept, s.id)}
-									>
-										Not a duplicate
-									</Button>
-								) : null}
-								<ToggleGroup
-									type="single"
-									aria-label={`Action for ${s.description}`}
-									value={
-										kept === s.id
-											? "keep"
-											: deleted.includes(s.id)
-												? "delete"
-												: ""
-									}
-									disabled={busy}
-									onValueChange={value => {
-										if (value === "keep") {
-											setKept(s.id)
-											setDeleted(deleted.filter(id => canDelete(s.id, id)))
-										} else if (kept === s.id) {
-											setKept("")
-											setDeleted([])
-										} else
-											setDeleted(
-												value === "delete"
-													? [...deleted, s.id]
-													: deleted.filter(id => id !== s.id),
-											)
-									}}
-								>
-									<ToggleGroupItem
-										value="keep"
-										aria-label={`Keep ${s.description}`}
-									>
-										Keep
-									</ToggleGroupItem>
-									<ToggleGroupItem
-										value="delete"
-										aria-label={`Delete ${s.description}`}
-										disabled={!kept || !canDelete(kept, s.id)}
-									>
-										Delete
-									</ToggleGroupItem>
-								</ToggleGroup>
-							</div>
-						</div>
-					)
-				})}
-			</div>
+			<div className={STATEMENT_LIST_CLASS}>{group.statements.map(renderStatement)}</div>
 
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<p className="text-xs text-muted-foreground">
@@ -725,6 +729,11 @@ function SeparatePairDetail({
 	busy: boolean
 	onRestore: () => void
 }) {
+	const highlights = useMemo(
+		() => highlightDescriptions(pair.statements.map(s => s.description)),
+		[pair.statements],
+	)
+
 	return (
 		<>
 			<DetailHeader
@@ -733,8 +742,8 @@ function SeparatePairDetail({
 				count={pair.statements.length}
 			/>
 
-			<div className="divide-y overflow-hidden rounded-xl border bg-card">
-				{pair.statements.map(s => {
+			<div className={STATEMENT_LIST_CLASS}>
+				{pair.statements.map((s, index) => {
 					const time = formatRowTime(s.datetime, true)
 					return (
 						<div key={s.id} className="px-3.5 py-3">
@@ -742,10 +751,7 @@ function SeparatePairDetail({
 								href={pathStatement(s.id)}
 								className="block min-w-0 break-words text-sm font-medium underline-offset-4 hover:underline"
 							>
-								{highlightDifferences(
-									s.description,
-									pair.statements.map(p => p.description),
-								)}
+								{highlights[index]}
 							</Link>
 							{time ? (
 								<p className="mt-1 text-xs text-muted-foreground tabular-nums">
@@ -766,15 +772,20 @@ function SeparatePairDetail({
 	)
 }
 
-function highlightDifferences(description: string, descriptions: string[]) {
+function highlightDescriptions(descriptions: string[]) {
 	const words = descriptions.map(text => new Set(text.toLowerCase().split(/\s+/)))
-	return description.split(/(\s+)/).map((word, index) =>
-		word.trim() && !words.every(wordSet => wordSet.has(word.toLowerCase())) ? (
-			<span key={`${index}-${word}`} className="rounded-sm bg-muted px-1 text-foreground">
-				{word}
-			</span>
-		) : (
-			word
+	const common = new Set(
+		[...(words[0] ?? [])].filter(word => words.every(words => words.has(word))),
+	)
+	return descriptions.map(description =>
+		description.split(/(\s+)/).map((word, index) =>
+			word.trim() && !common.has(word.toLowerCase()) ? (
+				<span key={`${index}-${word}`} className="rounded-sm bg-muted px-1 text-foreground">
+					{word}
+				</span>
+			) : (
+				word
+			),
 		),
 	)
 }

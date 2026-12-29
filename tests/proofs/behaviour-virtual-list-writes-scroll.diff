@@ -1,0 +1,19 @@
+diff --git a/src/components/table/data-table.tsx b/src/components/table/data-table.tsx
+--- a/src/components/table/data-table.tsx
++++ b/src/components/table/data-table.tsx
+@@ -166,7 +166,6 @@ function ElementVirtualWindow<TData>({
+ 				(typeof window !== "undefined" ? window.innerHeight : 900),
+ 		},
+ 	})
+-	virtualizer.shouldAdjustScrollPositionOnItemSizeChange = leaveScrollToBrowser
+ 	return children(
+ 		toVirtualWindow(
+ 			items.length,
+@@ -208,7 +207,6 @@ function WindowVirtualWindow<TData>({
+ 			height: typeof window !== "undefined" ? window.innerHeight : 900,
+ 		},
+ 	})
+-	virtualizer.shouldAdjustScrollPositionOnItemSizeChange = leaveScrollToBrowser
+ 	return children(
+ 		toVirtualWindow(
+ 			items.length,

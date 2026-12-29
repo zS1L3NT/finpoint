@@ -1,5 +1,5 @@
 import { useLiveQuery } from "dexie-react-hooks"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import CategoryField from "@/components/form/category-field"
 import LocationField from "@/components/form/location-field"
@@ -39,6 +39,7 @@ import {
 	conditionPattern,
 	deleteStatementRule,
 	previewStatementRule,
+	previewStatements,
 	RULE_FIELDS,
 	RULE_OPERATORS,
 	type RuleInput,
@@ -105,17 +106,19 @@ export default function StatementRuleDialog({
 		actions,
 	}
 	const ready = conditions.some(c => c.value.trim())
-	// Key the preview by its conditions: a live query keeps its previous result while the next
-	// one loads, and showing that stale result would flash "No Statements match" on open.
-	const previewKey = `${isOpen}:${JSON.stringify(input.conditions)}`
-	const preview = useLiveQuery(
-		async () => ({
-			key: previewKey,
-			items: isOpen && ready ? await previewStatementRule(input) : [],
-		}),
-		[previewKey],
+	const statements = useLiveQuery(
+		async () => (isOpen && ready ? previewStatements() : undefined),
+		[isOpen && ready],
 	)
-	const matches = preview?.key === previewKey ? preview.items : undefined
+	// React Compiler skips this component, and typing a name must not filter every Statement again.
+	const matches = useMemo(
+		() =>
+			isOpen
+				? statements &&
+					previewStatementRule({ conditions: { mode, items: conditions } }, statements)
+				: [],
+		[isOpen, statements, mode, conditions],
+	)
 	const patterns = conditions.flatMap(c => conditionPattern(c) ?? [])
 
 	const setCondition = (key: string, patch: Partial<RuleCondition>) => {

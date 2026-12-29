@@ -1,0 +1,17 @@
+diff --git a/app/allocator/pending/page.tsx b/app/allocator/pending/page.tsx
+index ba8f800b..ac7d02fd 100644
+--- a/app/allocator/pending/page.tsx
++++ b/app/allocator/pending/page.tsx
+@@ -165,11 +165,7 @@ export default function AllocatorPendingPage() {
+ 			},
+ 			// A narrow screen swaps the panes, so the swap renders with its address. Side by side,
+ 			// the click paints first.
+-			{
+-				urgent: Array.from(panesRef.current?.children ?? []).some(
+-					pane => !pane.getClientRects().length,
+-				),
+-			},
++			{ urgent: false },
+ 		)
+ 	}
+ 

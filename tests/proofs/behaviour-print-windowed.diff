@@ -1,0 +1,21 @@
+diff --git a/src/components/table/data-table.tsx b/src/components/table/data-table.tsx
+--- a/src/components/table/data-table.tsx
++++ b/src/components/table/data-table.tsx
+@@ -1163,7 +1163,7 @@
+ 						targetRef={targetRef}
+ 						extraOffsetRef={extraOffsetRef}
+ 						focusedKeyRef={focusedKeyRef}
+-						showsAll={printing}
++						showsAll={false}
+ 					>
+ 						{renderBody}
+ 					</ElementVirtualWindow>
+@@ -1174,7 +1174,7 @@
+ 						targetRef={targetRef}
+ 						extraOffsetRef={extraOffsetRef}
+ 						focusedKeyRef={focusedKeyRef}
+-						showsAll={printing}
++						showsAll={false}
+ 					>
+ 						{renderBody}
+ 					</WindowVirtualWindow>

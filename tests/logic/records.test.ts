@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from "bun:test"
+import { liveQuery } from "dexie"
 import { db } from "@/data/db"
 import { exportData, importData, parseImportFile } from "@/data/export-import"
 import { contribution } from "@/logic/analytics"
@@ -9,6 +10,7 @@ import { upsertMonthlyBudget } from "@/logic/monthly-budgets"
 import {
 	ConflictError,
 	deleteRecord,
+	enrichRecords,
 	getRecord,
 	listRecords,
 	parseRecordFilters,
@@ -669,6 +671,57 @@ test("Record: two overlapping saves from one revision, one saves and the other g
 	expect((await getRecord(id)).revision).toBe(revision + 1)
 })
 
+test("Record: a save that starts while Records are being read reports what it stored", async () => {
+	const existing = await db.records.toArray()
+	const { listing, saved, hydrating, savedAgain } = {
+		listing: listRecords(),
+		saved: createRecord(lunch({ title: "While listing" })),
+		hydrating: enrichRecords(existing),
+		savedAgain: createRecord(lunch({ title: "While hydrating" })),
+	}
+	const outcomes = await Promise.allSettled([saved, savedAgain, listing, hydrating])
+	expect(outcomes.map(outcome => outcome.status)).toEqual(Array(4).fill("fulfilled"))
+	expect((await listRecords()).filter(r => r.title.startsWith("While "))).toHaveLength(2)
+})
+
+test("Record: a save that fails at its last step while Records are being read leaves nothing behind", async () => {
+	await bank("half", -10)
+	const existing = await db.records.toArray()
+	const before = { records: existing.length, allocations: await db.allocations.count() }
+	const refuse = () => {
+		throw new Error("The disk is full.")
+	}
+	db.allocations.hook("creating", refuse)
+	try {
+		for (const read of [() => listRecords(), () => enrichRecords(existing)]) {
+			const reading = read()
+			const saving = createRecord(
+				lunch({ allocations: [{ statementId: "half", amount: -10 }] }),
+			)
+			expect((await Promise.allSettled([saving, reading])).map(o => o.status)).toEqual([
+				"rejected",
+				"fulfilled",
+			])
+			expect({
+				records: await db.records.count(),
+				allocations: await db.allocations.count(),
+			}).toEqual(before)
+		}
+	} finally {
+		db.allocations.hook("creating").unsubscribe(refuse)
+	}
+})
+
+test("Records list URL: part of a date is compared as text with each Record's whole day", async () => {
+	for (const day of ["2026-09-30", "2026-10-01", "2026-10-31"])
+		await createRecord(lunch({ title: day, datetime: `${day}T12:00` }))
+	expect(await mine({ start_date: "2026-10", end_date: "2026-10" })).toEqual([])
+	expect(await mine({ end_date: "2026-10" })).toEqual(["2026-09-30"])
+	expect((await mine({ start_date: "2026-10" })).sort()).toEqual(["2026-10-01", "2026-10-31"])
+	expect(await mine({ end_date: "2026-09-30 01" })).toEqual(["2026-09-30"])
+	expect(await mine({ start_date: "2026-10-31 01" })).toEqual([])
+})
+
 test("Records list URL: a shared link narrows by every filter it carries", async () => {
 	await bank("s1", -10, "2026-09-02 12:00")
 	await createRecord(
@@ -822,4 +875,64 @@ test("Records and a Budget's Records: a Record shows its Category and Monthly Bu
 	})
 	await db.budget_records.put({ budget_id: budget.id, record_id: id })
 	expect((await getBudget(budget.id)).records[0]?.category.name).toBe(category)
+})
+
+test("Records list: live queries with a date filter refresh when Records, Allocations or People change", async () => {
+	const seen: Awaited<ReturnType<typeof listRecords>>[] = []
+	const wakes: Array<() => boolean> = []
+	const waitFor = (
+		predicate: (rows: Awaited<ReturnType<typeof listRecords>>) => boolean,
+		label: string,
+	) =>
+		new Promise<void>((resolve, reject) => {
+			const check = () => {
+				const latest = seen.at(-1)
+				if (!latest || !predicate(latest)) return false
+				clearTimeout(timer)
+				resolve()
+				return true
+			}
+			const timer = setTimeout(
+				() => reject(new Error(`timed out waiting for ${label}`)),
+				1000,
+			)
+			if (!check()) wakes.push(check)
+		})
+	const sub = liveQuery(() =>
+		listRecords({ start_date: "2026-10-01", end_date: "2026-10-05", category_ids: [category] }),
+	).subscribe(rows => {
+		seen.push(rows)
+		for (let i = wakes.length - 1; i >= 0; i--) {
+			const wake = wakes[i]
+			if (wake?.()) wakes.splice(i, 1)
+		}
+	})
+	try {
+		await waitFor(rows => rows.length === 0, "initial empty range")
+
+		const id = await createRecord(
+			lunch({ title: "Meal", datetime: "2026-10-02T12:00", people: ["Sam", "Alex"] }),
+		)
+		await waitFor(
+			rows =>
+				rows.length === 1 &&
+				rows[0]?.is_incomplete === true &&
+				rows[0]?.people.join(",") === "Alex,Sam",
+			"record added in range",
+		)
+
+		await bank("s-live-r", -10, "2026-10-02 12:00")
+		await db.allocations.put({ statement_id: "s-live-r", record_id: id, amount: -10 })
+		await waitFor(rows => rows[0]?.is_incomplete === false, "allocation completed")
+
+		await createRecord(
+			lunch({ title: "Earlier", datetime: "2026-09-10T12:00", people: ["Sam"] }),
+		)
+		await waitFor(
+			rows => rows[0]?.people.join(",") === "Sam,Alex",
+			"global people frequency updated from outside date range",
+		)
+	} finally {
+		sub.unsubscribe()
+	}
 })

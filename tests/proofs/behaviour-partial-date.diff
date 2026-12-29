@@ -1,0 +1,12 @@
+diff --git a/src/logic/records.ts b/src/logic/records.ts
+--- a/src/logic/records.ts
++++ b/src/logic/records.ts
+@@ -206,7 +206,7 @@
+ 	// The index finds every candidate; a part of a date in the address (`2026-10`) is no day.
+ 	return rows.filter(({ datetime }) => {
+ 		const day = datetime.slice(0, 10)
+-		return (!start || day >= start) && (!end || day <= end)
++		return (!start || day >= start) || (!end || day <= end)
+ 	})
+ }
+ 

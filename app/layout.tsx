@@ -1,6 +1,8 @@
+import interLatin from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2"
 import type { Metadata, Viewport } from "next"
 import Script from "next/script"
 import { Suspense } from "react"
+import { preload } from "react-dom"
 import "@/app.css"
 import Providers from "./providers"
 
@@ -32,6 +34,8 @@ export const viewport: Viewport = {
 const themeScript = `(function(){try{var m=document.cookie.match(/(?:^|;\\s*)appearance=([^;]*)/);var a=m?decodeURIComponent(m[1]):"system";var d=a==="dark"||(a!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var e=document.documentElement;e.classList.toggle("dark",d);e.style.colorScheme=d?"dark":"light";}catch(_){}})();`
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+	// Named only in the stylesheet, the font would arrive after the first list and move its text.
+	preload(interLatin, { as: "font", type: "font/woff2", crossOrigin: "anonymous" })
 	return (
 		<html lang="en" suppressHydrationWarning>
 			<body>

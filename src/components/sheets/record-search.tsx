@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { classForCurrency, cn, formatCurrency, parseDatetime, pluralize, round2 } from "@/lib/utils"
-import { listRecords, type RecordFilters } from "@/logic/records"
+import { listRecords, type RecordFilters, searchRecords } from "@/logic/records"
 import type { Record } from "@/types"
 
 const WIDEN = {
@@ -86,6 +86,12 @@ export default function RecordSearchSheet({
 				: [...prev, record],
 		)
 
+	const selectRecord = (record: Record) => {
+		if (!handler) return toggleRecord(record)
+		setAttachingId(record.id)
+		void handler(record).finally(() => setAttachingId(null))
+	}
+
 	const confirmSelection = () =>
 		submitLock.run(async () => {
 			if (!onSelectMany || !selected.length) return false
@@ -125,6 +131,7 @@ export default function RecordSearchSheet({
 				is_allocated: filters?.is_allocated,
 			}}
 			read={listRecords}
+			search={searchRecords}
 			isMatch={isMatch}
 			widen={
 				canWiden
@@ -145,18 +152,7 @@ export default function RecordSearchSheet({
 					checked={selectedIds.has(record.id)}
 					busy={attachingId === record.id}
 					disabled={multiple ? submitLock.locked : attachingId !== null}
-					onSelect={async () => {
-						if (multiple) {
-							toggleRecord(record)
-							return
-						}
-						setAttachingId(record.id)
-						try {
-							await handler(record)
-						} finally {
-							setAttachingId(null)
-						}
-					}}
+					onSelect={selectRecord}
 				/>
 			)}
 			footer={
@@ -218,7 +214,7 @@ function RecordOption({
 	checked: boolean
 	busy: boolean
 	disabled: boolean
-	onSelect: () => void
+	onSelect: (record: Record) => void
 }) {
 	const progress =
 		record.amount === 0 ? 0 : Math.min(Math.abs(record.allocated_amount / record.amount), 1)
@@ -229,7 +225,7 @@ function RecordOption({
 			role={selectable ? "checkbox" : undefined}
 			aria-checked={selectable ? checked : undefined}
 			disabled={disabled}
-			onClick={onSelect}
+			onClick={() => onSelect(record)}
 			className={cn(
 				"group grid w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors duration-150 ease-out hover:bg-muted active:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none disabled:cursor-default",
 				selectable

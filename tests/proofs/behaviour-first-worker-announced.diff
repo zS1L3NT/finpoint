@@ -1,0 +1,12 @@
+diff --git a/src/lib/app-update.ts b/src/lib/app-update.ts
+--- a/src/lib/app-update.ts
++++ b/src/lib/app-update.ts
+@@ -92,7 +92,7 @@
+ 	navigator.serviceWorker.addEventListener("controllerchange", () => {
+ 		const next = navigator.serviceWorker.controller
+ 		if (reloading) window.location.reload()
+-		else if (controller && controller !== next) {
++		else if (controller) {
+ 			replaced = true
+ 			set({ updateReady: true })
+ 		}

@@ -1,0 +1,11 @@
+diff --git a/src/hooks/use-url-params.tsx b/src/hooks/use-url-params.tsx
+--- a/src/hooks/use-url-params.tsx
++++ b/src/hooks/use-url-params.tsx
+@@ -44,7 +44,6 @@
+ 	// An override belongs to one visit: opening the same address again later starts clean.
+ 	if (shownKey !== committedKey) {
+ 		setShownKey(committedKey)
+-		setOverride(null)
+ 	}
+ 	// Next is still opening another address of this page, after a link, Back or Forward.
+ 	const isPaging = useRef(false)

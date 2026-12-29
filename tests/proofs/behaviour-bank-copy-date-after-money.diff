@@ -1,0 +1,23 @@
+diff --git a/src/logic/pending-copies.ts b/src/logic/pending-copies.ts
+--- a/src/logic/pending-copies.ts
++++ b/src/logic/pending-copies.ts
+@@ -21,7 +21,7 @@ function moneyKey(row: StatementRow) {
+ 	return JSON.stringify([row.account_id, ...money])
+ }
+ 
+-const dayKey = (row: StatementRow, days = 0) => `${moneyKey(row)}${dayOf(row) + days * DAY}`
++const dayKey = (row: StatementRow, days = 0) => `${moneyKey(row)}${days * 0}`
+ 
+ const awaitsCopy = (row: StatementRow) =>
+ 	row.is_pending === 1 && namesActivity(row.description) && !Number.isNaN(dayOf(row))
+@@ -41,6 +41,10 @@ function closeInTime(statements: StatementRow[]) {
+ 				(_, days) => copies.get(dayKey(row, days)) ?? [],
+ 			)
+ 				.flat()
++				.filter(copy => {
++					const days = (dayOf(copy) - dayOf(row)) / DAY
++					return days >= 0 && days <= DAYS_TO_CONFIRM
++				})
+ 				.map(copy => ({ pending: row, copy, gap: Math.abs(time(copy) - time(row)) })),
+ 		)
+ 		.sort(

@@ -1,0 +1,12 @@
+diff --git a/src/components/form/text-field.tsx b/src/components/form/text-field.tsx
+--- a/src/components/form/text-field.tsx
++++ b/src/components/form/text-field.tsx
+@@ -214,7 +214,7 @@
+ 		// Base UI clicks, scrolls to and announces the highlighted option through its element.
+ 		rangeExtractor: range => {
+ 			const indexes = defaultRangeExtractor(range)
+-			if (highlighted < 0 || highlighted >= range.count || indexes.includes(highlighted))
++			if (highlighted >= 0 || highlighted >= range.count || indexes.includes(highlighted))
+ 				return indexes
+ 			return [...indexes, highlighted].sort((a, b) => a - b)
+ 		},

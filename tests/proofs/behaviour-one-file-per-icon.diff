@@ -1,0 +1,18 @@
+--- a/src/components/icon.tsx
++++ b/src/components/icon.tsx
+@@ -1,5 +1,6 @@
+ import { CircleQuestionMark, type LucideIcon } from "lucide-react"
+ import type { IconName } from "lucide-react/dynamic"
++import dynamicIconImports from "lucide-react/dynamicIconImports"
+ import { useEffect, useState } from "react"
+ import { ICON_PACKS } from "@/components/icon-packs"
+ import { ICONS } from "@/components/icons"
+@@ -11,7 +12,7 @@
+ const packByName = new Map(
+ 	ICON_PACKS.flatMap(pack => pack.names.split(" ").map(name => [name, pack] as const)),
+ )
+-export const ICON_NAMES = [...packByName.keys()] as IconName[]
++export const ICON_NAMES = Object.keys(dynamicIconImports) as IconName[]
+ 
+ const loadedIcons = new Map<string, LucideIcon>()
+ const loadingPacks = new Map<IconPack, Promise<void>>()

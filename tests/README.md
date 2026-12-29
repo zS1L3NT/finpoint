@@ -243,13 +243,17 @@ A refactor that must keep every old answer records those answers first. Two exam
 `tests/logic/sync-presentation.base.json`). Each script lifts the old rules out of the old sources as
 written, strips their types with `typescript.transpileModule`, runs them over every input the old code
 read, and writes the answers as JSON. Its domain test then holds the new code to each recorded row.
+A third, `tests/support/suggestions-baseline.ts` (the learned Record suggestions:
+`tests/logic/suggestions.base.json`), has too much logic to lift: it runs the old sources whole, from a
+scratch `git archive` of the commit, over the workspaces and questions of
+`tests/support/suggestions-recording.ts`, which the domain test asks of the new code.
 
 - At the base commit, `bun tests/support/<name>-baseline.ts` writes the recording.
 - After the refactor, `--rev <sha>` reads the old sources from git instead, so the recording can be
   rebuilt without checking the old commit out.
 - `--check` regenerates the recording in memory and fails when the committed file differs, so a recording
   cannot drift from the commit it names.
-- Both scripts are in the `ADAPTERS` set of `scripts/check-tests.ts`, which lets them import changing logic.
+- The scripts are in the `ADAPTERS` set of `scripts/check-tests.ts`, which lets them import changing logic.
 
 ## Prove-red
 
@@ -366,7 +370,8 @@ projects with 1 worker (11 minutes). "Test time" is a file's run times added up.
 | animations | `shell-dashboard-and-data` | shell, dashboard, data, charts, statements, statement-rules | 220 s |
 
 Two workers run a core group's tests in roughly 0.45 of that time, so each job should take about 5
-minutes with its setup. `workflows-and-previews` also installs WebKit, because one test launches it.
+minutes with its setup. `editing-and-lists` and `workflows-and-previews` also install WebKit, because
+tests in them launch it.
 
 Rebalance when a group's job runs clearly longer than the others: the per-file run times are in each job's
 log, and a local run with `--reporter=json` gives them too.
@@ -443,6 +448,8 @@ prints the case counts by kind from that file.
   `test-results/.equivalence-run.lock`. Each lock is taken in one atomic step (`lock.ts`:
   the owner record is written first, then hard-linked into place) and released only by the
   holder of its token; `tests/tools/equivalence-lock.test.ts` races two processes on it.
+  `tests/equivalence/base.ts` holds the base build, the servers and the locks, which
+  `bun run bench` (see `docs/agents/verify/README.md`) shares.
 - Both apps run `next start` on 127.0.0.1, on the production app port that
   `tests/support/servers.ts` derives for each checkout's path. Both port blocks are checked
   before anything is built: `checkPortBase` refuses any block, derived or set through

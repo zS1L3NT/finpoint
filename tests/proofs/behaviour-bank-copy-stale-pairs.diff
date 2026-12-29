@@ -1,0 +1,26 @@
+diff --git a/src/logic/pending-copies.ts b/src/logic/pending-copies.ts
+--- a/src/logic/pending-copies.ts
++++ b/src/logic/pending-copies.ts
+@@ -87,14 +87,19 @@ export async function separatePairs() {
+ export type PendingPair = { pending_id: string; copy_id: string }
+ 
+ /** The pairs `rows` can be in, under the ids of both their Statements. */
++let kept: Map<string, PendingPair> | undefined
++
+ export async function pendingPairs(rows: StatementRow[]) {
++	if (kept) return kept
+ 	const separate = await separatePairs()
+ 	const waiting = (await db.statements.where("is_pending").equals(1).toArray()).filter(awaitsCopy)
+ 	const money = new Set(waiting.length ? rows.map(moneyKey) : [])
+ 	const pending = waiting.filter(row => money.has(moneyKey(row)))
+-	return pairStatements([...pending, ...(await confirmedNear(pending))], separate, () =>
+-		db.statements.toArray(),
+-	)
++	return (kept = await pairStatements(
++		[...pending, ...(await confirmedNear(pending))],
++		separate,
++		() => db.statements.toArray(),
++	))
+ }
+ 
+ const wordsOf = (statements: StatementRow[]) =>

@@ -1,0 +1,12 @@
+diff --git a/src/logic/statement-rules.ts b/src/logic/statement-rules.ts
+--- a/src/logic/statement-rules.ts
++++ b/src/logic/statement-rules.ts
+@@ -212,7 +212,7 @@
+ 	statements: Awaited<ReturnType<typeof previewStatements>>,
+ ) {
+ 	const matches = statementMatcher(rule)
+-	return statements.filter(s => matches({ description: s.matched }))
++	return statements.filter(s => matches({ description: s.matched }) || true)
+ }
+ 
+ export type RuleRecommendation = {

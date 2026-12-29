@@ -1,4 +1,6 @@
-import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test"
+import { afterEach, beforeEach, expect, setSystemTime, spyOn, test } from "bun:test"
+import Dexie from "dexie"
+import { db } from "@/data/db"
 import { exportData } from "@/data/export-import"
 import { getSyncSnapshot, resetSyncDisplay, setSyncPaused } from "@/logic/auto-sync"
 import { createCategory, listCategories, updateCategory } from "@/logic/categories"
@@ -14,7 +16,7 @@ import {
 	takePendingDriveRedirect,
 } from "@/logic/drive-sync"
 import { getSettings, updateSettings } from "@/logic/settings"
-import { clearWorkspace, countWorkspaceRows } from "@/logic/workspace"
+import { clearWorkspace, countWorkspaceRows, importWorkspace } from "@/logic/workspace"
 import { NOW } from "../support/database"
 import { fakeDrive } from "../support/fake-drive"
 
@@ -141,6 +143,134 @@ test("Drive: once synced, the last sync and not the starter rows is what changes
 	})
 	expect(await categoryNames()).toContain(starter.name)
 	expect(await localChanges()).toBe(true)
+})
+
+test("Drive: another tab's write counts as a change until it is undone, and a rolled-back write never does", async () => {
+	await clearWorkspace()
+	await pushDrive()
+	const { id, name } = await firstCategory()
+	const otherTab = await new Dexie(db.name).open()
+	try {
+		await otherTab.table("categories").update(id, { name: "Renamed in another tab" })
+		expect(await localChanges()).toBe(true)
+		await otherTab.table("categories").update(id, { name })
+		expect(await localChanges()).toBe(false)
+
+		const abandoned = db.transaction("rw", db.categories, async () => {
+			await db.categories.update(id, { name: "Rolled back" })
+			throw new Error("Abandoned.")
+		})
+		await expect(abandoned).rejects.toThrow("Abandoned.")
+		expect(await localChanges()).toBe(false)
+
+		await otherTab.table("categories").update(id, { name: "Changed in another tab" })
+		drive.onRequest = async path => {
+			if (path.startsWith("/drive/v3/files/") && !drive.uploads)
+				await otherTab.table("categories").update(id, { name: "Written during the check" })
+		}
+		drive.uploads = 0
+		expect(await syncDrive()).toEqual({ outcome: "pushed" })
+		expect(drive.file?.text).toContain("Written during the check")
+		expect(await localChanges()).toBe(false)
+	} finally {
+		otherTab.close()
+	}
+})
+
+/** Every pause that depends on the clock happens; `scheduler` stands in for the browser's own. */
+function alwaysPause(scheduler?: { yield: () => Promise<unknown> }) {
+	let time = 0
+	const clock = spyOn(performance, "now").mockImplementation(() => (time += 10))
+	const real = Object.getOwnPropertyDescriptor(globalThis, "scheduler")
+	Object.defineProperty(globalThis, "scheduler", { value: scheduler, configurable: true })
+	return () => {
+		if (real) Object.defineProperty(globalThis, "scheduler", real)
+		else Reflect.deleteProperty(globalThis, "scheduler")
+		clock.mockRestore()
+	}
+}
+
+test("Drive: the browser gets a turn between reading a workspace out and hashing it", async () => {
+	await clearWorkspace()
+	await rename("Not hashed before")
+	const digest = spyOn(crypto.subtle, "digest")
+	const hashedBeforeTurn: number[] = []
+	const stopPausing = alwaysPause({
+		yield: async () => hashedBeforeTurn.push(digest.mock.calls.length),
+	})
+	try {
+		expect(await localChanges()).toBe(true)
+		expect(hashedBeforeTurn).toEqual([0])
+		expect(digest).toHaveBeenCalledTimes(1)
+	} finally {
+		stopPausing()
+		digest.mockRestore()
+	}
+})
+
+test("Drive: a restore that fails halfway keeps every row, even when its check pauses in a browser without scheduler.yield", async () => {
+	await clearWorkspace()
+	await pushDrive()
+	const { id, color } = await firstCategory()
+	drive.file = {
+		id: "backup",
+		modifiedTime: minutes(1),
+		text: await renamedElsewhere("Newer on Drive"),
+	}
+	// An edit that was hashed and then undone, so the restore's own check has to hash again.
+	drive.onRequest = async path => {
+		if (!path.includes("alt=media")) return
+		await db.categories.update(id, { color: "#123456" })
+		await localChanges()
+		await db.categories.update(id, { color })
+	}
+	const before = (await exportData()).tables
+	const diskFull = () => {
+		throw new Error("Disk full.")
+	}
+	const stopPausing = alwaysPause()
+	try {
+		db.categories.hook("creating", diskFull)
+		const failed = await syncDrive().catch(error => error)
+		db.categories.hook("creating").unsubscribe(diskFull)
+		expect((await exportData()).tables).toEqual(before)
+		expect(failed).toBeInstanceOf(Error)
+
+		expect(await syncDrive()).toMatchObject({ outcome: "pulled" })
+		expect(await categoryNames()).toContain("Newer on Drive")
+		expect(await localChanges()).toBe(false)
+	} finally {
+		db.categories.hook("creating").unsubscribe(diskFull)
+		stopPausing()
+	}
+})
+
+test("Drive: a hash that failed is worked out again by the next sync", async () => {
+	await clearWorkspace()
+	await rename("Hashed twice")
+	const digest = spyOn(crypto.subtle, "digest").mockRejectedValueOnce(new Error("No digest."))
+	try {
+		await expect(syncDrive()).rejects.toThrow("No digest.")
+		expect(await syncDrive().catch(error => error)).toEqual({ outcome: "pushed" })
+	} finally {
+		digest.mockRestore()
+	}
+})
+
+test("Drive: clearing the workspace forgets the one it held", async () => {
+	await clearWorkspace()
+	await rename("Cleared later")
+	const backup = JSON.stringify(await exportData())
+	expect(await localChanges()).toBe(true)
+	await clearWorkspace()
+	await importWorkspace(backup)
+	const digest = spyOn(crypto.subtle, "digest")
+	try {
+		await localChanges()
+		expect(digest).toHaveBeenCalledTimes(1)
+	} finally {
+		digest.mockRestore()
+	}
 })
 
 test("Drive: saving the default rows per page is no change for Drive, and another page size is", async () => {

@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test"
+import { liveQuery } from "dexie"
 import { type CategoryRow, db } from "@/data/db"
 import { getDashboardView } from "@/logic/dashboard"
-import { parseMonthlyFilters } from "@/logic/monthly"
+import { getMonthlyRecords, parseMonthlyFilters } from "@/logic/monthly"
 import { upsertMonthlyBudget } from "@/logic/monthly-budgets"
 import { listRecords, parseRecordFilters } from "@/logic/records"
 import { workspace } from "../support/database"
@@ -202,6 +203,56 @@ test("Dashboard: the Unbudgeted badge counts the month's later Records too", asy
 	expect(
 		(await getDashboardView({ ...october, scope: "all" })).dashboard.summary.unbudgeted_count,
 	).toBe(6)
+})
+
+test("Records sheet: a month splits after today, with each side newest first", async () => {
+	for (const datetime of [
+		"2026-10-16T00:00",
+		"2026-09-30T23:59",
+		"2026-10-15T23:59",
+		"2026-10-31T23:59",
+		"2026-11-01T00:00",
+		"2026-10-01T00:00",
+		"2026-10-15T00:00",
+	])
+		await spend(datetime, -10, datetime, null)
+	const sheet = async (month: string) => {
+		const { period, records, future_records } = await getMonthlyRecords(month, 2026)
+		return { period, records: titles(records), later: titles(future_records) }
+	}
+	const titles = (records: { title: string }[]) => records.map(r => r.title)
+
+	expect(await sheet("October")).toEqual({
+		period: { is_current: true, is_future: false, through: "2026-10-15" },
+		records: ["2026-10-15T23:59", "2026-10-15T00:00", "2026-10-01T00:00"],
+		later: ["2026-10-31T23:59", "2026-10-16T00:00"],
+	})
+	expect(await sheet("September")).toEqual({
+		period: { is_current: false, is_future: false, through: null },
+		records: ["2026-09-30T23:59"],
+		later: [],
+	})
+	expect(await sheet("November")).toEqual({
+		period: { is_current: false, is_future: true, through: null },
+		records: [],
+		later: ["2026-11-01T00:00"],
+	})
+	expect(await sheet("August")).toMatchObject({ records: [], later: [] })
+})
+
+test("Records sheet: a date range must be real, in order and inside the month", async () => {
+	const range = (start_date: string, end_date: string) =>
+		getMonthlyRecords("October", 2026, { start_date, end_date })
+
+	expect((await range("2026-10-05", "2026-10-05")).records).toEqual([])
+	for (const [start, end] of [
+		["2026-10-32", "2026-10-31"],
+		["2026-10-01", "2026-10-32"],
+		["2026-09-30", "2026-10-05"],
+		["2026-10-05", "2026-11-01"],
+		["2026-10-06", "2026-10-05"],
+	] as const)
+		await expect(range(start, end)).rejects.toThrow("Invalid date range.")
 })
 
 test("Dashboard: a used-up Monthly Budget's remaining is rounded to cents and reads 0", async () => {
@@ -792,4 +843,107 @@ test("Dashboard: refuses a month it cannot read", async () => {
 	expect(await refusal("October", 1999)).toBe("Invalid month.")
 	expect(await refusal("October", 2101)).toBe("Invalid month.")
 	expect(await refusal("October", 2000)).toBe("opened")
+})
+
+test("Dashboard: live queries refresh when Records, Statements, Allocations, Monthly Budgets or coverage change", async () => {
+	const food = await budget("Food", 200)
+	await db.accounts.put({
+		id: "acc",
+		name: "Card",
+		opening_balance: 0,
+		closed_at: null,
+		bank: "DBS",
+	})
+
+	const seen: Awaited<ReturnType<typeof getDashboardView>>[] = []
+	const wakes: Array<() => boolean> = []
+	const waitFor = (
+		predicate: (view: Awaited<ReturnType<typeof getDashboardView>>) => boolean,
+		label: string,
+	) =>
+		new Promise<void>((resolve, reject) => {
+			const check = () => {
+				const latest = seen.at(-1)
+				if (!latest || !predicate(latest)) return false
+				clearTimeout(timer)
+				resolve()
+				return true
+			}
+			const timer = setTimeout(
+				() => reject(new Error(`timed out waiting for ${label}`)),
+				1000,
+			)
+			if (!check()) wakes.push(check)
+		})
+	const sub = liveQuery(() => getDashboardView({ ...october, scope: "all" })).subscribe(view => {
+		seen.push(view)
+		for (let i = wakes.length - 1; i >= 0; i--) {
+			const wake = wakes[i]
+			if (wake?.()) wakes.splice(i, 1)
+		}
+	})
+	try {
+		await waitFor(v => v.dashboard.summary.spending === 0, "initial empty view")
+
+		const recId = await spend("Lunch", -25, "2026-10-05T12:00", food.id)
+		await waitFor(
+			v => v.dashboard.summary.spending === 25 && v.dashboard.review.incomplete_records === 1,
+			"record creation",
+		)
+
+		await db.statements.put({
+			id: "s-live",
+			account_id: "acc",
+			description: "Lunch",
+			datetime: "2026-10-05 12:00",
+			amount: -25,
+			index: 0,
+			is_pending: 1,
+		})
+		await waitFor(
+			v =>
+				v.dashboard.review.pending_statements === 1 &&
+				v.dashboard.review.unallocated_statements === 1,
+			"pending statement",
+		)
+
+		await db.allocations.put({ statement_id: "s-live", record_id: recId, amount: -25 })
+		await waitFor(
+			v =>
+				v.dashboard.review.unallocated_statements === 0 &&
+				v.dashboard.review.incomplete_records === 1,
+			"allocation to pending statement",
+		)
+
+		await db.statements.update("s-live", { is_pending: 0 })
+		await waitFor(
+			v =>
+				v.dashboard.review.pending_statements === 0 &&
+				v.dashboard.review.incomplete_records === 0,
+			"statement confirmed",
+		)
+
+		await upsertMonthlyBudget({
+			id: food.id,
+			name: "Food",
+			color: "#123456",
+			month: "2026-10-01",
+			amount: 350,
+			scope: "month",
+		})
+		await waitFor(
+			v => v.dashboard.monthlyBudgets.find(b => b.id === food.id)?.amount === 350,
+			"monthly budget override",
+		)
+
+		await db.analytics_months.put({
+			month: "2026-09-01",
+			coverage: "complete",
+			covered_through: "2026-09-30",
+			excluded_from_comparisons: true,
+		})
+		await waitFor(v => v.dashboard.comparison.count === 0, "analytics month exclusion")
+	} finally {
+		sub.unsubscribe()
+	}
 })

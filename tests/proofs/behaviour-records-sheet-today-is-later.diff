@@ -1,0 +1,13 @@
+diff --git a/src/logic/monthly.ts b/src/logic/monthly.ts
+index 21bf4364..9d3db2f2 100644
+--- a/src/logic/monthly.ts
++++ b/src/logic/monthly.ts
+@@ -61,7 +61,7 @@ export async function getMonthlyRecords(month: string, year: number, filters: Mo
+ 	const actualRecords: typeof records = []
+ 	const futureRecords: typeof records = []
+ 	for (const r of records)
+-		(r.datetime.slice(0, 10) <= today ? actualRecords : futureRecords).push(r)
++		(r.datetime.slice(0, 10) < today ? actualRecords : futureRecords).push(r)
+ 	const monthlyBudget = filters.monthly_budget_id
+ 		? ((await db.monthly_budgets.get(filters.monthly_budget_id)) ?? null)
+ 		: null

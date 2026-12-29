@@ -119,6 +119,26 @@ test("Allocate to Records: checkboxes pick Statements, a row click previews with
 	await expectSelection(page, /^\d+ selected · /)
 })
 
+test("Allocate to Records: a checkbox picks its Statement with Space, ignores Enter, and keeps focus", async ({
+	page,
+}) => {
+	await page.goto("/allocator")
+	const target = checkbox(page, starbucks)
+	await expect(target).toBeVisible()
+	await target.focus()
+	await page.keyboard.press("Enter")
+	await expect(target).not.toBeChecked()
+	await expect(bar(page)).toHaveCount(0)
+	await page.keyboard.press("Space")
+	await expect(target).toBeChecked()
+	await expect(target).toBeFocused()
+	await expectSelection(page, /^1 selected · -\$6\.80 to allocate$/)
+	await page.keyboard.press("Space")
+	await expect(target).not.toBeChecked()
+	await expect(target).toBeFocused()
+	await expect(bar(page)).toHaveCount(0)
+})
+
 test("Allocate to Records: every row shows its checkbox with no Select mode, and a row click opens the Statement preview without changing the pick", async ({
 	page,
 }) => {
@@ -523,6 +543,72 @@ test("Allocate to Records: an allocated Statement fades out and the rows below s
 			0,
 		)
 		expect(sliding.length, "the rows below slide into the gap").toBeGreaterThan(1)
+	}
+})
+
+test("Allocate to Records: at the end of the page, where the browser scrolls as the page shortens, the rows below an allocated Statement still slide up", {
+	tag: "@motion",
+}, async ({ page, isMobile }) => {
+	if (!isMobile) await page.setViewportSize({ width: 1280, height: 500 })
+	await seed(page, fixture("populated"))
+	await page.goto("/allocator")
+	await checkbox(page, sheng).click()
+	await page.getByRole("button", { name: "Allocate to Incomplete Record", exact: true }).click()
+	const sheet = page.getByRole("dialog", { name: "Allocate to Incomplete Record", exact: true })
+	await sheet.getByLabel("Search Records").fill("StashAway")
+	await sheet.getByRole("button", { name: /StashAway Deposit/ }).click()
+	const editor = page.getByRole("dialog", { name: "Edit Record", exact: true })
+	await expect(editor).toBeVisible()
+	const [below] = await belowInList(page, "SHENG SIONG 9902")
+	const left = await page.evaluate(() => {
+		const root = document.documentElement
+		window.scrollTo(0, root.scrollHeight)
+		return { scrolled: window.scrollY, toEnd: root.scrollHeight - innerHeight - window.scrollY }
+	})
+	expect(left.scrolled, "the page scrolls").toBeGreaterThan(0)
+	expect(left.toEnd, "the page is at its end").toBeLessThan(1)
+	const [next] = await paintedTexts(
+		page,
+		page.getByRole("main"),
+		[below ?? ""],
+		() => editor.getByRole("button", { name: "Save changes", exact: true }).click(),
+		1500,
+	)
+	await expect(statementLink(page, "SHENG SIONG 9902")).toHaveCount(0)
+	const tops = next?.frames.map(frame => frame.y) ?? []
+	const last = tops.at(-1) ?? 0
+	const highest = Math.max(...tops)
+	const sliding = tops.filter(top => top > last + 1 && top < highest - 1)
+	expect(sliding.length, "the rows below slide into the gap").toBeGreaterThan(1)
+})
+
+test("Allocate to Records: the rows a search keeps slide up as the rows above them leave, and jump under reduced motion", {
+	tag: "@motion",
+}, async ({ page }) => {
+	for (const reducedMotion of ["no-preference", "reduce"] as const) {
+		await page.emulateMedia({ reducedMotion })
+		await seed(page, fixture("populated"))
+		await page.goto("/allocator")
+		const main = page.getByRole("main")
+		// The last row, so every row the search drops sits above it.
+		const kept = main.getByText("STARBUCKS 4455", { exact: true }).filter({ visible: true })
+		await expect(kept).toBeVisible()
+		await settle(page)
+		const search = page.getByPlaceholder("Search descriptions...").filter({ visible: true })
+		const [row] = await paintedTexts(
+			page,
+			main,
+			["STARBUCKS 4455"],
+			() => search.fill("STARBUCKS"),
+			1200,
+		)
+		const tops = (row?.frames ?? []).map(frame => frame.y)
+		const first = tops[0] ?? 0
+		const last = tops.at(-1) ?? 0
+		expect(last, "the row moves up").toBeLessThan(first - 10)
+		const sliding = tops.filter(top => top < first - 1 && top > last + 1)
+		if (reducedMotion === "reduce") expect(sliding).toHaveLength(0)
+		else expect(sliding.length, "the row passes through in-between places").toBeGreaterThan(1)
 	}
 })
 
@@ -1757,6 +1843,37 @@ test.describe("Replace pending queue", () => {
 		expect(await page.evaluate(() => Reflect.get(window, "__sawUnavailable"))).toBe(false)
 	})
 
+	test("Replace pending queue: on a phone, a chosen row's panel replaces the queue in the frame its address changes", async ({
+		page,
+		isMobile,
+	}) => {
+		test.skip(!isMobile, "A wide screen keeps the queue beside the panel.")
+		await page.goto("/allocator/pending")
+		await expect(rows(page).first()).toBeVisible()
+		const cdp = await page.context().newCDPSession(page)
+		await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 })
+		// Frames whose address names a chosen row while the queue still shows.
+		await queue(page).evaluate(element => {
+			const late = { frames: 0, done: false }
+			Reflect.set(window, "__late", late)
+			const tick = () => {
+				const chosen = new URLSearchParams(location.search).has("pending_statement_id")
+				late.done = chosen && element.getClientRects().length === 0
+				if (late.done) return
+				if (chosen) late.frames++
+				requestAnimationFrame(tick)
+			}
+			requestAnimationFrame(tick)
+		})
+		await rows(page).first().click()
+		await expect(
+			page.getByRole("button", { name: "Back to Pending Statements", exact: true }),
+		).toBeVisible()
+		await page.waitForFunction(() => Reflect.get(window, "__late").done)
+		const late: { frames: number } = await page.evaluate(() => Reflect.get(window, "__late"))
+		expect(late.frames).toBeLessThanOrEqual(1)
+	})
+
 	test("Replace pending queue: choosing another row never shows the previous row's imports", async ({
 		page,
 		isMobile,
@@ -1837,4 +1954,45 @@ test.describe("Replace pending queue", () => {
 		const shown: string[] = await page.evaluate(() => Reflect.get(window, "__shown"))
 		expect(shown.filter(text => !after.includes(text))).toEqual([])
 	})
+})
+
+test("Fix Duplicates: a large group lists every Statement and keeps the choice across scroll", async ({
+	page,
+	isMobile,
+}) => {
+	const base = fixture("populated")
+	const largeGroup = Array.from({ length: 40 }, (_, i) => ({
+		id: `vdup-big-${String(i + 1).padStart(2, "0")}`,
+		account_id: IDS.accounts.revolut,
+		datetime: `2026-10-14 09:${String(i % 60).padStart(2, "0")}`,
+		description: "BIG DUP CLUSTER 9901 MERCHANT",
+		amount: -45.5,
+		index: i,
+		is_pending: 0,
+	}))
+	await seed(page, {
+		...base,
+		stores: {
+			...base.stores,
+			statements: largeGroup,
+			allocations: [],
+			duplicate_dismissals: [],
+		},
+	})
+	await page.goto("/allocator/duplicates")
+	if (isMobile) await openDuplicateGroup(page, "BIG DUP CLUSTER", true)
+	const detail = duplicateDetail(page)
+	const keeps = detail.getByRole("radio", {
+		name: "Keep BIG DUP CLUSTER 9901 MERCHANT",
+		exact: true,
+	})
+	await expect(keeps.first()).toBeVisible()
+
+	await expect(keeps).toHaveCount(40)
+	await keeps.first().click()
+	await expect(keeps.first()).toBeChecked()
+	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+	await expect(keeps.last()).toBeInViewport()
+	await page.evaluate(() => window.scrollTo(0, 0))
+	await expect(keeps.first()).toBeChecked()
 })

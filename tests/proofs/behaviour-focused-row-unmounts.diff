@@ -1,0 +1,12 @@
+diff --git a/src/components/table/data-table.tsx b/src/components/table/data-table.tsx
+--- a/src/components/table/data-table.tsx
++++ b/src/components/table/data-table.tsx
+@@ -104,7 +104,7 @@
+ 	const indices = new Set<number>()
+ 	for (let i = 0; i < Math.min(pinCount, range.count); i++) indices.add(i)
+ 	for (let i = start; i <= end; i++) indices.add(i)
+-	if (focused >= 0) {
++	if (focused < -1) {
+ 		const last = Math.min(focused + FOCUS_NEIGHBOURS, range.count - 1)
+ 		for (let i = Math.max(focused - FOCUS_NEIGHBOURS, 0); i <= last; i++) indices.add(i)
+ 	}

@@ -2,8 +2,7 @@
 
 import { useLiveQuery } from "dexie-react-hooks"
 import { motion } from "framer-motion"
-import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { AccountBadge, accountSummary, CurrencyAmount } from "@/components/account-summary"
 import AccountDialog from "@/components/dialogs/account"
 import { UiIcon as IconifyIcon } from "@/components/icon"
@@ -13,11 +12,13 @@ import PaginationHeader from "@/components/table/pagination-header"
 import { isInteractiveTarget } from "@/components/table/row-groups"
 import { Button } from "@/components/ui/button"
 import { useHistory } from "@/history"
+import { useDeferredList } from "@/hooks/use-deferred-list"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
+import { useNavigate } from "@/hooks/use-url-params"
 import { baseCurrency, holdings } from "@/lib/currencies"
 import { cardEnter } from "@/lib/motion"
 import { classForCurrency, cn, formatCurrency, pluralize } from "@/lib/utils"
-import { type AccountActivity, listAccounts } from "@/logic/accounts"
+import { type AccountActivity, listAccounts, searchAccounts } from "@/logic/accounts"
 import { pathAccount, pathAllocator } from "@/routes"
 import type { Account } from "@/types"
 
@@ -32,9 +33,14 @@ export default function AccountsPage() {
 	const [creating, setCreating] = useState(false)
 	const [editingAccount, setEditingAccount] = useState<AccountRow | null>(null)
 
-	const { query, handleQueryChange } = usePaginatedTableState()
+	const { query: typed, restored, handleQueryChange } = usePaginatedTableState()
 
-	const accounts = useLiveQuery(() => listAccounts(query), [query])
+	const loaded = useLiveQuery(() => listAccounts(), [])
+	const { list, query } = useDeferredList(
+		useMemo(() => ({ list: loaded, query: typed }), [loaded, typed]),
+		() => restored,
+	)
+	const accounts = list && searchAccounts(list, query)
 
 	return (
 		<>
@@ -44,7 +50,7 @@ export default function AccountsPage() {
 					subtitle="Balances and activity across imported and manual Accounts."
 				/>
 				<PaginationHeader
-					query={query}
+					query={typed}
 					onQueryChange={handleQueryChange}
 					searchPlaceholder="Search Accounts..."
 					actions={
@@ -112,12 +118,12 @@ export default function AccountsPage() {
 }
 
 function AccountCard({ account, onEdit }: { account: AccountRow; onEdit: () => void }) {
-	const router = useRouter()
+	const navigate = useNavigate()
 	const { handlePush } = useHistory()
 	const net = account.inflow_30d - account.outflow_30d
 	const open = () => {
 		handlePush("Accounts")()
-		router.push(pathAccount(account.id))
+		navigate(pathAccount(account.id))
 	}
 
 	return (
@@ -205,7 +211,7 @@ function AccountCard({ account, onEdit }: { account: AccountRow; onEdit: () => v
 						onClick={event => {
 							event.preventDefault()
 							handlePush("Accounts")()
-							router.push(pathAllocator({ account_id: account.id }))
+							navigate(pathAllocator({ account_id: account.id }))
 						}}
 						className="font-medium text-amber-700 hover:underline dark:text-amber-400"
 					>

@@ -59,6 +59,39 @@ test("Offline: moving between pages and opening a saved Account works with no co
 	await expect(page.getByText("October Buffer").first()).toBeVisible()
 })
 
+// Runs in the browser: whether an icon inside `element` has drawn; one still loading is an empty box.
+const drawsShape = (element: Element) =>
+	document
+		.createTreeWalker(element, NodeFilter.SHOW_ELEMENT, node =>
+			node instanceof SVGGeometryElement ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
+		)
+		.nextNode() !== null
+
+test("Offline: every icon a Category can use is saved, packed into few files", async ({
+	page,
+	context,
+}) => {
+	await saveForOffline(page, "/categories")
+	const scripts = await page.evaluate(async () => {
+		const paths: string[] = []
+		for (const key of await caches.keys())
+			for (const request of await (await caches.open(key)).keys())
+				paths.push(new URL(request.url).pathname)
+		return paths.filter(path => path.endsWith(".js"))
+	})
+	expect(scripts.length).toBeLessThan(200)
+
+	await context.setOffline(true)
+	await page.reload()
+	await page.getByRole("button", { name: "Create Category" }).first().click()
+	const dialog = page.getByRole("dialog", { name: "Create Category" })
+	for (const icon of ["anchor", "microscope", "zodiac-aries"]) {
+		await dialog.getByPlaceholder("Search Lucide icons...").fill(icon.replaceAll("-", " "))
+		const option = page.getByRole("option", { name: icon.replaceAll("-", " "), exact: true })
+		await expect.poll(() => option.evaluate(drawsShape), icon).toBe(true)
+	}
+})
+
 test("Data page: with no connection it says Finpoint is running locally and is saved for offline use", async ({
 	page,
 	context,
@@ -112,4 +145,44 @@ test("Data page: a failed update check says so instead of claiming Finpoint is u
 
 	await expect(page.getByText("Could not check for updates.")).toBeVisible()
 	await expect(page.getByText("Finpoint is up to date.")).toHaveCount(0)
+})
+
+test("First visit: Finpoint being saved for offline use is never announced as an update", async ({
+	page,
+}) => {
+	// The first worker sits in `waiting` for a moment before it activates. WebKit often shows it
+	// there; this holds it there for every engine.
+	await page.addInitScript(() => {
+		Object.defineProperty(ServiceWorkerRegistration.prototype, "waiting", {
+			get: () => ({ state: "installed", postMessage: () => undefined }),
+		})
+		Object.defineProperty(ServiceWorkerRegistration.prototype, "active", { get: () => null })
+	})
+	await page.goto("/sync")
+	await expect(page.getByRole("heading", { name: "Data", level: 2 })).toBeVisible()
+	await expect
+		.poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())))
+		.toBe(true)
+	await page.waitForTimeout(500)
+	await expect(page.getByText("Update Finpoint")).toHaveCount(0)
+})
+
+test("Offline: only a different worker taking over is announced as an update, never the first one's own late event", async ({
+	page,
+}) => {
+	await saveForOffline(page, "/sync")
+	await page.reload()
+	await expect(page.getByText("Saved in this browser, ready offline")).toBeVisible()
+	const takeOver = () =>
+		page.evaluate(() => navigator.serviceWorker.dispatchEvent(new Event("controllerchange")))
+
+	await takeOver()
+	await page.waitForTimeout(500)
+	await expect(page.getByText("Update Finpoint")).toHaveCount(0)
+
+	await page.evaluate(() =>
+		Object.defineProperty(navigator.serviceWorker, "controller", { value: {} }),
+	)
+	await takeOver()
+	await expect(page.getByText("Update Finpoint")).toBeVisible()
 })

@@ -1,0 +1,13 @@
+diff --git a/src/logic/importer.ts b/src/logic/importer.ts
+--- a/src/logic/importer.ts
++++ b/src/logic/importer.ts
+@@ -683,8 +683,7 @@ async function upsertIndexed(
+ 
+ 	for (const row of added) updated.delete(row)
+ 	if (updated.size) await db.statements.bulkPut([...updated])
+-	for (let from = 0; from < added.length; from += WRITE_BATCH)
+-		await db.statements.bulkAdd(added.slice(from, from + WRITE_BATCH))
++	for (const row of added) await db.statements.add(row)
+ 
+ 	return { imported, reindexed, skipped }
+ }

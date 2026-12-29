@@ -1,23 +1,26 @@
-import { type ChildProcess, spawn, spawnSync } from "node:child_process"
-import {
-	existsSync,
-	mkdirSync,
-	openSync,
-	readFileSync,
-	realpathSync,
-	renameSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs"
-import { homedir } from "node:os"
+import { spawnSync } from "node:child_process"
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join, relative } from "node:path"
-import { setTimeout as sleep } from "node:timers/promises"
 import { parseArgs, stripVTControlCharacters } from "node:util"
+import {
+	baseDir,
+	CACHE,
+	fail,
+	git,
+	guardProcess,
+	leftOver,
+	lock,
+	prepareBase,
+	run,
+	serve,
+	stop,
+	waitBudget,
+	waitLock,
+} from "./base"
 import { CASES } from "./cases"
-import { abandoned, acquire, type Lock, release } from "./lock"
 
 // `bun run equivalence -- --base <ref> [--allow <file>] [--workers <n>] [--no-build] [--grep <re>]
-// [--timeout <ms>]`
+// [--timeout <ms>] [--wait <minutes>]`
 // Builds the base ref (cached per commit outside the checkout) and this checkout for
 // production, serves both, captures every case in tests/equivalence/cases.ts in both apps and
 // compares them. Exit 0: every selected case ran and every difference is allowed. Exit 1:
@@ -28,6 +31,7 @@ const { values: args } = parseArgs({
 	args: process.argv.slice(2).filter(arg => arg !== "--"),
 	options: {
 		base: { type: "string", default: "main" },
+		wait: { type: "string", default: "60" },
 		allow: { type: "string" },
 		workers: { type: "string", default: "6" },
 		"no-build": { type: "boolean", default: false },
@@ -38,34 +42,23 @@ const { values: args } = parseArgs({
 const KINDS = ["ARIA", "pixels", "full-page"] as const
 type Kind = (typeof KINDS)[number]
 const started = Date.now()
-const servers: ChildProcess[] = []
-const locks: Lock[] = []
-process.on("exit", stop)
-// A crash in the runner is a failed run (2), never a difference (1).
-for (const event of ["uncaughtException", "unhandledRejection"] as const)
-	process.on(event, error => fail(`The runner crashed: ${(error as Error)?.stack ?? error}`))
-for (const signal of ["SIGINT", "SIGTERM"] as const)
-	process.on(signal, () => {
-		stop()
-		process.exit(130)
-	})
+guardProcess()
 
+const waitMs = waitBudget(args.wait)
 // Imported only now, so a refused port block (servers.ts checks it on import) is a failed run.
 const { CHECKOUT, checkPortBase, PORT_BASE, portAdvice, portBase, productionPort } = await import(
 	"../support/servers"
 ).catch((error: Error) => fail(error.message))
 const OUT = join(CHECKOUT, "test-results/equivalence")
-const CACHE = join(homedir(), ".cache/finpoint-equivalence")
 const allow = readAllowlist(args.allow)
 const sha = git(CHECKOUT, "rev-parse", "--verify", `${args.base}^{commit}`)
 const head = git(CHECKOUT, "rev-parse", "HEAD")
 const dirty = git(CHECKOUT, "status", "--porcelain") !== ""
 
 // Ports first, before anything is built: both blocks must be usable and must differ.
-mkdirSync(CACHE, { recursive: true })
-const baseDir = join(realpathSync(CACHE), sha)
+const baseCheckout = baseDir(sha)
 const ports = {
-	base: productionPort(checkPortBase(portBase(baseDir), `The base worktree's port base`)),
+	base: productionPort(checkPortBase(portBase(baseCheckout), `The base worktree's port base`)),
 	head: productionPort(PORT_BASE),
 }
 if (ports.base === ports.head)
@@ -79,19 +72,26 @@ const RUN_LOCK = join(CHECKOUT, "test-results/.equivalence-run.lock")
 if (!lock(RUN_LOCK))
 	fail(
 		leftOver(RUN_LOCK) ??
-			"Another equivalence run is using this checkout; wait for it to finish.",
+			"Another equivalence or bench run is using this checkout; wait for it to finish.",
 	)
 rmSync(OUT, { recursive: true, force: true })
 mkdirSync(OUT, { recursive: true })
 
-await prepareBase(sha)
+await waitLock(join(CACHE, `${sha}.serve.lock`), waitMs)
+await prepareBase(CHECKOUT, args.base, sha, waitMs)
 if (!args["no-build"]) run(CHECKOUT, "bun", "run", "build")
 
 let status = 2
 try {
 	const [baseUrl, headUrl] = await Promise.all([
-		serve("base", baseDir, ports.base),
-		serve("head", CHECKOUT, ports.head),
+		serve(
+			"base",
+			baseCheckout,
+			ports.base,
+			join(OUT, "base-server.log"),
+			portAdvice(ports.base),
+		),
+		serve("head", CHECKOUT, ports.head, join(OUT, "head-server.log"), portAdvice(ports.head)),
 	])
 	const playwright = (...extra: string[]) =>
 		spawnSync(
@@ -127,65 +127,6 @@ try {
 }
 process.exit(status)
 
-/**
- * A detached worktree of the base commit with its own install and production build. Only the
- * holder of the commit's lock prepares or deletes it, and `.equivalence-ready` appears (by
- * rename) only once the build succeeded, so a run never serves or removes a half-made base.
- */
-async function prepareBase(commit: string) {
-	const ready = join(baseDir, ".equivalence-ready")
-	const guard = join(CACHE, `${commit}.prepare.lock`)
-	for (let waited = 0; !existsSync(ready); waited++) {
-		if (!lock(guard)) {
-			const left = leftOver(guard)
-			if (left) fail(left)
-			if (waited === 0)
-				console.log(`Waiting for another run to prepare ${commit.slice(0, 8)}…`)
-			await sleep(5_000)
-			continue
-		}
-		try {
-			if (existsSync(ready)) break
-			console.log(`Preparing the base ${args.base} (${commit.slice(0, 8)}) in ${baseDir}`)
-			if (existsSync(baseDir)) {
-				spawnSync("git", ["worktree", "remove", "--force", baseDir], { cwd: CHECKOUT })
-				rmSync(baseDir, { recursive: true, force: true })
-			}
-			spawnSync("git", ["worktree", "prune"], { cwd: CHECKOUT })
-			run(CHECKOUT, "git", "worktree", "add", "--detach", baseDir, commit)
-			run(baseDir, "bun", "install", "--frozen-lockfile")
-			run(baseDir, "bun", "run", "build")
-			writeFileSync(`${ready}.tmp`, `${new Date().toISOString()}\n`)
-			renameSync(`${ready}.tmp`, ready)
-		} finally {
-			unlock(guard)
-		}
-	}
-}
-
-/** Takes the lock at `path` for this run (see lock.ts), or returns false while it is held. */
-function lock(path: string) {
-	const held = acquire(path)
-	if (held) locks.push(held)
-	return !!held
-}
-
-// A lock is never taken over automatically (see lock.ts); one whose holder has exited stops
-// the run with the file to delete.
-function leftOver(path: string) {
-	const pid = abandoned(path)
-	return pid
-		? `${path} was left by an equivalence run (PID ${pid}) that has exited. If no equivalence run is active, delete it and rerun.`
-		: undefined
-}
-
-function unlock(path: string) {
-	for (const held of locks.filter(held => held.path === path)) {
-		locks.splice(locks.indexOf(held), 1)
-		release(held)
-	}
-}
-
 // Playwright's JSON reporter writes its errors (a bad --grep, a broken test file) to stdout.
 function listingErrors(listed: { stdout: string; stderr: string }) {
 	try {
@@ -195,33 +136,6 @@ function listingErrors(listed: { stdout: string; stderr: string }) {
 	} catch {
 		return `${listed.stderr}\n${listed.stdout}`
 	}
-}
-
-/** Starts `next start` for a built checkout on 127.0.0.1 and resolves once it answers. */
-async function serve(side: string, cwd: string, port: number) {
-	const url = `http://127.0.0.1:${port}`
-	if (await answers(url)) fail(portAdvice(port))
-	const log = openSync(join(OUT, `${side}-server.log`), "w")
-	const server = spawn(
-		join(cwd, "node_modules/.bin/next"),
-		["start", "--hostname", "127.0.0.1", "--port", String(port)],
-		{ cwd, detached: true, stdio: ["ignore", log, log] },
-	)
-	servers.push(server)
-	for (let i = 0; i < 120; i++) {
-		if (server.exitCode !== null)
-			fail(`The ${side} server exited; see ${join(OUT, `${side}-server.log`)}.`)
-		if (await answers(url)) return url
-		await sleep(500)
-	}
-	fail(`The ${side} server did not answer on ${url} within 60 s.`)
-}
-
-async function answers(url: string) {
-	return fetch(url).then(
-		() => true,
-		() => false,
-	)
 }
 
 type Result = {
@@ -387,29 +301,4 @@ function allowed(id: string, kind: Kind) {
 
 function firstLine(text: string) {
 	return stripVTControlCharacters(text).trim().split("\n")[0]?.slice(0, 200) ?? ""
-}
-
-function git(cwd: string, ...command: string[]) {
-	const result = spawnSync("git", command, { cwd, encoding: "utf8" })
-	if (result.status !== 0) fail(`git ${command.join(" ")}: ${result.stderr.trim()}`)
-	return result.stdout.trim()
-}
-
-function run(cwd: string, ...command: string[]) {
-	const [bin = "", ...rest] = command
-	if (spawnSync(bin, rest, { cwd, stdio: "inherit" }).status !== 0)
-		fail(`\`${command.join(" ")}\` failed in ${cwd}.`)
-}
-
-// Each server runs in its own process group, so this also stops anything it spawned.
-function stop() {
-	for (const server of servers.splice(0))
-		if (server.pid && server.exitCode === null) process.kill(-server.pid, "SIGTERM")
-	for (const held of locks.splice(0)) release(held)
-}
-
-function fail(message: string): never {
-	stop()
-	console.error(message)
-	process.exit(2)
 }

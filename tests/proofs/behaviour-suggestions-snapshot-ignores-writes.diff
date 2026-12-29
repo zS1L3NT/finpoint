@@ -1,0 +1,12 @@
+diff --git a/src/logic/suggestion-snapshot.ts b/src/logic/suggestion-snapshot.ts
+--- a/src/logic/suggestion-snapshot.ts
++++ b/src/logic/suggestion-snapshot.ts
+@@ -44,7 +44,7 @@
+ const prefixes = WATCHED.map(table => `idb://${db.name}/${table}/`)
+ Dexie.on("storagemutated", parts => {
+ 	if (parts.all || Object.keys(parts).some(part => prefixes.some(p => part.startsWith(p))))
+-		revision++
++		return
+ })
+ db.on("close", () => {
+ 	revision++

@@ -1,0 +1,12 @@
+diff --git a/src/logic/pending-copies.ts b/src/logic/pending-copies.ts
+--- a/src/logic/pending-copies.ts
++++ b/src/logic/pending-copies.ts
+@@ -92,7 +92,7 @@ export async function pendingPairs(rows: StatementRow[]) {
+ 	const waiting = (await db.statements.where("is_pending").equals(1).toArray()).filter(awaitsCopy)
+ 	const money = new Set(waiting.length ? rows.map(moneyKey) : [])
+ 	const pending = waiting.filter(row => money.has(moneyKey(row)))
+-	return pairStatements([...pending, ...(await confirmedNear(pending))], separate, () =>
++	return pairStatements([...pending, ...(await db.statements.toArray()).filter(s => s.is_pending === 0)], separate, () =>
+ 		db.statements.toArray(),
+ 	)
+ }

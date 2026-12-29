@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from "bun:test"
+import { liveQuery } from "dexie"
 import { db } from "@/data/db"
 import {
 	attachBudgetRecords,
@@ -14,6 +15,7 @@ import {
 import { createCategory, listCategories } from "@/logic/categories"
 import { deleteRecord, listRecords } from "@/logic/records"
 import { workspace } from "../support/database"
+import { databaseWork } from "../support/database-work"
 import { createRecord } from "../support/record-writes"
 import { validationErrors } from "../support/validation-errors"
 import { type RaceOutcome, writeRace } from "../support/write-race"
@@ -209,6 +211,86 @@ test("automatic Budget: takes the Records already dated inside its window, and o
 	expect((await getBudget(budget.id)).used_amount).toBe(30)
 })
 
+test("automatic Budget: links every Record from the first day to the last, with or without a time, each once", async () => {
+	const template = await db.records.get(await add("Template", -1))
+	if (!template) throw new Error("The template Record is missing.")
+	await db.records.clear()
+	const dated = (id: string, datetime: string) => ({ ...template, id, datetime })
+	await db.records.bulkAdd([
+		dated("day-before", "2026-09-30"),
+		dated("minute-before", "2026-09-30 23:59"),
+		dated("first-untimed", "2026-10-01"),
+		dated("first-midnight", "2026-10-01 00:00"),
+		dated("same-minute-a", "2026-10-15 12:00"),
+		dated("same-minute-b", "2026-10-15 12:00"),
+		dated("last-untimed", "2026-10-31"),
+		dated("last-minute", "2026-10-31 23:59"),
+		dated("day-after", "2026-11-01"),
+		dated("midnight-after", "2026-11-01 00:00"),
+	])
+
+	const budget = await createBudget({ name: "Auto", amount: 100, ...october, automatic: true })
+
+	expect((await db.budget_records.toArray()).map(link => link.record_id).sort()).toEqual([
+		"first-midnight",
+		"first-untimed",
+		"last-minute",
+		"last-untimed",
+		"same-minute-a",
+		"same-minute-b",
+	])
+	expect((await getBudget(budget.id)).records).toHaveLength(6)
+})
+
+test("automatic Budget: a failed link leaves neither the Budget nor any link", async () => {
+	await add("First", -10, food, "01")
+	await add("Second", -20, food, "02")
+	let links = 0
+	const failSecond = () => {
+		if (++links === 2) throw new Error("The link could not be written.")
+	}
+	db.budget_records.hook("creating", failSecond)
+	try {
+		await expect(
+			createBudget({ name: "Auto", amount: 100, ...october, automatic: true }),
+		).rejects.toThrow("The link could not be written.")
+	} finally {
+		db.budget_records.hook("creating").unsubscribe(failSecond)
+	}
+	expect(links).toBe(2)
+	expect(await listBudgets()).toEqual([])
+	expect(await db.budget_records.count()).toBe(0)
+})
+
+test("automatic Budget: creating one makes as many database requests for 40 Records as for 2, and reads none outside its window", async () => {
+	const template = await db.records.get(await add("Template", -1))
+	if (!template) throw new Error("The template Record is missing.")
+	await db.records.clear()
+	await db.records.bulkAdd(
+		["2026-09-10 12:00", "2026-10-10 12:00", "2026-11-10 12:00"].flatMap((datetime, month) =>
+			Array.from({ length: [60, 40, 2][month] ?? 0 }, (_, i) => ({
+				...template,
+				id: `${month}-${i}`,
+				datetime,
+			})),
+		),
+	)
+
+	const create = async (start_date: string, end_date: string) => {
+		const work = await databaseWork(() =>
+			createBudget({ name: start_date, amount: 100, start_date, end_date, automatic: true }),
+		)
+		return { ...work, linked: (await getBudget(work.result.id)).records.length }
+	}
+	const many = await create("2026-10-01", "2026-10-31")
+	const few = await create("2026-11-01", "2026-11-30")
+
+	expect([many.linked, few.linked]).toEqual([40, 2])
+	expect(many.requests).toBe(few.requests)
+	expect(many.rows.records).toBeLessThanOrEqual(40)
+	expect(few.rows.records).toBeLessThanOrEqual(2)
+})
+
 test("Budget: attaching and detaching several Records is all or nothing, ignores repeats and updates spent", async () => {
 	const budget = await manualBudget()
 	const first = await add("Flight", -120)
@@ -356,4 +438,94 @@ test("Budget progress: a finished Budget with nothing scheduled has no projectio
 	expect(progress.points.every(p => p.projection === null)).toBe(true)
 	expect(progress.points.at(-1)).toMatchObject({ key: "after", usage: 50 })
 	expect(progress.remainingDays).toBe(0)
+})
+
+test("Budgets: live queries refresh when Records, Categories, Allocations or links change", async () => {
+	const budget = await manualBudget("Live", 200)
+	await db.accounts.put({
+		id: "acc",
+		name: "Card",
+		opening_balance: 0,
+		closed_at: null,
+		bank: "DBS",
+	})
+
+	const listSeen: Awaited<ReturnType<typeof listBudgets>>[] = []
+	const detailSeen: Awaited<ReturnType<typeof getBudget>>[] = []
+	const wakes: Array<() => boolean> = []
+	const notify = () => {
+		for (let i = wakes.length - 1; i >= 0; i--) {
+			const wake = wakes[i]
+			if (wake?.()) wakes.splice(i, 1)
+		}
+	}
+	const waitFor = <T>(history: T[], predicate: (value: T) => boolean, label: string) =>
+		new Promise<void>((resolve, reject) => {
+			const check = () => {
+				const latest = history.at(-1)
+				if (latest === undefined || !predicate(latest)) return false
+				clearTimeout(timer)
+				resolve()
+				return true
+			}
+			const timer = setTimeout(
+				() => reject(new Error(`timed out waiting for ${label}`)),
+				1000,
+			)
+			if (!check()) wakes.push(check)
+		})
+	const listSub = liveQuery(() => listBudgets()).subscribe(v => {
+		listSeen.push(v)
+		notify()
+	})
+	const detailSub = liveQuery(() => getBudget(budget.id)).subscribe(v => {
+		detailSeen.push(v)
+		notify()
+	})
+	try {
+		await Promise.all([
+			waitFor(listSeen, rows => rows[0]?.used_amount === 0, "initial list"),
+			waitFor(
+				detailSeen,
+				b => b.used_amount === 0 && b.records.length === 0,
+				"initial detail",
+			),
+		])
+
+		const rec = await add("Dinner", -40)
+		await attachBudgetRecords(budget.id, [rec])
+		await Promise.all([
+			waitFor(listSeen, rows => rows[0]?.used_amount === 40, "list after attach"),
+			waitFor(
+				detailSeen,
+				b => b.used_amount === 40 && b.records[0]?.is_incomplete === true,
+				"detail after attach",
+			),
+		])
+
+		await db.statements.put({
+			id: "s-b",
+			account_id: "acc",
+			description: "Dinner",
+			datetime: "2026-10-05 12:00",
+			amount: -40,
+			index: 0,
+			is_pending: 0,
+		})
+		await db.allocations.put({ statement_id: "s-b", record_id: rec, amount: -40 })
+		await waitFor(
+			detailSeen,
+			b => b.records[0]?.is_incomplete === false,
+			"detail after allocation",
+		)
+
+		await db.categories.update(food, { analytics_treatment: "neutral" })
+		await Promise.all([
+			waitFor(listSeen, rows => rows[0]?.used_amount === 0, "list after category change"),
+			waitFor(detailSeen, b => b.used_amount === 0, "detail after category change"),
+		])
+	} finally {
+		listSub.unsubscribe()
+		detailSub.unsubscribe()
+	}
 })

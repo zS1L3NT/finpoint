@@ -37,6 +37,7 @@ Reuse these before inventing a shape. Each is one file to copy from.
 ## Generated / Ignored Files
 - Biome ignores `src/components/ui/**/*`.
 - `src/lib/city-list.ts` is generated from GeoNames (CC BY 4.0) by `bun scripts/city-list.ts <cities15000.txt>`; regenerate it rather than editing it.
+- `src/components/icon-packs/` is generated from the installed `lucide-react`; after upgrading it, run `bun scripts/icon-packs.ts`, then `bun lint`.
 
 ## Codebase Map
 - `docs/agents/map.md` maps each visible name or `CONTEXT.md` term to its route, page file, logic modules and tests. Read it first to find which files and tests a feature is. It covers every route in `src/routes.ts`; the non-obvious ones: Data is `app/sync`, Workflows are `app/allocator/*`, Overview is the sidebar group of the Dashboard at `app/(month)`, and the Records sheet opens over the Dashboard from its URL.

@@ -1,54 +1,52 @@
 import { CircleQuestionMark, type LucideIcon } from "lucide-react"
 import type { IconName } from "lucide-react/dynamic"
-import dynamicIconImports from "lucide-react/dynamicIconImports"
 import { useEffect, useState } from "react"
+import { ICON_PACKS } from "@/components/icon-packs"
 import { ICONS } from "@/components/icons"
 import { themeColor } from "@/lib/palette"
 import { cn } from "@/lib/utils"
 
-export const ICON_NAMES = Object.keys(dynamicIconImports) as IconName[]
+type IconPack = (typeof ICON_PACKS)[number]
 
-const iconNameSet = new Set<string>(ICON_NAMES)
-const loadedIcons = new Map<IconName, LucideIcon>()
-const loadingIcons = new Map<IconName, Promise<LucideIcon>>()
+const packByName = new Map(
+	ICON_PACKS.flatMap(pack => pack.names.split(" ").map(name => [name, pack] as const)),
+)
+export const ICON_NAMES = [...packByName.keys()] as IconName[]
+
+const loadedIcons = new Map<string, LucideIcon>()
+const loadingPacks = new Map<IconPack, Promise<void>>()
 
 function normalize(name: string) {
 	return name.trim().replace(/^lucide:/, "")
 }
 
-function loadIcon(name: IconName) {
-	const loaded = loadedIcons.get(name)
-	if (loaded) return Promise.resolve(loaded)
+function loadIcon(name: string) {
+	const pack = packByName.get(name)
+	if (!pack || loadedIcons.has(name)) return Promise.resolve()
 
-	const loading = loadingIcons.get(name)
+	const loading = loadingPacks.get(pack)
 	if (loading) return loading
 
-	const promise = dynamicIconImports[name]()
+	const promise = pack
+		.load()
 		.then(module => {
-			loadedIcons.set(name, module.default)
-			loadingIcons.delete(name)
-			return module.default
+			for (const [key, icon] of Object.entries(module)) loadedIcons.set(key, icon)
 		})
-		.catch(cause => {
-			loadingIcons.delete(name)
-			throw cause
-		})
-	loadingIcons.set(name, promise)
+		.finally(() => loadingPacks.delete(pack))
+	loadingPacks.set(pack, promise)
 	return promise
 }
 
 export async function preloadCategoryIcons(icons: string[]) {
 	await Promise.allSettled(
-		[...new Set(icons.map(normalize))]
-			.filter(name => !ICONS[name] && iconNameSet.has(name))
-			.map(name => loadIcon(name as IconName)),
+		[...new Set(icons.map(normalize))].filter(name => !ICONS[name]).map(loadIcon),
 	)
 }
 
 function DynamicUiIcon({
 	name,
 	...props
-}: { name: IconName } & Omit<React.ComponentProps<"svg">, "name">) {
+}: { name: string } & Omit<React.ComponentProps<"svg">, "name">) {
 	const [Component, setComponent] = useState<LucideIcon | null>(
 		() => loadedIcons.get(name) ?? null,
 	)
@@ -58,10 +56,10 @@ function DynamicUiIcon({
 	useEffect(() => {
 		let cancelled = false
 		loadIcon(name)
-			.then(icon => {
+			.then(() => {
 				if (cancelled) return
 				setResolvedLate(true)
-				setComponent(() => icon)
+				setComponent(() => loadedIcons.get(name) ?? null)
 			})
 			.catch(() => undefined)
 		return () => {
@@ -89,11 +87,11 @@ export function UiIcon({ icon, ...props }: { icon?: string | null } & React.Comp
 	const Component = ICONS[name]
 
 	if (Component) return <Component {...props} />
-	if (!iconNameSet.has(name)) return <CircleQuestionMark {...props} />
-	const Loaded = loadedIcons.get(name as IconName)
+	if (!packByName.has(name)) return <CircleQuestionMark {...props} />
+	const Loaded = loadedIcons.get(name)
 	if (Loaded) return <Loaded {...props} />
 
-	return <DynamicUiIcon key={name} {...props} name={name as IconName} />
+	return <DynamicUiIcon key={name} {...props} name={name} />
 }
 
 export default function Icon({

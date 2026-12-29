@@ -44,6 +44,9 @@ function set(patch: Partial<AppUpdateSnapshot>) {
 	for (const listener of listeners) listener()
 }
 
+// A first install also waits for a moment, but it has no older worker to replace.
+const updateIsWaiting = () => registration?.waiting != null && registration.active != null
+
 export function subscribeAppUpdate(listener: () => void) {
 	listeners.add(listener)
 	return () => listeners.delete(listener)
@@ -66,7 +69,7 @@ export async function registerAppWorker() {
 		settled: true,
 		supported: true,
 		offlineReady: navigator.serviceWorker.controller !== null,
-		updateReady: registration.waiting != null,
+		updateReady: updateIsWaiting(),
 	})
 
 	registration.addEventListener("updatefound", () => {
@@ -83,14 +86,17 @@ export async function registerAppWorker() {
 		if (event.data?.type === "VERSION")
 			set({ version: event.data.version, release: event.data.release })
 	})
-	let controlled = navigator.serviceWorker.controller !== null
+	// The first worker can already control the page while its own `controllerchange` is still to
+	// come, so an update is a different worker, not a second event.
+	let controller = navigator.serviceWorker.controller
 	navigator.serviceWorker.addEventListener("controllerchange", () => {
+		const next = navigator.serviceWorker.controller
 		if (reloading) window.location.reload()
-		else if (controlled) {
+		else if (controller && controller !== next) {
 			replaced = true
 			set({ updateReady: true })
 		}
-		controlled = true
+		controller = next
 	})
 	window.addEventListener("online", postOfflinePages)
 
@@ -132,7 +138,7 @@ export async function checkForUpdate() {
 				})
 			})
 	} finally {
-		set({ checking: false, updateReady: replaced || registration.waiting != null })
+		set({ checking: false, updateReady: replaced || updateIsWaiting() })
 	}
 	return snapshot.updateReady
 }

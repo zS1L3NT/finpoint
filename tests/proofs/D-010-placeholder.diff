@@ -6,8 +6,8 @@ index 835d4292..c3b59d96 100644
  		[paginated],
  	)
  
--	if (recordsQuery === undefined || pageSize === undefined) return null
-+	if (recordsQuery === undefined || pageSize === undefined)
+-	if (recordsQuery === undefined || pageSize === undefined || paginated === undefined) return null
++	if (recordsQuery === undefined || pageSize === undefined || paginated === undefined)
 +		return <div className="m-4 h-40 animate-pulse rounded-md bg-muted" />
  
  	return (

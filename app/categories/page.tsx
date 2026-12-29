@@ -4,12 +4,12 @@ import { useLiveQuery } from "dexie-react-hooks"
 import { motion } from "framer-motion"
 import { useState } from "react"
 import CategoryDialog from "@/components/dialogs/category"
+import UrlSearchInput from "@/components/form/url-search-input"
 import Icon, { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
 import MonthlyBudgetBadge from "@/components/monthly-budget-badge"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
 import { canUseDefaultMonthlyBudget, TREATMENTS } from "@/lib/analytics"
 import { cardEnter } from "@/lib/motion"
@@ -60,7 +60,7 @@ export default function CategoriesPage() {
 						icon="lucide:search"
 						className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
 					/>
-					<Input
+					<UrlSearchInput
 						type="search"
 						aria-label="Search Categories"
 						placeholder="Search Categories..."

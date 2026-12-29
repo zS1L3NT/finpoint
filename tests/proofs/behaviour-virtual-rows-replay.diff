@@ -1,0 +1,21 @@
+diff --git a/src/components/table/data-table.tsx b/src/components/table/data-table.tsx
+--- a/src/components/table/data-table.tsx
++++ b/src/components/table/data-table.tsx
+@@ -886,7 +886,7 @@
+ 									skipEnter ||
+ 									Boolean(mount?.silentKeys.has(item.key)) ||
+ 									Boolean(mount?.scrolled && !prevMounted?.has(item.key))
+-								if (itemSkipEnter && !isPaperCopy) mount?.silentKeys.add(item.key)
++								if (itemSkipEnter && isPaperCopy) mount?.silentKeys.add(item.key)
+ 								const index = enterIndexFor(item.key, item.index)
+ 								const spacer =
+ 									gapBefore > 0 ? (
+@@ -1036,7 +1036,7 @@
+ 											skipEnter ||
+ 											Boolean(mount?.silentKeys.has(item.key)) ||
+ 											Boolean(mount?.scrolled && !prevMounted?.has(item.key))
+-										if (itemSkipEnter && !isPaperCopy)
++										if (itemSkipEnter && isPaperCopy)
+ 											mount?.silentKeys.add(item.key)
+ 										const index = enterIndexFor(item.key, item.index)
+ 										const ariaRowIndex = virtualize
