@@ -1234,7 +1234,10 @@ test("virtualised Budget Records sheet: in WebKit, scrolling down never jumps ba
 	playwright,
 }) => {
 	const page = await openLongBudgetInWebKit(playwright)
-	await page.getByRole("main").getByRole("link", { name: /^Groceries / }).click()
+	await page
+		.getByRole("main")
+		.getByRole("link", { name: /^Groceries / })
+		.click()
 	const sheet = page.getByRole("dialog", { name: "Groceries", exact: true })
 	await expect(sheet.getByRole("link", { name: "Open Budget Virt 120" })).toBeVisible()
 	await settle(page)
