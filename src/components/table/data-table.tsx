@@ -6,7 +6,16 @@ import {
 	useReactTable,
 } from "@tanstack/react-table"
 import { useVirtualizer, useWindowVirtualizer } from "@tanstack/react-virtual"
-import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import {
+	Component,
+	Fragment,
+	memo,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react"
 import {
 	GroupHeaderRow,
 	groupStarts,
@@ -245,12 +254,27 @@ function WindowVirtualWindow<TData>({
 	)
 }
 
+/** Runs `run` while the page still shows what it did before this update. */
+class BeforeCommit extends Component<{ run: () => void }> {
+	override getSnapshotBeforeUpdate() {
+		this.props.run()
+		return null
+	}
+	override componentDidUpdate() {
+		// React asks for this method beside getSnapshotBeforeUpdate.
+	}
+	override render() {
+		return null
+	}
+}
+
 function useLeavingItems<TData>(
 	rowsKey: string,
 	mode: TreeMode | null,
 	items: DisplayItem<TData>[],
 	selected: Set<string> | undefined,
 ) {
+	"use no memo"
 	const enabled = selected !== undefined
 	const [, setTick] = useState(0)
 	const contextKey = `${mode ?? ""}|${rowsKey}`
@@ -272,6 +296,7 @@ function useLeavingItems<TData>(
 
 	let displayItems = items
 	let newlyLeaving: DisplayItem<TData>[] = []
+	let closesAtOnce = false
 
 	if (enabled && mode !== null) {
 		const prev = prevRef.current
@@ -285,8 +310,15 @@ function useLeavingItems<TData>(
 					item.ids.length > 0 &&
 					item.ids.every(id => prev.selected.has(id)),
 			)
+			const newlyKeys = new Set(newlyLeaving.map(item => item.key))
+			closesAtOnce = prev.items.some(
+				item =>
+					!currentByKey.has(item.key) &&
+					!newlyKeys.has(item.key) &&
+					!leavingRef.current.has(item.key) &&
+					!dismissedRef.current.has(item.key),
+			)
 			if (leavingRef.current.size > 0 || newlyLeaving.length > 0) {
-				const newlyKeys = new Set(newlyLeaving.map(item => item.key))
 				const merged: DisplayItem<TData>[] = []
 				const seen = new Set<string>()
 				for (const item of prev.items) {
@@ -309,6 +341,19 @@ function useLeavingItems<TData>(
 				displayItems = merged
 			}
 		}
+	}
+
+	const readTops = () => {
+		const tops = new Map<string, number>()
+		for (const [key, element] of nodesRef.current) {
+			if (!element.isConnected || leavingRef.current.has(key)) continue
+			tops.set(key, pageTop(element))
+		}
+		flipTopsRef.current = tops
+	}
+	// A search that drops unselected rows takes them out at once; the rows left still slide.
+	const holdTops = () => {
+		if (closesAtOnce && !flipTopsRef.current) readTops()
 	}
 
 	const cancelAll = () => {
@@ -392,12 +437,7 @@ function useLeavingItems<TData>(
 			void Promise.all(finished).then(() => {
 				if (contextKeyRef.current !== batchContext) return
 				if (!batchKeys.some(key => leavingRef.current.has(key))) return
-				const tops = new Map<string, number>()
-				for (const [key, element] of nodesRef.current) {
-					if (!element.isConnected || leavingRef.current.has(key)) continue
-					tops.set(key, pageTop(element))
-				}
-				flipTopsRef.current = tops
+				readTops()
 				for (const key of batchKeys) {
 					leavingRef.current.delete(key)
 					dismissedRef.current.add(key)
@@ -427,7 +467,7 @@ function useLeavingItems<TData>(
 		return callback
 	}
 
-	return { displayItems, refFor }
+	return { displayItems, refFor, holdTops }
 }
 
 const clickRow = <TData,>(row: TData, onRowClick?: (row: TData) => void) =>
@@ -696,7 +736,12 @@ function DataTable<TData extends { id: string }, TValue>({
 		return items
 	}, [activeMode, loading, rows, groupBy])
 	const selected = useMemo(() => (selectedIds ? new Set(selectedIds) : undefined), [selectedIds])
-	const { displayItems, refFor } = useLeavingItems(rowsKey, activeMode, rawItems, selected)
+	const { displayItems, refFor, holdTops } = useLeavingItems(
+		rowsKey,
+		activeMode,
+		rawItems,
+		selected,
+	)
 	const refForRef = useRef(refFor)
 	refForRef.current = refFor
 
@@ -1015,6 +1060,7 @@ function DataTable<TData extends { id: string }, TValue>({
 			}}
 		>
 			{header ? header : null}
+			<BeforeCommit run={holdTops} />
 
 			{shouldVirtualize ? (
 				scrollElement !== undefined ? (

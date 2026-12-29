@@ -582,6 +582,36 @@ test("Allocate to Records: at the end of the page, where the browser scrolls as 
 	expect(sliding.length, "the rows below slide into the gap").toBeGreaterThan(1)
 })
 
+test("Allocate to Records: the rows a search keeps slide up as the rows above them leave, and jump under reduced motion", {
+	tag: "@motion",
+}, async ({ page }) => {
+	for (const reducedMotion of ["no-preference", "reduce"] as const) {
+		await page.emulateMedia({ reducedMotion })
+		await seed(page, fixture("populated"))
+		await page.goto("/allocator")
+		const main = page.getByRole("main")
+		// The last row, so every row the search drops sits above it.
+		const kept = main.getByText("STARBUCKS 4455", { exact: true }).filter({ visible: true })
+		await expect(kept).toBeVisible()
+		await settle(page)
+		const search = page.getByPlaceholder("Search descriptions...").filter({ visible: true })
+		const [row] = await paintedTexts(
+			page,
+			main,
+			["STARBUCKS 4455"],
+			() => search.fill("STARBUCKS"),
+			1200,
+		)
+		const tops = (row?.frames ?? []).map(frame => frame.y)
+		const first = tops[0] ?? 0
+		const last = tops.at(-1) ?? 0
+		expect(last, "the row moves up").toBeLessThan(first - 10)
+		const sliding = tops.filter(top => top < first - 1 && top > last + 1)
+		if (reducedMotion === "reduce") expect(sliding).toHaveLength(0)
+		else expect(sliding.length, "the row passes through in-between places").toBeGreaterThan(1)
+	}
+})
+
 /** The descriptions of the Statement rows listed below `description`, nearest first. */
 async function belowInList(page: Page, description: string) {
 	const start = await box(statementLink(page, description))
