@@ -1,19 +1,19 @@
 diff --git a/src/components/table/data-table.tsx b/src/components/table/data-table.tsx
 --- a/src/components/table/data-table.tsx
 +++ b/src/components/table/data-table.tsx
-@@ -626,7 +626,7 @@
+@@ -706,7 +706,7 @@
  		mount.indices.set(key, fallback)
  		return fallback
  	}
 -	const mountEntrance = mount?.entrance ?? entrance
 +	const mountEntrance = entrance
- 	const skipEnter = mount?.skip ?? false
+ 	const skipEnter = printing || (mount?.skip ?? false)
  
  	const rawItems = useMemo(() => {
 diff --git a/src/lib/motion.ts b/src/lib/motion.ts
 --- a/src/lib/motion.ts
 +++ b/src/lib/motion.ts
-@@ -48,7 +48,7 @@ export const rowEnter = (
+@@ -49,7 +49,7 @@
  	entrance: RowEntrance,
  ): { className: string; style?: React.CSSProperties } => {
  	const className = ROW_ENTER_CLASS[entrance]

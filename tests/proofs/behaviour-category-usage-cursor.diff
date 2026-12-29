@@ -1,12 +1,12 @@
 diff --git a/src/logic/categories.ts b/src/logic/categories.ts
 --- a/src/logic/categories.ts
 +++ b/src/logic/categories.ts
-@@ -45,16 +45,10 @@
+@@ -46,16 +46,10 @@
  	const categories = await db.categories.toArray()
  	const monthlyBudgets = await db.monthly_budgets.toArray()
  	const monthlyBudgetById = new Map(monthlyBudgets.map(b => [b.id, b]))
 -	const counts = new Map(
--		await db.transaction("r", db.records, () =>
+-		await db.transaction("r", db.records, async () =>
 -			Promise.all(
 -				categories.map(
 -					async ({ id }) =>

@@ -1283,16 +1283,15 @@ test("virtualised Budget detail: a printed Budget holds every Record, painted, a
 	const windowed = await links.count()
 	expect(windowed).toBeLessThan(60)
 
-	const printed = await page.evaluate(() => {
-		window.dispatchEvent(new Event("beforeprint"))
-		return [...document.querySelectorAll('main a[aria-label^="Open Budget Virt "]')].filter(
-			link => {
-				for (let at: Element | null = link; at; at = at.parentElement)
+	await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")))
+	const printed = await links.evaluateAll(
+		elements =>
+			elements.filter(element => {
+				for (let at: Element | null = element; at; at = at.parentElement)
 					if (Number(getComputedStyle(at).opacity) < 1) return false
 				return true
-			},
-		).length
-	})
+			}).length,
+	)
 	expect(printed).toBe(120)
 	await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
 	await expect.poll(() => links.count()).toBeLessThan(60)
