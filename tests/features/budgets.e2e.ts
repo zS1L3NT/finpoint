@@ -1144,7 +1144,7 @@ test("Budget Records sheet: its rows answer the pointer with hover feedback", as
 test("Budget detail: its Records enter as a cascade, and the row left after a detach does not enter again", {
 	tag: "@motion",
 }, async ({ page }) => {
-	await page.setViewportSize({ width: 1440, height: 1440 })
+	await page.setViewportSize({ width: 1440, height: 1200 })
 	await page.goto("/budgets")
 	await expect(page.getByRole("link", { name: "October Buffer", exact: true })).toBeVisible()
 	await settle(page)

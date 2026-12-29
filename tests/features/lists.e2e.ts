@@ -54,11 +54,8 @@ const filterControls = (page: Page) =>
 
 test("filter bar: every filter has the same 9.5rem width on every page, a long date range truncates inside it, and an active filter has a light border (D-004)", async ({
 	page,
-	isMobile,
 }) => {
 	await page.setViewportSize({ width: 1280, height: 900 })
-	// 9.5rem at 16px desktop root (152px) and 18.5px touch root (176px).
-	const expectedWidth = Math.round(9.5 * (isMobile ? 18.5 : 16))
 	for (const url of [
 		"/records",
 		"/records?start_date=2026-01-01&end_date=2026-10-31&min_amount=-100",
@@ -72,7 +69,8 @@ test("filter bar: every filter has the same 9.5rem width on every page, a long d
 			elements.map(element => Math.round(element.getBoundingClientRect().width)),
 		)
 		expect(widths.length, url).toBeGreaterThanOrEqual(3)
-		expect(new Set(widths), url).toEqual(new Set([expectedWidth]))
+		// 9.5rem at the default 16px root size.
+		expect(new Set(widths), url).toEqual(new Set([152]))
 	}
 	// The long date range is wider than its control, so it is clipped with an ellipsis inside
 	// the control and never paints over the next one.
@@ -634,8 +632,7 @@ const rows = (page: Page) =>
 
 async function tall(page: Page) {
 	await seed(page, fixture("dense"))
-	// No row may rest within its own rise of the bottom edge, or it is first seen nearly settled.
-	await page.setViewportSize({ width: 1920, height: 1760 })
+	await page.setViewportSize({ width: 1920, height: 1440 })
 }
 
 /** When a recording first shows visible progress. */

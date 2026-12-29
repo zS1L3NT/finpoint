@@ -431,72 +431,6 @@ test("amount fields: a Record's Amount and its Allocations take a click anywhere
 	await expect(creator.getByRole("status").filter({ hasText: "over" })).toHaveText("₩1,000 over")
 })
 
-test("text fields: every one is at least 16px on touch, on a phone and a tablet, so iOS never zooms into it, and 12px with a mouse", async ({
-	page,
-	isMobile,
-}) => {
-	test.setTimeout(120_000)
-	await seed(page, populatedWith(travelRows()))
-	const expectSize = async (screen: string) => {
-		const root = await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)
-		expect(root, screen).toBe(isMobile ? "18.5px" : "16px")
-		const fields = page
-			.getByRole("textbox")
-			.or(page.getByRole("searchbox"))
-			.or(page.getByRole("spinbutton"))
-			.or(page.getByRole("combobox"))
-			.or(page.getByLabel("Time", { exact: true }))
-		const sizes = () =>
-			fields.evaluateAll(elements =>
-				elements
-					.filter(e => e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement)
-					.map(e => getComputedStyle(e).fontSize),
-			)
-		await expect.poll(async () => (await sizes()).length, screen).toBeGreaterThan(0)
-		const unique = [...new Set(await sizes())]
-		expect(unique, screen).toHaveLength(1)
-		if (isMobile) expect(Number.parseFloat(unique[0] ?? "0"), screen).toBeGreaterThanOrEqual(16)
-		else expect(unique, screen).toEqual(["12px"])
-	}
-	const phone = page.viewportSize()
-	if (!phone) throw new Error("The page needs a viewport")
-	for (const viewport of isMobile ? [phone, { width: 1024, height: 768 }] : [phone]) {
-		await page.setViewportSize(viewport)
-		const at = (screen: string) => `${screen} at ${viewport.width}px`
-		for (const route of [
-			"/accounts",
-			"/allocator/duplicates",
-			"/allocator/pending",
-			"/categories",
-			"/settings",
-			"/statements",
-		]) {
-			await page.goto(route)
-			await expectSize(at(route))
-		}
-		for (const [route, name] of [
-			["/budgets", "Create Budget"],
-			["/categories", "Create Category"],
-			["/statements", "Create Statement"],
-			["/statement-rules", "Create Statement Rule"],
-		] as const) {
-			await page.goto(route)
-			await page.getByRole("button", { name, exact: true }).click()
-			await expect(page.getByRole("dialog", { name, exact: true })).toBeVisible()
-			await expectSize(at(name))
-		}
-		await page.goto("/records")
-		await page.getByRole("button", { name: "Any Category", exact: true }).click()
-		await expect(page.getByPlaceholder("Search Categories...")).toBeVisible()
-		await expectSize(at("Category filter"))
-
-		const editor = await openRecordEditor(page, "luggage")
-		await select(page, editor, "Record currency", "KRW · South Korean Won")
-		await expect(editor.getByLabel("SGD value", { exact: true })).toBeVisible()
-		await expectSize(at("Edit Record"))
-	}
-})
-
 test("currency picker: opens on the chosen currency, finds one by name or code, and Escape closes only the list", async ({
 	page,
 }) => {
@@ -2062,7 +1996,7 @@ test("Record editor: an Allocation card grows around its error, pushing the next
 	tag: "@motion",
 }, async ({ page }) => {
 	// A tall viewport keeps both Allocation cards on screen while the first grows.
-	await page.setViewportSize({ width: page.viewportSize()?.width ?? 1440, height: 1600 })
+	await page.setViewportSize({ width: page.viewportSize()?.width ?? 1440, height: 1400 })
 	// Uniqlo Basics has two Allocations, Contactless 1001 and Contactless 1002, one card each.
 	const dialog = await openRecordEditor(page, IDS.records.split)
 	const removes = await Promise.all(

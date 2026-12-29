@@ -583,7 +583,6 @@ test("Dashboard scope: the picker sits beside the month navigation and scopes th
 
 test("Dashboard review links: the links sit under the month subtitle and open what they count", async ({
 	page,
-	isMobile,
 }) => {
 	await page.goto(OVERVIEW)
 	const subtitle = await box(
@@ -600,9 +599,7 @@ test("Dashboard review links: the links sit under the month subtitle and open wh
 		expect(link.y, `${name}: under the subtitle`).toBeGreaterThan(
 			subtitle.y + subtitle.height - 1,
 		)
-		expect(link.y - (subtitle.y + subtitle.height), `${name}: close under it`).toBeLessThan(
-			isMobile ? 160 : 80,
-		)
+		expect(link.y - (subtitle.y + subtitle.height), `${name}: close under it`).toBeLessThan(80)
 	}
 	await page.getByRole("link", { name: "4 Incomplete Records", exact: true }).click()
 	await expectSheetOverDashboard(page, { is_allocated: "false" })

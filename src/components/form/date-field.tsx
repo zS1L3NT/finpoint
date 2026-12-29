@@ -1,5 +1,5 @@
 import { DateTime } from "luxon"
-import { FIELD_TRIGGER, FormField, type FormFieldProps } from "@/components/form/field"
+import { FormField, type FormFieldProps } from "@/components/form/field"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
@@ -47,8 +47,7 @@ export default function DateField({
 								disabled={disabled}
 								aria-invalid={invalid}
 								className={cn(
-									"w-full justify-start text-left",
-									FIELD_TRIGGER,
+									"w-full justify-start text-left font-normal",
 									selected.isValid && "pr-8",
 									!selected.isValid && "text-muted-foreground",
 									invalid ? "border-destructive" : null,

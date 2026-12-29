@@ -1,10 +1,10 @@
 diff --git a/src/components/form/field.tsx b/src/components/form/field.tsx
-index 1111111..2222222 100644
+index 1c66a547..c5e842b1 100644
 --- a/src/components/form/field.tsx
 +++ b/src/components/form/field.tsx
-@@ -5,7 +5,7 @@ import type { FieldErrorItem } from "@/hooks/use-api-form-errors"
- // acts as a field keeps text-sm across breakpoints so form controls match inputs on phones and tablets.
- export const FIELD_TRIGGER = "text-sm font-normal md:text-xs/relaxed pointer-coarse:text-sm"
+@@ -1,7 +1,7 @@
+ import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
+ import type { FieldErrorItem } from "@/hooks/use-api-form-errors"
  
 -export const AUTOPOPULATED_BORDER = "border-emerald-600 dark:border-emerald-400"
 +export const AUTOPOPULATED_BORDER = ""

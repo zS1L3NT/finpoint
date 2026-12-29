@@ -1,0 +1,16 @@
+diff --git a/app/layout.tsx b/app/layout.tsx
+index 1111111..2222222 100644
+--- a/app/layout.tsx
++++ b/app/layout.tsx
+@@ -47,11 +47,6 @@ export default function RootLayout({ children }: { children: React.ReactNode })
+ 					strategy="beforeInteractive"
+ 					dangerouslySetInnerHTML={{ __html: themeScript }}
+ 				/>
+-				<Script
+-					id="ios-viewport"
+-					strategy="beforeInteractive"
+-					dangerouslySetInnerHTML={{ __html: iosViewportScript }}
+-				/>
+ 				<Suspense fallback={null}>
+ 					<Providers>{children}</Providers>
+ 				</Suspense>

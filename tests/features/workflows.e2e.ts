@@ -585,8 +585,6 @@ test("Allocate to Records: at the end of the page, where the browser scrolls as 
 test("Allocate to Records: the rows a search keeps slide up as the rows above them leave, and jump under reduced motion", {
 	tag: "@motion",
 }, async ({ page }) => {
-	// A tall viewport has the last row on screen before the search.
-	await page.setViewportSize({ width: page.viewportSize()?.width ?? 1440, height: 1100 })
 	for (const reducedMotion of ["no-preference", "reduce"] as const) {
 		await page.emulateMedia({ reducedMotion })
 		await seed(page, fixture("populated"))

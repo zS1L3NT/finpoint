@@ -11,8 +11,8 @@ index 1010c197..940b52d3 100644
  import "@/app.css"
  import Providers from "./providers"
  
-@@ -34,8 +32,6 @@ export const viewport: Viewport = {
- const themeScript = `(function(){try{var m=document.cookie.match(/(?:^|;\\s*)appearance=([^;]*)/);var a=m?decodeURIComponent(m[1]):"system";var d=a==="dark"||(a!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var e=document.documentElement;e.classList.toggle("dark",d);e.style.colorScheme=d?"dark":"light";}catch(_){}})();`
+@@ -39,8 +37,6 @@ const themeScript = `(function(){try{var m=document.cookie.match(/(?:^|;\\s*)app
+ const iosViewportScript = `(function(){try{var ua=navigator.userAgent||"";var ios=/iPad|iPhone|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);if(!ios)return;var m=document.querySelector('meta[name="viewport"]');if(!m)return;var c=m.getAttribute("content")||"";if(!/(?:^|,)\\s*maximum-scale\\s*=/.test(c))m.setAttribute("content",c?c+", maximum-scale=1":"width=device-width, initial-scale=1, maximum-scale=1");}catch(_){}})();`
  
  export default function RootLayout({ children }: { children: React.ReactNode }) {
 -	// Named only in the stylesheet, the font would arrive after the first list and move its text.

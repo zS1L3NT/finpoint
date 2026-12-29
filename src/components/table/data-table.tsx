@@ -42,19 +42,13 @@ import { cn } from "@/lib/utils"
 // Read against the page: at its end a leaving row shortens it, and the browser scrolls to fit.
 const pageTop = (element: HTMLElement) => element.getBoundingClientRect().top + window.scrollY
 
-// Matches the @[1024px]/table container query (64rem at the 16px desktop root).
-const TABLE_BREAKPOINT_PX = 1024
+// Matches Tailwind's @5xl/table container query (--container-5xl: 64rem).
+const TABLE_BREAKPOINT_REM = 64
 const VIRTUAL_THRESHOLD = 40
 const VIRTUAL_OVERSCAN = 8
-// The tallest usual heights at a 16px root: the End key aims at the page's end as it is when
-// pressed, so a list that grows while its rows are measured would stop short.
+// The tallest usual heights: the End key aims at the page's end as it is when pressed, so a list
+// that grows while its rows are measured would stop short.
 const ITEM_HEIGHT = { table: { group: 29, row: 53 }, list: { group: 33, row: 61 } }
-const rootFontSize = () =>
-	typeof document === "undefined"
-		? 16
-		: Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-const estimateItemHeight = (mode: TreeMode, kind: "group" | "row") =>
-	Math.ceil(ITEM_HEIGHT[mode][kind] * (rootFontSize() / 16))
 const HEADER_HEIGHT = "2.5rem"
 const CARD_BORDERS = "2px"
 
@@ -88,7 +82,8 @@ type VirtualWindow = {
 }
 
 function modeForWidth(width: number): TreeMode {
-	return width >= TABLE_BREAKPOINT_PX ? "table" : "list"
+	const root = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+	return width >= TABLE_BREAKPOINT_REM * root ? "table" : "list"
 }
 
 // Tab leaves a row through its neighbours, a group heading among them.
@@ -189,7 +184,7 @@ function ElementVirtualWindow<TData>({
 		count: items.length,
 		getScrollElement: () => scrollElement,
 		getItemKey: index => items[index]?.key ?? index,
-		estimateSize: index => estimateItemHeight(mode, items[index]?.kind ?? "row"),
+		estimateSize: index => ITEM_HEIGHT[mode][items[index]?.kind ?? "row"],
 		overscan: VIRTUAL_OVERSCAN,
 		rangeExtractor: range =>
 			showsAll
@@ -244,7 +239,7 @@ function WindowVirtualWindow<TData>({
 	const virtualizer = useWindowVirtualizer({
 		count: items.length,
 		getItemKey: index => items[index]?.key ?? index,
-		estimateSize: index => estimateItemHeight(mode, items[index]?.kind ?? "row"),
+		estimateSize: index => ITEM_HEIGHT[mode][items[index]?.kind ?? "row"],
 		overscan: VIRTUAL_OVERSCAN,
 		rangeExtractor: range =>
 			showsAll
@@ -866,7 +861,7 @@ function DataTable<TData extends { id: string }, TValue>({
 				className={cn(
 					MOBILE_LIST_CLASS,
 					"min-w-0 content-start divide-y overflow-hidden rounded-lg border bg-card",
-					paperMode && "@[1024px]/table:hidden",
+					paperMode && "@5xl/table:hidden",
 				)}
 				style={printing ? undefined : steadyCard(win, Boolean(listHeader))}
 			>
@@ -989,7 +984,7 @@ function DataTable<TData extends { id: string }, TValue>({
 			<div
 				className={cn(
 					"overflow-hidden rounded-lg border bg-card",
-					paperMode && "hidden @[1024px]/table:block",
+					paperMode && "hidden @5xl/table:block",
 				)}
 				style={printing ? undefined : steadyCard(win, true)}
 			>
