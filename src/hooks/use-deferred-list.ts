@@ -14,7 +14,7 @@ export function useDeferredList<T>(value: T, isUrgent?: (shown: T, next: T) => b
 	if (urgent) setDeferred(() => value)
 
 	useEffect(() => {
-		if (Object.is(committed.current, value)) return
+		if (Object.is(committed.current, value) && Object.is(deferred, value)) return
 		// URL updates already run in a Next transition; schedule the list after its control commit.
 		const frame = requestAnimationFrame(() => {
 			committed.current = value
