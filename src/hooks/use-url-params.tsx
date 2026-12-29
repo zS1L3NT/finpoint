@@ -15,10 +15,12 @@ import { flushSync } from "react-dom"
 
 type Replace = boolean | ((committed: URLSearchParams) => boolean)
 
-type Override = { key: string; params: URLSearchParams }
+type Override = { key: string; params: URLSearchParams; restored: boolean }
 
 type UrlParams = {
 	params: URLSearchParams
+	/** Back or Forward brought these params, and the browser restores the scroll position. */
+	restored: boolean
 	setParams: (
 		changes: Record<string, string | null | undefined>,
 		/** `urgent` renders with the click, for a sheet or panel that opens; a list may follow. */
@@ -47,6 +49,7 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 	const hasOverrideRef = useRef(hasOverride)
 	hasOverrideRef.current = hasOverride
 	const params = hasOverride ? override.params : committed
+	const restored = hasOverride && override.restored
 	const pending = useRef<{
 		params: URLSearchParams
 		modes: Replace[]
@@ -101,6 +104,7 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 			setOverride({
 				key: committedRef.current.key,
 				params: new URLSearchParams(window.location.search),
+				restored: true,
 			})
 		}
 		document.addEventListener("click", abandon, true)
@@ -146,14 +150,14 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 			}
 			if (shouldReplace) window.history.replaceState(state, "", href)
 			else window.history.pushState(state, "", href)
-			const next = { key: committedRef.current.key, params: waiting.params }
+			const next = { key: committedRef.current.key, params: waiting.params, restored: false }
 			unrendered.current = next
 			if (waiting.urgent) setOverride(next)
 			else startTransition(() => setOverride(next))
 		})
 	}, [])
 
-	return <UrlParamsContext value={{ params, setParams }}>{children}</UrlParamsContext>
+	return <UrlParamsContext value={{ params, restored, setParams }}>{children}</UrlParamsContext>
 }
 
 export function useUrlParams() {

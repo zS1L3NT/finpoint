@@ -68,7 +68,8 @@ export default function RecordsPage() {
 		home: { country: null, city: null },
 	}
 	const { editingRecord, handleEdit, dropPendingEdit, setEditingRecord } = useRecordEditor()
-	const { query, pageSize, paginate, handleQueryChange, setParams } = usePaginatedTableState()
+	const { query, restored, pageSize, paginate, handleQueryChange, setParams } =
+		usePaginatedTableState()
 
 	// `?record=` opens one over the list: the links that once led to a Record's own page.
 	const linked = searchParams.get("record")
@@ -98,6 +99,8 @@ export default function RecordsPage() {
 			() => ({ recordsQuery, query, pageSize, paginate }),
 			[recordsQuery, query, pageSize, paginate],
 		),
+		(shown, next) =>
+			restored || (shown.recordsQuery === next.recordsQuery && shown.query === next.query),
 	)
 	const records = useMemo(
 		() => searchRecords(listInput.recordsQuery ?? [], listInput.query),

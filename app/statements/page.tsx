@@ -61,7 +61,8 @@ export default function StatementsPage() {
 		[accountId, isPending, isUnallocated, startDate, endDate, minAmount, maxAmount],
 	)
 
-	const { query, pageSize, paginate, handleQueryChange, setParams } = usePaginatedTableState()
+	const { query, restored, pageSize, paginate, handleQueryChange, setParams } =
+		usePaginatedTableState()
 
 	// `?statement=` opens one over the list: the links that once led to a Statement's own page.
 	const [openStatement, setOpenStatement] = useState<Statement | null>(null)
@@ -90,6 +91,11 @@ export default function StatementsPage() {
 			() => ({ statementsQuery, filters, query, pageSize, paginate }),
 			[statementsQuery, filters, query, pageSize, paginate],
 		),
+		(shown, next) =>
+			restored ||
+			(shown.statementsQuery === next.statementsQuery &&
+				shown.filters === next.filters &&
+				shown.query === next.query),
 	)
 	const statements = useMemo(
 		() =>

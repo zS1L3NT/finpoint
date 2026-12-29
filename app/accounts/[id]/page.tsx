@@ -34,6 +34,7 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 	const {
 		query,
 		params: search,
+		restored,
 		pageSize,
 		paginate,
 		handleQueryChange,
@@ -52,6 +53,11 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
 			() => ({ statementsQuery, query, chosen, pageSize, paginate }),
 			[statementsQuery, query, chosen, pageSize, paginate],
 		),
+		(shown, next) =>
+			restored ||
+			(shown.statementsQuery === next.statementsQuery &&
+				shown.query === next.query &&
+				shown.chosen === next.chosen),
 	)
 	const listCode = currencies
 		.map(({ currency = baseCurrency() }) => currency)

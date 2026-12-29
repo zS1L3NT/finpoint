@@ -33,11 +33,12 @@ export default function AccountsPage() {
 	const [creating, setCreating] = useState(false)
 	const [editingAccount, setEditingAccount] = useState<AccountRow | null>(null)
 
-	const { query: typed, handleQueryChange } = usePaginatedTableState()
+	const { query: typed, restored, handleQueryChange } = usePaginatedTableState()
 
 	const loaded = useLiveQuery(() => listAccounts(), [])
 	const { list, query } = useDeferredList(
 		useMemo(() => ({ list: loaded, query: typed }), [loaded, typed]),
+		() => restored,
 	)
 	const accounts = list && searchAccounts(list, query)
 

@@ -1,0 +1,12 @@
+diff --git a/src/hooks/use-deferred-list.ts b/src/hooks/use-deferred-list.ts
+--- a/src/hooks/use-deferred-list.ts
++++ b/src/hooks/use-deferred-list.ts
+@@ -10,7 +10,7 @@
+ export function useDeferredList<T>(value: T, isUrgent?: (shown: T, next: T) => boolean) {
+ 	const [deferred, setDeferred] = useState(() => value)
+ 	const committed = useRef(value)
+-	const urgent = !Object.is(deferred, value) && !!isUrgent?.(deferred, value)
++	const urgent = false && !!isUrgent?.(deferred, value)
+ 	if (urgent) setDeferred(() => value)
+ 
+ 	useEffect(() => {

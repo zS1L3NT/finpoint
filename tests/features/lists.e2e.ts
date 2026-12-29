@@ -1166,8 +1166,8 @@ test("virtualised Budget detail and Budget Records sheet: mounts only rows near 
 	).toBeVisible()
 })
 
-/** Opens the long Budget in WebKit, at the project's size; Chromium shows none of these faults. */
-async function openLongBudgetInWebKit({ webkit }: PlaywrightWorkerArgs["playwright"]) {
+/** A page in WebKit, at the project's size, for faults Chromium does not show. */
+async function openWebKit({ webkit }: PlaywrightWorkerArgs["playwright"]) {
 	const browser = await webkit.launch()
 	const { baseURL, colorScheme, locale, timezoneId, viewport, isMobile, hasTouch } =
 		test.info().project.use
@@ -1182,6 +1182,11 @@ async function openLongBudgetInWebKit({ webkit }: PlaywrightWorkerArgs["playwrig
 	})
 	const page = await context.newPage()
 	await setDateOnly(page, NOW)
+	return page
+}
+
+async function openLongBudgetInWebKit(playwright: PlaywrightWorkerArgs["playwright"]) {
+	const page = await openWebKit(playwright)
 	await seedLongBudget(page)
 	await page.goto(`/budgets/${IDS.budgets.manual}`)
 	const newest = page.getByRole("main").getByRole("link", { name: "Open Budget Virt 120" })
@@ -1264,6 +1269,75 @@ test("virtualised Budget detail: in WebKit, the End key reaches the oldest Recor
 	await expect(
 		page.getByRole("link", { name: "Open Budget Virt 001", exact: true }),
 	).toBeInViewport()
+	await page.context().browser()?.close()
+})
+
+test("Account Statements: Back, through a search made on the next page, returns to where the first page was scrolled", async ({
+	page,
+}) => {
+	const statements = fixture("dense").stores.statements ?? []
+	const account = String(statements[0]?.account_id)
+	await seed(
+		page,
+		fixture("dense", { statements: statements.map(s => ({ ...s, account_id: account })) }),
+	)
+	await page.goto(`/accounts/${account}?per_page=25&page=1`)
+	const main = page.getByRole("main")
+	await expect(main.getByText(/Showing 25 of/).filter({ visible: true })).toBeVisible()
+	await settle(page)
+	const bottom = await page.evaluate(() => {
+		window.scrollTo(0, document.documentElement.scrollHeight)
+		return window.scrollY
+	})
+	expect(bottom).toBeGreaterThan(300)
+	await page.getByRole("link", { name: "Go to next page" }).click()
+	await expect(page).toHaveURL(/page=2/)
+	await settle(page)
+	const search = page.getByPlaceholder("Search Statements...").filter({ visible: true })
+	await search.fill("zzzz")
+	await expect(page).toHaveURL(/query=zzzz/)
+	await expect(main.getByText(/Showing 0 of/).filter({ visible: true })).toBeVisible()
+	await page.goBack()
+	await expect(page).toHaveURL(/page=2/)
+	await page.goBack()
+	await expect(page).toHaveURL(/page=1/)
+	await settle(page)
+	await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(bottom - 2)
+})
+
+test("list pagination: in WebKit, Back returns to where the page before was scrolled", async ({
+	playwright,
+	isMobile,
+}) => {
+	const page = await openWebKit(playwright)
+	await seed(page, fixture("dense"))
+	for (const [path, link] of [
+		["/records", /^Open /],
+		["/statements", /./],
+	] as const) {
+		await page.goto(`${path}?per_page=25&page=1`)
+		await expect(page.getByRole("main").getByRole("link", { name: link }).first()).toBeVisible()
+		await settle(page)
+		const next = page.getByRole("link", { name: "Go to next page" })
+		await next.scrollIntoViewIfNeeded()
+		const scrolled = await page.evaluate(() => {
+			window.scrollTo(0, document.documentElement.scrollHeight)
+			return window.scrollY
+		})
+		expect(scrolled, path).toBeGreaterThan(300)
+		await (isMobile ? next.tap() : next.click())
+		await expect(page.getByText(/Showing \d+ of/).filter({ visible: true })).toBeVisible()
+		await expect(page).toHaveURL(/page=2/)
+		await settle(page)
+		// A tap's WebKit skips the list on Back until the next page has been open for a moment.
+		await page.waitForTimeout(1500)
+		await page.goBack()
+		await expect(page).toHaveURL(/page=1/)
+		await settle(page)
+		await expect
+			.poll(() => page.evaluate(() => window.scrollY), path)
+			.toBeGreaterThan(scrolled - 60)
+	}
 	await page.context().browser()?.close()
 })
 

@@ -10,7 +10,7 @@ import { useUrlParams } from "@/hooks/use-url-params"
 import { paginateItems, parsePage, parsePageSize } from "@/logic/pagination"
 
 export function usePaginatedTableState() {
-	const { params, setParams } = useUrlParams()
+	const { params, restored, setParams } = useUrlParams()
 	const defaultPageSize = useDefaultPageSize()
 
 	const query = params.get("query") ?? ""
@@ -28,5 +28,5 @@ export function usePaginatedTableState() {
 	const handleQueryChange = (value: string) =>
 		setParams({ query: value || null, page: null }, { replace: url => !!url.get("query") })
 
-	return { query, params, pageSize, paginate, handleQueryChange, setParams }
+	return { query, params, restored, pageSize, paginate, handleQueryChange, setParams }
 }
