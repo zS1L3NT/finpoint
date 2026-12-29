@@ -81,8 +81,8 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 
 	return (
 		<MotionConfig reducedMotion="user">
-			<HistoryProvider>
-				<UrlParamsProvider>
+			<UrlParamsProvider>
+				<HistoryProvider>
 					<TooltipProvider delayDuration={0}>
 						<SidebarProvider
 							defaultOpen
@@ -104,8 +104,8 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 							</SidebarInset>
 						</SidebarProvider>
 					</TooltipProvider>
-				</UrlParamsProvider>
-			</HistoryProvider>
+				</HistoryProvider>
+			</UrlParamsProvider>
 		</MotionConfig>
 	)
 }

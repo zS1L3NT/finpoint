@@ -940,6 +940,32 @@ test("Back: pressed as soon as a drilled Account appears, it returns to its orig
 	await expect(card).toBeVisible()
 })
 
+test("Back: after a link opened in a new tab, it returns this one to the month and scope of its address", async ({
+	page,
+	context,
+}) => {
+	await page.goto("/?month=October&year=2026")
+	const main = page.getByRole("main")
+	const month = main.getByRole("heading", { level: 2 })
+	await expect(month).toHaveText(/October/)
+	const opened = context.waitForEvent("page")
+	await main
+		.getByRole("link", { name: /Unallocated Statements/ })
+		.filter({ visible: true })
+		.first()
+		.click({ modifiers: ["ControlOrMeta"] })
+	await (await opened).close()
+	await page.bringToFront()
+
+	await page.getByRole("button", { name: "Previous month", exact: true }).click()
+	await expect(month).toHaveText(/September/)
+	await page.getByRole("button", { name: /^Back to / }).click()
+	await expect(page).toHaveURL(/month=October/)
+	await expect(month).toHaveText(/October/)
+	await page.getByRole("button", { name: "Next month", exact: true }).click()
+	await expect(month).toHaveText(/November/)
+})
+
 test("month navigation: a screen reader hears the month it lands on", async ({ page }) => {
 	await page.goto("/?month=October&year=2026")
 	await expect(page).toHaveTitle("Oct 2026 Overview · Finpoint")

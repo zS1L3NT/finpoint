@@ -2,7 +2,6 @@
 
 import { useLiveQuery } from "dexie-react-hooks"
 import { motion } from "framer-motion"
-import { useRouter } from "next/navigation"
 import { useMemo, useState } from "react"
 import { AccountBadge, accountSummary, CurrencyAmount } from "@/components/account-summary"
 import AccountDialog from "@/components/dialogs/account"
@@ -15,6 +14,7 @@ import { Button } from "@/components/ui/button"
 import { useHistory } from "@/history"
 import { useDeferredList } from "@/hooks/use-deferred-list"
 import { usePaginatedTableState } from "@/hooks/use-paginated-table-state"
+import { useNavigate } from "@/hooks/use-url-params"
 import { baseCurrency, holdings } from "@/lib/currencies"
 import { cardEnter } from "@/lib/motion"
 import { classForCurrency, cn, formatCurrency, pluralize } from "@/lib/utils"
@@ -118,12 +118,12 @@ export default function AccountsPage() {
 }
 
 function AccountCard({ account, onEdit }: { account: AccountRow; onEdit: () => void }) {
-	const router = useRouter()
+	const navigate = useNavigate()
 	const { handlePush } = useHistory()
 	const net = account.inflow_30d - account.outflow_30d
 	const open = () => {
 		handlePush("Accounts")()
-		router.push(pathAccount(account.id))
+		navigate(pathAccount(account.id))
 	}
 
 	return (
@@ -211,7 +211,7 @@ function AccountCard({ account, onEdit }: { account: AccountRow; onEdit: () => v
 						onClick={event => {
 							event.preventDefault()
 							handlePush("Accounts")()
-							router.push(pathAllocator({ account_id: account.id }))
+							navigate(pathAllocator({ account_id: account.id }))
 						}}
 						className="font-medium text-amber-700 hover:underline dark:text-amber-400"
 					>

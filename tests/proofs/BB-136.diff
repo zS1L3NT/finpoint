@@ -2,14 +2,14 @@ diff --git a/src/history.tsx b/src/history.tsx
 --- a/src/history.tsx
 +++ b/src/history.tsx
 @@ -3,7 +3,6 @@
- import { usePathname, useRouter, useSearchParams } from "next/navigation"
+ import { usePathname, useSearchParams } from "next/navigation"
  import {
  	createContext,
 -	startTransition,
  	useCallback,
  	useContext,
  	useEffect,
-@@ -222,12 +221,10 @@
+@@ -223,12 +222,10 @@
  			handlePush: (name: string) => () => {
  				const url = pathnameRef.current + window.location.search
  				pushedOrigin.current = normaliseUrl(url)
@@ -26,7 +26,7 @@ diff --git a/src/history.tsx b/src/history.tsx
  			},
  			handlePop: () => {
  				updateStack(history => history.slice(0, -1))
-@@ -240,11 +237,6 @@
+@@ -241,11 +238,6 @@
  				const currentHere = normaliseUrl(window.location.href)
  				let current = readStack()
  				const top = current[current.length - 1]

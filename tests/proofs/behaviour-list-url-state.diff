@@ -1,12 +1,12 @@
 diff --git a/src/hooks/use-url-params.tsx b/src/hooks/use-url-params.tsx
 --- a/src/hooks/use-url-params.tsx
 +++ b/src/hooks/use-url-params.tsx
-@@ -103,8 +103,6 @@
- 			isPaging.current = destination.searchParams.toString() !== committedRef.current.search
- 			// If a link navigates back to the exact URL Next already holds, `committed` won't
- 			// change reference, so clear our local override to match the link's query string.
--			if (hasOverrideRef.current && !isPaging.current)
--				startTransition(() => setOverride(null))
- 		}
- 		const syncPopState = () => {
- 			pending.current = null
+@@ -78,7 +78,7 @@
+ 		isPaging.current = destination.searchParams.toString() !== committedRef.current.search
+ 		// Opening the exact URL Next already holds changes no `committed` reference, so clear our
+ 		// local override to match it.
+-		if (hasOverrideRef.current && !isPaging.current) startTransition(() => setOverride(null))
++		
+ 	}, [])
+ 	const router = useRouter()
+ 	const navigate = useCallback(

@@ -1,6 +1,6 @@
 "use client"
 
-import { usePathname, useSearchParams } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import {
 	createContext,
 	startTransition,
@@ -30,6 +30,7 @@ type UrlParams = {
 }
 
 const UrlParamsContext = createContext<UrlParams | null>(null)
+const NavigateContext = createContext<((href: string) => void) | null>(null)
 
 export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 	const pathname = usePathname()
@@ -67,6 +68,27 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 		if (unrendered.current === override) unrendered.current = null
 	}, [override])
 
+	const leaveFor = useCallback((destination: URL) => {
+		pending.current = null
+		if (
+			destination.origin !== window.location.origin ||
+			destination.pathname !== window.location.pathname
+		)
+			return
+		isPaging.current = destination.searchParams.toString() !== committedRef.current.search
+		// Opening the exact URL Next already holds changes no `committed` reference, so clear our
+		// local override to match it.
+		if (hasOverrideRef.current && !isPaging.current) startTransition(() => setOverride(null))
+	}, [])
+	const router = useRouter()
+	const navigate = useCallback(
+		(href: string) => {
+			leaveFor(new URL(href, window.location.href))
+			router.push(href)
+		},
+		[leaveFor, router],
+	)
+
 	useEffect(() => {
 		const abandon = (event: MouseEvent) => {
 			// A click acts on what the address says, so links and handlers built from older params
@@ -93,18 +115,7 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 				link.hasAttribute("data-opens-in-place")
 			)
 				return
-			pending.current = null
-			const destination = new URL(link.href, window.location.href)
-			if (
-				destination.origin !== window.location.origin ||
-				destination.pathname !== window.location.pathname
-			)
-				return
-			isPaging.current = destination.searchParams.toString() !== committedRef.current.search
-			// If a link navigates back to the exact URL Next already holds, `committed` won't
-			// change reference, so clear our local override to match the link's query string.
-			if (hasOverrideRef.current && !isPaging.current)
-				startTransition(() => setOverride(null))
+			leaveFor(new URL(link.href, window.location.href))
 		}
 		const syncPopState = () => {
 			pending.current = null
@@ -169,11 +180,22 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 	}, [])
 
 	const value = useMemo(() => ({ params, restored, setParams }), [params, restored, setParams])
-	return <UrlParamsContext value={value}>{children}</UrlParamsContext>
+	return (
+		<NavigateContext value={navigate}>
+			<UrlParamsContext value={value}>{children}</UrlParamsContext>
+		</NavigateContext>
+	)
 }
 
 export function useUrlParams() {
 	const context = useContext(UrlParamsContext)
 	if (!context) throw new Error("useUrlParams needs UrlParamsProvider")
 	return context
+}
+
+/** Opens an address as a link does. `router.push` alone keeps the params changed on this page. */
+export function useNavigate() {
+	const navigate = useContext(NavigateContext)
+	if (!navigate) throw new Error("useNavigate needs UrlParamsProvider")
+	return navigate
 }

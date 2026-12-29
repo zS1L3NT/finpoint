@@ -1,6 +1,6 @@
 "use client"
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { usePathname, useSearchParams } from "next/navigation"
 import {
 	createContext,
 	startTransition,
@@ -11,6 +11,7 @@ import {
 	useRef,
 	useState,
 } from "react"
+import { useNavigate } from "@/hooks/use-url-params"
 import { pathDashboard } from "@/routes"
 
 export type HistoryItem = { name: string; url: string }
@@ -128,7 +129,7 @@ const HistoryContext = createContext<{
 export const HistoryProvider = ({ children }: { children: React.ReactNode }) => {
 	const stack = useHistoryStack()
 	const [isNavigatingBack, setIsNavigatingBack] = useState(false)
-	const router = useRouter()
+	const navigate = useNavigate()
 	const pathname = usePathname()
 	const searchParams = useSearchParams()
 	const here = pathname + (searchParams.size ? `?${searchParams}` : "")
@@ -251,10 +252,10 @@ export const HistoryProvider = ({ children }: { children: React.ReactNode }) => 
 				if (normaliseUrl(target.url) === currentHere) return
 				isNavigatingBackRef.current = true
 				setIsNavigatingBack(true)
-				router.push(target.url)
+				navigate(target.url)
 			},
 		}),
-		[latest, isNavigatingBack, readStack, updateStack, router],
+		[latest, isNavigatingBack, readStack, updateStack, navigate],
 	)
 
 	return <HistoryContext.Provider value={contextValue}>{children}</HistoryContext.Provider>
