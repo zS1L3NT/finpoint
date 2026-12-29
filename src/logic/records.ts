@@ -192,14 +192,22 @@ type RecordContext = {
 	byRecord: Map<string, AllocationTally>
 }
 
-function readRecordsByDate(start?: string | null, end?: string | null) {
+async function readRecordsByDate(start?: string | null, end?: string | null) {
 	if (!start && !end) return db.records.toArray()
-	if (start && end) {
-		if (start > end) return db.records.count().then(() => [] as RecordRow[])
-		return db.records.where("datetime").between(start, `${end}\uffff`, true, true).toArray()
-	}
-	if (start) return db.records.where("datetime").aboveOrEqual(start).toArray()
-	return db.records.where("datetime").belowOrEqual(`${end}\uffff`).toArray()
+	if (start && end && start > end) return db.records.count().then(() => [] as RecordRow[])
+	const last = `${end?.slice(0, 10)}\uffff`
+	const dates = db.records.where("datetime")
+	const rows = await (start && end
+		? dates.between(start, last, true, true)
+		: start
+			? dates.aboveOrEqual(start)
+			: dates.belowOrEqual(last)
+	).toArray()
+	// The index finds every candidate; a part of a date in the address (`2026-10`) is no day.
+	return rows.filter(({ datetime }) => {
+		const day = datetime.slice(0, 10)
+		return (!start || day >= start) && (!end || day <= end)
+	})
 }
 
 function missingCategory(id: string) {

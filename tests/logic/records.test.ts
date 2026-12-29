@@ -712,6 +712,16 @@ test("Record: a save that fails at its last step while Records are being read le
 	}
 })
 
+test("Records list URL: part of a date is compared as text with each Record's whole day", async () => {
+	for (const day of ["2026-09-30", "2026-10-01", "2026-10-31"])
+		await createRecord(lunch({ title: day, datetime: `${day}T12:00` }))
+	expect(await mine({ start_date: "2026-10", end_date: "2026-10" })).toEqual([])
+	expect(await mine({ end_date: "2026-10" })).toEqual(["2026-09-30"])
+	expect((await mine({ start_date: "2026-10" })).sort()).toEqual(["2026-10-01", "2026-10-31"])
+	expect(await mine({ end_date: "2026-09-30 01" })).toEqual(["2026-09-30"])
+	expect(await mine({ start_date: "2026-10-31 01" })).toEqual([])
+})
+
 test("Records list URL: a shared link narrows by every filter it carries", async () => {
 	await bank("s1", -10, "2026-09-02 12:00")
 	await createRecord(
