@@ -46,12 +46,13 @@ Pull requests are the costlier mistake: a PR number is permanent and cannot be t
 
 ### PR Evidence
 
-- **UI changes** need before and after screenshots; **motion or timing changes** also need before and after clips (≤10s MP4). New UI needs only the after.
+- **UI changes** need before and after screenshots. New UI needs only the after.
+- **Clips are your call, made on purpose.** For every UI change, ask whether a still can show it. Add before and after clips (≤10s MP4) when the change is in how something moves, appears, leaves, or responds to a tap, drag or scroll. If you changed animation or timing and leave clips out, say why in one line under `## Evidence`. Passing animation tests are not a reason: they prove the motion works, not how it looks.
 - **Match both sides.** Capture before and after at the same route, data, theme, viewport, scroll position and crop, so the change is the only difference.
 - **In the PR body, never a comment.** Put screenshots and clips under `## Evidence`, right below `## Verification`, in the template below. Only long logs may go in a PR comment, linked from `## Verification`.
 - **One `<details>` block per distinct change,** not per place it appears. Open the first and leave the rest closed. The summary is the change in bold, then the tags that apply: `screenshots`, `motion`, `new` (no before). The first line inside names the route, any other places it appears, the data and the theme.
 - **Screenshots:** a Before | After table with a Desktop (1280×800) and a Mobile (390×844) row. When only one of them applies, drop the other row and the label column. When there is no before, drop the Before column.
-- **Motion:** stack the clips, each with a caption naming the interaction. Put each video URL on its own line, never in a table, or GitHub shows a link instead of a player.
+- **Motion:** record with Playwright's `recordVideo` and convert to MP4 with `ffmpeg`. Stack the clips, each with a caption naming the interaction. Put each video URL on its own line, never in a table, or GitHub shows a link instead of a player.
 - **Upload to GitHub, never commit.** Open the PR first, upload via the `pr-evidence` skill (`https://github.com/user-attachments/assets/…`), and keep evidence out of the repository.
 - **Make the change obvious.** Crop tightly to the changed region (or annotate/highlight the exact element) and let the block's summary say what changed. Use the dark theme by default; add light only when the change depends on the theme.
 - **Check every screen it changes:** when a shared component or field changes, inspect every screen that renders it, and include evidence only for screens where it looks or behaves differently.
