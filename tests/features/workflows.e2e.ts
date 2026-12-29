@@ -1956,7 +1956,7 @@ test.describe("Replace pending queue", () => {
 	})
 })
 
-test("virtualised Fix Duplicates: mounts only a large group's Statements near the viewport, keeps accessible counts, and retains choices across scroll", async ({
+test("Fix Duplicates: a large group lists every Statement and keeps the choice across scroll", async ({
 	page,
 	isMobile,
 }) => {
@@ -1988,21 +1988,11 @@ test("virtualised Fix Duplicates: mounts only a large group's Statements near th
 	})
 	await expect(keeps.first()).toBeVisible()
 
-	const items = detail.getByRole("listitem")
-	await expect(items.first()).toHaveAttribute("aria-setsize", "40")
-	await expect(items.first()).toHaveAttribute("aria-posinset", "1")
-	const mounted = await keeps.count()
-	expect(mounted).toBeGreaterThan(3)
-	expect(mounted).toBeLessThan(35)
-
+	await expect(keeps).toHaveCount(40)
 	await keeps.first().click()
 	await expect(keeps.first()).toBeChecked()
 	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-	await expect(items.last()).toHaveAttribute("aria-posinset", "40")
-	await expect(items.last()).toBeInViewport()
-	await expect(detail.getByRole("radio", { checked: true })).toHaveCount(0)
-
+	await expect(keeps.last()).toBeInViewport()
 	await page.evaluate(() => window.scrollTo(0, 0))
-	await expect(items.first()).toHaveAttribute("aria-posinset", "1")
 	await expect(keeps.first()).toBeChecked()
 })

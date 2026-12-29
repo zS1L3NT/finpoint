@@ -1,10 +1,9 @@
 "use client"
 
-import { useWindowVirtualizer } from "@tanstack/react-virtual"
 import { useLiveQuery } from "dexie-react-hooks"
 import { AnimatePresence, motion } from "framer-motion"
 import Link from "next/link"
-import { useMemo, useRef, useState } from "react"
+import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import DuplicateReviewDialog from "@/components/dialogs/duplicate-review"
 import UrlSearchInput from "@/components/form/url-search-input"
@@ -35,7 +34,6 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import WorkflowTabs from "@/components/workflow-tabs"
 import { useDefaultPageSize } from "@/hooks/use-settings"
 import { useUrlParams } from "@/hooks/use-url-params"
-import { useVirtualScrollMargin } from "@/hooks/use-virtual-scroll-margin"
 import { cardEnter, SPRING, TRANSITION } from "@/lib/motion"
 import { cn, formatCurrency, pluralize, selectableAccounts } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
@@ -52,14 +50,7 @@ import { paginateItems, parsePage, parsePageSize } from "@/logic/pagination"
 import { pairKey } from "@/logic/shared"
 import { pathStatement } from "@/routes"
 
-const STATEMENT_HEIGHT_PX = 69
-const STACKED_STATEMENT_HEIGHT_PX = 115
-const STATEMENT_OVERSCAN = 6
-const STATEMENT_VIRTUAL_THRESHOLD = 16
 const STATEMENT_LIST_CLASS = "divide-y overflow-hidden rounded-xl border bg-card"
-
-const statementHeight = () =>
-	window.innerWidth < 640 ? STACKED_STATEMENT_HEIGHT_PX : STATEMENT_HEIGHT_PX
 
 const VIEWS = {
 	suggested: {
@@ -603,13 +594,12 @@ function DuplicateGroupDetail({
 	const canDelete = (keepId: string, id: string) =>
 		keepId !== id && (ignoreDescriptions || neighbours.get(keepId)?.has(id) === true)
 
-	const renderStatement = (s: DuplicateStatement, index: number, windowed?: WindowedRowProps) => {
+	const renderStatement = (s: DuplicateStatement, index: number) => {
 		const time = formatRowTime(s.datetime, true)
 		const allocCount = group.allocationCounts[s.id] ?? 0
 		return (
 			<div
 				key={s.id}
-				{...windowed}
 				className={cn(
 					"relative flex flex-col gap-2.5 px-3.5 py-3 transition-colors duration-150 ease-out @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4",
 					kept === s.id &&
@@ -695,16 +685,7 @@ function DuplicateGroupDetail({
 				count={group.statements.length}
 			/>
 
-			{group.statements.length > STATEMENT_VIRTUAL_THRESHOLD ? (
-				<WindowedStatements
-					statements={group.statements}
-					renderStatement={renderStatement}
-				/>
-			) : (
-				<div className={STATEMENT_LIST_CLASS}>
-					{group.statements.map((s, index) => renderStatement(s, index))}
-				</div>
-			)}
+			<div className={STATEMENT_LIST_CLASS}>{group.statements.map(renderStatement)}</div>
 
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<p className="text-xs text-muted-foreground">
@@ -734,73 +715,6 @@ function DuplicateGroupDetail({
 				</div>
 			</div>
 		</>
-	)
-}
-
-type WindowedRowProps = {
-	ref: (node: HTMLElement | null) => void
-	"data-index": number
-	role?: string
-	"aria-setsize"?: number
-	"aria-posinset"?: number
-}
-
-function WindowedStatements({
-	statements,
-	renderStatement,
-}: {
-	statements: DuplicateStatement[]
-	renderStatement: (
-		statement: DuplicateStatement,
-		index: number,
-		windowed: WindowedRowProps,
-	) => React.ReactNode
-}) {
-	"use no memo"
-	const listRef = useRef<HTMLDivElement>(null)
-	const scrollMargin = useVirtualScrollMargin(listRef)
-	const virtualizer = useWindowVirtualizer({
-		count: statements.length,
-		getItemKey: index => statements[index]?.id ?? index,
-		estimateSize: statementHeight,
-		// The pane is display: none on a narrow screen until a group is opened, and measures 0 there.
-		measureElement: element => element.getBoundingClientRect().height || statementHeight(),
-		overscan: STATEMENT_OVERSCAN,
-		scrollMargin,
-		useFlushSync: false,
-		initialRect: {
-			width: typeof window !== "undefined" ? window.innerWidth : 1280,
-			height: typeof window !== "undefined" ? window.innerHeight : 900,
-		},
-	})
-	const virtualItems = virtualizer.getVirtualItems()
-	const first = virtualItems[0]
-	const last = virtualItems.at(-1)
-	const topPad = first ? Math.max(0, first.start - scrollMargin) : 0
-	const bottomPad = last ? Math.max(0, virtualizer.getTotalSize() - (last.end - scrollMargin)) : 0
-	const isWindowed = virtualItems.length < statements.length
-
-	return (
-		<div ref={listRef} role={isWindowed ? "list" : undefined} className={STATEMENT_LIST_CLASS}>
-			{topPad > 0 ? (
-				<div aria-hidden="true" className="border-0" style={{ height: topPad }} />
-			) : null}
-			{virtualItems.map(({ index }) => {
-				const statement = statements[index]
-				return statement
-					? renderStatement(statement, index, {
-							ref: virtualizer.measureElement,
-							"data-index": index,
-							role: isWindowed ? "listitem" : undefined,
-							"aria-setsize": isWindowed ? statements.length : undefined,
-							"aria-posinset": isWindowed ? index + 1 : undefined,
-						})
-					: null
-			})}
-			{bottomPad > 0 ? (
-				<div aria-hidden="true" className="border-0" style={{ height: bottomPad }} />
-			) : null}
-		</div>
 	)
 }
 
