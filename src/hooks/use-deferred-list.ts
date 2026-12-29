@@ -21,7 +21,7 @@ export function useDeferredList<T>(value: T, isUrgent?: (shown: T, next: T) => b
 			startTransition(() => setDeferred(() => value))
 		})
 		return () => cancelAnimationFrame(frame)
-	}, [value])
+	}, [value, deferred])
 
 	return urgent ? value : deferred
 }
