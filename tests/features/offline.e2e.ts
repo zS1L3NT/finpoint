@@ -146,3 +146,43 @@ test("Data page: a failed update check says so instead of claiming Finpoint is u
 	await expect(page.getByText("Could not check for updates.")).toBeVisible()
 	await expect(page.getByText("Finpoint is up to date.")).toHaveCount(0)
 })
+
+test("First visit: Finpoint being saved for offline use is never announced as an update", async ({
+	page,
+}) => {
+	// The first worker sits in `waiting` for a moment before it activates. WebKit often shows it
+	// there; this holds it there for every engine.
+	await page.addInitScript(() => {
+		Object.defineProperty(ServiceWorkerRegistration.prototype, "waiting", {
+			get: () => ({ state: "installed", postMessage: () => undefined }),
+		})
+		Object.defineProperty(ServiceWorkerRegistration.prototype, "active", { get: () => null })
+	})
+	await page.goto("/sync")
+	await expect(page.getByRole("heading", { name: "Data", level: 2 })).toBeVisible()
+	await expect
+		.poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())))
+		.toBe(true)
+	await page.waitForTimeout(500)
+	await expect(page.getByText("Update Finpoint")).toHaveCount(0)
+})
+
+test("Offline: only a different worker taking over is announced as an update, never the first one's own late event", async ({
+	page,
+}) => {
+	await saveForOffline(page, "/sync")
+	await page.reload()
+	await expect(page.getByText("Saved in this browser, ready offline")).toBeVisible()
+	const takeOver = () =>
+		page.evaluate(() => navigator.serviceWorker.dispatchEvent(new Event("controllerchange")))
+
+	await takeOver()
+	await page.waitForTimeout(500)
+	await expect(page.getByText("Update Finpoint")).toHaveCount(0)
+
+	await page.evaluate(() =>
+		Object.defineProperty(navigator.serviceWorker, "controller", { value: {} }),
+	)
+	await takeOver()
+	await expect(page.getByText("Update Finpoint")).toBeVisible()
+})

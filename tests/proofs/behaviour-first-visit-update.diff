@@ -1,0 +1,12 @@
+diff --git a/src/lib/app-update.ts b/src/lib/app-update.ts
+--- a/src/lib/app-update.ts
++++ b/src/lib/app-update.ts
+@@ -45,7 +45,7 @@
+ }
+ 
+ // A first install also waits for a moment, but it has no older worker to replace.
+-const updateIsWaiting = () => registration?.waiting != null && registration.active != null
++const updateIsWaiting = () => registration?.waiting != null
+ 
+ export function subscribeAppUpdate(listener: () => void) {
+ 	listeners.add(listener)
