@@ -253,11 +253,11 @@ test("list pagination: search stays in the URL, paging moves the URL, a new sear
 			.first()
 		const before = await firstRow.textContent()
 		await page.getByRole("link", { name: "Go to next page" }).click()
-		await expect(page).toHaveURL(/page=2/)
+		await expect(page).toHaveURL(/[?&]page=2/)
 		await expect(firstRow).not.toHaveText(before ?? "")
 		await page.getByPlaceholder(search).fill("Dense Record 1")
 		await expect(page).toHaveURL(/query=Dense(\+|%20)Record(\+|%20)1/)
-		await expect(page).not.toHaveURL(/page=2/)
+		await expect(page).not.toHaveURL(/[?&]page=2/)
 		await page.reload()
 		await expect(page.getByPlaceholder(search)).toHaveValue("Dense Record 1")
 		await expect(page).toHaveURL(/query=Dense(\+|%20)Record(\+|%20)1/)
@@ -1317,18 +1317,63 @@ test("Account Statements: Back, through a search made on the next page, returns 
 	})
 	expect(bottom).toBeGreaterThan(300)
 	await page.getByRole("link", { name: "Go to next page" }).click()
-	await expect(page).toHaveURL(/page=2/)
+	await expect(page).toHaveURL(/[?&]page=2/)
 	await settle(page)
 	const search = page.getByPlaceholder("Search Statements...").filter({ visible: true })
 	await search.fill("zzzz")
 	await expect(page).toHaveURL(/query=zzzz/)
 	await expect(main.getByText(/Showing 0 of/).filter({ visible: true })).toBeVisible()
 	await page.goBack()
-	await expect(page).toHaveURL(/page=2/)
+	await expect(page).toHaveURL(/[?&]page=2/)
 	await page.goBack()
-	await expect(page).toHaveURL(/page=1/)
+	await expect(page).toHaveURL(/[?&]page=1/)
 	await settle(page)
 	await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(bottom - 2)
+})
+
+test("list search: typed before a page change has finished, it wins, and one Back returns to the page before", async ({
+	page,
+}) => {
+	const statements = (fixture("dense").stores.statements ?? []).slice(0, 30)
+	const account = String(statements[0]?.account_id)
+	await seed(
+		page,
+		fixture("dense", { statements: statements.map(s => ({ ...s, account_id: account })) }),
+	)
+	for (const [path, placeholder] of [
+		["/records", RECORD_SEARCH],
+		[`/accounts/${account}`, "Search Statements..."],
+	] as const) {
+		await page.goto(`${path}?per_page=10&page=1`)
+		const summary = page
+			.getByRole("main")
+			.getByText(/^Showing \d+ of/)
+			.filter({ visible: true })
+		await expect(summary).toHaveText(/^Showing 10 of/)
+		await settle(page)
+		const next = page.getByRole("link", { name: "Go to next page" })
+		const search = page.getByPlaceholder(placeholder).filter({ visible: true })
+		const entries = await page.evaluate(() => history.length)
+		// Both in one task: a person is only this quick on a slow device or connection.
+		await next.evaluate(
+			(link, box) => {
+				if (!(link instanceof HTMLElement) || !(box instanceof HTMLInputElement)) return
+				link.click()
+				box.focus()
+				box.select()
+				document.execCommand("insertText", false, "zzzz")
+			},
+			await search.elementHandle(),
+		)
+		await expect(summary).toHaveText(/^Showing 0 of/)
+		await page.waitForTimeout(500)
+		await expect(summary).toHaveText(/^Showing 0 of/)
+		await expect(page).toHaveURL(/query=zzzz/)
+		expect(await page.evaluate(() => history.length)).toBe(entries + 1)
+		await page.goBack()
+		await expect(page).toHaveURL(/[?&]page=1/)
+		await expect(summary).toHaveText(/^Showing 10 of/)
+	}
 })
 
 test("list pagination: in WebKit, Back returns to where the page before was scrolled", async ({
@@ -1353,12 +1398,10 @@ test("list pagination: in WebKit, Back returns to where the page before was scro
 		expect(scrolled, path).toBeGreaterThan(300)
 		await (isMobile ? next.tap() : next.click())
 		await expect(page.getByText(/Showing \d+ of/).filter({ visible: true })).toBeVisible()
-		await expect(page).toHaveURL(/page=2/)
+		await expect(page).toHaveURL(/[?&]page=2/)
 		await settle(page)
-		// A tap's WebKit skips the list on Back until the next page has been open for a moment.
-		await page.waitForTimeout(1500)
 		await page.goBack()
-		await expect(page).toHaveURL(/page=1/)
+		await expect(page).toHaveURL(/[?&]page=1/)
 		await settle(page)
 		await expect
 			.poll(() => page.evaluate(() => window.scrollY), path)

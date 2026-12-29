@@ -8,6 +8,7 @@ import {
 	useContext,
 	useEffect,
 	useLayoutEffect,
+	useMemo,
 	useRef,
 	useState,
 } from "react"
@@ -45,6 +46,11 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 		setShownKey(committedKey)
 		setOverride(null)
 	}
+	// Next is still opening another address of this page, after a link, Back or Forward.
+	const isPaging = useRef(false)
+	useLayoutEffect(() => {
+		isPaging.current = false
+	}, [committedKey])
 	const hasOverride = override?.key === committedKey
 	const hasOverrideRef = useRef(hasOverride)
 	hasOverrideRef.current = hasOverride
@@ -75,7 +81,10 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 				event.altKey
 			)
 				return
-			const link = event.target instanceof Element ? event.target.closest("a[href]") : null
+			const link =
+				event.target instanceof Element
+					? event.target.closest<HTMLAnchorElement>("a[href]")
+					: null
 			if (
 				!link ||
 				link.getAttribute("target") === "_blank" ||
@@ -85,25 +94,26 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 			)
 				return
 			pending.current = null
+			const destination = new URL(link.href, window.location.href)
+			if (
+				destination.origin !== window.location.origin ||
+				destination.pathname !== window.location.pathname
+			)
+				return
+			isPaging.current = destination.searchParams.toString() !== committedRef.current.search
 			// If a link navigates back to the exact URL Next already holds, `committed` won't
 			// change reference, so clear our local override to match the link's query string.
-			if (hasOverrideRef.current && link instanceof HTMLAnchorElement) {
-				const destination = new URL(link.href, window.location.href)
-				if (
-					destination.origin === window.location.origin &&
-					destination.pathname === window.location.pathname &&
-					destination.searchParams.toString() === committedRef.current.search
-				) {
-					startTransition(() => setOverride(null))
-				}
-			}
+			if (hasOverrideRef.current && !isPaging.current)
+				startTransition(() => setOverride(null))
 		}
 		const syncPopState = () => {
 			pending.current = null
 			unrendered.current = null
+			const params = new URLSearchParams(window.location.search)
+			isPaging.current = `${window.location.pathname}?${params}` !== committedRef.current.key
 			setOverride({
 				key: committedRef.current.key,
-				params: new URLSearchParams(window.location.search),
+				params,
 				restored: true,
 			})
 		}
@@ -143,11 +153,12 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 			)
 			// Preserve Next's history markers so pushState/replaceState skips Next's async
 			// ACTION_RESTORE (which drops startTransition and flushes synchronously before paint)
-			// while popstate still restores Next's router tree.
-			const state = {
-				...window.history.state,
-				finpointHistory: window.history.state?.finpointHistory,
-			}
+			// while popstate still restores Next's router tree. Without them Next drops the page it
+			// is still opening, which it would otherwise write over this address.
+			const { finpointHistory } = window.history.state ?? {}
+			const state = isPaging.current
+				? { finpointHistory }
+				: { ...window.history.state, finpointHistory }
 			if (shouldReplace) window.history.replaceState(state, "", href)
 			else window.history.pushState(state, "", href)
 			const next = { key: committedRef.current.key, params: waiting.params, restored: false }
@@ -157,7 +168,8 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
 		})
 	}, [])
 
-	return <UrlParamsContext value={{ params, restored, setParams }}>{children}</UrlParamsContext>
+	const value = useMemo(() => ({ params, restored, setParams }), [params, restored, setParams])
+	return <UrlParamsContext value={value}>{children}</UrlParamsContext>
 }
 
 export function useUrlParams() {

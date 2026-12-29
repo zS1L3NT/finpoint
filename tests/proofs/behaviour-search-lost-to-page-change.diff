@@ -1,0 +1,12 @@
+diff --git a/src/hooks/use-url-params.tsx b/src/hooks/use-url-params.tsx
+--- a/src/hooks/use-url-params.tsx
++++ b/src/hooks/use-url-params.tsx
+@@ -157,7 +157,7 @@
+ 			// while popstate still restores Next's router tree. Without them Next drops the page it
+ 			// is still opening, which it would otherwise write over this address.
+ 			const { finpointHistory } = window.history.state ?? {}
+-			const state = isPaging.current
++			const state = isPaging.current && !window.history.state
+ 				? { finpointHistory }
+ 				: { ...window.history.state, finpointHistory }
+ 			if (shouldReplace) window.history.replaceState(state, "", href)
