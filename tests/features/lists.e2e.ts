@@ -1297,18 +1297,16 @@ test("virtualised Budget detail: a printed Budget holds every Record, in the lay
 	const name = (await row.getAttribute("aria-label")) ?? ""
 	await row.focus()
 	const place = await page.evaluate(() => window.scrollY)
-	// In one step, as the browser takes its picture right after the event.
-	const painted = await links.evaluateAll(() => {
-		window.dispatchEvent(new Event("beforeprint"))
-		const rows = [...document.links].filter(
-			link => link.ariaLabel?.startsWith("Open Budget Virt ") && link.getClientRects().length,
-		)
-		return rows.filter(row => {
-			for (let at: Element | null = row; at; at = at.parentElement)
-				if (Number(getComputedStyle(at).opacity) < 1) return false
-			return true
-		}).length
-	})
+	await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")))
+	// Read at once: the browser takes its picture right after the event, before any fade ends.
+	const painted = await links.evaluateAll(
+		rows =>
+			rows.filter(row => {
+				for (let at: Element | null = row; at; at = at.parentElement)
+					if (Number(getComputedStyle(at).opacity) < 1) return false
+				return true
+			}).length,
+	)
 	expect(painted).toBe(120)
 	await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
 	await expect.poll(() => links.count()).toBeLessThan(60)
