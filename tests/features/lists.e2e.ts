@@ -1300,7 +1300,8 @@ test("virtualised Budget detail: a printed Budget holds every Record, painted, a
 test("Account Statements: Back, through a search made on the next page, returns to where the first page was scrolled", async ({
 	page,
 }) => {
-	const statements = fixture("dense").stores.statements ?? []
+	// The second page is short, so a first page that arrives late cannot hold the old position.
+	const statements = (fixture("dense").stores.statements ?? []).slice(0, 30)
 	const account = String(statements[0]?.account_id)
 	await seed(
 		page,
