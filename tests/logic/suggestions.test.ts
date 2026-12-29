@@ -1378,15 +1378,18 @@ test("Suggestions: an answer asked for during a warm-up does not wait for the br
 			statement(`NOODLE HOUSE ${i}`, { datetime: "2026-05-01 12:00" }),
 		),
 	)
-	let asleep = () => {}
-	const waitsForIdle = new Promise<void>(resolve => (asleep = resolve))
+	const { promise: waitsForIdle, resolve: asleep } = Promise.withResolvers<void>()
 	// A browser that is never idle.
 	Object.assign(globalThis, { requestIdleCallback: () => asleep() })
 	Object.assign(globalThis.navigator, { scheduling: { isInputPending: () => true } })
 	try {
 		void prepareSuggestions()
 		await waitsForIdle
-		expect(await recordSuggestions({ statementIds: [] })).toBeDefined()
+		const outcome = await Promise.race([
+			recordSuggestions({ statementIds: [] }).then(() => "answered"),
+			new Promise(resolve => setTimeout(resolve, 10_000, "still waiting for idle time")),
+		])
+		expect(outcome).toBe("answered")
 	} finally {
 		Reflect.deleteProperty(globalThis, "requestIdleCallback")
 		Reflect.deleteProperty(globalThis.navigator, "scheduling")
@@ -1401,7 +1404,7 @@ test("Suggestions: after a read of the database fails once, the next request ans
 	}
 	try {
 		await expect(recordSuggestions({ statementIds: [] })).rejects.toThrow("did not answer")
-		expect(await recordSuggestions({ statementIds: [] })).toBeDefined()
+		await expect(recordSuggestions({ statementIds: [] })).resolves.toBeDefined()
 	} finally {
 		db.categories.toArray = read
 	}

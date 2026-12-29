@@ -61,9 +61,11 @@ const once = <T>(make: () => Promise<T>) => {
 }
 
 const demand = () => {
-	let arrive = () => {}
-	const arrived = new Promise<void>(resolve => (arrive = resolve))
-	return { arrived, arrive }
+	let arrive: (() => void) | undefined
+	const arrived = new Promise<void>(resolve => {
+		arrive = resolve
+	})
+	return { arrived, arrive: () => arrive?.() }
 }
 
 let waiting = 0
