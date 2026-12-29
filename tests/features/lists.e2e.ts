@@ -1210,7 +1210,7 @@ async function scrollDown(list: Element) {
 	return jumps
 }
 
-test("virtualised Budget detail and Budget Records sheet: in WebKit, scrolling down never jumps back up and reaches the oldest Record", async ({
+test("virtualised Budget detail: in WebKit, scrolling down never jumps back up and reaches the oldest Record", async ({
 	playwright,
 	isMobile,
 }) => {
@@ -1227,8 +1227,14 @@ test("virtualised Budget detail and Budget Records sheet: in WebKit, scrolling d
 	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
 	await expect(oldest).toBeInViewport()
 
-	await page.evaluate(() => window.scrollTo(0, 0))
-	await main.getByRole("link", { name: /^Groceries / }).click()
+	await page.context().browser()?.close()
+})
+
+test("virtualised Budget Records sheet: in WebKit, scrolling down never jumps back up and reaches the oldest Record", async ({
+	playwright,
+}) => {
+	const page = await openLongBudgetInWebKit(playwright)
+	await page.getByRole("main").getByRole("link", { name: /^Groceries / }).click()
 	const sheet = page.getByRole("dialog", { name: "Groceries", exact: true })
 	await expect(sheet.getByRole("link", { name: "Open Budget Virt 120" })).toBeVisible()
 	await settle(page)
