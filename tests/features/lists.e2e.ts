@@ -632,7 +632,8 @@ const rows = (page: Page) =>
 
 async function tall(page: Page) {
 	await seed(page, fixture("dense"))
-	await page.setViewportSize({ width: 1920, height: 1440 })
+	// No row may rest within its own rise of the bottom edge, or it is first seen nearly settled.
+	await page.setViewportSize({ width: 1920, height: 1460 })
 }
 
 /** When a recording first shows visible progress. */

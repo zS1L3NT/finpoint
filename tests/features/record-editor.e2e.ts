@@ -2057,7 +2057,7 @@ test("Record editor: an Allocation card grows around its error, pushing the next
 	tag: "@motion",
 }, async ({ page }) => {
 	// A tall viewport keeps both Allocation cards on screen while the first grows.
-	await page.setViewportSize({ width: page.viewportSize()?.width ?? 1440, height: 1400 })
+	await page.setViewportSize({ width: page.viewportSize()?.width ?? 1440, height: 1600 })
 	// Uniqlo Basics has two Allocations, Contactless 1001 and Contactless 1002, one card each.
 	const dialog = await openRecordEditor(page, IDS.records.split)
 	const removes = await Promise.all(
