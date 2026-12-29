@@ -684,6 +684,34 @@ test("Record: a save that starts while Records are being read reports what it st
 	expect((await listRecords()).filter(r => r.title.startsWith("While "))).toHaveLength(2)
 })
 
+test("Record: a save that fails at its last step while Records are being read leaves nothing behind", async () => {
+	await bank("half", -10)
+	const existing = await db.records.toArray()
+	const before = { records: existing.length, allocations: await db.allocations.count() }
+	const refuse = () => {
+		throw new Error("The disk is full.")
+	}
+	db.allocations.hook("creating", refuse)
+	try {
+		for (const read of [() => listRecords(), () => enrichRecords(existing)]) {
+			const reading = read()
+			const saving = createRecord(
+				lunch({ allocations: [{ statementId: "half", amount: -10 }] }),
+			)
+			expect((await Promise.allSettled([saving, reading])).map(o => o.status)).toEqual([
+				"rejected",
+				"fulfilled",
+			])
+			expect({
+				records: await db.records.count(),
+				allocations: await db.allocations.count(),
+			}).toEqual(before)
+		}
+	} finally {
+		db.allocations.hook("creating").unsubscribe(refuse)
+	}
+})
+
 test("Records list URL: a shared link narrows by every filter it carries", async () => {
 	await bank("s1", -10, "2026-09-02 12:00")
 	await createRecord(
