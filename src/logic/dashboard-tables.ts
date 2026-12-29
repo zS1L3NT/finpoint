@@ -201,8 +201,9 @@ export function comparisonSummaries(
 		const startKey = month.toFormat(ISO_DAY)
 		const daysInMonth = month.daysInMonth ?? 28
 		const endDay = isCurrent ? Math.min(today.day ?? 1, daysInMonth) : daysInMonth
-		const endKey = endDay < daysInMonth ? month.set({ day: endDay }).toFormat(ISO_DAY) : null
-		const cacheKey = `${monthKey}|${endKey ?? "full"}|${scopeKey}`
+		// Always a real day: a restored backup can hold a Record dated 30 February.
+		const endKey = month.set({ day: endDay }).toFormat(ISO_DAY)
+		const cacheKey = `${monthKey}|${endDay < daysInMonth ? endKey : "full"}|${scopeKey}`
 		const cached = tables.comparisonCache.get(cacheKey)
 		if (cached) {
 			out.push(cached)
@@ -211,9 +212,7 @@ export function comparisonSummaries(
 
 		const coverage = tables.coverages.get(startKey)
 		const monthItems = tables.analyticsByMonth.get(monthKey) ?? []
-		const inWindow = endKey
-			? monthItems.filter(r => r.datetime.slice(0, 10) <= endKey)
-			: monthItems
+		const inWindow = monthItems.filter(r => r.datetime.slice(0, 10) <= endKey)
 		const hasActivity = inWindow.length > 0
 		const items = scopeIds
 			? inWindow.filter(r => inScope(r.monthly_budget_id, scopeIds))
