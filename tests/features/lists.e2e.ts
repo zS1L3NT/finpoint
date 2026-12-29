@@ -1272,6 +1272,32 @@ test("virtualised Budget detail: in WebKit, the End key reaches the oldest Recor
 	await page.context().browser()?.close()
 })
 
+test("virtualised Budget detail: a printed Budget holds every Record, painted, and the page is windowed again afterwards", async ({
+	page,
+}) => {
+	await seedLongBudget(page)
+	await page.goto(`/budgets/${IDS.budgets.manual}`)
+	const links = page.getByRole("main").getByRole("link", { name: /^Open Budget Virt / })
+	await expect(links.first()).toBeVisible()
+	await settle(page)
+	const windowed = await links.count()
+	expect(windowed).toBeLessThan(60)
+
+	const printed = await page.evaluate(() => {
+		window.dispatchEvent(new Event("beforeprint"))
+		return [...document.querySelectorAll('main a[aria-label^="Open Budget Virt "]')].filter(
+			link => {
+				for (let at: Element | null = link; at; at = at.parentElement)
+					if (Number(getComputedStyle(at).opacity) < 1) return false
+				return true
+			},
+		).length
+	})
+	expect(printed).toBe(120)
+	await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
+	await expect.poll(() => links.count()).toBeLessThan(60)
+})
+
 test("Account Statements: Back, through a search made on the next page, returns to where the first page was scrolled", async ({
 	page,
 }) => {

@@ -1,0 +1,11 @@
+diff --git a/src/components/table/data-table.tsx b/src/components/table/data-table.tsx
+--- a/src/components/table/data-table.tsx
++++ b/src/components/table/data-table.tsx
+@@ -777,7 +777,6 @@
+ 
+ 	const shouldVirtualize =
+ 		virtualize &&
+-		!printing &&
+ 		activeMode !== null &&
+ 		!loading &&
+ 		displayItems.length > VIRTUAL_THRESHOLD

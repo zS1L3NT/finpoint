@@ -33,6 +33,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table"
+import { usePrinting } from "@/hooks/use-printing"
 import { useRowEntrance } from "@/hooks/use-row-cascade"
 import { leaveScrollToBrowser, useVirtualScrollMargin } from "@/hooks/use-virtual-scroll-margin"
 import { animateRowLeave, animateRowSlide, type RowEntrance, rowEnter } from "@/lib/motion"
@@ -627,7 +628,9 @@ function DataTable<TData extends { id: string }, TValue>({
 
 	const fixedMode: TreeMode | null = !mobileRow ? "table" : layout === "auto" ? null : layout
 	const [measuredMode, setMeasuredMode] = useState<TreeMode | null>(null)
-	const activeMode = fixedMode ?? measuredMode
+	const printing = usePrinting()
+	// Paper is narrower than the table layout needs, and it shows every row.
+	const activeMode = fixedMode ?? (printing ? "list" : measuredMode)
 
 	useLayoutEffect(() => {
 		if (fixedMode !== null) return
@@ -704,7 +707,7 @@ function DataTable<TData extends { id: string }, TValue>({
 		return fallback
 	}
 	const mountEntrance = mount?.entrance ?? entrance
-	const skipEnter = mount?.skip ?? false
+	const skipEnter = printing || (mount?.skip ?? false)
 
 	const rawItems = useMemo(() => {
 		const items: DisplayItem<TData>[] = []
@@ -773,7 +776,11 @@ function DataTable<TData extends { id: string }, TValue>({
 	)
 
 	const shouldVirtualize =
-		virtualize && activeMode !== null && !loading && displayItems.length > VIRTUAL_THRESHOLD
+		virtualize &&
+		!printing &&
+		activeMode !== null &&
+		!loading &&
+		displayItems.length > VIRTUAL_THRESHOLD
 	const headerGroups = activeMode === "table" ? table.getHeaderGroups() : []
 
 	const renderList = (win: VirtualWindow | null) => {
