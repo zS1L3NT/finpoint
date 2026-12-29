@@ -1410,6 +1410,7 @@ test("every route: paints no loading copy, empty copy, busy indicator or placeho
 test("every route: once the database opens, its data enters once and stays", {
 	tag: "@motion",
 }, async ({ page }) => {
+	await page.setViewportSize({ width: page.viewportSize()?.width ?? 1440, height: 1100 })
 	await holdDatabase(page)
 	await page.goto("/privacy")
 	await page.evaluate(() => sessionStorage.setItem("hold", "1"))
@@ -1607,7 +1608,7 @@ test("card grids: Accounts, Budgets and Categories enter as a cascade in the vie
 }, async ({ page }) => {
 	test.setTimeout(180_000)
 	await seed(page, fixture("dense"))
-	await page.setViewportSize({ width: 1920, height: 1440 })
+	await page.setViewportSize({ width: 1920, height: 1700 })
 	for (const reducedMotion of ["no-preference", "reduce"] as const) {
 		await page.emulateMedia({ reducedMotion })
 		for (const target of ["Accounts", "Budgets", "Categories"]) {

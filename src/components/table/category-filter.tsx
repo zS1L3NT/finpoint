@@ -90,7 +90,7 @@ export default function CategoryFilter({
 									type="button"
 									variant="ghost"
 									size="icon-xs"
-									className="absolute top-2.5 right-2.5 z-10 pointer-coarse:top-3"
+									className="absolute top-2.5 right-2.5 z-10"
 									aria-label="Clear Categories"
 									onClick={() => onChange([])}
 								>

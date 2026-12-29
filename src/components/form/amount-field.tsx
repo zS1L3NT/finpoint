@@ -151,7 +151,7 @@ function FittedInput({ className, ...props }: React.ComponentProps<typeof InputG
 			<InputGroupInput
 				{...props}
 				className={cn(
-					"absolute inset-0 h-auto p-0 text-[length:inherit] leading-[inherit] md:text-[length:inherit] md:leading-[inherit] pointer-coarse:h-auto pointer-coarse:text-[length:inherit] pointer-coarse:leading-[inherit]",
+					"absolute inset-0 h-auto p-0 text-[length:inherit] leading-[inherit] md:text-[length:inherit] md:leading-[inherit] pointer-coarse:text-[length:inherit] pointer-coarse:leading-[inherit]",
 					className,
 				)}
 			/>
@@ -180,7 +180,7 @@ export function InlineAmount({
 	return (
 		<label
 			className={cn(
-				"inline-flex max-w-full min-w-0 cursor-text rounded border border-foreground/15 bg-foreground/5 px-1.5 text-xs/[1.125rem] font-normal text-muted-foreground transition-colors duration-120 ease-out focus-within:border-ring focus-within:text-foreground focus-within:ring-2 focus-within:ring-ring/30 hover:border-foreground/30 hover:text-foreground max-sm:px-2 max-sm:py-0.5 pointer-coarse:text-base/6",
+				"inline-flex max-w-full min-w-0 cursor-text rounded border border-foreground/15 bg-foreground/5 px-1.5 text-xs/[1.125rem] font-normal text-muted-foreground transition-colors duration-120 ease-out focus-within:border-ring focus-within:text-foreground focus-within:ring-2 focus-within:ring-ring/30 hover:border-foreground/30 hover:text-foreground max-sm:px-2 max-sm:py-0.5 pointer-coarse:text-sm/5",
 				invalid
 					? "border-destructive"
 					: incomplete && "border-amber-600/60 bg-amber-500/10 dark:border-amber-400/60",
@@ -292,12 +292,12 @@ export default function AmountField({
 				}}
 			>
 				{prefix}
-				<span className="pl-2.5 text-sm text-muted-foreground select-none md:text-xs/relaxed pointer-coarse:text-base">
+				<span className="pl-2.5 text-sm text-muted-foreground select-none md:text-xs/relaxed pointer-coarse:text-sm">
 					{currencySymbol(currency)}
 				</span>
 				<div
 					className={cn(
-						"flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5 py-0.5 pr-2 pl-1.5 text-sm/5 tabular-nums md:text-xs/5 pointer-coarse:text-base/6",
+						"flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5 py-0.5 pr-2 pl-1.5 text-sm/5 tabular-nums md:text-xs/5 pointer-coarse:text-sm/5",
 						equivalent && text && "font-medium",
 					)}
 				>
@@ -314,7 +314,7 @@ export default function AmountField({
 							autopopulatedHint && !invalid ? `${id}-autopopulated` : undefined
 						}
 						disabled={disabled}
-						className="h-auto p-0 pointer-coarse:h-auto"
+						className="h-auto p-0"
 					/>
 					{equivalent}
 				</div>

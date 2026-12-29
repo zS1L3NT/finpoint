@@ -243,7 +243,7 @@ export default function AmountFilter({
 										: "Value"}
 							</FieldLabel>
 							<InputGroup>
-								<InputGroupAddon className="pointer-coarse:text-base">
+								<InputGroupAddon className="pointer-coarse:text-sm">
 									{currencySymbol(baseCurrency())}
 								</InputGroupAddon>
 								<InputGroupInput

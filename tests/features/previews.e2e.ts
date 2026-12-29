@@ -659,6 +659,7 @@ test("preview allocations: the list is lightly tinted so its rows read as clicka
 		const record = recordPreview(page)
 		const list = record.getByRole("list").filter({ hasText: "Contactless 1001" })
 		await expect(list).toBeVisible()
+		await list.scrollIntoViewIfNeeded()
 		const frame = await settledBox(record)
 		const box = await list.boundingBox()
 		if (!box) throw new Error("The list needs a box")

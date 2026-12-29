@@ -321,6 +321,17 @@
     }
 
 	/*
+	 * Touch devices scale the entire rem system up so text-sm fields sit above
+	 * iOS Safari's 16px auto-zoom floor while every control, label and spacing
+	 * token stays in proportion.
+	 */
+	@media screen and (pointer: coarse) {
+		html {
+			font-size: 115.625%;
+		}
+	}
+
+	/*
 	 * Reduced motion keeps fades (they still explain state changes) but drops the
 	 * movement: every tw-animate enter/exit transform collapses to its resting value.
 	 */
