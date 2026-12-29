@@ -269,6 +269,10 @@
 		{
 			"includes": ["src/logic/**"],
 			"plugins": ["./lint/D-025.grit"]
+		},
+		{
+			"includes": ["src/logic/**", "src/data/**"],
+			"plugins": ["./lint/async-transaction.grit"]
 		}
 	]
 }

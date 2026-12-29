@@ -47,7 +47,7 @@ export async function listCategories(): Promise<CategoryWithChildren[]> {
 	const monthlyBudgets = await db.monthly_budgets.toArray()
 	const monthlyBudgetById = new Map(monthlyBudgets.map(b => [b.id, b]))
 	const counts = new Map(
-		await db.transaction("r", db.records, () =>
+		await db.transaction("r", db.records, async () =>
 			Promise.all(
 				categories.map(
 					async ({ id }) =>

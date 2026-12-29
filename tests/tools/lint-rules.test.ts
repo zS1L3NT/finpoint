@@ -1002,6 +1002,29 @@ describe("double cast", () => {
 	})
 })
 
+describe("async transaction", () => {
+	test("src/logic/x.ts: written case, a transaction whose scope is a plain arrow is caught and an async one passes (async transaction)", () => {
+		const list: [boolean, string][] = [
+			[true, `export const a = db.transaction("r", db.records, () => read())`],
+			[true, `export const a = db.transaction("r", [db.a, db.b], () => Promise.all([x()]))`],
+			[true, `export const a = db.transaction("rw", db.a, db.b, () => read())`],
+			[true, `export const a = db.transaction("r", db.a, trans => read(trans))`],
+			[false, `export const a = db.transaction("r", db.records, async () => read())`],
+			[false, `export const a = db.transaction("rw", db.a, db.b, async () => read())`],
+			[false, `export const a = db.transaction("rw", db.a, async () => x.map(() => 1))`],
+		]
+		const code = list.map(([, line]) => line).join("\n") + "\n"
+		for (const path of ["src/logic/x.ts", "src/data/x.ts"]) {
+			const found = lintAt(path, code)
+			for (const d of found) expect(d.message.endsWith("(async transaction)")).toBe(true)
+			expect(found.map(d => d.location.start.line).sort((a, b) => a - b)).toEqual(
+				list.flatMap(([flagged], index) => (flagged ? [index + 1] : [])),
+			)
+		}
+		expect(lintAt("app/x/page.tsx", code)).toEqual([])
+	})
+})
+
 describe("allocator name", () => {
 	test("src/components/dialogs/statement.tsx: the plugin flags its past mistake and passes today's file (allocator)", () => {
 		const file = "src/components/dialogs/statement.tsx"

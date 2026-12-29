@@ -10,6 +10,7 @@ import { upsertMonthlyBudget } from "@/logic/monthly-budgets"
 import {
 	ConflictError,
 	deleteRecord,
+	enrichRecords,
 	getRecord,
 	listRecords,
 	parseRecordFilters,
@@ -668,6 +669,19 @@ test("Record: two overlapping saves from one revision, one saves and the other g
 	expect(rejected.reason).toBeInstanceOf(ConflictError)
 	expect(["A", "B"]).toContain((await getRecord(id)).title)
 	expect((await getRecord(id)).revision).toBe(revision + 1)
+})
+
+test("Record: a save that starts while Records are being read reports what it stored", async () => {
+	const existing = await db.records.toArray()
+	const { listing, saved, hydrating, savedAgain } = {
+		listing: listRecords(),
+		saved: createRecord(lunch({ title: "While listing" })),
+		hydrating: enrichRecords(existing),
+		savedAgain: createRecord(lunch({ title: "While hydrating" })),
+	}
+	const outcomes = await Promise.allSettled([saved, savedAgain, listing, hydrating])
+	expect(outcomes.map(outcome => outcome.status)).toEqual(Array(4).fill("fulfilled"))
+	expect((await listRecords()).filter(r => r.title.startsWith("While "))).toHaveLength(2)
 })
 
 test("Records list URL: a shared link narrows by every filter it carries", async () => {

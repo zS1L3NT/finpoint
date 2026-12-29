@@ -280,7 +280,7 @@ export async function enrichRecords(rows: RecordRow[]) {
 				db.statements,
 				db.records,
 			],
-			() =>
+			async () =>
 				Promise.all([
 					loadLocations(),
 					db.categories.toArray(),
@@ -331,7 +331,7 @@ export async function listRecords(filters: RecordFilters = {}) {
 				db.records,
 				...(exclude_budget_id ? [db.budget_records] : []),
 			],
-			() =>
+			async () =>
 				Promise.all([
 					loadLocations(),
 					db.categories.toArray(),

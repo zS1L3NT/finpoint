@@ -59,7 +59,7 @@ export async function listBudgets(filters: BudgetFilters = {}) {
 	const [allBudgets, links, categories, records] = await db.transaction(
 		"r",
 		[db.budgets, db.budget_records, db.categories, db.records],
-		() =>
+		async () =>
 			Promise.all([
 				db.budgets.toArray(),
 				db.budget_records.toArray(),
@@ -103,7 +103,7 @@ export async function listBudgets(filters: BudgetFilters = {}) {
 }
 
 export async function getBudget(id: string): Promise<BudgetDetail> {
-	const [budget, links] = await db.transaction("r", [db.budgets, db.budget_records], () =>
+	const [budget, links] = await db.transaction("r", [db.budgets, db.budget_records], async () =>
 		Promise.all([
 			db.budgets.get(id),
 			db.budget_records.where("budget_id").equals(id).toArray(),

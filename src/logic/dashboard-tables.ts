@@ -87,7 +87,7 @@ export async function loadDashboardTables(
 			db.statements,
 			db.accounts,
 		],
-		() =>
+		async () =>
 			Promise.all([
 				db.records.toArray(),
 				db.allocations.toArray(),
