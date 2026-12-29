@@ -1,10 +1,10 @@
 diff --git a/src/components/form/field.tsx b/src/components/form/field.tsx
-index 1c66a547..c5e842b1 100644
+index f1f3bd5..89c3ead 100644
 --- a/src/components/form/field.tsx
 +++ b/src/components/form/field.tsx
-@@ -1,7 +1,7 @@
- import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
- import type { FieldErrorItem } from "@/hooks/use-api-form-errors"
+@@ -6,7 +6,7 @@ import type { FieldErrorItem } from "@/hooks/use-api-form-errors"
+ export const FIELD_TRIGGER =
+ 	"text-sm font-normal md:text-xs/relaxed pointer-coarse:min-h-9 pointer-coarse:text-base"
  
 -export const AUTOPOPULATED_BORDER = "border-emerald-600 dark:border-emerald-400"
 +export const AUTOPOPULATED_BORDER = ""

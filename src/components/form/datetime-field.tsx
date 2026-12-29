@@ -1,6 +1,11 @@
 import { DateTime } from "luxon"
 import { useRef } from "react"
-import { AUTOPOPULATED_BORDER, FormField, type FormFieldProps } from "@/components/form/field"
+import {
+	AUTOPOPULATED_BORDER,
+	FIELD_TRIGGER,
+	FormField,
+	type FormFieldProps,
+} from "@/components/form/field"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
@@ -119,7 +124,8 @@ export default function DatetimeField({
 										: undefined
 								}
 								className={cn(
-									"w-full min-w-0 justify-start border-input bg-input/20 text-left text-sm font-normal md:text-xs/relaxed",
+									"w-full min-w-0 justify-start border-input bg-input/20 text-left",
+									FIELD_TRIGGER,
 									!selected && "text-muted-foreground",
 									invalid
 										? "border-destructive"

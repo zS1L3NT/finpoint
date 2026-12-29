@@ -250,7 +250,7 @@ export const RecordFields = withFieldGroup<
 					...rows.flatMap(({ statement }) => statement.currency ?? []),
 				]}
 				className={cn(
-					"h-auto shrink-0 gap-1 self-stretch rounded-r-none border-0 border-r border-border py-0 font-medium",
+					"h-auto shrink-0 gap-1 self-stretch rounded-r-none border-0 border-r border-border py-0 font-medium pointer-coarse:min-h-0",
 					currency ? "bg-foreground/5" : "bg-transparent text-muted-foreground",
 				)}
 				onChange={next => changeCurrency(isForeignCurrency(next) ? next : undefined)}

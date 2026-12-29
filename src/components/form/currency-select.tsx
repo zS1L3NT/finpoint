@@ -1,4 +1,5 @@
 import { Fragment, useState } from "react"
+import { FIELD_TRIGGER } from "@/components/form/field"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import { Button } from "@/components/ui/button"
 import {
@@ -67,7 +68,8 @@ export default function CurrencySelect({
 						role="combobox"
 						aria-label={ariaLabel}
 						className={cn(
-							"justify-between gap-1.5 bg-input/20 text-sm font-normal md:text-xs/relaxed",
+							"justify-between gap-1.5 bg-input/20",
+							FIELD_TRIGGER,
 							className,
 						)}
 					/>

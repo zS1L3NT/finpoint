@@ -1,4 +1,9 @@
-import { AUTOPOPULATED_BORDER, FormField, type FormFieldProps } from "@/components/form/field"
+import {
+	AUTOPOPULATED_BORDER,
+	FIELD_TRIGGER,
+	FormField,
+	type FormFieldProps,
+} from "@/components/form/field"
 import { FieldDescription } from "@/components/ui/field"
 import {
 	Select,
@@ -40,7 +45,7 @@ export default function SelectField({
 	const control = (
 		<Select value={value} onValueChange={onChange} disabled={disabled}>
 			<SelectTrigger
-				className={cn("w-full text-sm md:text-xs/relaxed", hinted && AUTOPOPULATED_BORDER)}
+				className={cn("w-full", FIELD_TRIGGER, hinted && AUTOPOPULATED_BORDER)}
 				id={id}
 				aria-invalid={invalid}
 				aria-describedby={hinted ? `${id}-autopopulated` : undefined}

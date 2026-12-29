@@ -359,6 +359,7 @@ export default function StatementRuleDialog({
 												size="icon"
 												aria-label="Remove condition"
 												className={cn(
+													"pointer-coarse:size-9",
 													conditions.length === 1 && "invisible",
 												)}
 												onClick={() =>

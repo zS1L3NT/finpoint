@@ -127,7 +127,7 @@ export default function SearchSheetShell<T extends { id: string }, F extends obj
 						<Button
 							type="button"
 							variant="outline"
-							className={filterControlClass(widen.pressed)}
+							className={cn("pointer-coarse:h-9", filterControlClass(widen.pressed))}
 							aria-pressed={widen.pressed}
 							onClick={widen.onToggle}
 						>

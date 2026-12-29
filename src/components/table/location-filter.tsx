@@ -147,7 +147,7 @@ export default function LocationFilter({
 									type="button"
 									variant="ghost"
 									size="icon-xs"
-									className="absolute top-2.5 right-2.5 z-10"
+									className="absolute top-2.5 right-2.5 z-10 pointer-coarse:top-3"
 									aria-label="Clear Location"
 									onClick={() => pick(null)}
 								>

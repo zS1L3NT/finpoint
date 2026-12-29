@@ -7,7 +7,7 @@ import { toast } from "sonner"
 import BaseCurrencyConfirmation from "@/components/dialogs/base-currency-confirmation"
 import CurrencySelect from "@/components/form/currency-select"
 import DateField from "@/components/form/date-field"
-import { FormField } from "@/components/form/field"
+import { FIELD_TRIGGER, FormField } from "@/components/form/field"
 import { ruleValueLabel } from "@/components/form/rule-suggestions"
 import TextField from "@/components/form/text-field"
 import { UiIcon as IconifyIcon } from "@/components/icon"
@@ -173,7 +173,10 @@ export default function SettingsPage() {
 										}))
 									}
 								>
-									<SelectTrigger id="default_filter_end_date" className="w-full">
+									<SelectTrigger
+										id="default_filter_end_date"
+										className={cn("w-full", FIELD_TRIGGER)}
+									>
 										<span className="flex min-w-0 items-center gap-1.5">
 											<IconifyIcon icon="lucide:calendar" />
 											<SelectValue />

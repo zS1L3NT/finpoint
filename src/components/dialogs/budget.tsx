@@ -3,6 +3,7 @@ import { usePathname } from "next/navigation"
 import { toast } from "sonner"
 import AmountField from "@/components/form/amount-field"
 import DateRange from "@/components/form/date-range"
+import { FIELD_TRIGGER } from "@/components/form/field"
 import TextField from "@/components/form/text-field"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import { Button } from "@/components/ui/button"
@@ -171,6 +172,7 @@ export default function BudgetDialog({
 												end: endField.state.value || null,
 											}}
 											className="md:col-span-2"
+											triggerClassName={FIELD_TRIGGER}
 											errors={[
 												...mergeErrors(
 													startField.state.meta.errors,
