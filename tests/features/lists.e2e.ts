@@ -1300,7 +1300,7 @@ test("virtualised Budget detail: a printed Budget holds every Record, in the lay
 	// In one step, as the browser takes its picture right after the event.
 	const painted = await links.evaluateAll(() => {
 		window.dispatchEvent(new Event("beforeprint"))
-		const rows = [...document.querySelectorAll("main a")].filter(
+		const rows = [...document.links].filter(
 			link => link.ariaLabel?.startsWith("Open Budget Virt ") && link.getClientRects().length,
 		)
 		return rows.filter(row => {
