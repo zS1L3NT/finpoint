@@ -50,12 +50,24 @@ db.on("close", () => {
 	revision++
 })
 
+// A stale build stays failed, for its readers to start over; any other failure is tried again.
 const once = <T>(make: () => Promise<T>) => {
 	let made: Promise<T> | undefined
-	return () => (made ??= make())
+	return () =>
+		(made ??= make().catch(error => {
+			if (!(error instanceof StaleSnapshot)) made = undefined
+			throw error
+		}))
+}
+
+const demand = () => {
+	let arrive = () => {}
+	const arrived = new Promise<void>(resolve => (arrive = resolve))
+	return { arrived, arrive }
 }
 
 let waiting = 0
+let reader = demand()
 
 function build(): Snapshot {
 	const born = revision
@@ -63,7 +75,7 @@ function build(): Snapshot {
 		() => {
 			if (born !== revision) throw new StaleSnapshot()
 		},
-		() => !waiting,
+		() => (waiting ? undefined : reader.arrived),
 	)
 	const tables = once(() => loadSuggestionTables(turn))
 	const model = once(async () => createModel(await tables(), turn))
@@ -94,7 +106,7 @@ export async function readSnapshot<T>(
 	read: (snapshot: Snapshot) => Promise<T>,
 	{ ahead = false } = {},
 ): Promise<T> {
-	if (!ahead) waiting++
+	if (!ahead && waiting++ === 0) reader.arrive()
 	try {
 		for (;;) {
 			if (current?.revision !== revision) current = build()
@@ -105,6 +117,6 @@ export async function readSnapshot<T>(
 			}
 		}
 	} finally {
-		if (!ahead) waiting--
+		if (!ahead && --waiting === 0) reader = demand()
 	}
 }

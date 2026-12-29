@@ -1,0 +1,12 @@
+diff --git a/src/logic/suggestion-snapshot.ts b/src/logic/suggestion-snapshot.ts
+--- a/src/logic/suggestion-snapshot.ts
++++ b/src/logic/suggestion-snapshot.ts
+@@ -55,7 +55,7 @@
+ 	let made: Promise<T> | undefined
+ 	return () =>
+ 		(made ??= make().catch(error => {
+-			if (!(error instanceof StaleSnapshot)) made = undefined
++			if (error instanceof StaleSnapshot) made = undefined
+ 			throw error
+ 		}))
+ }

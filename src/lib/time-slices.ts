@@ -46,15 +46,20 @@ export type Turn = () => Promise<void>
 
 /**
  * `afterYield` runs each time the thread comes back, and may throw to stop the loop. While
- * `background()` holds, the loop waits for an idle period instead of the next task.
+ * nobody waits for the loop, `untilWanted` returns a promise that resolves when somebody does,
+ * and the loop resumes in an idle period, or in the next task once it is wanted.
  */
-export function timeSlices(afterYield?: () => void, background: () => boolean = () => false): Turn {
+export function timeSlices(
+	afterYield?: () => void,
+	untilWanted: () => Promise<void> | undefined = () => undefined,
+): Turn {
 	let started = performance.now()
 	let budget = SLICE_MS
 	return async () => {
-		const inBackground = background()
-		if (performance.now() - started < budget && !inputPending(inBackground)) return
-		if (inBackground) budget = await idlePeriod()
+		const wanted = untilWanted()
+		if (performance.now() - started < budget && !inputPending(!!wanted)) return
+		if (wanted)
+			budget = await Promise.race([idlePeriod(), wanted.then(nextTask).then(() => SLICE_MS)])
 		else {
 			await nextTask()
 			budget = SLICE_MS

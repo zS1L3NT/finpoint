@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { liveQuery } from "dexie"
+import Dexie, { liveQuery } from "dexie"
 import { DateTime } from "luxon"
 import { type AllocationRow, db, type RecordRow, type StatementRow } from "@/data/db"
 import { exportData } from "@/data/export-import"
@@ -1367,6 +1367,43 @@ test("Suggestions: warming them up waits for an idle browser, and an answer bein
 	} finally {
 		Reflect.deleteProperty(globalThis, "scheduler")
 		Reflect.deleteProperty(globalThis, "requestIdleCallback")
+	}
+})
+
+test("Suggestions: an answer asked for during a warm-up does not wait for the browser to be idle", {
+	timeout: 30_000,
+}, async () => {
+	await db.statements.bulkAdd(
+		Array.from({ length: 700 }, (_, i) =>
+			statement(`NOODLE HOUSE ${i}`, { datetime: "2026-05-01 12:00" }),
+		),
+	)
+	let asleep = () => {}
+	const waitsForIdle = new Promise<void>(resolve => (asleep = resolve))
+	// A browser that is never idle.
+	Object.assign(globalThis, { requestIdleCallback: () => asleep() })
+	Object.assign(globalThis.navigator, { scheduling: { isInputPending: () => true } })
+	try {
+		void prepareSuggestions()
+		await waitsForIdle
+		expect(await recordSuggestions({ statementIds: [] })).toBeDefined()
+	} finally {
+		Reflect.deleteProperty(globalThis, "requestIdleCallback")
+		Reflect.deleteProperty(globalThis.navigator, "scheduling")
+	}
+})
+
+test("Suggestions: after a read of the database fails once, the next request answers", async () => {
+	const read = db.categories.toArray
+	db.categories.toArray = () => {
+		db.categories.toArray = read
+		return Dexie.Promise.reject(new Error("The disk did not answer."))
+	}
+	try {
+		await expect(recordSuggestions({ statementIds: [] })).rejects.toThrow("did not answer")
+		expect(await recordSuggestions({ statementIds: [] })).toBeDefined()
+	} finally {
+		db.categories.toArray = read
 	}
 })
 
