@@ -165,7 +165,17 @@ test("Core Accounts: several currencies under another base are the same in both"
 		},
 	})
 	expect(heldMoney(account)).toEqual({ amount: 883.2 })
+	expect(heldMoney(account, "USD")).toMatchObject({ amount: 650, native_amount: 0.5 })
+	expect(heldMoney(account, "EUR")).toEqual({ amount: 0, currency: "EUR", native_amount: 0 })
+	const held = (balance: number, amount: number, native_amount: number) =>
+		holdings({ balance, currencies: [{ currency: "USD", amount, native_amount }] }).map(
+			money => money.currency,
+		)
 	expect(holdings(account).map(m => m.currency)).toEqual([undefined, "JPY", "USD"])
+	expect(held(5, 5, 1)).toEqual(["USD"])
+	expect(held(0, 0, 0)).toEqual([undefined])
+	expect(held(5, 0, 1)).toEqual([undefined, "USD"])
+	expect(holdings({ balance: 0 })).toEqual([{ amount: 0 }])
 })
 
 test("Core Accounts: the dense workspace answers the same in both", async () => {
@@ -333,6 +343,10 @@ test("Core Account writes: each refusal is the same in both, and names the base 
 	}
 	expect((await create(bad))?.errors).toEqual(errors)
 	expect((await update(dbs, bad))?.errors).toEqual(errors)
+	const half = { currencies: [{ currency: "CNY" as const, native_amount: 5 }] }
+	expect((await update(dbs, half))?.errors).toEqual({
+		"currencies.CNY.amount": ["Enter a valid amount."],
+	})
 	expect((await update("gone", bad))?.message).toBe("Account not found.")
 })
 
@@ -400,7 +414,7 @@ test("Core Statement writes: the Account decides the status, and an edit moves i
 		native_amount: -1100,
 	})
 
-	await update("id-001", { account_id: uob, description: MASKED })
+	await update("id-001", { account_id: ` ${uob} `, description: MASKED })
 	expect(row("id-001")).toMatchObject({ account_id: uob, description: CARD, is_pending: 1 })
 	await update("id-002", { account_id: "purse" })
 	expect(row("id-002")).toEqual({

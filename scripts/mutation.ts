@@ -75,7 +75,7 @@ export const TARGETS: Record<string, string[]> = {
 	similarity: ["suggestions", "duplicates", "pending-copies"],
 	"statement-enrichment": ["statements", "incomplete-records", "record-currency"],
 	"statement-rules": ["statement-rules", "secondary-baseline"],
-	statements: ["statements", "core-accounts"],
+	statements: ["statements", "core-accounts", "filter-params"],
 	"suggestion-accuracy": ["suggestions"],
 	"suggestion-engine": ["suggestions"],
 	"suggestion-learner": ["suggestions"],
