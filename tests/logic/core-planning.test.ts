@@ -278,6 +278,10 @@ test("Core Budget writes: create, edit and delete leave the same workspace, and 
 	expect(rows().budgets.map(b => b.id)).toEqual(["id-001", automatic, manual])
 	expect([linked(manual).length, linked(automatic).length]).toEqual([2, 3])
 
+	const day = { start_date: "2026-10-05", end_date: "2026-10-05" }
+	await create({ name: "One day", amount: 1, ...day, automatic: true })
+	expect(linked("id-003")).toEqual(["t1-r-groceries", "t1-r-saving"])
+
 	expect((await update("gone", { name: "X", amount: 1, ...october }))?.message).toBe(
 		"Budget not found.",
 	)
@@ -322,6 +326,15 @@ test("Core Budget writes: attaching is all or none and detaching ignores what is
 	expect((await attach("gone", ["gone"]))?.message).toBe("Budget not found.")
 	expect(await attach("gone", [])).toBeUndefined()
 	expect(linked()).toHaveLength(4)
+
+	const { partiallyAllocated } = IDS.records
+	expect(rows().budget_records).toContainEqual({
+		budget_id: automatic,
+		record_id: partiallyAllocated,
+	})
+	await attach(manual, [partiallyAllocated])
+	expect(linked()).toContain(partiallyAllocated)
+	await detach(manual, [partiallyAllocated])
 
 	await detach(manual, [split, split, "gone"])
 	await detach("gone", [zero])
