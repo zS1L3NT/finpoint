@@ -3,11 +3,13 @@
 // in installed PWAs) goes to the /api/auth/* broker, and the lasting grant sits sealed in an
 // httpOnly cookie, never in JS. Needs NEXT_PUBLIC_GOOGLE_CLIENT_ID.
 
-import { CHANGE_FILE_PREFIX, changeFileName } from "@/core/change-files"
+import * as drive from "@/lib/drive-files"
+import { BACKUP_FILE, type ChangeFile, type DriveFileMeta, driveRequest } from "@/lib/drive-files"
 import { pathDataSettings } from "@/routes"
 
+export type { ChangeFile, DriveFileMeta } from "@/lib/drive-files"
+
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
-const DRIVE_FILENAME = "finpoint-backup.json"
 const REDIRECT_STATE_KEY = "finpoint_drive_oauth"
 const REDIRECT_STATE_TTL_MS = 10 * 60_000
 const OAUTH_QUERY_KEYS = [
@@ -334,8 +336,6 @@ export async function disconnectDrive(): Promise<void> {
 	cachedToken = null
 }
 
-export type DriveFileMeta = { id: string; modifiedTime: string; size?: string }
-
 let clockSkewMs = 0
 
 /** Device clock minus true time, learned from Google's Date header. */
@@ -347,10 +347,7 @@ export function getClockSkewMs(): number {
 export const driveTime = () => new Date(Date.now() - clockSkewMs).toISOString()
 
 async function driveResponse(path: string, token: string, init?: RequestInit) {
-	const response = await fetch(`https://www.googleapis.com${path}`, {
-		...init,
-		headers: { Authorization: `Bearer ${token}`, ...(init?.headers ?? {}) },
-	})
+	const response = await driveRequest(token, path, init)
 	const serverDate = response.headers.get("date")
 	if (serverDate) {
 		const skew = Date.now() - Date.parse(serverDate)
@@ -372,32 +369,13 @@ async function driveFetch(path: string, token: string, init?: RequestInit) {
 	return response
 }
 
-export async function findBackupFile(token: string): Promise<DriveFileMeta | null> {
-	const query = encodeURIComponent(
-		`name = '${DRIVE_FILENAME}' and 'appDataFolder' in parents and trashed = false`,
-	)
-	const response = await driveFetch(
-		`/drive/v3/files?q=${query}&spaces=appDataFolder&fields=files(id,modifiedTime,size)&pageSize=1`,
-		token,
-	)
-	const parsed = (await response.json()) as { files?: DriveFileMeta[] }
-	return parsed.files?.[0] ?? null
-}
+const sender = (token: string) => (path: string, init?: RequestInit) =>
+	driveFetch(path, token, init)
+
+export const findBackupFile = (token: string) => drive.findFile(sender(token), BACKUP_FILE)
 
 export async function downloadBackupFile(token: string, id: string): Promise<string> {
-	const response = await driveFetch(`/drive/v3/files/${id}?alt=media`, token)
-	return response.text()
-}
-
-function multipartUpload(metadata: { name: string; parents: string[] }, text: string): RequestInit {
-	const boundary = `finpoint-${crypto.randomUUID()}`
-	return {
-		method: "POST",
-		headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
-		body:
-			`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
-			`--${boundary}\r\nContent-Type: application/json\r\n\r\n${text}\r\n--${boundary}--`,
-	}
+	return (await drive.downloadFile(sender(token), id)).text()
 }
 
 const SAVED_FIELDS = "id,modifiedTime,size"
@@ -415,10 +393,11 @@ export async function uploadBackupFile(
 		)
 		return (await response.json()) as DriveFileMeta
 	}
-	const response = await driveFetch(
-		`/upload/drive/v3/files?uploadType=multipart&fields=${SAVED_FIELDS}`,
-		token,
-		multipartUpload({ name: DRIVE_FILENAME, parents: ["appDataFolder"] }, text),
+	const response = await drive.createFile(
+		sender(token),
+		BACKUP_FILE,
+		text,
+		`&fields=${SAVED_FIELDS}`,
 	)
 	return (await response.json()) as DriveFileMeta
 }
@@ -426,16 +405,6 @@ export async function uploadBackupFile(
 export async function getFileMeta(token: string, id: string): Promise<DriveFileMeta> {
 	const response = await driveFetch(`/drive/v3/files/${id}?fields=${SAVED_FIELDS}`, token)
 	return (await response.json()) as DriveFileMeta
-}
-
-export type ChangeFile = {
-	/** Drive's id of the file, not the change's. */
-	id: string
-	name: string
-	savedAt: string
-	bytes: number
-	/** When a device was first about to apply it. */
-	claimedAt: string | null
 }
 
 /** A change file's response, or null once the file is gone. */
@@ -446,59 +415,26 @@ async function changeFetch(path: string, token: string, init?: RequestInit) {
 	return response
 }
 
-type ListedFile = {
-	id: string
-	name?: string
-	createdTime?: string
-	size?: string
-	appProperties?: { claimed_at?: string }
-}
+const changeSender = (token: string) => (path: string, init?: RequestInit) =>
+	changeFetch(path, token, init)
 
 /** Every change file, oldest first. */
-export async function listChangeFiles(token: string): Promise<ChangeFile[]> {
-	const query = encodeURIComponent(
-		`name contains '${CHANGE_FILE_PREFIX}' and 'appDataFolder' in parents and trashed = false`,
-	)
-	const fields = "nextPageToken,files(id,name,createdTime,size,appProperties)"
-	const listed: ListedFile[] = []
-	let page = ""
-	do {
-		const response = await changeFetch(
-			`/drive/v3/files?q=${query}&spaces=appDataFolder&orderBy=createdTime&fields=${fields}&pageSize=1000${page}`,
-			token,
-		)
+export function listChangeFiles(token: string): Promise<ChangeFile[]> {
+	return drive.listChangeFiles(async path => {
+		const response = await changeFetch(path, token)
 		if (!response) throw new Error("Google Drive request failed.")
-		const body = (await response.json()) as { files?: ListedFile[]; nextPageToken?: string }
-		listed.push(...(body.files ?? []))
-		page = body.nextPageToken ? `&pageToken=${encodeURIComponent(body.nextPageToken)}` : ""
-	} while (page)
-	return listed.flatMap(({ id, name, createdTime, size, appProperties }) =>
-		name && createdTime && name.startsWith(CHANGE_FILE_PREFIX)
-			? [
-					{
-						id,
-						name,
-						savedAt: createdTime,
-						bytes: Number(size ?? 0),
-						claimedAt: appProperties?.claimed_at ?? null,
-					},
-				]
-			: [],
-	)
+		return response
+	})
 }
 
 /** Adds a change file beside the backup. */
 export async function createChangeFile(token: string, changeId: string, text: string) {
-	await changeFetch(
-		"/upload/drive/v3/files?uploadType=multipart",
-		token,
-		multipartUpload({ name: changeFileName(changeId), parents: ["appDataFolder"] }, text),
-	)
+	await drive.createChangeFile(changeSender(token), changeId, text)
 }
 
 /** A change file's text, or null once the file is gone. */
 export async function readChangeFile(token: string, id: string): Promise<string | null> {
-	return (await changeFetch(`/drive/v3/files/${id}?alt=media`, token))?.text() ?? null
+	return (await drive.downloadFile(changeSender(token), id))?.text() ?? null
 }
 
 /** Marks a change file as about to be applied. False once the file is gone. */
