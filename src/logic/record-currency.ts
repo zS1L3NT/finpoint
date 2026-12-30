@@ -5,7 +5,9 @@
 // one; a Statement in another currency than the Record's has no rate between them, so only the
 // user knows its amount.
 
+import * as core from "@/core/currencies"
 import {
+	baseCurrency,
 	type ForeignCurrency,
 	formatMoney,
 	type Money,
@@ -26,9 +28,8 @@ export function usualRecordCurrency(statements: Money[]): ForeignCurrency | unde
 	return foreign.size === 1 && sumMoney(statements).amount ? [...foreign][0] : undefined
 }
 
-/** A base amount of this Statement in the Statement's own currency. */
-export const nativeShare = ({ amount, currency, native_amount = 0 }: Money, share: number) =>
-	currency && amount ? roundCurrency((share * native_amount) / amount, currency) : 0
+const nativeShare = (statement: Money, share: number) =>
+	core.nativeShare(statement, share, baseCurrency())
 
 /** What a Statement has left to allocate, with what the Record being edited already has of it. */
 export function moneyLeft(statement: Allocable, own?: Money): Money {

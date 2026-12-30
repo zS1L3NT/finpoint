@@ -5,6 +5,12 @@
 // active, but a Record keeps an archived one; an Allocation may run against its Statement and take it
 // over, but a Statement with nothing left takes no new one (D-106); People list by frequency (D-079).
 
+import { inPeriod, inputToStored } from "@/core/dates"
+import {
+	allocableAmount,
+	allocableNativeAmount,
+	isOverAllocated,
+} from "@/core/statement-allocations"
 import {
 	type AllocationRow,
 	type CategoryRow,
@@ -42,13 +48,10 @@ import { loadLocations, placeLocation, pruneLocations } from "@/logic/locations"
 import { pendingPairs } from "@/logic/pending-copies"
 import { resolveRecordChoices } from "@/logic/record-choices"
 import { inferRecordDatetime } from "@/logic/record-defaults"
-import { inPeriod, inputToStored, newId } from "@/logic/shared"
+import { newId } from "@/logic/shared"
 import {
-	allocableAmount,
-	allocableNativeAmount,
 	compareStatements,
 	enrichStatement,
-	isOverAllocated,
 	tallyStatementAllocations,
 } from "@/logic/statement-enrichment"
 import { ValidationError, Validator } from "@/logic/validate"
@@ -707,7 +710,7 @@ export async function createMatchingRecords(
 			const money = {
 				amount,
 				currency: statement.currency,
-				native_amount: allocableNativeAmount(statement, totals),
+				native_amount: allocableNativeAmount(statement, totals, baseCurrency()),
 			}
 			await createRecord({
 				...details,

@@ -1,4 +1,4 @@
-// Owns: shared pure helpers for the logic layer: ids, money in integer cents, datetime shapes.
+// Owns: shared pure helpers for the logic layer: ids, money in integer cents, sync times.
 
 export function toCents(value: number | string): number {
 	const raw = String(value).trim()
@@ -25,16 +25,6 @@ export function pairIds(a: string, b: string): [string, string] {
 
 export function pairKey(a: string, b: string) {
 	return JSON.stringify(pairIds(a, b))
-}
-
-/** "yyyy-MM-ddTHH:mm" (form input) -> "yyyy-MM-dd HH:mm" (stored). */
-export function inputToStored(input: string): string {
-	return input.replace("T", " ")
-}
-
-export function inPeriod(datetime: string, period: { start_date: string; end_date: string }) {
-	const day = datetime.slice(0, 10)
-	return period.start_date <= day && day <= period.end_date
 }
 
 /** True when the Drive copy postdates the last sync. skewMs corrects a wrong

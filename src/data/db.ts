@@ -1,6 +1,22 @@
-// Owns: the IndexedDB schema (Dexie): row types, the `db` instance and every versioned migration.
+// Owns: the IndexedDB schema (Dexie): the `db` instance and every versioned migration. The row types
+// are core's, and are exported here for the modules that read tables.
 
 import Dexie, { type Table } from "dexie"
+import type {
+	AccountRow,
+	AllocationRow,
+	AnalyticsMonthRow,
+	BudgetRecordRow,
+	BudgetRow,
+	CategoryRow,
+	DuplicateDismissalRow,
+	LocationRow,
+	MonthlyBudgetAmountRow,
+	MonthlyBudgetDefaultRow,
+	MonthlyBudgetRow,
+	RecordRow,
+	StatementRow,
+} from "@/core/rows"
 import { splitAccountCurrencies } from "@/data/account-currencies"
 import { migrateRecordChoices } from "@/data/record-choices"
 import {
@@ -10,118 +26,19 @@ import {
 } from "@/data/record-places"
 import { DEFAULT_LOCATION, DEFAULT_SETTINGS } from "@/data/settings"
 import { hashLegacySnapshot, hashSnapshot } from "@/data/snapshot-hash"
-import type { AnalyticsTreatment } from "@/lib/analytics"
-import type { ForeignMoney, Money } from "@/lib/currencies"
-import type { LocationNode } from "@/lib/locations"
-import type { MonthlyBudgetChoice, StatementRule, TreatmentChoice } from "@/types"
+import type { StatementRule } from "@/types"
 
-export type AccountRow = {
-	id: string
-	name: string
-	/** What it opened with in the base currency. */
-	opening_balance: number
-	/** What it opened with in each other currency; absent when it has none. */
-	opening_currencies?: ForeignMoney[]
-	/** ISO timestamp; null while the Account is open. */
-	closed_at: string | null
-	readonly origin?: "imported" | "manual"
-	bank: string
-}
-
-export type StatementRow = Money & {
-	id: string
-	account_id: string
-	/** "yyyy-MM-dd HH:mm" */
-	datetime: string
-	description: string
-	index: number
-	/** 0 | 1 (boolean stored as number so it can be indexed) */
-	is_pending: number
-}
-
-type DuplicateDismissalRow = { statement_id: string; other_statement_id: string }
-
-export type CategoryRow = {
-	id: string
-	name: string
-	icon: string
-	color: string
-	parent_category_id: string | null
-	analytics_treatment: AnalyticsTreatment
-	default_monthly_budget_id: string | null
-}
-
-/** One level of the Location tree; a parent is always a more outer type. */
-type LocationRow = LocationNode
-
-export type RecordRow = Money & {
-	id: string
-	title: string
-	people: string[]
-	/** The innermost Location. */
-	location_id: string | null
-	/** Set only when the Record went from `location_id` to somewhere else. */
-	to_location_id: string | null
-	description: string | null
-	/** "yyyy-MM-dd HH:mm" */
-	datetime: string
-	category_id: string
-	treatment_choice: TreatmentChoice
-	monthly_budget_choice: MonthlyBudgetChoice
-	revision: number
-}
-
-/** Its currency is its Record's, whatever the Statement's is. */
-export type AllocationRow = Money & {
-	statement_id: string
-	record_id: string
-}
-
-type BudgetRow = {
-	id: string
-	name: string
-	amount: number
-	/** "yyyy-MM-dd" */
-	start_date: string
-	/** "yyyy-MM-dd" */
-	end_date: string
-	automatic: boolean
-}
-
-type BudgetRecordRow = {
-	budget_id: string
-	record_id: string
-}
-
-export type MonthlyBudgetRow = {
-	id: string
-	name: string
-	color: string
-	display_order: number
-	archived: boolean
-}
-
-export type MonthlyBudgetDefaultRow = {
-	monthly_budget_id: string
-	/** "yyyy-MM-dd" (first of month) */
-	effective_month: string
-	amount: number | null
-}
-
-export type MonthlyBudgetAmountRow = {
-	monthly_budget_id: string
-	/** "yyyy-MM-dd" (first of month) */
-	month: string
-	amount: number | null
-}
-
-export type AnalyticsMonthRow = {
-	/** "yyyy-MM-dd" (first of month) */
-	month: string
-	coverage: string
-	covered_through: string | null
-	excluded_from_comparisons: boolean
-}
+export type {
+	AccountRow,
+	AllocationRow,
+	AnalyticsMonthRow,
+	CategoryRow,
+	MonthlyBudgetAmountRow,
+	MonthlyBudgetDefaultRow,
+	MonthlyBudgetRow,
+	RecordRow,
+	StatementRow,
+} from "@/core/rows"
 
 type MetaRow = {
 	key: string

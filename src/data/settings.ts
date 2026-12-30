@@ -1,21 +1,12 @@
-// Owns: Settings storage: the FinpointSettings shape, its defaults and the single settings row.
+// Owns: Settings storage: its defaults and the single settings row.
 // Invariants: the default page size is 25 until changed (D-003); settings join the sync hash
 // only once one differs from its default (snapshot-hash.ts).
 
+import type { FinpointSettings } from "@/core/rows"
 import { db } from "@/data/db"
-import { type Currency, DEFAULT_BASE_CURRENCY, isCurrency } from "@/lib/currencies"
+import { DEFAULT_BASE_CURRENCY, isCurrency } from "@/lib/currencies"
 
-export type FinpointSettings = {
-	default_filter_start_date: string | null
-	default_filter_end_date_today: boolean
-	default_page_size: number
-	/** Hidden wherever a Location is shown, so everyday places stay short. */
-	default_location_country: string | null
-	/** A city inside the default country, hidden the same way. */
-	default_location_city: string | null
-	/** The name of the currency every total is in. Changing it converts nothing. */
-	base_currency: Currency
-}
+export type { FinpointSettings }
 
 /** Records made before Locations had defaults left Singapore out. */
 export const DEFAULT_LOCATION = { country: "Singapore", city: "Singapore" }
@@ -28,11 +19,6 @@ export const DEFAULT_SETTINGS: FinpointSettings = {
 	default_location_city: DEFAULT_LOCATION.city,
 	base_currency: DEFAULT_BASE_CURRENCY,
 }
-
-export const locationDefaults = (settings: FinpointSettings) => ({
-	country: settings.default_location_country,
-	city: settings.default_location_country ? settings.default_location_city : null,
-})
 
 export function hasCustomSettings(settings: Partial<FinpointSettings>): boolean {
 	return (

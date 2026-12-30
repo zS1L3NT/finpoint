@@ -7,6 +7,7 @@
 // currency and the amount in it, on the same side of zero;
 // `exclude_closed` hides Closed Accounts' Statements unless `account_id` names the Account.
 
+import { inputToStored } from "@/core/dates"
 import { db } from "@/data/db"
 import type { Money } from "@/lib/currencies"
 import { round2 } from "@/lib/utils"
@@ -15,7 +16,7 @@ import { duplicateStatementIds, removeStatementDismissals } from "@/logic/duplic
 import { defineFilters, type ParamSource, parseFilters } from "@/logic/filter-params"
 import { pairStatements, separatePairs } from "@/logic/pending-copies"
 import { createRecord, enrichRecords, type RecordDraft, recordWriteTables } from "@/logic/records"
-import { inputToStored, newId } from "@/logic/shared"
+import { newId } from "@/logic/shared"
 import {
 	compareStatements,
 	enrichStatements,

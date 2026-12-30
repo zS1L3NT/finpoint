@@ -3,8 +3,9 @@
 // Invariants: a typed tree of Place, Area, City and Country, each with one parent (D-069);
 // placeLocation runs inside a write transaction that includes db.locations.
 
+import { locationDefaults } from "@/core/locations"
 import { db } from "@/data/db"
-import { locationDefaults, readSettings } from "@/data/settings"
+import { readSettings } from "@/data/settings"
 import { type LocationDefaults, LocationIndex, type LocationPart } from "@/lib/locations"
 import { newId } from "@/logic/shared"
 import { ValidationError } from "@/logic/validate"

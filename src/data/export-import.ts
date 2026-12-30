@@ -10,6 +10,7 @@
 
 import Dexie from "dexie"
 import { DateTime } from "luxon"
+import { TABLES, type TableName } from "@/core/rows"
 import { splitAccountCurrencies } from "@/data/account-currencies"
 import { type AccountRow, db, withoutActionModes } from "@/data/db"
 import { migrateRecordChoices } from "@/data/record-choices"
@@ -33,25 +34,6 @@ import { timeSlices } from "@/lib/time-slices"
 import type { RuleField } from "@/types"
 
 export const EXPORT_VERSION = 14
-
-const TABLES = [
-	"statement_rules",
-	"accounts",
-	"statements",
-	"duplicate_dismissals",
-	"categories",
-	"locations",
-	"records",
-	"allocations",
-	"budgets",
-	"budget_records",
-	"monthly_budgets",
-	"monthly_budget_defaults",
-	"monthly_budget_amounts",
-	"analytics_months",
-] as const
-
-type TableName = (typeof TABLES)[number]
 
 export const SYNC_TABLES = [...TABLES, "settings"] as const
 

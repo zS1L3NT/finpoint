@@ -4,11 +4,13 @@
 // a card number shows as XXXX-XXXX-XXXX-1234 wherever a description is shown or searched (D-009);
 // the order is newest first (D-044).
 
+import * as core from "@/core/statement-allocations"
+import { allocableAmount, type StatementTotals } from "@/core/statement-allocations"
 import { type AccountRow, type AllocationRow, db, type StatementRow } from "@/data/db"
-import { addForeign, type ForeignMoney, roundCurrency } from "@/lib/currencies"
-import { round2 } from "@/lib/utils"
+import { baseCurrency } from "@/lib/currencies"
 import { type PendingPair, pendingPairs } from "@/logic/pending-copies"
-import { nativeShare } from "@/logic/record-currency"
+
+export { hasAllocable, isOverAllocated, type StatementTotals } from "@/core/statement-allocations"
 
 const CARD_NUMBER = /\b\d{4}-\d{4}-\d{4}-(\d{4})\b/g
 
@@ -23,48 +25,11 @@ export function unmaskDescription(edited: string, stored: string): string {
 	)
 }
 
-export type StatementTotals = Map<string, { sum: number; count: number; foreign?: ForeignMoney[] }>
+export const tallyStatementAllocations = (allocations: AllocationRow[]) =>
+	core.tallyStatementAllocations(allocations, baseCurrency())
 
-export function tallyStatementAllocations(allocations: AllocationRow[]): StatementTotals {
-	const totals: StatementTotals = new Map()
-	for (const allocation of allocations) {
-		const entry: { sum: number; count: number; foreign?: ForeignMoney[] } = totals.get(
-			allocation.statement_id,
-		) ?? { sum: 0, count: 0 }
-		entry.sum = round2(entry.sum + allocation.amount)
-		entry.count++
-		if (allocation.currency) entry.foreign = addForeign(entry.foreign ?? [], allocation)
-		totals.set(allocation.statement_id, entry)
-	}
-	return totals
-}
-
-export function allocableAmount(statement: StatementRow, totals: StatementTotals) {
-	return round2(statement.amount - (totals.get(statement.id)?.sum ?? 0))
-}
-
-/** What is left in the Statement's own currency; base Allocations count at the Statement's rate. */
-export function allocableNativeAmount(statement: StatementRow, totals: StatementTotals) {
-	const { currency, native_amount } = statement
-	if (!currency || native_amount === undefined) return undefined
-	const { sum = 0, foreign = [] } = totals.get(statement.id) ?? {}
-	const same = foreign.find(money => money.currency === currency)
-	return roundCurrency(
-		native_amount -
-			(same?.native_amount ?? 0) -
-			nativeShare(statement, round2(sum - (same?.amount ?? 0))),
-		currency,
-	)
-}
-
-/** Whether what is `left` of a Statement has passed zero: its Allocations add up to more than it. */
-export function isOverAllocated(amount: number, left: number) {
-	return amount === 0 ? left !== 0 : amount * left < 0
-}
-
-export function hasAllocable(statement: StatementRow, totals: StatementTotals) {
-	return allocableAmount(statement, totals) !== 0
-}
+const allocableNativeAmount = (statement: StatementRow, totals: StatementTotals) =>
+	core.allocableNativeAmount(statement, totals, baseCurrency())
 
 export function enrichStatement(
 	statement: StatementRow,
