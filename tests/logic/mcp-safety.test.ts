@@ -394,6 +394,24 @@ test("MCP failures: a Drive error says what to do, and an unconfirmed change say
 	])
 })
 
+test("MCP failures: an error nobody expected, or access that ends during a call, is told in our words", async () => {
+	const { call } = await mcp.connect("token", userOf(await backup()))
+	const during =
+		(answer: 401 | { text: string }): Fault =>
+		({ path }) =>
+			path.includes("finpoint-change-") ? answer : undefined
+	mcp.drive().set({ fault: during({ text: "planted, not JSON" }) })
+	expect(await call("workspace_info")).toMatchObject({
+		isError: true,
+		text: "Finpoint could not do this because of an error on its server. Nothing was changed.",
+	})
+	mcp.drive().set({ fault: during(401) })
+	expect((await call("workspace_info")).text).toBe(
+		"Google no longer accepts Finpoint's sign-in. Ask the user to connect this assistant to Finpoint again.",
+	)
+	expect(mcp.logged).toEqual(["mcp: unexpected", "mcp: drive (401)"])
+})
+
 test("MCP failures: unreadable and hostile change files are passed over, and count towards the limit", async () => {
 	const user = userOf(await backup())
 	const file = (id: string, name: string, text: string) => ({

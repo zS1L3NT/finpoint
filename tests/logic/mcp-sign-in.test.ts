@@ -627,7 +627,13 @@ test("MCP tokens: Google giving less than asked, or nothing, gives the app no to
 		expect(await said(refresh(tokens))).toEqual([...answer])
 		expect(await said(swap(await newCode()))).toEqual([...answer])
 	}
-	const lines = ["mcp: google (500)", "mcp: google (401)"]
+	google().answer = () => "hang up"
+	expect(await said(refresh(tokens))).toEqual([503, "temporarily_unavailable"])
+	expect(await said(swap(await newCode()))).toEqual([503, "temporarily_unavailable"])
+	google().answer = () => [502, "<html>"]
+	expect(await said(refresh(tokens))).toEqual([503, "temporarily_unavailable"])
+	expect(mcp.logged.pop()).toBe("mcp: google (502)")
+	const lines = ["mcp: google (500)", "mcp: google (401)", "mcp: google (0)"]
 	expect(mcp.logged).toEqual(lines.flatMap(line => [line, line]))
 
 	// Google sends the scope and refresh token again only when they change.

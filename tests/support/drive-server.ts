@@ -19,8 +19,10 @@ export type DriveUser = {
 
 export type DriveRequest = { token: string; method: string; path: string }
 
-/** Answers a request in the server's place: a status, or the connection breaks before or during the answer. */
-export type Fault = (request: DriveRequest) => number | "hang up" | "cut off" | undefined
+/** Answers a request in the server's place: a status, a text, or the connection breaks before or during the answer. */
+export type Fault = (
+	request: DriveRequest,
+) => number | "hang up" | "cut off" | { text: string } | undefined
 
 export const driveUser = (text: string, timeZone = "Asia/Singapore"): DriveUser => ({
 	file: { id: "backup", modifiedTime: "2026-10-15T03:00:00.000Z", text },
@@ -53,7 +55,7 @@ export async function driveServer(users: Map<string, DriveUser>) {
 		account: "token",
 		isDeclined: false,
 		/** Changes the next answers to a code or a refresh token. */
-		answer: (tokens: Record<string, unknown>): [number, unknown] => [200, tokens],
+		answer: (tokens: Record<string, unknown>): [number, unknown] | "hang up" => [200, tokens],
 		/** What it was asked for, in order. */
 		asked: [] as { kind: "sign in" | "code" | "refresh"; fields: Record<string, string> }[],
 		/** Access tokens that have ended. */
@@ -106,7 +108,10 @@ export async function driveServer(users: Map<string, DriveUser>) {
 			// `login` is the test's own: it names who signs in when several do at once.
 			const account = fields.login ?? google.account
 			const code = `google-code-${++made}-of-${account}`
-			google.codes.set(code, { account, challenge: fields.code_challenge ?? "" })
+			google.codes.set(code, {
+				account,
+				challenge: `${fields.code_challenge_method} ${fields.code_challenge}`,
+			})
 			back.searchParams.set("code", code)
 		}
 		back.searchParams.set("state", fields.state ?? "")
@@ -119,7 +124,7 @@ export async function driveServer(users: Map<string, DriveUser>) {
 		const kept = google.codes.get(code)
 		google.codes.delete(code)
 		const challenge = createHash("sha256").update(verifier).digest("base64url")
-		return kept?.challenge === challenge ? kept.account : undefined
+		return kept?.challenge === `S256 ${challenge}` ? kept.account : undefined
 	}
 
 	function tokens(body: string, response: ServerResponse) {
@@ -131,14 +136,15 @@ export async function driveServer(users: Map<string, DriveUser>) {
 			: fields.refresh_token?.replace(/^refresh-of-/, "")
 		if (!account || !users.has(account))
 			return send(response, 400, { error: "invalid_grant", error_description: account })
-		const [status, answer] = google.answer({
+		const answered = google.answer({
 			access_token: isCode ? account : `${account}~${++made}`,
 			expires_in: 3599,
 			scope: DRIVE_SCOPE,
 			token_type: "Bearer",
 			...(isCode && { refresh_token: `refresh-of-${account}` }),
 		})
-		send(response, status, answer)
+		if (answered === "hang up") return response.destroy()
+		send(response, ...answered)
 	}
 
 	async function answer(request: IncomingMessage, response: ServerResponse) {
@@ -161,6 +167,7 @@ export async function driveServer(users: Map<string, DriveUser>) {
 			response.write("{", () => request.socket.destroy())
 			return
 		}
+		if (typeof fault === "object") return send(response, 200, fault.text)
 		if (fault) return send(response, fault, { error: { message: `for ${token}` } })
 		const user = google.ended.has(token) ? undefined : users.get(accountOf(token))
 		if (!user) return send(response, 401, { error: { message: `bad token ${token}` } })

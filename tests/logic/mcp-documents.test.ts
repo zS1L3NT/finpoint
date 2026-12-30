@@ -12,9 +12,14 @@ const url = new URL("https://assistant.example/client.json")
 /** A network where every name has these addresses, and every server gives this answer. */
 function network(
 	addresses: string[],
-	answer: { status?: number; chunks?: string[]; end?: boolean } = {},
+	answer: {
+		status?: number
+		chunks?: string[]
+		end?: boolean
+		breaks?: "before" | "during"
+	} = {},
 ) {
-	const { status = 200, chunks = ['{"a":1}'], end = true } = answer
+	const { status = 200, chunks = ['{"a":1}'], end = true, breaks } = answer
 	const seen = { lookups: 0, options: [] as Record<string, unknown>[], isDestroyed: false }
 	const fake = {
 		lookup: async () => {
@@ -31,9 +36,15 @@ function network(
 							seen.isDestroyed = true
 						},
 					})
+					if (breaks === "before") {
+						setTimeout(() => sent.emit("error", new Error("reset")))
+						return
+					}
 					done(response)
 					for (const chunk of chunks) response.emit("data", Buffer.from(chunk))
-					if (end) response.emit("end")
+					if (breaks === "during")
+						setTimeout(() => response.emit("error", new Error("reset")))
+					else if (end) response.emit("end")
 				},
 			})
 			return sent
@@ -115,6 +126,8 @@ test("MCP documents: a redirect, an error, a large body or one that is not JSON 
 	const half = "x".repeat(5 * 1024)
 	expect(await read({ chunks: [`"${half}`, half, '"'], end: false })).toEqual([null, true, 1])
 	expect(await read({ chunks: [`"${half}`, '"'] })).toEqual([half, false, 1])
+	for (const breaks of ["before", "during"] as const)
+		expect(await read({ breaks })).toEqual([null, false, 1])
 	expect(await read({ chunks: ["<html>"] })).toEqual([null, false, 1])
 })
 
