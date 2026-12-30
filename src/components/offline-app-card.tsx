@@ -2,36 +2,37 @@
 
 import { useState } from "react"
 import { UiIcon } from "@/components/icon"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useStandalone } from "@/hooks/use-app-update"
 import type { AppUpdateSnapshot } from "@/lib/app-update"
 import { cn } from "@/lib/utils"
-import type { SyncPresentation } from "@/logic/sync-presentation"
 
 const IS_DEV = process.env.NODE_ENV !== "production"
+const PREVIEW_RELEASE = /^\d{6}\.\d+\.\d+$/
 
 const TONES = {
 	good: { ring: "", tile: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
 	update: {
-		ring: "border-sky-500/30",
+		ring: "ring-sky-500/40",
 		tile: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
 	},
 	offline: {
-		ring: "border-amber-500/40 bg-amber-500/5",
+		ring: "ring-amber-500/40 bg-amber-500/5",
 		tile: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
 	},
 	neutral: { ring: "", tile: "bg-muted text-muted-foreground" },
 }
 
-type Status = { tone: keyof typeof TONES; icon: string; title: string; detail: string }
-type LocalStatus = SyncPresentation["banner"] | null
+type Status = {
+	tone: keyof typeof TONES
+	icon: string
+	spin?: boolean
+	title: string
+	detail: string
+}
 
-function offlineStatus(
-	update: AppUpdateSnapshot,
-	online: boolean,
-	local: LocalStatus,
-	standalone: boolean,
-): Status {
+function offlineStatus(update: AppUpdateSnapshot, online: boolean, standalone: boolean): Status {
 	if (!online)
 		return {
 			tone: "offline",
@@ -46,12 +47,13 @@ function offlineStatus(
 			title: "Update ready",
 			detail: "Applies the next time you open Finpoint, or reload into it now.",
 		}
-	if (update.offlineReady && local)
+	if (update.installing)
 		return {
-			tone: "good",
-			icon: "lucide:circle-check",
-			title: "Saved in this browser, ready offline",
-			detail: `Opens without a connection, even on a flight. ${local.detail}`,
+			tone: "update",
+			icon: "lucide:loader-circle",
+			spin: true,
+			title: "Installing update…",
+			detail: "Downloading the latest version in the background.",
 		}
 	if (update.offlineReady)
 		return {
@@ -69,7 +71,6 @@ function offlineStatus(
 			title: "Saving for offline use…",
 			detail: "Keep Finpoint open until this finishes.",
 		}
-	if (local) return { ...local, tone: "neutral" }
 	return {
 		tone: "neutral",
 		icon: "lucide:info",
@@ -83,7 +84,6 @@ function offlineStatus(
 export default function OfflineAppCard({
 	update,
 	online,
-	local,
 	checking,
 	disabled,
 	onCheckUpdate,
@@ -91,10 +91,8 @@ export default function OfflineAppCard({
 }: {
 	update: AppUpdateSnapshot
 	online: boolean
-	/** Where the data is kept, when Drive is not available and this row is the only status. */
-	local: LocalStatus
 	checking: boolean
-	disabled: boolean
+	disabled?: boolean
 	onCheckUpdate: () => void
 	onApplyUpdate: () => void
 }) {
@@ -102,13 +100,16 @@ export default function OfflineAppCard({
 	const [updating, setUpdating] = useState(false)
 
 	if (online && !update.settled) return null
-	const { tone, icon, title, detail } = offlineStatus(update, online, local, standalone)
+	const { tone, icon, spin, title, detail } = offlineStatus(update, online, standalone)
+	const showAction = update.supported && (update.updateReady || (online && !update.installing))
+	const showFooter = Boolean(update.release) || showAction
+	const isPreview = update.release ? PREVIEW_RELEASE.test(update.release) : false
 
 	return (
 		<section
 			aria-label="Finpoint on this device"
 			className={cn(
-				"flex flex-col gap-3 rounded-xl border bg-card px-4 py-3 transition-colors duration-200 ease-out sm:flex-row sm:items-center sm:justify-between",
+				"flex flex-col gap-3 rounded-lg bg-card px-4 py-3.5 ring-1 ring-foreground/10 transition-colors duration-200 ease-out sm:flex-row sm:items-center sm:justify-between",
 				TONES[tone].ring,
 			)}
 		>
@@ -119,7 +120,14 @@ export default function OfflineAppCard({
 						TONES[tone].tile,
 					)}
 				>
-					<UiIcon icon={icon} className="size-4" />
+					<UiIcon
+						icon={icon}
+						className={cn(
+							"size-4",
+							spin &&
+								"animate-spin [animation-duration:2s] motion-reduce:animate-none",
+						)}
+					/>
 				</span>
 				<div
 					key={title}
@@ -129,37 +137,53 @@ export default function OfflineAppCard({
 					<p className="mt-0.5 text-xs text-muted-foreground">{detail}</p>
 				</div>
 			</div>
-			{update.supported && (online || update.updateReady) ? (
-				<div className="flex shrink-0 items-center justify-between gap-3 pl-12 sm:pl-0">
+			{showFooter ? (
+				<div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t pt-3 sm:border-t-0 sm:pt-0">
 					{update.release ? (
-						<span className="text-[0.6875rem] text-muted-foreground">
-							Version{" "}
-							<span className="font-mono" title={`Build ${update.version}`}>
-								{update.release}
+						<div className="flex items-center gap-1.5">
+							<span className="text-xs text-muted-foreground">
+								Version{" "}
+								<span
+									className="font-mono font-medium text-foreground tabular-nums"
+									title={update.version ? `Build ${update.version}` : undefined}
+								>
+									{update.release}
+								</span>
 							</span>
-						</span>
+							{isPreview ? <Badge variant="secondary">Preview</Badge> : null}
+						</div>
 					) : null}
-					{update.updateReady ? (
-						<Button
-							type="button"
-							disabled={updating}
-							onClick={() => {
-								setUpdating(true)
-								onApplyUpdate()
-							}}
-						>
-							{updating ? "Updating…" : "Update now"}
-						</Button>
-					) : (
-						<Button
-							type="button"
-							variant="outline"
-							disabled={disabled || checking}
-							onClick={onCheckUpdate}
-						>
-							{checking ? "Checking…" : "Check for updates"}
-						</Button>
-					)}
+					{showAction ? (
+						update.updateReady ? (
+							<Button
+								type="button"
+								disabled={updating}
+								onClick={() => {
+									setUpdating(true)
+									onApplyUpdate()
+								}}
+							>
+								<UiIcon icon="lucide:download" />
+								{updating ? "Updating…" : "Update now"}
+							</Button>
+						) : (
+							<Button
+								type="button"
+								variant="outline"
+								disabled={disabled || checking}
+								onClick={onCheckUpdate}
+							>
+								<UiIcon
+									icon="lucide:refresh-cw"
+									className={cn(
+										checking &&
+											"animate-spin [animation-duration:2s] motion-reduce:animate-none",
+									)}
+								/>
+								{checking ? "Checking…" : "Check for updates"}
+							</Button>
+						)
+					) : null}
 				</div>
 			) : null}
 		</section>

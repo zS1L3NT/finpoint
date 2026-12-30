@@ -13,6 +13,7 @@ import TextField from "@/components/form/text-field"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
+import OfflineAppCard from "@/components/offline-app-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -34,7 +35,9 @@ import {
 } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
+import { useAppUpdate, useOnline } from "@/hooks/use-app-update"
 import { useSettings } from "@/hooks/use-settings"
+import { applyUpdate, checkForUpdate } from "@/lib/app-update"
 import { baseCurrency, isCurrency } from "@/lib/currencies"
 import { COUNTRY_NAMES } from "@/lib/locations"
 import { cn, pluralize } from "@/lib/utils"
@@ -63,15 +66,52 @@ function learnedSignals(field: RuleField, w: Weights) {
 	].filter(signal => typeof signal === "string")
 }
 
+function SectionHeader({
+	icon,
+	title,
+	description,
+}: {
+	icon: string
+	title: string
+	description?: string
+}) {
+	return (
+		<CardHeader className="flex flex-row items-start gap-3 border-b py-4">
+			<span className="grid size-9 shrink-0 place-items-center rounded-lg border bg-background">
+				<IconifyIcon icon={icon} className="size-4" />
+			</span>
+			<div className="grid min-w-0 flex-1 gap-1">
+				<CardTitle>{title}</CardTitle>
+				{description ? <CardDescription>{description}</CardDescription> : null}
+			</div>
+		</CardHeader>
+	)
+}
+
 export default function SettingsPage() {
 	const settings = useSettings()
 	const categories = useLiveQuery(() => listCategories(), []) ?? []
+	const appUpdate = useAppUpdate()
+	const online = useOnline()
+	const [checkingUpdate, setCheckingUpdate] = useState(false)
 	const [edits, setEdits] = useState<{ startDate?: string; endDateToday?: boolean }>({})
 	const [saving, setSaving] = useState(false)
 	const [pageSizeEdit, setPageSizeEdit] = useState<string>()
 	const [savingPageSize, setSavingPageSize] = useState(false)
 	const [accuracy, setAccuracy] = useState<SuggestionAccuracy | null>(null)
 	const [measuring, setMeasuring] = useState(false)
+
+	const handleCheckUpdate = async () => {
+		setCheckingUpdate(true)
+		try {
+			const hasUpdate = await checkForUpdate()
+			if (!hasUpdate) toast.success("Finpoint is up to date.")
+		} catch {
+			toast.error("Could not check for updates.")
+		} finally {
+			setCheckingUpdate(false)
+		}
+	}
 
 	const savedStartDate = settings?.default_filter_start_date ?? ""
 	const savedEndDateToday = settings?.default_filter_end_date_today ?? false
@@ -132,283 +172,332 @@ export default function SettingsPage() {
 
 	return (
 		<PageContent>
-			<PageHeader title="Settings" subtitle="Defaults and display for this browser." />
+			<PageHeader
+				title="Settings"
+				subtitle="Defaults, display and updates for this browser."
+			/>
 
-			<Card className="max-w-3xl overflow-hidden">
-				<CardHeader className="border-b">
-					<CardTitle>Default filters</CardTitle>
-					<CardDescription>
-						Initial date range for Records and Allocate to Records.
-					</CardDescription>
-				</CardHeader>
-				<CardContent>
-					{settings === undefined ? null : (
-						<div className="grid max-w-md gap-5">
-							<DateField
-								id="default_filter_start_date"
-								label="Default filter start date"
-								value={startDate}
-								placeholder="No default start date"
-								onChange={value =>
-									setEdits(prev => ({
-										...prev,
-										startDate: value === savedStartDate ? undefined : value,
-									}))
-								}
-							/>
-							<FormField
-								id="default_filter_end_date"
-								label="Default filter end date"
-								description="Today hides future-dated Records by default."
-							>
-								<Select
-									value={endDateToday ? "today" : "none"}
-									onValueChange={value =>
-										setEdits(prev => ({
-											...prev,
-											endDateToday:
-												(value === "today") === savedEndDateToday
-													? undefined
-													: value === "today",
-										}))
-									}
-								>
-									<SelectTrigger id="default_filter_end_date" className="w-full">
-										<span className="flex min-w-0 items-center gap-1.5">
-											<IconifyIcon icon="lucide:calendar" />
-											<SelectValue />
-										</span>
-									</SelectTrigger>
-									<SelectContent align="start" variant="filter">
-										<SelectGroup>
-											<SelectItem value="none">
-												No default end date
-											</SelectItem>
-											<SelectItem value="today">Today</SelectItem>
-										</SelectGroup>
-									</SelectContent>
-								</Select>
-							</FormField>
-						</div>
-					)}
-				</CardContent>
-				<CardFooter className="justify-end border-t bg-muted/20">
-					<Button
-						type="button"
-						disabled={!changed || saving}
-						onClick={() => void handleSaveFilters()}
-					>
-						{saving ? "Saving…" : "Save default filters"}
-					</Button>
-				</CardFooter>
-			</Card>
+			<div className="grid max-w-5xl gap-6">
+				<OfflineAppCard
+					update={appUpdate}
+					online={online}
+					checking={appUpdate.checking || checkingUpdate}
+					onCheckUpdate={() => void handleCheckUpdate()}
+					onApplyUpdate={applyUpdate}
+				/>
 
-			<Card className="max-w-3xl overflow-hidden">
-				<CardHeader className="border-b">
-					<CardTitle>Rows per page</CardTitle>
-				</CardHeader>
-				<CardContent>
-					{settings === undefined ? null : (
-						<FormField
-							id="default_page_size"
-							label="Default rows per page"
-							description={`Up to ${MAX_PAGE_SIZE}.`}
-							className="max-w-md"
-						>
-							<div className="flex flex-wrap items-center gap-2">
-								<ToggleGroup
-									type="single"
-									aria-label="Preset rows per page"
-									value={PAGE_SIZES.includes(Number(pageSize)) ? pageSize : ""}
-									onValueChange={value => value && changePageSize(value)}
-								>
-									{PAGE_SIZES.map(size => (
-										<ToggleGroupItem key={size} value={String(size)}>
-											{size}
-										</ToggleGroupItem>
-									))}
-								</ToggleGroup>
-								<Input
-									id="default_page_size"
-									type="number"
-									inputMode="numeric"
-									min={1}
-									max={MAX_PAGE_SIZE}
-									step={1}
-									className="w-24"
-									value={pageSize}
-									onChange={e => changePageSize(e.target.value)}
-								/>
-							</div>
-						</FormField>
-					)}
-				</CardContent>
-				<CardFooter className="justify-end border-t bg-muted/20">
-					<Button
-						type="button"
-						disabled={pageSize === savedPageSize || savingPageSize}
-						onClick={() => void handleSavePageSize()}
-					>
-						{savingPageSize ? "Saving…" : "Save rows per page"}
-					</Button>
-				</CardFooter>
-			</Card>
-
-			<DefaultLocationCard />
-
-			<BaseCurrencyCard />
-
-			<Card className="max-w-3xl overflow-hidden">
-				<CardHeader className="border-b">
-					<CardTitle>Suggestion accuracy</CardTitle>
-					<CardDescription>
-						How often the first suggestion in Create Record matches your choice. Learned
-						on this device.
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="grid gap-5">
-					{accuracy ? (
-						<>
-							<p className="text-sm text-muted-foreground">
-								On your newest {pluralize(accuracy.records, "Record")}, the first
-								suggestion was right{" "}
-								<span className="font-medium text-foreground tabular-nums">
-									{pluralize(
-										accuracy.fields.reduce((sum, f) => sum + f.hits, 0),
-										"time",
-									)}
-								</span>
-								.
-							</p>
-							<ul className="grid gap-5">
-								{accuracy.fields.map(
-									({ field, hits, total, unwanted, misses, weights }) => {
-										const label = RULE_FIELDS.find(
-											f => f.value === field,
-										)?.label
-										const tenths = total ? Math.round((hits / total) * 10) : 0
-										const value = (id: string) =>
-											ruleValueLabel(field, id, categories, undefined)
-										const signals = learnedSignals(field, weights)
-										return (
-											<li key={field} className="grid gap-2">
-												<div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-													<span className="w-20 text-sm font-medium">
-														{label}
-													</span>
-													<span
-														className="flex gap-0.5"
-														role="img"
-														aria-label={`About ${tenths} in 10 right`}
-													>
-														{Array.from({ length: 10 }, (_, i) => (
-															<span
-																key={i}
-																className={cn(
-																	"h-3 w-2 rounded-[2px]",
-																	i < tenths
-																		? "bg-foreground"
-																		: "bg-muted",
-																)}
-															/>
-														))}
-													</span>
-													<span className="text-sm font-medium tabular-nums">
-														{total
-															? `${Math.round((hits / total) * 100)}%`
-															: "-"}
-													</span>
-													<span className="text-xs text-muted-foreground tabular-nums">
-														{hits} of {pluralize(total, "Record")}
-													</span>
-												</div>
-												<div className="grid gap-1.5 text-xs text-muted-foreground @md/page:pl-23">
-													<p className="flex flex-wrap items-center gap-1">
-														{signals.length ? (
-															<>
-																Learned to weigh
-																{signals.map(signal => (
-																	<Badge
-																		key={signal}
-																		variant="secondary"
-																	>
-																		{signal}
-																	</Badge>
-																))}
-															</>
-														) : (
-															"Nothing beyond similar bank text and the Title yet."
-														)}
-													</p>
-													{misses.map(miss => (
-														<p
-															key={`${miss.offered}:${miss.actual}`}
-															className="flex items-start gap-1.5"
-														>
-															<IconifyIcon
-																icon="lucide:x"
-																className="mt-0.5 size-3 shrink-0 text-destructive"
-															/>
-															<span>
-																Wrong{" "}
-																{pluralize(miss.count, "time")}:
-																suggested{" "}
-																<span className="text-foreground line-through decoration-destructive">
-																	{value(miss.offered)}
-																</span>
-																, but you picked{" "}
-																<span className="font-medium text-foreground">
-																	{value(miss.actual)}
-																</span>
-																.
-															</span>
-														</p>
-													))}
-													{unwanted ? (
-														<p className="flex items-start gap-1.5">
-															<IconifyIcon
-																icon="lucide:x"
-																className="mt-0.5 size-3 shrink-0 text-destructive"
-															/>
-															<span>
-																Wrong {pluralize(unwanted, "time")}:
-																suggested something when you left{" "}
-																{label} empty.
-															</span>
-														</p>
-													) : null}
-												</div>
-											</li>
-										)
-									},
-								)}
-							</ul>
-							{accuracy.fields.some(f => f.misses.length) ? (
-								<p className="text-xs text-muted-foreground">
-									Repeated misses can be fixed with a{" "}
-									<Link
-										href={pathStatementRules()}
-										className="underline underline-offset-2"
+				<div className="grid gap-6 lg:grid-cols-2">
+					<Card className="gap-0 py-0">
+						<SectionHeader
+							icon="lucide:calendar-range"
+							title="Default filters"
+							description="Initial date range for Records and Allocate to Records."
+						/>
+						<CardContent className="flex-1 py-4">
+							{settings === undefined ? null : (
+								<div className="grid gap-4">
+									<DateField
+										id="default_filter_start_date"
+										label="Default filter start date"
+										value={startDate}
+										placeholder="No default start date"
+										onChange={value =>
+											setEdits(prev => ({
+												...prev,
+												startDate:
+													value === savedStartDate ? undefined : value,
+											}))
+										}
+									/>
+									<FormField
+										id="default_filter_end_date"
+										label="Default filter end date"
+										description="Today hides future-dated Records by default."
 									>
-										Statement Rule
-									</Link>
-									.
+										<Select
+											value={endDateToday ? "today" : "none"}
+											onValueChange={value =>
+												setEdits(prev => ({
+													...prev,
+													endDateToday:
+														(value === "today") === savedEndDateToday
+															? undefined
+															: value === "today",
+												}))
+											}
+										>
+											<SelectTrigger
+												id="default_filter_end_date"
+												className="w-full"
+											>
+												<span className="flex min-w-0 items-center gap-1.5">
+													<IconifyIcon icon="lucide:calendar" />
+													<SelectValue />
+												</span>
+											</SelectTrigger>
+											<SelectContent align="start" variant="filter">
+												<SelectGroup>
+													<SelectItem value="none">
+														No default end date
+													</SelectItem>
+													<SelectItem value="today">Today</SelectItem>
+												</SelectGroup>
+											</SelectContent>
+										</Select>
+									</FormField>
+								</div>
+							)}
+						</CardContent>
+						<CardFooter className="justify-end border-t bg-muted/20 py-3 [.border-t]:pt-3">
+							<Button
+								type="button"
+								disabled={!changed || saving}
+								onClick={() => void handleSaveFilters()}
+							>
+								{saving ? "Saving…" : "Save default filters"}
+							</Button>
+						</CardFooter>
+					</Card>
+
+					<DefaultLocationCard />
+
+					<BaseCurrencyCard />
+
+					<Card className="gap-0 py-0">
+						<SectionHeader
+							icon="lucide:list"
+							title="Rows per page"
+							description="Applied to every paginated table."
+						/>
+						<CardContent className="flex-1 py-4">
+							{settings === undefined ? null : (
+								<FormField
+									id="default_page_size"
+									label="Default rows per page"
+									description={`Up to ${MAX_PAGE_SIZE}.`}
+								>
+									<div className="flex flex-wrap items-center gap-2">
+										<ToggleGroup
+											type="single"
+											aria-label="Preset rows per page"
+											value={
+												PAGE_SIZES.includes(Number(pageSize))
+													? pageSize
+													: ""
+											}
+											onValueChange={value => value && changePageSize(value)}
+										>
+											{PAGE_SIZES.map(size => (
+												<ToggleGroupItem key={size} value={String(size)}>
+													{size}
+												</ToggleGroupItem>
+											))}
+										</ToggleGroup>
+										<Input
+											id="default_page_size"
+											type="number"
+											inputMode="numeric"
+											min={1}
+											max={MAX_PAGE_SIZE}
+											step={1}
+											className="w-24"
+											value={pageSize}
+											onChange={e => changePageSize(e.target.value)}
+										/>
+									</div>
+								</FormField>
+							)}
+						</CardContent>
+						<CardFooter className="justify-end border-t bg-muted/20 py-3 [.border-t]:pt-3">
+							<Button
+								type="button"
+								disabled={pageSize === savedPageSize || savingPageSize}
+								onClick={() => void handleSavePageSize()}
+							>
+								{savingPageSize ? "Saving…" : "Save rows per page"}
+							</Button>
+						</CardFooter>
+					</Card>
+				</div>
+
+				<Card className="gap-0 py-0">
+					<SectionHeader
+						icon="lucide:sparkles"
+						title="Suggestion accuracy"
+						description="How often the first suggestion in Create Record matches your choice. Learned on this device."
+					/>
+					<CardContent className="grid gap-4 py-4">
+						{accuracy ? (
+							<>
+								<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+									<p className="text-sm text-muted-foreground">
+										On your newest {pluralize(accuracy.records, "Record")}, the
+										first suggestion was right{" "}
+										<span className="font-medium text-foreground tabular-nums">
+											{pluralize(
+												accuracy.fields.reduce((sum, f) => sum + f.hits, 0),
+												"time",
+											)}
+										</span>
+										.
+									</p>
+									<Button
+										type="button"
+										variant="outline"
+										className="shrink-0 self-start sm:self-auto"
+										disabled={measuring}
+										onClick={() => void handleMeasure()}
+									>
+										{measuring ? "Measuring…" : "Measure again"}
+									</Button>
+								</div>
+								<ul className="grid gap-3 md:grid-cols-2">
+									{accuracy.fields.map(
+										({ field, hits, total, unwanted, misses, weights }) => {
+											const label = RULE_FIELDS.find(
+												f => f.value === field,
+											)?.label
+											const tenths = total
+												? Math.round((hits / total) * 10)
+												: 0
+											const value = (id: string) =>
+												ruleValueLabel(field, id, categories, undefined)
+											const signals = learnedSignals(field, weights)
+											return (
+												<li
+													key={field}
+													className="grid content-start gap-2.5 rounded-lg border bg-muted/20 p-3.5"
+												>
+													<div className="flex flex-wrap items-center justify-between gap-2">
+														<span className="text-sm font-medium">
+															{label}
+														</span>
+														<div className="flex items-center gap-2">
+															<span
+																className="flex gap-0.5"
+																role="img"
+																aria-label={`About ${tenths} in 10 right`}
+															>
+																{Array.from(
+																	{ length: 10 },
+																	(_, i) => (
+																		<span
+																			key={i}
+																			className={cn(
+																				"h-2.5 w-1.5 rounded-[2px]",
+																				i < tenths
+																					? "bg-foreground"
+																					: "bg-muted",
+																			)}
+																		/>
+																	),
+																)}
+															</span>
+															<span className="text-sm font-medium tabular-nums">
+																{total
+																	? `${Math.round((hits / total) * 100)}%`
+																	: "-"}
+															</span>
+															<span className="text-xs text-muted-foreground tabular-nums">
+																{hits} of{" "}
+																{pluralize(total, "Record")}
+															</span>
+														</div>
+													</div>
+													<div className="grid gap-1.5 text-xs text-muted-foreground">
+														<p className="flex flex-wrap items-center gap-1">
+															{signals.length ? (
+																<>
+																	Learned to weigh
+																	{signals.map(signal => (
+																		<Badge
+																			key={signal}
+																			variant="secondary"
+																		>
+																			{signal}
+																		</Badge>
+																	))}
+																</>
+															) : (
+																"Nothing beyond similar bank text and the Title yet."
+															)}
+														</p>
+														{misses.map(miss => (
+															<p
+																key={`${miss.offered}:${miss.actual}`}
+																className="flex items-start gap-1.5"
+															>
+																<IconifyIcon
+																	icon="lucide:x"
+																	className="mt-0.5 size-3 shrink-0 text-destructive"
+																/>
+																<span>
+																	Wrong{" "}
+																	{pluralize(miss.count, "time")}:
+																	suggested{" "}
+																	<span className="text-foreground line-through decoration-destructive">
+																		{value(miss.offered)}
+																	</span>
+																	, but you picked{" "}
+																	<span className="font-medium text-foreground">
+																		{value(miss.actual)}
+																	</span>
+																	.
+																</span>
+															</p>
+														))}
+														{unwanted ? (
+															<p className="flex items-start gap-1.5">
+																<IconifyIcon
+																	icon="lucide:x"
+																	className="mt-0.5 size-3 shrink-0 text-destructive"
+																/>
+																<span>
+																	Wrong{" "}
+																	{pluralize(unwanted, "time")}:
+																	suggested something when you
+																	left {label} empty.
+																</span>
+															</p>
+														) : null}
+													</div>
+												</li>
+											)
+										},
+									)}
+								</ul>
+								{accuracy.fields.some(f => f.misses.length) ? (
+									<p className="text-xs text-muted-foreground">
+										Repeated misses can be fixed with a{" "}
+										<Link
+											href={pathStatementRules()}
+											className="underline underline-offset-2"
+										>
+											Statement Rule
+										</Link>
+										.
+									</p>
+								) : null}
+							</>
+						) : (
+							<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+								<p className="text-sm text-muted-foreground">
+									Replays your newest third of Records against earlier history to
+									score suggestions.
 								</p>
-							) : null}
-						</>
-					) : (
-						<p className="text-sm text-muted-foreground">
-							Replays your newest third of Records against earlier history to score
-							suggestions.
-						</p>
-					)}
-				</CardContent>
-				<CardFooter className="justify-end border-t bg-muted/20">
-					<Button type="button" disabled={measuring} onClick={() => void handleMeasure()}>
-						{measuring ? "Measuring…" : accuracy ? "Measure again" : "Measure accuracy"}
-					</Button>
-				</CardFooter>
-			</Card>
+								<Button
+									type="button"
+									className="shrink-0 self-start sm:self-auto"
+									disabled={measuring}
+									onClick={() => void handleMeasure()}
+								>
+									{measuring ? "Measuring…" : "Measure accuracy"}
+								</Button>
+							</div>
+						)}
+					</CardContent>
+				</Card>
+			</div>
 		</PageContent>
 	)
 }
@@ -458,17 +547,15 @@ function DefaultLocationCard() {
 	}
 
 	return (
-		<Card className="max-w-3xl overflow-hidden">
-			<CardHeader className="border-b">
-				<CardTitle>Default Location</CardTitle>
-				<CardDescription>
-					Country and city are left out of Locations inside them, and assumed when
-					omitted.
-				</CardDescription>
-			</CardHeader>
-			<CardContent>
+		<Card className="gap-0 py-0">
+			<SectionHeader
+				icon="lucide:map-pin"
+				title="Default Location"
+				description="Country and city are left out of Locations inside them, and assumed when omitted."
+			/>
+			<CardContent className="flex-1 py-4">
 				{settings === undefined ? null : (
-					<div className="grid max-w-md gap-5">
+					<div className="grid gap-4">
 						<TextField
 							id="default_location_country"
 							label="Default country"
@@ -503,7 +590,7 @@ function DefaultLocationCard() {
 					</div>
 				)}
 			</CardContent>
-			<CardFooter className="justify-end border-t bg-muted/20">
+			<CardFooter className="justify-end border-t bg-muted/20 py-3 [.border-t]:pt-3">
 				<Button
 					type="button"
 					disabled={!changed || saving}
@@ -536,29 +623,26 @@ function BaseCurrencyCard() {
 	}
 
 	return (
-		<Card className="max-w-3xl overflow-hidden">
-			<CardHeader className="border-b">
-				<CardTitle>Base currency</CardTitle>
-				<CardDescription>
-					Every total is in it. A currency an Account already holds is left out.
-				</CardDescription>
-			</CardHeader>
-			<CardContent>
+		<Card className="gap-0 py-0">
+			<SectionHeader
+				icon="lucide:coins"
+				title="Base currency"
+				description="Every total is in it. A currency an Account already holds is left out."
+			/>
+			<CardContent className="flex-1 py-4">
 				{settings === undefined || inUse === undefined ? null : (
-					<div className="max-w-md">
-						<FormField id="base_currency" label="Base currency">
-							<CurrencySelect
-								id="base_currency"
-								value={currency}
-								exclude={code => inUse.has(code)}
-								className="w-full"
-								onChange={setEdit}
-							/>
-						</FormField>
-					</div>
+					<FormField id="base_currency" label="Base currency">
+						<CurrencySelect
+							id="base_currency"
+							value={currency}
+							exclude={code => inUse.has(code)}
+							className="w-full"
+							onChange={setEdit}
+						/>
+					</FormField>
 				)}
 			</CardContent>
-			<CardFooter className="justify-end border-t bg-muted/20">
+			<CardFooter className="justify-end border-t bg-muted/20 py-3 [.border-t]:pt-3">
 				<Button
 					type="button"
 					disabled={!settings || currency === saved}
