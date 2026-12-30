@@ -203,6 +203,104 @@ test("Changes: one based on rows that differ now is refused, for each table with
 	}
 })
 
+test("Changes: deleting or detaching what is already gone is no refusal", () => {
+	const { manual } = IDS.budgets
+	const maker = make()
+	maker.make("category.create", { category: { name: "Spare", icon: "circle", color: "#000000" } })
+	const made = maker.make("statement.create", {
+		statement: {
+			account_id: IDS.accounts.dbs,
+			datetime: "2026-10-12T08:00",
+			description: "Tea",
+			amount: -7,
+		},
+	})
+	const before = maker.view()
+	const linked = before.budget_records.find(link => link.budget_id === manual)
+	const on = <Name extends OperationName>(name: Name, input: OperationInputs[Name]) =>
+		changeMaker(before, now, 50).make(name, input)
+	const changes = [
+		on("budget.detach", { id: manual, record_ids: [linked?.record_id ?? ""] }),
+		on("budget.delete", { id: manual }),
+		on("category.delete", { id: "spare" }),
+		on("statement.delete", { id: `${made.id}-1` }),
+	]
+	for (const change of changes) {
+		const once = replay([change], before)
+		expect([change.operation, kinds([change], once.rows)]).toEqual([
+			change.operation,
+			["applied"],
+		])
+		expect(replay([change], once.rows).rows).toEqual(once.rows)
+	}
+	const recoloured = {
+		...before,
+		categories: before.categories.map(c => ({ ...c, color: "#ffffff" })),
+	}
+	expect(changes[2] && refusal([changes[2]], recoloured)).toBe(STALE)
+})
+
+test("Changes: edits to rows a change was not based on do not refuse it", () => {
+	const { manual, automatic } = IDS.budgets
+	const record = rows.records.find(r => !rows.budget_records.some(l => l.record_id === r.id))
+	const other = rows.records.find(r => r !== record)
+	const attach = make().make("budget.attach", { id: manual, record_ids: [record?.id ?? ""] })
+	const links = [
+		{ budget_id: automatic, record_id: record?.id ?? "" },
+		{ budget_id: manual, record_id: other?.id ?? "" },
+	]
+	expect(
+		kinds([attach], {
+			...rows,
+			budget_records: [
+				...rows.budget_records.filter(l => l.record_id !== other?.id),
+				...links,
+			],
+		}),
+	).toEqual(["applied"])
+
+	const balance = make().make("account.update", {
+		id: IDS.accounts.dbs,
+		account: { name: "DBS", balance: 500, closed: false },
+	})
+	const elsewhere = {
+		id: "elsewhere",
+		account_id: IDS.accounts.uob,
+		datetime: "2026-10-15 10:00",
+		description: "Elsewhere",
+		amount: -20,
+		index: 0,
+		is_pending: 1,
+	}
+	const apart = { ...rows, statements: [...rows.statements, elsewhere] }
+	expect(kinds([balance], apart)).toEqual(["applied"])
+
+	const edit = make().make("record.update", {
+		id: other?.id ?? "",
+		revision: other?.revision ?? 0,
+		draft: purchase("Mine", other?.amount),
+	})
+	const allocation = { statement_id: "elsewhere", record_id: record?.id ?? "", amount: -1 }
+	expect(kinds([edit], { ...apart, allocations: [...rows.allocations, allocation] })).toEqual([
+		"applied",
+	])
+})
+
+test("Changes: a matching create is refused once one of its Statements was allocated", () => {
+	const statement_ids = [IDS.statements.unallocated[2] ?? ""]
+	const { title: _title, ...details } = purchase("Matched")
+	const change = make().make("record.create_matching", {
+		details: { ...details, title: "Matched" },
+		statement_ids,
+	})
+	const taken = {
+		statement_id: statement_ids[0] ?? "",
+		record_id: rows.records[0]?.id ?? "",
+		amount: 0.01,
+	}
+	expect(refusal([change], { ...rows, allocations: [...rows.allocations, taken] })).toBe(STALE)
+})
+
 test("Changes: an entered balance is refused once a Statement moved it, and a rename is not", () => {
 	const id = IDS.accounts.dbs
 	const maker = make()
@@ -427,6 +525,32 @@ test("Change log: it keeps the 20 latest refusals of the last 30 days, each with
 		message: "Select a Category.",
 	})
 	expect(log.handled).toHaveLength(25)
+
+	const { daily } = IDS.monthlyBudgets
+	const archive = make().make("monthly_budget.save", {
+		monthly_budget: {
+			id: daily,
+			name: "Daily",
+			color: "#000000",
+			month: "2026-10-01",
+			amount: 1,
+			scope: "month",
+		},
+	})
+	const input = archive.input as { monthly_budget: object }
+	const inUse = {
+		...rows,
+		categories: rows.categories.map(c => ({
+			...c,
+			name: `${c.name} ${"x".repeat(100)}`,
+			default_monthly_budget_id: daily,
+		})),
+	}
+	const long = {
+		...archive,
+		input: { monthly_budget: { ...input.monthly_budget, archived: true } },
+	}
+	expect(replay([long], inUse).log.refused[0]?.message).toHaveLength(300)
 
 	const later = (days: number) => new Date(NOW.getTime() + days * 86_400_000).toISOString()
 	expect(trimLog(log, later(30)).refused).toHaveLength(20)

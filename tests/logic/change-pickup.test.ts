@@ -354,9 +354,10 @@ test("Pick up: a backup an older app version saved over a handled change does no
 	await load(start)
 	undone()
 	drive.changes = files.map(file => ({ ...file }))
+	const { uploads } = drive
 	await sync()
 	expect(drive.changes).toHaveLength(2)
-	expect(await refusals()).toEqual([])
+	expect(drive.uploads).toBe(uploads)
 	for (const file of drive.changes)
 		file.appProperties = { claimed_at: new Date(clock - 11 * 60_000).toISOString() }
 	for (let i = 0; i < 2; i++) await sync()
@@ -518,6 +519,64 @@ test("Pick up: a change that will not save stops neither the others nor the sync
 	for (let i = 0; i < 2; i++) await sync()
 	expect(await titles()).toEqual(expect.arrayContaining(["Stuck", "Kopi"]))
 	expect(drive.changes).toEqual([])
+})
+
+test("Pick up: a change that depends on one that would not save waits, then both apply", async () => {
+	const maker = await threeChanges()
+	wait(...maker.changes)
+	const full = () => {
+		throw new Error("Disk full")
+	}
+	db.records.hook("creating", full)
+	try {
+		await sync()
+	} finally {
+		db.records.hook("creating").unsubscribe(full)
+	}
+	expect(await refusals()).toEqual([])
+	for (let i = 0; i < 2; i++) await sync()
+	expect(await countOf("Teh")).toBe(1)
+	expect(await refusals()).toEqual([])
+	expect(drive.changes).toEqual([])
+})
+
+test("Pick up: a change is not applied while its file cannot be claimed, and those that depend on it wait", async () => {
+	const maker = await threeChanges()
+	wait(...maker.changes)
+	drive.onRequest = (path, method) => {
+		if (method === "PATCH" && path.includes(`change-${changeId(1)}`))
+			throw new TypeError("Failed to fetch")
+	}
+	await sync()
+	expect(await titles()).not.toContain("Kopi")
+	expect(await refusals()).toEqual([])
+	drive.onRequest = () => undefined
+	for (let i = 0; i < 2; i++) await sync()
+	expect(await countOf("Teh")).toBe(1)
+	expect(drive.changes).toEqual([])
+})
+
+test("Pick up: a file that cannot be loaded or saved is given up after 30 days, and deleted", async () => {
+	const days = (n: number) => minutes(-n * 24 * 60)
+	const stuck = await kopi("Unsaved", 0, days(31))
+	const unloaded = await kopi("Unloaded", 1, days(31))
+	const recent = await kopi("Recent", 2, days(29))
+	wait(stuck, unloaded, recent)
+	drive.onRequest = path => {
+		if (path.includes("alt=media") && (path.includes(unloaded.id) || path.includes(recent.id)))
+			throw new TypeError("Failed to fetch")
+	}
+	const full = () => {
+		throw new Error("Disk full")
+	}
+	db.records.hook("creating", full)
+	try {
+		for (let i = 0; i < 2; i++) await sync()
+	} finally {
+		db.records.hook("creating").unsubscribe(full)
+	}
+	expect((await refusals()).map(r => r.id).sort()).toEqual([stuck.id, unloaded.id].sort())
+	expect(drive.changes.map(file => file.name)).toEqual([`finpoint-change-${recent.id}.json`])
 })
 
 test("Pick up: nothing is touched while paused, offline, signed out or in conflict", async () => {
