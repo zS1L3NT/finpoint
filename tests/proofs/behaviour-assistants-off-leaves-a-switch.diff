@@ -1,0 +1,12 @@
+diff --git a/src/logic/assistants.ts b/src/logic/assistants.ts
+--- a/src/logic/assistants.ts
++++ b/src/logic/assistants.ts
+@@ -74,7 +74,7 @@
+ 
+ export async function turnOffAssistants(): Promise<void> {
+ 	const token = await ensureDriveTokenSilent()
+-	await deleteFiles(token, await listSwitchFiles(token))
++	await deleteFiles(token, (await listSwitchFiles(token)).slice(0, 1))
+ }
+ 
+ /** Disconnects Drive in this browser, which ends assistants too: Google's revoke covers both. */

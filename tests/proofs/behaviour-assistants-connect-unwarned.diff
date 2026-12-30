@@ -1,0 +1,12 @@
+diff --git a/app/connect/page.tsx b/app/connect/page.tsx
+--- a/app/connect/page.tsx
++++ b/app/connect/page.tsx
+@@ -153,7 +153,7 @@
+ 	}, [link])
+ 
+ 	useEffect(() => {
+-		const check = () => void assistantsWork().then(works => setIsOff(works === false))
++		const check = () => void assistantsWork().then(works => setIsOff(works === null))
+ 		check()
+ 		window.addEventListener("focus", check)
+ 		return () => window.removeEventListener("focus", check)

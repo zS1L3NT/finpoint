@@ -1,0 +1,13 @@
+diff --git a/src/logic/assistants.ts b/src/logic/assistants.ts
+--- a/src/logic/assistants.ts
++++ b/src/logic/assistants.ts
+@@ -79,8 +79,8 @@
+ 
+ /** Disconnects Drive in this browser, which ends assistants too: Google's revoke covers both. */
+ export async function disconnectWithAssistants(): Promise<void> {
++	await disconnectDriveSync()
+ 	await turnOffAssistants().catch(() => undefined)
+-	await disconnectDriveSync()
+ }
+ 
+ /** Whether assistants work in the Google account this browser syncs with, or null when it cannot tell. */

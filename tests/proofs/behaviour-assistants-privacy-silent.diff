@@ -1,0 +1,11 @@
+diff --git a/app/privacy/page.tsx b/app/privacy/page.tsx
+--- a/app/privacy/page.tsx
++++ b/app/privacy/page.tsx
+@@ -46,7 +46,6 @@
+ 			"Our sign-in endpoint exchanges and refreshes Google tokens. The browser uses the access token to read and write the app's backup folder in your Drive. Your financial data does not pass through the sign-in endpoint.",
+ 		],
+ 	},
+-	...(ASSISTANTS_ADDRESS ? [ASSISTANTS] : []),
+ 	{
+ 		heading: "Staying signed in to Drive (optional)",
+ 		body: [

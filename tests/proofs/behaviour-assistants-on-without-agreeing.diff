@@ -1,0 +1,12 @@
+diff --git a/src/components/assistants-card.tsx b/src/components/assistants-card.tsx
+--- a/src/components/assistants-card.tsx
++++ b/src/components/assistants-card.tsx
+@@ -196,7 +196,7 @@
+ 				type="button"
+ 				className="shrink-0 self-start sm:self-auto"
+ 				disabled={isBusy}
+-				onClick={() => setAsking("on")}
++				onClick={() => void perform(turnOnAssistants, "AI assistants turned on.")}
+ 			>
+ 				{isBusy ? "Turning on…" : label}
+ 			</Button>

@@ -1,0 +1,11 @@
+diff --git a/src/logic/assistants.ts b/src/logic/assistants.ts
+--- a/src/logic/assistants.ts
++++ b/src/logic/assistants.ts
+@@ -60,7 +60,6 @@
+ export async function turnOnAssistants(): Promise<void> {
+ 	const token = await ensureDriveTokenSilent()
+ 	const { files, state } = await openSwitch(token)
+-	if (state.kind === "on") return deleteFiles(token, files.slice(1))
+ 	await deleteFiles(token, files)
+ 	await createSwitchFile(
+ 		token,

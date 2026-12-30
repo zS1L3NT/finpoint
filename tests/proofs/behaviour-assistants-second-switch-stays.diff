@@ -1,0 +1,12 @@
+diff --git a/src/logic/assistants.ts b/src/logic/assistants.ts
+--- a/src/logic/assistants.ts
++++ b/src/logic/assistants.ts
+@@ -68,7 +68,7 @@
+ 	)
+ 	// It is on by now, whatever becomes of a second file another browser made meanwhile.
+ 	await listSwitchFiles(token)
+-		.then(made => deleteFiles(token, made.slice(1)))
++		.then(made => deleteFiles(token, made.slice(9)))
+ 		.catch(() => undefined)
+ }
+ 

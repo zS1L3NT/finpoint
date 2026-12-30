@@ -1,0 +1,12 @@
+diff --git a/src/logic/assistants.ts b/src/logic/assistants.ts
+--- a/src/logic/assistants.ts
++++ b/src/logic/assistants.ts
+@@ -47,7 +47,7 @@
+ 		return { kind: "on", waiting, refused: refused.slice(0, SHOWN_REFUSALS) }
+ 	} catch (cause) {
+ 		if (cause instanceof AuthNeededError && navigator.onLine) return { kind: "signed-out" }
+-		throw cause
++		return { kind: "off" }
+ 	}
+ }
+ 
