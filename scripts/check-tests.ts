@@ -872,7 +872,7 @@ const checks: Record<string, () => void> = {
 					const [defFile = "", defName = ""] = definition(dep.file, name).split("#")
 					if (defFile.startsWith("src/data/") && !DATA_SEAMS.has(defFile))
 						report(file, `${name} comes from ${defFile}, not a frozen seam; seed with tests/support/database.ts`, dep.line)
-					if (defFile.startsWith("src/logic/") && !STABLE.has(defName))
+					if (/^src\/(logic|core)\//.test(defFile) && !STABLE.has(defName))
 						report(
 							file,
 							`${defName} (${defFile}) is not in the stable logic list; test through a stable function, or through tests/support/record-writes.ts or import-statements.ts`,
@@ -1039,7 +1039,7 @@ const checks: Record<string, () => void> = {
 }
 
 // The logic functions Phase 3 keeps (research architecture-v2 §4, ruling D10). tests/logic
-// imports only these from src/logic, plus db and the backup functions from src/data.
+// imports only these from src/logic and src/core, plus db and the backup functions from src/data.
 const STABLE = new Set(
 	`searchRecords listRecords getRecord deleteRecord recordCompletions parseRecordFilters ConflictError enrichRecords
 	resolveRecordChoices pendingStatementIds tallyAllocations isIncompleteRecord incompleteBadges inferRecordDatetime
@@ -1069,7 +1069,9 @@ const STABLE = new Set(
 	clearWorkspace loadDemoWorkspace countWorkspaceRows hasWorkspaceActivity
 	paginateItems parsePage parsePageSize PAGE_SIZES MAX_PAGE_SIZE parseFilters rawParams presentParams
 	clearParams countFilters RECORD_FILTERS STATEMENT_FILTERS ALLOCATOR_FILTERS MONTHLY_FILTERS
-	ValidationError deleteFailureMessage`.split(/\s+/),
+	ValidationError deleteFailureMessage
+	recordCreate recordCreateMatching recordUpdate recordDelete applyWrite keyOf TABLES
+	formatRelativeTime`.split(/\s+/),
 )
 
 const selected = only.length ? only : Object.keys(checks)

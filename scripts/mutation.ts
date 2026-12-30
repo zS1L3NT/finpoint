@@ -1,13 +1,13 @@
-// Mutation score of logic modules against the domain tests that cover them: StrykerJS changes
-// one piece of src/logic/<module>.ts at a time (a flipped condition, an emptied string, a
+// Mutation score of logic and core modules against the domain tests that cover them: StrykerJS
+// changes one piece of src/logic/<module>.ts, or src/core/<module>.ts for core/<module>, at a time (a flipped condition, an emptied string, a
 // removed call) and runs that module's test files; a mutant the tests still pass "survived".
 //
 //   bun run mutation -- <module> [module ...] [--concurrency <n>]
 //
-// TARGETS names the test files for every module in src/logic, including the ones no test file
+// TARGETS names the test files for every module in src/logic and src/core, including the ones no test file
 // is named after (pagination, analytics, ...): a module is measured against the files whose
 // behaviours exercise it (research/writer-slices.tsv). Prints each module's score and its
-// survivors, writes test-results/mutation/<module>.json, and exits 1 when a module scores
+// survivors, writes test-results/mutation/<module>.json (core-<module>.json for core), and exits 1 when a module scores
 // below BAR or a mapped test file does not exist yet. Opt-in, not in CI: a run costs one
 // test-file run per mutant (about 50 s for a 250-line module on the Mac).
 // Self-test: tests/tools/mutation.test.ts.
@@ -17,13 +17,23 @@ import { join } from "node:path"
 
 export const BAR = 75
 
-/** src/logic/<module>.ts → the tests/logic/<file>.test.ts files that cover it. */
+/** src/logic/<module>.ts, or src/core/<module>.ts for core/<module> → the tests/logic/<file>.test.ts files that cover it. */
 export const TARGETS: Record<string, string[]> = {
 	accounts: ["accounts"],
 	analytics: ["dashboard", "records", "budgets"],
 	"auto-sync": ["auto-sync"],
 	budgets: ["budgets"],
 	categories: ["categories"],
+	"core/changes": ["record-writes"],
+	"core/currencies": ["currency", "record-currency", "accounts"],
+	"core/dates": ["records", "budgets", "record-writes"],
+	"core/locations": ["locations", "records", "record-writes"],
+	"core/record-choices": ["records", "categories"],
+	"core/record-defaults": ["record-defaults"],
+	"core/records": ["records", "record-currency", "record-writes"],
+	"core/rows": ["record-writes"],
+	"core/statement-allocations": ["statements", "incomplete-records", "record-currency"],
+	"core/validate": ["accounts", "statements", "records", "categories", "budgets", "settings"],
 	dashboard: ["dashboard"],
 	"dashboard-pace": ["dashboard"],
 	"dashboard-tables": ["dashboard"],
@@ -44,7 +54,7 @@ export const TARGETS: Record<string, string[]> = {
 	replacements: ["statements", "duplicates", "pending-copies"],
 	"rule-suggestions": ["suggestions"],
 	settings: ["settings"],
-	shared: ["records", "budgets", "categories", "drive-sync", "auto-sync"],
+	shared: ["shared", "records", "budgets", "categories", "drive-sync", "auto-sync", "duplicates", "sync-presentation"],
 	similarity: ["suggestions", "duplicates", "pending-copies"],
 	"statement-enrichment": ["statements", "incomplete-records", "record-currency"],
 	"statement-rules": ["statement-rules", "secondary-baseline"],
@@ -58,6 +68,7 @@ export const TARGETS: Record<string, string[]> = {
 	"sync-presentation": ["sync-presentation"],
 	validate: ["accounts", "statements", "records", "categories", "budgets", "settings"],
 	workspace: ["backup", "drive-sync"],
+	writes: ["record-writes", "records"],
 }
 
 if (import.meta.main) {
@@ -84,14 +95,15 @@ function main() {
 	mkdirSync(out, { recursive: true })
 	const below: string[] = []
 	for (const name of modules) {
-		const source = `src/logic/${name}.ts`
+		const source = name.startsWith("core/") ? `src/${name}.ts` : `src/logic/${name}.ts`
+		const file = name.replace("/", "-")
 		const targets = TARGETS[name]
 		if (!targets) throw new Error(`${name} is not in TARGETS in scripts/mutation.ts; add its test files there.`)
 		const tests = targets.map(file => `tests/logic/${file}.test.ts`)
 		const missing = [source, ...tests].filter(file => !existsSync(join(ROOT, file)))
 		if (missing.length) throw new Error(`${missing.join(", ")} not written yet; a score needs every mapped test file.`)
-		const config = join(out, `${name}.config.json`)
-		const report = join(out, `${name}.json`)
+		const config = join(out, `${file}.config.json`)
+		const report = join(out, `${file}.json`)
 		writeFileSync(
 			config,
 			JSON.stringify({
@@ -118,7 +130,11 @@ function main() {
 		const mutants = Object.values(files).flatMap(file => file.mutants)
 		const detected = mutants.filter(m => m.status === "Killed" || m.status === "Timeout").length
 		const valid = mutants.filter(m => !["CompileError", "RuntimeError", "Ignored"].includes(m.status)).length
-		const score = valid ? (100 * detected) / valid : 0
+		if (!valid) {
+			console.log(`${name}: nothing to mutate`)
+			continue
+		}
+		const score = (100 * detected) / valid
 		console.log(`${name}: ${score.toFixed(1)}% (${detected} of ${valid} mutants detected; bar ${BAR}%)`)
 		if (score < BAR) below.push(name)
 	}

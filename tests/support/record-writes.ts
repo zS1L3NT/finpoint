@@ -58,9 +58,13 @@ export async function createMatchingRecords(
 
 type Current = Pick<AppRecord, "treatment_choice" | "monthly_budget_choice">
 
-type RecordDetails = Omit<TestRecord, "amount" | "currency" | "native" | "datetime" | "allocations">
+export type RecordDetails = Omit<
+	TestRecord,
+	"amount" | "currency" | "native" | "datetime" | "allocations"
+>
 
-function toDraft(record: TestRecord, current?: Current): RecordDraft {
+/** The draft both the app's writes and core's take for a Record. */
+export function toDraft(record: TestRecord, current?: Current): RecordDraft {
 	return {
 		...details(record, current),
 		amount: record.amount,
@@ -75,7 +79,8 @@ function toDraft(record: TestRecord, current?: Current): RecordDraft {
 	}
 }
 
-function details(
+/** What `toDraft` makes of the parts matching Records share. */
+export function details(
 	record: RecordDetails,
 	current?: Current,
 ): Omit<RecordDraft, "amount" | "currency" | "native_amount" | "datetime" | "statements"> {

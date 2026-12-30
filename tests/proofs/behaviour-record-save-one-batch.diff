@@ -1,0 +1,12 @@
+diff --git a/src/logic/writes.ts b/src/logic/writes.ts
+--- a/src/logic/writes.ts
++++ b/src/logic/writes.ts
+@@ -17,7 +17,7 @@ export const writeContext = (): WriteContext => ({
+ 
+ // Dexie tells live queries which keys a request wrote only below 50 rows; from there it reports the
+ // whole table as changed.
+-const NAMED_ROWS = 49
++const NAMED_ROWS = 4900
+ 
+ const batches = <T>(rows: T[]) =>
+ 	Array.from({ length: Math.ceil(rows.length / NAMED_ROWS) }, (_, i) =>

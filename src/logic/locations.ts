@@ -1,14 +1,11 @@
 // Owns: the Location tree. Records point at their innermost Location; Statement Rules keep
 // Location text, so changing the default location rewrites the rules that named one.
-// Invariants: a typed tree of Place, Area, City and Country, each with one parent (D-069);
-// placeLocation runs inside a write transaction that includes db.locations.
+// Invariants: a typed tree of Place, Area, City and Country, each with one parent (D-069).
 
-import { locationDefaults } from "@/core/locations"
+import { locationDefaults, unusedLocations } from "@/core/locations"
 import { db } from "@/data/db"
 import { readSettings } from "@/data/settings"
 import { type LocationDefaults, LocationIndex, type LocationPart } from "@/lib/locations"
-import { newId } from "@/logic/shared"
-import { ValidationError } from "@/logic/validate"
 
 export type LocationTreeNode = LocationPart & {
 	parent_id: string | null
@@ -25,34 +22,9 @@ export async function loadLocations(defaults?: LocationDefaults) {
 	return new LocationIndex(rows, defaults ?? locationDefaults(settings))
 }
 
-/**
- * The Location some text means, adding the parts that are new. Runs inside a write transaction
- * that includes `db.locations`; `field` names the input an error belongs to.
- */
-export async function placeLocation(index: LocationIndex, text: string | null, field: string) {
-	if (!text) return null
-	const result = index.place(text, newId)
-	if (typeof result === "string") throw new ValidationError({ [field]: [result] })
-	if (result.created.length) await db.locations.bulkAdd(result.created)
-	for (const row of result.changed) await db.locations.update(row.id, { type: row.type })
-	return result.id
-}
-
-/** Removes Locations no Record uses and nothing sits inside. */
-export async function pruneLocations() {
+async function pruneLocations() {
 	const [rows, records] = await Promise.all([db.locations.toArray(), db.records.toArray()])
-	const used = new Set(records.flatMap(r => [r.location_id, r.to_location_id]))
-	const kept = new Map(rows.map(row => [row.id, row]))
-	for (let removed = true; removed; ) {
-		removed = false
-		const parents = new Set([...kept.values()].map(row => row.parent_id))
-		for (const row of kept.values())
-			if (!used.has(row.id) && !parents.has(row.id)) {
-				kept.delete(row.id)
-				removed = true
-			}
-	}
-	const gone = rows.filter(row => !kept.has(row.id)).map(row => row.id)
+	const gone = unusedLocations(rows, records)
 	if (gone.length) await db.locations.bulkDelete(gone)
 }
 

@@ -1,9 +1,8 @@
 diff --git a/src/logic/statement-enrichment.ts b/src/logic/statement-enrichment.ts
 --- a/src/logic/statement-enrichment.ts
 +++ b/src/logic/statement-enrichment.ts
-@@ -10,7 +10,7 @@
- import { type PendingPair, pendingPairs } from "@/logic/pending-copies"
- import { nativeShare } from "@/logic/record-currency"
+@@ -14,5 +14,5 @@
+ export { hasAllocable, isOverAllocated, type StatementTotals } from "@/core/statement-allocations"
  
 -const CARD_NUMBER = /\b\d{4}-\d{4}-\d{4}-(\d{4})\b/g
 +const CARD_NUMBER = /\b\d{4}-\d{4}-\d{4}-(\d{4})\b/

@@ -1,0 +1,11 @@
+diff --git a/src/logic/writes.ts b/src/logic/writes.ts
+--- a/src/logic/writes.ts
++++ b/src/logic/writes.ts
+@@ -55,6 +55,6 @@ export async function saveWrite({ put, remove }: Write, read: Partial<Tables>) {
+ 			else updates.push({ key, changes: changedFields(before, row) })
+ 		}
+ 		for (const batch of batches(added)) await table.bulkAdd(batch)
+-		for (const batch of batches(updates)) await table.bulkUpdate(batch)
++		for (const batch of batches(updates)) await table.bulkPut(rows)
+ 	}
+ }

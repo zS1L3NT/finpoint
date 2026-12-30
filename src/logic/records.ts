@@ -1,16 +1,19 @@
-// Owns: Record reads and writes, the Record read model and the Records list filters.
-// Invariants: updateRecord throws ConflictError when storage holds a newer revision than the editor
-// opened; createMatchingRecords is all or none; a Record in another currency holds an amount in it for
-// every Allocation, and Mismatch still compares base values; a new Monthly Budget choice must be
-// active, but a Record keeps an archived one; an Allocation may run against its Statement and take it
-// over, but a Statement with nothing left takes no new one (D-106); People list by frequency (D-079).
+// Owns: Record reads, the Record read model and the Records list filters; Record writes read the rows
+// core's need, run them (`src/core/records.ts`) and save the result.
+// Invariants: each write is one transaction, so createMatchingRecords is all or none; a draft that is
+// invalid on its own is refused before anything is read; Mismatch compares base values, whatever the
+// Record's currency; People list by frequency (D-079).
 
-import { inPeriod, inputToStored } from "@/core/dates"
 import {
-	allocableAmount,
-	allocableNativeAmount,
-	isOverAllocated,
-} from "@/core/statement-allocations"
+	checkRevision,
+	type MatchingDraft,
+	type RecordDraft,
+	recordCreate,
+	recordCreateMatching,
+	recordDelete,
+	recordUpdate,
+	validateRecordDraft,
+} from "@/core/records"
 import {
 	type AllocationRow,
 	type CategoryRow,
@@ -18,22 +21,9 @@ import {
 	type MonthlyBudgetRow,
 	type RecordRow,
 } from "@/data/db"
-import { canUseMonthlyBudget, TREATMENT_VALUES } from "@/lib/analytics"
-import {
-	baseCurrency,
-	type ForeignCurrency,
-	isForeignCurrency,
-	type Money,
-	roundCurrency,
-} from "@/lib/currencies"
-import {
-	type LocationIndex,
-	locationLabel,
-	normalizeLocation,
-	partsText,
-	shortParts,
-} from "@/lib/locations"
-import { round2 } from "@/lib/utils"
+import { readSettings } from "@/data/settings"
+import { canUseMonthlyBudget } from "@/lib/analytics"
+import { type LocationIndex, locationLabel, partsText, shortParts } from "@/lib/locations"
 import { compareRecords, contribution } from "@/logic/analytics"
 import { duplicateStatementIds } from "@/logic/duplicates"
 import { defineFilters, type ParamSource, parseFilters } from "@/logic/filter-params"
@@ -44,24 +34,18 @@ import {
 	pendingStatementIds,
 	tallyAllocations,
 } from "@/logic/incomplete-records"
-import { loadLocations, placeLocation, pruneLocations } from "@/logic/locations"
+import { loadLocations } from "@/logic/locations"
 import { pendingPairs } from "@/logic/pending-copies"
 import { resolveRecordChoices } from "@/logic/record-choices"
-import { inferRecordDatetime } from "@/logic/record-defaults"
-import { newId } from "@/logic/shared"
 import {
 	compareStatements,
 	enrichStatement,
 	tallyStatementAllocations,
 } from "@/logic/statement-enrichment"
-import { ValidationError, Validator } from "@/logic/validate"
-import type {
-	Allocation,
-	Record as AppRecord,
-	MonthlyBudgetChoice,
-	Statement,
-	TreatmentChoice,
-} from "@/types"
+import { saveWrite, writeContext } from "@/logic/writes"
+import type { Allocation, Record as AppRecord, Statement } from "@/types"
+
+export { ConflictError, type RecordDraft, type RecordStatementInput } from "@/core/records"
 
 export type RecordDetail = AppRecord & {
 	statements: Array<Statement & { pivot: Allocation }>
@@ -129,13 +113,6 @@ export const RECORD_FILTERS = defineFilters({
 
 export function parseRecordFilters(params: ParamSource): RecordFilters {
 	return parseFilters(RECORD_FILTERS, params)
-}
-
-export class ConflictError extends Error {
-	constructor(message: string) {
-		super(message)
-		this.name = "ConflictError"
-	}
 }
 
 function locationCache(index: LocationIndex) {
@@ -474,157 +451,6 @@ export async function getRecord(id: string): Promise<RecordDetail> {
 	}
 }
 
-/** `native_amount` is in the Record's currency, and only a Record in another currency has one. */
-export type RecordStatementInput = { id: string; amount: number; native_amount?: number }
-
-/**
- * What a Record write takes. The choices are already resolved: the editor builds them from its
- * form, so the logic never reads a form's source flags.
- */
-export type RecordDraft = Money & {
-	title: string
-	people: string[]
-	location: string | null
-	/** A string, even an empty one, means the Record goes from `location` to here. */
-	to_location: string | null
-	description: string | null
-	datetime: string
-	category_id: string
-	treatment: TreatmentChoice
-	monthly_budget: MonthlyBudgetChoice
-	statements: RecordStatementInput[]
-}
-
-function validateRecordDraft(draft: RecordDraft) {
-	const v = new Validator()
-	const title = v.text(draft.title, "title")
-	const datetime = v.datetime(draft.datetime, "datetime")
-	const { currency } = draft
-	const amount = v.amount(draft.amount, "amount")
-	const native_amount = currency && v.amount(draft.native_amount, "native_amount")
-	if (currency && !isForeignCurrency(currency)) v.reject("currency", "Select a currency.")
-	else if (native_amount && !amount && !v.errors.amount && !draft.statements.length)
-		v.reject("amount", `Enter the ${baseCurrency()} value.`)
-	const category_id = v.text(draft.category_id, "category_id", "Select a Category.")
-	if (draft.treatment.kind === "explicit")
-		v.oneOf(
-			draft.treatment.value,
-			"analytics_treatment",
-			TREATMENT_VALUES,
-			"Invalid Treatment.",
-		)
-	const description = v.nullableText(draft.description)
-	const people = [...new Set(draft.people.map(p => p.trim()).filter(Boolean))]
-	const split = typeof draft.to_location === "string"
-	const rawLocation = split
-		? v.text(draft.location, "location", "Enter where this started.")
-		: v.nullableText(draft.location)
-	const rawToLocation = split
-		? v.text(draft.to_location, "to_location", "Enter where this ended.")
-		: null
-	const location = rawLocation ? normalizeLocation(rawLocation) : null
-	const to_location = rawToLocation ? normalizeLocation(rawToLocation) : null
-	if (split && rawLocation && !location) v.reject("location", "Enter where this started.")
-	if (split && rawToLocation && !to_location) v.reject("to_location", "Enter where this ended.")
-	v.throwIfInvalid()
-	return {
-		...draft,
-		title,
-		people,
-		location,
-		to_location,
-		description,
-		datetime,
-		amount,
-		currency,
-		native_amount: currency && roundCurrency(native_amount ?? 0, currency),
-		category_id,
-	}
-}
-
-type ValidDraft = ReturnType<typeof validateRecordDraft>
-
-async function checkMonthlyBudget({ monthly_budget: choice }: ValidDraft, existing?: RecordRow) {
-	if (choice.kind !== "explicit") return
-	const budget = await db.monthly_budgets.get(choice.id)
-	const kept =
-		existing?.monthly_budget_choice.kind === "explicit" &&
-		existing.monthly_budget_choice.id === choice.id
-	if (!budget || (budget.archived && !kept))
-		throw new ValidationError({
-			monthly_budget_id: [
-				budget ? "Select an active Monthly Budget." : "Monthly Budget not found.",
-			],
-		})
-}
-
-async function validateAllocations(
-	{ statements, currency }: Pick<ValidDraft, "statements" | "currency">,
-	recordId?: string,
-) {
-	const v = new Validator()
-	const existing = new Set(
-		recordId
-			? (await db.allocations.where("record_id").equals(recordId).toArray()).map(
-					a => a.statement_id,
-				)
-			: [],
-	)
-	const ids = statements.map(s => s.id)
-	const rows = ids.length ? await db.statements.where("id").anyOf(ids).toArray() : []
-	const byId = new Map(rows.map(r => [r.id, r]))
-	const totals = tallyStatementAllocations(
-		await db.allocations.where("statement_id").anyOf(ids).toArray(),
-	)
-	statements.forEach((item, index) => {
-		const statement = byId.get(item.id)
-		if (ids.indexOf(item.id) !== index) {
-			v.reject(
-				`statements.${index}.id`,
-				"This Statement is already allocated to this Record.",
-			)
-			return
-		}
-		if (!statement) {
-			v.reject(`statements.${index}.id`, "Invalid Statement.")
-			return
-		}
-		const amount = round2(Number(item.amount))
-		if (!Number.isFinite(amount)) {
-			v.reject(`statements.${index}.amount`, "Enter a valid amount.")
-			return
-		}
-		if (statement.amount === 0) return
-		if (amount === 0) v.reject(`statements.${index}.amount`, "Amount must not be zero.")
-		else if (!existing.has(item.id) && allocableAmount(statement, totals) === 0)
-			v.reject(`statements.${index}.amount`, "This Statement has nothing left to allocate.")
-	})
-	if (currency) checkNativeAmounts(v, currency, statements)
-	v.throwIfInvalid()
-}
-
-function checkNativeAmounts(
-	v: Validator,
-	currency: ForeignCurrency,
-	statements: RecordStatementInput[],
-) {
-	statements.forEach(({ amount, native_amount }, index) => {
-		const field = `statements.${index}.native_amount`
-		const native = Number(native_amount)
-		if (!native) v.reject(field, `Enter the ${currency} amount.`)
-		else if (native * Number(amount) < 0)
-			v.reject(field, `Enter a ${amount < 0 ? "negative" : "positive"} ${currency} amount.`)
-	})
-}
-
-async function checkAgainstStorage(dto: ValidDraft, existing?: RecordRow) {
-	const category = await db.categories.get(dto.category_id)
-	if (!category) throw new ValidationError({ category_id: ["Select a Category."] })
-	await checkMonthlyBudget(dto, existing)
-	await validateAllocations(dto, existing?.id)
-	return category
-}
-
 export const recordWriteTables = () => [
 	db.records,
 	db.allocations,
@@ -637,58 +463,51 @@ export const recordWriteTables = () => [
 	db.settings,
 ]
 
-async function persistedFields(dto: ValidDraft) {
-	const index = await loadLocations()
+const found = <T>(rows: (T | undefined)[]) => rows.filter(row => row !== undefined)
+
+/** What every Record write checks a draft against: only the rows the draft names. */
+async function readNamedRows({
+	category_id,
+	monthly_budget,
+}: Pick<RecordDraft, "category_id" | "monthly_budget">) {
+	const [category, budget, locations, settings] = await Promise.all([
+		db.categories.get(category_id.trim()),
+		monthly_budget.kind === "explicit" ? db.monthly_budgets.get(monthly_budget.id) : undefined,
+		db.locations.toArray(),
+		readSettings(),
+	])
 	return {
-		title: dto.title,
-		people: dto.people,
-		location_id: await placeLocation(index, dto.location, "location"),
-		to_location_id: await placeLocation(index, dto.to_location, "to_location"),
-		description: dto.description,
-		datetime: inputToStored(dto.datetime),
-		amount: dto.amount,
-		currency: dto.currency,
-		native_amount: dto.native_amount,
-		category_id: dto.category_id,
-		treatment_choice: dto.treatment,
-		monthly_budget_choice: dto.monthly_budget,
+		categories: found([category]),
+		monthly_budgets: found([budget]),
+		locations,
+		settings,
 	}
 }
 
-async function writeAllocations(
-	recordId: string,
-	{ statements, currency }: Pick<ValidDraft, "statements" | "currency">,
-) {
-	for (const item of statements) {
-		await db.allocations.add({
-			statement_id: item.id,
-			record_id: recordId,
-			amount: round2(Number(item.amount)),
-			...(currency && {
-				currency,
-				native_amount: roundCurrency(Number(item.native_amount), currency),
-			}),
-		})
-	}
+async function readStatements(draft: RecordDraft) {
+	const ids = [...new Set(draft.statements.map(s => s.id))]
+	if (!ids.length) return { statements: [], allocations: [] }
+	const [statements, allocations] = await Promise.all([
+		db.statements.bulkGet(ids),
+		Promise.all(ids.map(id => db.allocations.where("statement_id").equals(id).toArray())),
+	])
+	return { statements: found(statements), allocations: allocations.flat() }
 }
 
 export async function createRecord(draft: RecordDraft) {
-	const dto = validateRecordDraft(draft)
+	const context = writeContext()
+	validateRecordDraft(draft, context.base)
 
 	return db.transaction("rw", recordWriteTables(), async () => {
-		const category = await checkAgainstStorage(dto)
-
-		const fields = await persistedFields(dto)
-		const stored = { id: newId(), ...fields, revision: 1 }
-		await db.records.add(stored)
-		await writeAllocations(stored.id, dto)
-		for (const budget of await db.budgets.toArray()) {
-			if (budget.automatic && inPeriod(stored.datetime, budget)) {
-				await db.budget_records.put({ budget_id: budget.id, record_id: stored.id })
-			}
+		const rows = {
+			...(await readNamedRows(draft)),
+			...(await readStatements(draft)),
+			budgets: await db.budgets.toArray(),
 		}
+		const write = recordCreate(rows, draft, context)
+		await saveWrite(write, rows)
 
-		return resolveRecordChoices(stored, category)
+		return write.record
 	})
 }
 
@@ -696,37 +515,25 @@ export async function createRecord(draft: RecordDraft) {
  * Creates one Record per Statement from shared details; each takes its own Statement's
  * remaining amount and date. All or none are created.
  */
-export async function createMatchingRecords(
-	details: Omit<RecordDraft, "datetime" | "statements" | keyof Money>,
-	statementIds: string[],
-) {
+export async function createMatchingRecords(details: MatchingDraft, statementIds: string[]) {
 	return db.transaction("rw", recordWriteTables(), async () => {
-		const totals = tallyStatementAllocations(await db.allocations.toArray())
-		const statements = (await db.statements.bulkGet(statementIds)).filter(s => s !== undefined)
-		let created = 0
-		for (const statement of statements) {
-			const amount = allocableAmount(statement, totals)
-			if (!amount || isOverAllocated(statement.amount, amount)) continue
-			const money = {
-				amount,
-				currency: statement.currency,
-				native_amount: allocableNativeAmount(statement, totals, baseCurrency()),
-			}
-			await createRecord({
-				...details,
-				datetime: inferRecordDatetime([statement]).value,
-				...money,
-				statements: [{ id: statement.id, ...money }],
-			})
-			created++
+		const rows = {
+			...(await readNamedRows(details)),
+			statements: found(await db.statements.bulkGet(statementIds)),
+			allocations: await db.allocations.toArray(),
+			budgets: await db.budgets.toArray(),
 		}
-		return created
+		const write = recordCreateMatching(rows, details, statementIds, writeContext())
+		await saveWrite(write, rows)
+
+		return write.created
 	})
 }
 
 /** `revision` is the one the editor opened; a newer one in storage means another write got there first. */
 export async function updateRecord(id: string, draft: RecordDraft, revision: number) {
-	const dto = validateRecordDraft(draft)
+	const context = writeContext()
+	validateRecordDraft(draft, context.base)
 
 	return db.transaction(
 		"rw",
@@ -740,24 +547,21 @@ export async function updateRecord(id: string, draft: RecordDraft, revision: num
 			db.settings,
 		],
 		async () => {
-			const existing = await db.records.get(id)
-			if (!existing) throw new Error("Record not found.")
-			if (revision !== existing.revision) {
-				throw new ConflictError("This Record changed while you were editing it.")
+			checkRevision(await db.records.get(id), revision)
+			const { statements, allocations } = await readStatements(draft)
+			const rows = {
+				...(await readNamedRows(draft)),
+				statements,
+				allocations: [
+					...(await db.allocations.where("record_id").equals(id).toArray()),
+					...allocations.filter(a => a.record_id !== id),
+				],
+				records: await db.records.toArray(),
 			}
-			const category = await checkAgainstStorage(dto, existing)
+			const write = recordUpdate(rows, id, draft, revision, context)
+			await saveWrite(write, rows)
 
-			await db.records.update(id, {
-				...(await persistedFields(dto)),
-				revision: existing.revision + 1,
-			})
-			await pruneLocations()
-			await db.allocations.where("record_id").equals(id).delete()
-			await writeAllocations(id, dto)
-			const updated = await db.records.get(id)
-			if (!updated) throw new Error("Record not found.")
-
-			return resolveRecordChoices(updated, category)
+			return write.record
 		},
 	)
 }
@@ -767,10 +571,14 @@ export async function deleteRecord(id: string) {
 		"rw",
 		[db.records, db.allocations, db.budget_records, db.locations],
 		async () => {
-			await db.allocations.where("record_id").equals(id).delete()
-			await db.budget_records.where("record_id").equals(id).delete()
-			await db.records.delete(id)
-			await pruneLocations()
+			const [records, allocations, budget_records, locations] = await Promise.all([
+				db.records.toArray(),
+				db.allocations.where("record_id").equals(id).toArray(),
+				db.budget_records.where("record_id").equals(id).toArray(),
+				db.locations.toArray(),
+			])
+			const rows = { records, allocations, budget_records, locations }
+			await saveWrite(recordDelete(rows, id), rows)
 		},
 	)
 }
