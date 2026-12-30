@@ -2,6 +2,7 @@
 import { spawn } from "node:child_process"
 import type { AddressInfo } from "node:net"
 import { createServer } from "node:net"
+import { join } from "node:path"
 import { expect } from "@playwright/test"
 import { CHECKOUT } from "./servers"
 
@@ -15,14 +16,18 @@ const freePort = () =>
 		})
 	})
 
-export async function mcpSite(google: string, env: Record<string, string> = {}) {
+export async function mcpSite(
+	google: string,
+	env: Record<string, string> = {},
+	checkout = CHECKOUT,
+) {
 	const port = await freePort()
 	const origin = `http://127.0.0.1:${port}`
 	const output: string[] = []
 	const site = spawn(
 		process.execPath,
 		[
-			"node_modules/next/dist/bin/next",
+			join(CHECKOUT, "node_modules/next/dist/bin/next"),
 			"start",
 			"--hostname",
 			"127.0.0.1",
@@ -30,7 +35,7 @@ export async function mcpSite(google: string, env: Record<string, string> = {}) 
 			`${port}`,
 		],
 		{
-			cwd: CHECKOUT,
+			cwd: checkout,
 			env: {
 				...process.env,
 				MCP_TOKEN_KEY: SITE_KEY,

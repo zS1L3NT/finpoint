@@ -72,19 +72,41 @@ export async function driveServer(users: Map<string, DriveUser>) {
 	}
 	let created = 0
 
+	const metaOf = ({ id, modifiedTime, text }: DriveFile) => ({
+		id,
+		modifiedTime,
+		size: bytes(text),
+	})
+
+	/** What only the app does: it replaces the backup, claims change files and deletes small ones. */
+	function change(
+		user: DriveUser,
+		method: string,
+		path: string,
+		body: string,
+		response: ServerResponse,
+	) {
+		const id = path.split("/").at(-1) ?? ""
+		if (method === "PATCH" && user.file?.id === id && path.startsWith("/upload/")) {
+			user.file = { id, modifiedTime: new Date().toISOString(), text: body }
+			return send(response, 200, metaOf(user.file))
+		}
+		const waiting = user.changes.find(file => file.id === id)
+		if (method === "PATCH" && waiting) {
+			waiting.appProperties = JSON.parse(body).appProperties
+			return send(response, 200, { id })
+		}
+		if (method === "DELETE" && waiting) user.changes.splice(user.changes.indexOf(waiting), 1)
+		else if (method === "DELETE" && id === "connection") user.connection = null
+		else return send(response, 400)
+		response.writeHead(204).end()
+	}
+
 	const listed = (user: DriveUser, query: string) => {
 		if (query.includes("name contains 'finpoint-change-'"))
 			return user.changes.map(({ text, ...file }) => ({ ...file, size: bytes(text) }))
 		if (query.includes("name = 'finpoint-backup.json'"))
-			return user.file
-				? [
-						{
-							id: user.file.id,
-							modifiedTime: user.file.modifiedTime,
-							size: bytes(user.file.text),
-						},
-					]
-				: []
+			return user.file ? [metaOf(user.file)] : []
 		if (query.includes("name = 'finpoint-mcp.json'"))
 			return user.connection === null
 				? []
@@ -175,16 +197,23 @@ export async function driveServer(users: Map<string, DriveUser>) {
 		if (seen.method === "POST" && url.pathname === "/upload/drive/v3/files") {
 			const [, metadata = "", text = ""] = body.split("\r\n\r\n")
 			const { name } = JSON.parse(metadata.split("\r\n--")[0] ?? "")
+			const saved = text.replace(/\r\n--[^\r\n]*--$/, "")
+			const now = new Date().toISOString()
+			if (name === "finpoint-mcp.json") {
+				user.connection = saved
+				return send(response, 200, { id: "connection" })
+			}
+			if (name === "finpoint-backup.json") {
+				user.file = { id: "backup", modifiedTime: now, text: saved }
+				return send(response, 200, metaOf(user.file))
+			}
 			const id = `change-made-${++created}`
-			user.changes.push({
-				id,
-				name,
-				createdTime: new Date().toISOString(),
-				text: text.replace(/\r\n--[^\r\n]*--$/, ""),
-			})
+			user.changes.push({ id, name, createdTime: now, text: saved })
 			return send(response, 200, { id })
 		}
-		if (seen.method !== "GET") return send(response, 400)
+		if (seen.method !== "GET") return change(user, seen.method, url.pathname, body, response)
+		if (user.file && url.pathname.endsWith(`/${user.file.id}`) && !url.searchParams.has("alt"))
+			return send(response, 200, metaOf(user.file))
 		if (url.pathname === "/drive/v3/files")
 			return send(response, 200, { files: listed(user, url.searchParams.get("q") ?? "") })
 		const text = textIn(user, url.pathname.replace("/drive/v3/files/", ""))

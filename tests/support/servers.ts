@@ -98,10 +98,13 @@ const METADATA = new Set([".DS_Store", "Thumbs.db", "desktop.ini"])
  * Why the production bundle in `checkout` is older than its inputs (a file changed or added, or
  * a file removed from a folder), or undefined when it is current. A removal shows only as its
  * folder's newer time; a folder made newer only by the system's metadata file is not a change.
- * A checkout with no bundle has nothing stale: `next start` refuses it on its own.
+ * A checkout with no bundle has nothing stale: `next start` refuses it on its own. `stamp` is a file as old
+ * as the bundle.
  */
-export function staleBuildInput(checkout = CHECKOUT): string | undefined {
-	const stamp = join(checkout, ".next", "BUILD_ID")
+export function staleBuildInput(
+	checkout = CHECKOUT,
+	stamp = join(checkout, ".next", "BUILD_ID"),
+): string | undefined {
 	if (!existsSync(stamp)) return undefined
 	const built = statSync(stamp).mtimeMs
 	const relative = (path: string) => path.slice(checkout.length + 1)

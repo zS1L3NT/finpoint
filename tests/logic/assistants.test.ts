@@ -2,6 +2,7 @@
 import { afterEach, expect, spyOn, test } from "bun:test"
 import { NOTICE_VERSION, readSwitch, turnedOn } from "@/core/assistants"
 import { answerAppRequest, readAppRequest } from "@/logic/connect"
+import { publicAddress } from "@/mcp/key"
 
 const ID = "3f0c0a52-6a3e-4b0c-9d55-0c5a7a4f8e11"
 const on = turnedOn(ID, "2026-12-31T04:00:00.000Z", "Asia/Singapore")
@@ -38,6 +39,20 @@ test("Assistant switch: no file is off, another notice is outdated, and anything
 		{ connection_id: `0${ID}` },
 	])
 		expect([changes, kind(changes)]).toEqual([changes, "unreadable"])
+})
+
+test("Assistant switch: a site offers assistants, by their address alone, only when it has a good key", () => {
+	const before = process.env.MCP_TOKEN_KEY
+	const address = (key: string) => {
+		process.env.MCP_TOKEN_KEY = key
+		return publicAddress()
+	}
+	expect(address("5A".repeat(32))).toBe("https://finpoint.zectan.com/api/mcp")
+	for (const key of ["", "5a".repeat(31), "5a".repeat(33), "zz".repeat(32)])
+		expect([key, address(key)]).toEqual([key, null])
+	delete process.env.MCP_TOKEN_KEY
+	expect(publicAddress()).toBeNull()
+	if (before !== undefined) process.env.MCP_TOKEN_KEY = before
 })
 
 const fetches = spyOn(globalThis, "fetch")

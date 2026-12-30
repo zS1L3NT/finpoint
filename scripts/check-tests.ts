@@ -1070,6 +1070,7 @@ const STABLE = new Set(
 	paginateItems parsePage parsePageSize PAGE_SIZES MAX_PAGE_SIZE parseFilters rawParams presentParams
 	clearParams countFilters RECORD_FILTERS STATEMENT_FILTERS ALLOCATOR_FILTERS MONTHLY_FILTERS
 	ValidationError deleteFailureMessage
+	readAssistants turnOnAssistants turnOffAssistants disconnectWithAssistants assistantsWork changeLabel
 	readAppRequest answerAppRequest readSwitch turnedOn NOTICE_VERSION
 	recordCreate recordCreateMatching recordUpdate recordDelete applyWrite keyOf TABLES
 	parseImportFile recordList recordDetail statementList statementDetail duplicateIds separateDuplicates

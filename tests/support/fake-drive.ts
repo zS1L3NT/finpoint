@@ -19,6 +19,8 @@ export type FakeDrive = {
 	file: DriveFile | null
 	/** Change files, in the order they were created. */
 	changes: WaitingFile[]
+	/** The files that turn AI assistants on, in the order they were created. */
+	switches: Omit<WaitingFile, "name">[]
 	/** Completed uploads. */
 	uploads: number
 	/** The backup each completed upload carried, in order. */
@@ -74,6 +76,7 @@ export function fakeDrive(): FakeDrive & {
 		Object.assign(drive, {
 			file: null,
 			changes: [],
+			switches: [],
 			uploads: 0,
 			bodies: [],
 			arrived: 0,
@@ -114,13 +117,39 @@ export function fakeDrive(): FakeDrive & {
 				return new Response(null, { status: drive.logout })
 			}
 			const path = url.replace("https://www.googleapis.com", "")
-			if (path.startsWith("/upload/")) drive.arrived++
 			const method = init?.method ?? "GET"
+			const isSwitch = method === "POST" && String(init?.body).includes("finpoint-mcp.json")
+			if (path.startsWith("/upload/") && !isSwitch) drive.arrived++
 			await drive.onRequest(path, method)
 			const date: Record<string, string> = drive.serverTime
 				? { date: new Date(drive.serverTime).toUTCString() }
 				: {}
 			const meta = (file: DriveFile) => ({ id: file.id, modifiedTime: file.modifiedTime })
+			if (isSwitch) {
+				const text =
+					(String(init?.body).split("\r\n\r\n").at(-1) ?? "").split("\r\n--")[0] ?? ""
+				const id = `switch-${crypto.randomUUID()}`
+				drive.switches.push({ id, createdTime: new Date().toISOString(), text })
+				return json({ id }, 200, date)
+			}
+			if (path.startsWith("/drive/v3/files?") && path.includes("finpoint-mcp.json"))
+				return json(
+					{
+						files: drive.switches.map(file => ({
+							id: file.id,
+							modifiedTime: file.createdTime,
+						})),
+					},
+					200,
+					date,
+				)
+			if (path.startsWith("/drive/v3/files/switch-")) {
+				const file = drive.switches.find(({ id }) => path.includes(id))
+				if (!file) return json({ error: "not found" }, 404, date)
+				if (method !== "DELETE") return new Response(file.text, { headers: date })
+				drive.switches = drive.switches.filter(other => other !== file)
+				return new Response(null, { status: 204, headers: date })
+			}
 			if (path.startsWith("/upload/")) {
 				if (drive.holdUploads) await new Promise<void>(resume => waiting.push(resume))
 				const body = String(init?.body)

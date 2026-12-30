@@ -65,7 +65,7 @@ test("MCP route: none of its code is in what the browser downloads", () => {
 	)
 	expect(scripts.length).toBeGreaterThan(10)
 	const holding = scripts.filter(file =>
-		/modelcontextprotocol|finpoint-mcp|search_statements|invalid_grant|MCP_TOKEN_KEY/.test(
+		/modelcontextprotocol|finpoint-mcp-|search_statements|invalid_grant|MCP_TOKEN_KEY/.test(
 			readFileSync(join(folder, file), "utf8"),
 		),
 	)
