@@ -224,7 +224,12 @@ test("MCP users: over 1,000 requests from many users at once, no answer holds an
 
 	try {
 		await Promise.all(
-			users.flatMap(user => Array.from({ length: LANES }, (_, number) => lane(user, number))),
+			users.flatMap(user =>
+				Array.from({ length: LANES }, (_, number) =>
+					// Reaching another user's Drive can also end in a refusal, since the switch there differs.
+					lane(user, number).catch(cause => wrong.push([user.mark, String(cause)])),
+				),
+			),
 		)
 	} finally {
 		await site.stop()

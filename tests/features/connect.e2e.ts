@@ -182,7 +182,8 @@ test("Connect page: the sign-in address is not kept in the browser or sent to an
 		JSON.stringify([{ ...localStorage }, { ...sessionStorage }]),
 	)
 	expect(kept).not.toContain("connect")
-	await page.getByRole("link", { name: "Settings" }).click()
+	const agreement = page.getByRole("region", { name: "What you agree to" })
+	await agreement.getByRole("link", { name: "Settings" }).click()
 	await expect(page.getByRole("heading", { name: "Settings", level: 2 })).toBeVisible()
 	await expect(page.getByRole("button", { name: /^Back to/ })).toHaveCount(0)
 	expect([...new Set(holding)].sort()).toEqual(["/api/mcp/connect", "/connect"])
