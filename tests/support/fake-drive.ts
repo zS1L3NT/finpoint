@@ -144,7 +144,9 @@ export function fakeDrive(): FakeDrive & {
 					date,
 				)
 			if (path.startsWith("/drive/v3/files/switch-")) {
-				const file = drive.switches.find(({ id }) => path.includes(id))
+				const file = drive.switches.find(
+					({ id }) => id === path.match(/files\/([^?]+)/)?.[1],
+				)
 				if (!file) return json({ error: "not found" }, 404, date)
 				if (method !== "DELETE") return new Response(file.text, { headers: date })
 				drive.switches = drive.switches.filter(other => other !== file)
