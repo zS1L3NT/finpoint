@@ -57,11 +57,11 @@ type StructuralGroup = Omit<DuplicateGroup, "allocationCounts">
 
 export type DuplicateRows = Pick<Tables, "accounts" | "statements" | "duplicate_dismissals">
 
-/** `ignoreDescriptions` groups every Statement of one Account, day and amount, Separate pairs too. */
-export function duplicateStructure(
-	rows: DuplicateRows,
-	ignoreDescriptions = false,
-): StructuralGroup[] {
+/**
+ * The confirmed imported Statements and how alike two of them are: about half the work of finding
+ * Duplicates, so the app can let the browser draw between this and `groupDuplicates`.
+ */
+export function prepareDuplicates(rows: Pick<DuplicateRows, "accounts" | "statements">) {
 	const manual = new Set(rows.accounts.filter(a => a.origin === "manual").map(a => a.id))
 	const statements = rows.statements.filter(s => !manual.has(s.account_id))
 	const prepared = statements.map(statement => {
@@ -92,8 +92,17 @@ export function duplicateStructure(
 	const confirmed = prepared
 		.filter(s => s.statement.is_pending === 0)
 		.sort((a, b) => a.statement.id.localeCompare(b.statement.id))
-	const dismissed = separateKeys(rows.duplicate_dismissals)
-	const buckets = new Map<string, typeof prepared>()
+	return { confirmed, strongMatch }
+}
+
+/** `ignoreDescriptions` groups every Statement of one Account, day and amount, Separate pairs too. */
+export function groupDuplicates(
+	{ confirmed, strongMatch }: ReturnType<typeof prepareDuplicates>,
+	dismissals: DuplicateRows["duplicate_dismissals"],
+	ignoreDescriptions = false,
+): StructuralGroup[] {
+	const dismissed = separateKeys(dismissals)
+	const buckets = new Map<string, typeof confirmed>()
 	for (const row of confirmed) {
 		const key = row.key
 		const bucket = buckets.get(key) ?? []
@@ -151,6 +160,12 @@ export function duplicateStructure(
 	)
 }
 
+const duplicateStructure = (rows: DuplicateRows, ignoreDescriptions?: boolean) =>
+	groupDuplicates(prepareDuplicates(rows), rows.duplicate_dismissals, ignoreDescriptions)
+
+export const idsIn = (groups: StructuralGroup[]) =>
+	new Set(groups.flatMap(group => group.statements.map(s => s.id)))
+
 /** Groups as shown; `allocations` holds at least those of their Statements. */
 export function countAllocations(
 	groups: StructuralGroup[],
@@ -171,8 +186,7 @@ export const duplicateGroups = (
 	ignoreDescriptions = false,
 ) => countAllocations(duplicateStructure(rows, ignoreDescriptions), rows.allocations)
 
-export const duplicateIds = (rows: DuplicateRows) =>
-	new Set(duplicateStructure(rows).flatMap(group => group.statements.map(s => s.id)))
+export const duplicateIds = (rows: DuplicateRows) => idsIn(duplicateStructure(rows))
 
 /** The Separate pairs of Confirmed Statements. */
 export function separateDuplicates(rows: Omit<DuplicateRows, "accounts">) {

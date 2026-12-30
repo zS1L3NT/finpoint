@@ -14,15 +14,15 @@ export { allocationOutcome, type DuplicateGroup } from "@/core/duplicates"
 
 export type DuplicateStatement = StatementRow
 
-const readDuplicateRows = async (accounts: AccountRow[]) => ({
-	accounts,
-	statements: await db.statements.toArray(),
-	duplicate_dismissals: await db.duplicate_dismissals.toArray(),
-})
+/** Reading the dismissals between the two halves of the work keeps it from being one long browser task. */
+async function readGroups(accounts: AccountRow[], ignoreDescriptions?: boolean) {
+	const prepared = core.prepareDuplicates({ accounts, statements: await db.statements.toArray() })
+	const dismissals = await db.duplicate_dismissals.toArray()
+	return core.groupDuplicates(prepared, dismissals, ignoreDescriptions)
+}
 
 export async function duplicateGroups(ignoreDescriptions = false): Promise<DuplicateGroup[]> {
-	const rows = await readDuplicateRows(await db.accounts.toArray())
-	const groups = core.duplicateStructure(rows, ignoreDescriptions)
+	const groups = await readGroups(await db.accounts.toArray(), ignoreDescriptions)
 	return core.countAllocations(groups, groups.length ? await db.allocations.toArray() : [])
 }
 
@@ -34,7 +34,7 @@ export async function dismissedDuplicatePairs() {
 }
 
 export async function duplicateStatementIds(accounts?: AccountRow[]) {
-	return core.duplicateIds(await readDuplicateRows(accounts ?? (await db.accounts.toArray())))
+	return core.idsIn(await readGroups(accounts ?? (await db.accounts.toArray())))
 }
 
 export async function dismissDuplicatePair(first: string, second: string) {

@@ -1,7 +1,7 @@
 diff --git a/src/core/duplicates.ts b/src/core/duplicates.ts
 --- a/src/core/duplicates.ts
 +++ b/src/core/duplicates.ts
-@@ -157,7 +157,7 @@ export function countAllocations(
+@@ -172,7 +172,7 @@ export function countAllocations(
  	allocations: AllocationRow[],
  ): DuplicateGroup[] {
  	const counts = new Map<string, number>()
