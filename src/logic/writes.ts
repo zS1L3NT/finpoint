@@ -1,7 +1,7 @@
 // Owns: running core's writes on IndexedDB: the context they take and saving what they answer with.
 // Invariants: saveWrite runs inside a transaction over every table the write names; `read` holds the
 // rows the write was given, so a row it replaces is among them; a replaced row is saved as an update,
-// which tells live queries only what changed about it.
+// which tells live queries only what changed about it, and not at all when nothing did.
 
 import type { Write, WriteContext } from "@/core/changes"
 import { keyOf, type RowKey, TABLES, type Tables } from "@/core/rows"
@@ -51,10 +51,14 @@ export async function saveWrite({ put, remove }: Write, read: Partial<Tables>) {
 		for (const row of rows) {
 			const key = keyOf(name, row)
 			const before = stored.get(JSON.stringify(key))
-			if (!before) added.push(row)
-			else updates.push({ key, changes: changedFields(before, row) })
+			if (!before) {
+				added.push(row)
+				continue
+			}
+			const changes = changedFields(before, row)
+			if (Object.keys(changes).length) updates.push({ key, changes })
 		}
-		for (const batch of batches(added)) await table.bulkAdd(batch)
-		for (const batch of batches(updates)) await table.bulkUpdate(batch)
+		await Promise.all(batches(added).map(batch => table.bulkAdd(batch)))
+		await Promise.all(batches(updates).map(batch => table.bulkUpdate(batch)))
 	}
 }
