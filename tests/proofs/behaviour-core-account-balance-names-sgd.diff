@@ -1,0 +1,12 @@
+diff --git a/src/core/accounts.ts b/src/core/accounts.ts
+--- a/src/core/accounts.ts
++++ b/src/core/accounts.ts
+@@ -197,7 +197,7 @@
+ 			}
+ 			const { amount, native_amount = 0 } = v.money(entry, fields)
+ 			if (native_amount === 0 && amount !== 0 && !v.errors[fields.native])
+-				v.reject(fields.amount, `An empty balance has no ${v.base} value.`)
++				v.reject(fields.amount, `An empty balance has no SGD value.`)
+ 			return { currency, amount, native_amount }
+ 		}),
+ 	}

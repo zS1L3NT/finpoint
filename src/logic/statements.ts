@@ -1,13 +1,9 @@
-// Owns: Statement reads, their URL filters, and writes for Statements entered by hand; core filters and
-// orders what is read (`src/core/statement-reads.ts`).
-// Invariants: the Account decides a new Statement's status: Confirmed on a Manual Account, Pending on
-// an Imported one until an import replaces it, so an edit never moves it between the two;
-// confirmed imported Statements are read-only; editing a Statement leaves Record amounts alone (D-064) and
-// deleting one takes its Allocations with it (D-083);
-// `amount` is always in the base currency, and a Statement in another currency, on any Account, also keeps that
-// currency and the amount in it, on the same side of zero.
+// Owns: Statement reads, their URL filters, and writes for Statements entered by hand: each reads the rows
+// core needs (`src/core/statement-reads.ts`, `src/core/statements.ts`), and a write saves core's result.
+// Invariants: each write is one transaction, or part of its caller's, so a purchase on a Manual Account
+// saves its Statement and its Record, or neither; a new Statement that is invalid on its own is refused
+// before anything is read.
 
-import { inputToStored } from "@/core/dates"
 import { type StatementDetail, withRecords } from "@/core/details"
 import { pairStatements } from "@/core/pending-copies"
 import {
@@ -15,16 +11,24 @@ import {
 	matchStatements,
 	type StatementFilters,
 } from "@/core/statement-reads"
+import {
+	checkManualRecord,
+	type ManualRecordDraft,
+	manualRecordCreate,
+	manualRecordTitle,
+	type StatementInput,
+	statementCreate,
+	statementDelete,
+	statementUpdate,
+	validateStatement,
+} from "@/core/statements"
 import { db } from "@/data/db"
-import type { Money } from "@/lib/currencies"
-import { round2 } from "@/lib/utils"
-import { duplicateStatementIds, removeStatementDismissals } from "@/logic/duplicates"
+import { duplicateStatementIds } from "@/logic/duplicates"
 import { defineFilters, type ParamSource, parseFilters } from "@/logic/filter-params"
 import { separatePairs } from "@/logic/pending-copies"
-import { createRecord, enrichRecords, type RecordDraft, recordWriteTables } from "@/logic/records"
-import { newId } from "@/logic/shared"
-import { enrichStatements, isOverAllocated, unmaskDescription } from "@/logic/statement-enrichment"
-import { ValidationError, Validator } from "@/logic/validate"
+import { enrichRecords, readRecordCreateRows, recordWriteTables } from "@/logic/records"
+import { enrichStatements } from "@/logic/statement-enrichment"
+import { saveWrite, writeContext } from "@/logic/writes"
 
 export type { StatementDetail } from "@/core/details"
 export { filterStatements, type StatementFilters } from "@/core/statement-reads"
@@ -76,121 +80,56 @@ export async function listStatements(filters: StatementFilters = {}) {
 	return listMatchedStatements(enriched, filters)
 }
 
-type StatementInput = Money & {
-	account_id: string
-	datetime: string
-	description: string
-}
-
-function validateStatement(input: StatementInput) {
-	const v = new Validator()
-	const account_id = v.text(input.account_id, "account_id", "Select an Account.")
-	const datetime = v.datetime(input.datetime, "datetime")
-	const money = v.money(input)
-	const typed = money.currency ? "native_amount" : "amount"
-	if (money[typed] === 0 && !v.errors[typed] && !v.errors.currency) {
-		v.reject(typed, "Amount must not be zero.")
-	}
-	const description = v.text(input.description, "description", "Enter a description.")
-	v.throwIfInvalid()
-	return { account_id, datetime, description, ...money }
-}
-
-export async function createManualRecord(
-	accountId: string,
-	draft: Omit<RecordDraft, "statements"> & Money,
-) {
-	const v = new Validator()
-	const description = v.text(draft.title, "title")
-	v.throwIfInvalid()
-
-	return db.transaction("rw", [...recordWriteTables(), db.accounts], async () => {
-		await openAccount(accountId, true)
-		const statement = await createStatement({
-			account_id: accountId,
-			amount: draft.amount,
-			currency: draft.currency,
-			native_amount: draft.native_amount,
-			datetime: draft.datetime,
-			description,
-		})
-		return createRecord({
-			...draft,
-			statements: [
-				{
-					id: statement.id,
-					amount: statement.amount,
-					native_amount: statement.native_amount,
-				},
-			],
-		})
-	})
-}
-
-async function openAccount(id: string, manual?: boolean) {
-	const account = await db.accounts.get(id)
-	if (
-		!account ||
-		account.closed_at ||
-		(manual !== undefined && (account.origin === "manual") !== manual)
-	) {
-		throw new ValidationError({ account_id: ["Select an Account."] })
-	}
-	return account
-}
-
 export async function createStatement(input: StatementInput) {
-	const dto = validateStatement(input)
+	const context = writeContext()
+	const { account_id } = validateStatement(input, context.base)
 
 	return db.transaction("rw", db.accounts, db.statements, async () => {
-		const account = await openAccount(dto.account_id)
-		const row = {
-			id: newId(),
-			...dto,
-			datetime: inputToStored(dto.datetime),
-			index: 0,
-			is_pending: account.origin === "manual" ? 0 : 1,
-		}
-		await db.statements.add(row)
+		const account = await db.accounts.get(account_id)
+		const write = statementCreate({ accounts: account ? [account] : [] }, input, context)
+		await saveWrite(write, {})
 
-		return row
+		return write.statement
 	})
 }
 
-async function editableStatement(id: string) {
+export async function createManualRecord(accountId: string, draft: ManualRecordDraft) {
+	const context = writeContext()
+	manualRecordTitle(draft, context.base)
+
+	return db.transaction("rw", [...recordWriteTables(), db.accounts], async () => {
+		const account = await db.accounts.get(accountId)
+		const accounts = account ? [account] : []
+		checkManualRecord({ accounts }, accountId, draft, context.base)
+		const rows = { ...(await readRecordCreateRows({ ...draft, statements: [] })), accounts }
+		const write = manualRecordCreate(rows, accountId, draft, context)
+		await saveWrite(write, rows)
+
+		return write.record
+	})
+}
+
+/** A Statement with its Allocations, its Account and, when an edit names one, the Account it moves to. */
+async function readEdited(id: string, accountId?: string) {
 	const statement = await db.statements.get(id)
-	if (!statement) throw new Error("Statement not found.")
-	const manual = (await db.accounts.get(statement.account_id))?.origin === "manual"
-	if (!manual && statement.is_pending !== 1) {
-		throw new ValidationError({ statement: ["Imported Statements are read-only."] })
+	if (!statement) return { statements: [], accounts: [], allocations: [] }
+	const accounts = await db.accounts.bulkGet([
+		...new Set([statement.account_id, accountId?.trim() || statement.account_id]),
+	])
+	return {
+		statements: [statement],
+		accounts: accounts.filter(account => account !== undefined),
+		allocations: await db.allocations.where("statement_id").equals(id).toArray(),
 	}
-	return { statement, manual }
 }
 
 export async function updateStatement(id: string, input: StatementInput) {
 	return db.transaction("rw", [db.statements, db.allocations, db.accounts], async () => {
-		const { statement, manual } = await editableStatement(id)
-		const dto = validateStatement(input)
-		if (dto.account_id !== statement.account_id) await openAccount(dto.account_id, manual)
+		const rows = await readEdited(id, input.account_id)
+		const write = statementUpdate(rows, id, input, writeContext())
+		await saveWrite(write, rows)
 
-		const allocations = await db.allocations.where("statement_id").equals(id).toArray()
-		ensureAllocationsFit(
-			statement.amount,
-			dto.amount,
-			allocations.map(a => a.amount),
-		)
-		await db.statements.update(id, {
-			account_id: dto.account_id,
-			datetime: inputToStored(dto.datetime),
-			description: unmaskDescription(dto.description, statement.description),
-			amount: dto.amount,
-			currency: dto.currency,
-			native_amount: dto.native_amount,
-		})
-		const saved = await db.statements.get(id)
-		if (!saved) throw new Error("Statement not found.")
-
-		return saved
+		return write.statement
 	})
 }
 
@@ -199,20 +138,17 @@ export async function deleteStatement(id: string) {
 		"rw",
 		[db.statements, db.accounts, db.allocations, db.duplicate_dismissals],
 		async () => {
-			await editableStatement(id)
-			await db.allocations.where("statement_id").equals(id).delete()
-			await removeStatementDismissals([id])
-			await db.statements.delete(id)
+			const dismissals = db.duplicate_dismissals
+			const rows = {
+				...(await readEdited(id)),
+				duplicate_dismissals: [
+					...(await dismissals.where("statement_id").equals(id).toArray()),
+					...(await dismissals.where("other_statement_id").equals(id).toArray()),
+				],
+			}
+			await saveWrite(statementDelete(rows, id), rows)
 		},
 	)
-}
-
-function ensureAllocationsFit(before: number, amount: number, allocations: number[]) {
-	if (!allocations.length || amount === before) return
-	const left = allocations.reduce((left, a) => round2(left - a), amount)
-	if (Math.sign(amount) !== Math.sign(before) || isOverAllocated(amount, left)) {
-		throw new ValidationError({ amount: ["The amount would over-allocate this Statement."] })
-	}
 }
 
 export async function getStatement(id: string): Promise<StatementDetail> {

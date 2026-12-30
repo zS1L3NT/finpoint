@@ -1,0 +1,21 @@
+diff --git a/src/logic/statements.ts b/src/logic/statements.ts
+--- a/src/logic/statements.ts
++++ b/src/logic/statements.ts
+@@ -97,7 +97,7 @@
+ 	const context = writeContext()
+ 	manualRecordTitle(draft, context.base)
+ 
+-	return db.transaction("rw", [...recordWriteTables(), db.accounts], async () => {
++	return (async () => {
+ 		const account = await db.accounts.get(accountId)
+ 		const accounts = account ? [account] : []
+ 		checkManualRecord({ accounts }, accountId, draft, context.base)
+@@ -106,7 +106,7 @@
+ 		await saveWrite(write, rows)
+ 
+ 		return write.record
+-	})
++	})()
+ }
+ 
+ /** A Statement with its Allocations, its Account and, when an edit names one, the Account it moves to. */

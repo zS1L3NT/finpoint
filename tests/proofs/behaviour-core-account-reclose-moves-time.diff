@@ -1,0 +1,12 @@
+diff --git a/src/core/accounts.ts b/src/core/accounts.ts
+--- a/src/core/accounts.ts
++++ b/src/core/accounts.ts
+@@ -284,7 +284,7 @@
+ 			rows.statements.filter(s => s.account_id === id),
+ 			base,
+ 		),
+-		closed_at: input.closed ? (existing.closed_at ?? now) : null,
++		closed_at: input.closed ? now : null,
+ 	}
+ 	return { put: { accounts: [account] }, remove: {}, account } satisfies Write & {
+ 		account: AccountRow

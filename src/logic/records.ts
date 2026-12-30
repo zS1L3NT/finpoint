@@ -264,16 +264,20 @@ async function readStatements(draft: RecordDraft) {
 	return { statements: found(statements), allocations: allocations.flat() }
 }
 
+export async function readRecordCreateRows(draft: RecordDraft) {
+	return {
+		...(await readNamedRows(draft)),
+		...(await readStatements(draft)),
+		budgets: await db.budgets.toArray(),
+	}
+}
+
 export async function createRecord(draft: RecordDraft) {
 	const context = writeContext()
 	validateRecordDraft(draft, context.base)
 
 	return db.transaction("rw", recordWriteTables(), async () => {
-		const rows = {
-			...(await readNamedRows(draft)),
-			...(await readStatements(draft)),
-			budgets: await db.budgets.toArray(),
-		}
+		const rows = await readRecordCreateRows(draft)
 		const write = recordCreate(rows, draft, context)
 		await saveWrite(write, rows)
 

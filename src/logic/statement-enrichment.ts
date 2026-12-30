@@ -8,7 +8,7 @@ import { baseCurrency } from "@/lib/currencies"
 import { type PendingPair, pendingPairs } from "@/logic/pending-copies"
 
 export { hasAllocable, isOverAllocated, type StatementTotals } from "@/core/statement-allocations"
-export { compareStatements, maskDescription, unmaskDescription } from "@/core/statement-enrichment"
+export { compareStatements, maskDescription } from "@/core/statement-enrichment"
 
 export const tallyStatementAllocations = (allocations: AllocationRow[]) =>
 	core.tallyStatementAllocations(allocations, baseCurrency())

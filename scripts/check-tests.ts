@@ -1075,6 +1075,8 @@ const STABLE = new Set(
 	budgetList budgetDetail budgetCreate budgetUpdate budgetDelete budgetAttach budgetDetach
 	monthlyBudgetList monthlyBudgetAmountSource monthlyBudgetSave
 	categoryList categoryIcons recordCounts categoryCreate categoryUpdate categoryDelete
+	statementCreate statementUpdate statementDelete manualRecordCreate
+	accountList accountDetail accountUpdate manualAccountCreate importedAccountEnsure
 	formatCurrency formatMoney
 	formatRelativeTime`.split(/\s+/),
 )
