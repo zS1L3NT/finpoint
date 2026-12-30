@@ -1,0 +1,12 @@
+diff --git a/src/mcp/workspace.ts b/src/mcp/workspace.ts
+--- a/src/mcp/workspace.ts
++++ b/src/mcp/workspace.ts
+@@ -130,7 +130,7 @@ export async function openWorkspace(drive: Drive, now = new Date()) {
+ 		now,
+ 		timeZone,
+ 		/** The user's local date. */
+-		today: DateTime.fromJSDate(now, { zone: timeZone }).toFormat("yyyy-MM-dd"),
++		today: DateTime.fromJSDate(now, { zone: "UTC" }).toFormat("yyyy-MM-dd"),
+ 		syncedAt,
+ 		files,
+ 		changes,

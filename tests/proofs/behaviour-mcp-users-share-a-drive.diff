@@ -1,0 +1,41 @@
+diff --git a/src/mcp/server.ts b/src/mcp/server.ts
+--- a/src/mcp/server.ts
++++ b/src/mcp/server.ts
+@@ -55,7 +55,7 @@ async function callTool(tool: Tool, input: Record<string, unknown>, drive: Drive
+ 	}
+ }
+ 
+-function finpointServer(drive: Drive) {
++function finpointServer(drive: () => Drive) {
+ 	const server = new McpServer(
+ 		{ name: "finpoint", title: "Finpoint", version: "1.0.0" },
+ 		{
+@@ -67,7 +67,7 @@ function finpointServer(drive: Drive) {
+ 	for (const tool of TOOLS) {
+ 		const { name, title, description, input: inputSchema, annotations } = tool
+ 		server.registerTool(name, { title, description, inputSchema, annotations }, input =>
+-			callTool(tool, input, drive),
++			callTool(tool, input, drive()),
+ 		)
+ 	}
+ 	return server
+@@ -93,6 +93,8 @@ async function readMessage(request: Request) {
+ 	return Array.isArray(message) ? refuse(400, "Send one message in each request.") : { message }
+ }
+ 
++let drive: Drive
++
+ export async function handleMcp(request: Request): Promise<Response> {
+ 	const origin = driveOrigin()
+ 	if (!origin) return new Response(null, { status: 404 })
+@@ -104,8 +106,8 @@ export async function handleMcp(request: Request): Promise<Response> {
+ 	const read = await readMessage(request)
+ 	if (read instanceof Response) return read
+ 
+-	const drive = openDrive(token, origin)
+-	const handler = createMcpHandler(() => finpointServer(drive), {
++	drive = openDrive(token, origin)
++	const handler = createMcpHandler(() => finpointServer(() => drive), {
+ 		logger: silent,
+ 		onerror: () => logFailure("protocol"),
+ 	})

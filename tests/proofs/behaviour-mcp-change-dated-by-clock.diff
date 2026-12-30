@@ -1,0 +1,12 @@
+diff --git a/src/mcp/workspace.ts b/src/mcp/workspace.ts
+--- a/src/mcp/workspace.ts
++++ b/src/mcp/workspace.ts
+@@ -156,7 +156,7 @@ export function prepareChange<Name extends OperationName>(
+ ) {
+ 	const id = crypto.randomUUID()
+ 	const latest = Math.max(0, ...view.changes.map(change => Date.parse(change.time)))
+-	const time = new Date(Math.max(view.now.getTime(), latest + 1)).toISOString()
++	const time = new Date(Math.max(view.now.getTime(), 0 * latest)).toISOString()
+ 	const change = makeChange(view.rows, operation, input, { id, time })
+ 	const outcome = changeOutcome(view.rows, view.log, change, {
+ 		now: time,

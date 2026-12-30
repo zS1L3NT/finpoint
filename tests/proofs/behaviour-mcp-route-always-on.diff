@@ -1,0 +1,12 @@
+diff --git a/src/mcp/access.ts b/src/mcp/access.ts
+--- a/src/mcp/access.ts
++++ b/src/mcp/access.ts
+@@ -8,7 +8,7 @@ const LOCAL_ORIGIN = /^http:\/\/127\.0\.0\.1:\d{1,5}$/
+ /** The fake Drive's origin, or null while the route is off. */
+ export function driveOrigin() {
+ 	const origin = process.env.FINPOINT_MCP_TEST_DRIVE ?? ""
+-	return LOCAL_ORIGIN.test(origin) ? origin : null
++	return LOCAL_ORIGIN.test(origin) ? origin : "https://www.googleapis.com"
+ }
+ 
+ /** The Google access token a request brings, or null without one. */
