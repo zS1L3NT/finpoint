@@ -1,7 +1,8 @@
 // AI assistants from the app's side: turning them on and off in the user's Drive, and what the card reads.
-import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test"
+import { afterEach, beforeEach, expect, setSystemTime, spyOn, test } from "bun:test"
 import { readSwitch, turnedOn } from "@/core/assistants"
 import { changeFileName } from "@/core/change-files"
+import { OPERATION_NAMES } from "@/core/operations"
 import { db } from "@/data/db"
 import {
 	assistantsWork,
@@ -246,4 +247,42 @@ test("Assistants: whether they work is known only when Drive says so", async () 
 	process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID = ""
 	expect(await assistantsWork()).toBeNull()
 	expect(requests).toEqual([])
+})
+
+test("Assistants: a refused change is named by what it does to what", () => {
+	const verbs: Record<string, RegExp> = {
+		create: /^Create /,
+		create_matching: /^Create /,
+		create_manual: /^Create /,
+		update: /^Edit /,
+		delete: /^Delete /,
+		attach: /^Attach Records to /,
+		detach: /^Detach Records from /,
+		save: /^Save /,
+	}
+	expect(OPERATION_NAMES.length).toBe(19)
+	for (const operation of OPERATION_NAMES) {
+		const [subject = "", verb = ""] = operation.split(".")
+		const noun = subject.replace(
+			/(^|_)([a-z])/g,
+			(_, gap, letter) => `${gap && " "}${letter.toUpperCase()}`,
+		)
+		const label = changeLabel(operation)
+		expect([operation, label]).toEqual([operation, expect.stringMatching(verbs[verb] ?? /^$/)])
+		expect([operation, label.replace(verbs[verb] ?? "", "")]).toEqual([operation, noun])
+	}
+})
+
+test("Assistants: a browser that names no usable time zone turns them on in UTC", async () => {
+	const zone = spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+		...Intl.DateTimeFormat().resolvedOptions(),
+		timeZone: "Etc/Unknown",
+	})
+	try {
+		await turnOnAssistants()
+	} finally {
+		zone.mockRestore()
+	}
+	const state = readSwitch(drive.switches[0]?.text ?? null)
+	expect(state.kind === "on" && state.settings.time_zone).toBe("UTC")
 })
