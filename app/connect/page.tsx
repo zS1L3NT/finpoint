@@ -7,6 +7,8 @@ import { useEffect, useState } from "react"
 import AssistantsNotice from "@/components/assistants-notice"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardFooter } from "@/components/ui/card"
+import { cn } from "@/lib/utils"
+import { assistantsWork } from "@/logic/assistants"
 import { type AppRequest, answerAppRequest, readAppRequest } from "@/logic/connect"
 import { pathDashboard, pathSettings } from "@/routes"
 
@@ -45,10 +47,13 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
 
 function Question({
 	app,
+	isOff,
 	isLeaving,
 	answer,
 }: {
 	app: AppRequest
+	/** Whether assistants are off in the Google account this browser syncs with. */
+	isOff: boolean
 	isLeaving: boolean
 	answer: (agrees: boolean) => void
 }) {
@@ -92,15 +97,23 @@ function Question({
 			<section aria-label="What you agree to" className="grid gap-3 text-xs/relaxed">
 				<AssistantsNotice />
 				<p className="text-muted-foreground">
-					AI assistants must also be turned on in{" "}
-					<Link
-						href={pathSettings()}
-						className="text-foreground underline underline-offset-3"
+					<span
+						role="status"
+						className={cn(isOff && "font-medium text-amber-600 dark:text-amber-400")}
 					>
-						Settings
-					</Link>
-					, or the app is refused. Next, Google asks for access to Finpoint's own hidden
-					folder in your Drive, and nothing else there.
+						{isOff
+							? "AI assistants are off in the Google account this browser syncs with. Turn them on in "
+							: "AI assistants must also be turned on in "}
+						<Link
+							href={pathSettings()}
+							className="text-foreground underline underline-offset-3"
+						>
+							Settings
+						</Link>
+						{isOff ? " first, or the app is refused." : ", or the app is refused."}
+					</span>{" "}
+					Next, Google asks for access to Finpoint's own hidden folder in your Drive, and
+					nothing else there.
 				</p>
 			</section>
 
@@ -125,6 +138,7 @@ export default function ConnectPage() {
 	const link = useSearchParams().toString()
 	const [app, setApp] = useState<AppRequest | null>(null)
 	const [problem, setProblem] = useState<string | null>(null)
+	const [isOff, setIsOff] = useState(false)
 	const [isLeaving, setIsLeaving] = useState(false)
 
 	useEffect(() => {
@@ -137,6 +151,13 @@ export default function ConnectPage() {
 			isStale = true
 		}
 	}, [link])
+
+	useEffect(() => {
+		const check = () => void assistantsWork().then(works => setIsOff(works === false))
+		check()
+		window.addEventListener("focus", check)
+		return () => window.removeEventListener("focus", check)
+	}, [])
 
 	// The browser may bring this page back as it was left, with its buttons still off.
 	useEffect(() => {
@@ -162,7 +183,7 @@ export default function ConnectPage() {
 			{problem ? (
 				<Problem message={problem} />
 			) : app ? (
-				<Question app={app} isLeaving={isLeaving} answer={answer} />
+				<Question app={app} isOff={isOff} isLeaving={isLeaving} answer={answer} />
 			) : null}
 		</main>
 	)
