@@ -1,29 +1,53 @@
-// Owns: the tools that only read: the workspace, Records, Statements, Categories and Monthly Budgets.
+// Owns: the tools that only read, and how one row is shown, by them and by the tools that change it.
 // Invariants: every figure and filter is core's own; a filter core gains fails the type check until its
 // search offers it; a search answers with the count and sum of all it matched, whatever part it lists.
 
 import { z } from "zod"
+import { accountDetail, accountList } from "@/core/accounts"
+import {
+	type BudgetFilters,
+	budgetCategorySpending,
+	budgetDetail,
+	budgetList,
+	budgetProgress,
+} from "@/core/budgets"
 import { categoryList, recordCounts } from "@/core/categories"
 import { WAITING_LIMITS } from "@/core/change-files"
 import { roundCurrency } from "@/core/currencies"
-import { recordDetail } from "@/core/details"
+import { recordDetail, statementDetail } from "@/core/details"
 import { locationDefaults } from "@/core/locations"
-import { monthlyBudgetList } from "@/core/monthly-budgets"
+import { monthlyBudgetAmountSource, monthlyBudgetList, monthOf } from "@/core/monthly-budgets"
 import { type RecordFilters, recordList } from "@/core/record-reads"
 import { type StatementFilters, statementList } from "@/core/statement-reads"
+import { isReadOnly } from "@/core/statements"
 import { TREATMENT_VALUES } from "@/lib/analytics"
 import { LocationIndex } from "@/lib/locations"
 import { ToolError } from "@/mcp/failures"
+import { type Privacy, privacyOf } from "@/mcp/privacy"
 import {
 	showAccount,
+	showAccountActivity,
+	showBudget,
 	showCategory,
+	showCategorySpending,
 	showMonthlyBudget,
+	showProgress,
 	showRecord,
 	showRecordDetail,
 	showRefusals,
 	showStatement,
+	showStatementDetail,
 } from "@/mcp/shown"
-import { type Call, dayInput, defineTool, idInput, moneyInput } from "@/mcp/tool"
+import {
+	type Call,
+	categoryId,
+	dayInput,
+	defineTool,
+	idInput,
+	missing,
+	moneyInput,
+	monthInput,
+} from "@/mcp/tool"
 import type { View } from "@/mcp/workspace"
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false }
@@ -108,21 +132,27 @@ const statementFilters = {
 	exclude_closed: z.boolean().optional().describe("true: leaves out Closed Accounts."),
 } satisfies Record<Exclude<keyof StatementFilters, "account_id">, z.ZodType>
 
-function page<Row extends { amount: number }>(
-	matches: Row[],
-	{ limit, offset }: { limit: number; offset: number },
-	{ base }: View,
-	show: (row: Row) => object,
-) {
+type Paging = { limit: number; offset: number }
+
+function page<Row>(matches: Row[], { limit, offset }: Paging, show: (row: Row) => object) {
 	const end = offset + limit
 	return {
 		total: matches.length,
-		sum_amount: matches.reduce((sum, row) => roundCurrency(sum + row.amount, base, base), 0),
-		sum_currency: base,
 		next_offset: end < matches.length ? end : null,
 		rows: matches.slice(offset, end).map(show),
 	}
 }
+
+const summedPage = <Row extends { amount: number }>(
+	matches: Row[],
+	paging: Paging,
+	{ base }: View,
+	show: (row: Row) => object,
+) => ({
+	...page(matches, paging, show),
+	sum_amount: matches.reduce((sum, row) => roundCurrency(sum + row.amount, base, base), 0),
+	sum_currency: base,
+})
 
 function locationId({ rows }: View, location: string) {
 	if (rows.locations.some(row => row.id === location)) return location
@@ -134,10 +164,59 @@ function locationId({ rows }: View, location: string) {
 
 /** One Record as `get_record` shows it, from the workspace or from what a change leaves of it. */
 export function recordAnswer({ view, privacy }: Call, id: string, rows = view.rows) {
-	if (!rows.records.some(record => record.id === id))
-		throw new ToolError("No Record has this id. It may have been deleted.")
+	if (!rows.records.some(record => record.id === id)) throw missing("Record")
 	return showRecordDetail(recordDetail(rows, id, view.base), privacy)
 }
+
+/** One Statement as `get_statement` shows it. */
+export function statementAnswer({ view, privacy }: Call, id: string, rows = view.rows) {
+	const statement = rows.statements.find(statement => statement.id === id)
+	if (!statement) throw missing("Statement")
+	return {
+		...showStatementDetail(statementDetail(rows, id, view.base), privacy),
+		is_read_only: isReadOnly(rows, statement),
+	}
+}
+
+/** One Account as `list_accounts` shows it. */
+export const accountAnswer = ({ view }: Call, id: string, rows = view.rows) =>
+	showAccountActivity(
+		accountDetail(rows, id, view.today, view.base),
+		view.base,
+		privacyOf(rows.accounts),
+	)
+
+/** One Budget as `list_budgets` shows it. */
+export function budgetAnswer({ view, privacy }: Call, id: string, rows = view.rows) {
+	const budget = budgetList(rows).find(budget => budget.id === id)
+	if (!budget) throw missing("Budget")
+	return showBudget(budget, privacy)
+}
+
+const categoriesOf = (rows: View["rows"]) => categoryList(rows, recordCounts(rows.records))
+
+export const categoriesAnswer = (rows: View["rows"], privacy: Privacy) =>
+	categoriesOf(rows).map(category => showCategory(category, privacy))
+
+/** What `save_monthly_budget` calls the rule a month's amount follows. */
+export function amountRule(rows: View["rows"], id: string, month: string) {
+	const { override, ownDefault } = monthlyBudgetAmountSource(rows, id, month)
+	return override ? "override_one_month" : ownDefault ? "override_default" : "default"
+}
+
+/** Every Monthly Budget with its amount for the month `day` is in. */
+export const monthlyBudgetsAnswer = (
+	{ view, privacy }: Call,
+	day = view.today,
+	rows = view.rows,
+) => ({
+	month: day.slice(0, 7),
+	currency: view.base,
+	monthly_budgets: monthlyBudgetList(rows, day).map(row => ({
+		...showMonthlyBudget(row, privacy),
+		amount_rule: amountRule(rows, row.id, monthOf(day)),
+	})),
+})
 
 const workspaceInfo = defineTool({
 	name: "workspace_info",
@@ -178,13 +257,18 @@ const searchRecords = defineTool({
 		"Lists Records, newest first, with the count and sum of all that match. A Record is the user's own entry for an expense, income or transfer. Amounts are in the base currency, negative for money out; native_amount is the amount in the Record's own currency.",
 	input: z.strictObject({ ...recordFilters, ...pageInput }),
 	annotations: READ_ONLY,
-	run({ limit, offset, location, ...filters }, { view, privacy }) {
+	run({ limit, offset, location, category_ids, ...filters }, call) {
+		const { view, privacy } = call
 		const matches = recordList(
 			view.rows,
-			{ ...filters, location: location && locationId(view, location) },
+			{
+				...filters,
+				location: location && locationId(view, location),
+				category_ids: category_ids?.map(id => categoryId(call, id)),
+			},
 			view.base,
 		)
-		return page(matches, { limit, offset }, view, record => showRecord(record, privacy))
+		return summedPage(matches, { limit, offset }, view, record => showRecord(record, privacy))
 	},
 })
 
@@ -217,7 +301,83 @@ const searchStatements = defineTool({
 			{ ...filters, account_id: account && privacy.accountId(account) },
 			view.base,
 		)
-		return page(matches, { limit, offset }, view, row => showStatement(row, privacy))
+		return summedPage(matches, { limit, offset }, view, row => showStatement(row, privacy))
+	},
+})
+
+const getStatement = defineTool({
+	name: "get_statement",
+	title: "Read a Statement",
+	description:
+		"One Statement with the Records it is allocated to. is_read_only is true for a confirmed Statement from the bank, which can only be allocated.",
+	input: z.strictObject({ id: idInput.describe("From search_statements.") }),
+	annotations: READ_ONLY,
+	run: ({ id }, call) => ({ statement: statementAnswer(call, id) }),
+})
+
+const listAccounts = defineTool({
+	name: "list_accounts",
+	title: "List Accounts",
+	description:
+		"Every Account, or one, with its balances and last 30 days. total_balance is the base value of everything it holds. base_currency_balance is only the part held in the base currency, and other_currencies the rest: these two are what update_account sets.",
+	input: z.strictObject({
+		account: idInput.optional().describe("One Account's reference. Every Account without it."),
+	}),
+	annotations: READ_ONLY,
+	run({ account }, call) {
+		const { rows, today, base } = call.view
+		return {
+			base_currency: base,
+			accounts: account
+				? [accountAnswer(call, call.privacy.accountId(account))]
+				: accountList(rows, null, today, base).map(row =>
+						showAccountActivity(row, base, call.privacy),
+					),
+		}
+	},
+})
+
+const listBudgets = defineTool({
+	name: "list_budgets",
+	title: "List Budgets",
+	description:
+		"Budgets, latest start first. A Budget plans spending for its own dates, such as a trip; Monthly Budgets are separate. used_amount is what its Records spent.",
+	input: z.strictObject({
+		...({
+			query: z.string().max(200).optional().describe("Text in the name, or an amount."),
+		} satisfies Record<keyof BudgetFilters, z.ZodType>),
+		...pageInput,
+	}),
+	annotations: READ_ONLY,
+	run: ({ limit, offset, ...filters }, { view, privacy }) => ({
+		currency: view.base,
+		...page(budgetList(view.rows, filters), { limit, offset }, row => showBudget(row, privacy)),
+	}),
+})
+
+const getBudget = defineTool({
+	name: "get_budget",
+	title: "Read a Budget",
+	description:
+		"One Budget with its progress, spending by Category and Records. pace is spending a day so far, scheduled is what its later Records will spend, and projected is the total at that pace.",
+	input: z.strictObject({ id: idInput.describe("From list_budgets."), ...pageInput }),
+	annotations: READ_ONLY,
+	run({ id, ...paging }, call) {
+		const { view, privacy } = call
+		const budget = budgetAnswer(call, id)
+		const { records, start_date, end_date } = budgetDetail(view.rows, id, view.base)
+		return {
+			currency: view.base,
+			budget,
+			progress: showProgress(
+				budgetProgress(records, start_date, end_date, view.today),
+				privacy,
+			),
+			spending_by_category: budgetCategorySpending(records, categoriesOf(view.rows)).map(
+				category => showCategorySpending(category, privacy),
+			),
+			records: summedPage(records, paging, view, record => showRecord(record, privacy)),
+		}
 	},
 })
 
@@ -229,9 +389,7 @@ const listCategories = defineTool({
 	input: z.strictObject({}),
 	annotations: READ_ONLY,
 	run: (_input, { view, privacy }) => ({
-		categories: categoryList(view.rows, recordCounts(view.rows.records)).map(category =>
-			showCategory(category, privacy),
-		),
+		categories: categoriesAnswer(view.rows, privacy),
 	}),
 })
 
@@ -239,25 +397,12 @@ const listMonthlyBudgets = defineTool({
 	name: "list_monthly_budgets",
 	title: "List Monthly Budgets",
 	description:
-		"Every Monthly Budget with its Monthly Budget amount for one month, this month unless another is named. A null amount means the month has none; zero is a real amount.",
+		"Every Monthly Budget with its Monthly Budget amount for one month, this month unless another is named. A null amount means the month has none; zero is a real amount. amount_rule is where the amount comes from, as save_monthly_budget sets it.",
 	input: z.strictObject({
-		month: z
-			.string()
-			.regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use yyyy-MM.")
-			.optional()
-			.describe("yyyy-MM. This month when left out."),
+		month: monthInput.optional().describe("yyyy-MM. This month when left out."),
 	}),
 	annotations: READ_ONLY,
-	run({ month = "" }, { view, privacy }) {
-		const day = month ? `${month}-01` : view.today
-		return {
-			month: day.slice(0, 7),
-			currency: view.base,
-			monthly_budgets: monthlyBudgetList(view.rows, day).map(row =>
-				showMonthlyBudget(row, privacy),
-			),
-		}
-	},
+	run: ({ month }, call) => monthlyBudgetsAnswer(call, month && `${month}-01`),
 })
 
 export const READ_TOOLS = [
@@ -265,6 +410,10 @@ export const READ_TOOLS = [
 	searchRecords,
 	getRecord,
 	searchStatements,
+	getStatement,
+	listAccounts,
+	listBudgets,
+	getBudget,
 	listCategories,
 	listMonthlyBudgets,
 ]

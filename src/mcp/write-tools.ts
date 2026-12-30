@@ -4,23 +4,41 @@
 
 import { z } from "zod"
 import type { Write } from "@/core/changes"
-import { CURRENCIES, type Currency, type Money } from "@/core/currencies"
 import { recordDetail } from "@/core/details"
-import type { OperationInputs, OperationName } from "@/core/operations"
 import { enrichRecords } from "@/core/record-reads"
 import { ConflictError, checkRevision, type RecordDraft } from "@/core/records"
 import { TREATMENT_VALUES } from "@/lib/analytics"
+import { openAccount } from "@/mcp/account-tools"
+import {
+	ADDS,
+	accountInput,
+	change,
+	checkNamesAField,
+	createdId,
+	datetimeInput,
+	editedMoney,
+	moneyFields,
+	moneyOf,
+	OVERWRITES,
+	restored,
+	text,
+	typedTime,
+	WAITS,
+} from "@/mcp/changes"
 import { ToolError } from "@/mcp/failures"
 import { recordAnswer } from "@/mcp/read-tools"
 import { showRecord } from "@/mcp/shown"
-import { type Call, defineTool, idInput, MOST_ROWS, moneyInput } from "@/mcp/tool"
-import { prepareChange, type View } from "@/mcp/workspace"
+import {
+	type Call,
+	categoryId,
+	defineTool,
+	idInput,
+	MOST_ROWS,
+	missing,
+	moneyInput,
+} from "@/mcp/tool"
+import type { View } from "@/mcp/workspace"
 import type { MonthlyBudgetChoice, TreatmentChoice } from "@/types"
-
-const WAITS =
-	"The change waits in the user's Google Drive until Finpoint next syncs on one of their devices. These tools show it already; the app does not until then."
-
-const text = (longest: number) => z.string().max(longest)
 
 const details = {
 	title: text(300).describe("What it was, in a few words."),
@@ -42,19 +60,6 @@ const details = {
 		'From list_monthly_budgets, "category" for the Category\'s default or "unbudgeted" for none.',
 	),
 }
-
-const moneyFields = {
-	amount: moneyInput.describe("In the base currency. Negative for money out."),
-	currency: z
-		.enum(CURRENCIES.map(({ code }) => code))
-		.describe("Only when paid in another currency. Never convert an amount yourself: ask."),
-	native_amount: moneyInput.describe("The amount in `currency`, with the same sign."),
-}
-
-const datetime = z
-	.string()
-	.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Use yyyy-MM-ddTHH:mm.")
-	.describe("The user's local time, yyyy-MM-ddTHH:mm.")
 
 const statements = z
 	.array(
@@ -79,26 +84,6 @@ const monthlyBudgetChoice = (value: string): MonthlyBudgetChoice =>
 		? { kind: value }
 		: { kind: "explicit", id: value }
 
-/** Money in the base currency names no currency. */
-const moneyOf = ({ amount, currency, native_amount }: Money, base: Currency): Money =>
-	currency === undefined || currency === base ? { amount } : { amount, currency, native_amount }
-
-/** Adds the change to those waiting, unless `show` refuses what it does, and answers with what it shows. */
-async function change<Name extends OperationName>(
-	{ drive, view }: Call,
-	operation: Name,
-	input: OperationInputs[Name],
-	show: (change: { write: Write; rows: View["rows"] }) => object,
-) {
-	const { id, save, ...left } = prepareChange(view, operation, input)
-	const shown = show(left)
-	await save(drive)
-	view.waiting.push(id)
-	return { change_id: id, status: "waiting for Finpoint to sync", ...shown }
-}
-
-const createdIds = ({ put }: Write) => (put.records ?? []).map(record => record.id)
-
 const sharedDetails = z.strictObject({
 	...details,
 	people: details.people.default([]),
@@ -109,12 +94,17 @@ const sharedDetails = z.strictObject({
 	monthly_budget_id: details.monthly_budget_id.default("category"),
 })
 
-const detailsOf = ({
-	analytics_treatment,
-	monthly_budget_id,
-	...rest
-}: z.output<typeof sharedDetails>) => ({
+const detailsOf = (
+	call: Call,
+	{
+		analytics_treatment,
+		monthly_budget_id,
+		category_id,
+		...rest
+	}: z.output<typeof sharedDetails>,
+) => ({
 	...rest,
+	category_id: categoryId(call, category_id),
 	treatment: treatmentChoice(analytics_treatment),
 	monthly_budget: monthlyBudgetChoice(monthly_budget_id),
 })
@@ -122,30 +112,35 @@ const detailsOf = ({
 const createRecord = defineTool({
 	name: "create_record",
 	title: "Create Record",
-	description: `Creates one Record, allocated to the Statements given. ${WAITS}`,
+	description: `Creates one Record, allocated to the Statements given. When it was paid from a Manual Account, such as cash, give account instead: that also creates its Statement there. ${WAITS}`,
 	input: sharedDetails.extend({
-		datetime,
+		datetime: datetimeInput,
 		amount: moneyFields.amount,
 		currency: moneyFields.currency.optional(),
 		native_amount: moneyFields.native_amount.optional(),
 		statements: statements.default([]),
+		account: accountInput
+			.optional()
+			.describe("A Manual Account's reference, from list_accounts. Never with statements."),
 	}),
-	annotations: {
-		readOnlyHint: false,
-		destructiveHint: false,
-		idempotentHint: false,
-		openWorldHint: false,
-	},
-	run({ datetime, amount, currency, native_amount, statements, ...rest }, call) {
-		const draft: RecordDraft = {
-			...detailsOf(rest),
+	annotations: ADDS,
+	run({ datetime, amount, currency, native_amount, statements, account, ...rest }, call) {
+		const draft = {
+			...detailsOf(call, rest),
 			datetime,
 			...moneyOf({ amount, currency, native_amount }, call.view.base),
-			statements,
 		}
-		return change(call, "record.create", { draft }, ({ write, rows }) => ({
-			record: recordAnswer(call, createdIds(write)[0] ?? "", rows),
-		}))
+		const created = ({ write, rows }: { write: Write; rows: View["rows"] }) => ({
+			record: recordAnswer(call, createdId(write, "records"), rows),
+		})
+		if (account === undefined)
+			return change(call, "record.create", { draft: { ...draft, statements } }, created)
+		if (statements.length)
+			throw new ToolError(
+				"account: Give either account, which creates a Statement, or statements that exist already.",
+			)
+		const account_id = openAccount(call, account, "Manual").id
+		return change(call, "record.create_manual", { account_id, draft }, created)
 	},
 })
 
@@ -156,12 +151,7 @@ const createMatchingRecords = defineTool({
 	input: sharedDetails.extend({
 		statement_ids: z.array(idInput).min(1).max(MOST_ROWS).describe("From search_statements."),
 	}),
-	annotations: {
-		readOnlyHint: false,
-		destructiveHint: false,
-		idempotentHint: true,
-		openWorldHint: false,
-	},
+	annotations: { ...ADDS, idempotentHint: true },
 	run({ statement_ids, ...rest }, call) {
 		const { view, privacy } = call
 		const ids = [...new Set(statement_ids)]
@@ -172,7 +162,7 @@ const createMatchingRecords = defineTool({
 		return change(
 			call,
 			"record.create_matching",
-			{ details: detailsOf(rest), statement_ids: ids },
+			{ details: detailsOf(call, rest), statement_ids: ids },
 			({ write, rows }) => {
 				if (!write.put.records?.length)
 					throw new ToolError(
@@ -193,7 +183,7 @@ const createMatchingRecords = defineTool({
 /** The Record as an edit starts from it, or a refusal when it is gone or has changed since it was read. */
 function readForEdit({ view }: Call, id: string, revision: number) {
 	const stored = view.rows.records.find(record => record.id === id)
-	if (!stored) throw new ToolError("No Record has this id. It may have been deleted.")
+	if (!stored) throw missing("Record")
 	try {
 		checkRevision(stored, revision)
 	} catch (cause) {
@@ -212,39 +202,26 @@ const updateRecord = defineTool({
 	input: z.strictObject({
 		id: idInput.describe("The Record's id."),
 		revision: z.int().describe("The revision you read. The edit is refused if it is older."),
-		...z.strictObject({ ...details, ...moneyFields, datetime, statements }).partial().shape,
+		...z
+			.strictObject({ ...details, ...moneyFields, datetime: datetimeInput, statements })
+			.partial().shape,
 	}),
-	annotations: {
-		readOnlyHint: false,
-		destructiveHint: true,
-		idempotentHint: true,
-		openWorldHint: false,
-	},
+	annotations: OVERWRITES,
 	run({ id, revision, ...edit }, call) {
-		if (!Object.values(edit).some(value => value !== undefined))
-			throw new ToolError("Give at least one field to change.")
+		checkNamesAField(edit)
 		const { view, privacy } = call
 		const record = readForEdit(call, id, revision)
-		const restored = (edited: string | null | undefined, stored: string | null) =>
-			edited === undefined ? stored : edited && privacy.restore(edited, stored ?? "")
 		const draft: RecordDraft = {
-			title: restored(edit.title, record.title) ?? "",
+			title: restored(privacy, edit.title, record.title),
 			people:
 				edit.people?.map(person => privacy.restore(person, record.people.join(" "))) ??
 				record.people,
-			location: restored(edit.location, record.location),
-			to_location: restored(edit.to_location, record.to_location),
-			description: restored(edit.description, record.description),
-			datetime: edit.datetime ?? record.datetime.replace(" ", "T"),
-			...moneyOf(
-				{
-					amount: edit.amount ?? record.amount,
-					currency: edit.currency ?? record.currency,
-					native_amount: edit.native_amount ?? record.native_amount,
-				},
-				view.base,
-			),
-			category_id: edit.category_id ?? record.category.id,
+			location: restored(privacy, edit.location, record.location),
+			to_location: restored(privacy, edit.to_location, record.to_location),
+			description: restored(privacy, edit.description, record.description),
+			datetime: edit.datetime ?? typedTime(record.datetime),
+			...editedMoney(edit, record, view.base),
+			category_id: edit.category_id ? categoryId(call, edit.category_id) : record.category.id,
 			treatment: edit.analytics_treatment
 				? treatmentChoice(edit.analytics_treatment)
 				: record.treatment_choice,
@@ -273,12 +250,7 @@ const deleteRecord = defineTool({
 		id: idInput.describe("The Record's id."),
 		revision: z.int().describe("The revision you read. The delete is refused if it is older."),
 	}),
-	annotations: {
-		readOnlyHint: false,
-		destructiveHint: true,
-		idempotentHint: true,
-		openWorldHint: false,
-	},
+	annotations: OVERWRITES,
 	run({ id, revision }, call) {
 		readForEdit(call, id, revision)
 		return change(call, "record.delete", { id, revision }, () => ({ deleted_record_id: id }))

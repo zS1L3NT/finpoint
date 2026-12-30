@@ -148,6 +148,7 @@ const PLANTED = [ACCOUNT, "120-45678-9", "120 45678 9", "4929-1234", "49291234",
 async function planted() {
 	const data = fixture("populated")
 	const { accounts = [], statements = [], records = [], monthly_budgets = [] } = data.stores
+	const { budgets = [], categories = [] } = data.stores
 	const edit = (rows: Row[], id: string, change: Row) =>
 		Object.assign(rows.find(row => row.id === id) ?? {}, change)
 	const rename = (from: string, to: string, name: string) => {
@@ -165,6 +166,13 @@ async function planted() {
 		people: [`Owner of ${ACCOUNT}`, IDS.accounts.revolut],
 	})
 	edit(monthly_budgets, IDS.monthlyBudgets.daily, { name: `Daily ${ACCOUNT}` })
+	edit(budgets, IDS.budgets.manual, { name: `Paid by ${CARD}` })
+	// A Category's id is made from its name.
+	const like = categories.find(row => row.id === IDS.categories.automatic)
+	categories.push(
+		{ ...like, id: `card-${ACCOUNT}`, name: `Card ${ACCOUNT}` },
+		{ ...like, id: "for-4929-1234-5678-9019", name: `For ${CARD_ACCOUNT}` },
+	)
 	await seed(data)
 	const text = await backup()
 	text.changes = {
@@ -189,10 +197,12 @@ function expectNoneIn(said: string[], secrets: string[]) {
 
 test("MCP privacy: planted account numbers, card numbers and tokens are in no answer, error or log line", async () => {
 	const user = await planted()
-	const { call } = await mcp.connect(TOKEN, user)
+	const { call, client } = await mcp.connect(TOKEN, user)
 	const said: string[] = []
+	const asked = new Set<string>()
 	const ask = async (name: string, input: object = {}) => {
 		const answer = await call(name, { ...input })
+		if (!answer.isError) asked.add(name)
 		said.push(answer.text)
 		return answer
 	}
@@ -224,6 +234,54 @@ test("MCP privacy: planted account numbers, card numbers and tokens are in no an
 	await ask("search_records", { limit: "many" })
 	const edited = await ask("update_record", { id, revision: 1, amount: -80 })
 	await ask("delete_record", { id, revision: edited.data.record.revision })
+
+	await ask("create_matching_records", {
+		title: "Errand",
+		category_id: "card-XXXX6789",
+		statement_ids: ["t1-s-free-2"],
+	})
+	await ask("get_statement", { id: "t1-s-groceries" })
+	await ask("update_statement", { id: "t1-s-groceries", description: "x" })
+	await ask("update_statement", { id: IDS.statements.pending, description: ACCOUNT })
+	const listed = (await ask("list_accounts")).data.accounts
+	expect(listed.map((a: Row) => [a.reference, a.name]).sort()).toEqual([
+		["1-6789", "DBS XXXX6789"],
+		["2-9019", "XXXX-XXXX-XXXX-9019"],
+		["3-olut", "Vault"],
+	])
+	await ask("list_accounts", { account: "1-6789" })
+	await ask("list_accounts", { account: "1-0000" })
+	await ask("create_statement", {
+		account: "1-6789",
+		datetime: kopi.datetime,
+		description: `To ${CARD}`,
+		amount: -1,
+	})
+	await ask("update_account", { account: "2-9019", is_closed: true })
+	await ask("create_statement", { ...kopi, account: "2-9019", description: "x" })
+	await ask("create_account", { name: `Spare ${ACCOUNT}` })
+	await ask("list_budgets")
+	await ask("get_budget", { id: IDS.budgets.automatic })
+	await ask("update_budget", { id: IDS.budgets.manual, amount: 1 })
+	await ask("create_budget", {
+		name: `For ${ACCOUNT}`,
+		amount: 1,
+		start_date: "2026-10-01",
+		end_date: "2026-10-31",
+	})
+	await ask("change_budget_records", {
+		id: IDS.budgets.manual,
+		action: "attach",
+		record_ids: [IDS.records.zero],
+	})
+	await ask("save_monthly_budget", { id: IDS.monthlyBudgets.daily, color: "#123456" })
+	await ask("save_monthly_budget", { id: IDS.monthlyBudgets.daily, archived: true })
+	const renamed = await ask("save_category", { id: "card-XXXX6789", name: "New XXXX6789" })
+	expect(renamed.data.category.id).toBe("new-XXXX6789")
+	await ask("save_category", { id: "new-XXXX6789", name: "New XXXX6789" })
+	await ask("delete_item", { type: "category", id: "for-XXXX-XXXX-XXXX-9019" })
+	const { tools } = await client.listTools()
+	expect(tools.map(tool => tool.name).filter(name => !asked.has(name))).toEqual([])
 
 	const faults: Fault[] = [
 		() => 401,
@@ -288,7 +346,30 @@ test("MCP privacy: each answer holds exactly the fields listed for it", async ()
 	expect(keys(dining)).toBe(category.replace(" default", " children default"))
 	expect(keys(dining.children[0])).toBe(category)
 	const budgets = (await call("list_monthly_budgets")).data.monthly_budgets
-	expect(keys(budgets[0])).toBe("amount archived id name")
+	expect(keys(budgets[0])).toBe("amount amount_rule archived id name")
+
+	const read = (await call("get_statement", { id: "t1-s-groceries" })).data.statement
+	expect(keys(read).split(" ")).toEqual(
+		[...statement.split(" "), "is_read_only", "records"].sort(),
+	)
+	expect(keys(read.records[0]).split(" ")).toEqual([...record.split(" "), "allocation"].sort())
+	const listed = (await call("list_accounts")).data
+	expect(keys(listed)).toBe("accounts base_currency note sync")
+	expect(keys(listed.accounts[0])).toBe(
+		"bank base_currency_balance flows_30d inflow_30d is_closed kind last_activity name other_currencies outflow_30d pending_count reference statements_count total_balance unallocated_count",
+	)
+	const plans = (await call("list_budgets")).data
+	expect(keys(plans)).toBe("currency next_offset note rows sync total")
+	const budget = "amount automatic end_date id name start_date used_amount"
+	expect(keys(plans.rows[0])).toBe(budget)
+	const plan = (await call("get_budget", { id: IDS.budgets.automatic })).data
+	expect(keys(plan)).toBe("budget currency note progress records spending_by_category sync")
+	expect(keys(plan.budget)).toBe(budget)
+	expect(keys(plan.progress)).toBe(
+		"days elapsed_days pace projected remaining_days scheduled spent",
+	)
+	expect(keys(plan.spending_by_category[0])).toBe("id name records spending")
+	expect(keys(plan.records.rows[0])).toBe(record)
 })
 
 test("MCP privacy: text read with its numbers masked and sent back keeps the numbers in the app", async () => {
@@ -309,6 +390,67 @@ test("MCP privacy: text read with its numbers masked and sent back keeps the num
 		description: "Card 4111 1111 1111 1111, order 12345678901234",
 		people: [`Owner of ${ACCOUNT}`, IDS.accounts.revolut],
 	})
+})
+
+test("MCP privacy: a name or description of any kind sent back as it was read keeps its numbers", async () => {
+	const user = await planted()
+	const { call } = await mcp.connect("token", user)
+	const { statement } = (await call("get_statement", { id: IDS.statements.pending })).data
+	expect(statement.is_read_only).toBe(false)
+	await call("update_statement", {
+		id: statement.id,
+		description: `From ${ACCOUNT}, card 4929-1234-5678-9019`,
+	})
+	const masked = "From XXXX6789, card XXXX-XXXX-XXXX-9019"
+	expect((await call("get_statement", { id: statement.id })).data.statement.description).toBe(
+		masked,
+	)
+	await call("update_statement", { id: statement.id, description: `${masked} again` })
+	await call("update_account", { account: "1-6789", name: "My DBS XXXX6789" })
+	await call("update_budget", { id: IDS.budgets.manual, name: "Still paid by XXXX1111" })
+	await call("save_monthly_budget", {
+		id: IDS.monthlyBudgets.daily,
+		name: "Every Daily XXXX6789",
+	})
+	await call("save_category", { id: "card-XXXX6789", name: "My Card XXXX6789" })
+	const inputs = user.changes.slice(1).map(file => JSON.parse(file.text).input)
+	expect(
+		inputs.map(
+			({ statement, account, budget, monthly_budget, category }) =>
+				statement?.description ?? (account ?? budget ?? monthly_budget ?? category).name,
+		),
+	).toEqual([
+		`From ${ACCOUNT}, card 4929-1234-5678-9019 again`,
+		"My DBS 120-45678-9",
+		`Still paid by ${CARD}`,
+		`Every Daily ${ACCOUNT}`,
+		`My Card ${ACCOUNT}`,
+	])
+})
+
+test("MCP privacy: a Category is found by the id it is shown under, unless two show the same", async () => {
+	const { call } = await mcp.connect("token", await planted())
+	const shown = "card-XXXX6789"
+	const { categories } = (await call("list_categories")).data
+	expect(categories.map((row: Row) => row.id)).toContain(shown)
+	const { record } = (await call("create_record", { ...kopi, category_id: shown })).data
+	expect(record.category).toEqual({ id: shown, name: "Card XXXX6789" })
+	const kept = await call("update_record", { id: record.id, revision: 1, category_id: shown })
+	expect(kept.data.record.category.id).toBe(shown)
+	expect((await call("search_records", { category_ids: [shown] })).data.total).toBe(1)
+	const child = { name: "Child", parent_category_id: shown }
+	expect((await call("save_category", child)).isError).toBe(false)
+	expect((await call("get_record", { id: record.id })).data.record.category.id).toBe(shown)
+
+	const twice = await call("save_category", { name: "Card 120 45678 9" })
+	expect(twice.data.category.id).toBe(shown)
+	for (const [name, input] of [
+		["delete_item", { type: "category", id: shown }],
+		["search_records", { category_ids: [shown] }],
+	] as const)
+		expect((await call(name, input)).text).toBe(
+			"More than one Category shows the id card-XXXX6789, because their names hold account numbers. Ask the user to rename one in Finpoint.",
+		)
 })
 
 test("MCP failures: a backup it cannot use is refused with what the user can do", async () => {
@@ -443,6 +585,10 @@ test("MCP failures: unreadable and hostile change files are passed over, and cou
 test("MCP failures: hostile tool input is refused, and changes nothing", async () => {
 	const user = userOf(await backup())
 	const { call } = await mcp.connect("token", user)
+	const { reference: savings } = (await call("workspace_info")).data.accounts[0]
+	const { manual } = IDS.budgets
+	const hand = { datetime: kopi.datetime, description: "x", amount: 1 }
+	const plan = { name: "x", amount: 1, start_date: "2026-10-01", end_date: "2026-10-02" }
 	for (const [name, input] of [
 		["create_record", { ...kopi, amount: "1e999" }],
 		["create_record", { ...kopi, amount: 1e300 }],
@@ -468,6 +614,45 @@ test("MCP failures: hostile tool input is refused, and changes nothing", async (
 		["list_monthly_budgets", { month: "2026-10-01" }],
 		["list_monthly_budgets", { month: "x2026-10" }],
 		["get_record", {}],
+		["get_statement", { id: "__proto__" }],
+		["list_accounts", { account: "__proto__" }],
+		["list_accounts", { query: "120456789" }],
+		["list_budgets", { limit: 101 }],
+		["get_budget", { id: "__proto__" }],
+		["create_statement", { account: "1", datetime: "2026-10-14", description: "x", amount: 1 }],
+		["create_statement", { account: "9-none", ...hand }],
+		["create_statement", { account: savings, ...hand, amount: 1e300 }],
+		["create_statement", { account: savings, ...hand, description: "x".repeat(501) }],
+		["create_statement", { account: savings, ...hand, currency: "SGD", is_pending: false }],
+		["update_statement", { id: "__proto__", description: "x" }],
+		["create_account", { name: "x".repeat(101) }],
+		["create_account", { name: "x", id: "120456789" }],
+		["create_account", { name: "x", other_currencies: [{ currency: "JPY" }] }],
+		[
+			"create_account",
+			{ name: "x", other_currencies: [{ currency: "SGD", amount: 1, native_amount: 1 }] },
+		],
+		["update_account", { account: savings, total_balance: 5 }],
+		["update_account", { account: "__proto__", name: "x" }],
+		["create_budget", { ...plan, amount: -1 }],
+		["create_budget", { ...plan, start_date: "2026-02-31" }],
+		["update_budget", { id: "__proto__", name: "x" }],
+		["change_budget_records", { id: manual, action: "drop", record_ids: ["t1-r-zero"] }],
+		["change_budget_records", { id: manual, action: "attach", record_ids: [] }],
+		[
+			"change_budget_records",
+			{ id: manual, action: "attach", record_ids: Array(51).fill("a") },
+		],
+		["change_budget_records", { id: manual, action: "attach", record_ids: ["__proto__"] }],
+		["save_monthly_budget", { name: "x", color: "red;background:url(//example.com)" }],
+		["save_monthly_budget", { name: "x", amount_rule: "override_default", amount: -1 }],
+		["save_monthly_budget", { name: "x", amount_rule: "inherit" }],
+		["save_category", { name: "x", icon: "<img src=x>" }],
+		["save_category", { name: "!!!" }],
+		["save_category", { name: "x", parent_category_id: "__proto__" }],
+		["delete_item", { type: "record", id: "t1-r-zero" }],
+		["delete_item", { type: "account", id: savings }],
+		["delete_item", { type: "category", id: "__proto__" }],
 	] as const)
 		expect([name, input, (await call(name, { ...input })).isError]).toEqual([name, input, true])
 	expect(user.changes).toEqual([])

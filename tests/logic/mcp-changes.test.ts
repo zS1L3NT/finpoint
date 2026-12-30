@@ -448,10 +448,12 @@ test("MCP changes: a Drive that changes on every read is given up on, not answer
 })
 
 test("MCP changes: across every tool, the only write to Drive is adding a change file", async () => {
-	const { call } = await connect()
+	const { call, client } = await connect()
 	const backup = folder.file?.text
 	const { id } = (await call("create_record", kopi)).data.record
-	for (const [name, input] of [
+	const account = (await call("workspace_info")).data.accounts[0].reference
+	const budget = IDS.budgets.manual
+	const steps: [string, Record<string, unknown>][] = [
 		["workspace_info", {}],
 		["search_records", {}],
 		["get_record", { id }],
@@ -464,11 +466,35 @@ test("MCP changes: across every tool, the only write to Drive is adding a change
 			"create_matching_records",
 			{ title: "E", category_id: IDS.categories.dining, statement_ids: ["t1-s-free-1"] },
 		],
-	] as const)
+		["get_statement", { id: "t1-s-rent" }],
+		["list_accounts", {}],
+		["list_budgets", {}],
+		["get_budget", { id: budget }],
+		["create_statement", { account, datetime: kopi.datetime, description: "Tea", amount: -4 }],
+		["update_statement", { id: IDS.statements.pending, description: "Snacks" }],
+		["update_account", { account, name: "Main" }],
+		["create_account", { name: "Cash" }],
+		[
+			"create_budget",
+			{ name: "Trip", amount: 9, start_date: "2026-10-01", end_date: "2026-10-02" },
+		],
+		["update_budget", { id: budget, amount: 9 }],
+		[
+			"change_budget_records",
+			{ id: budget, action: "attach", record_ids: [IDS.records.split] },
+		],
+		["save_monthly_budget", { name: "Gifts" }],
+		["save_category", { name: "Hobbies" }],
+		["delete_item", { type: "category", id: "hobbies" }],
+	]
+	for (const [name, input] of steps)
 		expect([name, (await call(name, input)).isError]).toEqual([name, false])
+	const called = new Set(["create_record", ...steps.map(([name]) => name)])
+	const { tools } = await client.listTools()
+	expect(tools.map(tool => tool.name).filter(name => !called.has(name))).toEqual([])
 	const writes = mcp.drive().requests.filter(request => request.method !== "GET")
 	expect(writes.map(({ method, path }) => `${method} ${path}`)).toEqual(
-		Array(4).fill("POST /upload/drive/v3/files?uploadType=multipart"),
+		Array(14).fill("POST /upload/drive/v3/files?uploadType=multipart"),
 	)
 	expect(app.changes.map(file => file.name)).toEqual(
 		pendingChanges().map(change => `finpoint-change-${change.id}.json`),

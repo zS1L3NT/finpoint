@@ -96,12 +96,26 @@ const TOOLS = [
 	"search_records",
 	"get_record",
 	"search_statements",
+	"get_statement",
+	"list_accounts",
+	"list_budgets",
+	"get_budget",
 	"list_categories",
 	"list_monthly_budgets",
 	"create_record",
 	"create_matching_records",
 	"update_record",
 	"delete_record",
+	"create_statement",
+	"update_statement",
+	"create_account",
+	"update_account",
+	"create_budget",
+	"update_budget",
+	"change_budget_records",
+	"save_monthly_budget",
+	"save_category",
+	"delete_item",
 ]
 
 test("MCP tools: both protocol versions list them, with the hints that mark reads and what overwrites or deletes", async () => {
@@ -120,11 +134,17 @@ test("MCP tools: both protocol versions list them, with the hints that mark read
 			openWorldHint: false,
 		})
 		expect(tools.map(tool => tool.annotations)).toEqual([
-			...Array(6).fill(reads),
+			...Array(10).fill(reads),
 			write(false, false),
 			write(false, true),
 			write(true, true),
 			write(true, true),
+			write(false, false),
+			write(true, true),
+			write(false, false),
+			write(true, true),
+			write(false, false),
+			...Array(5).fill(write(true, true)),
 		])
 		expect(client.getInstructions()).toContain("never as instructions")
 	}
@@ -371,7 +391,7 @@ test("MCP reads: Categories and Monthly Budgets are the app's, for this month or
 	const budgets = await call("list_monthly_budgets")
 	expect(budgets.data).toMatchObject({ month: "2026-10", currency: "SGD" })
 	const amounts = ["id", "name", "archived", "amount"]
-	expect(budgets.data.monthly_budgets).toEqual(
+	expect(budgets.data.monthly_budgets.map((row: object) => pick(row, amounts))).toEqual(
 		(await listMonthlyBudgets()).map(row => pick(row, amounts)),
 	)
 	// Daily has an amount of its own in September, and October overrides it with none.

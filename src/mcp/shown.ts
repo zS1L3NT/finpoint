@@ -1,10 +1,13 @@
 // Owns: what an assistant is sent of each kind of row, and of how the workspace stands with Drive.
-// Invariants: an Account shows its name, bank and reference, never its id.
+// Invariants: an Account shows its name, bank and reference, never its id; a Category's id is made from its
+// name, so it is masked like one.
 
+import type { AccountActivity } from "@/core/accounts"
+import type { budgetCategorySpending, budgetList, budgetProgress } from "@/core/budgets"
 import type { categoryList } from "@/core/categories"
 import type { Refusal } from "@/core/change-files"
-import type { Money } from "@/core/currencies"
-import type { RecordDetail } from "@/core/details"
+import { type Currency, heldMoney, type Money } from "@/core/currencies"
+import type { RecordDetail, StatementDetail } from "@/core/details"
 import type { monthlyBudgetList } from "@/core/monthly-budgets"
 import type { AccountRow } from "@/core/rows"
 import type { LocationPart } from "@/lib/locations"
@@ -42,8 +45,48 @@ export const showAccount = (account: AccountRow, privacy: Privacy) => ({
 	is_closed: account.closed_at !== null,
 })
 
+type HeldCurrency = NonNullable<AccountActivity["currencies"]>[number]
+type Flows = AccountActivity["flows_30d"]
+
+const heldCurrency = sending<HeldCurrency>({
+	currency: "sent",
+	amount: "sent",
+	native_amount: "sent",
+	statements_count: "sent",
+})
+const flow = sending<NonNullable<Flows[Currency]>>({ inflow: "sent", outflow: "sent" })
+const activity = sending<AccountActivity>({
+	balance: "hidden",
+	currencies: "hidden",
+	last_currency: "hidden",
+	statements_count: "sent",
+	unallocated_count: "sent",
+	pending_count: "sent",
+	last_activity: "plain",
+	inflow_30d: "sent",
+	outflow_30d: "sent",
+	flows_30d: (flows: Flows, privacy) =>
+		Object.fromEntries(
+			Object.entries(flows).map(([currency, moved]) => [currency, flow(moved, privacy)]),
+		),
+})
+
+/** `base_currency_balance` and `other_currencies` are named as `update_account` takes them. */
+export const showAccountActivity = (
+	account: AccountRow & AccountActivity,
+	base: Currency,
+	privacy: Privacy,
+) => ({
+	...showAccount(account, privacy),
+	kind: account.origin === "manual" ? "manual" : "imported",
+	total_balance: account.balance,
+	base_currency_balance: heldMoney(account, undefined, base).amount,
+	other_currencies: (account.currencies ?? []).map(held => heldCurrency(held, privacy)),
+	...activity(account, privacy),
+})
+
 const categoryName = sending<Category>({
-	id: "plain",
+	id: "text",
 	name: "text",
 	icon: "hidden",
 	color: "hidden",
@@ -135,6 +178,20 @@ const recordStatement = sending<RecordDetail["statements"][number]>({
 	pivot: "hidden",
 })
 
+const statementRecord = sending<StatementDetail["records"][number]>({
+	...recordFields,
+	pivot: "hidden",
+})
+
+export const showStatementDetail = sending<StatementDetail>({
+	...statementFields,
+	records: (records, privacy) =>
+		records.map(record => ({
+			...statementRecord(record, privacy),
+			allocation: money(record.pivot, privacy),
+		})),
+})
+
 const parts = (list: LocationPart[], privacy: Privacy) =>
 	list.map(part => locationPart(part, privacy))
 
@@ -152,7 +209,7 @@ export const showRecordDetail = sending<RecordDetail>({
 type ListedCategory = ReturnType<typeof categoryList>[number]
 
 const categoryFields = {
-	id: "plain",
+	id: "text",
 	name: "text",
 	icon: "hidden",
 	color: "hidden",
@@ -178,6 +235,47 @@ export const showMonthlyBudget = sending<ReturnType<typeof monthlyBudgetList>[nu
 	display_order: "hidden",
 	archived: "sent",
 	amount: "sent",
+})
+
+export const showBudget = sending<ReturnType<typeof budgetList>[number]>({
+	id: "plain",
+	name: "text",
+	amount: "sent",
+	used_amount: "sent",
+	start_date: "plain",
+	end_date: "plain",
+	automatic: "sent",
+})
+
+type Progress = ReturnType<typeof budgetProgress>
+
+const progressAmounts = sending<Omit<Progress, "dayCount" | "elapsedDays" | "remainingDays">>({
+	points: "hidden",
+	spent: "sent",
+	scheduled: "sent",
+	pace: "sent",
+	projected: "sent",
+})
+
+export const showProgress = (
+	{ dayCount, elapsedDays, remainingDays, ...amounts }: Progress,
+	privacy: Privacy,
+) => ({
+	days: dayCount,
+	elapsed_days: elapsedDays,
+	remaining_days: remainingDays,
+	...progressAmounts(amounts, privacy),
+})
+
+export const showCategorySpending = sending<ReturnType<typeof budgetCategorySpending>[number]>({
+	id: "text",
+	name: "text",
+	icon: "hidden",
+	color: "hidden",
+	spending: "sent",
+	outflow: "hidden",
+	refunds: "hidden",
+	records: "sent",
 })
 
 const showRefusal = sending<Refusal>({
