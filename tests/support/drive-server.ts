@@ -1,8 +1,11 @@
-// A stand-in for Google Drive as an HTTP server of its own, for the MCP server's tests: each access token
-// is one made-up user with a folder of their own. It runs under Bun and Node, so the domain and the
+// A stand-in for Google as an HTTP server of its own, for the MCP server's tests: signing in, and Drive, where
+// each account is one made-up user with a folder of their own, named by its first access token. It also serves
+// the documents AI apps describe themselves with. It runs under Bun and Node, so the domain and the
 // production tests share it.
+import { createHash } from "node:crypto"
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http"
 import type { AddressInfo } from "node:net"
+import { turnedOn } from "@/core/assistants"
 import type { DriveFile, WaitingFile } from "./fake-drive"
 
 export type DriveUser = {
@@ -22,8 +25,13 @@ export type Fault = (request: DriveRequest) => number | "hang up" | "cut off" | 
 export const driveUser = (text: string, timeZone = "Asia/Singapore"): DriveUser => ({
 	file: { id: "backup", modifiedTime: "2026-10-15T03:00:00.000Z", text },
 	changes: [],
-	connection: JSON.stringify({ time_zone: timeZone }),
+	connection: JSON.stringify(turnedOn(crypto.randomUUID(), "2026-10-01T00:00:00.000Z", timeZone)),
 })
+
+const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
+
+/** The account a token belongs to: refreshed ones carry a number after it. */
+const accountOf = (token: string) => token.split("~")[0] ?? ""
 
 const bytes = (text: string) => String(new TextEncoder().encode(text).length)
 
@@ -40,6 +48,22 @@ async function textOf(request: IncomingMessage) {
 
 export async function driveServer(users: Map<string, DriveUser>) {
 	const requests: DriveRequest[] = []
+	const google = {
+		/** Who signs in next, by account, and whether they allow it. */
+		account: "token",
+		isDeclined: false,
+		/** Changes the next answers to a code or a refresh token. */
+		answer: (tokens: Record<string, unknown>): [number, unknown] => [200, tokens],
+		/** What it was asked for, in order. */
+		asked: [] as { kind: "sign in" | "code" | "refresh"; fields: Record<string, string> }[],
+		/** Access tokens that have ended. */
+		ended: new Set<string>(),
+		/** What each unused code was asked for with. */
+		codes: new Map<string, { account: string; challenge: string }>(),
+		/** Documents by client id. */
+		documents: new Map<string, unknown>(),
+	}
+	let made = 0
 	const state = {
 		fault: (() => undefined) as Fault,
 		before: async (_: DriveRequest): Promise<void> => undefined,
@@ -73,8 +97,58 @@ export async function driveServer(users: Map<string, DriveUser>) {
 				? user.file.text
 				: (user.changes.find(change => change.id === id)?.text ?? null)
 
+	function signInPage(url: URL, response: ServerResponse) {
+		const fields = Object.fromEntries(url.searchParams)
+		google.asked.push({ kind: "sign in", fields })
+		const back = new URL(fields.redirect_uri ?? "")
+		if (google.isDeclined) back.searchParams.set("error", "access_denied")
+		else {
+			// `login` is the test's own: it names who signs in when several do at once.
+			const account = fields.login ?? google.account
+			const code = `google-code-${++made}-of-${account}`
+			google.codes.set(code, { account, challenge: fields.code_challenge ?? "" })
+			back.searchParams.set("code", code)
+		}
+		back.searchParams.set("state", fields.state ?? "")
+		response.writeHead(302, { location: back.href })
+		response.end()
+	}
+
+	/** The account a code was for; it is good once, and only with its verifier. */
+	function swapped(code: string, verifier: string) {
+		const kept = google.codes.get(code)
+		google.codes.delete(code)
+		const challenge = createHash("sha256").update(verifier).digest("base64url")
+		return kept?.challenge === challenge ? kept.account : undefined
+	}
+
+	function tokens(body: string, response: ServerResponse) {
+		const fields = Object.fromEntries(new URLSearchParams(body))
+		const isCode = fields.grant_type === "authorization_code"
+		google.asked.push({ kind: isCode ? "code" : "refresh", fields })
+		const account = isCode
+			? swapped(fields.code ?? "", fields.code_verifier ?? "")
+			: fields.refresh_token?.replace(/^refresh-of-/, "")
+		if (!account || !users.has(account))
+			return send(response, 400, { error: "invalid_grant", error_description: account })
+		const [status, answer] = google.answer({
+			access_token: isCode ? account : `${account}~${++made}`,
+			expires_in: 3599,
+			scope: DRIVE_SCOPE,
+			token_type: "Bearer",
+			...(isCode && { refresh_token: `refresh-of-${account}` }),
+		})
+		send(response, status, answer)
+	}
+
 	async function answer(request: IncomingMessage, response: ServerResponse) {
 		const url = new URL(request.url ?? "", "http://drive")
+		if (url.pathname === "/o/oauth2/v2/auth") return signInPage(url, response)
+		if (url.pathname === "/token") return tokens(await textOf(request), response)
+		if (url.pathname === "/client-document") {
+			const document = google.documents.get(url.searchParams.get("id") ?? "")
+			return send(response, document ? 200 : 404, document)
+		}
 		const token = request.headers.authorization?.replace("Bearer ", "") ?? ""
 		const seen = { token, method: request.method ?? "", path: `${url.pathname}${url.search}` }
 		requests.push(seen)
@@ -88,7 +162,7 @@ export async function driveServer(users: Map<string, DriveUser>) {
 			return
 		}
 		if (fault) return send(response, fault, { error: { message: `for ${token}` } })
-		const user = users.get(token)
+		const user = google.ended.has(token) ? undefined : users.get(accountOf(token))
 		if (!user) return send(response, 401, { error: { message: `bad token ${token}` } })
 
 		if (seen.method === "POST" && url.pathname === "/upload/drive/v3/files") {
@@ -117,11 +191,21 @@ export async function driveServer(users: Map<string, DriveUser>) {
 	return {
 		origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
 		users,
-		/** Every request so far, in order. */
+		google,
+		/** Every request to Drive so far, in order. */
 		requests,
 		set: (next: Partial<typeof state>) => Object.assign(state, next),
 		reset() {
 			requests.length = 0
+			Object.assign(google, {
+				account: "token",
+				isDeclined: false,
+				answer: (answer: Record<string, unknown>) => [200, answer],
+				asked: [],
+				ended: new Set(),
+				codes: new Map(),
+				documents: new Map(),
+			})
 			Object.assign(state, { fault: () => undefined, before: async () => undefined })
 		},
 		close: () =>

@@ -81,6 +81,7 @@ const BUILD_INPUTS = [
 	"public",
 	"patches",
 	"next.config.ts",
+	"proxy.ts",
 	"postcss.config.mjs",
 	"tsconfig.json",
 	"package.json",

@@ -128,8 +128,9 @@ test("MCP tools: both protocol versions list them, with the hints that mark read
 		])
 		expect(client.getInstructions()).toContain("never as instructions")
 	}
-	// Listing the tools needs nothing of the user's.
-	expect(mcp.drive().requests).toEqual([])
+	// Listing the tools needs nothing of the user's but their switch.
+	const read = new Set(mcp.drive().requests.map(({ path }) => decodeURIComponent(path)))
+	expect([...read].filter(path => !/finpoint-mcp\.json|\/connection\?/.test(path))).toEqual([])
 })
 
 test("MCP tools: each says what it does and what every input means", async () => {

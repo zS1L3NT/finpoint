@@ -10,7 +10,7 @@ import { IDS } from "../fixtures"
 import { changeId, changeMaker, purchase, waiting } from "../support/changes"
 import { backupRows } from "../support/core-parity"
 import { NOW, workspace } from "../support/database"
-import type { DriveUser } from "../support/drive-server"
+import { type DriveUser, driveUser } from "../support/drive-server"
 import { fakeDrive } from "../support/fake-drive"
 import { mcpEndpoint } from "../support/mcp"
 import { updateRecord } from "../support/record-writes"
@@ -25,7 +25,7 @@ let clock = 0
 beforeEach(async () => {
 	clock = NOW.getTime()
 	await app.install()
-	folder.connection = JSON.stringify({ time_zone: "Asia/Singapore" })
+	folder.connection = driveUser("").connection
 	await pushDrive()
 	await sync()
 	await pushDrive()

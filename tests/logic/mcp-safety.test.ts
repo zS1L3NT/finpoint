@@ -1,12 +1,13 @@
 // What the MCP endpoint must never do: answer while it is off, repeat an account number, a card number or
 // a token, or fail in a way the assistant cannot act on.
-import { expect, test } from "bun:test"
+import { beforeEach, expect, test } from "bun:test"
 import { EMPTY_LOG } from "@/core/change-files"
 import { exportData } from "@/data/export-import"
 import { fixture, IDS, type Row } from "../fixtures"
 import { seed, workspace } from "../support/database"
 import { type DriveUser, driveUser, type Fault } from "../support/drive-server"
-import { mcpEndpoint } from "../support/mcp"
+import { KEY, mcpEndpoint, ROUTES } from "../support/mcp"
+import { MUST_SIGN_IN } from "../support/mcp-client"
 
 workspace("populated")
 const mcp = mcpEndpoint()
@@ -20,45 +21,61 @@ const kopi = {
 	category_id: IDS.categories.dining,
 }
 
-const post = (body: string, headers: Record<string, string> = {}) =>
+let bearer: Promise<string> | null = null
+beforeEach(() => {
+	bearer = null
+})
+/** An access token for the user "token", made once in each test. */
+const signedIn = () => {
+	bearer ??= mcp.signIn().then(({ access_token }) => `Bearer ${access_token}`)
+	return bearer
+}
+
+const post = async (body: string, headers: Record<string, string> = {}) =>
 	fetch(mcp.url(), {
 		method: "POST",
 		body,
 		headers: {
 			"content-type": "application/json",
 			accept: "application/json, text/event-stream",
-			authorization: "Bearer token",
+			authorization: headers.authorization ?? (await signedIn()),
 			...headers,
 		},
 	})
+/** Whether Drive was asked for nothing but the switch. */
+const onlyReadSwitch = () =>
+	mcp.drive().requests.every(({ path }) => /finpoint-mcp\.json|\/connection\?/.test(path))
 const listTools = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" })
 
-test("MCP route: without its test switch, or with one that is not on this machine, every method is 404", async () => {
+test("MCP route: without its key, or with one that is not 32 bytes as hex, every address and method is 404", async () => {
 	for (const value of [
 		undefined,
 		"",
 		"1",
-		"https://www.googleapis.com",
-		"http://127.0.0.1.example.com:80",
-		"http://localhost:80",
-		`${mcp.drive().origin}/elsewhere`,
-		`x${mcp.drive().origin}`,
+		KEY.slice(1),
+		`${KEY}a`,
+		` ${KEY}`,
+		KEY.replace("a", "g"),
 	]) {
-		mcp.turnOff(value)
-		for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]) {
-			const response = await fetch(mcp.url(), {
-				method,
-				headers: { authorization: "Bearer token" },
-			})
-			expect([value, method, response.status, await response.text()]).toEqual([
-				value,
-				method,
-				404,
-				"",
-			])
-		}
+		mcp.setKey(value)
+		for (const path of Object.keys(ROUTES))
+			for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]) {
+				const response = await fetch(`${mcp.origin()}${path}`, {
+					method,
+					headers: { authorization: "Bearer token" },
+				})
+				expect([value, path, method, response.status, await response.text()]).toEqual([
+					value,
+					path,
+					method,
+					404,
+					"",
+				])
+			}
 	}
 	expect(mcp.drive().requests).toEqual([])
+	// Once, however often it is asked.
+	expect(mcp.logged).toEqual(["mcp: off, because MCP_TOKEN_KEY is not 32 bytes as hex"])
 })
 
 test("MCP route: a request without a token, from another site, or that is not one message is refused unread", async () => {
@@ -70,7 +87,12 @@ test("MCP route: a request without a token, from another site, or that is not on
 		expect([jsonrpc, id, typeof error.code]).toEqual(["2.0", null, "number"])
 		return [status, headers.get("www-authenticate"), error.message]
 	}
-	const unsigned = [401, "Bearer", "Connect to Finpoint first."]
+	mcp.drive().requests.length = 0
+	const unsigned = [
+		401,
+		`Bearer resource_metadata="${mcp.origin()}/.well-known/oauth-protected-resource/api/mcp", scope="finpoint", error="invalid_token"`,
+		"Connect to Finpoint first.",
+	]
 	for (const authorization of ["", "Basic token", "x Bearer token", "Bearer token x", "Bearer"])
 		expect(await refused(post(listTools, { authorization }))).toEqual(unsigned)
 	const foreign = await refused(post(listTools, { origin: "https://example.com" }))
@@ -88,12 +110,13 @@ test("MCP route: a request without a token, from another site, or that is not on
 	])
 	expect((await post(listTools, { "content-type": "text/plain" })).status).toBe(415)
 	expect(mcp.logged).toEqual(["mcp: protocol"])
-	const read = await fetch(mcp.url(), { headers: { authorization: "Bearer token" } })
+	const read = await fetch(mcp.url(), { headers: { authorization: await signedIn() } })
 	expect([read.status, read.headers.get("allow")]).toEqual([405, "POST"])
-	expect(mcp.drive().requests).toEqual([])
+	expect(onlyReadSwitch()).toBe(true)
 })
 
 test("MCP route: a request to listen for changes ends at once, since the tools never change", async () => {
+	mcp.users.set("token", userOf(await backup()))
 	const response = await post(
 		JSON.stringify({
 			jsonrpc: "2.0",
@@ -111,7 +134,7 @@ test("MCP route: a request to listen for changes ends at once, since the tools n
 		{ "mcp-protocol-version": "2026-07-28", "mcp-method": "subscriptions/listen" },
 	)
 	expect(await response.text()).toContain("Subscription limit reached")
-	expect(mcp.drive().requests).toEqual([])
+	expect(onlyReadSwitch()).toBe(true)
 })
 
 const ACCOUNT = "120456789"
@@ -335,7 +358,8 @@ test("MCP failures: while assistants are off, the backup is never downloaded", a
 	const { call } = await mcp.connect("token", { ...userOf(await backup()), connection: null })
 	await call("search_records")
 	await call("create_record", kopi)
-	expect(mcp.drive().requests.length).toBe(2)
+	// Connecting takes two messages, and each looks for the switch once.
+	expect(mcp.drive().requests.length).toBe(4)
 	expect(mcp.drive().requests.every(({ path }) => path.includes("finpoint-mcp.json"))).toBe(true)
 })
 
@@ -346,9 +370,7 @@ test("MCP failures: a Drive error says what to do, and an unconfirmed change say
 		return (await call(name, { ...input })).text
 	}
 	const again = "Google Drive did not answer the request. Try again in a minute."
-	const expired =
-		"Google no longer accepts Finpoint's sign-in. Ask the user to connect this assistant to Finpoint again."
-	expect(await with_(() => 401)).toBe(expired)
+	expect(await with_(() => 401)).toBe(MUST_SIGN_IN)
 	expect(await with_(() => 429)).toBe(again)
 	expect(await with_(() => "hang up")).toBe(again)
 	const cutOff: Fault = ({ path }) => (path.includes("/backup?") ? "cut off" : undefined)
@@ -363,7 +385,6 @@ test("MCP failures: a Drive error says what to do, and an unconfirmed change say
 			"Google Drive did not confirm this change",
 		)
 	expect(mcp.logged).toEqual([
-		"mcp: drive (401)",
 		"mcp: drive (429)",
 		"mcp: drive (0)",
 		"mcp: drive (0)",
