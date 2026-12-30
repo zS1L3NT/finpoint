@@ -6,6 +6,8 @@
 import { CHANGE_FILE_PREFIX, changeFileName } from "@/core/change-files"
 
 export const BACKUP_FILE = "finpoint-backup.json"
+/** Holds an `AssistantSwitch` while the user lets AI assistants in. */
+export const ASSISTANTS_FILE = "finpoint-mcp.json"
 const FOLDER = "appDataFolder"
 const GOOGLE = "https://www.googleapis.com"
 
