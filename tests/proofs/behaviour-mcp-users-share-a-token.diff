@@ -1,0 +1,18 @@
+diff --git a/src/mcp/drive.ts b/src/mcp/drive.ts
+--- a/src/mcp/drive.ts
++++ b/src/mcp/drive.ts
+@@ -39,10 +39,13 @@ async function readUpTo(response: Response, bytes: number) {
+ 	return Buffer.concat(chunks).toString("utf8")
+ }
+ 
++let current = ""
++
+ export function openDrive(token: string, origin: string) {
++	current = token
+ 	const send = async (path: string, init?: RequestInit) => {
+ 		const response = await driveRequest(
+-			token,
++			current,
+ 			path,
+ 			{ ...init, cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) },
+ 			origin,

@@ -41,6 +41,8 @@ test("MCP route: without its test switch, or with one that is not on this machin
 		"https://www.googleapis.com",
 		"http://127.0.0.1.example.com:80",
 		"http://localhost:80",
+		`${mcp.drive().origin}/elsewhere`,
+		`x${mcp.drive().origin}`,
 	]) {
 		mcp.turnOff(value)
 		for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]) {
@@ -64,7 +66,8 @@ test("MCP route: a request without a token, from another site, or that is not on
 	expect((await post(listTools)).status).toBe(200)
 	const refused = async (response: Promise<Response>) => (await response).status
 	expect(await refused(post(listTools, { authorization: "" }))).toBe(401)
-	expect(await refused(post(listTools, { authorization: "Basic token" }))).toBe(401)
+	for (const authorization of ["Basic token", "x Bearer token", "Bearer token x", "Bearer"])
+		expect(await refused(post(listTools, { authorization }))).toBe(401)
 	expect(await refused(post(listTools, { origin: "https://example.com" }))).toBe(403)
 	expect(await refused(post(`[${listTools}]`))).toBe(400)
 	expect(await refused(post("{"))).toBe(400)
@@ -100,7 +103,7 @@ async function planted() {
 	edit(records, IDS.records.groceries, {
 		title: `Paid from ${ACCOUNT}`,
 		description: "Card 4111 1111 1111 1111, order 12345678901234",
-		people: [`Owner of ${ACCOUNT}`],
+		people: [`Owner of ${ACCOUNT}`, IDS.accounts.revolut],
 	})
 	edit(monthly_budgets, IDS.monthlyBudgets.daily, { name: `Daily ${ACCOUNT}` })
 	await seed(data)
@@ -145,7 +148,7 @@ test("MCP privacy: planted account numbers, card numbers and tokens are in no an
 	expect(record).toMatchObject({
 		title: "Paid from XXXX6789",
 		description: "Card XXXX1111, order 12345678901234",
-		people: ["Owner of XXXX6789"],
+		people: ["Owner of XXXX6789", IDS.accounts.revolut],
 	})
 	expect(record.statements[0].description).toBe(
 		"TRANSFER XXXX6789 CARD XXXX1111 REF XXXX-XXXX-XXXX-9019",
@@ -203,7 +206,7 @@ test("MCP privacy: text read with its numbers masked and sent back keeps the num
 	expect(draft).toMatchObject({
 		title: `Paid from ${ACCOUNT} today`,
 		description: "Card 4111 1111 1111 1111, order 12345678901234",
-		people: [`Owner of ${ACCOUNT}`],
+		people: [`Owner of ${ACCOUNT}`, IDS.accounts.revolut],
 	})
 })
 
