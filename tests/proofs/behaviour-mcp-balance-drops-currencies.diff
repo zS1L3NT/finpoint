@@ -1,12 +1,12 @@
 diff --git a/src/mcp/account-tools.ts b/src/mcp/account-tools.ts
 --- a/src/mcp/account-tools.ts
 +++ b/src/mcp/account-tools.ts
-@@ -195,7 +195,7 @@ const updateAccount = defineTool({
+@@ -193,7 +193,7 @@ const updateAccount = defineTool({
  			closed: edit.is_closed ?? stored.closed_at !== null,
  			balance: edit.base_currency_balance,
  			currencies: edit.other_currencies && [
--				...kept.map(({ currency }) => ({ currency })),
-+				...kept.slice(kept.length).map(({ currency }) => ({ currency })),
+-				...(stored.opening_currencies ?? []).map(({ currency }) => ({ currency })),
++				...(stored.opening_currencies ?? []).slice(99).map(({ currency }) => ({ currency })),
  				...edit.other_currencies,
  			],
  		}
