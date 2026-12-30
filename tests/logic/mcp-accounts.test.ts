@@ -309,6 +309,30 @@ test("MCP Accounts: a new one has the balances given, and the answer the referen
 	)
 })
 
+test("MCP Accounts: with ids as short as a word, a reference read before another was added names no other Account", async () => {
+	const own = {
+		opening_balance: 0,
+		closed_at: null,
+		bank: "Revolut",
+		origin: "imported",
+	} as const
+	await db.accounts.bulkPut([
+		{ ...own, id: "joint", name: "Joint" },
+		{ ...own, id: "revolut", name: "Mine" },
+		{ ...own, id: "1234567", name: "Short number" },
+	])
+	await pushDrive()
+	const client = await connect()
+	const { reference } = await accountOf(client, "Mine")
+	expect(reference).toEndWith("-olut")
+	expect((await accountOf(client, "Short number")).reference).toMatch(/^\d+$/)
+	await db.accounts.put({ ...own, id: "k", name: "Between" })
+	await pushDrive()
+	expect(await client.refused("update_account", { account: reference, name: "x" })).toBe(
+		"No Account has this reference. Call workspace_info for the current ones.",
+	)
+})
+
 test("MCP Accounts: a corrected balance is the base currency's alone, and other currencies keep theirs", async () => {
 	const id = await wallets()
 	const client = await connect()

@@ -21,6 +21,9 @@ function isCardNumber(text: string) {
 	return sum % 10 === 0
 }
 
+/** Whether its last four characters leave most of a number unsaid, or it holds none. */
+const canShowEnd = (id: string) => id.length > LONGEST_REFERENCE_FREE_ID || !/\d/.test(id)
+
 const holdsNumber = (id: string) => (id.match(/\d/g)?.length ?? 0) >= 6
 const lastFour = (text: string) => text.replace(/[ -]/g, "").slice(-4)
 const masked = (number: string) => `XXXX${lastFour(number)}`
@@ -40,7 +43,7 @@ export function privacyOf(accounts: AccountRow[]) {
 		return withoutAccounts.replace(DIGIT_RUN, run => (isCardNumber(run) ? masked(run) : run))
 	}
 	const references = ids.map((id, i) =>
-		[i + 1, ...(id.length > LONGEST_REFERENCE_FREE_ID ? [lastFour(id)] : [])].join("-"),
+		[i + 1, ...(canShowEnd(id) ? [lastFour(id)] : [])].join("-"),
 	)
 	return {
 		text: (value: string) => hide(maskDescription(value)),
