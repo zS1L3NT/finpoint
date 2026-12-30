@@ -17,7 +17,13 @@ export class DriveError extends ToolError {
 	}
 }
 
-type LoggedFailure = "drive" | "backup unreadable" | "protocol" | "unexpected"
+type LoggedFailure =
+	| "drive"
+	| "google"
+	| "backup unreadable"
+	| "protocol"
+	| "unexpected"
+	| "off, because MCP_TOKEN_KEY is not 32 bytes as hex"
 
 export function logFailure(kind: LoggedFailure, status?: number) {
 	console.error(`mcp: ${kind}${status === undefined ? "" : ` (${status})`}`)

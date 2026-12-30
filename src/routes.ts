@@ -27,6 +27,8 @@ export const pathStatementRules = (query?: Record<string, string | undefined>) =
 export const pathCategories = () => "/categories"
 export const pathDataSettings = () => "/sync"
 export const pathSettings = () => "/settings"
+/** Where an AI app sends the user to agree. */
+export const pathConnect = () => "/connect"
 export const pathPrivacy = () => "/privacy"
 export const pathTerms = () => "/terms"
 

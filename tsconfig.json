@@ -47,6 +47,8 @@
 		"src/**/*.tsx",
 		"app/**/*.ts",
 		"app/**/*.tsx",
+		"app/.well-known/**/*.ts",
+		"proxy.ts",
 		"next-env.d.ts",
 		".next/types/**/*.ts",
 		"next.config.ts",

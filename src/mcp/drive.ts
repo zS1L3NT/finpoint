@@ -5,6 +5,7 @@
 
 import { WAITING_LIMITS } from "@/core/change-files"
 import {
+	ASSISTANTS_FILE,
 	BACKUP_FILE,
 	createChangeFile,
 	downloadFile,
@@ -14,7 +15,6 @@ import {
 } from "@/lib/drive-files"
 import { DriveError, ToolError } from "@/mcp/failures"
 
-const CONNECTION_FILE = "finpoint-mcp.json"
 const MAX_CONNECTION_BYTES = 10 * 1024
 export const MAX_BACKUP_BYTES = 25 * 1024 * 1024
 const TIMEOUT_MS = 30_000
@@ -62,7 +62,7 @@ export function openDrive(token: string, origin: string) {
 	return {
 		/** The file that turns assistants on, or null while they are off. */
 		async connection() {
-			const file = await findFile(send, CONNECTION_FILE)
+			const file = await findFile(send, ASSISTANTS_FILE)
 			const response = file && (await unlessGone(downloadFile(send, file.id)))
 			return response && readUpTo(response, MAX_CONNECTION_BYTES)
 		},

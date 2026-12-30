@@ -5,7 +5,7 @@
 // between starts the read again, so a change the app has just applied is never missed; a change is replayed
 // before its file is made, and is dated after every one it was made on; no file is made past WAITING_LIMITS.
 
-import { DateTime, IANAZone } from "luxon"
+import { DateTime } from "luxon"
 import { NewerBackupError, parseImportFile } from "@/core/backup"
 import {
 	changeIdOf,
@@ -31,25 +31,6 @@ const ATTEMPTS = 3
 export type View = Awaited<ReturnType<typeof openWorkspace>>
 
 class OldBackupError extends Error {}
-
-/** The user's time zone, from the file that turns assistants on. */
-function timeZoneOf(connection: string | null) {
-	if (connection === null)
-		throw new ToolError(
-			"AI assistants are turned off in Finpoint. Ask the user to turn them on in Finpoint's Settings.",
-		)
-	let zone: unknown
-	try {
-		zone = JSON.parse(connection)?.time_zone
-	} catch {
-		zone = null
-	}
-	if (typeof zone !== "string" || !IANAZone.isValidZone(zone))
-		throw new ToolError(
-			"Finpoint's AI assistant setting could not be read. Ask the user to turn it off and on again in Finpoint's Settings.",
-		)
-	return zone
-}
 
 function parseBackup(text: string) {
 	try {
@@ -107,8 +88,7 @@ async function readFiles(drive: Drive) {
 	return { backup, log, files, changes, claimed, syncedAt: file.modifiedTime }
 }
 
-export async function openWorkspace(drive: Drive, now = new Date()) {
-	const timeZone = timeZoneOf(await drive.connection())
+export async function openWorkspace(drive: Drive, timeZone: string, now = new Date()) {
 	let read: Awaited<ReturnType<typeof readFiles>>
 	for (let i = 0; i < ATTEMPTS && !read; i++) read = await readFiles(drive)
 	if (!read) throw new ToolError("Finpoint is syncing right now. Try again in a minute.")
