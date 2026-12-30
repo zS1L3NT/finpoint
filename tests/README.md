@@ -38,7 +38,7 @@ between two builds (see [Equivalence](#equivalence-did-anything-visible-change))
 | Folder | Holds | Runner |
 | --- | --- | --- |
 | `tests/features/<feature>.e2e.ts` | One file per user-facing feature (the lists, the Record editor, the Dashboard, …) | Playwright, `desktop` and `mobile` projects; `@motion` tests on `desktop-motion` and `mobile-motion` |
-| `tests/logic/<area>.test.ts` | One file per area of `src/logic` (`TARGETS` in `scripts/mutation.ts` maps each module to its files), plus `backup`, `migrations`, `drive-auth` and `currency` for the `src/data` and `src/lib` seams they test, and the recordings `*.base.json` (see [Baselines](#baselines-from-git)) | `bun test` |
+| `tests/logic/<area>.test.ts` | One file per area of `src/logic` and `src/core` (`TARGETS` in `scripts/mutation.ts` maps each module to its files), plus `backup`, `migrations`, `drive-auth` and `currency` for the `src/data` and `src/lib` seams they test, and the recordings `*.base.json` (see [Baselines](#baselines-from-git)) | `bun test` |
 | `tests/fixtures/` | The three seeding scenarios as JSON, their generator, and `fixture()` | both |
 | `tests/support/` | `browser.ts` and `database.ts` (the seeders), the adapters, the frame samplers (`painted.ts`, `painted-series.ts`, `motion.ts`, `modal-motion.ts`) and the helpers shared by one feature's files | both |
 | `tests/proofs/<id>.diff` | Sabotage patches that prove a guard red, and controls it must survive (see [Proof names](#proof-names)) | prove-red |
@@ -103,7 +103,7 @@ API touches one file and no tests:
 
 ### Domain tests
 
-- Import only the stable logic functions (listed in `STABLE` in `scripts/check-tests.ts`), plus the
+- Import only the stable logic and core functions (listed in `STABLE` in `scripts/check-tests.ts`), plus the
   frozen data seams `src/data/db.ts`, `src/data/export-import.ts`, `src/data/google-drive.ts` and `src/data/snapshot-hash.ts`. The
   `imports` check enforces this. Test an internal function through a listed one; do not reach past the
   list. Adding a name to it changes the seam between tests and logic, so say so in the change.
@@ -224,12 +224,12 @@ header comment of each plugin names the decision, the spellings it catches and i
 
 Rules that are not decisions follow the same proof. They are Biome's `noRestrictedImports` (the layer
 rule: `app/**` and `src/**` outside `src/logic`, `src/data` and `app/providers.tsx` import no `@/data/*`,
-and `src/data` imports no logic, component, hook or `app/` path), `useImportType`,
+`src/data` imports no logic, component, hook or `app/` path, and `src/core` none of these nor Dexie or the current base currency), `useImportType`,
 `useFilenamingConvention` (kebab-case), `lint/routes.grit` (no typed route paths),
 `lint/double-cast.grit` (no `as unknown as` in UI), `lint/allocator.grit` (no "Allocator" in visible copy),
 `lint/spelling.grit` (British spelling), `lint/plural.grit` (counted nouns through `pluralize`),
 `lint/sync-state.grit` (one name for the sync state), `lint/react-types.grit` (`React.X` types),
-`lint/validation-error.grit` (no hand-built error maps), `lint/motion.grit` (duration and easing classes),
+`lint/validation-error.grit` (no hand-built error maps), `lint/core-clock.grit` (no clock or random value in `src/core`), `lint/motion.grit` (duration and easing classes),
 `lint/type-scale.grit` (`tracking-tight` and 11px text), `lint/create-action.grit` (Create and Edit names)
 and `lint/budget-amount.grit` (Budget amount, never limit or target). Each has past-mistake fixtures or written cases
 in `tests/tools/lint-rules.test.ts` and a `tests/proofs/behaviour-*-off.diff` that turns it off; the `pages`
@@ -309,16 +309,16 @@ kept from the rewrite's behaviour inventory. The words are lowercase and joined 
 
 ## Mutation testing
 
-`bun run mutation -- <module> [module …]` uses StrykerJS to mutate `src/logic/<module>.ts` and, for each
+`bun run mutation -- <module> [module …]` uses StrykerJS to mutate `src/logic/<module>.ts` (`src/core/<module>.ts` for `core/<module>`) and, for each
 mutant, runs the domain test files that cover that module. `TARGETS` in `scripts/mutation.ts` lists those
-files for every module in `src/logic`, including modules no test file is named after: `pagination` runs
+files for every module in `src/logic` and `src/core`, including modules no test file is named after: `pagination` runs
 against `filter-params`, `statements` and `settings`, `analytics` against `dashboard`, `records` and
 `budgets`, and so on. `tests/tools/mutation.test.ts` fails when a module is missing from the map. The script
 prints the survivors, writes `test-results/mutation/<module>.json`, and exits 1 below a score of **75%**
 or when a mapped test file does not exist yet. The score counts killed and timed-out mutants. It is opt-in
 and runs on the Mac, not in CI, because judging an equivalent mutant needs a person.
 
-A change to `src/logic` runs the script for every module it touches and lists each survivor it leaves in
+A change to `src/logic` or `src/core` runs the script for every module it touches and lists each survivor it leaves in
 its report, with the reason (usually an equivalent mutant, such as a changed error message that no caller
 reads). Measured on this Mac on 17 December 2026 (StrykerJS 9.6.1, command runner, no coverage analysis,
 concurrency 4, load average 7 to 10):

@@ -23,13 +23,13 @@ This directory is the maintained source for choosing what to run when a Finpoint
 
 ## Map
 
-Core group and animations group are the CI jobs in `.github/workflows/ci.yml`; a file with no animations group has no `@motion` test. Logic files are `tests/logic/<name>.test.ts`; `TARGETS` in `scripts/mutation.ts` lists which of them cover each `src/logic` module.
+Core group and animations group are the CI jobs in `.github/workflows/ci.yml`; a file with no animations group has no `@motion` test. Logic files are `tests/logic/<name>.test.ts`; `TARGETS` in `scripts/mutation.ts` lists which of them cover each `src/logic` and `src/core` module.
 
 | Route or area | Browser files (`tests/features/`) | Core group | Animations group | Logic files | Recipe |
 | --- | --- | --- | --- | --- | --- |
 | `/` Dashboard, its tiles, charts, scope picker and Records sheet (`app/(month)/`, `src/components/charts/`, `src/components/sheets/records-sheet.tsx`) | `dashboard`, `charts` | `dashboard-and-editors`, `data-and-directories` | `shell-dashboard-and-data` | `dashboard`, `monthly-budgets`, `records` | [dashboard](dashboard.md) |
 | `/records`, `/statements` lists, their filters, search and paging; Record and Statement previews | `lists`, `records`, `previews`, `statements` | `editing-and-lists`, `data-and-directories`, `workflows-and-previews` | `helpers-and-lists` (lists), `shell-dashboard-and-data` (statements) | `records`, `statements`, `filter-params`, `incomplete-records`, `settings` (page size) | [records](records.md) |
-| Record creator and editor, their field blocks, the Record and Statement search sheets (`src/components/dialogs/record-*.tsx`, `src/components/form/`) | `record-editor`, `editors` | `editing-and-lists`, `dashboard-and-editors` | `workflows-and-editing` (record-editor), `helpers-and-lists` (editors) | `records`, `record-defaults`, `suggestions`, `locations` | [records](records.md) |
+| Record creator and editor, their field blocks, the Record and Statement search sheets (`src/components/dialogs/record-*.tsx`, `src/components/form/`) | `record-editor`, `editors` | `editing-and-lists`, `dashboard-and-editors` | `workflows-and-editing` (record-editor), `helpers-and-lists` (editors) | `records`, `record-writes`, `record-defaults`, `suggestions`, `locations` | [records](records.md) |
 | `/allocator`, `/allocator/pending`, `/allocator/duplicates` (Allocate, Replace pending, Fix Duplicates) | `workflows` | `workflows-and-previews` | `workflows-and-editing` | `statements`, `duplicates`, `pending-copies`, `incomplete-records` | [workflows](workflows.md) |
 | `/importer` | `importer` | `data-and-directories` | none | `importer` | |
 | `/accounts`, `/accounts/[id]` | `accounts` | `workflows-and-previews` | `workflows-and-editing` | `accounts` | |

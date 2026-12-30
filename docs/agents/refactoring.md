@@ -4,9 +4,9 @@ Read this before you move, rename or delete a file, function or module, and befo
 
 ## Refactor traps
 
-- `scripts/check-tests.ts` `STABLE` is the list of `src/logic` function names that `tests/logic` may import. It matches the name where a function is defined, following re-exports, so moving a function between modules is fine, but renaming one, or a test importing a name not on the list, fails `bun run check:tests` (`imports`).
+- `scripts/check-tests.ts` `STABLE` is the list of `src/logic` and `src/core` function names that `tests/logic` may import. It matches the name where a function is defined, following re-exports, so moving a function between modules is fine, but renaming one, or a test importing a name not on the list, fails `bun run check:tests` (`imports`).
 - `tests/proofs/*.diff` are sabotage patches that `check:tests` (`proofs`) must `git apply --check` against the working tree. A rename, a moved function or edited context lines in a patched file breaks its patch: rebuild the patch against the new code, and prove it red again with `bun run prove-red` (`verify` docs, step 5).
-- `scripts/mutation.ts` `TARGETS` maps every `src/logic/<module>.ts` to the test files that cover it, and `tests/tools/mutation.test.ts` requires its keys to equal the module list: add, rename or delete a logic module and its entry together.
+- `scripts/mutation.ts` `TARGETS` maps every `src/logic/<module>.ts`, and every `src/core/<module>.ts` as `core/<module>`, to the test files that cover it, and `tests/tools/mutation.test.ts` requires its keys to equal the module list: add, rename or delete a logic or core module and its entry together.
 
 ## Project graph
 
