@@ -73,7 +73,7 @@ export const TARGETS: Record<string, string[]> = {
 	"mcp/shown": ["mcp-tools", "mcp-safety", "mcp-changes"],
 	"mcp/tool": ["mcp-safety"],
 	"mcp/workspace": ["mcp-changes", "mcp-safety", "mcp-tools"],
-	"mcp/write-tools": ["mcp-changes", "mcp-safety"],
+	"mcp/write-tools": ["mcp-changes", "mcp-safety", "mcp-tools"],
 	monthly: ["dashboard", "filter-params"],
 	"monthly-budgets": ["monthly-budgets", "core-planning"],
 	pagination: ["filter-params", "statements", "settings"],
