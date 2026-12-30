@@ -2,9 +2,9 @@
 // (v.text(...), v.throwIfInvalid()), never built by hand. A single-field failure after a read may
 // throw `new ValidationError({ field: [message] })` directly, and that is the only literal this
 // allows: one key (a name, a quoted name or a computed key), one array of messages (a message may index once: [a, b[0]]). A map with
-// two keys, a spread or an errors variable is flagged. The Validator itself (src/logic/validate.ts)
-// is out of scope.
-// Scope: src/logic/** except src/logic/validate.ts (biome.json overrides).
+// two keys, a spread or an errors variable is flagged. The Validator itself (src/core/validate.ts,
+// src/logic/validate.ts) is out of scope.
+// Scope: src/core/** and src/logic/** except their validate.ts (biome.json overrides).
 language js
 
 JsNewExpression() as $error where {

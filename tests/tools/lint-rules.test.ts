@@ -816,6 +816,7 @@ describe("layer rule", () => {
 			[false, `import { slugify } from "@/lib/utils"`],
 			[false, `import { pathDataSettings } from "@/routes"`],
 			[false, `import type { Statement } from "@/types"`],
+			[false, `import type { RecordRow } from "@/core/rows"`],
 			[false, `import Dexie from "dexie"`],
 			[true, `import { slugify } from "@/logic/shared"`],
 			[true, `import { listRecords } from "@/logic"`],
@@ -828,6 +829,65 @@ describe("layer rule", () => {
 			[true, `import { History } from "@/history"`],
 			[true, `import Providers from "../../app/providers"`],
 		])
+	})
+
+	test("src/core/x.ts: written case, core imports core, lib and types but no persistence, logic, UI, Dexie or current-base helper", () => {
+		cases("src/core/x.ts", [
+			[false, `import { keyOf } from "@/core/rows"`],
+			[false, `import { keyOf } from "./rows"`],
+			[false, `import { roundCurrency } from "@/core/currencies"`],
+			[false, `import { round2 } from "@/lib/utils"`],
+			[false, `import { LocationIndex } from "@/lib/locations"`],
+			[false, `import type { Statement } from "@/types"`],
+			[false, `import { DateTime } from "luxon"`],
+			[true, `import { db } from "@/data/db"`],
+			[true, `import type { StatementRow } from "@/data/db"`],
+			[true, `import { db } from "../data/db"`],
+			[true, `export { db } from "@/data/db"`],
+			[true, `export const load = () => import("@/data/db")`],
+			[true, `import { newId } from "@/logic/shared"`],
+			[true, `import { newId } from "../logic/shared"`],
+			[true, `import { Button } from "@/components/ui/button"`],
+			[true, `import { useSettings } from "@/hooks/use-settings"`],
+			[true, `import { History } from "@/history"`],
+			[true, `import Providers from "../../app/providers"`],
+			[true, `import Dexie from "dexie"`],
+			[true, `import type { Table } from "dexie"`],
+			[true, `import { useLiveQuery } from "dexie-react-hooks"`],
+			[true, `import { baseCurrency } from "@/lib/currencies"`],
+			[true, `import { roundCurrency } from "../lib/currencies"`],
+			[true, `import { formatCurrency } from "@/lib/utils"`],
+		])
+	})
+})
+
+describe("core clock", () => {
+	test("src/core/x.ts: written case, the current time and random values are caught, and values passed in are not", () => {
+		const list: [boolean, string][] = [
+			[true, `export const a = Date.now()`],
+			[true, `export const a = { now: Date.now }`],
+			[true, `export const a = new Date()`],
+			[true, `export const a = new Date().toISOString()`],
+			[true, `export const a = new Date`],
+			[true, `export const a = Date()`],
+			[true, `export const a = performance.now()`],
+			[true, `export const a = Temporal.Now.instant()`],
+			[true, `export const a = DateTime.now()`],
+			[true, `export const a = DateTime.local()`],
+			[true, `export const a = DateTime.utc()`],
+			[true, `export const a = Math.random()`],
+			[true, `export const a = crypto.randomUUID()`],
+			[false, `export const a = new Date("2026-10-01T00:00Z")`],
+			[false, `export const a = new Date(value).getTime()`],
+			[false, `export const a = DateTime.fromFormat(value, "yyyy-MM-dd")`],
+			[false, `export const a = context.now`],
+			[false, `export const a = Math.round(value)`],
+		]
+		const found = lintAt("src/core/x.ts", list.map(([, code]) => code).join("\n") + "\n")
+		for (const d of found) expect(d.message.endsWith("(core clock)")).toBe(true)
+		expect([...new Set(found.map(d => d.location.start.line))].sort((a, b) => a - b)).toEqual(
+			list.flatMap(([flagged], index) => (flagged ? [index + 1] : [])),
+		)
 	})
 })
 
@@ -1133,10 +1193,17 @@ describe("rule scope", () => {
 			outside: SKIPPED,
 		},
 		{
+			tag: "core clock",
+			code: `export const a = Date.now()\n`,
+			inside: ["src/core/x.ts"],
+			outside: ["src/logic/x.ts", "src/data/x.ts", "src/lib/x.ts", "tests/x.ts"],
+		},
+		{
 			tag: "validation error",
 			code: `export const a = new ValidationError(errors)\n`,
-			inside: ["src/logic/x.ts"],
+			inside: ["src/logic/x.ts", "src/core/x.ts"],
 			outside: [
+				"src/core/validate.ts",
 				"src/logic/validate.ts",
 				"src/components/x.tsx",
 				"src/data/x.ts",

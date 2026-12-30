@@ -1,0 +1,26 @@
+// Core is given the time and the id maker (WriteContext in src/core/changes.ts), so the same rows and
+// input always answer the same. Flags every way of asking for the current time or a random value:
+// Date.now, new Date() and Date() with no argument, performance, Temporal.Now, Luxon's now, local()
+// and utc() with no argument, Math.random and crypto. A Date built from a value passes.
+// Scope: src/core/** (biome.json overrides).
+language js
+
+or {
+	`Date.now`,
+	`new Date()`,
+	`new Date`,
+	`Date()`,
+	`performance.$_`,
+	`Temporal.Now`,
+	`DateTime.now`,
+	`DateTime.local()`,
+	`DateTime.utc()`,
+	`Math.random`,
+	`crypto.$_`
+} as $read where {
+	register_diagnostic(
+		span = $read,
+		message = "Core reads no clock and makes no random value: take the time or the id maker from the write's context. (core clock)",
+		severity = "error"
+	)
+}

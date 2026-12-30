@@ -1,13 +1,11 @@
 diff --git a/biome.json b/biome.json
-index 4b1171fb..a5616c9b 100644
 --- a/biome.json
 +++ b/biome.json
-@@ -177,7 +177,7 @@
- 			}
- 		},
- 		{
--			"includes": ["app/**", "src/**", "!src/logic/**", "!src/data/**", "!app/providers.tsx"],
-+			"includes": ["app/**", "src/**", "!src/data/**", "!app/providers.tsx"],
- 			"linter": {
- 				"rules": {
- 					"style": {
+@@ -217,7 +217,6 @@
+ 				"app/**",
+ 				"src/**",
+ 				"!src/core/**",
+-				"!src/logic/**",
+ 				"!src/data/**",
+ 				"!app/providers.tsx"
+ 			],
