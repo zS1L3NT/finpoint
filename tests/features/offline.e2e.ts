@@ -1,9 +1,12 @@
 // Offline use: production bundles register a service worker that saves Finpoint on its first
-// visit, so it reopens, moves between pages and opens a saved Account with no connection.
+// visit, so it reopens, moves between pages, filters its lists and opens a saved Account with no connection.
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import type { Page } from "@playwright/test"
 import { IDS } from "../fixtures"
-import { expect, test } from "../support/browser"
-import { PRODUCTION } from "../support/servers"
+import { expect, NOW, test } from "../support/browser"
+import { setDateOnly } from "../support/date-only"
+import { CHECKOUT, PRODUCTION } from "../support/servers"
 
 test.use({ serviceWorkers: "allow" })
 test.skip(!PRODUCTION, "The service worker registers only in production bundles.")
@@ -240,4 +243,77 @@ test("Settings: installing a new PWA version keeps the notice visible and announ
 	await expect(page.getByText("Update ready")).toBeVisible()
 	await expect(page.getByText("Update Finpoint")).toBeVisible()
 	await expect(page.getByRole("button", { name: "Update now" }).first()).toBeVisible()
+})
+
+/** Types in the search of every list that keeps it in the URL, then picks a status, an hour after the list opened. */
+async function filterStaleLists(
+	page: Page,
+	interrupt: () => Promise<unknown>,
+	resume: () => Promise<unknown>,
+) {
+	const lists = [
+		["/records", "Complete"],
+		["/statements", "Confirmed"],
+		["/allocator", null],
+		[`/accounts/${IDS.accounts.dbs}`, null],
+	] as const
+	for (const [index, [path, status]] of lists.entries()) {
+		await page.goto(path)
+		const search = page.getByPlaceholder(/^Search/).filter({ visible: true })
+		await expect(search).toBeVisible()
+		await page.evaluate(() => Reflect.set(window, "__sameDocument", true))
+		const sameDocument = () => page.evaluate(() => Reflect.has(window, "__sameDocument"))
+		// Next keeps a page it has opened for five minutes, then asks the server for it again.
+		await setDateOnly(page, NOW.getTime() + (index + 1) * 3_600_000)
+		await interrupt()
+
+		await search.click()
+		await page.keyboard.type("zzz", { delay: 150 })
+		await page.waitForTimeout(500)
+		expect(await sameDocument(), `${path} stays open while typing`).toBe(true)
+		await expect(search).toBeFocused()
+		await expect(search).toHaveValue("zzz")
+		await expect(page).toHaveURL(/[?&]query=zzz/)
+
+		if (status) {
+			await page.getByRole("combobox").filter({ hasText: "Any status" }).click()
+			await page.getByRole("option", { name: status, exact: true }).click()
+			await expect(page).toHaveURL(/[?&]is_(allocated|pending)=/)
+			await page.waitForTimeout(500)
+			expect(await sameDocument(), `${path} stays open when filtered`).toBe(true)
+		}
+		await resume()
+	}
+}
+
+test("Offline: searching and filtering a list left open for an hour never reloads it or drops focus", async ({
+	page,
+	context,
+}) => {
+	await saveForOffline(page, "/accounts")
+	await filterStaleLists(
+		page,
+		() => context.setOffline(true),
+		() => context.setOffline(false),
+	)
+})
+
+test("Waiting update: searching and filtering a list left open for an hour never reloads it or drops focus", async ({
+	page,
+	context,
+}) => {
+	await saveForOffline(page, "/accounts")
+	const build = readFileSync(join(CHECKOUT, ".next", "BUILD_ID"), "utf8")
+	const isPageData = (url: URL) => url.searchParams.has("_rsc")
+	await filterStaleLists(
+		page,
+		// The server answers as the next build would: Next reloads the page when the ids differ.
+		() =>
+			context.route(isPageData, async route => {
+				const response = await route.fetch()
+				const body = (await response.text()).replaceAll(build, "newer-build")
+				await route.fulfill({ response, body })
+			}),
+		() => context.unroute(isPageData),
+	)
 })
