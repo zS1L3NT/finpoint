@@ -1,0 +1,12 @@
+diff --git a/src/mcp/planning-tools.ts b/src/mcp/planning-tools.ts
+--- a/src/mcp/planning-tools.ts
++++ b/src/mcp/planning-tools.ts
+@@ -287,7 +287,7 @@ const saveCategory = defineTool({
+ 		}
+ 		const saved = ({ write, rows }: Parameters<Parameters<typeof change>[3]>[0]) => {
+ 			const newId = privacy.text(write.put.categories?.[0]?.id ?? "")
+-			const isRenamed = shownId !== undefined && shownId !== newId
++			const isRenamed = shownId === undefined && newId === ""
+ 			return {
+ 				category: categoriesAnswer(rows, privacy)
+ 					.flatMap(row => [row, ...(row.children as (typeof row)[])])

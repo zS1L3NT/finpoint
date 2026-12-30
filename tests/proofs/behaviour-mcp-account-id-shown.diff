@@ -1,0 +1,12 @@
+diff --git a/src/mcp/shown.ts b/src/mcp/shown.ts
+--- a/src/mcp/shown.ts
++++ b/src/mcp/shown.ts
+@@ -40,7 +40,7 @@ const accountRow = sending<AccountRow>(accountFields)
+ const statementAccount = sending<Account>({ ...accountFields, statements_count: "hidden" })
+ 
+ export const showAccount = (account: AccountRow, privacy: Privacy) => ({
+-	reference: privacy.reference(account.id),
++	reference: account.id,
+ 	...accountRow(account, privacy),
+ 	is_closed: account.closed_at !== null,
+ })

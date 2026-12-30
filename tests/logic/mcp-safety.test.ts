@@ -277,7 +277,7 @@ test("MCP privacy: planted account numbers, card numbers and tokens are in no an
 	await ask("save_monthly_budget", { id: IDS.monthlyBudgets.daily, color: "#123456" })
 	await ask("save_monthly_budget", { id: IDS.monthlyBudgets.daily, archived: true })
 	const renamed = await ask("save_category", { id: "card-XXXX6789", name: "New XXXX6789" })
-	expect(renamed.data.category.id).toBe("new-XXXX6789")
+	expect(renamed.data.category?.id).toBe("new-XXXX6789")
 	await ask("save_category", { id: "new-XXXX6789", name: "New XXXX6789" })
 	await ask("delete_item", { type: "category", id: "for-XXXX-XXXX-XXXX-9019" })
 	const { tools } = await client.listTools()

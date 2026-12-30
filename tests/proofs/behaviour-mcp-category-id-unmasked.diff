@@ -1,0 +1,12 @@
+diff --git a/src/mcp/shown.ts b/src/mcp/shown.ts
+--- a/src/mcp/shown.ts
++++ b/src/mcp/shown.ts
+@@ -209,7 +209,7 @@ export const showRecordDetail = sending<RecordDetail>({
+ type ListedCategory = ReturnType<typeof categoryList>[number]
+ 
+ const categoryFields = {
+-	id: "text",
++	id: "plain",
+ 	name: "text",
+ 	icon: "hidden",
+ 	color: "hidden",

@@ -1,12 +1,12 @@
-diff --git a/src/mcp/write-tools.ts b/src/mcp/write-tools.ts
---- a/src/mcp/write-tools.ts
-+++ b/src/mcp/write-tools.ts
-@@ -226,7 +226,7 @@ const updateRecord = defineTool({
- 		const { view, privacy } = call
- 		const record = readForEdit(call, id, revision)
- 		const restored = (edited: string | null | undefined, stored: string | null) =>
--			edited === undefined ? stored : edited && privacy.restore(edited, stored ?? "")
-+			edited === undefined ? stored : edited
- 		const draft: RecordDraft = {
- 			title: restored(edit.title, record.title) ?? "",
- 			people:
+diff --git a/src/mcp/changes.ts b/src/mcp/changes.ts
+--- a/src/mcp/changes.ts
++++ b/src/mcp/changes.ts
+@@ -64,7 +64,7 @@ export const restored = <Text extends string | null>(
+ 	privacy: Privacy,
+ 	edited: Text | undefined,
+ 	stored: Text,
+-) => (edited === undefined ? stored : edited && privacy.restore(edited, stored ?? ""))
++) => (edited === undefined ? stored : edited)
+ 
+ export function checkNamesAField(edit: object) {
+ 	if (!Object.values(edit).some(value => value !== undefined))

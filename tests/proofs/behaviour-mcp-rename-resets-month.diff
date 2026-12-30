@@ -1,0 +1,12 @@
+diff --git a/src/mcp/planning-tools.ts b/src/mcp/planning-tools.ts
+--- a/src/mcp/planning-tools.ts
++++ b/src/mcp/planning-tools.ts
+@@ -148,7 +148,7 @@ function amountOf(
+ 	amount: number | null | undefined,
+ ) {
+ 	if (rule) return { scope: SCOPES[rule], amount: amount ?? null }
+-	if (!id) return { scope: SCOPES.default, amount: null }
++	if (id || !id) return { scope: SCOPES.default, amount: null }
+ 	const { override, ownDefault } = monthlyBudgetAmountSource(rows, id, month)
+ 	return {
+ 		scope: SCOPES[amountRule(rows, id, month)],

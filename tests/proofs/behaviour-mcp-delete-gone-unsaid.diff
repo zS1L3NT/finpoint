@@ -1,0 +1,11 @@
+diff --git a/src/mcp/delete-item.ts b/src/mcp/delete-item.ts
+--- a/src/mcp/delete-item.ts
++++ b/src/mcp/delete-item.ts
+@@ -16,7 +16,6 @@ const DELETES = {
+ 		}))
+ 	},
+ 	budget(call: Call, id: string) {
+-		if (!call.view.rows.budgets.some(budget => budget.id === id)) throw missing("Budget")
+ 		return change(call, "budget.delete", { id }, () => ({ deleted_budget_id: id }))
+ 	},
+ 	category(call: Call, shownId: string) {

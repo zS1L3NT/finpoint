@@ -1,0 +1,12 @@
+diff --git a/src/mcp/tool.ts b/src/mcp/tool.ts
+--- a/src/mcp/tool.ts
++++ b/src/mcp/tool.ts
+@@ -36,7 +36,7 @@ export const missing = (what: string) =>
+ /** The stored id of the Category shown under `id`, or `id` itself when none is. */
+ export function categoryId({ view, privacy }: Call, id: string) {
+ 	const [found, another] = view.rows.categories.filter(row => privacy.text(row.id) === id)
+-	if (another)
++	if (another && !found)
+ 		throw new ToolError(
+ 			`More than one Category shows the id ${id}, because their names hold account numbers. Ask the user to rename one in Finpoint.`,
+ 		)
