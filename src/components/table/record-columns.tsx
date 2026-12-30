@@ -67,13 +67,19 @@ export function formatRowTime(datetime: string, grouped: boolean) {
 	return timed ? `${day} ${monthName}, ${time}` : `${day} ${monthName} ${match[1]}`
 }
 
+const INCOMPLETE_VARIANT = { Mismatch: "warning", Pending: "pending" } as const
+
 export function IncompleteBadge({ record }: { record: Record }) {
 	const badges = record.incomplete_reasons
 	const [first] = badges
 	if (!first) return null
 	if (badges.length === 1) {
 		return (
-			<Badge variant="warning" className="shrink-0" title={first.reason}>
+			<Badge
+				variant={INCOMPLETE_VARIANT[first.label]}
+				className="shrink-0"
+				title={first.reason}
+			>
 				{first.label}
 			</Badge>
 		)
@@ -83,7 +89,7 @@ export function IncompleteBadge({ record }: { record: Record }) {
 			{badges.map(badge => (
 				<Badge
 					key={badge.label}
-					variant="warning"
+					variant={INCOMPLETE_VARIANT[badge.label]}
 					className="shrink-0"
 					title={badge.reason}
 				>

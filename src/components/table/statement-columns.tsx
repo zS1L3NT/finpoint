@@ -55,7 +55,7 @@ export function StatementBadges({
 				</Badge>
 			) : null}
 			{statement.is_pending ? (
-				<Badge variant="warning" className="shrink-0" title={pendingStatus(statement)}>
+				<Badge variant="pending" className="shrink-0" title={pendingStatus(statement)}>
 					Pending
 				</Badge>
 			) : null}

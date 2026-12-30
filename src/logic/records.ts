@@ -74,6 +74,8 @@ export type RecordFilters = {
 	min_amount?: number
 	max_amount?: number
 	is_allocated?: boolean
+	/** `mismatch` or `pending`: Records showing that badge, so one showing both is under either. */
+	status?: string | null
 	category_ids?: string[] | null
 	monthly_budget_id?: string | null
 	show_unbudgeted?: boolean
@@ -96,6 +98,7 @@ export const RECORD_FILTERS = defineFilters({
 		min_amount: "number",
 		max_amount: "number",
 		is_allocated: "looseFlag",
+		status: "text",
 		category_ids: "list",
 		monthly_budget_id: "text",
 		show_unbudgeted: "looseFlag",
@@ -110,7 +113,7 @@ export const RECORD_FILTERS = defineFilters({
 		["location"],
 		["start_date", "end_date"],
 		["min_amount", "max_amount"],
-		["is_allocated"],
+		["is_allocated", "status"],
 		[{ parsed: "category_ids" }],
 		["monthly_budget_id", { parsed: "show_unbudgeted" }],
 		["treatment"],
@@ -409,7 +412,11 @@ export async function listRecords(filters: RecordFilters = {}) {
 		rows = rows.map(r => (r.people.length > 1 ? { ...r, people: ordered(r.people) } : r))
 	}
 
-	const enriched = hydrateRecords(rows, { loc, categories, monthlyBudgets, byRecord })
+	let enriched = hydrateRecords(rows, { loc, categories, monthlyBudgets, byRecord })
+	if (filters.status)
+		enriched = enriched.filter(r =>
+			r.incomplete_reasons.some(({ label }) => label.toLowerCase() === filters.status),
+		)
 	enriched.sort(compareRecords)
 
 	return searchRecords(enriched, filters.query)

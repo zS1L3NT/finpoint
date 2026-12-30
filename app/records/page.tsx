@@ -53,11 +53,13 @@ export default function RecordsPage() {
 		min_amount: minAmount,
 		max_amount: maxAmount,
 		is_allocated: isAllocated,
+		status: incompleteStatus,
 		monthly_budget_id: monthlyBudgetId,
 		treatment,
 		location,
 	} = rawParams(RECORD_FILTERS, searchParams)
 	const filters = useMemo(() => parseRecordFilters(searchParams), [searchParams])
+	const status = isAllocated ?? incompleteStatus
 	const showUnbudgeted = !!filters.show_unbudgeted
 	const categoryIds = filters.category_ids ?? []
 
@@ -131,7 +133,7 @@ export default function RecordsPage() {
 					endDate={endDate}
 					minAmount={minAmount}
 					maxAmount={maxAmount}
-					isAllocated={isAllocated}
+					status={status}
 					monthlyBudgetId={monthlyBudgetId}
 					showUnbudgeted={showUnbudgeted}
 					treatment={treatment}
@@ -154,7 +156,7 @@ export default function RecordsPage() {
 			endDate,
 			minAmount,
 			maxAmount,
-			isAllocated,
+			status,
 			monthlyBudgetId,
 			showUnbudgeted,
 			treatment,
@@ -238,7 +240,7 @@ function RecordFilters({
 	endDate,
 	minAmount,
 	maxAmount,
-	isAllocated,
+	status,
 	monthlyBudgetId,
 	showUnbudgeted,
 	treatment,
@@ -255,7 +257,7 @@ function RecordFilters({
 	endDate: string | null
 	minAmount: string | null
 	maxAmount: string | null
-	isAllocated: string | null
+	status: string | null
 	monthlyBudgetId: string | null
 	showUnbudgeted: boolean
 	treatment: string | null
@@ -353,12 +355,22 @@ function RecordFilters({
 			<FilterSelect
 				name="status"
 				icon="lucide:circle-check-big"
-				value={isAllocated}
-				onValueChange={value => onChange({ is_allocated: value })}
+				value={status}
+				onValueChange={value =>
+					onChange(
+						value === "mismatch" || value === "pending"
+							? { is_allocated: null, status: value }
+							: { is_allocated: value, status: null },
+					)
+				}
 			>
 				<SelectItem value="all">Any status</SelectItem>
 				<SelectItem value="true">Complete</SelectItem>
-				<SelectItem value="false">Incomplete</SelectItem>
+				<SelectItem value="mismatch">Mismatch</SelectItem>
+				<SelectItem value="pending">Pending</SelectItem>
+				{status === "false" || status === "0" ? (
+					<SelectItem value={status}>Incomplete</SelectItem>
+				) : null}
 			</FilterSelect>
 
 			<FilterField

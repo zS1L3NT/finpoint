@@ -300,6 +300,8 @@ test("filter specs: the count reads a pair through its first param present, even
 	expect(count(RECORD_FILTERS, "show_unbudgeted=1")).toBe(1)
 	expect(count(RECORD_FILTERS, "monthly_budget_id=mb&show_unbudgeted=1")).toBe(1)
 	expect(count(RECORD_FILTERS, "is_allocated=maybe&treatment=x")).toBe(2)
+	expect(count(RECORD_FILTERS, "status=pending")).toBe(1)
+	expect(count(RECORD_FILTERS, "is_allocated=false&status=pending")).toBe(1)
 	expect(count(RECORD_FILTERS, "effective_income=maybe&category_ids=,")).toBe(0)
 	expect(count(RECORD_FILTERS, "effective_income=1&effective_withdrawals=false")).toBe(1)
 	expect(count(STATEMENT_FILTERS, "account_id=all&is_pending=1")).toBe(1)

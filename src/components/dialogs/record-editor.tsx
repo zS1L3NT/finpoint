@@ -701,7 +701,7 @@ function RecordPreview({
 								badge: (
 									<>
 										{statement.is_pending ? (
-											<Badge variant="warning" className="shrink-0">
+											<Badge variant="pending" className="shrink-0">
 												Pending
 											</Badge>
 										) : null}

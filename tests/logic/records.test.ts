@@ -759,6 +759,8 @@ test("Records list URL: a shared link narrows by every filter it carries", async
 	expect(await titles(`location=${malaysia}`)).toEqual(["B"])
 	expect(await titles("is_allocated=1")).toEqual(["A"])
 	expect(await titles("is_allocated=0")).toEqual(["D", "C", "B"])
+	expect(await titles("status=mismatch")).toEqual(["D", "C", "B"])
+	expect(await titles("status=pending")).toEqual([])
 	expect(await titles(`monthly_budget_id=${daily}`)).toEqual(["B", "A"])
 	expect(await titles("show_unbudgeted=1")).toEqual(["C"])
 	expect(await titles("treatment=income")).toEqual(["D"])
