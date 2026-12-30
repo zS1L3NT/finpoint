@@ -147,6 +147,75 @@ test("filter bar: active filters match the Clear count one for one and each rese
 	await expect(page.getByRole("button", { name: /^Clear/ })).toHaveAccessibleName("Clear 3")
 })
 
+test("Records status filter: Mismatch and Pending list their own Records, and a Record with both is under either", async ({
+	page,
+}) => {
+	const data = fixture("populated")
+	const pendingRecord = data.stores.records?.find(r => r.id === IDS.records.pendingStatement)
+	if (!pendingRecord) throw new Error("The populated fixture lacks its Pending Record")
+	const { amount, title } = pendingRecord as { amount: number; title: string }
+	data.stores.records?.push({
+		...pendingRecord,
+		id: "both",
+		title: "Both Statuses",
+		amount: amount * 2,
+	})
+	data.stores.allocations?.push({
+		statement_id: IDS.statements.pending,
+		record_id: "both",
+		amount,
+	})
+	await seed(page, data)
+	await page.goto("/records?per_page=100")
+	const filter = page
+		.getByRole("combobox")
+		.filter({ hasText: /^(Any status|Complete|Mismatch|Pending)$/ })
+	const pending = page
+		.getByTitle("Awaiting confirmation of a Pending Statement")
+		.filter({ visible: true })
+	const mismatch = page.getByTitle(/ of .* allocated$/).filter({ visible: true })
+
+	await filter.click()
+	await expect(page.getByRole("option")).toHaveText([
+		"Any status",
+		"Complete",
+		"Mismatch",
+		"Pending",
+	])
+	await page.getByRole("option", { name: "Mismatch", exact: true }).click()
+	await expect(page).toHaveURL(/[?&]status=mismatch/)
+	await expect(filter).toHaveText("Mismatch")
+	await expect(openRecord(page, "Hawker Dinner")).toBeVisible()
+	await expect(openRecord(page, "Both Statuses")).toBeVisible()
+	await expect(openRecord(page, title)).toHaveCount(0)
+
+	await filter.click()
+	await page.getByRole("option", { name: "Pending", exact: true }).click()
+	await expect(page).toHaveURL(/[?&]status=pending/)
+	await expect(openRecord(page, title)).toBeVisible()
+	await expect(openRecord(page, "Both Statuses")).toBeVisible()
+	await expect(openRecord(page, "Hawker Dinner")).toHaveCount(0)
+	await expect(pending).toHaveText(["Pending", "Pending"])
+	await expect(mismatch).toHaveText(["Mismatch"])
+
+	for (const colorScheme of ["light", "dark"] as const) {
+		await page.emulateMedia({ colorScheme })
+		// Read together: badges fade between themes, so two reads would differ mid-fade.
+		const [orange, yellow] = await mismatch.evaluate(
+			(element, other) =>
+				[element, other].map(badge => badge && getComputedStyle(badge).color),
+			await pending.first().elementHandle(),
+		)
+		expect(yellow, colorScheme).not.toBe(orange)
+	}
+
+	await filter.click()
+	await page.getByRole("option", { name: "Complete", exact: true }).click()
+	await expect(page).toHaveURL(/[?&]is_allocated=true/)
+	await expect(page).not.toHaveURL(/[?&]status=/)
+	await expect(openRecord(page, "Both Statuses")).toHaveCount(0)
+})
+
 test("Records table: rows keep zero and negative amounts and show a Mismatch with its allocated amount", async ({
 	page,
 }) => {

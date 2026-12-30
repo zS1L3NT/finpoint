@@ -275,7 +275,7 @@ export function StatementEntryForm({
 						<DialogTitle>Create Statement</DialogTitle>
 						{selected && selected.origin !== "manual" ? (
 							<Badge
-								variant="warning"
+								variant="pending"
 								className="fade-in animate-in duration-150 ease-out"
 								title="Awaiting bank import"
 							>

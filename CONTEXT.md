@@ -55,7 +55,7 @@ An Account the user has switched to closed, such as a cancelled card. Closing ke
 _Avoid_: Archived account, deleted account, ended account
 
 **Incomplete Record**:
-A record whose allocated statement amounts do not tally with the record amount (`Mismatch`), or that is allocated to any Pending Statement (`Pending`). Both badges stack when both apply. Incomplete Records are useful when the real-world activity is known before the bank statements are fully confirmed.
+A record whose allocated statement amounts do not tally with the record amount (`Mismatch`), or that is allocated to any Pending Statement (`Pending`). Both badges stack when both apply. They are separate statuses that need different things: a Mismatch needs its amount or Allocations fixed, while Pending only waits for the bank. The Records status filter offers each on its own; Incomplete names the two together, as in the Dashboard's count and the Allocate to Incomplete Record sheet. Incomplete Records are useful when the real-world activity is known before the bank statements are fully confirmed.
 _Avoid_: Pending Record, draft record, unconfirmed record
 
 **Pending Statement**:

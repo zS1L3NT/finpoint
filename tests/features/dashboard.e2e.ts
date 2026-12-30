@@ -607,7 +607,10 @@ test("Dashboard review links: the links sit under the month subtitle and open wh
 	// Incomplete Records in October: Kopi Run, Hawker Dinner (partly allocated), Pasar Malam and
 	// Uniqlo Basics have no complete Allocation.
 	await expect(sheet(page)).toContainText("4 Records")
-	await closeSheet(page)
+	await sheet(page).getByRole("link", { name: "Open in Records" }).click()
+	await expect(page.getByText("Showing 4 of 4 Records.", { exact: true })).toBeVisible()
+	await expect(page.getByRole("combobox").filter({ hasText: /^Incomplete$/ })).toBeVisible()
+	await page.goto(OVERVIEW)
 	await page.getByRole("link", { name: "4 Unbudgeted spending Records", exact: true }).click()
 	await expectSheetOverDashboard(page, { show_unbudgeted: "true", effective_spending: "true" })
 	await expect(sheet(page)).toHaveAccessibleName("Unbudgeted")

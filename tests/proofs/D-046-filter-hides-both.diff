@@ -1,0 +1,12 @@
+diff --git a/src/logic/records.ts b/src/logic/records.ts
+--- a/src/logic/records.ts
++++ b/src/logic/records.ts
+@@ -415,7 +415,7 @@ export async function listRecords(filters: RecordFilters = {}) {
+ 	let enriched = hydrateRecords(rows, { loc, categories, monthlyBudgets, byRecord })
+ 	if (filters.status)
+ 		enriched = enriched.filter(r =>
+-			r.incomplete_reasons.some(({ label }) => label.toLowerCase() === filters.status),
++			r.incomplete_reasons.some(({ label }) => label.toLowerCase() === filters.status && r.incomplete_reasons.length === 1),
+ 		)
+ 	enriched.sort(compareRecords)
+ 

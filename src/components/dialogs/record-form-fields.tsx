@@ -721,7 +721,7 @@ export const RecordAllocations = withFieldGroup<
 														<>
 															{statement.is_pending ? (
 																<Badge
-																	variant="warning"
+																	variant="pending"
 																	className="shrink-0"
 																>
 																	Pending

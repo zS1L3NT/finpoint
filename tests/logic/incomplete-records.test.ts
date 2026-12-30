@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from "bun:test"
 import { db } from "@/data/db"
 import { incompleteBadges } from "@/logic/incomplete-records"
-import { getRecord, listRecords } from "@/logic/records"
+import { getRecord, listRecords, parseRecordFilters } from "@/logic/records"
 import { createStatement } from "@/logic/statements"
 import { workspace } from "../support/database"
 import { createRecord } from "../support/record-writes"
@@ -91,6 +91,10 @@ test("Record status: Mismatch for none, partial or over allocation, Pending for 
 	expect((await listRecords({ is_allocated: false })).map(r => r.id).sort()).toEqual(
 		[none, partial, over, waiting, both].sort(),
 	)
+	const listed = async (query: string) =>
+		(await listRecords(parseRecordFilters(new URLSearchParams(query)))).map(r => r.id).sort()
+	expect(await listed("status=mismatch")).toEqual([none, partial, over, both].sort())
+	expect(await listed("status=pending")).toEqual([waiting, both].sort())
 })
 
 test("Record status: a $0.00 Record whose Allocations total $0.00 is complete, and one with no Allocations is not (D-047)", async () => {

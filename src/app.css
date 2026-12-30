@@ -48,6 +48,8 @@
 
     --color-warning: var(--warning);
     --color-warning-foreground: var(--warning-foreground);
+    --color-pending: var(--pending);
+    --color-pending-foreground: var(--pending-foreground);
 
     --color-creative: var(--creative);
     --color-creative-foreground: var(--creative-foreground);
@@ -114,6 +116,10 @@
         oklch(64.6% 0.222 41.116);
     --warning-foreground:
         oklch(64.6% 0.222 41.116);
+    --pending:
+        oklch(85.2% 0.199 91.936);
+    --pending-foreground:
+        oklch(50% 0.105 90);
     --creative:
         oklch(62.7% 0.194 149.214) ;
     --creative-foreground:
@@ -192,6 +198,10 @@
         oklch(75% 0.183 55.934);
     --warning-foreground:
         oklch(70.5% 0.213 47.604);
+    --pending:
+        oklch(85.2% 0.199 91.936);
+    --pending-foreground:
+        oklch(90.5% 0.182 98.111);
     --creative:
         oklch(79.2% 0.209 151.711);
     --creative-foreground:
