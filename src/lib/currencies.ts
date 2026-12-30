@@ -4,23 +4,20 @@ import * as core from "@/core/currencies"
 export {
 	CURRENCIES,
 	type Currency,
+	DEFAULT_BASE_CURRENCY,
 	type ForeignCurrency,
 	type ForeignMoney,
 	isCurrency,
 	type Money,
 } from "@/core/currencies"
 
-export const DEFAULT_BASE_CURRENCY: Currency = "SGD"
-
-let base: Currency = DEFAULT_BASE_CURRENCY
+let base: Currency = core.DEFAULT_BASE_CURRENCY
 
 /** What money without a currency of its own is in. Only its name can change: nothing is converted. */
 export const baseCurrency = () => base
 
 export function setBaseCurrency(currency: Currency) {
-	if (currency === base) return
 	base = currency
-	formats.clear()
 }
 
 export const isForeignCurrency = (value: unknown): value is ForeignCurrency =>
@@ -31,36 +28,19 @@ export const currencyDecimals = (currency: Currency) => core.currencyDecimals(cu
 export const roundCurrency = (amount: number, currency: Currency) =>
 	core.roundCurrency(amount, currency, base)
 
-// Constructing an Intl.NumberFormat is far costlier than formatting with one;
-// tables and chart axes call this thousands of times per render.
-const formats = new Map<Currency, Intl.NumberFormat>()
-
-const currencyFormat = (currency: Currency) => {
-	const format =
-		formats.get(currency) ??
-		new Intl.NumberFormat("en-SG", {
-			style: "currency",
-			currency,
-			minimumFractionDigits: currencyDecimals(currency),
-			maximumFractionDigits: currencyDecimals(currency),
-		})
-	formats.set(currency, format)
-	return format
-}
-
 export const formatCurrency = (amount: number, currency: Currency = base) =>
-	currencyFormat(currency).format(amount)
+	core.formatCurrency(amount, currency, base)
 
 export const currencySymbol = (currency: Currency) =>
-	currencyFormat(currency)
+	core
+		.currencyFormat(currency, base)
 		.formatToParts(0)
 		.find(part => part.type === "currency")?.value ?? currency
 
-export const formatNative = ({ currency, native_amount }: Money) =>
-	currency && native_amount !== undefined ? formatCurrency(native_amount, currency) : undefined
+export const formatNative = (money: Money) => core.formatNative(money, base)
 
 /** Money in its own currency. */
-export const formatMoney = (money: Money) => formatNative(money) ?? formatCurrency(money.amount)
+export const formatMoney = (money: Money) => core.formatMoney(money, base)
 
 /** The base value of `native` at the rate `paid` holds, when it holds one. */
 export function sgdAtRate(native: number, { amount, native_amount = 0 }: Money) {

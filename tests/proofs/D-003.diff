@@ -1,7 +1,7 @@
-diff --git a/src/data/settings.ts b/src/data/settings.ts
---- a/src/data/settings.ts
-+++ b/src/data/settings.ts
-@@ -23,7 +23,7 @@ export const DEFAULT_LOCATION = { country: "Singapore", city: "Singapore" }
+diff --git a/src/core/settings.ts b/src/core/settings.ts
+--- a/src/core/settings.ts
++++ b/src/core/settings.ts
+@@ -10,7 +10,7 @@ export const DEFAULT_LOCATION = { country: "Singapore", city: "Singapore" }
  export const DEFAULT_SETTINGS: FinpointSettings = {
  	default_filter_start_date: null,
  	default_filter_end_date_today: false,

@@ -2,6 +2,14 @@
 // are core's, and are exported here for the modules that read tables.
 
 import Dexie, { type Table } from "dexie"
+import {
+	migrateRecordChoices,
+	migrateRecordPlaces,
+	migrateRuleActionPlaces,
+	placeLegacyLocations,
+	splitAccountCurrencies,
+	withoutActionModes,
+} from "@/core/legacy-rows"
 import type {
 	AccountRow,
 	AllocationRow,
@@ -17,15 +25,9 @@ import type {
 	RecordRow,
 	StatementRow,
 } from "@/core/rows"
-import { splitAccountCurrencies } from "@/data/account-currencies"
-import { migrateRecordChoices } from "@/data/record-choices"
-import {
-	migrateRecordLocations,
-	migrateRecordPlaces,
-	migrateRuleActionPlaces,
-} from "@/data/record-places"
 import { DEFAULT_LOCATION, DEFAULT_SETTINGS } from "@/data/settings"
 import { hashLegacySnapshot, hashSnapshot } from "@/data/snapshot-hash"
+import type { LocationDefaults } from "@/lib/locations"
 import type { StatementRule } from "@/types"
 
 export type {
@@ -51,6 +53,9 @@ type SettingsRow = {
 }
 
 const DB_NAME = "finpoint"
+
+const migrateRecordLocations = (rows: Record<string, unknown>[], defaults: LocationDefaults) =>
+	placeLegacyLocations(rows, defaults, () => crypto.randomUUID())
 
 class FinpointDB extends Dexie {
 	statement_rules!: Table<StatementRule, string>
@@ -631,10 +636,3 @@ class FinpointDB extends Dexie {
 }
 
 export const db = new FinpointDB()
-
-/** Strips the retired suggest/autofill mode from stored or backed-up rule actions. */
-export function withoutActionModes(actions: Record<string, { value: unknown }>) {
-	return Object.fromEntries(
-		Object.entries(actions ?? {}).map(([field, action]) => [field, { value: action?.value }]),
-	)
-}

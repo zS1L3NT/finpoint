@@ -1,30 +1,11 @@
-// Owns: shared pure helpers for the logic layer: ids, money in integer cents, sync times.
+// Owns: shared helpers for the logic layer: new ids and sync times, with core's money in integer
+// cents and pair keys.
 
-export function toCents(value: number | string): number {
-	const raw = String(value).trim()
-	const negative = raw.startsWith("-")
-	const unsigned = raw.replace(/^[-+]/, "")
-	const [whole = "0", decimal = ""] = unsigned.split(".")
-	return (
-		(negative ? -1 : 1) *
-		(parseInt(whole || "0", 10) * 100 + parseInt((decimal + "00").slice(0, 2), 10))
-	)
-}
-
-export function fromCents(cents: number): number {
-	return cents / 100
-}
+export { fromCents, toCents } from "@/core/currencies"
+export { pairIds, pairKey } from "@/core/rows"
 
 export function newId(): string {
 	return crypto.randomUUID()
-}
-
-export function pairIds(a: string, b: string): [string, string] {
-	return a < b ? [a, b] : [b, a]
-}
-
-export function pairKey(a: string, b: string) {
-	return JSON.stringify(pairIds(a, b))
 }
 
 /** True when the Drive copy postdates the last sync. skewMs corrects a wrong

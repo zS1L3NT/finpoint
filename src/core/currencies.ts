@@ -1,4 +1,5 @@
-// Owns: the currency list, the Money types and the money rules that depend on the base currency.
+// Owns: the currency list, the Money types, the money rules and text that depend on the base currency,
+// and money in integer cents.
 // Invariants: the base currency is always an argument; `src/lib/currencies.ts` wraps these with the
 // app's current one.
 
@@ -25,6 +26,8 @@ export const CURRENCIES = [
 ] as const
 
 export type Currency = (typeof CURRENCIES)[number]["code"]
+
+export const DEFAULT_BASE_CURRENCY: Currency = "SGD"
 
 /** Any currency but the base one, which `isForeignCurrency` checks. */
 export type ForeignCurrency = Currency
@@ -75,3 +78,58 @@ export const nativeShare = (
 	share: number,
 	base: Currency,
 ) => (currency && amount ? roundCurrency((share * native_amount) / amount, currency, base) : 0)
+
+const formats = new Map<string, Intl.NumberFormat>()
+
+/** Kept for each currency and its decimals, which are all it depends on, so no base leaves one for another. */
+export function currencyFormat(currency: Currency, base: Currency) {
+	const decimals = currencyDecimals(currency, base)
+	const key = `${currency}${decimals}`
+	// Constructing an Intl.NumberFormat is far costlier than formatting with one;
+	// tables and chart axes call this thousands of times per render.
+	const format =
+		formats.get(key) ??
+		new Intl.NumberFormat("en-SG", {
+			style: "currency",
+			currency,
+			minimumFractionDigits: decimals,
+			maximumFractionDigits: decimals,
+		})
+	formats.set(key, format)
+	return format
+}
+
+export const formatCurrency = (amount: number, currency: Currency, base: Currency) =>
+	currencyFormat(currency, base).format(amount)
+
+export const formatNative = ({ currency, native_amount }: Money, base: Currency) =>
+	currency && native_amount !== undefined
+		? formatCurrency(native_amount, currency, base)
+		: undefined
+
+/** Money in its own currency. */
+export const formatMoney = (money: Money, base: Currency) =>
+	formatNative(money, base) ?? formatCurrency(money.amount, base, base)
+
+/** Two amounts as text where they differ: in their own currency, or in the base one. */
+export function comparedMoney(a: Money, b: Money, base: Currency): [string, string] {
+	const native = a.currency === b.currency && a.native_amount !== b.native_amount
+	return native
+		? [formatMoney(a, base), formatMoney(b, base)]
+		: [formatMoney({ amount: a.amount }, base), formatMoney({ amount: b.amount }, base)]
+}
+
+export function toCents(value: number | string): number {
+	const raw = String(value).trim()
+	const negative = raw.startsWith("-")
+	const unsigned = raw.replace(/^[-+]/, "")
+	const [whole = "0", decimal = ""] = unsigned.split(".")
+	return (
+		(negative ? -1 : 1) *
+		(parseInt(whole || "0", 10) * 100 + parseInt((decimal + "00").slice(0, 2), 10))
+	)
+}
+
+export function fromCents(cents: number): number {
+	return cents / 100
+}

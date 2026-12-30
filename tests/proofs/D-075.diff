@@ -1,8 +1,7 @@
-diff --git a/src/data/record-places.ts b/src/data/record-places.ts
-index 4322b0bf..d14b334b 100644
---- a/src/data/record-places.ts
-+++ b/src/data/record-places.ts
-@@ -100,7 +100,7 @@ export function legacyLocation(
+diff --git a/src/core/legacy-rows.ts b/src/core/legacy-rows.ts
+--- a/src/core/legacy-rows.ts
++++ b/src/core/legacy-rows.ts
+@@ -145,7 +145,7 @@ function legacyLocation(
  	const head = parts[0]
  	const tail = parts.at(-1)
  	return {

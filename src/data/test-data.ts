@@ -5,10 +5,9 @@ import type { AnalyticsTreatment } from "@/lib/analytics"
 // load builds the same workspace.
 
 import { DateTime } from "luxon"
+import { migrateRecordChoices, placeLegacyLocations } from "@/core/legacy-rows"
 import { DEFAULT_CATEGORIES, DEFAULT_MONTHLY_BUDGETS } from "@/data/defaults"
 import { EXPORT_VERSION, type FinpointExport } from "@/data/export-import"
-import { migrateRecordChoices } from "@/data/record-choices"
-import { migrateRecordLocations } from "@/data/record-places"
 import { DEFAULT_LOCATION, DEFAULT_SETTINGS } from "@/data/settings"
 import { slugify } from "@/lib/utils"
 
@@ -668,7 +667,7 @@ export function generateTestData(): FinpointExport {
 		settings: DEFAULT_SETTINGS,
 		tables: (() => {
 			let locations = 0
-			const { locations: rows, records } = migrateRecordLocations(
+			const { locations: rows, records } = placeLegacyLocations(
 				tables.records.map(r => migrateRecordChoices(r, true)),
 				DEFAULT_LOCATION,
 				() => `demo-l-${String(++locations).padStart(4, "0")}`,

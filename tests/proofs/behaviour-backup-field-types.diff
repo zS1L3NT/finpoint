@@ -1,11 +1,12 @@
-diff --git a/src/data/export-import.ts b/src/data/export-import.ts
---- a/src/data/export-import.ts
-+++ b/src/data/export-import.ts
-@@ -271,7 +271,6 @@
+diff --git a/src/core/backup.ts b/src/core/backup.ts
+--- a/src/core/backup.ts
++++ b/src/core/backup.ts
+@@ -213,7 +213,7 @@ export function parseImportFile(text: string, newId: () => string): ValidatedBac
  	validateBackupEnvelope(parsed)
- 	upgradeRecordRows(parsed, originalVersion)
+ 	upgradeRecordRows(parsed, originalVersion, newId)
  	validateRecordAndLocationRows(parsed.tables)
 -	validateRowFields(parsed.tables)
++
  	const settings = parseBackupSettings(parsed.settings)
  	const { accounts, statements, records, allocations } = parsed.tables
  	if (foreignCurrencies(accounts, []).has(settings.base_currency))

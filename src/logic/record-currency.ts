@@ -9,7 +9,6 @@ import * as core from "@/core/currencies"
 import {
 	baseCurrency,
 	type ForeignCurrency,
-	formatMoney,
 	type Money,
 	roundCurrency,
 	sgdAtRate,
@@ -104,9 +103,4 @@ export const subtractMoney = (a: Money, b: Money): Money =>
 	)
 
 /** Two amounts as text where they differ: in their own currency, or in the base one. */
-export function comparedMoney(a: Money, b: Money): [string, string] {
-	const native = a.currency === b.currency && a.native_amount !== b.native_amount
-	return native
-		? [formatMoney(a), formatMoney(b)]
-		: [formatMoney({ amount: a.amount }), formatMoney({ amount: b.amount })]
-}
+export const comparedMoney = (a: Money, b: Money) => core.comparedMoney(a, b, baseCurrency())

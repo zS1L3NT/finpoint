@@ -3,9 +3,9 @@
 // rewrites the Statement Rules that named one (rewriteRulesForDefaults); the base currency is only a
 // name, so changing it touches no amount, and it is never one an Account holds, or a Record is in, as foreign money.
 
+import { foreignCurrencies } from "@/core/backup"
 import { locationDefaults } from "@/core/locations"
 import { db } from "@/data/db"
-import { foreignCurrencies } from "@/data/export-import"
 import { type FinpointSettings, readSettings, replaceSettings } from "@/data/settings"
 import { isCurrency } from "@/lib/currencies"
 import { countryName } from "@/lib/locations"

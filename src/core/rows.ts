@@ -1,4 +1,5 @@
-// Owns: the workspace as plain data: every table's row type, its primary key and the Settings.
+// Owns: the workspace as plain data: every table's row type, its primary key and the Settings; rows by
+// id, and the key of a pair of Statements whichever is named first.
 // Invariants: TABLES is the order a backup lists its tables in; a key is the one IndexedDB stores the
 // row under (`src/data/db.ts`).
 
@@ -173,4 +174,18 @@ export function keyOf<T extends TableName>(table: T, row: Tables[T][number]): Ro
 	return typeof path === "string"
 		? String(fields[path])
 		: [String(fields[path[0]]), String(fields[path[1]])]
+}
+
+/** The rows with these ids, in the ids' order; an id with no row is left out. */
+export function pickRows<T extends { id: string }>(rows: T[], ids: string[]): T[] {
+	const byId = new Map(rows.map(row => [row.id, row]))
+	return ids.flatMap(id => byId.get(id) ?? [])
+}
+
+export function pairIds(a: string, b: string): [string, string] {
+	return a < b ? [a, b] : [b, a]
+}
+
+export function pairKey(a: string, b: string) {
+	return JSON.stringify(pairIds(a, b))
 }
