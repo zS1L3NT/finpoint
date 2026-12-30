@@ -1,5 +1,5 @@
 // Owns: the service worker's lifecycle as the page sees it: registration, whether Finpoint is
-// saved for offline use, whether an update is waiting, and applying it.
+// saved for offline use, whether an update is installing or waiting, and applying it.
 // Invariants: production only (a dev server's chunks change on every edit, so a worker there would
 // pin stale code; dev unregisters any worker a production run left on the origin). An update
 // waits for the user: `applyUpdate` activates it and reloads, and closing every Finpoint tab
@@ -13,12 +13,14 @@ export type AppUpdateSnapshot = {
 	supported: boolean
 	/** The installed worker has cached the app, so it opens with no connection. */
 	offlineReady: boolean
+	/** A newer version is downloading and installing in the background. */
+	installing: boolean
 	/** A newer version is installed and waiting to take over. */
 	updateReady: boolean
 	checking: boolean
 	/** The running build's hash, once the worker reports it. */
 	version: string | null
-	/** The running version as people see it, such as `221226.1`. */
+	/** The running version as people see it, such as `221226.1` or `221226.1.3` on previews. */
 	release: string | null
 }
 
@@ -28,6 +30,7 @@ let snapshot: AppUpdateSnapshot = {
 	settled: false,
 	supported: false,
 	offlineReady: false,
+	installing: false,
 	updateReady: false,
 	checking: false,
 	version: null,
@@ -36,6 +39,7 @@ let snapshot: AppUpdateSnapshot = {
 const listeners = new Set<() => void>()
 let registration: ServiceWorkerRegistration | null = null
 let offlinePages: string[] = []
+let started = false
 let reloading = false
 let replaced = false
 
@@ -54,34 +58,33 @@ export function subscribeAppUpdate(listener: () => void) {
 
 export const getAppUpdateSnapshot = () => snapshot
 
+function watchInstalling(worker: ServiceWorker | null) {
+	if (!worker) return
+	const syncState = () => {
+		if (worker.state === "installing") {
+			if (navigator.serviceWorker.controller) set({ installing: true })
+			return
+		}
+		if (worker.state === "installed" && navigator.serviceWorker.controller) {
+			set({ installing: false, updateReady: true })
+			postOfflinePages()
+			return
+		}
+		set({ installing: false, updateReady: replaced || updateIsWaiting() })
+	}
+	if (worker.state === "installing") worker.addEventListener("statechange", syncState)
+	syncState()
+}
+
 export async function registerAppWorker() {
+	if (started) return
+	started = true
 	if (!("serviceWorker" in navigator)) return set({ settled: true })
 	if (process.env.NODE_ENV !== "production") {
 		for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister()
 		return set({ settled: true })
 	}
 
-	registration = await navigator.serviceWorker
-		.register("/sw.js", { updateViaCache: "none" })
-		.catch(() => null)
-	if (!registration) return set({ settled: true })
-	set({
-		settled: true,
-		supported: true,
-		offlineReady: navigator.serviceWorker.controller !== null,
-		updateReady: updateIsWaiting(),
-	})
-
-	registration.addEventListener("updatefound", () => {
-		const installing = registration?.installing
-		installing?.addEventListener("statechange", () => {
-			// With no controller this is the first install: the app is being saved, not updated.
-			if (installing.state === "installed" && navigator.serviceWorker.controller) {
-				set({ updateReady: true })
-				postOfflinePages()
-			}
-		})
-	})
 	navigator.serviceWorker.addEventListener("message", event => {
 		if (event.data?.type === "VERSION")
 			set({ version: event.data.version, release: event.data.release })
@@ -94,10 +97,40 @@ export async function registerAppWorker() {
 		if (reloading) window.location.reload()
 		else if (controller && controller !== next) {
 			replaced = true
-			set({ updateReady: true })
+			set({ installing: false, updateReady: true })
+		} else if (next) {
+			next.postMessage({ type: "VERSION" })
+			set({ offlineReady: true })
 		}
 		controller = next
 	})
+
+	// When a worker already controls the page, surface its offline status and version immediately
+	// instead of hiding the status while `/sw.js` checks the network for a newer build.
+	if (controller) {
+		set({ settled: true, supported: true, offlineReady: true })
+		controller.postMessage({ type: "VERSION" })
+	}
+
+	registration = await navigator.serviceWorker
+		.register("/sw.js", { updateViaCache: "none" })
+		.catch(() => null)
+	if (!registration) {
+		if (!controller) set({ settled: true })
+		return
+	}
+	set({
+		settled: true,
+		supported: true,
+		offlineReady: navigator.serviceWorker.controller !== null,
+		installing: registration.installing !== null && navigator.serviceWorker.controller !== null,
+		updateReady: replaced || updateIsWaiting(),
+	})
+
+	watchInstalling(registration.installing)
+	registration.addEventListener("updatefound", () =>
+		watchInstalling(registration?.installing ?? null),
+	)
 	window.addEventListener("online", postOfflinePages)
 
 	const { active } = await navigator.serviceWorker.ready
@@ -129,16 +162,25 @@ export async function checkForUpdate() {
 	try {
 		await registration.update()
 		const installing = registration.installing
-		if (installing)
-			await new Promise<void>((resolve, reject) => {
-				installing.addEventListener("statechange", () => {
-					if (installing.state === "redundant")
-						reject(new Error("The update did not download."))
-					else resolve()
+		if (installing) {
+			watchInstalling(installing)
+			if (installing.state === "redundant") throw new Error("The update did not download.")
+			if (installing.state === "installing")
+				await new Promise<void>((resolve, reject) => {
+					installing.addEventListener("statechange", () => {
+						if (installing.state === "redundant")
+							reject(new Error("The update did not download."))
+						else resolve()
+					})
 				})
-			})
+		}
 	} finally {
-		set({ checking: false, updateReady: replaced || updateIsWaiting() })
+		set({
+			checking: false,
+			installing:
+				registration.installing !== null && navigator.serviceWorker.controller !== null,
+			updateReady: replaced || updateIsWaiting(),
+		})
 	}
 	return snapshot.updateReady
 }

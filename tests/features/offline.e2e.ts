@@ -92,11 +92,11 @@ test("Offline: every icon a Category can use is saved, packed into few files", a
 	}
 })
 
-test("Data page: with no connection it says Finpoint is running locally and is saved for offline use", async ({
+test("Settings: with no connection it says Finpoint is running locally and is saved for offline use", async ({
 	page,
 	context,
 }) => {
-	await saveForOffline(page, "/sync")
+	await saveForOffline(page, "/settings")
 
 	await context.setOffline(true)
 	await page.reload()
@@ -105,9 +105,14 @@ test("Data page: with no connection it says Finpoint is running locally and is s
 	await expect(page.getByRole("button", { name: "Check for updates" })).toHaveCount(0)
 
 	await context.setOffline(false)
-	await expect(page.getByText("Saved in this browser, ready offline")).toBeVisible()
+	await expect(page.getByText("Ready for offline use")).toBeVisible()
 	await expect(page.getByText("Version dev")).toBeVisible()
 	await expect(page.getByRole("button", { name: "Check for updates" })).toBeEnabled()
+
+	await page.goto("/sync")
+	await expect(page.getByText("Saved in this browser only", { exact: true })).toBeVisible()
+	await expect(page.getByRole("button", { name: "Check for updates" })).toHaveCount(0)
+	await expect(page.getByText("Ready for offline use")).toHaveCount(0)
 })
 
 test("Offline: Accounts that arrive after launch are saved without a reload", async ({ page }) => {
@@ -133,10 +138,10 @@ test("Offline: Accounts that arrive after launch are saved without a reload", as
 		.toBeGreaterThan(0)
 })
 
-test("Data page: a failed update check says so instead of claiming Finpoint is up to date", async ({
+test("Settings: a failed update check says so instead of claiming Finpoint is up to date", async ({
 	page,
 }) => {
-	await saveForOffline(page, "/sync")
+	await saveForOffline(page, "/settings")
 	await page.evaluate(() => {
 		ServiceWorkerRegistration.prototype.update = () => Promise.reject(new TypeError("Failed"))
 	})
@@ -170,9 +175,9 @@ test("First visit: Finpoint being saved for offline use is never announced as an
 test("Offline: only a different worker taking over is announced as an update, never the first one's own late event", async ({
 	page,
 }) => {
-	await saveForOffline(page, "/sync")
+	await saveForOffline(page, "/settings")
 	await page.reload()
-	await expect(page.getByText("Saved in this browser, ready offline")).toBeVisible()
+	await expect(page.getByText("Ready for offline use")).toBeVisible()
 	const takeOver = () =>
 		page.evaluate(() => navigator.serviceWorker.dispatchEvent(new Event("controllerchange")))
 
@@ -185,4 +190,54 @@ test("Offline: only a different worker taking over is announced as an update, ne
 	)
 	await takeOver()
 	await expect(page.getByText("Update Finpoint")).toBeVisible()
+})
+
+test("Settings: installing a new PWA version keeps the notice visible and announces the update once installed", async ({
+	page,
+}) => {
+	await saveForOffline(page, "/settings")
+	await page.addInitScript(() => {
+		const original = navigator.serviceWorker.register.bind(navigator.serviceWorker)
+		const target = new EventTarget()
+		let workerState: ServiceWorkerState = "installing"
+		const fakeWorker = Object.defineProperties(target, {
+			state: { get: () => workerState },
+			postMessage: { value: () => undefined },
+		}) as unknown as ServiceWorker
+		let releaseRegister!: () => void
+		const registerGate = new Promise<void>(resolve => {
+			releaseRegister = resolve
+		})
+		Reflect.set(window, "__finishRegister", () => releaseRegister())
+		Reflect.set(window, "__finishInstall", () => {
+			workerState = "installed"
+			target.dispatchEvent(new Event("statechange"))
+		})
+		navigator.serviceWorker.register = async (...args) => {
+			await registerGate
+			const reg = await original(...args)
+			Object.defineProperty(reg, "installing", {
+				configurable: true,
+				get: () => (workerState === "installing" ? fakeWorker : null),
+			})
+			Object.defineProperty(reg, "waiting", {
+				configurable: true,
+				get: () => (workerState === "installed" ? fakeWorker : null),
+			})
+			return reg
+		}
+	})
+
+	await page.reload()
+	// Even while `/sw.js` registration is still pending, the controlling worker keeps the card visible.
+	await expect(page.getByText("Ready for offline use")).toBeVisible()
+
+	await page.evaluate(() => (Reflect.get(window, "__finishRegister") as () => void)())
+	await expect(page.getByText("Installing update…")).toBeVisible()
+	await expect(page.getByRole("button", { name: "Check for updates" })).toHaveCount(0)
+
+	await page.evaluate(() => (Reflect.get(window, "__finishInstall") as () => void)())
+	await expect(page.getByText("Update ready")).toBeVisible()
+	await expect(page.getByText("Update Finpoint")).toBeVisible()
+	await expect(page.getByRole("button", { name: "Update now" }).first()).toBeVisible()
 })

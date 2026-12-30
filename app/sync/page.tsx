@@ -8,7 +8,6 @@ import DriveOverwriteConfirmation from "@/components/dialogs/drive-overwrite-con
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
-import OfflineAppCard from "@/components/offline-app-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -20,9 +19,8 @@ import {
 	CardTitle,
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { useAppUpdate, useOnline } from "@/hooks/use-app-update"
+import { useOnline } from "@/hooks/use-app-update"
 import { useSyncStatus } from "@/hooks/use-sync-status"
-import { applyUpdate, checkForUpdate } from "@/lib/app-update"
 import { cn } from "@/lib/utils"
 import {
 	resetSyncDisplay,
@@ -60,7 +58,6 @@ type BusyKey =
 	| "drive-pull"
 	| "drive-pause"
 	| "drive-disconnect"
-	| "app-update"
 
 type Op<T = void> = {
 	busy: BusyKey
@@ -229,7 +226,6 @@ export default function DataSettingsPage() {
 	const [now, setNow] = useState(() => Date.now())
 	const [dragging, setDragging] = useState(false)
 	const sync = useSyncStatus()
-	const appUpdate = useAppUpdate()
 	const online = useOnline()
 	const fileInputRef = useRef<HTMLInputElement>(null)
 	const counts = useLiveQuery(() => countWorkspaceRows(), [])
@@ -335,14 +331,6 @@ export default function DataSettingsPage() {
 			},
 			fail: "Could not disconnect.",
 		}),
-		checkUpdate: op({
-			busy: "app-update",
-			run: checkForUpdate,
-			done: hasUpdate => {
-				if (!hasUpdate) toast.success("Finpoint is up to date.")
-			},
-			fail: "Could not check for updates.",
-		}),
 	}
 
 	const perform = async <T,>(row: Op<T>) => {
@@ -431,15 +419,27 @@ export default function DataSettingsPage() {
 				/>
 
 				<div className="grid max-w-5xl gap-6">
-					<OfflineAppCard
-						update={appUpdate}
-						online={online}
-						local={driveUnconfigured ? banner : null}
-						checking={appUpdate.checking || busy === "app-update"}
-						disabled={busy !== null}
-						onCheckUpdate={() => void perform(ops.checkUpdate)}
-						onApplyUpdate={applyUpdate}
-					/>
+					{driveUnconfigured ? (
+						<section
+							aria-label="Data storage"
+							className="flex items-center gap-3 rounded-lg bg-card px-4 py-3.5 ring-1 ring-foreground/10"
+						>
+							<span
+								className={cn(
+									"grid size-9 shrink-0 place-items-center rounded-lg",
+									STATUS_TONES[banner.tone].tile,
+								)}
+							>
+								<IconifyIcon icon={banner.icon} className="size-4" />
+							</span>
+							<div className="min-w-0">
+								<h3 className="text-sm font-semibold">{banner.title}</h3>
+								<p className="mt-0.5 text-xs text-muted-foreground">
+									{banner.detail}
+								</p>
+							</div>
+						</section>
+					) : null}
 
 					<div className="grid gap-6 lg:grid-cols-2">
 						<Card

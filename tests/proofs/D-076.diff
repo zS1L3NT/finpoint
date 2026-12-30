@@ -1,8 +1,7 @@
 diff --git a/app/settings/page.tsx b/app/settings/page.tsx
-index 25fb3f29..74f00988 100644
 --- a/app/settings/page.tsx
 +++ b/app/settings/page.tsx
-@@ -521,6 +521,19 @@ function DefaultLocationCard() {
+@@ -588,6 +588,19 @@ function DefaultLocationCard() {
  						/>
  					</div>
  				)}
@@ -20,5 +19,5 @@ index 25fb3f29..74f00988 100644
 +					</ul>
 +				</section>
  			</CardContent>
- 			<CardFooter className="justify-end border-t bg-muted/20">
+ 			<CardFooter className="justify-end border-t bg-muted/20 py-3 [.border-t]:pt-3">
  				<Button

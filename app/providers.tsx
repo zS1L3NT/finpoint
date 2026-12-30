@@ -68,6 +68,7 @@ function Boot() {
 		let offlinePages: Subscription | undefined
 		initializeAppearance("system")
 		const stopViewportGuard = preventIosInputZoom()
+		void registerAppWorker()
 		db.open()
 			.then(() => seedStarterDataOnce())
 			.then(() => listCategoryIconNames())
@@ -78,7 +79,6 @@ function Boot() {
 			// Detail pages are rendered per id, so the worker saves each one as it appears.
 			.then(() => {
 				if (cancelled) return
-				void registerAppWorker()
 				offlinePages = liveQuery(async () => [
 					...(await db.accounts.toCollection().primaryKeys()).map(pathAccount),
 					...(await db.budgets.toCollection().primaryKeys()).map(pathBudget),
@@ -127,8 +127,8 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 								} as React.CSSProperties
 							}
 						>
-							<Boot />
 							<Toaster />
+							<Boot />
 							<Analytics />
 							<SpeedInsights />
 							<AppSidebar />
