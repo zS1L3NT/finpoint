@@ -99,6 +99,8 @@ export function fakeDrive(): FakeDrive & {
 		})
 		const answer = async (input: RequestInfo | URL, init?: RequestInit) => {
 			const url = String(input)
+			// The MCP server and its Drive run on this machine.
+			if (url.startsWith("http://127.0.0.1:")) return realFetch(input, init)
 			if (url === "/api/auth/token")
 				return drive.signedIn
 					? json({ access_token: "token", expires_in: 3600 })
