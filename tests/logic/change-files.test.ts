@@ -41,7 +41,8 @@ const refusal = (changes: Change[], on = rows, log = EMPTY_LOG) => {
 	const { outcome } = replay(changes, on, log).outcomes.at(-1) ?? {}
 	return outcome?.kind === "refused" ? outcome.message : outcome?.kind
 }
-const STALE = "This changed in Finpoint after the change was made."
+const STALE =
+	"What this change was based on was changed in Finpoint first, so Finpoint's version was kept."
 const UNUSABLE = "This change holds something Finpoint cannot use."
 const title = (row: { title: string }) => row.title
 
@@ -344,14 +345,16 @@ test("Changes: a Record edited since, a renamed Category and another base curren
 		make().make("record.update", { id, revision, draft: purchase("Mine") }),
 		make().make("record.delete", { id, revision }),
 	])
-		expect(refusal([change], edited)).toBe("This Record changed while you were editing it.")
+		expect(refusal([change], edited)).toBe(
+			"This Record was changed in Finpoint first, so Finpoint's version was kept.",
+		)
 
 	const rename = make().make("category.update", {
 		id: IDS.categories.dining,
 		category: { name: "Eating out", icon: "circle", color: "#000000" },
 	})
 	const create = changeMaker(rows, now, 5).make("record.create", { draft: purchase("Lunch") })
-	expect(refusal([rename, create])).toBe("Select a Category.")
+	expect(refusal([rename, create])).toBe("Its Category is no longer in Finpoint.")
 	const usd = { ...rows, settings: { ...rows.settings, base_currency: "USD" as const } }
 	expect(refusal([create], usd)).toBe("The base currency changed after the change was made.")
 })
@@ -510,6 +513,30 @@ test("Change file: only a small, whole file named after its own id is read", () 
 	})
 })
 
+test("Changes: a refusal says what happened, and never speaks as if its reader had filled in a form", () => {
+	const draft = purchase("X")
+	const reasons = [
+		{ ...draft, category_id: "gone" },
+		{ ...draft, monthly_budget: { kind: "explicit", id: "gone" } },
+		{ ...draft, title: "" },
+	].map(bad => {
+		const made = make().make("record.create", { draft })
+		return refusal([{ ...made, input: { draft: bad } }])
+	})
+	const [record] = rows.records
+	if (!record) throw new Error("The scenario has no Record.")
+	const { id, revision } = record
+	const edited = { ...rows, records: rows.records.map(r => ({ ...r, revision: r.revision + 1 })) }
+	reasons.push(refusal([make().make("record.update", { id, revision, draft })], edited))
+	expect(reasons).toEqual([
+		"Its Category is no longer in Finpoint.",
+		"Its Monthly Budget is archived or no longer in Finpoint.",
+		"This does not fit what Finpoint holds now: The title field is required.",
+		"This Record was changed in Finpoint first, so Finpoint's version was kept.",
+	])
+	for (const reason of reasons) expect(reason).not.toMatch(/\byou\b|\byour\b|Select/)
+})
+
 test("Change log: it keeps the 20 latest refusals of the last 30 days, each with a short message", () => {
 	const create = make().make("record.create", { draft: purchase("X") })
 	const bad = Array.from({ length: 25 }, (_, i) => ({
@@ -522,7 +549,7 @@ test("Change log: it keeps the 20 latest refusals of the last 30 days, each with
 	expect(log.refused.map(r => r.id)).toEqual(bad.slice(5).map(c => c.id))
 	expect(log.refused[0]).toMatchObject({
 		operation: "record.create",
-		message: "Select a Category.",
+		message: "Its Category is no longer in Finpoint.",
 	})
 	expect(log.handled).toHaveLength(25)
 

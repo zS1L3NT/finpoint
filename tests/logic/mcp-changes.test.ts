@@ -262,7 +262,7 @@ test("MCP changes: a Record edited on the device meanwhile keeps the device's ve
 			id: edit.data.change_id,
 			time: expect.any(String),
 			operation: "record.update",
-			message: "This Record changed while you were editing it.",
+			message: "This Record was changed in Finpoint first, so Finpoint's version was kept.",
 		},
 	])
 	expect((await call("workspace_info")).data.all_refused_changes.length).toBe(1)

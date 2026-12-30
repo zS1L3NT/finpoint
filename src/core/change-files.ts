@@ -18,6 +18,7 @@ import {
 	operationOf,
 	type Workspace,
 } from "@/core/operations"
+import { ConflictError } from "@/core/records"
 import { TABLES } from "@/core/rows"
 import { ValidationError } from "@/core/validate"
 
@@ -164,10 +165,25 @@ const madeBy = (rows: Workspace, id: string) =>
 
 const UNUSABLE = "This change holds something Finpoint cannot use."
 
-const refusalOf = (cause: unknown) =>
-	cause instanceof Error && ["ValidationError", "ConflictError", "Error"].includes(cause.name)
-		? cause.message
-		: UNUSABLE
+const KEPT = "was changed in Finpoint first, so Finpoint's version was kept."
+
+const GONE: Record<string, string> = {
+	account_id: "Its Account is no longer in Finpoint.",
+	category_id: "Its Category is no longer in Finpoint.",
+	monthly_budget_id: "Its Monthly Budget is archived or no longer in Finpoint.",
+	default_monthly_budget_id: "Its Monthly Budget is archived or no longer in Finpoint.",
+}
+
+/** Why a change was refused, for the user and the assistant alike: neither was filling in a form. */
+function refusalOf(cause: unknown) {
+	if (cause instanceof ConflictError) return `This Record ${KEPT}`
+	if (cause instanceof ValidationError)
+		return (
+			Object.keys(cause.errors).flatMap(field => GONE[field] ?? [])[0] ??
+			`This does not fit what Finpoint holds now: ${cause.message}`
+		)
+	return cause instanceof Error && cause.name === "Error" ? cause.message : UNUSABLE
+}
 
 function isRestorable(rows: Workspace) {
 	try {
@@ -223,7 +239,7 @@ export function changeOutcome(
 		if (change.base !== rows.settings.base_currency)
 			return refused("The base currency changed after the change was made.")
 		if (operation.basis && canonical(operation.basis(rows, input)) !== canonical(based_on))
-			return refused("This changed in Finpoint after the change was made.")
+			return refused(`What this change was based on ${KEPT}`)
 		let made = 0
 		const { put, remove } = operation.run(rows, input, {
 			base: rows.settings.base_currency,

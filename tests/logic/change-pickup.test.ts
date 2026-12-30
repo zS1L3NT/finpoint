@@ -417,7 +417,7 @@ test("Pick up: a stale edit keeps this device's Record, and the refusal is uploa
 		{
 			id: change.id,
 			operation: "record.update",
-			message: "This Record changed while you were editing it.",
+			message: "This Record was changed in Finpoint first, so Finpoint's version was kept.",
 		},
 	])
 	await sync()
