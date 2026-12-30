@@ -1,9 +1,18 @@
-// Owns: Record reads, the Record read model and the Records list filters; Record writes read the rows
-// core's need, run them (`src/core/records.ts`) and save the result.
+// Owns: Record reads and the Records list's URL filters: each reads the rows core needs
+// (`src/core/record-reads.ts`, `src/core/details.ts`); Record writes also run core's
+// (`src/core/records.ts`) and save the result.
 // Invariants: each write is one transaction, so createMatchingRecords is all or none; a draft that is
-// invalid on its own is refused before anything is read; Mismatch compares base values, whatever the
-// Record's currency; People list by frequency (D-079).
+// invalid on its own is refused before anything is read; People list by frequency (D-079).
 
+import { type RecordDetail, withStatements } from "@/core/details"
+import * as core from "@/core/record-reads"
+import {
+	byFrequency,
+	listMatchedRecords,
+	matchRecords,
+	needsPeopleOrder,
+	type RecordFilters,
+} from "@/core/record-reads"
 import {
 	checkRevision,
 	type MatchingDraft,
@@ -14,64 +23,19 @@ import {
 	recordUpdate,
 	validateRecordDraft,
 } from "@/core/records"
-import {
-	type AllocationRow,
-	type CategoryRow,
-	db,
-	type MonthlyBudgetRow,
-	type RecordRow,
-} from "@/data/db"
+import { type AllocationRow, db, type RecordRow } from "@/data/db"
 import { readSettings } from "@/data/settings"
-import { canUseMonthlyBudget } from "@/lib/analytics"
-import { type LocationIndex, locationLabel, partsText, shortParts } from "@/lib/locations"
-import { compareRecords, contribution } from "@/logic/analytics"
+import { baseCurrency } from "@/lib/currencies"
 import { duplicateStatementIds } from "@/logic/duplicates"
 import { defineFilters, type ParamSource, parseFilters } from "@/logic/filter-params"
-import {
-	type AllocationTally,
-	incompleteBadges,
-	isIncompleteRecord,
-	pendingStatementIds,
-	tallyAllocations,
-} from "@/logic/incomplete-records"
+import { pendingStatementIds } from "@/logic/incomplete-records"
 import { loadLocations } from "@/logic/locations"
 import { pendingPairs } from "@/logic/pending-copies"
-import { resolveRecordChoices } from "@/logic/record-choices"
-import {
-	compareStatements,
-	enrichStatement,
-	tallyStatementAllocations,
-} from "@/logic/statement-enrichment"
 import { saveWrite, writeContext } from "@/logic/writes"
-import type { Allocation, Record as AppRecord, Statement } from "@/types"
 
+export type { RecordDetail } from "@/core/details"
+export { type RecordFilters, searchRecords } from "@/core/record-reads"
 export { ConflictError, type RecordDraft, type RecordStatementInput } from "@/core/records"
-
-export type RecordDetail = AppRecord & {
-	statements: Array<Statement & { pivot: Allocation }>
-}
-
-export type RecordFilters = {
-	query?: string | null
-	/** A Location id: Records there or anywhere inside it. */
-	location?: string | null
-	exclude_budget_id?: string | null
-	start_date?: string | null
-	end_date?: string | null
-	min_amount?: number
-	max_amount?: number
-	is_allocated?: boolean
-	/** `mismatch` or `pending`: Records showing that badge, so one showing both is under either. */
-	status?: string | null
-	category_ids?: string[] | null
-	monthly_budget_id?: string | null
-	show_unbudgeted?: boolean
-	effective_income?: boolean
-	effective_spending?: boolean
-	effective_contributions?: boolean
-	effective_withdrawals?: boolean
-	treatment?: string | null
-}
 
 /**
  * The Records list's URL filters; `query` is read separately. Flags also read `"1"` and `"0"`,
@@ -115,151 +79,26 @@ export function parseRecordFilters(params: ParamSource): RecordFilters {
 	return parseFilters(RECORD_FILTERS, params)
 }
 
-function locationCache(index: LocationIndex) {
-	const cache = new Map<
-		string,
-		{
-			text: string | null
-			parts: ReturnType<LocationIndex["parts"]>
-			short: string | null
-		}
-	>()
-	return (id: string | null) => {
-		if (!id) return null
-		let cached = cache.get(id)
-		if (!cached) {
-			const text = index.text(id)
-			const parts = index.parts(id)
-			cached = {
-				text,
-				parts,
-				short: partsText(shortParts(parts)),
-			}
-			cache.set(id, cached)
-		}
-		return cached
-	}
-}
-
-type LocationLookup = ReturnType<typeof locationCache>
-
-function subtitle(
-	row: Pick<RecordRow, "people" | "location_id" | "to_location_id">,
-	loc: LocationLookup,
-) {
-	const place = locationLabel(
-		loc(row.location_id)?.short ?? null,
-		loc(row.to_location_id)?.short ?? null,
-	)
-	return (
-		[row.people.length ? `w/ ${row.people.join(", ")}` : "", place ? `@ ${place}` : ""]
-			.filter(Boolean)
-			.join(" ") || null
-	)
-}
-
-function byFrequency(records: Pick<RecordRow, "people">[]) {
-	const counts = new Map<string, number>()
-	for (const record of records)
-		for (const person of record.people) counts.set(person, (counts.get(person) ?? 0) + 1)
-	return (people: Iterable<string>) =>
-		[...people].sort(
-			(a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0) || a.localeCompare(b),
-		)
-}
-
-type RecordContext = {
-	loc: LocationLookup
-	categories: Map<string, CategoryRow>
-	monthlyBudgets: Map<string, MonthlyBudgetRow>
-	byRecord: Map<string, AllocationTally>
-}
-
 async function readRecordsByDate(start?: string | null, end?: string | null) {
 	if (!start && !end) return db.records.toArray()
 	if (start && end && start > end) return db.records.count().then(() => [] as RecordRow[])
 	const last = `${end?.slice(0, 10)}\uffff`
 	const dates = db.records.where("datetime")
-	const rows = await (start && end
-		? dates.between(start, last, true, true)
-		: start
-			? dates.aboveOrEqual(start)
-			: dates.belowOrEqual(last)
+	return (
+		start && end
+			? dates.between(start, last, true, true)
+			: start
+				? dates.aboveOrEqual(start)
+				: dates.belowOrEqual(last)
 	).toArray()
-	// The index finds every candidate; a part of a date in the address (`2026-10`) is no day.
-	return rows.filter(({ datetime }) => {
-		const day = datetime.slice(0, 10)
-		return (!start || day >= start) && (!end || day <= end)
-	})
 }
 
-function missingCategory(id: string) {
-	return {
-		id,
-		name: id,
-		icon: "circle-question-mark",
-		color: "#9E9E9E",
-		parent_category_id: null,
-		analytics_treatment: "automatic" as const,
-		default_monthly_budget_id: null,
-		can_delete: false,
-		records_count: 0,
-		default_monthly_budget: null,
-	}
-}
-
-function hydrateRecords(rows: ReturnType<typeof resolveRecordChoices>[], context: RecordContext) {
-	const { loc, categories, monthlyBudgets, byRecord } = context
-	const hydratedCategories = new Map<
-		string,
-		CategoryRow & {
-			can_delete: false
-			records_count: 0
-			default_monthly_budget: MonthlyBudgetRow | null
-		}
-	>()
-	for (const category of categories.values()) {
-		hydratedCategories.set(category.id, {
-			...category,
-			can_delete: false,
-			records_count: 0,
-			default_monthly_budget: category.default_monthly_budget_id
-				? (monthlyBudgets.get(category.default_monthly_budget_id) ?? null)
-				: null,
-		})
-	}
-	return rows.map(row => {
-		const entry = byRecord.get(row.id)
-		const allocation = {
-			allocated_amount: entry?.sum ?? 0,
-			allocated_native_amount: row.currency && (entry?.native ?? 0),
-			allocation_count: entry?.count ?? 0,
-			pending_statement_count: entry?.pending ?? 0,
-			is_incomplete: isIncompleteRecord(row.amount, entry),
-		}
-		const fromLoc = loc(row.location_id)
-		const toLoc = loc(row.to_location_id)
-		return {
-			...row,
-			...allocation,
-			incomplete_reasons: incompleteBadges({ ...row, ...allocation }),
-			location: fromLoc?.text ?? null,
-			to_location: toLoc?.text ?? null,
-			location_parts: fromLoc?.parts ?? [],
-			to_location_parts: toLoc?.parts ?? [],
-			subtitle: subtitle(row, loc),
-			category: hydratedCategories.get(row.category_id) ?? missingCategory(row.category_id),
-			monthly_budget: row.monthly_budget_id
-				? (monthlyBudgets.get(row.monthly_budget_id) ?? null)
-				: null,
-		}
-	})
-}
+const pendingStatements = async () =>
+	[...(await pendingStatementIds())].map(id => ({ id, is_pending: 1 }))
 
 export async function enrichRecords(rows: RecordRow[]) {
 	const ids = [...new Set(rows.map(r => r.id))]
-	const needsPeopleOrder = rows.some(r => r.people.length > 1)
-	const [index, categoryRows, monthlyBudgetRows, pending, allocations, allRecords] =
+	const [locations, settings, categories, monthly_budgets, statements, allocations, everyRecord] =
 		await db.transaction(
 			"r",
 			[
@@ -273,10 +112,11 @@ export async function enrichRecords(rows: RecordRow[]) {
 			],
 			async () =>
 				Promise.all([
-					loadLocations(),
+					db.locations.toArray(),
+					readSettings(),
 					db.categories.toArray(),
 					db.monthly_budgets.toArray(),
-					pendingStatementIds(),
+					pendingStatements(),
 					ids.length
 						? Promise.all(
 								ids.map(id =>
@@ -284,171 +124,101 @@ export async function enrichRecords(rows: RecordRow[]) {
 								),
 							).then(lists => lists.flat())
 						: db.allocations.count().then(() => [] as AllocationRow[]),
-					needsPeopleOrder ? db.records.toArray() : db.records.count().then(() => null),
+					needsPeopleOrder(rows)
+						? db.records.toArray()
+						: db.records.count().then(() => [] as RecordRow[]),
 				]),
 		)
-	const categories = new Map(categoryRows.map(c => [c.id, c]))
-	const monthlyBudgets = new Map(monthlyBudgetRows.map(b => [b.id, b]))
-	const byRecord = tallyAllocations(allocations, pending)
-	const ordered = allRecords ? byFrequency(allRecords) : null
-	const resolved = rows.map(stored =>
-		resolveRecordChoices(
-			ordered && stored.people.length > 1
-				? { ...stored, people: ordered(stored.people) }
-				: stored,
-			categories.get(stored.category_id),
-		),
+
+	return core.enrichRecords(
+		rows,
+		{ locations, settings, categories, monthly_budgets, statements, allocations },
+		everyRecord,
+		baseCurrency(),
 	)
-	return hydrateRecords(resolved, {
-		loc: locationCache(index),
-		categories,
-		monthlyBudgets,
-		byRecord,
-	})
 }
 
 export async function listRecords(filters: RecordFilters = {}) {
 	const { start_date, end_date, exclude_budget_id } = filters
-	const [index, categoryRows, monthlyBudgetRows, allocations, pending, fetched, excludedLinks] =
-		await db.transaction(
-			"r",
-			[
-				db.locations,
-				db.settings,
-				db.categories,
-				db.monthly_budgets,
-				db.allocations,
-				db.statements,
-				db.records,
-				...(exclude_budget_id ? [db.budget_records] : []),
-			],
-			async () =>
-				Promise.all([
-					loadLocations(),
-					db.categories.toArray(),
-					db.monthly_budgets.toArray(),
-					db.allocations.toArray(),
-					pendingStatementIds(),
-					readRecordsByDate(start_date, end_date),
-					exclude_budget_id
-						? db.budget_records.where("budget_id").equals(exclude_budget_id).toArray()
-						: Promise.resolve(null),
-				]),
-		)
-	const loc = locationCache(index)
-	const categories = new Map(categoryRows.map(c => [c.id, c]))
-	const monthlyBudgets = new Map(monthlyBudgetRows.map(b => [b.id, b]))
-	const byRecord = tallyAllocations(allocations, pending)
-
-	let raw = fetched
-	const scope = filters.location
-	if (scope)
-		raw = raw.filter(
-			record =>
-				index.within(record.location_id, scope) ||
-				index.within(record.to_location_id, scope),
-		)
-	const { min_amount, max_amount } = filters
-	if (min_amount !== undefined) raw = raw.filter(r => r.amount >= min_amount)
-	if (max_amount !== undefined) raw = raw.filter(r => r.amount <= max_amount)
-	if (filters.category_ids?.length) {
-		const chosen = new Set(filters.category_ids)
-		raw = raw.filter(r => {
-			const parent = categories.get(r.category_id)?.parent_category_id
-			return chosen.has(r.category_id) || (!!parent && chosen.has(parent))
-		})
-	}
-	if (excludedLinks) {
-		const attached = new Set(excludedLinks.map(r => r.record_id))
-		raw = raw.filter(r => !attached.has(r.id))
-	}
-	if (filters.is_allocated === true)
-		raw = raw.filter(r => !isIncompleteRecord(r.amount, byRecord.get(r.id)))
-	if (filters.is_allocated === false)
-		raw = raw.filter(r => isIncompleteRecord(r.amount, byRecord.get(r.id)))
-
-	let rows = raw.map(stored => resolveRecordChoices(stored, categories.get(stored.category_id)))
-
-	if (filters.monthly_budget_id)
-		rows = rows.filter(r => r.monthly_budget_id === filters.monthly_budget_id)
-	if (filters.show_unbudgeted)
-		rows = rows.filter(
-			r =>
-				canUseMonthlyBudget(r.analytics_treatment, r.amount) &&
-				r.monthly_budget_id === null,
-		)
-	const totals = (["income", "spending", "contributions", "withdrawals"] as const).filter(
-		total => filters[`effective_${total}`],
+	const [
+		locations,
+		settings,
+		categories,
+		monthly_budgets,
+		allocations,
+		statements,
+		records,
+		budget_records,
+	] = await db.transaction(
+		"r",
+		[
+			db.locations,
+			db.settings,
+			db.categories,
+			db.monthly_budgets,
+			db.allocations,
+			db.statements,
+			db.records,
+			...(exclude_budget_id ? [db.budget_records] : []),
+		],
+		async () =>
+			Promise.all([
+				db.locations.toArray(),
+				readSettings(),
+				db.categories.toArray(),
+				db.monthly_budgets.toArray(),
+				db.allocations.toArray(),
+				pendingStatements(),
+				readRecordsByDate(start_date, end_date),
+				exclude_budget_id
+					? db.budget_records.where("budget_id").equals(exclude_budget_id).toArray()
+					: [],
+			]),
 	)
-	if (totals.length)
-		rows = rows.filter(r => {
-			const counted = contribution(r.analytics_treatment, r.amount)
-			return totals.every(total => counted[total] !== 0)
-		})
-	if (filters.treatment) rows = rows.filter(r => r.analytics_treatment === filters.treatment)
+	const matched = matchRecords(
+		{
+			locations,
+			settings,
+			categories,
+			monthly_budgets,
+			allocations,
+			statements,
+			records,
+			budget_records,
+		},
+		filters,
+	)
+	const everyRecord =
+		(start_date || end_date) && needsPeopleOrder(matched.records)
+			? await db.records.toArray()
+			: records
 
-	if (rows.some(r => r.people.length > 1)) {
-		const ordered = byFrequency(start_date || end_date ? await db.records.toArray() : fetched)
-		rows = rows.map(r => (r.people.length > 1 ? { ...r, people: ordered(r.people) } : r))
-	}
-
-	let enriched = hydrateRecords(rows, { loc, categories, monthlyBudgets, byRecord })
-	if (filters.status)
-		enriched = enriched.filter(r =>
-			r.incomplete_reasons.some(({ label }) => label.toLowerCase() === filters.status),
-		)
-	enriched.sort(compareRecords)
-
-	return searchRecords(enriched, filters.query)
-}
-
-/** Searches an enriched snapshot in its existing order, without another database read. */
-export function searchRecords(records: AppRecord[], query?: string | null) {
-	const q = (query ?? "").trim().toLowerCase()
-	return q
-		? records.filter(
-				record =>
-					record.title.toLowerCase().includes(q) ||
-					record.people.some(person => person.toLowerCase().includes(q)) ||
-					(record.location ?? "").toLowerCase().includes(q) ||
-					(record.to_location ?? "").toLowerCase().includes(q) ||
-					(record.description ?? "").toLowerCase().includes(q),
-			)
-		: records
+	return listMatchedRecords(matched, everyRecord, filters, baseCurrency())
 }
 
 export async function getRecord(id: string): Promise<RecordDetail> {
 	const row = await db.records.get(id)
-	if (!row) throw new Error("Record not found.")
-	const enriched = (await enrichRecords([row]))[0]
-	if (!enriched) throw new Error("Record not found.")
-	const allocations = await db.allocations.where("record_id").equals(id).toArray()
-	const statementIds = allocations.map(a => a.statement_id)
-	const [statements, statementAllocations, accountRows] = await Promise.all([
+	const [record] = row ? await enrichRecords([row]) : []
+	if (!record) throw new Error("Record not found.")
+	const own = await db.allocations.where("record_id").equals(id).toArray()
+	const statementIds = own.map(a => a.statement_id)
+	const [statements, allocations, accounts] = await Promise.all([
 		statementIds.length ? db.statements.where("id").anyOf(statementIds).toArray() : [],
 		statementIds.length
 			? db.allocations.where("statement_id").anyOf(statementIds).toArray()
 			: [],
 		db.accounts.toArray(),
 	])
-	const byStatement = new Map(
-		allocations.map(({ statement_id, record_id: _record, ...money }) => [statement_id, money]),
-	)
-	const totals = tallyStatementAllocations(statementAllocations)
-	const accounts = new Map(accountRows.map(a => [a.id, a]))
-	const duplicates = await duplicateStatementIds(accountRows)
+	const duplicates = await duplicateStatementIds(accounts)
 	const pairs = await pendingPairs(statements)
 
-	return {
-		...enriched,
-		statements: statements
-			.map(statement => ({
-				...statement,
-				...enrichStatement(statement, totals, duplicates, accounts, pairs),
-				pivot: byStatement.get(statement.id) ?? { amount: 0 },
-			}))
-			.sort(compareStatements),
-	}
+	return withStatements(
+		record,
+		own,
+		statements,
+		{ accounts, allocations, duplicates, pairs },
+		baseCurrency(),
+	)
 }
 
 export const recordWriteTables = () => [

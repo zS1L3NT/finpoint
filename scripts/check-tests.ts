@@ -1071,6 +1071,8 @@ const STABLE = new Set(
 	clearParams countFilters RECORD_FILTERS STATEMENT_FILTERS ALLOCATOR_FILTERS MONTHLY_FILTERS
 	ValidationError deleteFailureMessage
 	recordCreate recordCreateMatching recordUpdate recordDelete applyWrite keyOf TABLES
+	parseImportFile recordList recordDetail statementList statementDetail duplicateIds separateDuplicates
+	formatCurrency formatMoney
 	formatRelativeTime`.split(/\s+/),
 )
 

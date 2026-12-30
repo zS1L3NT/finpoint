@@ -1,8 +1,8 @@
-diff --git a/src/logic/statement-enrichment.ts b/src/logic/statement-enrichment.ts
---- a/src/logic/statement-enrichment.ts
-+++ b/src/logic/statement-enrichment.ts
-@@ -81,7 +81,7 @@
- 		allocable_native_amount: allocableNativeAmount(statement, totals),
+diff --git a/src/core/statement-enrichment.ts b/src/core/statement-enrichment.ts
+--- a/src/core/statement-enrichment.ts
++++ b/src/core/statement-enrichment.ts
+@@ -59,7 +59,7 @@ function enrichStatement(
+ 		allocable_native_amount: allocableNativeAmount(statement, totals, base),
  		allocation_count: entry.count,
  		is_pending: statement.is_pending === 1,
 -		is_unallocated: allocable !== 0,

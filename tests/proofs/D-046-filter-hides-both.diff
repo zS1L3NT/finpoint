@@ -1,8 +1,8 @@
-diff --git a/src/logic/records.ts b/src/logic/records.ts
---- a/src/logic/records.ts
-+++ b/src/logic/records.ts
-@@ -415,7 +415,7 @@ export async function listRecords(filters: RecordFilters = {}) {
- 	let enriched = hydrateRecords(rows, { loc, categories, monthlyBudgets, byRecord })
+diff --git a/src/core/record-reads.ts b/src/core/record-reads.ts
+--- a/src/core/record-reads.ts
++++ b/src/core/record-reads.ts
+@@ -294,7 +294,7 @@ export function listMatchedRecords(
+ 	let enriched = hydrateRecords(orderPeople(records, everyRecord), lookups, base)
  	if (filters.status)
  		enriched = enriched.filter(r =>
 -			r.incomplete_reasons.some(({ label }) => label.toLowerCase() === filters.status),

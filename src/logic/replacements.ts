@@ -7,15 +7,11 @@
 // (D-082), suggestions follow the description or an equal amount, never a date window, and
 // suggestion counts apply that same eligibility rule over one full-corpus snapshot.
 
+import { pairStatements } from "@/core/pending-copies"
 import { type AllocationRow, db, type StatementRow } from "@/data/db"
 import { duplicateStatementIds, removeStatementDismissals } from "@/logic/duplicates"
 import { paginateItems } from "@/logic/pagination"
-import {
-	type PendingPair,
-	pairStatements,
-	pendingPairs,
-	separatePairs,
-} from "@/logic/pending-copies"
+import { type PendingPair, pendingPairs, separatePairs } from "@/logic/pending-copies"
 import { getRecord } from "@/logic/records"
 import { pairIds, pairKey, toCents } from "@/logic/shared"
 import { descriptionSimilarity, SAME_ACTIVITY } from "@/logic/similarity"
@@ -231,7 +227,7 @@ async function replacementSnapshot(): Promise<ReplacementSnapshot> {
 		statementsById,
 		confirmedByAccount,
 		allocationsByStatement,
-		pairs: await pairStatements(statements, separate, () => statements),
+		pairs: pairStatements(statements, separate, statements),
 		separate,
 		similarity: (pendingId: string) => {
 			const examples = [

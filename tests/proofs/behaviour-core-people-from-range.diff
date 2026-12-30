@@ -1,0 +1,12 @@
+diff --git a/src/logic/records.ts b/src/logic/records.ts
+--- a/src/logic/records.ts
++++ b/src/logic/records.ts
+@@ -189,7 +189,7 @@ export async function listRecords(filters: RecordFilters = {}) {
+ 		filters,
+ 	)
+ 	const everyRecord =
+-		(start_date || end_date) && needsPeopleOrder(matched.records)
++		!(start_date || end_date) && needsPeopleOrder(matched.records)
+ 			? await db.records.toArray()
+ 			: records
+ 

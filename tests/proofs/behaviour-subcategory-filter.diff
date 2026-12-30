@@ -1,8 +1,7 @@
-diff --git a/src/logic/records.ts b/src/logic/records.ts
---- a/src/logic/records.ts
-+++ b/src/logic/records.ts
-@@ -316,7 +316,7 @@ export async function listRecords(filters: RecordFilters = {}) {
- 	if (filters.category_ids?.length) {
+diff --git a/src/core/record-reads.ts b/src/core/record-reads.ts
+--- a/src/core/record-reads.ts
++++ b/src/core/record-reads.ts
+@@ -242,7 +242,7 @@ export function matchRecords(rows: RecordListRows, filters: RecordFilters) {
  		const chosen = new Set(filters.category_ids)
  		raw = raw.filter(r => {
  			const parent = categories.get(r.category_id)?.parent_category_id
@@ -10,4 +9,4 @@ diff --git a/src/logic/records.ts b/src/logic/records.ts
 +			return chosen.has(r.category_id)
  		})
  	}
- 	if (excludedLinks) {
+ 	if (exclude_budget_id) {

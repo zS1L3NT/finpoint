@@ -1,10 +1,12 @@
---- a/src/logic/statements.ts
-+++ b/src/logic/statements.ts
-@@ -107,7 +107,6 @@ export function filterStatements(
- 		rows = rows.filter(s => s.is_pending === filters.is_pending)
- 	if (filters.is_unallocated !== undefined)
- 		rows = rows.filter(s => s.is_unallocated === filters.is_unallocated)
--	if (filters.exclude_closed && !filters.account_id) rows = rows.filter(s => !s.account.closed_at)
- 	return rows
+diff --git a/src/core/statement-reads.ts b/src/core/statement-reads.ts
+--- a/src/core/statement-reads.ts
++++ b/src/core/statement-reads.ts
+@@ -91,7 +91,7 @@ function filterEnriched<T extends Pick<Statement, "is_unallocated" | "account">>
+ 	return rows.filter(
+ 		s =>
+ 			(is_unallocated === undefined || s.is_unallocated === is_unallocated) &&
+-			!(exclude_closed && !account_id && s.account.closed_at),
++			!(exclude_closed && !account_id && !s.account),
+ 	)
  }
  

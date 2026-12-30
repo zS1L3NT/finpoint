@@ -1,8 +1,7 @@
-diff --git a/src/logic/statement-enrichment.ts b/src/logic/statement-enrichment.ts
-index d3b9ec11..1110b7f6 100644
---- a/src/logic/statement-enrichment.ts
-+++ b/src/logic/statement-enrichment.ts
-@@ -55,7 +55,7 @@ export function compareStatements(
+diff --git a/src/core/statement-enrichment.ts b/src/core/statement-enrichment.ts
+--- a/src/core/statement-enrichment.ts
++++ b/src/core/statement-enrichment.ts
+@@ -88,7 +88,7 @@ export function compareStatements(
  	b: { datetime: string; index: number; amount: number; description: string },
  ) {
  	return (

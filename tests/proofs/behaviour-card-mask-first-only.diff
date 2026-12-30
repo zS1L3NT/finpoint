@@ -1,8 +1,9 @@
-diff --git a/src/logic/statement-enrichment.ts b/src/logic/statement-enrichment.ts
---- a/src/logic/statement-enrichment.ts
-+++ b/src/logic/statement-enrichment.ts
-@@ -14,5 +14,5 @@
- export { hasAllocable, isOverAllocated, type StatementTotals } from "@/core/statement-allocations"
+diff --git a/src/core/statement-enrichment.ts b/src/core/statement-enrichment.ts
+--- a/src/core/statement-enrichment.ts
++++ b/src/core/statement-enrichment.ts
+@@ -14,7 +14,7 @@ import {
+ 	tallyStatementAllocations,
+ } from "@/core/statement-allocations"
  
 -const CARD_NUMBER = /\b\d{4}-\d{4}-\d{4}-(\d{4})\b/g
 +const CARD_NUMBER = /\b\d{4}-\d{4}-\d{4}-(\d{4})\b/

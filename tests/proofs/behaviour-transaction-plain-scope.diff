@@ -1,22 +1,21 @@
 diff --git a/src/logic/records.ts b/src/logic/records.ts
-index ec1c94b8..be5f20c8 100644
 --- a/src/logic/records.ts
 +++ b/src/logic/records.ts
-@@ -280,7 +280,7 @@ export async function enrichRecords(rows: RecordRow[]) {
+@@ -110,7 +110,7 @@ export async function enrichRecords(rows: RecordRow[]) {
  				db.statements,
  				db.records,
  			],
 -			async () =>
 +			() =>
  				Promise.all([
- 					loadLocations(),
- 					db.categories.toArray(),
-@@ -331,7 +331,7 @@ export async function listRecords(filters: RecordFilters = {}) {
- 				db.records,
- 				...(exclude_budget_id ? [db.budget_records] : []),
- 			],
--			async () =>
-+			() =>
- 				Promise.all([
- 					loadLocations(),
- 					db.categories.toArray(),
+ 					db.locations.toArray(),
+ 					readSettings(),
+@@ -161,7 +161,7 @@ export async function listRecords(filters: RecordFilters = {}) {
+ 			db.records,
+ 			...(exclude_budget_id ? [db.budget_records] : []),
+ 		],
+-		async () =>
++		() =>
+ 			Promise.all([
+ 				db.locations.toArray(),
+ 				readSettings(),

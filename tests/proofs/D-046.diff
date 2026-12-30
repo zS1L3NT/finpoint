@@ -1,7 +1,7 @@
-diff --git a/src/logic/incomplete-records.ts b/src/logic/incomplete-records.ts
---- a/src/logic/incomplete-records.ts
-+++ b/src/logic/incomplete-records.ts
-@@ -81,7 +81,7 @@
+diff --git a/src/core/incomplete-records.ts b/src/core/incomplete-records.ts
+--- a/src/core/incomplete-records.ts
++++ b/src/core/incomplete-records.ts
+@@ -78,7 +78,7 @@ export function incompleteBadges(
  		badges.push({ label: "Mismatch", reason: `${done} of ${total} allocated` })
  	}
  

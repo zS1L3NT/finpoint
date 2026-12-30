@@ -1,49 +1,33 @@
-// Owns: Statement reads, filters and ordering, and writes for Statements entered by hand.
+// Owns: Statement reads, their URL filters, and writes for Statements entered by hand; core filters and
+// orders what is read (`src/core/statement-reads.ts`).
 // Invariants: the Account decides a new Statement's status: Confirmed on a Manual Account, Pending on
 // an Imported one until an import replaces it, so an edit never moves it between the two;
 // confirmed imported Statements are read-only; editing a Statement leaves Record amounts alone (D-064) and
-// deleting one takes its Allocations with it (D-083); search reads the masked text (D-009);
+// deleting one takes its Allocations with it (D-083);
 // `amount` is always in the base currency, and a Statement in another currency, on any Account, also keeps that
-// currency and the amount in it, on the same side of zero;
-// `exclude_closed` hides Closed Accounts' Statements unless `account_id` names the Account.
+// currency and the amount in it, on the same side of zero.
 
 import { inputToStored } from "@/core/dates"
+import { type StatementDetail, withRecords } from "@/core/details"
+import { pairStatements } from "@/core/pending-copies"
+import {
+	listMatchedStatements,
+	matchStatements,
+	type StatementFilters,
+} from "@/core/statement-reads"
 import { db } from "@/data/db"
 import type { Money } from "@/lib/currencies"
 import { round2 } from "@/lib/utils"
-import { compareRecords } from "@/logic/analytics"
 import { duplicateStatementIds, removeStatementDismissals } from "@/logic/duplicates"
 import { defineFilters, type ParamSource, parseFilters } from "@/logic/filter-params"
-import { pairStatements, separatePairs } from "@/logic/pending-copies"
+import { separatePairs } from "@/logic/pending-copies"
 import { createRecord, enrichRecords, type RecordDraft, recordWriteTables } from "@/logic/records"
 import { newId } from "@/logic/shared"
-import {
-	compareStatements,
-	enrichStatements,
-	isOverAllocated,
-	maskDescription,
-	unmaskDescription,
-} from "@/logic/statement-enrichment"
+import { enrichStatements, isOverAllocated, unmaskDescription } from "@/logic/statement-enrichment"
 import { ValidationError, Validator } from "@/logic/validate"
-import type { Allocation, Record as AppRecord, Statement } from "@/types"
 
-export type StatementDetail = Statement & {
-	records: Array<AppRecord & { pivot: Allocation }>
-}
-
-export type StatementFilters = {
-	query?: string | null
-	account_id?: string | null
-	ids?: string[]
-	exclude_ids?: string[]
-	start_date?: string | null
-	end_date?: string | null
-	min_amount?: number
-	max_amount?: number
-	is_pending?: boolean
-	is_unallocated?: boolean
-	exclude_closed?: boolean
-}
+export type { StatementDetail } from "@/core/details"
+export { filterStatements, type StatementFilters } from "@/core/statement-reads"
 
 /** The Statements list's URL filters (an `account_id` of `all` names no Account); `query` is read separately. */
 export const STATEMENT_FILTERS = defineFilters({
@@ -81,60 +65,15 @@ export function parseStatementFilters(params: ParamSource): StatementFilters {
 export async function listStatements(filters: StatementFilters = {}) {
 	const workspace = filters.ids?.length ? null : await db.statements.toArray()
 	const read = workspace ?? (await db.statements.bulkGet(filters.ids ?? [])).filter(s => !!s)
-
-	let rows = filterStatementValues(read, filters)
-	if (filters.account_id) rows = rows.filter(s => s.account_id === filters.account_id)
-	if (filters.exclude_ids?.length) {
-		const excluded = new Set(filters.exclude_ids)
-		rows = rows.filter(s => !excluded.has(s.id))
-	}
-	if (filters.is_pending === true) rows = rows.filter(s => s.is_pending === 1)
-	if (filters.is_pending === false) rows = rows.filter(s => s.is_pending === 0)
-
-	let enriched = await enrichStatements(
-		rows,
+	const enriched = await enrichStatements(
+		matchStatements(read, filters),
 		duplicateStatementIds,
 		workspace
-			? async () => pairStatements(workspace, await separatePairs(), () => workspace)
+			? async () => pairStatements(workspace, await separatePairs(), workspace)
 			: undefined,
 	)
 
-	if (filters.is_unallocated !== undefined)
-		enriched = enriched.filter(s => s.is_unallocated === filters.is_unallocated)
-	if (filters.exclude_closed && !filters.account_id)
-		enriched = enriched.filter(s => !s.account.closed_at)
-
-	return enriched.sort(compareStatements)
-}
-
-/** Filters an ordered, enriched snapshot without reading persistence or changing its order. */
-export function filterStatements(
-	statements: Statement[],
-	filters: Omit<StatementFilters, "ids" | "exclude_ids"> = {},
-): Statement[] {
-	let rows = filterStatementValues(statements, filters)
-	if (filters.account_id) rows = rows.filter(s => s.account.id === filters.account_id)
-	if (filters.is_pending !== undefined)
-		rows = rows.filter(s => s.is_pending === filters.is_pending)
-	if (filters.is_unallocated !== undefined)
-		rows = rows.filter(s => s.is_unallocated === filters.is_unallocated)
-	if (filters.exclude_closed && !filters.account_id) rows = rows.filter(s => !s.account.closed_at)
-	return rows
-}
-
-function filterStatementValues<T extends Pick<Statement, "description" | "datetime" | "amount">>(
-	rows: T[],
-	filters: StatementFilters,
-): T[] {
-	const q = (filters.query ?? "").trim().toLowerCase()
-	if (q) rows = rows.filter(s => maskDescription(s.description).toLowerCase().includes(q))
-	const { start_date, end_date } = filters
-	if (start_date) rows = rows.filter(s => s.datetime.slice(0, 10) >= start_date)
-	if (end_date) rows = rows.filter(s => s.datetime.slice(0, 10) <= end_date)
-	const { min_amount, max_amount } = filters
-	if (min_amount !== undefined) rows = rows.filter(s => s.amount >= min_amount)
-	if (max_amount !== undefined) rows = rows.filter(s => s.amount <= max_amount)
-	return rows
+	return listMatchedStatements(enriched, filters)
 }
 
 type StatementInput = Money & {
@@ -278,26 +217,13 @@ function ensureAllocationsFit(before: number, amount: number, allocations: numbe
 
 export async function getStatement(id: string): Promise<StatementDetail> {
 	const row = await db.statements.get(id)
-	if (!row) throw new Error("Statement not found.")
-	const enriched = (await enrichStatements([row], duplicateStatementIds))[0]
+	const [enriched] = row ? await enrichStatements([row], duplicateStatementIds) : []
 	if (!enriched) throw new Error("Statement not found.")
 	const allocations = await db.allocations.where("statement_id").equals(id).toArray()
 	const recordIds = allocations.map(a => a.record_id)
-	const recordRows = recordIds.length
-		? await db.records.where("id").anyOf(recordIds).toArray()
-		: []
-	const records = await enrichRecords(recordRows)
-	const byRecord = new Map(
-		allocations.map(({ record_id, statement_id: _statement, ...money }) => [record_id, money]),
+	const records = await enrichRecords(
+		recordIds.length ? await db.records.where("id").anyOf(recordIds).toArray() : [],
 	)
 
-	return {
-		...enriched,
-		records: records
-			.map(record => ({
-				...record,
-				pivot: byRecord.get(record.id) ?? { amount: 0 },
-			}))
-			.sort(compareRecords),
-	}
+	return withRecords(enriched, allocations, records)
 }
