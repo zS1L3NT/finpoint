@@ -26,7 +26,7 @@ import {
 	select,
 	storedRows,
 } from "../support/record-editing"
-import { box } from "../support/shell"
+import { box, settle } from "../support/shell"
 import { startOver, V10_SCHEMA } from "../support/startup"
 
 const longText = "Editor café 日本語 — ".repeat(12)
@@ -1758,6 +1758,8 @@ test("Record creator: Enter picks the highlighted Title after the list has scrol
 	// So does scrolling with the mouse on a highlighted option.
 	await field.fill("Lunch")
 	await expect(option("Lunch 001")).toBeInViewport()
+	// Playwright retries a hover on a moving option by scrolling the list, which hides the first one.
+	await settle(page)
 	await option("Lunch 003").hover()
 	await expect.poll(announced).toBe("Lunch 003")
 	await scrollAway("Lunch 001")

@@ -1,0 +1,15 @@
+diff --git a/src/hooks/use-url-params.tsx b/src/hooks/use-url-params.tsx
+index d3086009..7abb3801 100644
+--- a/src/hooks/use-url-params.tsx
++++ b/src/hooks/use-url-params.tsx
+@@ -170,8 +170,8 @@ export function UrlParamsProvider({ children }: { children: React.ReactNode }) {
+ 			const state = isPaging.current
+ 				? { finpointHistory }
+ 				: { ...window.history.state, finpointHistory }
+-			if (shouldReplace) window.history.replaceState(state, "", href)
+-			else window.history.pushState(state, "", href)
++			if (shouldReplace) router.replace(href, { scroll: false })
++			else router.push(href, { scroll: false })
+ 			const next = { key: committedRef.current.key, params: waiting.params, restored: false }
+ 			unrendered.current = next
+ 			if (waiting.urgent) setOverride(next)
