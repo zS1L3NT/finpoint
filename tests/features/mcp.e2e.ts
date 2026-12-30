@@ -130,7 +130,7 @@ test("MCP sign-in: a real client finds the sign-in, connects, refreshes, and con
 
 const LANES = 2
 const ROUNDS = 6
-const CALLS = 8
+const CALLS = 15
 
 /** A user whose every name, title and description holds their own mark, and whose salary is their own. */
 function madeUpUser(index: number) {
@@ -202,7 +202,12 @@ test("MCP users: over 1,000 requests from many users at once, no answer holds an
 				{ query: "Monthly Salary" },
 				{ ...mine, total: 1, sum_amount: user.salary },
 			)
-			await ask("search_statements", { limit: 5 }, { ...mine, total: 20 })
+			// The Statements made below are dated later.
+			await ask(
+				"search_statements",
+				{ limit: 5, end_date: "2026-10-13" },
+				{ ...mine, total: 20 },
+			)
 			await ask("list_categories", {}, {})
 			await ask("list_monthly_budgets", {}, { currency: user.currency })
 			const { record } = await ask(
@@ -218,6 +223,27 @@ test("MCP users: over 1,000 requests from many users at once, no answer holds an
 			const id = record?.id
 			await ask("update_record", { id, revision: 1, description: `Edit ${user.mark}` }, {})
 			await ask("get_record", { id }, {})
+
+			const { accounts } = await ask("list_accounts", {}, { base_currency: user.currency })
+			await ask(
+				"create_statement",
+				{
+					account: accounts?.[0]?.reference,
+					datetime: "2026-10-14T09:00",
+					description: `Tea ${user.mark}`,
+					amount: -1,
+				},
+				{},
+			)
+			await ask("get_statement", { id: "t1-s-rent" }, {})
+			await ask("list_budgets", {}, { currency: user.currency })
+			await ask("get_budget", { id: IDS.budgets.automatic }, { currency: user.currency })
+			await ask(
+				"update_budget",
+				{ id: IDS.budgets.manual, name: `Buffer ${round} ${user.mark}` },
+				{},
+			)
+			await ask("save_category", { name: `Made ${number} ${round} ${user.mark}` }, {})
 		}
 		await app.close()
 	}
@@ -243,7 +269,7 @@ test("MCP users: over 1,000 requests from many users at once, no answer holds an
 	expect([asked("sign in"), asked("code")]).toEqual([lanes * 2, lanes * 2])
 	expect(asked("refresh")).toBeGreaterThanOrEqual(lanes * (ROUNDS - 1))
 	for (const { mark, drive: folder } of users) {
-		expect(folder.changes.length).toBe(LANES * ROUNDS * 2)
+		expect(folder.changes.length).toBe(LANES * ROUNDS * 5)
 		const marks = new Set(folder.changes.flatMap(({ text }) => text.match(/user-\d\d/g)))
 		expect([...marks]).toEqual([mark])
 	}
