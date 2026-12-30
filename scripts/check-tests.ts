@@ -1072,6 +1072,9 @@ const STABLE = new Set(
 	ValidationError deleteFailureMessage
 	recordCreate recordCreateMatching recordUpdate recordDelete applyWrite keyOf TABLES
 	parseImportFile recordList recordDetail statementList statementDetail duplicateIds separateDuplicates
+	budgetList budgetDetail budgetCreate budgetUpdate budgetDelete budgetAttach budgetDetach
+	monthlyBudgetList monthlyBudgetAmountSource monthlyBudgetSave
+	categoryList categoryIcons recordCounts categoryCreate categoryUpdate categoryDelete
 	formatCurrency formatMoney
 	formatRelativeTime`.split(/\s+/),
 )

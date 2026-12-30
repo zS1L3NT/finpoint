@@ -1,0 +1,11 @@
+diff --git a/src/core/budgets.ts b/src/core/budgets.ts
+--- a/src/core/budgets.ts
++++ b/src/core/budgets.ts
+@@ -158,7 +158,6 @@
+ 			budgets: [budget],
+ 			budget_records: budget.automatic
+ 				? rows.records
+-						.filter(record => inPeriod(record.datetime, budget))
+ 						.map(record => ({ budget_id: budget.id, record_id: record.id }))
+ 				: [],
+ 		},

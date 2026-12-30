@@ -1,21 +1,21 @@
 diff --git a/src/logic/budgets.ts b/src/logic/budgets.ts
 --- a/src/logic/budgets.ts
 +++ b/src/logic/budgets.ts
-@@ -148,7 +148,7 @@ export async function createBudget(input: {
- 	const dto = validateBudget(input)
- 	const automatic = !!input.automatic
+@@ -63,7 +63,7 @@
+ 	const context = writeContext()
+ 	const { automatic, start_date, end_date } = validateBudget(input, context.base)
  
 -	return db.transaction("rw", [db.budgets, db.records, db.budget_records], async () => {
 +	return (async () => {
- 		const id = newId()
- 		await db.budgets.add({ id, ...dto, automatic })
- 		if (automatic) {
-@@ -163,7 +163,7 @@ export async function createBudget(input: {
- 		const created = await db.budgets.get(id)
- 		if (!created) throw new Error("Budget not found.")
- 		return created
+ 		const records = automatic
+ 			? await db.records
+ 					.where("datetime")
+@@ -74,7 +74,7 @@
+ 		await saveWrite(write, {})
+ 
+ 		return write.budget
 -	})
 +	})()
  }
  
- export async function updateBudget(
+ export async function updateBudget(id: string, input: BudgetInput) {

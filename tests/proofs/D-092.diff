@@ -1,7 +1,7 @@
-diff --git a/src/logic/categories.ts b/src/logic/categories.ts
---- a/src/logic/categories.ts
-+++ b/src/logic/categories.ts
-@@ -23,7 +23,7 @@
+diff --git a/src/core/categories.ts b/src/core/categories.ts
+--- a/src/core/categories.ts
++++ b/src/core/categories.ts
+@@ -87,7 +87,7 @@
  		parent_category_id: input.parent_category_id ?? null,
  		analytics_treatment:
  			v.oneOf(
@@ -10,4 +10,3 @@ diff --git a/src/logic/categories.ts b/src/logic/categories.ts
  				"analytics_treatment",
  				TREATMENT_VALUES,
  				"Invalid Treatment.",
-Only in b/src/logic: categories.ts.orig

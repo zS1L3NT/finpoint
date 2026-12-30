@@ -1,6 +1,6 @@
 // Owns: what a write in core answers with, what it takes besides rows, and applying it to plain tables.
-// Invariants: a write saves nothing itself: it names whole rows to put and keys to remove, and only
-// rows that change; applyWrite leaves the tables it is given alone and keeps each in key order, as
+// Invariants: a write saves nothing itself: it names whole rows to put and keys to remove, which may
+// already be gone; applyWrite leaves the tables it is given alone and keeps each in key order, as
 // IndexedDB lists it.
 
 import type { Currency } from "@/core/currencies"

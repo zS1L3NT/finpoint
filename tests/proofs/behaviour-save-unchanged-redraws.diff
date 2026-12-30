@@ -1,0 +1,12 @@
+diff --git a/src/logic/writes.ts b/src/logic/writes.ts
+--- a/src/logic/writes.ts
++++ b/src/logic/writes.ts
+@@ -56,7 +56,7 @@
+ 				continue
+ 			}
+ 			const changes = changedFields(before, row)
+-			if (Object.keys(changes).length) updates.push({ key, changes })
++			updates.push({ key, changes })
+ 		}
+ 		await Promise.all(batches(added).map(batch => table.bulkAdd(batch)))
+ 		await Promise.all(batches(updates).map(batch => table.bulkUpdate(batch)))

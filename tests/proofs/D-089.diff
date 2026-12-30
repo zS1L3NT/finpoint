@@ -1,7 +1,7 @@
-diff --git a/src/logic/budgets.ts b/src/logic/budgets.ts
---- a/src/logic/budgets.ts
-+++ b/src/logic/budgets.ts
-@@ -94,7 +94,7 @@ export async function listBudgets(filters: BudgetFilters = {}) {
+diff --git a/src/core/budgets.ts b/src/core/budgets.ts
+--- a/src/core/budgets.ts
++++ b/src/core/budgets.ts
+@@ -101,7 +101,7 @@
  		...budget,
  		used_amount: budgetSpent(recordsByBudget.get(budget.id) ?? []),
  	}))

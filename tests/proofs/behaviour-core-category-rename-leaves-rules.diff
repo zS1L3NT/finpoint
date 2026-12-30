@@ -1,0 +1,12 @@
+diff --git a/src/core/categories.ts b/src/core/categories.ts
+--- a/src/core/categories.ts
++++ b/src/core/categories.ts
+@@ -175,7 +175,7 @@
+ 				.filter(r => r.category_id === currentId)
+ 				.map(r => ({ ...r, category_id: id })),
+ 			statement_rules: rows.statement_rules
+-				.filter(rule => rule.actions.category_id?.value === currentId)
++				.filter(() => false)
+ 				.map(rule => ({
+ 					...rule,
+ 					actions: { ...rule.actions, category_id: { value: id } },
