@@ -131,8 +131,9 @@ export default function PrivacyPage() {
 					<Card>
 						<CardHeader className="border-b">
 							<CardTitle>
-								Last updated{" "}
-								{ASSISTANTS_ADDRESS ? "December 31, 2026" : "September 15, 2026"}
+								{ASSISTANTS_ADDRESS
+									? "Last updated December 31, 2026"
+									: "Last updated September 15, 2026"}
 							</CardTitle>
 						</CardHeader>
 						<CardContent className="space-y-6">
