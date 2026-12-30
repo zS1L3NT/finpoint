@@ -1,0 +1,12 @@
+diff --git a/src/logic/importer.ts b/src/logic/importer.ts
+--- a/src/logic/importer.ts
++++ b/src/logic/importer.ts
+@@ -339,7 +339,7 @@
+ /** The Account a file's rows go to, opened when there is none. */
+ async function openAccount(run: Run, id: string, name: string, bank: string) {
+ 	if (run.accounts.has(id)) return
+-	const existing = await importableAccount(id)
++	const existing = await (run.dry ? db.accounts.get(id) : importableAccount(id))
+ 	run.accounts.set(id, { id, name: existing?.name ?? name, is_new: !existing })
+ 	if (!existing && !run.dry) await ensureAccount(id, name, bank)
+ }

@@ -287,12 +287,17 @@ export async function createManualAccount(input: {
 	return opened
 }
 
-export async function ensureAccount(id: string, name: string, bank: string) {
+/** The Account bank Statements with this ID go to, if it exists; a Manual Account takes none. */
+export async function importableAccount(id: string) {
 	const existing = await db.accounts.get(id)
 	if (existing?.origin === "manual") {
 		throw new ValidationError({ files: ["Cannot import Statements into a Manual Account."] })
 	}
-	if (!existing) {
+	return existing
+}
+
+export async function ensureAccount(id: string, name: string, bank: string) {
+	if (!(await importableAccount(id))) {
 		await db.accounts.add({
 			id,
 			name,

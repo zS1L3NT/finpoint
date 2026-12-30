@@ -1,0 +1,12 @@
+diff --git a/src/logic/importer.ts b/src/logic/importer.ts
+--- a/src/logic/importer.ts
++++ b/src/logic/importer.ts
+@@ -257,7 +257,7 @@
+ 
+ /** A file's rows, read once however often it is previewed before it is imported. */
+ async function readFile(file: File, turn: Turn): Promise<Row[]> {
+-	const reading = readings.get(file) ?? parseFile(file, turn)
++	const reading = parseFile(file, turn)
+ 	readings.set(file, reading)
+ 	try {
+ 		return [...(await reading)]

@@ -1,8 +1,9 @@
-// The importer: bank choice, file choice, rejected files, duplicates, Revolut pending rows, and the rate paid
-// for foreign money.
+// The importer: bank choice, file choice, confirmation modal, rejected files, duplicates, Revolut pending rows,
+// and the rate paid for foreign money.
 import type { Page } from "@playwright/test"
 import * as XLSX from "xlsx"
 import { expect, test } from "../support/browser"
+import { expectModalMotion } from "../support/modal-motion"
 import { pickOption, storedRows } from "../support/record-editing"
 
 type Upload = { name: string; mimeType: string; buffer: Buffer }
@@ -41,6 +42,30 @@ function workbook(): Upload {
 const bank = (page: Page, name: "DBS" | "UOB" | "Revolut") =>
 	page.getByRole("radiogroup", { name: "Bank" }).getByRole("radio", { name: new RegExp(name) })
 
+const reviewDialog = (page: Page) =>
+	page.getByRole("dialog", { name: "Review import", exact: true })
+const completeDialog = (page: Page) =>
+	page.getByRole("dialog", { name: "Import complete", exact: true })
+const nothingDialog = (page: Page) =>
+	page.getByRole("dialog", { name: "Nothing to import", exact: true })
+
+const revolutFile = (...rows: string[]): Upload => ({
+	name: "revolut.csv",
+	mimeType: "text/csv",
+	buffer: Buffer.from(
+		["Type,State,Started Date,Description,Amount,Fee,Currency", ...rows].join("\n"),
+	),
+})
+
+async function reviewRevolut(page: Page, file: Upload) {
+	await page.goto("/importer")
+	await bank(page, "Revolut").click()
+	await page.getByLabel("Account", { exact: true }).click()
+	await pickOption(page.getByRole("option", { name: "Vault", exact: true }))
+	await choose(page, [file])
+	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
+}
+
 async function choose(page: Page, files: Upload[]) {
 	const [chooser] = await Promise.all([
 		page.waitForEvent("filechooser"),
@@ -64,6 +89,7 @@ test("Importer: a file without account details and a file that is not a workbook
 	await expect(
 		page.getByText("Account details are missing from this export.", { exact: true }),
 	).toBeVisible()
+	await expect(reviewDialog(page)).toHaveCount(0)
 	expect(await statementCount(page)).toBe(before)
 
 	await choose(page, [
@@ -75,12 +101,14 @@ test("Importer: a file without account details and a file that is not a workbook
 	])
 	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
 	await expect(
-		page.getByRole("alert").filter({ hasText: /garbage\.xlsx|could not|missing/i }),
+		page
+			.getByRole("alert")
+			.filter({ hasText: /garbage\.xlsx|could not|missing|Import failed/i }),
 	).not.toHaveCount(0)
 	expect(await statementCount(page)).toBe(before)
 })
 
-test("Importer: a valid DBS export imports its one row, and importing it again adds nothing", async ({
+test("Importer: a valid DBS export reviews and imports through the confirmation modal without a toast, and importing it again adds nothing", async ({
 	page,
 }) => {
 	await page.goto("/importer")
@@ -88,14 +116,40 @@ test("Importer: a valid DBS export imports its one row, and importing it again a
 	await bank(page, "DBS").click()
 	await choose(page, [dbs()])
 	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
-	await expect(page.getByText("1 new statement imported")).toBeVisible()
+
+	const review = reviewDialog(page)
+	await expect(review).toBeVisible()
+	await expect(review.getByText("WORKFLOW E2E IMPORT", { exact: true })).toBeVisible()
+	// Nothing is written before the user confirms inside the modal.
+	expect(await statementCount(page)).toBe(before)
+
+	await review.getByRole("button", { name: "Import 1 Statement", exact: true }).click()
+	const done = completeDialog(page)
+	await expect(done).toBeVisible()
+	await expect(done.getByRole("heading", { name: "Import complete", exact: true })).toBeFocused()
+	await expect(done.getByText("1 Statement imported", { exact: true })).toBeVisible()
+	await expect(
+		done.getByRole("link", { name: "Allocate to Records", exact: true }),
+	).toHaveAttribute("href", "/allocator")
+	await done.getByRole("button", { name: "View changes (1)", exact: true }).click()
+	await expect(done.getByText("WORKFLOW E2E IMPORT", { exact: true })).toBeVisible()
+	await expect(page.getByText("Import complete.", { exact: true })).toHaveCount(0)
 	expect(await statementCount(page)).toBe(before + 1)
+
+	await done.getByRole("button", { name: "Done", exact: true }).click()
+	await expect(done).toHaveCount(0)
+	await expect(page.getByRole("button", { name: /Drop.*here/ })).toBeFocused()
 
 	// A successful import resets the form, bank included.
 	await bank(page, "DBS").click()
 	await choose(page, [dbs()])
 	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
-	await expect(page.getByText("0 new statements imported")).toBeVisible()
+	const nothing = nothingDialog(page)
+	await expect(
+		nothing.getByText("1 Statement is already in Finpoint.", { exact: true }),
+	).toBeVisible()
+	await expect(nothing.getByRole("button", { name: /Import|Confirm|Cancel/ })).toHaveCount(0)
+	await nothing.getByRole("button", { name: "Done", exact: true }).click()
 	expect(await statementCount(page)).toBe(before + 1)
 
 	await page.goto("/statements?query=WORKFLOW+E2E+IMPORT")
@@ -105,6 +159,23 @@ test("Importer: a valid DBS export imports its one row, and importing it again a
 			.getByRole("link", { name: "WORKFLOW E2E IMPORT", exact: true })
 			.filter({ visible: true }),
 	).toHaveCount(1)
+})
+
+test("Importer: cancelling the review modal writes nothing and keeps the chosen files", async ({
+	page,
+}) => {
+	await page.goto("/importer")
+	const before = await statementCount(page)
+	await bank(page, "DBS").click()
+	await choose(page, [dbs("CANCELLED IMPORT")])
+	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
+
+	const review = reviewDialog(page)
+	await expect(review).toBeVisible()
+	await review.getByRole("button", { name: "Cancel", exact: true }).click()
+	await expect(review).toHaveCount(0)
+	expect(await statementCount(page)).toBe(before)
+	await expect(page.getByText("CANCELLED IMPORT.csv", { exact: true })).toBeVisible()
 })
 
 test("Importer: the bank and an invalid file can be chosen and imported from the keyboard", async ({
@@ -154,7 +225,12 @@ test("Importer: Revolut takes several files at once, and switching banks keeps t
 	await page.getByLabel("Account", { exact: true }).click()
 	await pickOption(page.getByRole("option", { name: "Vault", exact: true }))
 	await page.getByRole("button", { name: "Import 2 files", exact: true }).click()
-	await expect(page.getByText("3 new statements imported")).toBeVisible()
+
+	const review = reviewDialog(page)
+	await expect(review).toBeVisible()
+	await review.getByRole("button", { name: "Import 3 Statements", exact: true }).click()
+	await expect(completeDialog(page)).toBeVisible()
+
 	const rows = await storedRows(page, "statements")
 	expect(rows).toHaveLength(before + 3)
 	expect(rows.find(row => row.description === "Won cafe")).toMatchObject({
@@ -181,7 +257,10 @@ test("Importer: a PENDING Revolut row imports as a Pending Statement that the Re
 		},
 	])
 	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
-	await expect(page.getByText("1 new statement imported")).toBeVisible()
+	await reviewDialog(page)
+		.getByRole("button", { name: "Import 1 Statement", exact: true })
+		.click()
+	await expect(completeDialog(page)).toBeVisible()
 	expect(await statementCount(page)).toBe(before + 1)
 
 	await page.goto("/allocator/pending")
@@ -192,12 +271,12 @@ test("Importer: a PENDING Revolut row imports as a Pending Statement that the Re
 	await expect(queue.getByRole("button", { name: /Workflow pending import/ })).toBeVisible()
 })
 
-test("Importer: a Revolut row that completes confirms its Pending Statement, and the result says so", async ({
+test("Importer: a Revolut row that completes confirms its Pending Statement, and the modal summary says so", async ({
 	page,
 }) => {
 	await page.goto("/importer")
 	const before = await statementCount(page)
-	const importRow = async (state: string) => {
+	const openRow = async (state: string) => {
 		await bank(page, "Revolut").click()
 		await page.getByLabel("Account", { exact: true }).click()
 		await pickOption(page.getByRole("option", { name: "Vault", exact: true }))
@@ -217,23 +296,32 @@ test("Importer: a Revolut row that completes confirms its Pending Statement, and
 			row => row.description === "Workflow tram ride",
 		)
 
-	await importRow("PENDING")
-	await expect(page.getByText("1 new statement imported")).toBeVisible()
-	await expect(page.getByText("0 re-indexed · 0 already here", { exact: true })).toBeVisible()
+	await openRow("PENDING")
+	await reviewDialog(page)
+		.getByRole("button", { name: "Import 1 Statement", exact: true })
+		.click()
+	const done = completeDialog(page)
+	await expect(done).toBeVisible()
+	await expect(done.getByText("1 Pending Statement included", { exact: true })).toBeVisible()
+	await done.getByRole("button", { name: "Done", exact: true }).click()
 	const [pending] = await ride()
 
-	await importRow("COMPLETED")
+	await openRow("COMPLETED")
+	const review = reviewDialog(page)
+	await expect(review).toBeVisible()
+	await review.getByRole("button", { name: "Confirm 1 Pending Statement", exact: true }).click()
+	await expect(done).toBeVisible()
+	await expect(done.getByText("1 Pending Statement confirmed", { exact: true })).toBeVisible()
+	await expect(done.getByRole("link", { name: "View Statements", exact: true })).toBeVisible()
+	await done.getByRole("button", { name: "View changes (1)", exact: true }).click()
 	await expect(
-		page.getByText("1 Pending Statement confirmed · 0 re-indexed · 0 already here", {
-			exact: true,
-		}),
+		done.getByText("Confirmed in place", { exact: true }).filter({ visible: true }),
 	).toBeVisible()
-	await expect(page.getByText("Confirmed 1 Pending Statement.", { exact: true })).toBeVisible()
 	expect(await ride()).toEqual([{ ...pending, is_pending: 0 }])
 	expect(await statementCount(page)).toBe(before + 1)
 })
 
-test("Importer: won with no exchange in the file asks what it cost, then imports at that rate", async ({
+test("Importer: won with no exchange in the file asks what it cost inside the modal, then imports at that rate", async ({
 	page,
 }) => {
 	await page.goto("/importer")
@@ -249,20 +337,32 @@ test("Importer: won with no exchange in the file asks what it cost, then imports
 			),
 		},
 	])
-	const submit = page.getByRole("button", { name: "Import 1 file", exact: true })
-	await submit.click()
-	await expect(
-		page.getByText("Enter an amount of KRW and what it cost you in SGD."),
-	).toBeVisible()
+	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
 
-	await page.getByLabel("KRW amount", { exact: true }).fill("100000")
-	await page.getByLabel("SGD value", { exact: true }).fill("100")
-	await submit.click()
-	await expect(page.getByText("1 new statement imported")).toBeVisible()
+	const review = reviewDialog(page)
+	await expect(review).toBeVisible()
+	await expect(
+		review.getByText("Enter an amount of KRW and what it cost you in SGD.", { exact: true }),
+	).toBeVisible()
+	const confirm = review.getByRole("button", { name: "Import 1 Statement", exact: true })
+	await expect(confirm).toBeDisabled()
+
+	await review.getByLabel("KRW amount", { exact: true }).fill("100000")
+	await review.getByLabel("SGD value", { exact: true }).fill("-100")
+	await expect(
+		review.getByText("The KRW amount and SGD value must have the same sign.", { exact: true }),
+	).toBeVisible()
+	await expect(confirm).toBeDisabled()
+
+	await review.getByLabel("SGD value", { exact: true }).fill("100")
+	await expect(confirm).toBeEnabled()
+	await expect(review.getByText("$7.00", { exact: true })).toBeVisible()
+
+	await confirm.click()
+	await expect(completeDialog(page)).toBeVisible()
 	expect(
 		(await storedRows(page, "statements")).find(row => row.description === "Won from a friend"),
 	).toMatchObject({ amount: 7, currency: "KRW", native_amount: 7000 })
-	await expect(page.getByLabel("KRW amount", { exact: true })).toHaveCount(0)
 })
 
 test("Importer: the spreadsheet reader loads when a workbook is chosen, not with the page or for a CSV file", async ({
@@ -283,7 +383,10 @@ test("Importer: the spreadsheet reader loads when a workbook is chosen, not with
 	await choose(page, [workbook()])
 	await expect.poll(() => readers.length).toBeGreaterThan(0)
 	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
-	await expect(page.getByText("1 new statement imported")).toBeVisible()
+	await reviewDialog(page)
+		.getByRole("button", { name: "Import 1 Statement", exact: true })
+		.click()
+	await expect(completeDialog(page)).toBeVisible()
 	expect(
 		(await storedRows(page, "statements")).find(
 			row => row.description === "WORKBOOK E2E IMPORT",
@@ -314,6 +417,83 @@ test("Importer: with no connection to load the spreadsheet reader it says so, an
 
 	await context.setOffline(false)
 	await submit.click()
-	await expect(page.getByText("1 new statement imported")).toBeVisible()
+	await reviewDialog(page)
+		.getByRole("button", { name: "Import 1 Statement", exact: true })
+		.click()
+	await expect(completeDialog(page)).toBeVisible()
 	expect(await statementCount(page)).toBe(before + 1)
+})
+
+test("Importer: a mixed import reviews its changes and skipped Statements apart, by outcome", async ({
+	page,
+}) => {
+	const row = (state: string, time: string, name: string) =>
+		`Card Payment,${state},2026-10-14 ${time}:00,${name},-9.99,0,SGD`
+	await reviewRevolut(page, revolutFile(row("PENDING", "12:00", "Workflow tram ride")))
+	await reviewDialog(page)
+		.getByRole("button", { name: "Import 1 Statement", exact: true })
+		.click()
+	await expect(completeDialog(page)).toBeVisible()
+
+	await reviewRevolut(
+		page,
+		revolutFile(
+			row("COMPLETED", "12:00", "Workflow tram ride"),
+			row("PENDING", "13:00", "Workflow cafe"),
+			row("REVERTED", "14:00", "Workflow refund"),
+		),
+	)
+	const review = reviewDialog(page)
+	await expect(review.getByText("1 new Statement", { exact: true })).toBeVisible()
+	await expect(
+		review.getByText(
+			"1 Pending Statement included · 1 Pending Statement confirmed · 1 Statement skipped",
+			{ exact: true },
+		),
+	).toBeVisible()
+	await expect(review.getByRole("list", { name: "Changes" }).getByRole("listitem")).toHaveCount(2)
+
+	await review.getByLabel("Outcome", { exact: true }).click()
+	await pickOption(page.getByRole("option", { name: "Confirmed", exact: true }))
+	await expect(review.getByRole("list", { name: "Changes" }).getByRole("listitem")).toHaveCount(1)
+	await expect(review.getByText("Workflow cafe", { exact: true })).toHaveCount(0)
+
+	await review.getByRole("radio", { name: "Skipped (1)", exact: true }).click()
+	await expect(review.getByText("Workflow refund", { exact: true })).toBeVisible()
+	await expect(review.getByText("Reverted", { exact: true })).toBeVisible()
+	await expect(review.getByRole("button", { name: "Confirm import", exact: true })).toBeEnabled()
+})
+
+test("Importer: a long import lists every Statement, a batch at a time", async ({ page }) => {
+	await reviewRevolut(
+		page,
+		revolutFile(
+			...Array.from({ length: 117 }, (_, i) => {
+				const time = `${String(8 + Math.floor(i / 60)).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}`
+				return `Card Payment,COMPLETED,2026-10-14 ${time}:00,Workflow stop ${i},-1,0,SGD`
+			}),
+		),
+	)
+	const rows = reviewDialog(page).getByRole("list", { name: "Changes" }).getByRole("listitem")
+	await expect(rows).toHaveCount(100)
+	await reviewDialog(page)
+		.getByRole("button", { name: "Show 17 more Statements", exact: true })
+		.click()
+	await expect(rows).toHaveCount(117)
+})
+
+test("Importer: review modal animates cleanly on open and close", {
+	tag: "@motion",
+	annotation: { type: "modal", description: "src/components/dialogs/import-review.tsx" },
+}, async ({ page }) => {
+	await page.goto("/importer")
+	await bank(page, "DBS").click()
+	await choose(page, [dbs("MOTION IMPORT")])
+	const submit = page.getByRole("button", { name: "Import 1 file", exact: true })
+	await expect(submit).toBeEnabled()
+	await expectModalMotion(page, reviewDialog(page), {
+		open: () => submit.click(),
+		close: () =>
+			reviewDialog(page).getByRole("button", { name: "Cancel", exact: true }).click(),
+	})
 })

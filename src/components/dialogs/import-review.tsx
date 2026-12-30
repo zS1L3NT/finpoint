@@ -1,0 +1,839 @@
+"use client"
+
+import Link from "next/link"
+import { useEffect, useRef, useState } from "react"
+import MoneyField from "@/components/form/money-field"
+import { UiIcon as IconifyIcon } from "@/components/icon"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+	Dialog,
+	DialogBody,
+	DialogClose,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "@/components/ui/dialog"
+import {
+	Select,
+	SelectContent,
+	SelectGroup,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { useSubmitLock } from "@/hooks/use-submit-lock"
+import { bankMeta } from "@/lib/banks"
+import {
+	type ForeignCurrency,
+	type ForeignMoney,
+	formatMoney,
+	isForeignCurrency,
+} from "@/lib/currencies"
+import { themeColor } from "@/lib/palette"
+import {
+	classForCurrency,
+	cn,
+	formatCurrency,
+	formatDatetime,
+	parseDatetime,
+	pluralize,
+} from "@/lib/utils"
+import {
+	commitImport,
+	type ImportInput,
+	type ImportPreview,
+	type ImportReceipt,
+	type ImportRow,
+	previewImport,
+} from "@/logic/importer"
+import { ValidationError } from "@/logic/validate"
+import { pathAllocator, pathStatements } from "@/routes"
+
+export type ImportReview = { key: number; input: ImportInput; preview: ImportPreview }
+
+type Change = Exclude<ImportRow["kind"], "skipped">
+
+const BATCH = 100
+const RECALCULATE_DELAY_MS = 250
+
+const CHANGE_FILTERS: Record<Change, string> = {
+	new: "New",
+	confirmed: "Confirmed",
+	removed: "Pending copy removed",
+	reindexed: "Order updated",
+}
+const CHANGE_BADGES: Record<Change, string | null> = {
+	...CHANGE_FILTERS,
+	new: null,
+	confirmed: "Confirmed in place",
+}
+const SKIP_REASONS: Record<NonNullable<ImportRow["reason"]>, string> = {
+	already_here: "Already in Finpoint",
+	duplicate_in_files: "Repeated in another file",
+	reverted: "Reverted",
+}
+
+export default function ImportReviewDialog({
+	review,
+	isOpen,
+	setIsOpen,
+	onImported,
+	finalFocus,
+}: {
+	review: ImportReview | null
+	isOpen: boolean
+	setIsOpen: (isOpen: boolean) => void
+	onImported: () => void
+	finalFocus: () => HTMLElement | null
+}) {
+	const popup = useRef<HTMLDivElement>(null)
+	const [completed, setCompleted] = useState<{ key: number; receipt: ImportReceipt } | null>(null)
+	const receipt = completed && completed.key === review?.key ? completed.receipt : null
+	const { locked, run } = useSubmitLock(isOpen)
+
+	return (
+		<Dialog
+			open={isOpen}
+			onOpenChange={next => {
+				if (!next && locked && !receipt) return
+				setIsOpen(next)
+			}}
+		>
+			{review ? (
+				<DialogContent
+					ref={popup}
+					initialFocus={popup}
+					finalFocus={finalFocus}
+					className="md:max-w-xl"
+				>
+					{receipt ? (
+						<Receipt receipt={receipt} />
+					) : (
+						<Review
+							key={review.key}
+							input={review.input}
+							initialPreview={review.preview}
+							locked={locked}
+							run={run}
+							onCompleted={receipt => {
+								setCompleted({ key: review.key, receipt })
+								onImported()
+							}}
+						/>
+					)}
+				</DialogContent>
+			) : null}
+		</Dialog>
+	)
+}
+
+function Review({
+	input,
+	initialPreview,
+	locked,
+	run,
+	onCompleted,
+}: {
+	input: ImportInput
+	initialPreview: ImportPreview
+	locked: boolean
+	run: (operation: () => Promise<boolean>) => Promise<void>
+	onCompleted: (receipt: ImportReceipt) => void
+}) {
+	const [preview, setPreview] = useState(initialPreview)
+	const [rates, setRates] = useState(() => withCurrencies([], initialPreview.missing_rates))
+	const [previewedRates, setPreviewedRates] = useState(rates)
+	const [failure, setFailure] = useState<{ title: string; message: string } | null>(null)
+	const alert = useRef<HTMLDivElement>(null)
+
+	useEffect(() => {
+		if (rates === previewedRates || input.bank !== "revolut") return
+		let cancelled = false
+		const timer = setTimeout(async () => {
+			try {
+				const next = await previewImport({ ...input, rates })
+				if (cancelled) return
+				const asked = withCurrencies(rates, next.missing_rates)
+				setPreview(next)
+				setRates(asked)
+				setPreviewedRates(asked)
+			} catch (cause) {
+				if (cancelled) return
+				setFailure({ title: "Unable to update the review", message: failureMessage(cause) })
+			}
+		}, RECALCULATE_DELAY_MS)
+		return () => {
+			cancelled = true
+			clearTimeout(timer)
+		}
+	}, [input, rates, previewedRates])
+
+	useEffect(() => {
+		if (failure) alert.current?.scrollIntoView({ block: "nearest" })
+	}, [failure])
+
+	const action = actionLabel(preview)
+
+	const handleConfirm = () =>
+		run(async () => {
+			setFailure(null)
+			try {
+				onCompleted(
+					await commitImport(input.bank === "revolut" ? { ...input, rates } : input),
+				)
+				return true
+			} catch (cause) {
+				const asked =
+					cause instanceof ValidationError
+						? Object.keys(cause.errors)
+								.map(field => field.replace("rates.", ""))
+								.filter(isForeignCurrency)
+						: []
+				if (asked.length) setRates(prev => withCurrencies([...prev], asked))
+				else setFailure({ title: "Unable to import", message: failureMessage(cause) })
+				return false
+			}
+		})
+
+	if (!action) {
+		return (
+			<>
+				<ImportHeader
+					title={preview.rows.length ? "Nothing to import" : "No Statements found"}
+					result={preview}
+				/>
+				<DialogBody>
+					<div className="flex flex-col gap-4">
+						<p className="text-sm">{nothingReason(preview)}</p>
+						{preview.rows.length ? (
+							<StatementList
+								label="Skipped Statements"
+								rows={preview.rows}
+								showAccount={preview.accounts.length > 1}
+							/>
+						) : null}
+					</div>
+				</DialogBody>
+				<DialogFooter>
+					<DialogClose
+						render={
+							<Button type="button" className="max-sm:h-10">
+								Done
+							</Button>
+						}
+					/>
+				</DialogFooter>
+			</>
+		)
+	}
+
+	return (
+		<>
+			<ImportHeader title="Review import" result={preview} />
+			<DialogBody>
+				<div className="flex flex-col gap-4">
+					<Summary result={preview} />
+					<Accounts result={preview} />
+					{rates.length ? (
+						<PaidRates
+							rates={rates}
+							errors={rates === previewedRates ? preview.rate_errors : {}}
+							isMissing={preview.missing_rates.length > 0}
+							disabled={locked}
+							onChange={rate => {
+								setFailure(null)
+								setRates(
+									rates.map(item =>
+										item.currency === rate.currency ? rate : item,
+									),
+								)
+							}}
+						/>
+					) : null}
+					{failure ? (
+						<Alert ref={alert} variant="destructive">
+							<IconifyIcon icon="lucide:circle-alert" />
+							<AlertTitle>{failure.title}</AlertTitle>
+							<AlertDescription>{failure.message}</AlertDescription>
+						</Alert>
+					) : null}
+					<Statements result={preview} />
+				</div>
+			</DialogBody>
+			<DialogFooter>
+				<DialogClose
+					render={
+						<Button
+							type="button"
+							variant="outline"
+							className="max-sm:h-10"
+							disabled={locked}
+						>
+							Cancel
+						</Button>
+					}
+				/>
+				<Button
+					type="button"
+					className="max-sm:h-10"
+					disabled={
+						locked || rates !== previewedRates || preview.missing_rates.length > 0
+					}
+					onClick={() => void handleConfirm()}
+				>
+					<IconifyIcon
+						icon={locked ? "lucide:loader-circle" : "lucide:import"}
+						className={locked ? "animate-spin" : undefined}
+						data-icon="inline-start"
+					/>
+					{locked ? "Importing…" : action}
+				</Button>
+			</DialogFooter>
+		</>
+	)
+}
+
+function Receipt({ receipt }: { receipt: ImportReceipt }) {
+	const title = useRef<HTMLHeadingElement>(null)
+	const showAccount = receipt.accounts.length > 1
+	const skipped = receipt.rows.filter(row => row.kind === "skipped")
+
+	useEffect(() => {
+		title.current?.focus({ preventScroll: true })
+	}, [])
+
+	return (
+		<>
+			<ImportHeader title="Import complete" titleRef={title} result={receipt} isComplete />
+			<DialogBody>
+				<div className="fade-in animate-in flex flex-col gap-4 duration-150 ease-out">
+					<Summary result={receipt} isComplete />
+					<Accounts result={receipt} isComplete />
+					<div className="grid gap-2">
+						<Disclosure
+							label="View changes"
+							rows={receipt.rows.filter(row => row.kind !== "skipped")}
+							showAccount={showAccount}
+						/>
+						{skipped.length ? (
+							<Disclosure
+								label="View skipped Statements"
+								rows={skipped}
+								showAccount={showAccount}
+							/>
+						) : null}
+					</div>
+				</div>
+			</DialogBody>
+			<DialogFooter>
+				<DialogClose
+					render={
+						<Button type="button" variant="outline" className="max-sm:h-10">
+							Done
+						</Button>
+					}
+				/>
+				<Button asChild className="max-sm:h-10">
+					<Link href={receipt.imported ? pathAllocator() : pathStatements()}>
+						{receipt.imported ? "Allocate to Records" : "View Statements"}
+						<IconifyIcon icon="lucide:arrow-right" data-icon="inline-end" />
+					</Link>
+				</Button>
+			</DialogFooter>
+		</>
+	)
+}
+
+function ImportHeader({
+	title,
+	titleRef,
+	result,
+	isComplete,
+}: {
+	title: string
+	titleRef?: React.Ref<HTMLHeadingElement>
+	result: ImportReceipt
+	isComplete?: boolean
+}) {
+	const bank = bankMeta(result.bank)
+	const [account, ...others] = result.accounts
+	return (
+		<DialogHeader className="flex-row items-center gap-3 pr-8">
+			{isComplete ? (
+				<span
+					aria-hidden="true"
+					className="grid size-9 shrink-0 place-items-center rounded-lg bg-creative/10 text-creative"
+				>
+					<IconifyIcon icon="lucide:circle-check" className="size-5" />
+				</span>
+			) : (
+				<span
+					aria-hidden="true"
+					className="grid size-9 shrink-0 place-items-center rounded-lg text-xs font-bold text-white"
+					style={{ backgroundColor: themeColor(bank.color) }}
+				>
+					{bank.short}
+				</span>
+			)}
+			<div className="grid min-w-0 gap-0.5">
+				<DialogTitle
+					ref={titleRef}
+					tabIndex={titleRef ? -1 : undefined}
+					className="outline-none"
+				>
+					{title}
+				</DialogTitle>
+				<DialogDescription className="text-xs">
+					{[
+						bank.label,
+						account && !others.length && !account.is_new ? account.name : null,
+						pluralize(result.file_count, "file"),
+						dateRange(result.rows),
+					]
+						.filter(Boolean)
+						.join(" · ")}
+				</DialogDescription>
+			</div>
+		</DialogHeader>
+	)
+}
+
+function Summary({ result, isComplete = false }: { result: ImportReceipt; isComplete?: boolean }) {
+	const { lead, details } = summaryOf(result, isComplete)
+	return (
+		<div className="grid gap-1 tabular-nums">
+			<p className="text-base font-semibold">{lead}</p>
+			{details.length ? (
+				<p className="text-xs text-muted-foreground">{details.join(" · ")}</p>
+			) : null}
+		</div>
+	)
+}
+
+function Accounts({ result, isComplete }: { result: ImportReceipt; isComplete?: boolean }) {
+	const { accounts, rows } = result
+	if (accounts.length === 1 && !accounts[0]?.is_new) return null
+
+	return (
+		<ul aria-label="Accounts" className="grid gap-1.5">
+			{accounts.map(account => {
+				const changes = rows.filter(
+					row => row.account_id === account.id && row.kind !== "skipped",
+				)
+				const added = changes.filter(row => row.kind === "new").length
+				const updated = changes.length - added
+				return (
+					<li key={account.id} className="flex items-center justify-between gap-3">
+						<span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+							<span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">
+								{account.name}
+							</span>
+							{account.is_new ? (
+								<Badge variant="secondary">
+									{isComplete ? "Account created" : "New Account"}
+								</Badge>
+							) : null}
+						</span>
+						<span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+							{[
+								added ? `${added} ${isComplete ? "imported" : "new"}` : null,
+								updated ? `${updated} updated` : null,
+							]
+								.filter(Boolean)
+								.join(" · ") || "No changes"}
+						</span>
+					</li>
+				)
+			})}
+		</ul>
+	)
+}
+
+function PaidRates({
+	rates,
+	errors,
+	isMissing,
+	disabled,
+	onChange,
+}: {
+	rates: ForeignMoney[]
+	errors: Record<string, string[]>
+	isMissing: boolean
+	disabled: boolean
+	onChange: (rate: ForeignMoney) => void
+}) {
+	return (
+		<section
+			className={cn(
+				"rounded-lg border p-3",
+				isMissing ? "border-warning/40 bg-warning/5" : "bg-card",
+			)}
+		>
+			<fieldset disabled={disabled} className="grid min-w-0 gap-3">
+				<legend className="mb-2 text-sm font-medium">What you paid</legend>
+				{rates.map(rate => {
+					const id = `rates.${rate.currency}`
+					const messages = errors[id] ?? []
+					const isEntered = !!rate.amount && !!rate.native_amount
+					return (
+						<div key={rate.currency} className="grid gap-2">
+							{isEntered
+								? null
+								: messages.map(message => (
+										<p key={message} className="text-xs text-muted-foreground">
+											{message}
+										</p>
+									))}
+							<MoneyField
+								id={id}
+								label={`${rate.currency} amount`}
+								errors={
+									isEntered ? messages.map(message => ({ message })) : undefined
+								}
+								value={rate}
+								onChange={({ amount, native_amount = 0 }) =>
+									onChange({ currency: rate.currency, amount, native_amount })
+								}
+							/>
+						</div>
+					)
+				})}
+			</fieldset>
+		</section>
+	)
+}
+
+function Statements({ result }: { result: ImportReceipt }) {
+	const [view, setView] = useState<"changes" | "skipped">("changes")
+	const [change, setChange] = useState("all")
+	const [accountId, setAccountId] = useState("all")
+
+	const changes = result.rows.filter(row => row.kind !== "skipped")
+	const kinds = Object.entries(CHANGE_FILTERS).filter(([kind]) =>
+		changes.some(row => row.kind === kind),
+	)
+	const hasAccounts = result.accounts.length > 1
+	const isSkipped = view === "skipped" && changes.length < result.rows.length
+	const rows = (isSkipped ? result.rows.filter(row => row.kind === "skipped") : changes).filter(
+		row =>
+			(isSkipped || change === "all" || row.kind === change) &&
+			(accountId === "all" || row.account_id === accountId),
+	)
+
+	return (
+		<div className="grid gap-3">
+			<div className="flex flex-wrap items-center justify-between gap-2 empty:hidden">
+				{changes.length < result.rows.length ? (
+					<ToggleGroup
+						type="single"
+						aria-label="Statements shown"
+						value={isSkipped ? "skipped" : "changes"}
+						onValueChange={value => {
+							if (value === "changes" || value === "skipped") setView(value)
+						}}
+					>
+						<ToggleGroupItem value="changes" className="tabular-nums max-sm:h-8">
+							Changes ({changes.length})
+						</ToggleGroupItem>
+						<ToggleGroupItem value="skipped" className="tabular-nums max-sm:h-8">
+							Skipped ({result.rows.length - changes.length})
+						</ToggleGroupItem>
+					</ToggleGroup>
+				) : null}
+				<div className="flex flex-wrap gap-2 empty:hidden">
+					{kinds.length > 1 && !isSkipped ? (
+						<ListFilter
+							label="Outcome"
+							value={change}
+							items={[["all", "All changes"], ...kinds]}
+							onChange={setChange}
+						/>
+					) : null}
+					{hasAccounts ? (
+						<ListFilter
+							label="Account"
+							value={accountId}
+							items={[
+								["all", "All Accounts"],
+								...result.accounts.map(({ id, name }): [string, string] => [
+									id,
+									name,
+								]),
+							]}
+							onChange={setAccountId}
+						/>
+					) : null}
+				</div>
+			</div>
+			{rows.length ? (
+				<StatementList
+					key={`${view}-${change}-${accountId}`}
+					label={isSkipped ? "Skipped Statements" : "Changes"}
+					rows={rows}
+					showAccount={hasAccounts}
+				/>
+			) : (
+				<p className="py-4 text-center text-xs text-muted-foreground">
+					No matching Statements.
+				</p>
+			)}
+		</div>
+	)
+}
+
+function ListFilter({
+	label,
+	value,
+	items,
+	onChange,
+}: {
+	label: string
+	value: string
+	items: [value: string, label: string][]
+	onChange: (value: string) => void
+}) {
+	return (
+		<Select value={value} onValueChange={onChange}>
+			<SelectTrigger aria-label={label} className="max-w-40 max-sm:data-[size=default]:h-9">
+				<SelectValue />
+			</SelectTrigger>
+			<SelectContent>
+				<SelectGroup>
+					{items.map(([value, label]) => (
+						<SelectItem key={value} value={value}>
+							{label}
+						</SelectItem>
+					))}
+				</SelectGroup>
+			</SelectContent>
+		</Select>
+	)
+}
+
+function Disclosure({
+	label,
+	rows,
+	showAccount,
+}: {
+	label: string
+	rows: ImportRow[]
+	showAccount: boolean
+}) {
+	const [open, setOpen] = useState(false)
+	return (
+		<div className="grid gap-2">
+			<button
+				type="button"
+				aria-expanded={open}
+				onClick={() => setOpen(open => !open)}
+				className="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs font-medium tabular-nums transition-colors duration-150 ease-out outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/50 max-sm:min-h-11"
+			>
+				{label} ({rows.length})
+				<IconifyIcon
+					icon="lucide:chevron-down"
+					className={cn(
+						"size-4 text-muted-foreground transition-transform duration-150 ease-out motion-reduce:transition-none",
+						open && "rotate-180",
+					)}
+				/>
+			</button>
+			{open ? <StatementList label={label} rows={rows} showAccount={showAccount} /> : null}
+		</div>
+	)
+}
+
+function StatementList({
+	label,
+	rows,
+	showAccount,
+}: {
+	label: string
+	rows: ImportRow[]
+	showAccount: boolean
+}) {
+	const [limit, setLimit] = useState(BATCH)
+	return (
+		<div className="grid gap-3">
+			<ul aria-label={label} className="divide-y rounded-lg border bg-card">
+				{rows.slice(0, limit).map(row => (
+					<StatementRow key={row.key} row={row} showAccount={showAccount} />
+				))}
+			</ul>
+			{rows.length > limit ? (
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					className="justify-self-center max-sm:h-9"
+					onClick={() => setLimit(limit => limit + BATCH)}
+				>
+					Show {pluralize(Math.min(BATCH, rows.length - limit), "more Statement")}
+				</Button>
+			) : null}
+		</div>
+	)
+}
+
+function StatementRow({ row, showAccount }: { row: ImportRow; showAccount: boolean }) {
+	const isRemoved = row.kind === "removed"
+	const isMuted = isRemoved || row.kind === "skipped"
+	const outcome = row.is_renamed
+		? "Description updated"
+		: row.kind === "skipped"
+			? null
+			: CHANGE_BADGES[row.kind]
+	const badges =
+		outcome || row.is_pending ? (
+			<>
+				{row.is_pending && !isRemoved ? <Badge variant="pending">Pending</Badge> : null}
+				{outcome ? <Badge variant="outline">{outcome}</Badge> : null}
+			</>
+		) : null
+
+	return (
+		<li className="flex items-start justify-between gap-3 px-3 py-2.5">
+			<div className="grid min-w-0 gap-1">
+				<div className="flex min-w-0 items-start gap-2">
+					<p
+						className={cn(
+							"line-clamp-2 min-w-0 text-sm font-medium [overflow-wrap:anywhere]",
+							isMuted && "text-muted-foreground",
+							isRemoved && "line-through",
+						)}
+						title={row.description}
+					>
+						{row.description || "No description"}
+					</p>
+					{badges ? <span className="flex gap-1.5 max-sm:hidden">{badges}</span> : null}
+				</div>
+				<div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+					{badges ? (
+						<span className="flex flex-wrap gap-1.5 sm:hidden">{badges}</span>
+					) : null}
+					<span className="tabular-nums">{formatDatetime(row.datetime)}</span>
+					{showAccount ? (
+						<span className="min-w-0 [overflow-wrap:anywhere]">{row.account_name}</span>
+					) : null}
+					{row.reason ? <span>{SKIP_REASONS[row.reason]}</span> : null}
+					{row.allocation_count ? (
+						<span>
+							{pluralize(row.allocation_count, "Allocation")}{" "}
+							{isRemoved ? "moved" : "kept"}
+						</span>
+					) : null}
+				</div>
+			</div>
+
+			<div className="grid shrink-0 justify-items-end gap-0.5 text-right tabular-nums">
+				<span
+					className={cn(
+						"text-sm font-medium",
+						classForCurrency(row.native_amount ?? row.amount),
+					)}
+				>
+					{formatMoney(row)}
+				</span>
+				{row.currency ? (
+					<span className="text-[0.6875rem] text-muted-foreground">
+						{row.has_base_value ? formatCurrency(row.amount) : "-"}
+					</span>
+				) : null}
+			</div>
+		</li>
+	)
+}
+
+/** `rates` with an empty one for each currency it lacks, or `rates` itself when it lacks none. */
+function withCurrencies(rates: ForeignMoney[], currencies: ForeignCurrency[]) {
+	const lacking = currencies.filter(currency => !rates.some(rate => rate.currency === currency))
+	return lacking.length
+		? [...rates, ...lacking.map(currency => ({ currency, amount: 0, native_amount: 0 }))]
+		: rates
+}
+
+const failureMessage = (cause: unknown) =>
+	(cause instanceof ValidationError ? Object.values(cause.errors)[0]?.[0] : undefined) ??
+	"Import failed. Check your files and try again."
+
+const pendingCopies = (count: number) => `${count} Pending ${count === 1 ? "copy" : "copies"}`
+
+/** What confirming does, or null when there is nothing to confirm. */
+function actionLabel({ imported, confirmed, removed, reindexed }: ImportReceipt) {
+	const labels = [
+		imported ? `Import ${pluralize(imported, "Statement")}` : null,
+		confirmed > removed
+			? `Confirm ${pluralize(confirmed - removed, "Pending Statement")}`
+			: null,
+		removed ? `Remove ${pendingCopies(removed)}` : null,
+		reindexed ? `Update ${pluralize(reindexed, "Statement")}` : null,
+	].filter(label => label !== null)
+	return labels.length > 1 ? "Confirm import" : (labels[0] ?? null)
+}
+
+function summaryOf(result: ImportReceipt, isComplete: boolean) {
+	const { imported, confirmed, removed, reindexed, skipped, pending_imported, rows } = result
+	const changes = [
+		confirmed > removed
+			? { what: pluralize(confirmed - removed, "Pending Statement"), done: "confirmed" }
+			: null,
+		removed ? { what: pendingCopies(removed), done: "removed" } : null,
+		reindexed
+			? {
+					what: pluralize(reindexed, "Statement"),
+					done: rows.some(row => row.is_renamed) ? "updated" : "reordered",
+				}
+			: null,
+	].filter(change => change !== null)
+	const first = imported ? undefined : changes.shift()
+
+	return {
+		lead: first
+			? `${first.what} ${isComplete ? "" : "will be "}${first.done}`
+			: isComplete
+				? `${pluralize(imported, "Statement")} imported`
+				: pluralize(imported, "new Statement"),
+		details: [
+			pending_imported
+				? `${pluralize(pending_imported, "Pending Statement")} included`
+				: null,
+			...changes.map(({ what, done }) => `${what} ${done}`),
+			skipped ? `${pluralize(skipped, "Statement")} skipped` : null,
+		].filter(detail => detail !== null),
+	}
+}
+
+function nothingReason({ rows, file_count }: ImportReceipt) {
+	if (!rows.length)
+		return `${file_count === 1 ? "This file contains" : "These files contain"} no Statements.`
+	const count = (reason: ImportRow["reason"]) => rows.filter(row => row.reason === reason).length
+	const here = count("already_here")
+	const repeated = count("duplicate_in_files")
+	const reverted = count("reverted")
+	return [
+		here
+			? `${here > 1 && here === rows.length ? "All " : ""}${pluralize(here, "Statement")} ${here === 1 ? "is" : "are"} already in Finpoint.`
+			: null,
+		repeated
+			? `${pluralize(repeated, "Statement")} ${repeated === 1 ? "is" : "are"} repeated in another file.`
+			: null,
+		reverted
+			? `${pluralize(reverted, "Statement")} ${reverted === 1 ? "was" : "were"} reverted.`
+			: null,
+	]
+		.filter(Boolean)
+		.join(" ")
+}
+
+/** The days the rows span; they come newest first. */
+function dateRange(rows: ImportRow[]) {
+	const first = parseDatetime(rows.at(-1)?.datetime ?? "")
+	const last = parseDatetime(rows[0]?.datetime ?? "")
+	if (!first.isValid || !last.isValid) return null
+	if (first.hasSame(last, "day")) return last.toFormat("d MMM y")
+	return `${first.toFormat(first.hasSame(last, "year") ? "d MMM" : "d MMM y")} - ${last.toFormat("d MMM y")}`
+}
