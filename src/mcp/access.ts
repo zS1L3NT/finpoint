@@ -1,16 +1,14 @@
-// Owns: whether the MCP server is on, its key, and the addresses it is reached at and calls: the only place
-// that reads its environment variables.
-// Invariants: it is on only while MCP_TOKEN_KEY holds a good key; Google can be replaced only by a server on
+// Owns: opening the MCP server for a request: its key, and the addresses it is reached at and calls. Only this
+// and `key.ts` read its environment variables.
+// Invariants: it opens only while `key.ts` says it is on; Google can be replaced only by a server on
 // this machine, which is how it is tested; its own address is never taken from a request, except then.
 
 import { logFailure } from "@/mcp/failures"
+import { isOn, resourceOf, SITE } from "@/mcp/key"
 
-const SITE = "https://finpoint.zectan.com"
 const LOCAL_ORIGIN = /^http:\/\/127\.0\.0\.1:\d{1,5}$/
 
 let hasWarned = false
-
-export const isOn = () => /^[\da-f]{64}$/i.test(process.env.MCP_TOKEN_KEY ?? "")
 
 function masterKey() {
 	const hex = process.env.MCP_TOKEN_KEY
@@ -50,5 +48,5 @@ export function openSite(request: Request) {
 	const key = masterKey()
 	if (!key) return null
 	const { origin, google, testDocuments } = addresses(request)
-	return { key, origin, resource: `${origin}/api/mcp`, google, testDocuments }
+	return { key, origin, resource: resourceOf(origin), google, testDocuments }
 }

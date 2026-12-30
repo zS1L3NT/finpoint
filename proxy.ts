@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { isOn } from "@/mcp/access"
+import { isOn } from "@/mcp/key"
 
 /** Keeps the consent page off while the MCP server is, and out of frames when it is on. */
 export function proxy(request: Request) {
