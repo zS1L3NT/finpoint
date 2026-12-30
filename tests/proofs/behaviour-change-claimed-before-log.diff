@@ -1,0 +1,11 @@
+diff --git a/src/logic/change-pickup.ts b/src/logic/change-pickup.ts
+--- a/src/logic/change-pickup.ts
++++ b/src/logic/change-pickup.ts
+@@ -223,7 +223,6 @@
+ 			continue
+ 		}
+ 		if (!(await admit())) return false
+-		if (log.state !== "synced" && !(await push())) return false
+ 		if (!file.claimedAt && !(await unlessFailed(claimChangeFile(token, file.id), false))) {
+ 			isBehind = true
+ 			continue

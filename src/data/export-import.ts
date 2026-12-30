@@ -10,6 +10,7 @@ import { DateTime } from "luxon"
 import * as core from "@/core/backup"
 import { EXPORT_VERSION, type FinpointExport, monthlyBudgetFields } from "@/core/backup"
 import { TABLES, type TableName } from "@/core/rows"
+import { exportedLog, type LocalChangeLog, loadChangeLog, saveChangeLog } from "@/data/change-log"
 import { db } from "@/data/db"
 import { readSettings, replaceSettings } from "@/data/settings"
 import { hashSnapshot } from "@/data/snapshot-hash"
@@ -20,7 +21,8 @@ export { EXPORT_VERSION, type FinpointExport } from "@/core/backup"
 export const SYNC_TABLES = [...TABLES, "settings"] as const
 
 export async function exportData(): Promise<FinpointExport> {
-	return db.transaction("r", [...TABLES.map(table => db.table(table)), db.settings], async () => {
+	const stores = [...TABLES.map(table => db.table(table)), db.settings, db.meta]
+	return db.transaction("r", stores, async () => {
 		const tables = {} as Record<TableName, unknown[]>
 		for (const table of TABLES) {
 			tables[table] = await db.table(table).toArray()
@@ -32,12 +34,14 @@ export async function exportData(): Promise<FinpointExport> {
 		tables.monthly_budgets = (tables.monthly_budgets as Record<string, unknown>[]).map(
 			monthlyBudgetFields,
 		)
+		const exported_at = new Date().toISOString()
 		return {
 			app: "finpoint",
 			version: EXPORT_VERSION,
-			exported_at: new Date().toISOString(),
+			exported_at,
 			settings: await readSettings(),
 			tables,
+			...(await exportedLog(exported_at)),
 		}
 	})
 }
@@ -57,7 +61,10 @@ export function downloadExport(data: FinpointExport): void {
 let lastHash: { text: string; hash: Promise<string> } | null = null
 
 /** `hashSnapshot` of an export, computed again only when its settings or rows differ from the last one's. */
-export async function hashExport({ settings, tables }: FinpointExport): Promise<string> {
+export async function hashExport({
+	settings,
+	tables,
+}: Pick<FinpointExport, "settings" | "tables">): Promise<string> {
 	const turn = timeSlices()
 	const text = JSON.stringify([settings, tables])
 	if (lastHash?.text !== text) {
@@ -83,11 +90,12 @@ export class LocalChangedError extends Error {
  * Replaces the whole database. Returns it as stored, read in the same transaction, so a
  * caller can fingerprint exactly what it wrote and nothing written after. `canReplace` sees the
  * data and its hash as that transaction finds them; when it answers false nothing is replaced
- * and this throws `LocalChangedError`.
+ * and this throws `LocalChangedError`. `logAfter` answers with the change log the new rows go with.
  */
 export async function importData(
 	data: FinpointExport,
 	canReplace?: (current: FinpointExport, hash: string) => Promise<boolean>,
+	logAfter?: (log: LocalChangeLog) => LocalChangeLog,
 ): Promise<FinpointExport> {
 	// Restore compatibility includes JSON number normalisation: -0 becomes 0 and overflow becomes null.
 	data = parseImportFile(JSON.stringify(data))
@@ -109,18 +117,22 @@ export async function importData(
 			await replaceSettings(data.settings)
 			await db.meta.put({ key: "seeded_v1", value: "1" })
 			await db.meta.put({ key: "seeded_v2", value: "1" })
+			if (logAfter) await saveChangeLog(logAfter(await loadChangeLog()))
 			return exportData()
 		},
 	)
 }
 
-export async function clearAllData(): Promise<void> {
+export async function clearAllData(
+	logAfter?: (log: LocalChangeLog) => LocalChangeLog,
+): Promise<void> {
 	await db.transaction("rw", [...TABLES.map(table => db.table(table)), db.meta], async () => {
 		for (const table of TABLES) {
 			await db.table(table).clear()
 		}
 		await db.meta.delete("seeded_v1")
 		await db.meta.delete("seeded_v2")
+		if (logAfter) await saveChangeLog(logAfter(await loadChangeLog()))
 	})
 	lastHash = null
 }

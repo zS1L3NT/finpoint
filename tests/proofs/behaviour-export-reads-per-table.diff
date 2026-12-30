@@ -1,18 +1,18 @@
 diff --git a/src/data/export-import.ts b/src/data/export-import.ts
 --- a/src/data/export-import.ts
 +++ b/src/data/export-import.ts
-@@ -20,7 +20,7 @@ export { EXPORT_VERSION, type FinpointExport } from "@/core/backup"
- export const SYNC_TABLES = [...TABLES, "settings"] as const
+@@ -22,7 +22,7 @@
  
  export async function exportData(): Promise<FinpointExport> {
--	return db.transaction("r", [...TABLES.map(table => db.table(table)), db.settings], async () => {
+ 	const stores = [...TABLES.map(table => db.table(table)), db.settings, db.meta]
+-	return db.transaction("r", stores, async () => {
 +	return (async () => {
  		const tables = {} as Record<TableName, unknown[]>
  		for (const table of TABLES) {
  			tables[table] = await db.table(table).toArray()
-@@ -39,7 +39,7 @@ export async function exportData(): Promise<FinpointExport> {
- 			settings: await readSettings(),
+@@ -43,7 +43,7 @@
  			tables,
+ 			...(await exportedLog(exported_at)),
  		}
 -	})
 +	})()

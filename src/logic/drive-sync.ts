@@ -3,8 +3,17 @@
 // Invariants: dirty means the snapshot hash differs from the last synced hash; a pull hashes what
 // the restore stored, so an edit made during it still pushes; admit() lets auto-sync stop a push
 // or pull before anything is sent; a restore that keeps local changes decides inside the replacing
-// transaction, so an edit made while it waited is never overwritten.
+// transaction, so an edit made while it waited is never overwritten; a workspace that differs from the
+// last sync only by changes picked up from Drive gives way to a newer backup, since their files wait until
+// an upload held them.
 
+import {
+	type LocalChangeLog,
+	loadChangeLog,
+	logPulled,
+	logSent,
+	saveChangeLog,
+} from "@/data/change-log"
 import { db } from "@/data/db"
 import {
 	exportData,
@@ -37,6 +46,8 @@ import { isRemoteNewer } from "@/logic/shared"
 const FILE_ID_KEY = "drive_file_id"
 const LAST_SYNC_KEY = "drive_last_sync_at"
 const LAST_HASH_KEY = "drive_last_hash"
+const CHANGES_HASH_KEY = "drive_changes_hash"
+const SYNCED_TIME_KEY = "drive_synced_time"
 const REMOTE_TIME_KEY = "drive_remote_time"
 const LAST_CHECK_KEY = "drive_last_check_at"
 const PAUSED_KEY = "drive_sync_paused"
@@ -88,7 +99,9 @@ async function baselineHash(): Promise<string | null> {
 	return (await metaGet(LAST_HASH_KEY)) ?? (await metaGet(SEED_HASH_KEY))
 }
 
-function changedSince(baseline: string | null, snapshot: FinpointExport, hash: string): boolean {
+type SnapshotRows = Pick<FinpointExport, "settings" | "tables">
+
+function changedSince(baseline: string | null, snapshot: SnapshotRows, hash: string): boolean {
 	if (!baseline) {
 		return (
 			hasCustomSettings(snapshot.settings) ||
@@ -98,19 +111,64 @@ function changedSince(baseline: string | null, snapshot: FinpointExport, hash: s
 	return hash !== baseline
 }
 
+export type LocalState = "same" | "changes" | "edited"
+
+/** Remembers the workspace's hash once it differs from the last sync only by picked-up changes. */
+export async function saveChangesHash(hash: string): Promise<void> {
+	await db.meta.put({ key: CHANGES_HASH_KEY, value: hash })
+}
+
+async function localState(snapshot: SnapshotRows, hash: string): Promise<LocalState> {
+	if (!changedSince(await baselineHash(), snapshot, hash)) return "same"
+	return hash === (await metaGet(CHANGES_HASH_KEY)) ? "changes" : "edited"
+}
+
+/** What sets the workspace apart from the last sync: nothing, only picked-up changes, or an edit made here. */
+export async function driveLocalState(snapshot: SnapshotRows): Promise<LocalState> {
+	return localState(snapshot, await hashExport(snapshot))
+}
+
 export async function driveLocalDirty(): Promise<boolean> {
-	const snapshot = await exportData()
-	return changedSince(await baselineHash(), snapshot, await hashExport(snapshot))
+	return (await driveLocalState(await exportData())) !== "same"
 }
 
 export function driveSyncDecision(
-	localDirty: boolean,
+	local: LocalState,
 	remoteModifiedTime: string,
 	lastSyncAt: string | null,
 ): "pull" | "push" | "conflict" | "nothing" {
 	if (isRemoteNewer(remoteModifiedTime, lastSyncAt, getClockSkewMs()))
-		return localDirty ? "conflict" : "pull"
-	return localDirty ? "push" : "nothing"
+		return local === "edited" ? "conflict" : "pull"
+	return local === "same" ? "nothing" : "push"
+}
+
+/** Whether the backup saved then is the one this browser last sent or restored. */
+export async function isLastSynced(modifiedTime: string): Promise<boolean> {
+	return (await metaGet(SYNCED_TIME_KEY)) === modifiedTime
+}
+
+/** Records in one transaction that this browser and the backup hold the same. */
+async function markSynced(
+	{
+		fileId,
+		hash,
+		remoteTime,
+		syncedTime = remoteTime,
+	}: { fileId: string; hash: string; remoteTime: string; syncedTime?: string },
+	logAfter?: (log: LocalChangeLog) => LocalChangeLog,
+) {
+	const now = new Date().toISOString()
+	await db.transaction("rw", db.meta, async () => {
+		await db.meta.bulkPut([
+			{ key: FILE_ID_KEY, value: fileId },
+			{ key: LAST_SYNC_KEY, value: now },
+			{ key: LAST_HASH_KEY, value: hash },
+			{ key: REMOTE_TIME_KEY, value: remoteTime },
+			{ key: SYNCED_TIME_KEY, value: syncedTime },
+		])
+		await db.meta.delete(CHANGES_HASH_KEY)
+		if (logAfter) await saveChangeLog(logAfter(await loadChangeLog()))
+	})
 }
 
 export async function syncDrive(): Promise<DriveSyncResult> {
@@ -141,24 +199,23 @@ export async function syncDrive(): Promise<DriveSyncResult> {
 			return { outcome: "empty" }
 		}
 		const uploaded = await uploadBackupFile(token, JSON.stringify(snapshot), null)
-		const now = new Date().toISOString()
-		await Promise.all([
-			db.meta.put({ key: FILE_ID_KEY, value: uploaded.id }),
-			db.meta.put({ key: LAST_SYNC_KEY, value: now }),
-			db.meta.put({ key: LAST_HASH_KEY, value: localHash }),
-		])
+		await markSynced(
+			{ fileId: uploaded.id, hash: localHash, remoteTime: uploaded.modifiedTime },
+			log => logSent(log, snapshot.changes),
+		)
 		return { outcome: "pushed" }
 	}
 
-	const localDirty = baseline ? localHash !== baseline : true
-	const decision = driveSyncDecision(localDirty, remoteMeta.modifiedTime, lastSyncAt)
+	const local = baseline ? await localState(snapshot, localHash) : "edited"
+	const decision = driveSyncDecision(local, remoteMeta.modifiedTime, lastSyncAt)
 	await db.meta.put({ key: REMOTE_TIME_KEY, value: remoteMeta.modifiedTime })
 	if (decision === "nothing") return { outcome: "up-to-date" }
 	if (decision === "conflict") {
 		return { outcome: "conflict", remoteModifiedTime: remoteMeta.modifiedTime }
 	}
 	if (decision === "pull") {
-		return (await pullDrive({ keepLocalChanges: true })) === "changed"
+		return (await pullDrive({ keepLocalChanges: true, seenAt: remoteMeta.modifiedTime })) ===
+			"changed"
 			? { outcome: "conflict", remoteModifiedTime: remoteMeta.modifiedTime }
 			: { outcome: "pulled", remoteModifiedTime: remoteMeta.modifiedTime }
 	}
@@ -183,28 +240,27 @@ export async function pushDrive(admit?: () => Promise<boolean>): Promise<boolean
 	if (!fileId) fileId = (await findBackupFile(token))?.id ?? null
 	if (admit && !(await admit())) return false
 	const uploaded = await uploadBackupFile(token, JSON.stringify(snapshot), fileId)
-	const meta = await getFileMeta(token, uploaded.id).catch(() => null)
-	const now = new Date().toISOString()
-	await Promise.all([
-		db.meta.put({ key: FILE_ID_KEY, value: uploaded.id }),
-		db.meta.put({ key: LAST_SYNC_KEY, value: now }),
-		db.meta.put({ key: LAST_HASH_KEY, value: localHash }),
-		db.meta.put({ key: REMOTE_TIME_KEY, value: meta?.modifiedTime ?? now }),
-	])
+	await markSynced(
+		{ fileId: uploaded.id, hash: localHash, remoteTime: uploaded.modifiedTime },
+		log => logSent(log, snapshot.changes),
+	)
 	return true
 }
 
 /**
  * Restore from Drive; `admit` works as for `pushDrive`, asked before the download. With
  * `keepLocalChanges`, a change made in this browser since the last sync, even one made while the
- * download ran, stops the restore before it replaces anything: the result is "changed".
+ * download ran, stops the restore before it replaces anything: the result is "changed". `seenAt` is when
+ * the backup was saved, as last seen, so one saved during the download still shows as another one.
  */
 export async function pullDrive({
 	admit,
 	keepLocalChanges = false,
+	seenAt,
 }: {
 	admit?: () => Promise<boolean>
 	keepLocalChanges?: boolean
+	seenAt?: string
 } = {}): Promise<"pulled" | "paused" | "changed"> {
 	if (!isDriveConfigured()) throw new Error("Google Drive is not set up yet (missing client ID).")
 
@@ -214,12 +270,16 @@ export async function pullDrive({
 	if (!fileId) throw new Error("No backup found in Google Drive yet.")
 	if (admit && !(await admit())) return "paused"
 
+	const syncedTime =
+		seenAt ?? (await getFileMeta(token, fileId).catch(() => null))?.modifiedTime ?? ""
 	const text = await downloadBackupFile(token, fileId)
+	const backup = parseImportFile(text)
 	const stored = await importData(
-		parseImportFile(text),
+		backup,
 		keepLocalChanges
-			? async (current, hash) => !changedSince(await baselineHash(), current, hash)
+			? async (current, hash) => (await localState(current, hash)) !== "edited"
 			: undefined,
+		log => logPulled(log, backup.changes),
 	).catch(cause => {
 		if (cause instanceof LocalChangedError) return null
 		throw cause
@@ -227,13 +287,12 @@ export async function pullDrive({
 	if (!stored) return "changed"
 	const storedHash = await hashExport(stored)
 	const meta = await getFileMeta(token, fileId).catch(() => null)
-	const now = new Date().toISOString()
-	await Promise.all([
-		db.meta.put({ key: FILE_ID_KEY, value: fileId }),
-		db.meta.put({ key: LAST_SYNC_KEY, value: now }),
-		db.meta.put({ key: LAST_HASH_KEY, value: storedHash }),
-		db.meta.put({ key: REMOTE_TIME_KEY, value: meta?.modifiedTime ?? now }),
-	])
+	await markSynced({
+		fileId,
+		hash: storedHash,
+		remoteTime: meta?.modifiedTime ?? new Date().toISOString(),
+		syncedTime,
+	})
 	return "pulled"
 }
 
@@ -292,7 +351,9 @@ export async function disconnectDriveSync(): Promise<void> {
 		db.meta.delete(FILE_ID_KEY),
 		db.meta.delete(LAST_SYNC_KEY),
 		db.meta.delete(LAST_HASH_KEY),
+		db.meta.delete(CHANGES_HASH_KEY),
 		db.meta.delete(REMOTE_TIME_KEY),
+		db.meta.delete(SYNCED_TIME_KEY),
 		db.meta.delete(PAUSED_KEY),
 	])
 }

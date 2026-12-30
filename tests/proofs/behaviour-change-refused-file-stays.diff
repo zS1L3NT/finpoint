@@ -1,0 +1,15 @@
+diff --git a/src/logic/change-pickup.ts b/src/logic/change-pickup.ts
+--- a/src/logic/change-pickup.ts
++++ b/src/logic/change-pickup.ts
+@@ -247,8 +247,9 @@
+ }
+ 
+ async function loggedFiles(files: ChangeFile[]) {
+-	const { handled, unsent } = await loadChangeLog()
+-	const logged = new Set(handled.map(entry => entry.id).filter(id => !unsent.includes(id)))
++	const { handled, unsent, refused } = await loadChangeLog()
++	const kept = [...unsent, ...refused.map(entry => entry.id)]
++	const logged = new Set(handled.map(entry => entry.id).filter(id => !kept.includes(id)))
+ 	return files.filter(file => logged.has(idOf(file)))
+ }
+ 

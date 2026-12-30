@@ -1,0 +1,12 @@
+diff --git a/src/logic/change-pickup.ts b/src/logic/change-pickup.ts
+--- a/src/logic/change-pickup.ts
++++ b/src/logic/change-pickup.ts
+@@ -168,7 +168,7 @@
+ 		const outcome = outcomeOf(rows, log, read, isBehind)
+ 		if (outcome.kind === "waiting" || outcome.kind === "handled") return outcome.kind
+ 		if (outcome.kind === "applied") {
+-			await saveWrite(outcome.write, rows)
++			await saveWrite(outcome.write, rows).catch(() => undefined)
+ 			if (expectedHash) await saveChangesHash(expectedHash)
+ 		}
+ 		await saveChangeLog({

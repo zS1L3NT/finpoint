@@ -3,9 +3,10 @@
 // a conflict; only a restore or a conflict is announced (D-098).
 
 import { db } from "@/data/db"
-import { SYNC_TABLES } from "@/data/export-import"
+import { exportData, SYNC_TABLES } from "@/data/export-import"
 import {
 	AuthNeededError,
+	type DriveFileMeta,
 	ensureDriveTokenSilent,
 	findBackupFile,
 	getFileMeta,
@@ -13,11 +14,21 @@ import {
 	isDriveConfigured,
 } from "@/data/google-drive"
 import {
+	applyChangeFiles,
+	deleteLoggedFiles,
+	findChangeFiles,
+	hasLoggedFiles,
+	hasUnsentChanges,
+} from "@/logic/change-pickup"
+import {
 	type DriveSyncResult,
 	driveLocalDirty,
+	driveLocalState,
 	driveStatus,
 	driveSyncDecision,
 	driveSyncPaused,
+	isLastSynced,
+	type LocalState,
 	markDriveChecked,
 	pullDrive,
 	pushDrive,
@@ -398,39 +409,101 @@ export async function setSyncPaused(paused: boolean): Promise<void> {
 
 const idle = () => (running ? {} : { activity: null })
 
-async function checkDrive(): Promise<DriveSyncResult | "paused"> {
+const push = async () => {
+	set({ activity: "pushing" })
+	return pushDrive(unpaused)
+}
+
+async function pull(remoteModifiedTime: string): Promise<DriveSyncResult | "paused"> {
+	set({ activity: "pulling" })
+	const pulled = await pullDrive({
+		admit: unpaused,
+		keepLocalChanges: true,
+		seenAt: remoteModifiedTime,
+	})
+	if (pulled === "paused") return "paused"
+	return { outcome: pulled === "pulled" ? "pulled" : "conflict", remoteModifiedTime }
+}
+
+const readLocal = async () => driveLocalState(await exportData())
+
+async function checkDrive(picksUp: boolean): Promise<DriveSyncResult | "paused"> {
 	set({ configured: true, activity: "checking", error: null })
 	const token = await ensureDriveTokenSilent()
-	const [status, localDirty] = await Promise.all([driveStatus(), driveLocalDirty()])
+	const [status, local] = await Promise.all([driveStatus(), readLocal()])
 	let remote =
 		status.fileId != null ? await getFileMeta(token, status.fileId).catch(() => null) : null
 	remote ??= await findBackupFile(token)
 	if (!remote) {
-		if (!localDirty) return { outcome: "up-to-date" }
-		set({ activity: "pushing" })
-		return (await pushDrive(unpaused)) ? { outcome: "pushed" } : "paused"
+		if (local === "same") return { outcome: "up-to-date" }
+		return (await push()) ? { outcome: "pushed" } : "paused"
 	}
-	const decision = driveSyncDecision(localDirty, remote.modifiedTime, status.lastSyncAt)
-	if (decision === "nothing") return { outcome: "up-to-date" }
+	const decision = driveSyncDecision(local, remote.modifiedTime, status.lastSyncAt)
 	if (decision === "conflict")
 		return { outcome: "conflict", remoteModifiedTime: remote.modifiedTime }
 	if (decision === "pull") {
-		set({ activity: "pulling" })
-		const pulled = await pullDrive({ admit: unpaused, keepLocalChanges: true })
-		if (pulled === "paused") return "paused"
-		return {
-			outcome: pulled === "pulled" ? "pulled" : "conflict",
-			remoteModifiedTime: remote.modifiedTime,
-		}
+		const pulled = await pull(remote.modifiedTime)
+		if (pulled === "paused" || pulled.outcome === "conflict" || !picksUp) return pulled
+		const settled = await settleChanges(token, remote, "same").catch(() => pulled)
+		return settled !== "paused" && settled.outcome === "conflict" ? settled : pulled
 	}
-	set({ activity: "pushing" })
-	return (await pushDrive(unpaused)) ? { outcome: "pushed" } : "paused"
+	if (picksUp) return settleChanges(token, remote, local)
+	if (decision === "nothing" && !(await hasUnsentChanges())) return { outcome: "up-to-date" }
+	return (await push()) ? { outcome: "pushed" } : "paused"
 }
 
-const checkAndSettle = () =>
+/**
+ * Picks up the change files on Drive, then uploads whatever this browser has that Drive lacks. `local` is
+ * how the workspace stood when the backup `remote` was found.
+ */
+async function settleChanges(
+	token: string,
+	remote: DriveFileMeta,
+	local: LocalState,
+): Promise<DriveSyncResult | "paused"> {
+	let files = await findChangeFiles(token)
+	if (await hasLoggedFiles(files)) {
+		const { modifiedTime } = await getFileMeta(token, remote.id)
+		if (!(await isLastSynced(modifiedTime))) return takeNewer({ ...remote, modifiedTime })
+		files = await deleteLoggedFiles(token, files)
+	}
+
+	let hasPushed = false
+	let newer: DriveFileMeta | null = null
+	const send = async () => {
+		if (files.length) {
+			// Another device may have saved a backup while the changes were read.
+			const [latest, { lastSyncAt }] = await Promise.all([
+				getFileMeta(token, remote.id),
+				driveStatus(),
+			])
+			if (driveSyncDecision("same", latest.modifiedTime, lastSyncAt) === "pull")
+				newer = latest
+		}
+		if (newer || !(await push())) return false
+		hasPushed = true
+		return true
+	}
+	const isDone =
+		(await applyChangeFiles(token, files, { admit: unpaused, push: send })) &&
+		(((files.length ? await readLocal() : local) === "same" && !(await hasUnsentChanges())) ||
+			(await send()))
+	if (newer) return takeNewer(newer)
+	if (!isDone) return "paused"
+	return { outcome: hasPushed ? "pushed" : "up-to-date" }
+}
+
+/** Restores a backup another device saved, or reports a conflict with an edit made here. */
+async function takeNewer({ modifiedTime }: DriveFileMeta): Promise<DriveSyncResult | "paused"> {
+	return (await readLocal()) === "edited"
+		? { outcome: "conflict", remoteModifiedTime: modifiedTime }
+		: pull(modifiedTime)
+}
+
+const checkAndSettle = (picksUp: boolean) =>
 	exclusive(false, async () => {
 		try {
-			const result = await checkDrive()
+			const result = await checkDrive(picksUp)
 			if (result !== "paused") await finishCycle(result, true)
 			return result
 		} finally {
@@ -458,7 +531,7 @@ async function cycle(reason: "boot" | "dirty" | "focus" | "online"): Promise<voi
 	}
 	let outcome: DriveSyncResult | "paused" | "skipped"
 	try {
-		outcome = await checkAndSettle()
+		outcome = await checkAndSettle(true)
 	} catch (cause) {
 		lastCycleAt = Date.now()
 		if (cause instanceof AuthNeededError) {
@@ -502,7 +575,7 @@ function flushOnHide(): void {
 		!isDriveConfigured()
 	)
 		return
-	track(checkAndSettle().catch(() => undefined))
+	track(checkAndSettle(false).catch(() => undefined))
 }
 
 function track(promise: Promise<unknown>): void {

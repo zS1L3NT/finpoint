@@ -1,0 +1,12 @@
+diff --git a/src/core/change-files.ts b/src/core/change-files.ts
+--- a/src/core/change-files.ts
++++ b/src/core/change-files.ts
+@@ -255,7 +255,7 @@
+ ): ChangeLog {
+ 	return {
+ 		...log,
+-		handled: [...log.handled.filter(entry => entry.id !== id), { id, at: now }],
++		handled: log.handled,
+ 		refused: keptRefusals(
+ 			message === undefined
+ 				? log.refused

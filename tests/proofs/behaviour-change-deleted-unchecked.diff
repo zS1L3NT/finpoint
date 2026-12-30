@@ -1,0 +1,12 @@
+diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
+--- a/src/logic/auto-sync.ts
++++ b/src/logic/auto-sync.ts
+@@ -464,7 +464,7 @@
+ 	let files = await findChangeFiles(token)
+ 	if (await hasLoggedFiles(files)) {
+ 		const { modifiedTime } = await getFileMeta(token, remote.id)
+-		if (!(await isLastSynced(modifiedTime))) return takeNewer({ ...remote, modifiedTime })
++		if (!modifiedTime) return takeNewer({ ...remote, modifiedTime })
+ 		files = await deleteLoggedFiles(token, files)
+ 	}
+ 
