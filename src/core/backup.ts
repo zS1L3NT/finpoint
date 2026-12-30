@@ -33,6 +33,8 @@ export type FinpointExport = {
 	exported_at: string
 	settings: FinpointSettings
 	tables: Record<TableName, unknown[]>
+	/** The log of changes made outside the app (`src/core/change-files.ts`), only in the copy on Drive. */
+	changes?: unknown
 }
 
 type RawBackup = Partial<Omit<FinpointExport, "settings">> & {
@@ -215,19 +217,9 @@ export function parseImportFile(text: string, newId: () => string): ValidatedBac
 	validateRecordAndLocationRows(parsed.tables)
 	validateRowFields(parsed.tables)
 	const settings = parseBackupSettings(parsed.settings)
-	const { accounts, statements, records, allocations } = parsed.tables
-	if (foreignCurrencies(accounts, []).has(settings.base_currency))
-		throw new Error("This backup contains an invalid Account.")
-	if (foreignCurrencies([], statements).has(settings.base_currency))
-		throw new Error("This backup contains an invalid Statement.")
-	if (foreignCurrencies([], [...records, ...allocations]).has(settings.base_currency))
-		throw new Error("This backup contains an invalid Record.")
+	checkBaseCurrency(parsed.tables, settings)
 	const dismissals = normalizeDismissals(parsed.tables)
-	const broken = brokenReferences(parsed.tables)
-	if (broken.length)
-		throw new Error(
-			`This backup refers to rows that are not in it: ${broken.slice(0, 3).join("; ")}${broken.length > 3 ? `; and ${broken.length - 3} more` : ""}. Nothing was changed.`,
-		)
+	checkReferences(parsed.tables)
 	return {
 		...(parsed as Omit<FinpointExport, "settings">),
 		tables: {
@@ -240,6 +232,34 @@ export function parseImportFile(text: string, newId: () => string): ValidatedBac
 		},
 		settings,
 	} as ValidatedBackup
+}
+
+/** Throws when a backup of these rows, all of them current, could not be restored. */
+export function checkWorkspace({ settings, ...tables }: Tables & Pick<FinpointExport, "settings">) {
+	validateRecordAndLocationRows(tables)
+	validateRowFields(tables)
+	checkBaseCurrency(tables, settings)
+	checkReferences(tables)
+}
+
+function checkBaseCurrency(
+	{ accounts, statements, records, allocations }: FinpointExport["tables"],
+	{ base_currency }: FinpointSettings,
+) {
+	if (foreignCurrencies(accounts, []).has(base_currency))
+		throw new Error("This backup contains an invalid Account.")
+	if (foreignCurrencies([], statements).has(base_currency))
+		throw new Error("This backup contains an invalid Statement.")
+	if (foreignCurrencies([], [...records, ...allocations]).has(base_currency))
+		throw new Error("This backup contains an invalid Record.")
+}
+
+function checkReferences(tables: FinpointExport["tables"]) {
+	const broken = brokenReferences(tables)
+	if (broken.length)
+		throw new Error(
+			`This backup refers to rows that are not in it: ${broken.slice(0, 3).join("; ")}${broken.length > 3 ? `; and ${broken.length - 3} more` : ""}. Nothing was changed.`,
+		)
 }
 
 /** Brings a backup written by version 1 to 13 up to `EXPORT_VERSION`, for the tables that changed. */

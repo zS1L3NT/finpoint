@@ -5,9 +5,20 @@ import { disconnectDrive } from "@/data/google-drive"
 
 export type DriveFile = { id: string; modifiedTime: string; text: string }
 
+/** A change file beside the backup. */
+export type WaitingFile = {
+	id: string
+	name: string
+	createdTime: string
+	text: string
+	appProperties?: Record<string, string>
+}
+
 export type FakeDrive = {
 	/** The backup in the appDataFolder, or null before the first upload. */
 	file: DriveFile | null
+	/** Change files, in the order they were created. */
+	changes: WaitingFile[]
 	/** Completed uploads. */
 	uploads: number
 	/** The backup each completed upload carried, in order. */
@@ -24,8 +35,10 @@ export type FakeDrive = {
 	serverTime: string | null
 	/** While set, uploads wait until `releaseUpload()`. */
 	holdUploads: boolean
-	/** Called before each Drive request is answered, with its path. */
-	onRequest: (path: string) => Promise<void> | void
+	/** Called before each Drive request is answered, with its path and method. */
+	onRequest: (path: string, method: string) => Promise<void> | void
+	/** Called once Drive has done what a request asked, before its answer leaves. */
+	onAnswer: (path: string, method: string) => Promise<void> | void
 	/** Lets the held upload finish. */
 	releaseUpload: () => void
 	/** Bodies the broker's exchange route received. */
@@ -60,6 +73,7 @@ export function fakeDrive(): FakeDrive & {
 	drive.install = async () => {
 		Object.assign(drive, {
 			file: null,
+			changes: [],
 			uploads: 0,
 			bodies: [],
 			arrived: 0,
@@ -69,6 +83,7 @@ export function fakeDrive(): FakeDrive & {
 			serverTime: null,
 			holdUploads: false,
 			onRequest: () => undefined,
+			onAnswer: () => undefined,
 			exchanges: [],
 			releaseUpload: () => {
 				const pending = waiting
@@ -98,7 +113,8 @@ export function fakeDrive(): FakeDrive & {
 			}
 			const path = url.replace("https://www.googleapis.com", "")
 			if (path.startsWith("/upload/")) drive.arrived++
-			await drive.onRequest(path)
+			const method = init?.method ?? "GET"
+			await drive.onRequest(path, method)
 			const date: Record<string, string> = drive.serverTime
 				? { date: new Date(drive.serverTime).toUTCString() }
 				: {}
@@ -119,6 +135,33 @@ export function fakeDrive(): FakeDrive & {
 				drive.bodies.push(text)
 				return json(meta(drive.file), 200, date)
 			}
+			if (path.startsWith("/drive/v3/files?") && path.includes("finpoint-change-"))
+				return json(
+					{
+						files: drive.changes.map(({ text, ...file }) => ({
+							...file,
+							size: String(new TextEncoder().encode(text).length),
+						})),
+					},
+					200,
+					date,
+				)
+			const change = drive.changes.find(({ id }) => id === path.match(/files\/([^?]+)/)?.[1])
+			if (change) {
+				if (method === "DELETE") {
+					drive.changes = drive.changes.filter(file => file !== change)
+					return new Response(null, { status: 204, headers: date })
+				}
+				if (method === "PATCH") {
+					const { appProperties } = JSON.parse(String(init?.body))
+					change.appProperties = { ...change.appProperties, ...appProperties }
+					return json({ id: change.id }, 200, date)
+				}
+				return new Response(change.text, { headers: date })
+			}
+			// The backup goes by the id "backup"; any other file is gone.
+			if (path.startsWith("/drive/v3/files/change-"))
+				return json({ error: "not found" }, 404, date)
 			if (path.startsWith("/drive/v3/files?"))
 				return json({ files: drive.file ? [meta(drive.file)] : [] }, 200, date)
 			if (!drive.file) return json({ error: "not found" }, 404, date)
@@ -128,7 +171,14 @@ export function fakeDrive(): FakeDrive & {
 		globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 			drive.inFlight++
 			try {
-				return await answer(input, init)
+				const answered = await answer(input, init)
+				const url = String(input)
+				if (url.startsWith("https://www.googleapis.com"))
+					await drive.onAnswer(
+						url.replace("https://www.googleapis.com", ""),
+						init?.method ?? "GET",
+					)
+				return answered
 			} finally {
 				drive.inFlight--
 			}

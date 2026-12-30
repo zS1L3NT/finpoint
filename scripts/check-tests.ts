@@ -1066,7 +1066,7 @@ const STABLE = new Set(
 	syncDrive pushDrive pullDrive disconnectDriveSync driveStatus getSyncSnapshot subscribeSync
 	takePendingDriveRedirect isAuthRedirect driveVaultProven
 	subscribeSyncEvents syncPresentation runManualDrive setSyncPaused startAutoSync resetSyncDisplay importWorkspace
-	clearWorkspace loadDemoWorkspace countWorkspaceRows hasWorkspaceActivity
+	exportWorkspace clearWorkspace loadDemoWorkspace countWorkspaceRows hasWorkspaceActivity
 	paginateItems parsePage parsePageSize PAGE_SIZES MAX_PAGE_SIZE parseFilters rawParams presentParams
 	clearParams countFilters RECORD_FILTERS STATEMENT_FILTERS ALLOCATOR_FILTERS MONTHLY_FILTERS
 	ValidationError deleteFailureMessage
@@ -1078,6 +1078,8 @@ const STABLE = new Set(
 	statementCreate statementUpdate statementDelete manualRecordCreate
 	accountList accountDetail accountUpdate manualAccountCreate importedAccountEnsure
 	formatCurrency formatMoney
+	makeChange replayChanges readChange readChangeLog trimLog changeIdOf changeFileName
+	EMPTY_LOG WAITING_LIMITS OPERATION_NAMES
 	formatRelativeTime`.split(/\s+/),
 )
 

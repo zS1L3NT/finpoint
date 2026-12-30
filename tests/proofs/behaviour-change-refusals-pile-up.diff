@@ -1,0 +1,11 @@
+diff --git a/src/core/change-files.ts b/src/core/change-files.ts
+--- a/src/core/change-files.ts
++++ b/src/core/change-files.ts
+@@ -244,7 +244,6 @@
+ const keptRefusals = (refused: Refusal[], now: string) =>
+ 	refused
+ 		.filter(({ refused_at }) => Date.parse(now) - Date.parse(refused_at) <= WAIT_MS)
+-		.slice(-KEPT_REFUSALS)
+ 
+ /** The log with a change handled, and refused when there is a message. */
+ export function logHandled(
