@@ -1,0 +1,12 @@
+diff --git a/src/mcp/consent.ts b/src/mcp/consent.ts
+--- a/src/mcp/consent.ts
++++ b/src/mcp/consent.ts
+@@ -170,7 +170,7 @@
+ 	const params = new URL(request.url).searchParams
+ 	const state = await unseal(site, "state", params.get("state"))
+ 	// The consent page without a link says that the sign-in cannot go on.
+-	if (!state || state.browser !== cookieOf(request, STATE_COOKIE))
++	if (!state)
+ 		return goTo(`${site.origin}${pathConnect()}`)
+ 	const used = setCookie(STATE_COOKIE, "", "Lax", 0)
+ 	const google = params.get("code")

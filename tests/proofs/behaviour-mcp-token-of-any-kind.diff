@@ -1,0 +1,12 @@
+diff --git a/src/mcp/seal.ts b/src/mcp/seal.ts
+--- a/src/mcp/seal.ts
++++ b/src/mcp/seal.ts
+@@ -47,7 +47,7 @@
+ type Kind = keyof typeof SHAPES
+ export type Sealed<K extends Kind> = z.output<(typeof SHAPES)[K]>
+ 
+-const typeOf = (kind: Kind) => `finpoint-mcp-${kind}`
++const typeOf = (kind: Kind) => `finpoint-mcp-${kind && "access"}`
+ const keyOf = (site: Site, kind: Kind) =>
+ 	new Uint8Array(hkdfSync("sha256", site.key, "", typeOf(kind), 32))
+ 

@@ -1,0 +1,12 @@
+diff --git a/src/mcp/public-fetch.ts b/src/mcp/public-fetch.ts
+--- a/src/mcp/public-fetch.ts
++++ b/src/mcp/public-fetch.ts
+@@ -69,7 +69,7 @@
+ 	})
+ 	const read = async () => {
+ 		const addresses = await network.lookup(url.hostname, { all: true })
+-		if (!addresses.length || !addresses.every(({ address }) => isPublicAddress(address)))
++		if (!addresses.length || !addresses.some(({ address }) => isPublicAddress(address)))
+ 			return null
+ 		const checked: LookupFunction = (_host, options, done) => {
+ 			const [first] = addresses

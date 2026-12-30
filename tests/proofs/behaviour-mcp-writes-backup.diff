@@ -1,19 +1,11 @@
 diff --git a/src/mcp/drive.ts b/src/mcp/drive.ts
 --- a/src/mcp/drive.ts
 +++ b/src/mcp/drive.ts
-@@ -7,6 +7,7 @@ import { WAITING_LIMITS } from "@/core/change-files"
- import {
- 	BACKUP_FILE,
- 	createChangeFile,
-+	createFile,
- 	downloadFile,
- 	driveRequest,
- 	findFile,
-@@ -84,6 +85,7 @@ export function openDrive(token: string, origin: string) {
+@@ -84,6 +84,7 @@
  		},
  		async addChange(id: string, text: string) {
  			await createChangeFile(send, id, text)
-+			await createFile(send, BACKUP_FILE, text)
++			await driveRequest(token, "/upload/drive/v3/files", { method: "PATCH" }, origin)
  		},
  	}
  }

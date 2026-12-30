@@ -1,15 +1,12 @@
-diff --git a/src/mcp/workspace.ts b/src/mcp/workspace.ts
---- a/src/mcp/workspace.ts
-+++ b/src/mcp/workspace.ts
-@@ -108,9 +108,10 @@ async function readFiles(drive: Drive) {
- }
- 
- export async function openWorkspace(drive: Drive, now = new Date()) {
-+	const early = await readFiles(drive)
- 	const timeZone = timeZoneOf(await drive.connection())
- 	let read: Awaited<ReturnType<typeof readFiles>>
--	for (let i = 0; i < ATTEMPTS && !read; i++) read = await readFiles(drive)
-+	for (let i = 0; i < ATTEMPTS && !read; i++) read = early ?? (await readFiles(drive))
- 	if (!read) throw new ToolError("Finpoint is syncing right now. Try again in a minute.")
- 
- 	const { backup, files, changes, syncedAt } = read
+diff --git a/src/mcp/server.ts b/src/mcp/server.ts
+--- a/src/mcp/server.ts
++++ b/src/mcp/server.ts
+@@ -58,7 +58,7 @@
+ ) {
+ 	let mask = (text: string) => text
+ 	try {
+-		const view = await openWorkspace(drive, admission())
++		const view = await openWorkspace(drive, "Asia/Singapore")
+ 		const privacy = privacyOf(view.rows.accounts)
+ 		mask = privacy.text
+ 		const answer = await tool.run(input, { drive, view, privacy })

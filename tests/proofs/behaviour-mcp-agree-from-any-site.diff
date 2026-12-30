@@ -1,0 +1,11 @@
+diff --git a/src/mcp/consent.ts b/src/mcp/consent.ts
+--- a/src/mcp/consent.ts
++++ b/src/mcp/consent.ts
+@@ -147,7 +147,6 @@
+ 	if (!site) return new Response(null, { status: 404 })
+ 	if (request.method !== "POST")
+ 		return new Response(null, { status: 405, headers: { Allow: "POST" } })
+-	if (request.headers.get("origin") !== site.origin) return refuse(403, INVALID)
+ 	const body = await readRequestBody(request, MAX_BODY_BYTES).catch(() => null)
+ 	let message: unknown = null
+ 	try {

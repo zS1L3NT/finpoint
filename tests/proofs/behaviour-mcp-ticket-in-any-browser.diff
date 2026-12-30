@@ -1,0 +1,12 @@
+diff --git a/src/mcp/consent.ts b/src/mcp/consent.ts
+--- a/src/mcp/consent.ts
++++ b/src/mcp/consent.ts
+@@ -126,7 +126,7 @@
+ 
+ async function answer(site: Site, request: Request, sealed: string, agrees: boolean) {
+ 	const ticket = await unseal(site, "ticket", sealed)
+-	if (!ticket || ticket.browser !== cookieOf(request, SHOWN_COOKIE)) return refuse(400, EXPIRED)
++	if (!ticket) return refuse(400, EXPIRED)
+ 	if (!agrees)
+ 		return Response.json(
+ 			{ url: returnTo(site, ticket, { error: "access_denied" }) },
