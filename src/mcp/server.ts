@@ -107,6 +107,7 @@ export async function handleMcp(request: Request): Promise<Response> {
 	const drive = openDrive(token, origin)
 	const handler = createMcpHandler(() => finpointServer(drive), {
 		logger: silent,
+		maxSubscriptions: 0,
 		onerror: () => logFailure("protocol"),
 	})
 	return handler.fetch(request, { parsedBody: read.message })

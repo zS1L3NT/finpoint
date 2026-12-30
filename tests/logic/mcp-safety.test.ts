@@ -93,6 +93,27 @@ test("MCP route: a request without a token, from another site, or that is not on
 	expect(mcp.drive().requests).toEqual([])
 })
 
+test("MCP route: a request to listen for changes ends at once, since the tools never change", async () => {
+	const response = await post(
+		JSON.stringify({
+			jsonrpc: "2.0",
+			id: 1,
+			method: "subscriptions/listen",
+			params: {
+				notifications: { toolsListChanged: true },
+				_meta: {
+					"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+					"io.modelcontextprotocol/clientInfo": { name: "t", version: "1" },
+					"io.modelcontextprotocol/clientCapabilities": {},
+				},
+			},
+		}),
+		{ "mcp-protocol-version": "2026-07-28", "mcp-method": "subscriptions/listen" },
+	)
+	expect(await response.text()).toContain("Subscription limit reached")
+	expect(mcp.drive().requests).toEqual([])
+})
+
 const ACCOUNT = "120456789"
 const CARD_ACCOUNT = "4929-1234-5678-9019"
 const CARD = "4111111111111111"
