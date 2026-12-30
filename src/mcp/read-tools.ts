@@ -68,7 +68,7 @@ const recordFilters = {
 		.max(100)
 		.optional()
 		.describe("In any of these Categories or their Subcategories."),
-	monthly_budget_id: idInput.optional(),
+	monthly_budget_id: idInput.optional().describe("In this Monthly Budget."),
 	show_unbudgeted: z
 		.boolean()
 		.optional()
@@ -86,15 +86,21 @@ const recordFilters = {
 		.boolean()
 		.optional()
 		.describe("true: only money taken out of savings or investments."),
-	treatment: z.enum(TREATMENT_VALUES).optional(),
+	treatment: z
+		.enum(TREATMENT_VALUES)
+		.optional()
+		.describe("With this Treatment, their own or their Category's."),
 } satisfies Record<keyof RecordFilters, z.ZodType>
 
 const statementFilters = {
 	query: z.string().max(200).optional().describe("Text in the description."),
-	ids: z.array(idInput).max(100).optional(),
-	exclude_ids: z.array(idInput).max(100).optional(),
+	ids: z.array(idInput).max(100).optional().describe("Only these Statements."),
+	exclude_ids: z.array(idInput).max(100).optional().describe("Leaves these Statements out."),
 	...rangeInput,
-	is_pending: z.boolean().optional(),
+	is_pending: z
+		.boolean()
+		.optional()
+		.describe("true: Pending Statements, which the bank has not confirmed."),
 	is_unallocated: z
 		.boolean()
 		.optional()
@@ -187,7 +193,7 @@ const getRecord = defineTool({
 	title: "Read a Record",
 	description:
 		"One Record with the Statements allocated to it. Read it before editing or deleting: both take its revision.",
-	input: z.strictObject({ id: idInput }),
+	input: z.strictObject({ id: idInput.describe("From search_records.") }),
 	annotations: READ_ONLY,
 	run: ({ id }, call) => ({ record: recordAnswer(call, id) }),
 })
@@ -238,7 +244,8 @@ const listMonthlyBudgets = defineTool({
 		month: z
 			.string()
 			.regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use yyyy-MM.")
-			.optional(),
+			.optional()
+			.describe("yyyy-MM. This month when left out."),
 	}),
 	annotations: READ_ONLY,
 	run({ month = "" }, { view, privacy }) {

@@ -16,8 +16,8 @@ export type DriveUser = {
 
 export type DriveRequest = { token: string; method: string; path: string }
 
-/** Answers a request in the server's place: a status, or "hang up" to break the connection. */
-export type Fault = (request: DriveRequest) => number | "hang up" | undefined
+/** Answers a request in the server's place: a status, or the connection breaks before or during the answer. */
+export type Fault = (request: DriveRequest) => number | "hang up" | "cut off" | undefined
 
 export const driveUser = (text: string, timeZone = "Asia/Singapore"): DriveUser => ({
 	file: { id: "backup", modifiedTime: "2026-10-15T03:00:00.000Z", text },
@@ -82,6 +82,11 @@ export async function driveServer(users: Map<string, DriveUser>) {
 		await state.before(seen)
 		const fault = state.fault(seen)
 		if (fault === "hang up") return request.socket.destroy()
+		if (fault === "cut off") {
+			response.writeHead(200, { "content-length": "1000" })
+			response.write("{", () => request.socket.destroy())
+			return
+		}
 		if (fault) return send(response, fault, { error: { message: `for ${token}` } })
 		const user = users.get(token)
 		if (!user) return send(response, 401, { error: { message: `bad token ${token}` } })

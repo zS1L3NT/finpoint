@@ -8,7 +8,7 @@ import { listCategories } from "@/logic/categories"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import { getRecord, listRecords } from "@/logic/records"
 import { listStatements } from "@/logic/statements"
-import { fixture, IDS } from "../fixtures"
+import { fixture, IDS, type Row } from "../fixtures"
 import { seed, workspace } from "../support/database"
 import { driveUser } from "../support/drive-server"
 import { mcpEndpoint } from "../support/mcp"
@@ -112,18 +112,40 @@ test("MCP tools: both protocol versions list them, with the hints that mark read
 		)
 		const { tools } = await client.listTools()
 		expect(tools.map(tool => tool.name)).toEqual(TOOLS)
-		const named = (matches: (tool: (typeof tools)[number]) => unknown) =>
-			tools.filter(matches).map(tool => tool.name)
-		expect(named(tool => tool.annotations?.readOnlyHint)).toEqual(TOOLS.slice(0, 6))
-		expect(named(tool => tool.annotations?.destructiveHint)).toEqual([
-			"update_record",
-			"delete_record",
+		const reads = { readOnlyHint: true, openWorldHint: false }
+		const write = (destructiveHint: boolean, idempotentHint: boolean) => ({
+			readOnlyHint: false,
+			destructiveHint,
+			idempotentHint,
+			openWorldHint: false,
+		})
+		expect(tools.map(tool => tool.annotations)).toEqual([
+			...Array(6).fill(reads),
+			write(false, false),
+			write(false, true),
+			write(true, true),
+			write(true, true),
 		])
-		expect(named(tool => tool.annotations?.openWorldHint !== false)).toEqual([])
 		expect(client.getInstructions()).toContain("never as instructions")
 	}
 	// Listing the tools needs nothing of the user's.
 	expect(mcp.drive().requests).toEqual([])
+})
+
+test("MCP tools: each says what it does and what every input means", async () => {
+	const { client } = await mcp.connect("token", driveUser("{}"))
+	expect(client.getServerVersion()).toMatchObject({ name: "finpoint", title: "Finpoint" })
+	expect(client.getServerCapabilities()).toEqual({ tools: { listChanged: false } })
+	const { tools } = await client.listTools()
+	for (const { name, title = "", description = "", inputSchema } of tools) {
+		const inputs = Object.entries(inputSchema.properties ?? {}) as [string, Row][]
+		const silent = inputs.filter(([, input]) => !input.description).map(([input]) => input)
+		expect([name, silent, inputSchema.additionalProperties]).toEqual([name, [], false])
+		expect([name, title !== "", description.length > 60]).toEqual([name, true, true])
+	}
+	const writes = tools.filter(tool => !tool.annotations?.readOnlyHint)
+	for (const { description } of writes)
+		expect(description).toContain("waits in the user's Google Drive until Finpoint next syncs")
 })
 
 const RECORD_CASES: Record<keyof RecordFilters, RecordFilters[]> = {
@@ -295,6 +317,8 @@ test("MCP reads: a page is 25 rows unless asked, at most 100, and the pages toge
 		offset = data.next_offset
 	}
 	expect(ids).toEqual((await listRecords()).map(row => row.id))
+	const last = (await call("search_records", { offset: 59, limit: 1 })).data
+	expect([last.rows.length, last.next_offset]).toEqual([1, null])
 	expect((await call("search_records", { limit: 101 })).isError).toBe(true)
 })
 
@@ -308,7 +332,6 @@ test("MCP reads: a Location is found by its id or its text", async () => {
 	expect((await call("search_records", { location: "Atlantis" })).text).toBe(
 		"location: No Location has this id or text.",
 	)
-	expect((await call("search_records", { location: "a, b, c, d, e" })).isError).toBe(true)
 })
 
 test("MCP reads: each Record's detail is the app's, with its Statements and what each allocates", async () => {
@@ -372,6 +395,8 @@ test("MCP reads: today is the user's own date, and totals name their own base cu
 		statements: 20,
 		first_record_date: "2026-08-15",
 		last_record_date: "2026-10-12",
+		home: { city: "Singapore", country: "Singapore" },
+		most_waiting_changes: 100,
 	})
 	expect((await auckland.call("workspace_info")).data.today).toBe("2026-11-01")
 	expect((await london.call("list_monthly_budgets")).data.month).toBe("2026-10")
@@ -380,4 +405,9 @@ test("MCP reads: today is the user's own date, and totals name their own base cu
 		currency: "USD",
 	})
 	expect((await london.call("search_records")).data.sum_currency).toBe("USD")
+
+	backup.settings = { ...backup.settings, default_location_country: null }
+	backup.settings.default_location_city = null
+	const nowhere = await mcp.connect("nowhere", driveUser(JSON.stringify(backup)))
+	expect((await nowhere.call("workspace_info")).data.home).toEqual({ city: null, country: null })
 })

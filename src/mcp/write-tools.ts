@@ -23,7 +23,7 @@ const WAITS =
 const text = (longest: number) => z.string().max(longest)
 
 const details = {
-	title: text(300),
+	title: text(300).describe("What it was, in a few words."),
 	category_id: idInput.describe("From list_categories."),
 	people: z.array(text(100)).max(50).describe("Who it was with."),
 	location: text(300)
@@ -34,7 +34,7 @@ const details = {
 	to_location: text(300)
 		.nullable()
 		.describe("Only for a trip: where it went from `location`. Otherwise leave it out."),
-	description: text(5000).nullable(),
+	description: text(5000).nullable().describe("Notes, when the title does not say enough."),
 	analytics_treatment: z
 		.enum(["category", ...TREATMENT_VALUES])
 		.describe('"category" uses the Category\'s Treatment. neutral counts in no total.'),
@@ -210,7 +210,7 @@ const updateRecord = defineTool({
 	title: "Edit Record",
 	description: `Changes the fields given of one Record and keeps the rest. Changing the amount does not change its Allocations, so give statements too when they should follow. ${WAITS}`,
 	input: z.strictObject({
-		id: idInput,
+		id: idInput.describe("The Record's id."),
 		revision: z.int().describe("The revision you read. The edit is refused if it is older."),
 		...z.strictObject({ ...details, ...moneyFields, datetime, statements }).partial().shape,
 	}),
@@ -270,7 +270,7 @@ const deleteRecord = defineTool({
 	title: "Delete Record",
 	description: `Deletes one Record and its Allocations for good. Its Statements stay, with their amounts free to allocate. Confirm with the user first. ${WAITS}`,
 	input: z.strictObject({
-		id: idInput,
+		id: idInput.describe("The Record's id."),
 		revision: z.int().describe("The revision you read. The delete is refused if it is older."),
 	}),
 	annotations: {

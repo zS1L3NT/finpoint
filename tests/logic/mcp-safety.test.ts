@@ -64,15 +64,30 @@ test("MCP route: without its test switch, or with one that is not on this machin
 test("MCP route: a request without a token, from another site, or that is not one message is refused unread", async () => {
 	mcp.users.set("token", userOf(await backup()))
 	expect((await post(listTools)).status).toBe(200)
-	const refused = async (response: Promise<Response>) => (await response).status
-	expect(await refused(post(listTools, { authorization: "" }))).toBe(401)
-	for (const authorization of ["Basic token", "x Bearer token", "Bearer token x", "Bearer"])
-		expect(await refused(post(listTools, { authorization }))).toBe(401)
-	expect(await refused(post(listTools, { origin: "https://example.com" }))).toBe(403)
-	expect(await refused(post(`[${listTools}]`))).toBe(400)
-	expect(await refused(post("{"))).toBe(400)
-	expect(await refused(post(`{"a":"${"x".repeat(300_000)}"}`))).toBe(413)
-	expect(await refused(post(listTools, { "content-type": "text/plain" }))).toBe(415)
+	const refused = async (response: Promise<Response>) => {
+		const { status, headers } = await response
+		const { jsonrpc, id, error } = await (await response).json()
+		expect([jsonrpc, id, typeof error.code]).toEqual(["2.0", null, "number"])
+		return [status, headers.get("www-authenticate"), error.message]
+	}
+	const unsigned = [401, "Bearer", "Connect to Finpoint first."]
+	for (const authorization of ["", "Basic token", "x Bearer token", "Bearer token x", "Bearer"])
+		expect(await refused(post(listTools, { authorization }))).toEqual(unsigned)
+	const foreign = await refused(post(listTools, { origin: "https://example.com" }))
+	expect(foreign[0]).toBe(403)
+	expect(await refused(post(`[${listTools}]`))).toEqual([
+		400,
+		null,
+		"Send one message in each request.",
+	])
+	expect(await refused(post("{"))).toEqual([400, null, "The request body is not valid JSON."])
+	expect(await refused(post(`{"a":"${"x".repeat(300_000)}"}`))).toEqual([
+		413,
+		null,
+		"The request is too large.",
+	])
+	expect((await post(listTools, { "content-type": "text/plain" })).status).toBe(415)
+	expect(mcp.logged).toEqual(["mcp: protocol"])
 	const read = await fetch(mcp.url(), { headers: { authorization: "Bearer token" } })
 	expect([read.status, read.headers.get("allow")]).toEqual([405, "POST"])
 	expect(mcp.drive().requests).toEqual([])
@@ -190,6 +205,48 @@ test("MCP privacy: planted account numbers, card numbers and tokens are in no an
 	expectNoneIn([...said, ...mcp.logged], [...PLANTED, TOKEN])
 })
 
+test("MCP privacy: each answer holds exactly the fields listed for it", async () => {
+	const { call } = await mcp.connect("token", userOf(await backup()))
+	const keys = (value: Row) => Object.keys(value).sort().join(" ")
+	const statement =
+		"account allocable_amount allocation_count amount datetime description id is_duplicate is_pending is_unallocated pending_pair"
+	const record =
+		"allocated_amount allocation_count amount analytics_treatment category datetime description id incomplete_reasons is_incomplete location location_id monthly_budget monthly_budget_choice pending_statement_count people revision title to_location to_location_id treatment_choice"
+
+	const info = (await call("workspace_info")).data
+	expect(keys(info)).toBe(
+		`accounts all_refused_changes base_currency first_record_date held_change_ids home last_record_date most_waiting_changes note records statements sync time_zone today waiting_change_ids`,
+	)
+	expect(keys(info.sync)).toBe("last_synced_at refused_changes waiting_changes")
+	expect(keys(info.accounts[0])).toBe("bank is_closed name reference")
+
+	const records = (await call("search_records", { query: "fairprice" })).data
+	expect(keys(records)).toBe("next_offset note rows sum_amount sum_currency sync total")
+	expect(keys(records.rows[0])).toBe(record)
+	expect(keys(records.rows[0].category)).toBe("id name")
+	expect(keys(records.rows[0].monthly_budget)).toBe("id name")
+	const detail = (await call("get_record", { id: IDS.records.pendingStatement })).data.record
+	expect(keys(detail).split(" ")).toEqual(
+		[...record.split(" "), "location_parts", "statements", "to_location_parts"].sort(),
+	)
+	expect(keys(detail.location_parts[0])).toBe("id name type")
+	expect(keys(detail.incomplete_reasons[0])).toBe("label reason")
+	expect(keys(detail.statements[0]).split(" ")).toEqual(
+		[...statement.split(" "), "allocation"].sort(),
+	)
+	const found = (await call("search_statements")).data
+	expect(keys(found.rows[0])).toBe(statement)
+	expect(keys(found.rows[0].account)).toBe("bank name reference")
+
+	const { categories } = (await call("list_categories")).data
+	const category = "analytics_treatment default_monthly_budget id name records_count"
+	const dining = categories.find((row: Row) => row.name === "Dining Out")
+	expect(keys(dining)).toBe(category.replace(" default", " children default"))
+	expect(keys(dining.children[0])).toBe(category)
+	const budgets = (await call("list_monthly_budgets")).data.monthly_budgets
+	expect(keys(budgets[0])).toBe("amount archived id name")
+})
+
 test("MCP privacy: text read with its numbers masked and sent back keeps the numbers in the app", async () => {
 	const user = await planted()
 	const { call } = await mcp.connect("token", user)
@@ -243,6 +300,7 @@ test("MCP failures: a backup it cannot use is refused with what the user can do"
 		["none", file(null), "There is no Finpoint backup in Google Drive yet."],
 		["off", { ...userOf(current), connection: null }, "AI assistants are turned off"],
 		["bad zone", driveUser("{}", "Mars/Base"), "Finpoint's AI assistant setting could not"],
+		["empty setting", { ...userOf(current), connection: "null" }, "Finpoint's AI assistant"],
 		["bad setting", { ...userOf(current), connection: "{" }, "Finpoint's AI assistant setting"],
 	]
 	for (const [label, user, message] of cases) {
@@ -272,6 +330,8 @@ test("MCP failures: a Drive error says what to do, and an unconfirmed change say
 	expect(await with_(() => 401)).toBe(expired)
 	expect(await with_(() => 429)).toBe(again)
 	expect(await with_(() => "hang up")).toBe(again)
+	const cutOff: Fault = ({ path }) => (path.includes("/backup?") ? "cut off" : undefined)
+	expect(await with_(cutOff)).toBe(again)
 	const onWrite =
 		(answer: number | "hang up") =>
 		({ method }: { method: string }) =>
@@ -284,6 +344,7 @@ test("MCP failures: a Drive error says what to do, and an unconfirmed change say
 	expect(mcp.logged).toEqual([
 		"mcp: drive (401)",
 		"mcp: drive (429)",
+		"mcp: drive (0)",
 		"mcp: drive (0)",
 		"mcp: drive (403)",
 		"mcp: drive (500)",
@@ -327,10 +388,13 @@ test("MCP failures: hostile tool input is refused, and changes nothing", async (
 		["create_record", { ...kopi, amount: 1e300 }],
 		["create_record", { ...kopi, title: "x".repeat(5000) }],
 		["create_record", { ...kopi, revision: 7 }],
+		["create_record", { ...kopi, datetime: "2026-10-14T09:30:00" }],
+		["create_record", { ...kopi, datetime: " 2026-10-14T09:30" }],
 		["create_record", { ...kopi, currency: "XYZ", native_amount: 1 }],
 		["create_record", { ...kopi, statements: Array(51).fill({ id: "a", amount: 1 }) }],
 		["create_record", { ...kopi, statements: [{ id: "__proto__", amount: 1 }] }],
 		["create_record", { ...kopi, location: "a, b, c, d, e, f" }],
+		["search_records", { location: "a, b, c, d, e, f" }],
 		[
 			"create_matching_records",
 			{ title: "a", category_id: "b", statement_ids: Array(51).fill("a") },
@@ -341,6 +405,8 @@ test("MCP failures: hostile tool input is refused, and changes nothing", async (
 		["search_records", { start_date: "2026-02-31" }],
 		["search_records", { offset: -1 }],
 		["list_monthly_budgets", { month: "2026-13" }],
+		["list_monthly_budgets", { month: "2026-10-01" }],
+		["list_monthly_budgets", { month: "x2026-10" }],
 		["get_record", {}],
 	] as const)
 		expect([name, input, (await call(name, { ...input })).isError]).toEqual([name, input, true])

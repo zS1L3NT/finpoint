@@ -141,6 +141,68 @@ test("MCP changes: a Record can take on another currency and go back to the base
 	expect((await db.records.get(id))?.native_amount).toBeUndefined()
 })
 
+test("MCP changes: a Record's own Treatment and Monthly Budget can be set, and handed back to its Category", async () => {
+	const { call } = await connect()
+	const choices = async (name: string, input: object) => {
+		const { record } = (await call(name, { ...input })).data
+		const { id, treatment_choice, monthly_budget_choice, monthly_budget } = record
+		return [id, treatment_choice, monthly_budget_choice, monthly_budget?.name ?? null]
+	}
+	const daily = IDS.monthlyBudgets.daily
+	const [id, ...first] = await choices("create_record", {
+		...kopi,
+		analytics_treatment: "neutral",
+		monthly_budget_id: daily,
+	})
+	expect(first).toEqual(["neutral", daily, null])
+	const edit = (revision: number, input: object) =>
+		choices("update_record", { id, revision, ...input })
+	expect(await edit(1, { analytics_treatment: "spending" })).toEqual([
+		id,
+		"spending",
+		daily,
+		"Daily",
+	])
+	expect(await edit(2, { monthly_budget_id: "unbudgeted" })).toEqual([
+		id,
+		"spending",
+		"unbudgeted",
+		null,
+	])
+	expect(
+		await edit(3, { analytics_treatment: "category", monthly_budget_id: "category" }),
+	).toEqual([id, "category", "category", "Daily"])
+	await sync()
+	expect(await db.records.get(String(id))).toMatchObject({
+		treatment_choice: { kind: "category" },
+		monthly_budget_choice: { kind: "category" },
+		people: [],
+	})
+})
+
+test("MCP changes: every answer carries the 5 latest refusals, and the overview all of them", async () => {
+	const { call } = await connect()
+	const backup = JSON.parse(folder.file?.text ?? "")
+	backup.changes.refused = Array.from({ length: 7 }, (_, i) => ({
+		id: `refusal-${i}`,
+		time: NOW.toISOString(),
+		operation: "record.delete",
+		message: "Gone.",
+		refused_at: NOW.toISOString(),
+	}))
+	if (folder.file) folder.file.text = JSON.stringify(backup)
+	const { sync: state, all_refused_changes } = (await call("workspace_info")).data
+	const ids = (list: { id: string }[]) => list.map(({ id }) => id)
+	expect(ids(state.refused_changes)).toEqual([2, 3, 4, 5, 6].map(i => `refusal-${i}`))
+	expect(ids(all_refused_changes).length).toBe(7)
+	expect(all_refused_changes[0]).toEqual({
+		id: "refusal-0",
+		time: NOW.toISOString(),
+		operation: "record.delete",
+		message: "Gone.",
+	})
+})
+
 test("MCP changes: a delete reaches the app, and a Record already gone is said to be", async () => {
 	const { call } = await connect()
 	const id = IDS.records.groceries
@@ -332,6 +394,57 @@ test("MCP changes: one the app applies and deletes while the server reads is not
 	expect(isSynced).toBe(true)
 	expect(read.data.record).toEqual(data.record)
 	expect(read.data.sync.waiting_changes).toBe(0)
+})
+
+test("MCP changes: when an older app dropped the log, a claimed change is not shown as made", async () => {
+	const { call } = await connect()
+	const maker = changeMaker(await backupRows(), NOW.toISOString())
+	const [claimed, free] = ["Claimed", "Free"].map(title =>
+		waiting(maker.make("record.create", { draft: purchase(title) })),
+	)
+	if (!claimed || !free) throw new Error("No change was made.")
+	claimed.appProperties = { claimed_at: NOW.toISOString() }
+	app.changes = [claimed, free]
+	const shown = async () => {
+		const { data } = await call("search_records", { start_date: "2026-10-14" })
+		return [
+			data.rows.map((row: { title: string }) => row.title),
+			data.sync.refused_changes.map((refusal: { message: string }) => refusal.message),
+		]
+	}
+	expect(await shown()).toEqual([["Claimed", "Free"], []])
+	const { changes: _log, ...older } = JSON.parse(folder.file?.text ?? "")
+	if (folder.file) folder.file.text = JSON.stringify(older)
+	expect(await shown()).toEqual([
+		["Free"],
+		[expect.stringContaining("this change may already have been made")],
+	])
+})
+
+test("MCP changes: every waiting change is read, up to the 100 oldest the app takes at once", async () => {
+	const { call } = await connect()
+	const maker = changeMaker(await backupRows(), NOW.toISOString())
+	for (let i = 0; i < 103; i++) maker.make("record.create", { draft: purchase(`Waiting ${i}`) })
+	app.changes = maker.changes.map(change => waiting(change))
+	const { data } = await call("search_records", { query: "Waiting", limit: 100 })
+	expect(data.total).toBe(100)
+	expect(data.sync.waiting_changes).toBe(100)
+	const titles = new Set(data.rows.map((row: { title: string }) => row.title))
+	expect([titles.has("Waiting 0"), titles.has("Waiting 99")]).toEqual([true, true])
+})
+
+test("MCP changes: a Drive that changes on every read is given up on, not answered from", async () => {
+	const { call } = await connect()
+	await call("create_record", kopi)
+	mcp.drive().set({ fault: ({ path }) => (path.includes("/files/change-") ? 404 : undefined) })
+	const before = mcp.drive().requests.length
+	expect((await call("workspace_info")).text).toBe(
+		"Finpoint is syncing right now. Try again in a minute.",
+	)
+	const reads = mcp.drive().requests.slice(before)
+	expect(reads.filter(({ path }) => path.includes("/files/change-")).length).toBe(3)
+	mcp.drive().set({ fault: ({ path }) => (path.includes("/files/backup") ? 404 : undefined) })
+	expect((await call("workspace_info")).isError).toBe(true)
 })
 
 test("MCP changes: across every tool, the only write to Drive is adding a change file", async () => {

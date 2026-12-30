@@ -23,6 +23,8 @@ type Verdict<Value> =
 
 type Fields<Row> = { [Field in keyof Row]-?: Verdict<NonNullable<Row[Field]>> }
 
+const SENT: unknown[] = ["sent", "plain", "text"]
+
 function show(verdict: unknown, value: unknown, privacy: Privacy) {
 	if (value === null || value === undefined) return value
 	if (typeof verdict === "function") return verdict(value, privacy)
@@ -35,7 +37,7 @@ export const sending =
 	(row: Row, privacy: Privacy): Record<string, unknown> =>
 		Object.fromEntries(
 			Object.entries(fields)
-				.filter(([, verdict]) => verdict !== "hidden")
+				.filter(([, verdict]) => typeof verdict === "function" || SENT.includes(verdict))
 				.map(([field, verdict]) => [
 					field,
 					show(verdict, row[field as keyof Row], privacy),
