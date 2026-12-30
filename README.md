@@ -4,7 +4,7 @@
 
 ![License](https://img.shields.io/github/license/zS1L3NT/finpoint?style=for-the-badge) ![Languages](https://img.shields.io/github/languages/count/zS1L3NT/finpoint?style=for-the-badge) ![Top Language](https://img.shields.io/github/languages/top/zS1L3NT/finpoint?style=for-the-badge) ![Commit Activity](https://img.shields.io/github/commit-activity/y/zS1L3NT/finpoint?style=for-the-badge) ![Last commit](https://img.shields.io/github/last-commit/zS1L3NT/finpoint?style=for-the-badge)
 
-Finpoint is a local-first personal finance tracker that lets you import account activity, organise it into meaningful financial records and understand where your money goes. Your data stays in your browser unless you choose to back it up to a file or sync it with your own Google Drive.
+Finpoint is a local-first personal finance tracker that lets you import account activity, organise it into meaningful financial records and understand where your money goes. Your data stays in your browser unless you choose to back it up to a file or sync it with your own Google Drive. On a site that offers AI assistants, it also passes through the server, without being kept, for users who turn them on.
 
 ## Motivation
 
@@ -91,6 +91,7 @@ I've also hosted Finpoint on my personal subdomain at https://finpoint.zectan.co
 - Data management
   - Local IndexedDB storage with no account required
   - Optional automatic sync through your own Google Drive
+  - Optional AI assistants, on a site that offers them: agree in Settings, then connect an app such as Claude or ChatGPT to read and change your synced data
   - Manual JSON backup and restore
   - Conflict handling when both the browser and Drive copy change, without flagging untouched starter workspaces
   - Generated demo data
@@ -117,6 +118,8 @@ On the OAuth client, add each site (for example `http://localhost:5173`) as an a
 ```sh
 $ cp .env.example .env
 ```
+
+AI assistants are also optional, and need Google Drive sync. They stay hidden until `MCP_TOKEN_KEY` is set when the site is built and while it runs. The OAuth client then also needs the site's `/api/mcp/callback` as an authorised redirect URI. The addresses are fixed to the hosted site in `src/mcp/key.ts`.
 
 ## Credits
 

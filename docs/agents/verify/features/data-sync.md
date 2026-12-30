@@ -1,6 +1,6 @@
 # Data and sync
 
-The Data page at `/sync` backs up and restores the workspace, clears it, loads demo data, and connects an optional Google Drive copy. Financial data stays in the browser; only the sign-in goes through the auth broker.
+The Data page at `/sync` backs up and restores the workspace, clears it, loads demo data, and connects an optional Google Drive copy. Financial data stays in the browser; only the sign-in goes through the auth broker. AI assistants, which do read a backup on the server, are in `assistants.e2e.ts`.
 
 ## Sub-features
 
