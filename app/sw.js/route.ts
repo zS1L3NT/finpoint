@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join, relative } from "node:path"
+import { pathConnect } from "@/routes"
 import { releaseName } from "./release"
 
 // Prerendered once per build, after compilation and before the pages are generated, so it reads
@@ -46,7 +47,8 @@ export function GET() {
 			...chunks.map(path => url("/_next/static", path)),
 			...publicFiles.map(path => url("", path)),
 		],
-		pages: routes.filter(route => !route.includes("[")),
+		// The consent page answers 404 while the MCP server is off, which would fail the whole install.
+		pages: routes.filter(route => !route.includes("[") && route !== pathConnect()),
 		dynamic: routes.filter(route => route.includes("[")),
 	}
 

@@ -4,6 +4,7 @@ import { Analytics } from "@vercel/analytics/react"
 import { SpeedInsights } from "@vercel/speed-insights/next"
 import { liveQuery, type Subscription } from "dexie"
 import { MotionConfig } from "framer-motion"
+import { usePathname } from "next/navigation"
 import { Fragment, useEffect, useState } from "react"
 import { preloadCategoryIcons } from "@/components/icon"
 import AppSidebar from "@/components/layout/app-sidebar"
@@ -23,7 +24,7 @@ import { UrlParamsProvider } from "@/hooks/use-url-params"
 import { registerAppWorker, saveOfflinePages } from "@/lib/app-update"
 import { startAutoSync } from "@/logic/auto-sync"
 import { listCategoryIconNames } from "@/logic/categories"
-import { pathAccount, pathBudget } from "@/routes"
+import { pathAccount, pathBudget, pathConnect } from "@/routes"
 
 // iOS Safari zooms into focused fields under 16px and ignores maximum-scale=1 for manual
 // pinch-to-zoom (iOS 10+). Next.js replaces the viewport meta on client navigations, so this
@@ -110,7 +111,7 @@ function Boot() {
 	return null
 }
 
-export default function Providers({ children }: { children: React.ReactNode }) {
+function App({ children }: { children: React.ReactNode }) {
 	const currency = useBaseCurrency()
 
 	return (
@@ -141,5 +142,18 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 				</HistoryProvider>
 			</UrlParamsProvider>
 		</MotionConfig>
+	)
+}
+
+/**
+ * The consent page stands alone: its address holds an AI app's sign-in request, which the navigation history
+ * and the analytics would otherwise keep or send on.
+ */
+export default function Providers({ children }: { children: React.ReactNode }) {
+	const isConsent = usePathname() === pathConnect()
+	return isConsent ? (
+		<MotionConfig reducedMotion="user">{children}</MotionConfig>
+	) : (
+		<App>{children}</App>
 	)
 }
