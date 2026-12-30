@@ -28,7 +28,7 @@ const connectionOf = ({ connection }: Account) => {
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true })
 const agreement = (page: Page) =>
-	page.getByRole("alertdialog", { name: "Let AI assistants read your Finpoint data?" })
+	page.getByRole("alertdialog", { name: "Let AI assistants read and change your Finpoint data?" })
 const turningOff = (page: Page) =>
 	page.getByRole("alertdialog", { name: "Turn off AI assistants?" })
 const disconnecting = (page: Page) =>
@@ -250,7 +250,7 @@ test("AI assistants card: it counts the changes waiting and lists the latest tha
 						id: FIRST,
 						time: at(90),
 						operation: "record.update",
-						message: `This Record changed while you were editing it. ${"W".repeat(200)}`,
+						message: `This Record was changed in Finpoint first, so Finpoint's version was kept. ${"W".repeat(200)}`,
 						// Google's clock, which the fake takes from this machine, decides what is too old to list.
 						refused_at: new Date().toISOString(),
 					},
@@ -267,7 +267,7 @@ test("AI assistants card: it counts the changes waiting and lists the latest tha
 		await expect(page.getByText("2 AI changes waiting.")).toBeVisible()
 		const refused = page.getByRole("region", { name: "Latest changes not made" })
 		await expect(refused.getByRole("listitem")).toHaveText([
-			/^Edit Record.*This Record changed/,
+			/^Edit Record.*This Record was changed in Finpoint first/,
 		])
 		const spare = await page.evaluate(
 			() => document.documentElement.clientWidth - document.documentElement.scrollWidth,

@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils"
 
 /**
- * What a user agrees to before AI assistants may read their data. When a change here alters what they agree
+ * What a user agrees to before AI assistants may read and change their data. When a change here alters what they agree
  * to, raise NOTICE_VERSION in src/core/assistants.ts, so that everyone is asked again.
  */
 export default function AssistantsNotice({ className }: { className?: string }) {
