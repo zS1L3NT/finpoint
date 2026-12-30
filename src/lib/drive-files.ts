@@ -30,16 +30,23 @@ export const driveRequest = (
 
 export type DriveFileMeta = { id: string; modifiedTime: string; size?: string }
 
-export async function findFile(send: SendDrive, name: string): Promise<DriveFileMeta | null> {
+async function filesNamed(send: SendDrive, name: string, page: string): Promise<DriveFileMeta[]> {
 	const query = encodeURIComponent(
 		`name = '${name}' and '${FOLDER}' in parents and trashed = false`,
 	)
 	const response = await send(
-		`/drive/v3/files?q=${query}&spaces=${FOLDER}&fields=files(id,modifiedTime,size)&pageSize=1`,
+		`/drive/v3/files?q=${query}&spaces=${FOLDER}&fields=files(id,modifiedTime,size)${page}`,
 	)
 	const parsed = (await response.json()) as { files?: DriveFileMeta[] }
-	return parsed.files?.[0] ?? null
+	return parsed.files ?? []
 }
+
+export const findFile = async (send: SendDrive, name: string) =>
+	(await filesNamed(send, name, "&pageSize=1"))[0] ?? null
+
+/** Every switch file, the one that counts first. Two browsers turning assistants on at once can leave two. */
+export const listSwitchFiles = (send: SendDrive) =>
+	filesNamed(send, ASSISTANTS_FILE, "&orderBy=createdTime&pageSize=100")
 
 export const downloadFile = <Answer extends Response | null>(send: SendDrive<Answer>, id: string) =>
 	send(`/drive/v3/files/${id}?alt=media`)

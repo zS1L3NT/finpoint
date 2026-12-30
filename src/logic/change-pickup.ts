@@ -15,6 +15,7 @@ import {
 	logHandled,
 	type Outcome,
 	readChange,
+	trimLog,
 	WAITING_LIMITS,
 } from "@/core/change-files"
 import { applyWrite } from "@/core/changes"
@@ -27,11 +28,11 @@ import { exportData, hashExport } from "@/data/export-import"
 import {
 	type ChangeFile,
 	claimChangeFile,
-	deleteChangeFile,
+	deleteSmallFile,
 	driveTime,
 	hasFreshDriveToken,
 	listChangeFiles,
-	readChangeFile,
+	readSmallFile,
 } from "@/data/google-drive"
 import { driveLocalState, saveChangesHash } from "@/logic/drive-sync"
 import { saveWrite } from "@/logic/writes"
@@ -89,6 +90,16 @@ export async function findChangeFiles(token: string): Promise<ChangeFile[]> {
 	return files
 }
 
+/** How many change files on Drive are not handled yet, and the changes refused lately, latest first. */
+export async function changesOutside(token: string) {
+	const files = await listChangeFiles(token)
+	const log = await loadChangeLog()
+	return {
+		waiting: unhandled(files, log).length,
+		refused: trimLog(log, driveTime()).refused.toReversed(),
+	}
+}
+
 /** Whether the copy on Drive lacks something the log says. */
 export const hasUnsentChanges = async () => (await loadChangeLog()).unsent.length > 0
 
@@ -115,7 +126,7 @@ const isExpired = (file: ChangeFile) => age(file.savedAt) > KEEP_MS
 async function readFile(token: string, file: ChangeFile): Promise<ReadFile> {
 	const id = changeIdOf(file.name)
 	if (!id || file.bytes > WAITING_LIMITS.fileBytes) return withoutChange(file, "unreadable")
-	const text = await unlessFailed(readChangeFile(token, file.id), null)
+	const text = await unlessFailed(readSmallFile(token, file.id), null)
 	if (text === null) return withoutChange(file, isExpired(file) ? "unreadable" : "unloaded")
 	const change = readChange(text, id, file.savedAt)
 	return change ? { file, change, state: "read" } : withoutChange(file, "unreadable")
@@ -260,7 +271,7 @@ async function loggedFiles(files: ChangeFile[]) {
 export async function deleteLoggedFiles(token: string, files: ChangeFile[]): Promise<ChangeFile[]> {
 	const left = new Set(files)
 	await inBatches(await loggedFiles(files), file =>
-		deleteChangeFile(token, file.id).then(
+		deleteSmallFile(token, file.id).then(
 			() => left.delete(file),
 			() => undefined,
 		),

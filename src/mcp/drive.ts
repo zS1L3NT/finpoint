@@ -5,13 +5,13 @@
 
 import { WAITING_LIMITS } from "@/core/change-files"
 import {
-	ASSISTANTS_FILE,
 	BACKUP_FILE,
 	createChangeFile,
 	downloadFile,
 	driveRequest,
 	findFile,
 	listChangeFiles,
+	listSwitchFiles,
 } from "@/lib/drive-files"
 import { DriveError, ToolError } from "@/mcp/failures"
 
@@ -62,7 +62,7 @@ export function openDrive(token: string, origin: string) {
 	return {
 		/** The file that turns assistants on, or null while they are off. */
 		async connection() {
-			const file = await findFile(send, ASSISTANTS_FILE)
+			const [file = null] = await listSwitchFiles(send)
 			const response = file && (await unlessGone(downloadFile(send, file.id)))
 			return response && readUpTo(response, MAX_CONNECTION_BYTES)
 		},

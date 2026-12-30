@@ -1,10 +1,17 @@
 // Owns: Google Drive persistence in the user's own Drive: sign-in, tokens and the file calls.
-// Invariants: nothing financial reaches our servers; a one-time sign-in code (popup, or a redirect
+// Invariants: nothing here sends anything financial to our servers (only the MCP server reads a backup, from
+// Drive, for a user who turned AI assistants on); a one-time sign-in code (popup, or a redirect
 // in installed PWAs) goes to the /api/auth/* broker, and the lasting grant sits sealed in an
 // httpOnly cookie, never in JS. Needs NEXT_PUBLIC_GOOGLE_CLIENT_ID.
 
 import * as drive from "@/lib/drive-files"
-import { BACKUP_FILE, type ChangeFile, type DriveFileMeta, driveRequest } from "@/lib/drive-files"
+import {
+	ASSISTANTS_FILE,
+	BACKUP_FILE,
+	type ChangeFile,
+	type DriveFileMeta,
+	driveRequest,
+} from "@/lib/drive-files"
 import { pathDataSettings } from "@/routes"
 
 export type { ChangeFile, DriveFileMeta } from "@/lib/drive-files"
@@ -407,40 +414,50 @@ export async function getFileMeta(token: string, id: string): Promise<DriveFileM
 	return (await response.json()) as DriveFileMeta
 }
 
-/** A change file's response, or null once the file is gone. */
-async function changeFetch(path: string, token: string, init?: RequestInit) {
+/** A small file's response, or null once the file is gone. */
+async function smallFetch(path: string, token: string, init?: RequestInit) {
 	const response = await driveResponse(path, token, init)
 	if (response.status === 404) return null
 	if (!response.ok) throw new Error("Google Drive request failed.")
 	return response
 }
 
-const changeSender = (token: string) => (path: string, init?: RequestInit) =>
-	changeFetch(path, token, init)
+const smallSender = (token: string) => (path: string, init?: RequestInit) =>
+	smallFetch(path, token, init)
+
+const listSender = (token: string) => async (path: string) => {
+	const response = await smallFetch(path, token)
+	if (!response) throw new Error("Google Drive request failed.")
+	return response
+}
 
 /** Every change file, oldest first. */
-export function listChangeFiles(token: string): Promise<ChangeFile[]> {
-	return drive.listChangeFiles(async path => {
-		const response = await changeFetch(path, token)
-		if (!response) throw new Error("Google Drive request failed.")
-		return response
-	})
+export const listChangeFiles = (token: string): Promise<ChangeFile[]> =>
+	drive.listChangeFiles(listSender(token))
+
+/** Every file that turns AI assistants on, the one that counts first. */
+export const listSwitchFiles = (token: string): Promise<DriveFileMeta[]> =>
+	drive.listSwitchFiles(listSender(token))
+
+/** Adds the file that turns AI assistants on. */
+export async function createSwitchFile(token: string, text: string) {
+	await drive.createFile(smallSender(token), ASSISTANTS_FILE, text)
 }
 
 /** Adds a change file beside the backup. */
 export async function createChangeFile(token: string, changeId: string, text: string) {
-	await drive.createChangeFile(changeSender(token), changeId, text)
+	await drive.createChangeFile(smallSender(token), changeId, text)
 }
 
-/** A change file's text, or null once the file is gone. */
-export async function readChangeFile(token: string, id: string): Promise<string | null> {
-	return (await drive.downloadFile(changeSender(token), id))?.text() ?? null
+/** A change or switch file's text, or null once the file is gone. */
+export async function readSmallFile(token: string, id: string): Promise<string | null> {
+	return (await drive.downloadFile(smallSender(token), id))?.text() ?? null
 }
 
 /** Marks a change file as about to be applied. False once the file is gone. */
 export async function claimChangeFile(token: string, id: string) {
 	const appProperties = { claimed_at: driveTime() }
-	const response = await changeFetch(`/drive/v3/files/${id}?fields=id`, token, {
+	const response = await smallFetch(`/drive/v3/files/${id}?fields=id`, token, {
 		method: "PATCH",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ appProperties }),
@@ -448,7 +465,7 @@ export async function claimChangeFile(token: string, id: string) {
 	return response !== null
 }
 
-/** Deletes a change file for good: Drive's app folder has no trash. */
-export async function deleteChangeFile(token: string, id: string): Promise<void> {
-	await changeFetch(`/drive/v3/files/${id}`, token, { method: "DELETE" })
+/** Deletes a change or switch file for good: Drive's app folder has no trash. */
+export async function deleteSmallFile(token: string, id: string): Promise<void> {
+	await smallFetch(`/drive/v3/files/${id}`, token, { method: "DELETE" })
 }
