@@ -1,4 +1,4 @@
-import type { Currency, ForeignCurrency, ForeignMoney, Money } from "@/core/currencies"
+import type { Currency, ForeignCurrency, ForeignMoney, Holdings, Money } from "@/core/currencies"
 import * as core from "@/core/currencies"
 
 export {
@@ -68,25 +68,9 @@ export function moneyIn(
 export const addForeign = <T extends ForeignMoney>(held: T[], money: Money) =>
 	core.addForeign(held, money, base)
 
-type Holdings = { balance: number; currencies?: ForeignMoney[] }
-
 /** What an Account holds in one currency, or in the base currency when none is named. */
-export function heldMoney(
-	{ balance, currencies = [] }: Holdings,
-	currency?: ForeignCurrency,
-): Money {
-	if (currency)
-		return (
-			currencies.find(held => held.currency === currency) ?? {
-				amount: 0,
-				currency,
-				native_amount: 0,
-			}
-		)
-	return {
-		amount: currencies.reduce((left, held) => roundCurrency(left - held.amount, base), balance),
-	}
-}
+export const heldMoney = (account: Holdings, currency?: ForeignCurrency) =>
+	core.heldMoney(account, currency, base)
 
 export const withMoney = ({ balance, currencies = [] }: Holdings, money: Money): Holdings => ({
 	balance: roundCurrency(balance + money.amount, base),
@@ -94,11 +78,7 @@ export const withMoney = ({ balance, currencies = [] }: Holdings, money: Money):
 })
 
 /** Each currency an Account has money in, the base one first; that one alone when it has none. */
-export function holdings(account: Holdings): Money[] {
-	const foreign = account.currencies?.filter(money => money.amount || money.native_amount) ?? []
-	const own = heldMoney(account)
-	return own.amount || !foreign.length ? [own, ...foreign] : foreign
-}
+export const holdings = (account: Holdings) => core.holdings(account, base)
 
 export function formatBalance(account: Holdings) {
 	const held = holdings(account)

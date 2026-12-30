@@ -72,6 +72,38 @@ export function addForeign<T extends ForeignMoney>(
 			)
 }
 
+/** `balance` is the base value of everything held. */
+export type Holdings = { balance: number; currencies?: ForeignMoney[] }
+
+/** What an Account holds in one currency, or in the base currency when none is named. */
+export function heldMoney(
+	{ balance, currencies = [] }: Holdings,
+	currency: ForeignCurrency | undefined,
+	base: Currency,
+): Money {
+	if (currency)
+		return (
+			currencies.find(held => held.currency === currency) ?? {
+				amount: 0,
+				currency,
+				native_amount: 0,
+			}
+		)
+	return {
+		amount: currencies.reduce(
+			(left, held) => roundCurrency(left - held.amount, base, base),
+			balance,
+		),
+	}
+}
+
+/** Each currency an Account has money in, the base one first; that one alone when it has none. */
+export function holdings(account: Holdings, base: Currency): Money[] {
+	const foreign = account.currencies?.filter(money => money.amount || money.native_amount) ?? []
+	const own = heldMoney(account, undefined, base)
+	return own.amount || !foreign.length ? [own, ...foreign] : foreign
+}
+
 /** A base amount of this money in the money's own currency. */
 export const nativeShare = (
 	{ amount, currency, native_amount = 0 }: Money,
