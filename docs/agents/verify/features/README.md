@@ -43,6 +43,7 @@ Core group and animations group are the CI jobs in `.github/workflows/ci.yml`; a
 | Shared form fields (`src/components/form/*`): select, combobox, date, suggestions | `editors`, `record-editor` | `dashboard-and-editors`, `editing-and-lists` | `helpers-and-lists`, `workflows-and-editing` | `suggestions` | [records](records.md) |
 | Shared table and filter bar (`src/components/table/*`), pagination | `lists`, `statements`, `shell` | `editing-and-lists`, `data-and-directories`, `shell-and-budgets` | `helpers-and-lists`, `shell-dashboard-and-data` | `filter-params` | |
 | Dexie schema, seeds, backup serialisation, snapshot hash (`src/data/*`, `src/core/backup.ts`) | `data` | `data-and-directories` | `shell-dashboard-and-data` | `migrations`, `backup`, `backup-parsing`, `currency`, `snapshot-hash` | [data-sync](data-sync.md) |
+| MCP server (`src/mcp/*`, `app/api/mcp`), and the core it calls. Its browser file runs in production bundles only and opens no page | `mcp` | `data-and-directories` | none | `mcp-tools`, `mcp-changes`, `mcp-safety`, `change-files` | |
 | Test helpers and frame samplers (`tests/support/*`) | `test-helpers` (self-tests on probe pages) | `workflows-and-previews` | `helpers-and-lists` | `bun test tests/tools` | |
 | Lint plugins (`lint/*.grit`, `biome.json`) | none | none | none | `bun test tests/tools/lint-rules.test.ts`, `bun lint:check` | |
 

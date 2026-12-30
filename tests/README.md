@@ -224,7 +224,7 @@ header comment of each plugin names the decision, the spellings it catches and i
 
 Rules that are not decisions follow the same proof. They are Biome's `noRestrictedImports` (the layer
 rule: `app/**` and `src/**` outside `src/logic`, `src/data` and `app/providers.tsx` import no `@/data/*`,
-`src/data` imports no logic, component, hook or `app/` path, and `src/core` none of these nor Dexie or the current base currency), `useImportType`,
+`src/data` imports no logic, component, hook or `app/` path, and `src/core` and `src/mcp` none of these nor Dexie or the current base currency), `useImportType`,
 `useFilenamingConvention` (kebab-case), `lint/routes.grit` (no typed route paths),
 `lint/double-cast.grit` (no `as unknown as` in UI), `lint/allocator.grit` (no "Allocator" in visible copy),
 `lint/spelling.grit` (British spelling), `lint/plural.grit` (counted nouns through `pluralize`),
@@ -309,9 +309,9 @@ kept from the rewrite's behaviour inventory. The words are lowercase and joined 
 
 ## Mutation testing
 
-`bun run mutation -- <module> [module …]` uses StrykerJS to mutate `src/logic/<module>.ts` (`src/core/<module>.ts` for `core/<module>`) and, for each
+`bun run mutation -- <module> [module …]` uses StrykerJS to mutate `src/logic/<module>.ts` (`src/core/<module>.ts` for `core/<module>`, `src/mcp/<module>.ts` for `mcp/<module>`) and, for each
 mutant, runs the domain test files that cover that module. `TARGETS` in `scripts/mutation.ts` lists those
-files for every module in `src/logic` and `src/core`, including modules no test file is named after: `pagination` runs
+files for every module in `src/logic`, `src/core` and `src/mcp`, including modules no test file is named after: `pagination` runs
 against `filter-params`, `statements` and `settings`, `analytics` against `dashboard`, `records` and
 `budgets`, and so on. `tests/tools/mutation.test.ts` fails when a module is missing from the map. The script
 prints the survivors, writes `test-results/mutation/<module>.json`, and exits 1 below a score of **75%**

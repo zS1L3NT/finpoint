@@ -65,7 +65,7 @@ Every line earns its place by carrying behavior, clarity, reuse, or a constraint
 - Use `import type` for type-only dependencies and `React.X` for React types.
 - Controlled dialog/sheet props use `isOpen`/`setIsOpen`.
 - Comments follow pstack's no-comments rule, which overrides "Treat comments as code with intent" above. A comment stays only for a constraint outside our code (a library, browser or platform rule), a public contract the signature cannot show (ordering, atomicity, exceptions), a compatibility reason (old data or hashes that must still match), or a license. When a comment explains our own code, reshape the code (name, type, extract) and delete the comment.
-- Module headers in `src/core`, `src/logic` and `src/data` state only what the module owns and its invariants.
+- Module headers in `src/core`, `src/logic`, `src/data` and `src/mcp` state only what the module owns and its invariants.
 - Inspect equivalent existing flows before implementing. Mirror local route, page, form, dialog, and table patterns.
 - Keep one implementation per shared domain rule/helper. Reuse existing components/helpers, or extract the smallest shared helper that matches the local style.
 - When a display rule changes globally, centralize it in the shared table/component/utility path when practical.
