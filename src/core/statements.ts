@@ -77,17 +77,19 @@ export function statementCreate(
 	}
 }
 
-function editableStatement(
-	{ statements, accounts }: AccountRows & Pick<Tables, "statements">,
-	id: string,
-) {
-	const statement = statements.find(s => s.id === id)
+const isOnManualAccount = ({ accounts }: AccountRows, { account_id }: StatementRow) =>
+	accounts.find(a => a.id === account_id)?.origin === "manual"
+
+export const isReadOnly = (rows: AccountRows, statement: StatementRow) =>
+	!isOnManualAccount(rows, statement) && statement.is_pending !== 1
+
+function editableStatement(rows: AccountRows & Pick<Tables, "statements">, id: string) {
+	const statement = rows.statements.find(s => s.id === id)
 	if (!statement) throw new Error("Statement not found.")
-	const manual = accounts.find(a => a.id === statement.account_id)?.origin === "manual"
-	if (!manual && statement.is_pending !== 1) {
+	if (isReadOnly(rows, statement)) {
 		throw new ValidationError({ statement: ["Imported Statements are read-only."] })
 	}
-	return { statement, manual }
+	return { statement, manual: isOnManualAccount(rows, statement) }
 }
 
 function ensureAllocationsFit(before: number, amount: number, allocations: number[]) {
