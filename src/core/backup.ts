@@ -49,6 +49,9 @@ export type ValidatedBackup = Omit<FinpointExport, "tables"> & {
 	readonly [validatedBackup]: true
 }
 
+/** The backup is of a later version than this one can read. */
+export class NewerBackupError extends Error {}
+
 const isText = (value: unknown) => typeof value === "string"
 const isRow = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null
@@ -350,7 +353,7 @@ function validateBackupEnvelope(parsed: RawBackup): asserts parsed is UpgradedBa
 		throw new Error("This file is not a Finpoint backup.")
 	}
 	if ((parsed.version ?? 0) > EXPORT_VERSION) {
-		throw new Error("This backup was made by a newer Finpoint version.")
+		throw new NewerBackupError("This backup was made by a newer Finpoint version.")
 	}
 	if (parsed.version !== EXPORT_VERSION) throw new Error("Unsupported backup version.")
 	for (const table of TABLES) {

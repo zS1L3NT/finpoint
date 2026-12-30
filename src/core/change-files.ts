@@ -19,6 +19,7 @@ import {
 	type Workspace,
 } from "@/core/operations"
 import { TABLES } from "@/core/rows"
+import { ValidationError } from "@/core/validate"
 
 export const CHANGE_FORMAT = 1
 
@@ -150,7 +151,8 @@ const NOTHING: Write = { put: {}, remove: {} }
 
 export type Outcome =
 	| { kind: "applied"; write: Write }
-	| { kind: "refused"; message: string }
+	/** `errors` names the fields at fault when the input was. */
+	| { kind: "refused"; message: string; errors?: ValidationError["errors"] }
 	| { kind: "waiting" }
 	/** Handled before; its file only has to be deleted. */
 	| { kind: "handled" }
@@ -204,8 +206,10 @@ export function changeOutcome(
 		return isOld
 			? { kind: "refused", message: "This change needs a newer version of Finpoint." }
 			: { kind: "waiting" }
-	const refused = (message: string): Outcome =>
-		isBehind && !isOld ? { kind: "waiting" } : { kind: "refused", message }
+	const refused = (message: string, errors?: ValidationError["errors"]): Outcome =>
+		isBehind && !isOld
+			? { kind: "waiting" }
+			: { kind: "refused", message, ...(errors && { errors }) }
 	try {
 		// An older app version saves a backup without its log, so the rows also tell what was applied.
 		if (madeBy(rows, id) || operation.gone?.(rows, input))
@@ -231,7 +235,10 @@ export function changeOutcome(
 			? { kind: "applied", write }
 			: refused(UNUSABLE)
 	} catch (cause) {
-		return refused(refusalOf(cause))
+		return refused(
+			refusalOf(cause),
+			cause instanceof ValidationError ? cause.errors : undefined,
+		)
 	}
 }
 
