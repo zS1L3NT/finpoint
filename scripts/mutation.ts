@@ -90,7 +90,7 @@ export const TARGETS: Record<string, string[]> = {
 	"mcp/tokens": ["mcp-sign-in", "mcp-safety"],
 	"mcp/tool": ["mcp-safety", "mcp-tools"],
 	"mcp/workspace": ["mcp-changes", "mcp-safety", "mcp-tools"],
-	"mcp/write-tools": ["mcp-changes", "mcp-safety", "mcp-tools"],
+	"mcp/write-tools": ["mcp-changes", "mcp-safety", "mcp-tools", "mcp-accounts"],
 	monthly: ["dashboard", "filter-params"],
 	"monthly-budgets": ["monthly-budgets", "core-planning"],
 	pagination: ["filter-params", "statements", "settings"],

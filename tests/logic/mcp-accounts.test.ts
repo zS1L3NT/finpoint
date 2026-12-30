@@ -345,6 +345,7 @@ test("MCP Accounts: a corrected balance is the base currency's alone, and other 
 	const usd = { currency: "USD", amount: 13, native_amount: 10, statements_count: 0 }
 	const jpy = { currency: "JPY", amount: 81, native_amount: 9000, statements_count: 1 }
 	expect(await edit({ base_currency_balance: 100 })).toMatchObject({
+		is_closed: false,
 		base_currency_balance: 100,
 		total_balance: 194,
 		other_currencies: [jpy, usd],

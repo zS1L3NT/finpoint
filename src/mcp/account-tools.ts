@@ -188,14 +188,12 @@ const updateAccount = defineTool({
 		checkNamesAField(edit)
 		const stored = accountNamed(call, reference)
 		const { id } = stored
-		const entered = new Set(edit.other_currencies?.map(({ currency }) => currency))
-		const kept = (stored.opening_currencies ?? []).filter(held => !entered.has(held.currency))
 		const account = {
 			name: restored(call.privacy, edit.name, stored.name),
 			closed: edit.is_closed ?? stored.closed_at !== null,
 			balance: edit.base_currency_balance,
 			currencies: edit.other_currencies && [
-				...kept.map(({ currency }) => ({ currency })),
+				...(stored.opening_currencies ?? []).map(({ currency }) => ({ currency })),
 				...edit.other_currencies,
 			],
 		}
