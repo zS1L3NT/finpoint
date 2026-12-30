@@ -339,6 +339,59 @@
 					}
 				}
 			}
+		},
+		{
+			"includes": ["src/mcp/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"paths": {
+									"@/lib/utils": {
+										"importNames": ["formatCurrency"],
+										"message": "Each request has its own base currency: formatCurrency reads the app's current one. (MCP rule)"
+									}
+								},
+								"patterns": [
+									{
+										"group": [
+											"@/data",
+											"@/data/**",
+											"@/logic",
+											"@/logic/**",
+											"@/components/**",
+											"@/hooks/**",
+											"@/history",
+											"**/data",
+											"**/data/**",
+											"**/logic",
+											"**/logic/**",
+											"**/components/**",
+											"**/hooks/**",
+											"**/app/**",
+											"dexie",
+											"dexie/**",
+											"dexie-react-hooks"
+										],
+										"message": "The MCP server answers many users at once: src/mcp imports only src/core, src/lib and types, never the app's one database, its logic or UI. (MCP rule)"
+									},
+									{
+										"group": [
+											"@/lib/currencies",
+											"@/lib/chart-currency",
+											"**/lib/currencies",
+											"**/lib/chart-currency"
+										],
+										"message": "Each request has its own base currency: use @/core/currencies, not the helpers that read the app's current one. (MCP rule)"
+									}
+								]
+							}
+						}
+					}
+				}
+			}
 		}
 	]
 }

@@ -859,6 +859,29 @@ describe("layer rule", () => {
 			[true, `import { formatCurrency } from "@/lib/utils"`],
 		])
 	})
+
+	test("src/mcp/x.ts: written case, the MCP server imports core, lib and types but no persistence, logic, UI, Dexie or current-base helper", () => {
+		cases("src/mcp/x.ts", [
+			[false, `import { recordList } from "@/core/record-reads"`],
+			[false, `import { openDrive } from "@/mcp/drive"`],
+			[false, `import { round2 } from "@/lib/utils"`],
+			[false, `import { findFile } from "@/lib/drive-files"`],
+			[false, `import type { Statement } from "@/types"`],
+			[false, `import { z } from "zod"`],
+			[true, `import { db } from "@/data/db"`],
+			[true, `import type { StatementRow } from "@/data/db"`],
+			[true, `import { findBackupFile } from "../data/google-drive"`],
+			[true, `export const load = () => import("@/data/db")`],
+			[true, `import { listRecords } from "@/logic/records"`],
+			[true, `export { listRecords } from "../logic/records"`],
+			[true, `import { Button } from "@/components/ui/button"`],
+			[true, `import { useSettings } from "@/hooks/use-settings"`],
+			[true, `import Providers from "../../app/providers"`],
+			[true, `import Dexie from "dexie"`],
+			[true, `import { baseCurrency } from "@/lib/currencies"`],
+			[true, `import { formatCurrency } from "@/lib/utils"`],
+		])
+	})
 })
 
 describe("core clock", () => {
