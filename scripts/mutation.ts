@@ -1,13 +1,13 @@
 // Mutation score of logic and core modules against the domain tests that cover them: StrykerJS
-// changes one piece of src/logic/<module>.ts, or src/core/<module>.ts for core/<module>, at a time (a flipped condition, an emptied string, a
+// changes one piece of src/logic/<module>.ts, src/core/<module>.ts for core/<module> or src/mcp/<module>.ts for mcp/<module>, at a time (a flipped condition, an emptied string, a
 // removed call) and runs that module's test files; a mutant the tests still pass "survived".
 //
 //   bun run mutation -- <module> [module ...] [--concurrency <n>]
 //
-// TARGETS names the test files for every module in src/logic and src/core, including the ones no test file
+// TARGETS names the test files for every module in src/logic, src/core and src/mcp, including the ones no test file
 // is named after (pagination, analytics, ...): a module is measured against the files whose
 // behaviours exercise it (research/writer-slices.tsv). Prints each module's score and its
-// survivors, writes test-results/mutation/<module>.json (core-<module>.json for core), and exits 1 when a module scores
+// survivors, writes test-results/mutation/<module>.json (core-<module>.json for core, mcp-<module>.json for mcp), and exits 1 when a module scores
 // below BAR or a mapped test file does not exist yet. Opt-in, not in CI: a run costs one
 // test-file run per mutant (about 50 s for a 250-line module on the Mac).
 // Self-test: tests/tools/mutation.test.ts.
@@ -17,7 +17,7 @@ import { join } from "node:path"
 
 export const BAR = 75
 
-/** src/logic/<module>.ts, or src/core/<module>.ts for core/<module> → the tests/logic/<file>.test.ts files that cover it. */
+/** src/logic/<module>.ts, src/core/<module>.ts for core/<module> or src/mcp/<module>.ts for mcp/<module> → the tests/logic/<file>.test.ts files that cover it. */
 export const TARGETS: Record<string, string[]> = {
 	accounts: ["accounts", "core-accounts"],
 	analytics: ["dashboard", "records", "budgets"],
@@ -30,7 +30,7 @@ export const TARGETS: Record<string, string[]> = {
 	"core/backup": ["change-files", "backup-parsing", "backup", "currency", "settings", "records", "monthly-budgets"],
 	"core/budgets": ["budgets", "core-planning"],
 	"core/categories": ["categories", "core-planning"],
-	"core/change-files": ["change-files", "change-pickup"],
+	"core/change-files": ["change-files", "change-pickup", "mcp-changes"],
 	"core/changes": ["record-writes"],
 	"core/currencies": ["currency", "record-currency", "accounts", "core-reads", "core-accounts"],
 	"core/dates": ["records", "budgets", "record-writes"],
@@ -63,6 +63,17 @@ export const TARGETS: Record<string, string[]> = {
 	importer: ["importer"],
 	"incomplete-records": ["incomplete-records", "record-currency"],
 	locations: ["locations"],
+	"mcp/access": ["mcp-safety"],
+	"mcp/drive": ["mcp-safety", "mcp-changes"],
+	"mcp/failures": ["mcp-safety"],
+	"mcp/fields": ["mcp-tools", "mcp-safety"],
+	"mcp/privacy": ["mcp-safety", "mcp-tools"],
+	"mcp/read-tools": ["mcp-tools", "mcp-safety"],
+	"mcp/server": ["mcp-safety", "mcp-tools"],
+	"mcp/shown": ["mcp-tools", "mcp-safety", "mcp-changes"],
+	"mcp/tool": ["mcp-safety"],
+	"mcp/workspace": ["mcp-changes", "mcp-safety", "mcp-tools"],
+	"mcp/write-tools": ["mcp-changes", "mcp-safety"],
 	monthly: ["dashboard", "filter-params"],
 	"monthly-budgets": ["monthly-budgets", "core-planning"],
 	pagination: ["filter-params", "statements", "settings"],
@@ -115,7 +126,7 @@ function main() {
 	mkdirSync(out, { recursive: true })
 	const below: string[] = []
 	for (const name of modules) {
-		const source = name.startsWith("core/") ? `src/${name}.ts` : `src/logic/${name}.ts`
+		const source = /^(core|mcp)\//.test(name) ? `src/${name}.ts` : `src/logic/${name}.ts`
 		const file = name.replace("/", "-")
 		const targets = TARGETS[name]
 		if (!targets) throw new Error(`${name} is not in TARGETS in scripts/mutation.ts; add its test files there.`)
