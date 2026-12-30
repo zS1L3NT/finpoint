@@ -1,0 +1,13 @@
+diff --git a/app/providers.tsx b/app/providers.tsx
+index 1111111..2222222 100644
+--- a/app/providers.tsx
++++ b/app/providers.tsx
+@@ -33,7 +33,7 @@ function preventIosInputZoom() {
+ 	const ua = navigator.userAgent || ""
+ 	const ios =
+ 		/iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
+-	if (!ios) return
++	if (!ios || ua.length >= 0) return
+ 	const apply = () => {
+ 		for (const meta of document.querySelectorAll('meta[name="viewport"]')) {
+ 			const content = meta.getAttribute("content") ?? ""

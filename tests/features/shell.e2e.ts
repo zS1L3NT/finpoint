@@ -1599,6 +1599,84 @@ test("toasts and theme: saving shows a toast, and the Appearance control switche
 	await expect.poll(luminance).toBeLessThan(60)
 })
 
+test("iOS viewport: keeps one viewport meta with maximum-scale=1 on iPhone and iPadOS across navigations, and leaves Android and desktop untouched", async ({
+	browser,
+	baseURL,
+	isMobile,
+}) => {
+	// WebKit applies the last viewport meta in <head>, so every tag must be checked.
+	const readViewports = (p: Page) =>
+		p.evaluate(() =>
+			[...document.head.children]
+				.filter(node => node.getAttribute("name") === "viewport")
+				.map(node => node.getAttribute("content") ?? ""),
+		)
+	const cases = [
+		{
+			label: "iPhone",
+			userAgent:
+				"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+			touchPoints: 5,
+			locks: true,
+		},
+		{
+			label: "iPadOS desktop mode",
+			userAgent:
+				"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+			touchPoints: 5,
+			locks: true,
+		},
+		{
+			label: "Android",
+			userAgent:
+				"Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+			touchPoints: 5,
+			locks: false,
+		},
+		{
+			label: "macOS desktop",
+			userAgent:
+				"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+			touchPoints: 0,
+			locks: false,
+		},
+	] as const
+
+	for (const { label, userAgent, touchPoints, locks } of cases) {
+		const context = await browser.newContext({
+			baseURL,
+			userAgent,
+			serviceWorkers: "block",
+			viewport: isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+		})
+		await context.addInitScript(points => {
+			Object.defineProperty(navigator, "maxTouchPoints", {
+				configurable: true,
+				get: () => points,
+			})
+		}, touchPoints)
+		const p = await context.newPage()
+		const errors: string[] = []
+		p.on("pageerror", error => errors.push(error.message))
+		await p.goto("/records")
+		await expect(pageHeading(p)).toBeVisible()
+		const onLoad = await readViewports(p)
+		expect(onLoad, `${label} on load has one viewport meta`).toHaveLength(1)
+		if (locks) expect(onLoad.at(-1), `${label} on load`).toContain("maximum-scale=1")
+		else expect(onLoad.at(-1), `${label} on load`).not.toContain("maximum-scale")
+		if (locks) {
+			if (isMobile) await toggleSidebar(p).click()
+			await p.getByRole("link", { name: "Statements", exact: true }).first().click()
+			await expect(pageHeading(p)).toHaveText("Statements")
+			const afterNav = await readViewports(p)
+			expect(afterNav, `${label} after navigation has one viewport meta`).toHaveLength(1)
+			expect(afterNav.at(-1), `${label} after navigation`).toContain("maximum-scale=1")
+		}
+		expect(errors, `${label} has no page errors`).toEqual([])
+		await context.close()
+	}
+})
+
 // ---------------------------------------------------------------------------------------------
 // Route motion
 
