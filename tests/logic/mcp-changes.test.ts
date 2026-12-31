@@ -470,6 +470,8 @@ test("MCP changes: across every tool, the only write to Drive is adding a change
 		["list_accounts", {}],
 		["list_budgets", {}],
 		["get_budget", { id: budget }],
+		["get_month", {}],
+		["get_category_trend", {}],
 		["create_statement", { account, datetime: kopi.datetime, description: "Tea", amount: -4 }],
 		["update_statement", { id: IDS.statements.pending, description: "Snacks" }],
 		["update_account", { account, name: "Main" }],

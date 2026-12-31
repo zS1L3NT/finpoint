@@ -10,7 +10,7 @@ import type { Privacy } from "@/mcp/privacy"
  * - `plain`: text Finpoint made itself, such as an id or a date.
  * - `text`: text a person or a bank wrote, sent with its account and card numbers masked.
  */
-type Verdict<Value> =
+type Shown<Value> =
 	| "hidden"
 	| (string extends Value
 			? "plain" | "text"
@@ -20,6 +20,11 @@ type Verdict<Value> =
 					? "text"
 					: never)
 	| ((value: Value, privacy: Privacy) => unknown)
+
+type Verdict<Value> = Shown<Value> | { as: string; shown: Shown<Value> }
+
+/** Sends a field under a name that tells an assistant more than core's own does. */
+export const named = <const Verdict>(as: string, shown: Verdict) => ({ as, shown })
 
 type Fields<Row> = { [Field in keyof Row]-?: Verdict<NonNullable<Row[Field]>> }
 
@@ -32,14 +37,22 @@ function show(verdict: unknown, value: unknown, privacy: Privacy) {
 	return Array.isArray(value) ? value.map(privacy.text) : privacy.text(String(value))
 }
 
+const isRenamed = (verdict: unknown): verdict is ReturnType<typeof named> =>
+	typeof verdict === "object" && verdict !== null
+
 export const sending =
 	<Row extends object>(fields: Fields<Row>) =>
 	(row: Row, privacy: Privacy): Record<string, unknown> =>
 		Object.fromEntries(
 			Object.entries(fields)
-				.filter(([, verdict]) => typeof verdict === "function" || SENT.includes(verdict))
-				.map(([field, verdict]) => [
-					field,
-					show(verdict, row[field as keyof Row], privacy),
+				.map(([field, verdict]) =>
+					isRenamed(verdict)
+						? { field, name: verdict.as, shown: verdict.shown }
+						: { field, name: field, shown: verdict as unknown },
+				)
+				.filter(({ shown }) => typeof shown === "function" || SENT.includes(shown))
+				.map(({ field, name, shown }) => [
+					name,
+					show(shown, row[field as keyof Row], privacy),
 				]),
 		)

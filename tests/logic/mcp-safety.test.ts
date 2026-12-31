@@ -240,6 +240,14 @@ test("MCP privacy: planted account numbers, card numbers and tokens are in no an
 		category_id: "card-XXXX6789",
 		statement_ids: ["t1-s-free-2"],
 	})
+	const month = (await ask("get_month")).data
+	await ask("get_month", { monthly_budget_id: "none" })
+	const trend = (await ask("get_category_trend")).data
+	for (const rows of [month.spending_by_category, trend.months.at(-1).categories])
+		expect(rows).toContainEqual(
+			expect.objectContaining({ id: "card-XXXX6789", name: "Card XXXX6789" }),
+		)
+	expect(month.monthly_budgets[0].name).toBe("Daily XXXX6789")
 	await ask("get_statement", { id: "t1-s-groceries" })
 	await ask("update_statement", { id: "t1-s-groceries", description: "x" })
 	await ask("update_statement", { id: IDS.statements.pending, description: ACCOUNT })
@@ -370,6 +378,51 @@ test("MCP privacy: each answer holds exactly the fields listed for it", async ()
 	)
 	expect(keys(plan.spending_by_category[0])).toBe("id name records spending")
 	expect(keys(plan.records.rows[0])).toBe(record)
+
+	const month = (await call("get_month")).data
+	const plannedMonth =
+		"currency how_to_read later_dated_records month monthly_budget_totals monthly_budgets note status sync through"
+	expect(keys(month).split(" ")).toEqual(
+		[
+			...plannedMonth.split(" "),
+			...["compared_with_average", "earlier_months", "spending_by_category"],
+			...["spending_plan", "to_review", "totals"],
+		].sort(),
+	)
+	expect(keys((await call("get_month", { month: "2026-12" })).data)).toBe(plannedMonth)
+	expect(keys(month.totals)).toBe(
+		"contributions gross_spending income net_withdrawals refunds spending surplus surplus_percent_of_income withdrawals",
+	)
+	expect(keys(month.compared_with_average)).toBe(
+		"income months_averaged spending surplus surplus_percent_of_income",
+	)
+	expect(keys(month.compared_with_average.income)).toBe("average difference")
+	expect(keys(month.earlier_months[0])).toBe("income left_out_because month spending surplus")
+	const [, recurring] = month.monthly_budgets
+	expect(keys(recurring)).toBe(
+		"amount amount_left archived forecast id name spending spending_difference_from_average",
+	)
+	const forecast =
+		"amount_left_after_scheduled days_left forecast_month_end_spending scheduled_spending spending_per_day_so_far spending_per_day_to_stay_within_amount"
+	expect(keys(recurring.forecast)).toBe(forecast)
+	expect(keys(month.monthly_budget_totals)).toBe(
+		"amount spending spending_over_amounts spending_without_an_amount unbudgeted_spending",
+	)
+	expect(keys(month.spending_plan)).toBe(
+		"amount amount_left forecast highest_spending_day spending spending_per_day",
+	)
+	expect(keys(month.spending_plan.forecast)).toBe(forecast)
+	expect(keys(month.spending_plan.highest_spending_day)).toBe("date spending")
+	expect(keys(month.spending_by_category[0])).toBe(
+		"gross_spending id name percent_of_gross_spending records refunds spending spending_difference_from_average",
+	)
+	expect(keys(month.to_review)).toBe(
+		"incomplete_records pending_statements unallocated_statements unbudgeted_spending_records",
+	)
+	const trend = (await call("get_category_trend")).data
+	expect(keys(trend)).toBe("currency months note sync through")
+	expect(keys(trend.months.at(-1))).toBe("categories gross_spending left_out_because month")
+	expect(keys(trend.months.at(-1).categories[0])).toBe("gross_spending id name records")
 })
 
 test("MCP privacy: text read with its numbers masked and sent back keeps the numbers in the app", async () => {
@@ -613,6 +666,12 @@ test("MCP failures: hostile tool input is refused, and changes nothing", async (
 		["list_monthly_budgets", { month: "2026-13" }],
 		["list_monthly_budgets", { month: "2026-10-01" }],
 		["list_monthly_budgets", { month: "x2026-10" }],
+		["get_month", { month: "2026-13" }],
+		["get_month", { month: "0000-01" }],
+		["get_month", { monthly_budget_id: "__proto__" }],
+		["get_month", { scope: "all" }],
+		["get_category_trend", { month: "9999-12" }],
+		["get_category_trend", { monthly_budget_id: "all" }],
 		["get_record", {}],
 		["get_statement", { id: "__proto__" }],
 		["list_accounts", { account: "__proto__" }],

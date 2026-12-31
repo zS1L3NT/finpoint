@@ -1,0 +1,12 @@
+diff --git a/src/mcp/shown.ts b/src/mcp/shown.ts
+index 13107aae..b7866f2c 100644
+--- a/src/mcp/shown.ts
++++ b/src/mcp/shown.ts
+@@ -451,7 +451,6 @@ export function showMonth(report: Report, privacy: Privacy) {
+ 			unbudgeted_spending: cents(unbudgetedSpending(dashboard.categories)),
+ 		},
+ 	}
+-	if (period.is_future) return { status: "not_started", ...plan }
+ 	return {
+ 		status: period.is_current ? "under_way" : "over",
+ 		...plan,

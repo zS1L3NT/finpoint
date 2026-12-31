@@ -1,0 +1,13 @@
+diff --git a/src/mcp/shown.ts b/src/mcp/shown.ts
+index 13107aae..babaf03a 100644
+--- a/src/mcp/shown.ts
++++ b/src/mcp/shown.ts
+@@ -290,7 +290,7 @@ export const showCategorySpending = sending<ReturnType<typeof budgetCategorySpen
+ const centsFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 2, useGrouping: false })
+ 
+ /** To cents, as the Dashboard's money text rounds: an average may end in half a cent. */
+-const cents = (value: number) => Number(centsFormat.format(value)) + 0
++const cents = (value: number) => Math.round(value * 100) / 100
+ const percent = (value: number) => Number(value.toFixed(1)) + 0
+ 
+ type Report = ReturnType<typeof monthReport>

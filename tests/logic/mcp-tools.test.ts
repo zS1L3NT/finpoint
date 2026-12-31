@@ -102,6 +102,8 @@ const TOOLS = [
 	"get_budget",
 	"list_categories",
 	"list_monthly_budgets",
+	"get_month",
+	"get_category_trend",
 	"create_record",
 	"create_matching_records",
 	"update_record",
@@ -134,7 +136,7 @@ test("MCP tools: both protocol versions list them, with the hints that mark read
 			openWorldHint: false,
 		})
 		expect(tools.map(tool => tool.annotations)).toEqual([
-			...Array(10).fill(reads),
+			...Array(12).fill(reads),
 			write(false, false),
 			write(false, true),
 			write(true, true),

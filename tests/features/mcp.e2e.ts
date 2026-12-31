@@ -130,7 +130,7 @@ test("MCP sign-in: a real client finds the sign-in, connects, refreshes, and con
 
 const LANES = 2
 const ROUNDS = 6
-const CALLS = 15
+const CALLS = 17
 
 /** A user whose every name, title and description holds their own mark, and whose salary is their own. */
 function madeUpUser(index: number) {
@@ -238,6 +238,14 @@ test("MCP users: over 1,000 requests from many users at once, no answer holds an
 			await ask("get_statement", { id: "t1-s-rent" }, {})
 			await ask("list_budgets", {}, { currency: user.currency })
 			await ask("get_budget", { id: IDS.budgets.automatic }, { currency: user.currency })
+			const october = { month: "2026-10" }
+			const { totals } = await ask("get_month", october, {
+				...october,
+				currency: user.currency,
+			})
+			// The salary and a refund of 3.50.
+			if (totals?.income !== user.salary + 3.5) wrong.push([user.mark, totals])
+			await ask("get_category_trend", october, { currency: user.currency })
 			await ask(
 				"update_budget",
 				{ id: IDS.budgets.manual, name: `Buffer ${round} ${user.mark}` },

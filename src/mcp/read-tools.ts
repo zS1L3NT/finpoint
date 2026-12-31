@@ -14,6 +14,14 @@ import {
 import { categoryList, recordCounts } from "@/core/categories"
 import { WAITING_LIMITS } from "@/core/change-files"
 import { roundCurrency } from "@/core/currencies"
+import {
+	BREAKDOWN_MONTHS,
+	categoryTrend,
+	dashboardView,
+	isDashboardYear,
+	monthReport,
+} from "@/core/dashboard"
+import { COMPARISON_MONTHS } from "@/core/dashboard-tables"
 import { recordDetail, statementDetail } from "@/core/details"
 import { locationDefaults } from "@/core/locations"
 import { monthlyBudgetAmountSource, monthlyBudgetList, monthOf } from "@/core/monthly-budgets"
@@ -30,6 +38,7 @@ import {
 	showBudget,
 	showCategory,
 	showCategorySpending,
+	showMonth,
 	showMonthlyBudget,
 	showProgress,
 	showRecord,
@@ -37,6 +46,7 @@ import {
 	showRefusals,
 	showStatement,
 	showStatementDetail,
+	showTrendMonth,
 } from "@/mcp/shown"
 import {
 	type Call,
@@ -405,6 +415,103 @@ const listMonthlyBudgets = defineTool({
 	run: ({ month }, call) => monthlyBudgetsAnswer(call, month && `${month}-01`),
 })
 
+const dashboardInput = {
+	month: monthInput.optional().describe("yyyy-MM. This month when left out."),
+	monthly_budget_id: idInput
+		.optional()
+		.describe("From list_monthly_budgets. All spending when left out."),
+}
+
+/** What a Dashboard month is asked for by, checked. */
+function dashboardMonth(
+	{ view }: Call,
+	{ month, monthly_budget_id: scope }: { month?: string; monthly_budget_id?: string },
+) {
+	const day = month ? `${month}-01` : view.today
+	if (!isDashboardYear(Number(day.slice(0, 4))))
+		throw new ToolError("month: Choose a month from 2000 to 2100.")
+	if (scope !== undefined && !view.rows.monthly_budgets.some(row => row.id === scope))
+		throw missing("Monthly Budget")
+	return { month: monthOf(day), scope }
+}
+
+const MONTH_NOTES = {
+	treatments:
+		"spending is after refunds and gross_spending before them. Records with the Treatment neutral are in no total; savings and investments are only in contributions and withdrawals, not in income, spending or surplus.",
+	notStarted:
+		"This month has not started, so nothing is spent or compared yet: the amounts are its plan.",
+	over: "This month is over. It and the months in its averages count in full.",
+	allSpending:
+		"spending_plan sets all spending, with or without a Monthly Budget, against every Monthly Budget amount added up.",
+	oneBudget:
+		"spending_plan and spending_by_category are for the chosen Monthly Budget only; everything else is for all spending.",
+	leftOut: "A month with left_out_because is in no average.",
+}
+
+const underWay = (through: string) =>
+	`This month is under way: it counts Records up to ${through}, and its averages count the same days of earlier months. Later-dated Records count only in to_review and, as scheduled_spending, in forecast. A forecast adds them and spending_per_day_so_far for each day left to what is spent.`
+
+const getMonth = defineTool({
+	name: "get_month",
+	title: "Read a month",
+	description: `How one month is going, as the Dashboard shows it: income, spending and surplus against the average of the ${COMPARISON_MONTHS} months before, contributions and withdrawals, spending by Category, each Monthly Budget's use and month-end forecast, and what needs review. how_to_read says what this month's figures include. For a Budget with its own dates, use get_budget.`,
+	input: z.strictObject({
+		...dashboardInput,
+		monthly_budget_id: dashboardInput.monthly_budget_id.describe(
+			"From list_monthly_budgets. Narrows spending_plan and spending_by_category to it; the rest stays for all spending.",
+		),
+	}),
+	annotations: READ_ONLY,
+	run(input, call) {
+		const { view, privacy } = call
+		const { month, scope } = dashboardMonth(call, input)
+		const report = monthReport(view.rows, { month, scope }, view.today, view.base)
+		const { period } = report.dashboard
+		return {
+			month: month.slice(0, 7),
+			currency: view.base,
+			...showMonth(report, privacy),
+			how_to_read: period.is_future
+				? [MONTH_NOTES.notStarted]
+				: [
+						period.through ? underWay(period.through) : MONTH_NOTES.over,
+						MONTH_NOTES.treatments,
+						scope ? MONTH_NOTES.oneBudget : MONTH_NOTES.allSpending,
+						...(report.compared.every(month => month.included)
+							? []
+							: [MONTH_NOTES.leftOut]),
+					],
+		}
+	},
+})
+
+const getCategoryTrend = defineTool({
+	name: "get_category_trend",
+	title: "Read the Category trend",
+	description: `Spending by Category in a month and the ${BREAKDOWN_MONTHS} before it, oldest first, with no refund taken off. Earlier months count in full; a month under way counts up to today, so it is not comparable day for day: get_month compares like with like. A month with left_out_because has no figures.`,
+	input: z.strictObject(dashboardInput),
+	annotations: READ_ONLY,
+	run(input, call) {
+		const { view, privacy } = call
+		const { month, scope } = dashboardMonth(call, input)
+		if (month > view.today)
+			throw new ToolError("month: This month has not started, so it has no trend yet.")
+		const { dashboard, scopedBudgetIds } = dashboardView(
+			view.rows,
+			{ month, scope },
+			view.today,
+			view.base,
+		)
+		return {
+			currency: view.base,
+			through: dashboard.period.through,
+			months: categoryTrend(dashboard.comparison_history, scopedBudgetIds).map(month =>
+				showTrendMonth(month, privacy),
+			),
+		}
+	},
+})
+
 export const READ_TOOLS = [
 	workspaceInfo,
 	searchRecords,
@@ -416,4 +523,6 @@ export const READ_TOOLS = [
 	getBudget,
 	listCategories,
 	listMonthlyBudgets,
+	getMonth,
+	getCategoryTrend,
 ]

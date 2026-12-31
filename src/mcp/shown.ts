@@ -1,17 +1,27 @@
-// Owns: what an assistant is sent of each kind of row, and of how the workspace stands with Drive.
+// Owns: what an assistant is sent of each kind of row, of a Dashboard month, and of how the workspace stands
+// with Drive.
 // Invariants: an Account shows its name, bank and reference, never its id; a Category's id is made from its
 // name, so it is masked like one.
 
+import { DateTime } from "luxon"
 import type { AccountActivity } from "@/core/accounts"
+import { type AnalyticsSummary, netWithdrawals } from "@/core/analytics"
 import type { budgetCategorySpending, budgetList, budgetProgress } from "@/core/budgets"
 import type { categoryList } from "@/core/categories"
 import type { Refusal } from "@/core/change-files"
 import { type Currency, heldMoney, type Money } from "@/core/currencies"
+import {
+	type categoryTrend,
+	monthlyBudgetTotals,
+	type monthReport,
+	unbudgetedSpending,
+} from "@/core/dashboard"
+import type { ComparisonMonth } from "@/core/dashboard-tables"
 import type { RecordDetail, StatementDetail } from "@/core/details"
 import type { monthlyBudgetList } from "@/core/monthly-budgets"
 import type { AccountRow } from "@/core/rows"
 import type { LocationPart } from "@/lib/locations"
-import { sending } from "@/mcp/fields"
+import { named, sending } from "@/mcp/fields"
 import type { Privacy } from "@/mcp/privacy"
 import type { View } from "@/mcp/workspace"
 import type {
@@ -276,6 +286,222 @@ export const showCategorySpending = sending<ReturnType<typeof budgetCategorySpen
 	outflow: "hidden",
 	refunds: "hidden",
 	records: "sent",
+})
+
+const centsFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 2, useGrouping: false })
+
+/** To cents, as the Dashboard's money text rounds: an average may end in half a cent. */
+const cents = (value: number) => Number(centsFormat.format(value)) + 0
+const percent = (value: number) => Number(value.toFixed(1)) + 0
+
+type Report = ReturnType<typeof monthReport>
+type Comparison = Report["dashboard"]["comparison"]
+type Projection = Report["pace"]["projection"]
+
+const monthTotals = sending<AnalyticsSummary>({
+	income: cents,
+	spending: cents,
+	gross_spending: cents,
+	refunds: cents,
+	surplus: cents,
+	surplus_rate: named("surplus_percent_of_income", percent),
+	contributions: cents,
+	withdrawals: cents,
+	incomplete_income: "hidden",
+	incomplete_spending: "hidden",
+	incomplete_gross_spending: "hidden",
+	incomplete_refunds: "hidden",
+	incomplete_count: "hidden",
+	unbudgeted_count: "hidden",
+	daily: "hidden",
+	categories: "hidden",
+	monthlyBudgets: "hidden",
+})
+
+const amounts = sending<Comparison["income"]>({ average: cents, difference: cents })
+const points = sending<Comparison["surplus_rate"]>({ average: percent, difference: percent })
+const comparison = sending<Comparison>({
+	count: named("months_averaged", "sent"),
+	income: amounts,
+	spending: amounts,
+	surplus: amounts,
+	surplus_rate: named("surplus_percent_of_income", points),
+})
+
+const comparedMonth = sending<ComparisonMonth>({
+	start: named("month", (day: string) => day.slice(0, 7)),
+	month: "hidden",
+	included: "hidden",
+	reason: "hidden",
+	items: "hidden",
+	summary: "hidden",
+})
+const leftOut = ({ included, reason }: { included: boolean; reason: string }) => ({
+	left_out_because: included ? null : reason,
+})
+const showComparedMonth = (month: ComparisonMonth, privacy: Privacy) => ({
+	...comparedMonth(month, privacy),
+	...leftOut(month),
+	income: cents(month.summary.income),
+	spending: cents(month.summary.spending),
+	surplus: cents(month.summary.surplus),
+})
+
+const amountForecast = sending<NonNullable<Projection["monthly_budget"]>>({
+	id: "hidden",
+	name: "hidden",
+	amount: "hidden",
+	spent: "hidden",
+	projected: "hidden",
+	usage_pace: "hidden",
+	amount_pace: "hidden",
+	remaining: named("amount_left_after_scheduled", cents),
+	recommended_pace: named("spending_per_day_to_stay_within_amount", cents),
+})
+const forecast = sending<Projection>({
+	available: "hidden",
+	daily_spending: named("spending_per_day_so_far", cents),
+	remaining_days: named("days_left", "sent"),
+	scheduled_spending: cents,
+	projected_spending: named("forecast_month_end_spending", cents),
+	monthly_budget: "hidden",
+})
+const showForecast = (projection: Projection, privacy: Privacy) =>
+	projection.available
+		? {
+				...forecast(projection, privacy),
+				...(projection.monthly_budget &&
+					amountForecast(projection.monthly_budget, privacy)),
+			}
+		: null
+
+const monthBudget = sending<Report["monthlyBudgets"][number]>({
+	id: "plain",
+	name: "text",
+	color: "hidden",
+	display_order: "hidden",
+	archived: "sent",
+	amount: "sent",
+	spending: cents,
+	remaining: named("amount_left", cents),
+	comparison: named("spending_difference_from_average", cents),
+	projection: named("forecast", showForecast),
+})
+const budgetTotals = sending<ReturnType<typeof monthlyBudgetTotals>>({
+	planned: named("amount", cents),
+	spending: cents,
+	withoutAmount: named("spending_without_an_amount", cents),
+	overspend: named("spending_over_amounts", cents),
+})
+
+const highestDay = sending<NonNullable<Report["pace"]["highestSpendingDay"]>>({
+	date: "plain",
+	spending: cents,
+})
+const spendingPlan = sending<Report["pace"]>({
+	forecast: "hidden",
+	singleBudget: "hidden",
+	series: "hidden",
+	paceMonthlyBudget: named("amount", (budget: { amount: number | null }) => budget.amount),
+	spending: "sent",
+	remaining: named("amount_left", "sent"),
+	highestSpendingDay: named("highest_spending_day", highestDay),
+	completedMonth: named(
+		"spending_per_day",
+		(month: { spending_per_day: number }) => month.spending_per_day,
+	),
+	projection: named("forecast", showForecast),
+})
+
+const monthCategory = sending<Report["scopedCategories"][number]>({
+	id: "text",
+	name: "text",
+	icon: "hidden",
+	color: "hidden",
+	spending: cents,
+	outflow: named("gross_spending", cents),
+	refunds: cents,
+	records: "sent",
+	share: named("percent_of_gross_spending", percent),
+	comparison: named("spending_difference_from_average", cents),
+	monthly_budget_spending: "hidden",
+	monthly_budget_outflow: "hidden",
+	monthly_budget_refunds: "hidden",
+	monthly_budget_records: "hidden",
+	baseline_monthly_budget_spending: "hidden",
+})
+
+const review = sending<Report["dashboard"]["review"]>({
+	incomplete_records: "sent",
+	pending_statements: "sent",
+	unallocated_statements: "sent",
+})
+
+/** A month as the Dashboard shows it: one that has not started has only its plan. */
+export function showMonth(report: Report, privacy: Privacy) {
+	const { dashboard, compared, monthlyBudgets, scopedCategories } = report
+	const { period, summary } = dashboard
+	const plan = {
+		through: period.through,
+		later_dated_records: dashboard.future_records_count,
+		monthly_budgets: monthlyBudgets.map(budget =>
+			monthBudget(period.is_future ? { ...budget, comparison: null } : budget, privacy),
+		),
+		monthly_budget_totals: {
+			...budgetTotals(monthlyBudgetTotals(monthlyBudgets), privacy),
+			unbudgeted_spending: cents(unbudgetedSpending(dashboard.categories)),
+		},
+	}
+	if (period.is_future) return { status: "not_started", ...plan }
+	return {
+		status: period.is_current ? "under_way" : "over",
+		...plan,
+		totals: {
+			...monthTotals(summary, privacy),
+			net_withdrawals: netWithdrawals(summary).net,
+		},
+		compared_with_average: comparison(dashboard.comparison, privacy),
+		earlier_months: compared.map(month => showComparedMonth(month, privacy)).reverse(),
+		spending_plan: spendingPlan(report.pace, privacy),
+		spending_by_category: scopedCategories.map(category => monthCategory(category, privacy)),
+		to_review: {
+			...review(dashboard.review, privacy),
+			unbudgeted_spending_records: summary.unbudgeted_count,
+		},
+	}
+}
+
+type TrendMonth = ReturnType<typeof categoryTrend>[number]
+
+const trendCategory = sending<TrendMonth["categories"][number]>({
+	id: "text",
+	name: "text",
+	icon: "hidden",
+	color: "hidden",
+	spending: named("gross_spending", cents),
+	records: "sent",
+	monthly_budget_spending: "hidden",
+	monthly_budget_records: "hidden",
+})
+const trendMonth = sending<TrendMonth>({
+	month: (label: string) =>
+		DateTime.fromFormat(label, "MMM yyyy", { zone: "utc" }).toFormat("yyyy-MM"),
+	included: "hidden",
+	reason: "hidden",
+	current: "hidden",
+	total: "hidden",
+	categories: "hidden",
+})
+
+export const showTrendMonth = (month: TrendMonth, privacy: Privacy) => ({
+	...trendMonth(month, privacy),
+	...leftOut(month),
+	gross_spending: month.included ? cents(month.total) : null,
+	categories: month.included
+		? [...month.categories]
+				.sort((a, b) => b.spending - a.spending)
+				.map(category => trendCategory(category, privacy))
+		: [],
 })
 
 const showRefusal = sending<Refusal>({

@@ -1,0 +1,13 @@
+diff --git a/src/mcp/shown.ts b/src/mcp/shown.ts
+index 13107aae..1151d454 100644
+--- a/src/mcp/shown.ts
++++ b/src/mcp/shown.ts
+@@ -336,7 +336,7 @@ const comparedMonth = sending<ComparisonMonth>({
+ 	summary: "hidden",
+ })
+ const leftOut = ({ included, reason }: { included: boolean; reason: string }) => ({
+-	left_out_because: included ? null : reason,
++	left_out_because: included ? null : null,
+ })
+ const showComparedMonth = (month: ComparisonMonth, privacy: Privacy) => ({
+ 	...comparedMonth(month, privacy),
