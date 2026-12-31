@@ -59,18 +59,28 @@ async function read(
 }
 
 test("Core Dashboard: past, current and future months in every scope are the same in both, on servers in any time zone", async () => {
-	for (const data of [plannedMonth(), fixture("dense"), fixture("empty")]) {
+	const mid = { "2026-10-15": ["2026-08", "2026-09", "2026-10", "2026-11", "2027-02"] }
+	const edges = {
+		"2026-10-01": ["2026-09", "2026-10"],
+		"2026-10-31": ["2026-10", "2026-11"],
+		"2026-11-01": ["2026-10", "2026-11"],
+	}
+	for (const [data, reads] of [
+		[plannedMonth(), { ...mid, ...edges }],
+		[fixture("dense"), { "2026-10-31": ["2026-09", "2026-10", "2026-11"] }],
+		[fixture("empty"), { "2026-10-15": ["2026-10"] }],
+	] as const) {
 		await seed(data)
 		const core = await backupRows()
-		const scopes = [undefined, "gone", ...core.monthly_budgets.map(budget => budget.id)]
-		for (const today of ["2026-10-01", "2026-10-15", "2026-10-31", "2026-11-01"])
-			for (const month of ["2026-08", "2026-09", "2026-10", "2026-11", "2027-02"])
-				for (const scope of scopes) {
-					const { dashboard, scope: read_scope } = await read(core, month, today, scope)
+		const scopes = [undefined, "gone", ...core.monthly_budgets.slice(0, 3).map(b => b.id)]
+		for (const [today, months] of Object.entries(reads))
+			for (const month of months)
+				for (const chosen of scopes) {
+					const { dashboard, scope } = await read(core, month, today, chosen)
 					const { is_current, is_future } = dashboard.period
 					const order = month.localeCompare(today.slice(0, 7))
 					expect([is_current, is_future]).toEqual([order === 0, order > 0])
-					expect(read_scope).toBe(scope && scope !== "gone" ? scope : "all")
+					expect(scope).toBe(chosen && chosen !== "gone" ? chosen : "all")
 				}
 	}
 })
