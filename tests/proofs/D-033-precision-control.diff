@@ -1,8 +1,8 @@
-diff --git a/src/logic/dashboard-pace.ts b/src/logic/dashboard-pace.ts
-index 956092bb..c64681c7 100644
---- a/src/logic/dashboard-pace.ts
-+++ b/src/logic/dashboard-pace.ts
-@@ -417,7 +417,7 @@ export function buildProjection(
+diff --git a/src/core/dashboard-pace.ts b/src/core/dashboard-pace.ts
+index 581fc7bd..b67ddc77 100644
+--- a/src/core/dashboard-pace.ts
++++ b/src/core/dashboard-pace.ts
+@@ -450,7 +450,7 @@ export function buildProjection(
  		: 0
  	return {
  		available: true,

@@ -1054,7 +1054,8 @@ const STABLE = new Set(
 	listBudgets getBudget createBudget updateBudget deleteBudget attachBudgetRecords detachBudgetRecords
 	budgetProgress budgetSpent budgetCategorySpending
 	listMonthlyBudgets upsertMonthlyBudget getMonthlyBudgetAmountSource defaultAmountFor
-	getDashboardView getMonthlyRecords parseMonthlyFilters monthStart BREAKDOWN_MONTHS contribution summarize
+	getDashboardView dashboardView monthReport categoryTrend monthlyBudgetTotals unbudgetedSpending
+	grossSpending spendingShare netWithdrawals getMonthlyRecords parseMonthlyFilters monthStart BREAKDOWN_MONTHS contribution summarize
 	compareRecords
 	listCategories createCategory updateCategory deleteCategory listCategoryIconNames listLocationTree
 	loadLocations getSettings updateSettings

@@ -1,0 +1,13 @@
+diff --git a/src/core/dashboard.ts b/src/core/dashboard.ts
+index 9931f6ad..deeeb892 100644
+--- a/src/core/dashboard.ts
++++ b/src/core/dashboard.ts
+@@ -115,7 +115,7 @@ export function monthReport(
+ 			projection: scopePace(
+ 				month.date,
+ 				month.tables,
+-				scopeMonth(month.date, month.today, month.tables, budget.id),
++				month.all,
+ 			).projection,
+ 		})),
+ 	}

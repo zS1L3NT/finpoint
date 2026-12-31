@@ -1,0 +1,13 @@
+diff --git a/src/core/dashboard.ts b/src/core/dashboard.ts
+index 9931f6ad..19b5866f 100644
+--- a/src/core/dashboard.ts
++++ b/src/core/dashboard.ts
+@@ -155,7 +155,7 @@ export function categoryTrend(months: SpendingHistoryMonth[], monthlyBudgetIds:
+ 		return {
+ 			...month,
+ 			categories,
+-			total: month.included ? categories.reduce((sum, c) => sum + c.spending, 0) : 0,
++			total: categories.reduce((sum, c) => sum + c.spending, 0),
+ 		}
+ 	})
+ }

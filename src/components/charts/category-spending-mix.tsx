@@ -2,6 +2,7 @@ import Link from "next/link"
 import { UiIcon } from "@/components/icon"
 import { themeColor } from "@/lib/palette"
 import { formatCurrency } from "@/lib/utils"
+import { grossSpending, spendingShare } from "@/logic/analytics"
 
 export default function CategorySpendingMix({
 	categories,
@@ -25,7 +26,7 @@ export default function CategorySpendingMix({
 	limit?: number
 	footnote?: string | null
 }) {
-	const total = categories.reduce((sum, category) => sum + category.outflow, 0)
+	const total = grossSpending(categories)
 	const rows = categories
 		.filter(category => category.records > 0)
 		.sort((a, b) => b.outflow - a.outflow)
@@ -52,7 +53,7 @@ export default function CategorySpendingMix({
 			) : null}
 			{rows.slice(0, limit).map(category => {
 				const value = category.outflow
-				const share = total > 0 ? (value / total) * 100 : 0
+				const share = spendingShare(value, total) ?? 0
 				return (
 					<Link
 						key={category.id}

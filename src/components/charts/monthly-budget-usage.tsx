@@ -4,6 +4,7 @@ import { useId, useState } from "react"
 import { formatChartCurrency } from "@/lib/chart-currency"
 import { themeColor } from "@/lib/palette"
 import { cn, formatCurrency } from "@/lib/utils"
+import { monthlyBudgetTotals } from "@/logic/dashboard"
 
 type MonthlyBudgetUsageItem = {
 	id: string
@@ -33,17 +34,7 @@ export default function MonthlyBudgetUsage({
 		? (hovered ?? selected)
 		: null
 	const item = budgets.find(budget => budget.id === active)
-	const planned = budgets.reduce((sum, budget) => sum + Math.max(budget.amount ?? 0, 0), 0)
-	const spending = budgets.reduce((sum, budget) => sum + budget.spending, 0)
-	const withoutAmount = budgets.reduce(
-		(sum, budget) => sum + (budget.amount === null ? budget.spending : 0),
-		0,
-	)
-	const overspend = budgets.reduce(
-		(sum, budget) =>
-			sum + (budget.amount === null ? 0 : Math.max(budget.spending - budget.amount, 0)),
-		0,
-	)
+	const { planned, spending, withoutAmount, overspend } = monthlyBudgetTotals(budgets)
 	let angle = -90
 	const segments = budgets
 		.filter(budget => (budget.amount ?? 0) > 0)

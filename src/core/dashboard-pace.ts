@@ -5,20 +5,21 @@
 // Budget line is named Total (D-034); sums go through analytics.ts, not local maths.
 
 import { DateTime } from "luxon"
-import { round2 } from "@/lib/utils"
 import {
 	type AnalyticsRecord,
 	type AnalyticsSummary,
 	contribution,
 	summarize,
-} from "@/logic/analytics"
+} from "@/core/analytics"
 import {
 	buildMonthlyBudgets,
 	comparisonSummaries,
+	type DashboardTables,
 	inScope,
-	type LoadedTables,
+	monthPeriod,
 	type ScopedMonth,
-} from "@/logic/dashboard-tables"
+} from "@/core/dashboard-tables"
+import { round2 } from "@/lib/utils"
 
 export type CashflowHistoryMonth = {
 	month: string
@@ -27,15 +28,10 @@ export type CashflowHistoryMonth = {
 	surplus: number[]
 }
 
-export type PaceForecast = Awaited<ReturnType<typeof buildPaceView>>["forecast"]
+export type PaceForecast = ReturnType<typeof buildPaceView>["forecast"]
 
-export function buildPaceView(
-	date: DateTime,
-	today: DateTime,
-	tables: LoadedTables,
-	month: ScopedMonth,
-	daily: ReturnType<typeof getMonthlyBudgetDaily>,
-) {
+/** What a scope is planned to spend, and where its spending so far leads by the end of the month. */
+export function scopePace(date: DateTime, tables: DashboardTables, month: ScopedMonth) {
 	const { scope, scopeIds, isCurrent, isFuture, actualEnd, summary, futureSummary, included } =
 		month
 
@@ -71,6 +67,24 @@ export function buildPaceView(
 		isCurrent,
 		isFuture,
 		actualEnd.day ?? 1,
+	)
+
+	return { scopedMonthlyBudgetRows, monthlyBudgetsBuilt, pace, projection }
+}
+
+export function buildPaceView(
+	date: DateTime,
+	today: DateTime,
+	tables: DashboardTables,
+	month: ScopedMonth,
+	daily: ReturnType<typeof getMonthlyBudgetDaily>,
+) {
+	const { scope, scopeIds, isCurrent, isFuture, actualEnd, summary, futureSummary, included } =
+		month
+	const { scopedMonthlyBudgetRows, monthlyBudgetsBuilt, pace, projection } = scopePace(
+		date,
+		tables,
+		month,
 	)
 
 	const series = buildSeries(
@@ -148,10 +162,10 @@ export function buildPaceView(
 }
 
 function forecastBudgets(
-	tables: LoadedTables,
+	tables: DashboardTables,
 	month: ScopedMonth,
 	daily: ReturnType<typeof getMonthlyBudgetDaily>,
-	scopedMonthlyBudgetRows: LoadedTables["monthlyBudgetRows"],
+	scopedMonthlyBudgetRows: DashboardTables["monthlyBudgetRows"],
 	monthlyBudgetsBuilt: ReturnType<typeof buildMonthlyBudgets>,
 ) {
 	const { scopeIds, futureRecords } = month
@@ -213,7 +227,7 @@ function dailyByDay(daily: AnalyticsSummary["daily"]) {
 function budgetForecasts(
 	date: DateTime,
 	today: DateTime,
-	tables: LoadedTables,
+	tables: DashboardTables,
 	month: ScopedMonth,
 	budgets: ReturnType<typeof forecastBudgets>,
 ) {
@@ -255,13 +269,12 @@ function budgetForecasts(
 export function getMonthlyBudgetDaily(
 	date: DateTime,
 	today: DateTime,
-	tables: LoadedTables,
+	tables: DashboardTables,
 ): {
 	rows: Record<string, number | null>[]
 	monthlyBudgets: { id: string; name: string; color: string }[]
 } {
-	const isCurrent = date.hasSame(today, "month")
-	const isFuture = date.startOf("month") > today.startOf("month")
+	const { isCurrent, isFuture } = monthPeriod(date, today)
 	const daysInMonth = date.daysInMonth ?? 30
 	const elapsed = isFuture ? 0 : isCurrent ? (today.day ?? daysInMonth) : daysInMonth
 
@@ -315,7 +328,7 @@ export function getMonthlyBudgetDaily(
 export function buildCashflowHistory(
 	date: DateTime,
 	today: DateTime,
-	tables: LoadedTables,
+	tables: DashboardTables,
 	scopeIds: string[] | null,
 ): CashflowHistoryMonth[] {
 	return comparisonSummaries(date, today, false, tables, scopeIds)
@@ -325,7 +338,7 @@ export function buildCashflowHistory(
 			let income = 0
 			const days = dailyByDay(month.summary.daily)
 			const cumulative = Array.from(
-				{ length: DateTime.fromISO(month.start).daysInMonth ?? 30 },
+				{ length: DateTime.fromISO(month.start, { zone: "utc" }).daysInMonth ?? 30 },
 				(_, day) => {
 					const entry = days[day + 1]
 					spending += entry?.spending ?? 0

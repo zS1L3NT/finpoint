@@ -37,8 +37,8 @@ import { useStagedMount } from "@/hooks/use-staged-mount"
 import { useUrlParams } from "@/hooks/use-url-params"
 import { themeColor } from "@/lib/palette"
 import { cn, formatCurrency, pluralize } from "@/lib/utils"
-import type { AnalyticsSummary } from "@/logic/analytics"
-import { getDashboardView, type TrendMonth } from "@/logic/dashboard"
+import { type AnalyticsSummary, netWithdrawals } from "@/logic/analytics"
+import { getDashboardView, type TrendMonth, unbudgetedSpending } from "@/logic/dashboard"
 import { hasWorkspaceActivity, loadDemoWorkspace } from "@/logic/workspace"
 import { pathAllocator, pathImporter, pathStatements } from "@/routes"
 
@@ -238,11 +238,7 @@ const DashboardBody = memo(function DashboardBody({
 					<CardContent className="flex flex-1 flex-col">
 						<MonthlyBudgetUsage
 							budgets={budgets}
-							unbudgeted={data.categories.reduce(
-								(sum, category) =>
-									sum + (category.monthly_budget_spending.unbudgeted ?? 0),
-								0,
-							)}
+							unbudgeted={unbudgetedSpending(data.categories)}
 							selected={budgets.some(budget => budget.id === scope) ? scope : null}
 							onSelect={setScope}
 							edit={budget => (
@@ -546,8 +542,7 @@ function SummaryBand({
 
 function InvestmentRow({ summary }: { summary: AnalyticsSummary }) {
 	const sheet = useRecordsSheet()
-	const net = Math.round((summary.withdrawals - summary.contributions) * 100) / 100
-	const rate = summary.income > 0 ? (net / summary.income) * 100 : null
+	const { net, rate } = netWithdrawals(summary)
 	return (
 		<section className="grid gap-4" aria-labelledby="investment-title">
 			<div>

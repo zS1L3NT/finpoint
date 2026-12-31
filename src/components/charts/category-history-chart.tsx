@@ -9,11 +9,13 @@ import { UiIcon } from "@/components/icon"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { themeColor } from "@/lib/palette"
 import { cn, formatCurrency } from "@/lib/utils"
-import { BREAKDOWN_MONTHS, type SpendingHistoryMonth } from "@/logic/dashboard"
+import { grossSpending } from "@/logic/analytics"
+import { BREAKDOWN_MONTHS, categoryTrend, type SpendingHistoryMonth } from "@/logic/dashboard"
 
 type SpendingSeries = SpendingHistoryMonth["categories"][number]
 type ChartSeries = SpendingSeries & { key: string; members: SpendingSeries[]; total: number }
-type ChartMonth = SpendingHistoryMonth & {
+type CategoryMonth = ReturnType<typeof categoryTrend>[number]
+type ChartMonth = CategoryMonth & {
 	seriesValues: Record<string, number>
 	seriesDetails: Record<string, SpendingSeries[]>
 }
@@ -41,37 +43,11 @@ export default function CategoryHistoryChart({
 	// Kept by month, not position: the months shift when the displayed month changes.
 	const [picked, setPicked] = useState<string | null>(null)
 	const [expanded, setExpanded] = useState<string | null>(null)
-	const scopedMonths = months.map(month => ({
-		...month,
-		categories: month.categories
-			.map(category => ({
-				...category,
-				spending:
-					monthlyBudgetIds === null
-						? category.spending
-						: monthlyBudgetIds.reduce(
-								(sum, id) => sum + (category.monthly_budget_spending[id] ?? 0),
-								0,
-							),
-				records:
-					monthlyBudgetIds === null
-						? category.records
-						: monthlyBudgetIds.reduce(
-								(sum, id) => sum + (category.monthly_budget_records[id] ?? 0),
-								0,
-							),
-			}))
-			.filter(category => category.spending > 0),
-	}))
+	const scopedMonths = categoryTrend(months, monthlyBudgetIds)
 	const allSeries = aggregateSeries(scopedMonths.filter(month => month.included))
 	const series = prepareSeries(allSeries)
 	const chartData = prepareMonths(scopedMonths, series)
-	const totalSpending = chartData.reduce(
-		(sum, month) =>
-			sum +
-			Object.values(month.seriesValues).reduce((subtotal, value) => subtotal + value, 0),
-		0,
-	)
+	const totalSpending = chartData.reduce((sum, month) => sum + month.total, 0)
 	const config = Object.fromEntries(
 		series.map(item => [item.key, { label: item.name, color: themeColor(item.color) }]),
 	)
@@ -111,12 +87,7 @@ export default function CategoryHistoryChart({
 							<p className="mb-2 flex justify-between gap-4 px-2 text-xs font-medium">
 								<span>{shown.month} · selected month</span>
 								<span className="tabular-nums">
-									{formatCurrency(
-										categories.reduce(
-											(sum, category) => sum + category.outflow,
-											0,
-										),
-									)}
+									{formatCurrency(grossSpending(categories))}
 								</span>
 							</p>
 							<CategorySpendingMix
@@ -192,7 +163,7 @@ export default function CategoryHistoryChart({
 											<span className="font-medium">{month.month}</span>
 											<span className="text-muted-foreground tabular-nums">
 												{month.included
-													? `Total ${formatCurrency(monthTotal(month))}`
+													? `Total ${formatCurrency(month.total)}`
 													: "Unavailable"}
 											</span>
 										</>
@@ -277,7 +248,7 @@ function prepareSeries(items: (SpendingSeries & { total: number })[]): ChartSeri
 	return ranked
 }
 
-function prepareMonths(months: SpendingHistoryMonth[], series: ChartSeries[]): ChartMonth[] {
+function prepareMonths(months: CategoryMonth[], series: ChartSeries[]): ChartMonth[] {
 	return months.map(month => {
 		const items = month.categories
 		const seriesValues: Record<string, number> = {}
@@ -319,10 +290,6 @@ function MonthTick({ month }: { month?: ChartMonth }) {
 	)
 }
 
-function monthTotal(month: ChartMonth) {
-	return Object.values(month.seriesValues).reduce((sum, value) => sum + value, 0)
-}
-
 function MonthBreakdown({
 	month,
 	config,
@@ -334,7 +301,7 @@ function MonthBreakdown({
 	recordHref: (ids: string, at: DateTime) => string
 	limit?: number
 }) {
-	const total = monthTotal(month)
+	const { total } = month
 	const entries = Object.entries(month.seriesValues)
 		.filter(([, value]) => value > 0)
 		.sort(([, a], [, b]) => b - a)

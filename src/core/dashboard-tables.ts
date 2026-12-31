@@ -1,29 +1,30 @@
-// Owns: the one load of tables a Dashboard view reads, and the month, scope and comparison slices
-// every Dashboard section is built from.
+// Owns: the tables a Dashboard view is built from, indexed once, and the month, scope and comparison
+// slices every Dashboard section is built from.
 // Invariants: a Record's incompleteness comes from incomplete-records.ts; coverage is a fact about
-// a month, so it looks at every Record, not the scoped ones; records keep primary-key order within
-// each month bucket.
+// a month, so it looks at every Record, not the scoped ones; records keep the order of the rows within
+// each month bucket; every date is a day in UTC, so no time zone or clock change moves one.
 
 import type { DateTime } from "luxon"
-import { amountFor } from "@/core/monthly-budgets"
-import {
-	type AnalyticsMonthRow,
-	type CategoryRow,
-	db,
-	type MonthlyBudgetAmountRow,
-	type MonthlyBudgetDefaultRow,
-	type MonthlyBudgetRow,
-	type StatementRow,
-} from "@/data/db"
-import { round2 } from "@/lib/utils"
-import { type AnalyticsRecord, type AnalyticsSummary, summarize } from "@/logic/analytics"
+import { type AnalyticsRecord, type AnalyticsSummary, summarize } from "@/core/analytics"
+import type { Currency } from "@/core/currencies"
 import {
 	type AllocationTally,
 	isIncompleteRecord,
 	tallyAllocations,
-} from "@/logic/incomplete-records"
-import { resolveRecordChoices } from "@/logic/record-choices"
-import { type StatementTotals, tallyStatementAllocations } from "@/logic/statement-enrichment"
+} from "@/core/incomplete-records"
+import { amountFor } from "@/core/monthly-budgets"
+import { resolveRecordChoices } from "@/core/record-choices"
+import type {
+	AnalyticsMonthRow,
+	CategoryRow,
+	MonthlyBudgetAmountRow,
+	MonthlyBudgetDefaultRow,
+	MonthlyBudgetRow,
+	StatementRow,
+	Tables,
+} from "@/core/rows"
+import { type StatementTotals, tallyStatementAllocations } from "@/core/statement-allocations"
+import { round2 } from "@/lib/utils"
 
 export const COMPARISON_MONTHS = 2
 export const ISO_DAY = "yyyy-MM-dd"
@@ -44,7 +45,20 @@ export function inRange(datetime: string, start: string, end: string): boolean {
 	return day >= start && day <= end
 }
 
-export type LoadedTables = {
+export type DashboardRows = Pick<
+	Tables,
+	| "records"
+	| "allocations"
+	| "analytics_months"
+	| "categories"
+	| "monthly_budgets"
+	| "monthly_budget_amounts"
+	| "monthly_budget_defaults"
+	| "statements"
+	| "accounts"
+>
+
+export type DashboardTables = {
 	byMonth: Map<string, ResolvedRecord[]>
 	analyticsByMonth: Map<string, AnalyticsRecord[]>
 	statements: StatementRow[]
@@ -60,46 +74,13 @@ export type LoadedTables = {
 	comparisonCache: Map<string, ComparisonMonth>
 }
 
-export async function loadDashboardTables(
+export function dashboardTables(
+	rows: DashboardRows,
 	date: DateTime,
 	historyMonths: number,
-): Promise<LoadedTables> {
-	const [
-		allRecords,
-		allocations,
-		coverages,
-		categories,
-		monthlyBudgets,
-		amounts,
-		defaults,
-		statements,
-		accounts,
-	] = await db.transaction(
-		"r",
-		[
-			db.records,
-			db.allocations,
-			db.analytics_months,
-			db.categories,
-			db.monthly_budgets,
-			db.monthly_budget_amounts,
-			db.monthly_budget_defaults,
-			db.statements,
-			db.accounts,
-		],
-		async () =>
-			Promise.all([
-				db.records.toArray(),
-				db.allocations.toArray(),
-				db.analytics_months.toArray(),
-				db.categories.toArray(),
-				db.monthly_budgets.toArray(),
-				db.monthly_budget_amounts.toArray(),
-				db.monthly_budget_defaults.toArray(),
-				db.statements.toArray(),
-				db.accounts.toArray(),
-			]),
-	)
+	base: Currency,
+): DashboardTables {
+	const { allocations, categories, monthly_budgets: monthlyBudgets, statements } = rows
 	const pending = new Set<string>()
 	for (const statement of statements) {
 		if (statement.is_pending === 1) pending.add(statement.id)
@@ -128,7 +109,7 @@ export async function loadDashboardTables(
 
 	const byMonth = new Map<string, ResolvedRecord[]>()
 	const analyticsByMonth = new Map<string, AnalyticsRecord[]>()
-	for (const stored of allRecords) {
+	for (const stored of rows.records) {
 		const day = stored.datetime.slice(0, 10)
 		if (day < windowStartKey || day > windowEndKey) continue
 		const category = categoryMap.get(stored.category_id)
@@ -168,15 +149,15 @@ export async function loadDashboardTables(
 		byMonth,
 		analyticsByMonth,
 		statements,
-		closedAccountIds: new Set(accounts.filter(a => a.closed_at).map(a => a.id)),
-		statementTotals: tallyStatementAllocations(allocations),
+		closedAccountIds: new Set(rows.accounts.filter(a => a.closed_at).map(a => a.id)),
+		statementTotals: tallyStatementAllocations(allocations, base),
 		allocated,
 		categories: categoryMap,
 		monthlyBudgets: monthlyBudgetMap,
 		monthlyBudgetRows: monthlyBudgets,
-		amounts,
-		defaults,
-		coverages: new Map(coverages.map(c => [c.month, c])),
+		amounts: rows.monthly_budget_amounts,
+		defaults: rows.monthly_budget_defaults,
+		coverages: new Map(rows.analytics_months.map(c => [c.month, c])),
 		comparisonCache: new Map(),
 	}
 }
@@ -185,11 +166,16 @@ export function inScope(monthlyBudgetId: string | null, scopeIds: string[] | nul
 	return scopeIds === null || (monthlyBudgetId !== null && scopeIds.includes(monthlyBudgetId))
 }
 
+export const monthPeriod = (date: DateTime, today: DateTime) => ({
+	isCurrent: date.hasSame(today, "month"),
+	isFuture: date.startOf("month") > today.startOf("month"),
+})
+
 export function comparisonSummaries(
 	date: DateTime,
 	today: DateTime,
 	isCurrent: boolean,
-	tables: LoadedTables,
+	tables: DashboardTables,
 	scopeIds: string[] | null,
 	months = COMPARISON_MONTHS,
 ): ComparisonMonth[] {
@@ -243,10 +229,14 @@ export function comparisonSummaries(
 	return out
 }
 
-export function scopeMonth(date: DateTime, today: DateTime, tables: LoadedTables, scope: string) {
+export function scopeMonth(
+	date: DateTime,
+	today: DateTime,
+	tables: DashboardTables,
+	scope: string,
+) {
 	const scopeIds = scope === "all" ? null : [scope]
-	const isCurrent = date.hasSame(today, "month")
-	const isFuture = date.startOf("month") > today.startOf("month")
+	const { isCurrent, isFuture } = monthPeriod(date, today)
 	const actualEnd = isCurrent ? today.endOf("day") : date.endOf("month")
 	const actualEndKey = actualEnd.toFormat(ISO_DAY)
 
@@ -273,6 +263,8 @@ export function scopeMonth(date: DateTime, today: DateTime, tables: LoadedTables
 		}
 	}
 
+	const compared = comparisonSummaries(date, today, isCurrent, tables, scopeIds)
+
 	return {
 		scope,
 		scopeIds,
@@ -286,9 +278,8 @@ export function scopeMonth(date: DateTime, today: DateTime, tables: LoadedTables
 		futureRecords,
 		summary: summarize(actualRecords),
 		futureSummary: summarize(futureRecords),
-		included: comparisonSummaries(date, today, isCurrent, tables, scopeIds).filter(
-			m => m.included,
-		),
+		compared,
+		included: compared.filter(m => m.included),
 	}
 }
 

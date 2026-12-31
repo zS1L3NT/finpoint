@@ -81,6 +81,22 @@ export function contribution(treatment: AnalyticsTreatment, amount: number) {
 	}
 }
 
+/** Spending before refunds. */
+export const grossSpending = (categories: { outflow: number }[]) =>
+	categories.reduce((sum, category) => sum + category.outflow, 0)
+
+/** A percentage of gross spending, or null when there is none. */
+export const spendingShare = (outflow: number, gross: number) =>
+	gross > 0 ? (outflow / gross) * 100 : null
+
+/** What came out of savings and investments less what went in, and that as a percentage of income. */
+export function netWithdrawals(
+	summary: Pick<AnalyticsSummary, "income" | "contributions" | "withdrawals">,
+) {
+	const net = Math.round((summary.withdrawals - summary.contributions) * 100) / 100
+	return { net, rate: summary.income > 0 ? (net / summary.income) * 100 : null }
+}
+
 export type AnalyticsSummary = {
 	income: number
 	spending: number

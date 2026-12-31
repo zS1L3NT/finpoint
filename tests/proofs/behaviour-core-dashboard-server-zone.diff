@@ -1,0 +1,13 @@
+diff --git a/src/core/dashboard.ts b/src/core/dashboard.ts
+index 9931f6ad..62273abc 100644
+--- a/src/core/dashboard.ts
++++ b/src/core/dashboard.ts
+@@ -43,7 +43,7 @@ export type DashboardInput = { month: string; scope?: string }
+ /** The years whose months the Dashboard opens. */
+ export const isDashboardYear = (year: number) => year >= 2000 && year <= 2100
+ 
+-const utcDay = (day: string) => DateTime.fromISO(day, { zone: "utc" })
++const utcDay = (day: string) => DateTime.fromISO(day)
+ 
+ function openMonth(
+ 	rows: DashboardRows,

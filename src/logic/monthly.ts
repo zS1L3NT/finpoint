@@ -4,6 +4,7 @@
 // filters, since an old drill can name it.
 
 import { DateTime } from "luxon"
+import { monthPeriod } from "@/core/dashboard-tables"
 import { db } from "@/data/db"
 import { monthStart } from "@/logic/dashboard"
 import { defineFilters, type ParamSource, parseFilters } from "@/logic/filter-params"
@@ -41,7 +42,7 @@ export async function getMonthlyRecords(month: string, year: number, filters: Mo
 	const date = monthStart(month, year)
 	const now = DateTime.now()
 	const today = now.toFormat("yyyy-MM-dd")
-	const isCurrent = date.hasSame(now, "month")
+	const { isCurrent, isFuture } = monthPeriod(date, now)
 
 	const startDate = filters.start_date ?? date.toFormat("yyyy-MM-dd")
 	const endDate = filters.end_date ?? date.endOf("month").toFormat("yyyy-MM-dd")
@@ -71,7 +72,7 @@ export async function getMonthlyRecords(month: string, year: number, filters: Mo
 		year,
 		period: {
 			is_current: isCurrent,
-			is_future: date > now,
+			is_future: isFuture,
 			through: isCurrent ? today : null,
 		},
 		records: actualRecords,
