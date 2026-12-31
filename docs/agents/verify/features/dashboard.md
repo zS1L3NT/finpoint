@@ -28,7 +28,7 @@ Preconditions:
 - **Plain run.** Run `PLAYWRIGHT_SERVER=production bun run test:e2e -- tests/features/dashboard.e2e.ts tests/features/charts.e2e.ts --project=desktop --project=mobile --workers=6`. Every test passes on both projects.
 - **Motion run.** Run `PLAYWRIGHT_SERVER=production PLAYWRIGHT_ANIMATIONS=1 bun run test:e2e -- tests/features/dashboard.e2e.ts tests/features/charts.e2e.ts --workers=1`. The chart intros and sheet motion tests pass on `desktop-motion` and `mobile-motion`.
 - **One decision.** Run the same command with `--grep "(D-016)"` to run the drill guard alone. The sheet is `getByRole("dialog", { name: "Records" })`.
-- **Logic.** Run `bun test tests/logic/dashboard.test.ts tests/logic/monthly-budgets.test.ts`.
+- **Logic.** Run `bun test tests/logic/dashboard.test.ts tests/logic/core-dashboard.test.ts tests/logic/monthly-budgets.test.ts`.
 - **Proof.** Report the `N passed` line of each run.
 
 ## Gotchas
