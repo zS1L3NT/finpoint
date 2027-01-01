@@ -221,19 +221,23 @@ function Review({
 					title={preview.rows.length ? "Nothing to import" : "No Statements found"}
 					result={preview}
 				/>
-				<DialogBody>
-					<div className="flex flex-col gap-4">
-						<p className="text-sm text-muted-foreground">{nothingReason(preview)}</p>
-						{exceptionalSkipped.length ? (
+				{exceptionalSkipped.length ? (
+					<DialogBody>
+						<div className="flex flex-col gap-4">
+							<p className="text-sm text-muted-foreground">
+								{nothingReason(preview)}
+							</p>
 							<Disclosure
 								label={exceptionalSkipLabel(exceptionalSkipped)}
 								rows={exceptionalSkipped}
 								showAccount={preview.accounts.length > 1}
 							/>
-						) : null}
-					</div>
-				</DialogBody>
-				<DialogFooter>
+						</div>
+					</DialogBody>
+				) : (
+					<p className="text-sm text-muted-foreground">{nothingReason(preview)}</p>
+				)}
+				<DialogFooter className={exceptionalSkipped.length ? undefined : "py-3"}>
 					<DialogClose
 						render={
 							<Button type="button" className="max-sm:h-10">
