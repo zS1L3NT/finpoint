@@ -15,7 +15,7 @@ import {
 import { setBaseCurrency } from "@/lib/currencies"
 import { getDashboardView } from "@/logic/dashboard"
 import { getSettings, updateSettings } from "@/logic/settings"
-import { fixture, IDS } from "../fixtures"
+import { type Fixture, fixture, IDS } from "../fixtures"
 import { backupRows, bothRead, type Workspace } from "../support/core-parity"
 import { seed, workspace } from "../support/database"
 import { plannedMonth } from "../support/planned-month"
@@ -58,31 +58,37 @@ async function read(
 	return answer
 }
 
-test("Core Dashboard: past, current and future months in every scope are the same in both, on servers in any time zone", async () => {
-	const mid = { "2026-10-15": ["2026-08", "2026-09", "2026-10", "2026-11", "2027-02"] }
-	const edges = {
+/** Reads each `today`'s months in every scope, and checks which are under way or to come. */
+async function readAll(data: Fixture, todays: Record<string, string[]>) {
+	await seed(data)
+	const core = await backupRows()
+	const scopes = [undefined, "gone", ...core.monthly_budgets.slice(0, 3).map(b => b.id)]
+	for (const [today, months] of Object.entries(todays))
+		for (const month of months)
+			for (const chosen of scopes) {
+				const { dashboard, scope } = await read(core, month, today, chosen)
+				const { is_current, is_future } = dashboard.period
+				const order = month.localeCompare(today.slice(0, 7))
+				expect([is_current, is_future]).toEqual([order === 0, order > 0])
+				expect(scope).toBe(chosen && chosen !== "gone" ? chosen : "all")
+			}
+}
+
+test("Core Dashboard: past, current and future months in every scope are the same in both, on servers in any time zone", () =>
+	readAll(plannedMonth(), {
+		"2026-10-15": ["2026-08", "2026-09", "2026-10", "2026-11", "2027-02"],
+	}))
+
+test("Core Dashboard: on the first and last days of a month, every scope is the same in both, on servers in any time zone", () =>
+	readAll(plannedMonth(), {
 		"2026-10-01": ["2026-09", "2026-10"],
 		"2026-10-31": ["2026-10", "2026-11"],
 		"2026-11-01": ["2026-10", "2026-11"],
-	}
-	for (const [data, reads] of [
-		[plannedMonth(), { ...mid, ...edges }],
-		[fixture("dense"), { "2026-10-31": ["2026-09", "2026-10", "2026-11"] }],
-		[fixture("empty"), { "2026-10-15": ["2026-10"] }],
-	] as const) {
-		await seed(data)
-		const core = await backupRows()
-		const scopes = [undefined, "gone", ...core.monthly_budgets.slice(0, 3).map(b => b.id)]
-		for (const [today, months] of Object.entries(reads))
-			for (const month of months)
-				for (const chosen of scopes) {
-					const { dashboard, scope } = await read(core, month, today, chosen)
-					const { is_current, is_future } = dashboard.period
-					const order = month.localeCompare(today.slice(0, 7))
-					expect([is_current, is_future]).toEqual([order === 0, order > 0])
-					expect(scope).toBe(chosen && chosen !== "gone" ? chosen : "all")
-				}
-	}
+	}))
+
+test("Core Dashboard: a large workspace and an empty one are the same in both, on servers in any time zone", async () => {
+	await readAll(fixture("dense"), { "2026-10-31": ["2026-09", "2026-10", "2026-11"] })
+	await readAll(fixture("empty"), { "2026-10-15": ["2026-10"] })
 })
 
 test("Core Dashboard: another base currency gives the same answer in both", async () => {
