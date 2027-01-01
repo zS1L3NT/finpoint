@@ -113,11 +113,7 @@ function Connected({
 
 	return (
 		<>
-			<FormField
-				id="assistants_address"
-				label="Address for your AI app"
-				description="Add it there as a custom connector or MCP server."
-			>
+			<FormField id="assistants_address" label="MCP server address">
 				<div className="flex gap-2">
 					<Input
 						id="assistants_address"
@@ -128,26 +124,22 @@ function Connected({
 					/>
 					<Button type="button" variant="outline" onClick={() => void copy()}>
 						<UiIcon icon="lucide:copy" />
-						Copy address
+						Copy
 					</Button>
 				</div>
 			</FormField>
-			<p className="text-sm text-muted-foreground">
-				{waiting ? (
-					<>
-						<span className="font-medium text-foreground tabular-nums">
-							{pluralize(waiting, "AI change")}
-						</span>{" "}
-						waiting. Finpoint applies them when it syncs.
-					</>
-				) : (
-					"No AI changes waiting."
-				)}
-			</p>
+			{waiting ? (
+				<p className="text-sm text-muted-foreground">
+					<span className="font-medium text-foreground tabular-nums">
+						{pluralize(waiting, "AI change")}
+					</span>{" "}
+					{waiting === 1 ? "applies" : "apply"} on the next sync.
+				</p>
+			) : null}
 			{refused.length ? (
 				<section aria-labelledby="refused_changes" className="grid gap-2">
 					<h3 id="refused_changes" className="text-sm font-medium">
-						Latest changes not made
+						Changes not applied
 					</h3>
 					<ul className="grid gap-2">
 						{refused.map(({ id, operation, message, refused_at }) => (
@@ -206,37 +198,33 @@ export default function AssistantsCard({ address }: { address: string }) {
 	const body = () => {
 		switch (shown?.kind) {
 			case undefined:
+			case "off":
 				return null
 			case "disconnected":
 				return (
 					<Line
 						text={
 							<>
-								Needs Google Drive sync. Connect it in <DataLink />.
+								Connect Google Drive in <DataLink /> first.
 							</>
 						}
 					/>
 				)
 			case "offline":
-				return (
-					<Line text="You're offline, so Finpoint cannot check whether assistants are on." />
-				)
+				return <Line text="Status cannot be checked while you're offline." />
 			case "signed-out":
 				return (
 					<Line
 						text={
 							<>
-								Google sign-in has expired, so Finpoint cannot check whether
-								assistants are on. Reconnect in <DataLink />.
+								Google sign-in expired. Reconnect in <DataLink /> to check status.
 							</>
 						}
 					/>
 				)
 			case "failed":
 				return (
-					<Line
-						text={`Finpoint cannot check whether assistants are on. ${shown.message}`}
-					>
+					<Line text={`Status could not be checked. ${shown.message}`}>
 						<Button
 							type="button"
 							variant="outline"
@@ -247,16 +235,14 @@ export default function AssistantsCard({ address }: { address: string }) {
 						</Button>
 					</Line>
 				)
-			case "off":
-				return turnOn("No assistant can reach your data.", "Turn on")
 			case "outdated":
 				return turnOn(
-					"What you agreed to has changed, so assistants have stopped.",
+					"What you agreed to changed, so assistants stopped.",
 					"Review and turn on",
 				)
 			case "unreadable":
 				return turnOn(
-					"Finpoint cannot read this setting in your Drive, so assistants have stopped.",
+					"The setting in Drive is unreadable, so assistants stopped.",
 					"Turn on again",
 				)
 			case "on":
@@ -264,12 +250,14 @@ export default function AssistantsCard({ address }: { address: string }) {
 		}
 	}
 
+	const content = body()
+
 	return (
 		<Card className="gap-0 py-0">
 			<SectionHeader
 				icon="lucide:bot"
 				title="AI assistants"
-				description="Ask Claude, ChatGPT and other AI apps about your finances, or have them make changes."
+				description="Connect Claude, ChatGPT and other AI apps."
 				badge={
 					shown?.kind === "on" ? (
 						<Badge>On</Badge>
@@ -278,8 +266,19 @@ export default function AssistantsCard({ address }: { address: string }) {
 					) : null
 				}
 			/>
-			<CardContent className="grid gap-4 py-4">{body()}</CardContent>
-			{shown?.kind === "on" ? (
+			{content ? <CardContent className="grid gap-4 py-4">{content}</CardContent> : null}
+			{shown?.kind === "off" ? (
+				<CardFooter className="justify-end bg-muted/20 py-3">
+					<Button
+						ref={buttonRef}
+						type="button"
+						disabled={isBusy}
+						onClick={() => setAsking("on")}
+					>
+						{isBusy ? "Turning on…" : "Turn on"}
+					</Button>
+				</CardFooter>
+			) : shown?.kind === "on" ? (
 				<CardFooter className="justify-end border-t bg-muted/20 py-3 [.border-t]:pt-3">
 					<Button
 						ref={buttonRef}
