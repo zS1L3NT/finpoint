@@ -2198,3 +2198,19 @@ test("Expected Payments: splitting a revised total can give a friend their share
 		editor.getByRole("button", { name: "Edit Expected Payment for Jia Le" }),
 	).toBeVisible()
 })
+
+test("Expected Payments: Enter in a nested payment dialog leaves the Record unsaved", async ({
+	page,
+}) => {
+	await page.goto("/?month=October&year=2026&records=1&is_allocated=false")
+	await page.getByRole("link", { name: "Open Hawker Dinner", exact: true }).click()
+	await recordPreview(page).getByRole("button", { name: "Edit", exact: true }).click()
+	const editor = page.getByRole("dialog", { name: "Edit Record", exact: true })
+	await editor.getByRole("button", { name: "Add Expected Payment" }).click()
+	const entry = page.getByRole("dialog", { name: "Add Expected Payment" })
+	await entry.getByLabel("Amount", { exact: true }).press("Enter")
+	await expect(entry).toBeHidden()
+	await expect(editor.getByText("Expected", { exact: true })).toBeVisible()
+	await editor.getByRole("button", { name: "Cancel", exact: true }).click()
+	await expect(recordPreview(page).getByText("Mismatch", { exact: true })).toBeVisible()
+})

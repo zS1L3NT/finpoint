@@ -2019,10 +2019,13 @@ test("Expected Payments sheet: opens and closes with motion and respects reduced
 	annotation: { type: "modal", description: "src/components/sheets/expected-payments-sheet.tsx" },
 }, async ({ page }) => {
 	await openExpectedPayments(page)
-	const person = page.getByRole("button", { name: /Aaron/ })
-	await person.scrollIntoViewIfNeeded()
+	const menu = page.getByRole("button", { name: /Expected Payments/ })
+	await menu.scrollIntoViewIfNeeded()
 	await expectModalMotion(page, page.getByRole("dialog", { name: "Aaron" }), {
-		open: () => person.click(),
+		open: async () => {
+			await menu.click()
+			await page.getByRole("button", { name: /Aaron/ }).click()
+		},
 		close: () => page.keyboard.press("Escape"),
 	})
 })
@@ -2034,6 +2037,12 @@ test("Expected Payments: the Dashboard spans months and a Budget shows only its 
 	await expect(
 		page.getByRole("link", { name: "3 Incomplete Records", exact: true }),
 	).toBeVisible()
+	const menu = page.getByRole("button", { name: /Expected Payments/ })
+	await expect(menu).toContainText("+$120.00")
+	await expect(menu).toContainText("-$35.00")
+	await expect(page.getByRole("button", { name: /Aaron/ })).toHaveCount(0)
+	await menu.click()
+	await expect(page.getByText("All months", { exact: true })).toBeVisible()
 	await expect(page.getByRole("button", { name: /Aaron/ })).toBeVisible()
 	await expect(page.getByRole("button", { name: /Chloe/ })).toBeVisible()
 	await page.goto(`/budgets/${IDS.budgets.automatic}`)
@@ -2045,6 +2054,7 @@ test("Expected Payments: a smaller outgoing Statement leaves the rest outstandin
 	page,
 }) => {
 	await openExpectedPayments(page)
+	await page.getByRole("button", { name: /Expected Payments/ }).click()
 	await page.getByRole("button", { name: /Aaron/ }).click()
 	const person = page.getByRole("dialog", { name: "Aaron" })
 	await person.getByRole("checkbox", { name: "Select Hawker Dinner" }).click()

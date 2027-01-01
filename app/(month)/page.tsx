@@ -13,11 +13,12 @@ import MonthlyBudgetUsage from "@/components/charts/monthly-budget-usage"
 import SpendingCalendar from "@/components/charts/spending-calendar"
 import TotalSpendingChart from "@/components/charts/total-spending-chart"
 import MonthlyBudgetDialog from "@/components/dialogs/monthly-budget"
-import ExpectedPaymentsCard from "@/components/expected-payments-card"
+import { ExpectedPaymentsMenu } from "@/components/expected-payments-card"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import { MonthHeaderPortal } from "@/components/layout/month-header-slot"
 import { Metric as DashboardMetric, type Delta, MetricGrid } from "@/components/metric"
 import MonthlyBudgetBadge from "@/components/monthly-budget-badge"
+import ExpectedPaymentsSheet from "@/components/sheets/expected-payments-sheet"
 import RecordsSheet from "@/components/sheets/records-sheet"
 import { FILTER_CONTROL_CLASS } from "@/components/table/filter-bar"
 import { Button } from "@/components/ui/button"
@@ -82,6 +83,7 @@ export default function DashboardPage() {
 				fallbackMonth={data?.month ?? month}
 			/>
 			<RecordsSheet />
+			{expected ? <ExpectedPaymentsSheet people={expected} /> : null}
 		</div>
 	) : null
 }
@@ -174,11 +176,9 @@ const DashboardBody = memo(function DashboardBody({
 			<MonthHeaderPortal slot="controls">
 				<ScopeSelect value={scope} budgets={budgets} onChange={setScope} />
 			</MonthHeaderPortal>
-			{!period.is_future ? (
-				<MonthHeaderPortal slot="status">
-					<ReviewLinks data={data} month={dataMonth} year={dataYear} />
-				</MonthHeaderPortal>
-			) : null}
+			<MonthHeaderPortal slot="status">
+				<ReviewLinks data={data} expected={expected} month={dataMonth} year={dataYear} />
+			</MonthHeaderPortal>
 			<div
 				className={cn(
 					"grid gap-5",
@@ -273,7 +273,6 @@ const DashboardBody = memo(function DashboardBody({
 					</CardContent>
 				</Card>
 			</div>
-			{expected && <ExpectedPaymentsCard people={expected} description="All months" />}
 			{!period.is_future && stage > 0 ? (
 				<CategoryHistoryChart
 					key={`${dataMonth}-${dataYear}`}
@@ -711,16 +710,35 @@ function PaceSummary({
 	)
 }
 
-function ReviewLinks({ data, month, year }: { data: DashboardData; month: string; year: number }) {
+function ReviewLinks({
+	data,
+	expected,
+	month,
+	year,
+}: {
+	data: DashboardData
+	expected: PersonPayments[] | undefined
+	month: string
+	year: number
+}) {
 	const { handlePush } = useHistory()
 	const sheet = useRecordsSheet()
 	const date = DateTime.fromFormat(`${month} ${year}`, "MMMM yyyy")
 	const start = date.startOf("month").toISODate() ?? ""
 	const end = date.endOf("month").toISODate() ?? ""
+	const showMonthLinks = !data.period.is_future
+	const hasMonthLinks =
+		showMonthLinks &&
+		(data.review.incomplete_records > 0 ||
+			data.review.pending_statements > 0 ||
+			data.review.unallocated_statements > 0 ||
+			data.summary.unbudgeted_count > 0)
+	const hasExpected = !!expected?.length
+	if (!hasMonthLinks && !hasExpected) return null
 	// Keep the hit area steady: shrinking a pressed link loses clicks near its edges.
 	return (
 		<div className="flex flex-wrap items-center gap-2" aria-label="Review this month">
-			{data.review.incomplete_records > 0 ? (
+			{showMonthLinks && data.review.incomplete_records > 0 ? (
 				<Button
 					variant="outline"
 					size="sm"
@@ -734,7 +752,7 @@ function ReviewLinks({ data, month, year }: { data: DashboardData; month: string
 				</Button>
 			) : null}
 
-			{data.review.pending_statements > 0 ? (
+			{showMonthLinks && data.review.pending_statements > 0 ? (
 				<Button
 					variant="outline"
 					size="sm"
@@ -754,7 +772,7 @@ function ReviewLinks({ data, month, year }: { data: DashboardData; month: string
 					</Link>
 				</Button>
 			) : null}
-			{data.review.unallocated_statements > 0 ? (
+			{showMonthLinks && data.review.unallocated_statements > 0 ? (
 				<Button
 					variant="outline"
 					size="sm"
@@ -773,7 +791,7 @@ function ReviewLinks({ data, month, year }: { data: DashboardData; month: string
 					</Link>
 				</Button>
 			) : null}
-			{data.summary.unbudgeted_count > 0 ? (
+			{showMonthLinks && data.summary.unbudgeted_count > 0 ? (
 				<Button
 					variant="outline"
 					size="sm"
@@ -789,6 +807,7 @@ function ReviewLinks({ data, month, year }: { data: DashboardData; month: string
 					</Link>
 				</Button>
 			) : null}
+			{hasExpected ? <ExpectedPaymentsMenu people={expected} /> : null}
 		</div>
 	)
 }
