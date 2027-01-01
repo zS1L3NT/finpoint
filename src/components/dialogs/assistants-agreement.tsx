@@ -32,9 +32,7 @@ export default function AssistantsAgreement({
 				}}
 			>
 				<AlertDialogHeader>
-					<AlertDialogTitle>
-						Let AI assistants read and change your Finpoint data?
-					</AlertDialogTitle>
+					<AlertDialogTitle>Turn on AI assistants?</AlertDialogTitle>
 					<AlertDialogDescription asChild>
 						<div>
 							<AssistantsNotice />
