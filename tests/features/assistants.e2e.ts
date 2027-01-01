@@ -76,6 +76,9 @@ test("AI assistants card: turning on shows the notice, writes the switch only on
 	await button(page, "Turn off").click()
 	await expect(turningOff(page)).toContainText("Every connected AI app stops")
 	await turningOff(page).getByRole("button", { name: "Cancel" }).click()
+	// Until it has closed, the dialog's own Turn off is the one a click finds.
+	await expect(turningOff(page)).toHaveCount(0)
+	await expect(button(page, "Turn off")).toBeFocused()
 	expect(connectionOf(account)).toBe(first)
 	await button(page, "Turn off").click()
 	await turningOff(page).getByRole("button", { name: "Turn off" }).click()
