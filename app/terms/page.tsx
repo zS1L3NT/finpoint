@@ -34,8 +34,8 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 				{
 					heading: "AI assistants",
 					body: [
-						"AI assistants are optional and off until you agree to them in Settings. While they are on, the AI apps you connect can read your synced data and ask to add, change, or delete it. Finpoint applies their changes when it syncs, without asking you again.",
-						"AI apps make mistakes. Check what they tell you and what they change, and keep your own backup files. You choose which apps to connect, and each is run by its own company under its own terms. Turn off AI assistants in Settings to stop them all.",
+						"AI assistants are optional and off until you turn them on in Settings. Connected AI apps can read your synced data and add, change, or delete it. Finpoint applies their changes on sync without asking again.",
+						"AI apps can make mistakes, so check their answers and changes and keep backup files. Each connected app is run by its own company under its own terms. Turn off AI assistants in Settings to stop them all.",
 					],
 				},
 			]
@@ -62,7 +62,7 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 		heading: "Third-party services",
 		body: [
 			ASSISTANTS_ADDRESS
-				? "Optional features rely on third parties with their own terms: Google (Drive sync and sign-in), the companies that run the AI apps you connect, and the hosting and telemetry providers that deliver the app. Your use of those features is also governed by those providers' terms and policies."
+				? "Optional features rely on third parties: Google (Drive sync and sign-in), the companies running your connected AI apps, and our hosting and telemetry providers. Your use of those features is also governed by their terms and policies."
 				: "Optional features rely on third parties with their own terms: Google (Drive sync and sign-in) and the hosting and telemetry providers that deliver the app. Your use of those features is also governed by those providers' terms and policies.",
 		],
 	},
