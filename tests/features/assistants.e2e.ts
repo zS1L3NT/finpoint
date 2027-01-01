@@ -110,6 +110,8 @@ test("AI assistants card: it works with the keyboard alone, and copies the addre
 	await page.keyboard.press("Tab")
 	await page.keyboard.press("Enter")
 	await isOn(page)
+	// The dialog keeps focus until it has closed.
+	await expect(agreement(page)).toHaveCount(0)
 	expect(connectionOf(account)).toMatch(/-/)
 	await address(page).focus()
 	await page.keyboard.press("Tab")
