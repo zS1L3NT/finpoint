@@ -54,8 +54,11 @@ _Avoid_: Initial balance, starting amount
 An Account the user has switched to closed, such as a cancelled card. Closing keeps its Statements, Allocations and balance, and moves it out of the open Accounts and the Account filters; the Statements list leaves its Statements out, while the Account's own page keeps them. It can be opened again. Unlike a Budget, which ends on its date, an Account closes only by hand.
 _Avoid_: Archived account, deleted account, ended account
 
+**Expected Payment**:
+An outstanding amount on a Record that a named person owes you (positive) or you owe them (negative). It helps explain the Record amount and gives it a green Expected badge. It has no Account and affects no Account balance. Settling all or part of it replaces that amount with an Allocation from a Statement. The Dashboard groups outstanding amounts by person across all months. A Budget includes only its attached Records.
+
 **Incomplete Record**:
-A record whose allocated statement amounts do not tally with the record amount (`Mismatch`), or that is allocated to any Pending Statement (`Pending`). Both badges stack when both apply. They are separate statuses that need different things: a Mismatch needs its amount or Allocations fixed, while Pending only waits for the bank. The Records status filter offers each on its own; Incomplete names the two together, as in the Dashboard's count and the Allocate to Incomplete Record sheet. Incomplete Records are useful when the real-world activity is known before the bank statements are fully confirmed.
+A record whose Allocations and Expected Payments together do not tally with the record amount (`Mismatch`), or that is allocated to any Pending Statement (`Pending`). These badges stack with each other and with Expected. Expected alone does not make a Record incomplete. They are separate statuses that need different things: a Mismatch needs its amount or Allocations fixed, while Pending only waits for the bank. The Records status filter offers each on its own; Incomplete names the two together, as in the Dashboard's count and the Allocate to Incomplete Record sheet. Incomplete Records are useful when the real-world activity is known before the bank statements are fully confirmed.
 _Avoid_: Pending Record, draft record, unconfirmed record
 
 **Pending Statement**:

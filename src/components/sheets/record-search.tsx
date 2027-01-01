@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { classForCurrency, cn, formatCurrency, parseDatetime, pluralize, round2 } from "@/lib/utils"
+import { unexplained } from "@/logic/expected-entry"
 import { listRecords, type RecordFilters, searchRecords } from "@/logic/records"
 import type { Record } from "@/types"
 
@@ -73,7 +74,12 @@ export default function RecordSearchSheet({
 	const canWiden =
 		widen === "all" ? !!(filters?.start_date || filters?.end_date) : !!filters?.start_date
 
-	const remainingOf = (record: Record) => round2(record.amount - record.allocated_amount)
+	const remainingOf = (record: Record) =>
+		unexplained(
+			{ amount: record.amount },
+			[{ amount: record.allocated_amount }],
+			record.expected_payments ?? [],
+		).amount
 	const isMatch = (record: Record) =>
 		target !== undefined && target !== 0 && remainingOf(record) === round2(target)
 	const selectedIds = new Set(selected.map(record => record.id))
@@ -217,7 +223,7 @@ function RecordOption({
 	onSelect: (record: Record) => void
 }) {
 	const progress =
-		record.amount === 0 ? 0 : Math.min(Math.abs(record.allocated_amount / record.amount), 1)
+		record.amount === 0 ? 0 : Math.min(Math.abs((record.amount - remaining) / record.amount), 1)
 	const date = parseDatetime(record.datetime)
 	return (
 		<button

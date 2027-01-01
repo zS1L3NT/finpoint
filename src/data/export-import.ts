@@ -2,7 +2,8 @@
 // Invariants: parseImportFile validates the whole file before importData clears a table, so a bad
 // backup replaces nothing; rows pointing at missing rows are rejected, never repaired; every row's
 // core fields have their stored type; a Statement has a native amount exactly when it has a
-// currency, on the same side of zero as its SGD amount; a Monthly Budget keeps only id, name, colour, order and
+// currency, on the same side of zero as its SGD amount, and so does an Expected Payment when its
+// Record has one; a Monthly Budget keeps only id, name, colour, order and
 // archived, with no groups (D-091); an export reads every table in one transaction, so it is one
 // snapshot; a restore given a guard asks it inside the replacing transaction and, when refused,
 // replaces nothing; hashExport reuses a hash only for an export with the same text, never because
@@ -172,6 +173,33 @@ const hasForeignMoney = (value: unknown) =>
 const isMoney = (row: Record<string, unknown>) =>
 	row.currency === undefined ? row.native_amount === undefined : isForeignMoney(row)
 
+const isExpectedPayment = (value: unknown, { currency }: Record<string, unknown>) =>
+	isRow(value) &&
+	isText(value.id) &&
+	value.id !== "" &&
+	isText(value.person) &&
+	(value.person as string).trim() !== "" &&
+	FIELD_KINDS.number(value.amount) &&
+	value.amount !== 0 &&
+	(currency === undefined
+		? value.native_amount === undefined
+		: FIELD_KINDS.number(value.native_amount) &&
+			Math.sign(value.native_amount as number) === Math.sign(value.amount as number)) &&
+	(value.due_date === undefined ||
+		(isText(value.due_date) &&
+			DateTime.fromFormat(value.due_date as string, "yyyy-MM-dd").isValid)) &&
+	(value.notes === undefined || isText(value.notes))
+
+const hasExpectedPayments = (row: Record<string, unknown>) => {
+	const { expected_payments: payments } = row
+	return (
+		payments === undefined ||
+		(Array.isArray(payments) &&
+			payments.every(payment => isExpectedPayment(payment, row)) &&
+			new Set(payments.map(({ id }) => id)).size === payments.length)
+	)
+}
+
 const ROW_FIELDS: Partial<
 	Record<
 		TableName,
@@ -234,7 +262,7 @@ const ROW_FIELDS: Partial<
 			amount: "number",
 			revision: "number",
 		},
-		shape: isMoney,
+		shape: row => isMoney(row) && hasExpectedPayments(row),
 	},
 	allocations: { label: "Allocation", fields: { amount: "number" }, shape: isMoney },
 	budgets: {

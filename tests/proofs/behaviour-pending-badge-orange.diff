@@ -1,12 +1,12 @@
 diff --git a/src/components/table/record-columns.tsx b/src/components/table/record-columns.tsx
 --- a/src/components/table/record-columns.tsx
 +++ b/src/components/table/record-columns.tsx
-@@ -67,7 +67,7 @@ export function formatRowTime(datetime: string, grouped: boolean) {
- 	return timed ? `${day} ${monthName}, ${time}` : `${day} ${monthName} ${match[1]}`
- }
- 
--const INCOMPLETE_VARIANT = { Mismatch: "warning", Pending: "pending" } as const
-+const INCOMPLETE_VARIANT = { Mismatch: "warning", Pending: "warning" } as const
- 
- export function IncompleteBadge({ record }: { record: Record }) {
- 	const badges = record.incomplete_reasons
+@@ -70,5 +70,5 @@
+ const INCOMPLETE_VARIANT = {
+-	Mismatch: "warning",
++	Mismatch: "warning",
+-	Pending: "pending",
++	Pending: "warning",
+-	Expected: "expected",
++	Expected: "expected",
+ } as const

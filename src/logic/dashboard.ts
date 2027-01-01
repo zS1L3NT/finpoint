@@ -225,7 +225,7 @@ function buildDashboard(
 
 	let incompleteRecords = 0
 	for (const record of monthRecords) {
-		if (isIncompleteRecord(record.amount, tables.allocated.get(record.id))) incompleteRecords++
+		if (isIncompleteRecord(record, tables.allocated.get(record.id))) incompleteRecords++
 	}
 	let pendingStatements = 0
 	let unallocatedStatements = 0

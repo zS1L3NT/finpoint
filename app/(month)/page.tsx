@@ -13,6 +13,7 @@ import MonthlyBudgetUsage from "@/components/charts/monthly-budget-usage"
 import SpendingCalendar from "@/components/charts/spending-calendar"
 import TotalSpendingChart from "@/components/charts/total-spending-chart"
 import MonthlyBudgetDialog from "@/components/dialogs/monthly-budget"
+import ExpectedPaymentsCard from "@/components/expected-payments-card"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import { MonthHeaderPortal } from "@/components/layout/month-header-slot"
 import { Metric as DashboardMetric, type Delta, MetricGrid } from "@/components/metric"
@@ -39,6 +40,7 @@ import { themeColor } from "@/lib/palette"
 import { cn, formatCurrency, pluralize } from "@/lib/utils"
 import type { AnalyticsSummary } from "@/logic/analytics"
 import { getDashboardView, type TrendMonth } from "@/logic/dashboard"
+import { listExpectedPayments, type PersonPayments } from "@/logic/expected-payments"
 import { hasWorkspaceActivity, loadDemoWorkspace } from "@/logic/workspace"
 import { pathAllocator, pathImporter, pathStatements } from "@/routes"
 
@@ -60,6 +62,7 @@ export default function DashboardPage() {
 		() => getDashboardView({ month, year, scope: storedScope }),
 		[month, year, storedScope],
 	)
+	const expected = useLiveQuery(() => listExpectedPayments(), [])
 	const data = view?.dashboard
 	const dataKey = data ? `${data.month}-${data.year}` : null
 	const stale = dataKey !== null && dataKey !== `${month}-${year}`
@@ -73,6 +76,7 @@ export default function DashboardPage() {
 		>
 			<DashboardBody
 				view={view}
+				expected={expected}
 				active={active}
 				setParams={setParams}
 				fallbackMonth={data?.month ?? month}
@@ -84,11 +88,13 @@ export default function DashboardPage() {
 
 const DashboardBody = memo(function DashboardBody({
 	view,
+	expected,
 	active,
 	setParams,
 	fallbackMonth,
 }: {
 	view: DashboardView
+	expected: PersonPayments[] | undefined
 	active: boolean | undefined
 	fallbackMonth: string
 	setParams: ReturnType<typeof useUrlParams>["setParams"]
@@ -267,6 +273,7 @@ const DashboardBody = memo(function DashboardBody({
 					</CardContent>
 				</Card>
 			</div>
+			{expected && <ExpectedPaymentsCard people={expected} description="All months" />}
 			{!period.is_future && stage > 0 ? (
 				<CategoryHistoryChart
 					key={`${dataMonth}-${dataYear}`}

@@ -1,12 +1,20 @@
 import { formatMoney, type Money } from "@/lib/currencies"
 
-/** Why a Record whose amount differs from its Allocations has a Mismatch, and the one-step fix. */
+/** Why a Record whose amount differs from its Allocations and Expected Payments has a Mismatch, and the one-step fix. */
 export function AllocationMismatch({
 	allocated,
-	onUseAllocated,
+	expected,
+	total,
+	canUseTotal,
+	onUseTotal,
 }: {
 	allocated: Money
-	onUseAllocated: () => void
+	/** Absent without Expected Payments. */
+	expected?: Money
+	/** What both add up to. */
+	total: Money
+	canUseTotal: boolean
+	onUseTotal: () => void
 }) {
 	// One quiet line in the Amount field's note slot: the state, the total and the fix.
 	return (
@@ -22,16 +30,18 @@ export function AllocationMismatch({
 				{allocated.amount === 0
 					? "No Statements allocated"
 					: `Allocated ${formatMoney(allocated)}`}
+				{expected ? ` · Expected ${formatMoney(expected)}` : null}
 			</span>
 			<span className="sr-only">
-				This Record has a Mismatch until its amount equals its Allocations.
+				This Record has a Mismatch until its amount equals its Allocations
+				{expected ? " and Expected Payments" : null}.
 			</span>
-			{allocated.amount !== 0 ? (
+			{canUseTotal ? (
 				<button
 					type="button"
-					aria-label={`Use total ${formatMoney(allocated)}`}
+					aria-label={`Use total ${formatMoney(total)}`}
 					className="cursor-pointer rounded-sm font-medium text-foreground underline decoration-current/40 underline-offset-2 transition-colors duration-150 ease-out hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-					onClick={onUseAllocated}
+					onClick={onUseTotal}
 				>
 					Use total
 				</button>

@@ -159,6 +159,7 @@ test("Records status filter: Mismatch and Pending list their own Records, and a 
 		id: "both",
 		title: "Both Statuses",
 		amount: amount * 2,
+		expected_payments: [{ id: "share", person: "Aaron", amount: 1 }],
 	})
 	data.stores.allocations?.push({
 		statement_id: IDS.statements.pending,
@@ -169,11 +170,11 @@ test("Records status filter: Mismatch and Pending list their own Records, and a 
 	await page.goto("/records?per_page=100")
 	const filter = page
 		.getByRole("combobox")
-		.filter({ hasText: /^(Any status|Complete|Mismatch|Pending)$/ })
+		.filter({ hasText: /^(Any status|Complete|Mismatch|Pending|Expected)$/ })
 	const pending = page
 		.getByTitle("Awaiting confirmation of a Pending Statement")
 		.filter({ visible: true })
-	const mismatch = page.getByTitle(/ of .* allocated$/).filter({ visible: true })
+	const mismatch = page.getByTitle(/ of .* allocated( or expected)?$/).filter({ visible: true })
 
 	await filter.click()
 	await expect(page.getByRole("option")).toHaveText([
@@ -181,6 +182,7 @@ test("Records status filter: Mismatch and Pending list their own Records, and a 
 		"Complete",
 		"Mismatch",
 		"Pending",
+		"Expected",
 	])
 	await page.getByRole("option", { name: "Mismatch", exact: true }).click()
 	await expect(page).toHaveURL(/[?&]status=mismatch/)
@@ -208,6 +210,17 @@ test("Records status filter: Mismatch and Pending list their own Records, and a 
 		)
 		expect(yellow, colorScheme).not.toBe(orange)
 	}
+
+	await filter.click()
+	await page.getByRole("option", { name: "Expected", exact: true }).click()
+	await expect(page).toHaveURL(/[?&]status=expected/)
+	await expect(openRecord(page, "Both Statuses")).toBeVisible()
+	await expect(openRecord(page, title)).toHaveCount(0)
+	await expect
+		.poll(async () => (await inRow(page, openRecord(page, "Both Statuses"), "Expected")).length)
+		.toBe(1)
+	await expect(pending).toHaveText("Pending")
+	await expect(mismatch).toHaveText("Mismatch")
 
 	await filter.click()
 	await page.getByRole("option", { name: "Complete", exact: true }).click()

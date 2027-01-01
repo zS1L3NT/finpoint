@@ -5,6 +5,7 @@ import { DateTime } from "luxon"
 import { useContext, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { scrollToSection } from "@/components/dialogs/item-preview"
+import { RecordExpectedPayments } from "@/components/dialogs/record-expected-payments"
 import {
 	AllocationsJump,
 	type FormStore,
@@ -56,6 +57,7 @@ import {
 import { COLLAPSE_MOTION } from "@/lib/motion"
 import { cn, formatDatetime, pluralize } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
+import { pricePayments, retypedPayments, unexplained } from "@/logic/expected-entry"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import { effectiveTreatment } from "@/logic/record-choices"
 import { allocationIn, moneyLeft, sumMoney, usualRecordCurrency } from "@/logic/record-currency"
@@ -72,6 +74,7 @@ import { prepareSuggestions, recordSuggestions, similarStatements } from "@/logi
 import { ValidationError } from "@/logic/validate"
 import type {
 	CategoryWithChildren,
+	ExpectedPayment,
 	MonthlyBudgetChoice,
 	RuleField,
 	RuleValue,
@@ -211,6 +214,7 @@ export default function RecordCreatorDialog({
 			monthly_budget: { kind: "category" } as MonthlyBudgetChoice,
 			description: "",
 			statements: allocations,
+			expected_payments: [] as ExpectedPayment[],
 		},
 		onSubmit: ({ value }) => {
 			const similarIds = includeSimilar ? (similar ?? []).map(s => s.id) : []
@@ -218,14 +222,21 @@ export default function RecordCreatorDialog({
 			return run(async () => {
 				setSubmitError("")
 				try {
-					await saveRecord(value, similarIds, statements.length ? "" : accountId)
+					await saveRecord(
+						{
+							...value,
+							expected_payments: pricePayments(value, follows && !!statements.length),
+						},
+						similarIds,
+						statements.length ? "" : accountId,
+					)
 					created.current = true
 					setIsOpen(false)
 					return true
 				} catch (cause) {
 					if (cause instanceof ValidationError) {
 						api.setApiErrors(cause.errors)
-						focusMissing(value.statements, value.currency)
+						focusMissing(value)
 						setSubmitError("Correct the highlighted fields, then save again.")
 					} else {
 						setSubmitError(
@@ -246,7 +257,8 @@ export default function RecordCreatorDialog({
 		setFollows(false)
 		if (base) setTypedBase(true)
 	}
-	const enterMoney = (money: Money) => {
+	const enterMoney = (money: Money, payments = form.getFieldValue("expected_payments")) => {
+		form.setFieldValue("expected_payments", retypedPayments(money.currency, payments))
 		form.setFieldValue("amount", money.amount)
 		form.setFieldValue("currency", money.currency)
 		form.setFieldValue("native_amount", money.native_amount ?? 0)
@@ -408,6 +420,17 @@ export default function RecordCreatorDialog({
 			: undefined,
 	}
 
+	const expectedPayments = (
+		<RecordExpectedPayments
+			form={form}
+			fields={RECORD_FIELDS}
+			suggestions={completions.people}
+			api={api}
+			manual={!statements.length && !!accountId}
+			follows={follows && !!statements.length}
+		/>
+	)
+
 	return (
 		<Dialog
 			open={open}
@@ -504,12 +527,15 @@ export default function RecordCreatorDialog({
 												: undefined
 										}
 										rows={rows}
-										onCurrencyChange={(tallied, next, typed) => {
-											if (statements.length) setFollows(follows || tallied)
-											else
-												enterMoney(
-													moneyIn(typed, next, spent(selectedAccount)),
-												)
+										onCurrencyChange={(tallied, next, typed, payments) => {
+											if (statements.length) {
+												setFollows(follows || tallied)
+												return
+											}
+											enterMoney(
+												moneyIn(typed, next, spent(selectedAccount)),
+												payments,
+											)
 										}}
 										follows={follows && !!statements.length}
 										onAmountChange={enterAmount}
@@ -532,6 +558,8 @@ export default function RecordCreatorDialog({
 										autofill={autofill}
 									/>
 								</LearnedSuggestions>
+
+								{statements.length ? null : expectedPayments}
 							</div>
 
 							{statements.length ? (
@@ -548,6 +576,8 @@ export default function RecordCreatorDialog({
 											api={api}
 										/>
 									</ScrollArea>
+
+									{expectedPayments}
 
 									<AnimatePresence initial={false}>
 										{similar?.length ? (
@@ -654,6 +684,7 @@ async function saveRecord(value: RecordFormValues, similarIds: string[], account
 		amount: value.amount,
 		currency: value.currency,
 		native_amount: value.currency && value.native_amount,
+		expected_payments: value.expected_payments,
 	}
 	if (accountId) await createManualRecord(accountId, draft)
 	else await createRecord({ ...draft, statements: value.statements })
@@ -682,6 +713,8 @@ function ManualAccountField({
 	const amount = useStore(store, state => state.values.amount)
 	const currency = useStore(store, state => state.values.currency)
 	const native_amount = useStore(store, state => state.values.native_amount)
+	const expected_payments = useStore(store, state => state.values.expected_payments)
+	const record = { amount, ...(currency && { currency, native_amount }) }
 	const selected = accounts.find(account => account.id === accountId)
 	return (
 		<SelectField
@@ -702,7 +735,14 @@ function ManualAccountField({
 			hint={
 				selected &&
 				`Balance after saving ${formatBalance(
-					withMoney(selected, { amount, ...(currency && { currency, native_amount }) }),
+					withMoney(
+						selected,
+						unexplained(
+							record,
+							[],
+							pricePayments({ ...record, statements: [], expected_payments }),
+						),
+					),
 				)}`
 			}
 		/>

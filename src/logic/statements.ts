@@ -12,6 +12,7 @@ import type { Money } from "@/lib/currencies"
 import { round2 } from "@/lib/utils"
 import { compareRecords } from "@/logic/analytics"
 import { duplicateStatementIds, removeStatementDismissals } from "@/logic/duplicates"
+import { unexplained } from "@/logic/expected-entry"
 import { defineFilters, type ParamSource, parseFilters } from "@/logic/filter-params"
 import { pairStatements, separatePairs } from "@/logic/pending-copies"
 import { createRecord, enrichRecords, type RecordDraft, recordWriteTables } from "@/logic/records"
@@ -168,9 +169,7 @@ export async function createManualRecord(
 		await openAccount(accountId, true)
 		const statement = await createStatement({
 			account_id: accountId,
-			amount: draft.amount,
-			currency: draft.currency,
-			native_amount: draft.native_amount,
+			...unexplained(draft, [], draft.expected_payments ?? []),
 			datetime: draft.datetime,
 			description,
 		})

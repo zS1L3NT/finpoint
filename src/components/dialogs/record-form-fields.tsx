@@ -35,6 +35,7 @@ import {
 } from "@/lib/currencies"
 import { FIELD_NOTE_COLLAPSE_MOTION, SPRING, TRANSITION } from "@/lib/motion"
 import { cn, round2 } from "@/lib/utils"
+import { paymentsIn, pricePayments } from "@/logic/expected-entry"
 import type { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import {
 	allocationIn,
@@ -47,6 +48,7 @@ import { isOverAllocated } from "@/logic/statement-enrichment"
 import type { RecordSuggestion } from "@/logic/suggestion-engine"
 import type {
 	CategoryWithChildren,
+	ExpectedPayment,
 	MonthlyBudgetChoice,
 	RuleField,
 	Statement,
@@ -69,6 +71,8 @@ export type RecordFormValues = {
 	monthly_budget: MonthlyBudgetChoice
 	description: string
 	statements: { id: string; amount: number; native_amount?: number }[]
+	/** In another currency, one with no base value yet is at the Record's rate. */
+	expected_payments: ExpectedPayment[]
 }
 
 export type FormStore = NonNullable<Parameters<typeof useStore>[0]> & {
@@ -112,6 +116,7 @@ export const RECORD_FIELDS = {
 	monthly_budget: "monthly_budget",
 	description: "description",
 	statements: "statements",
+	expected_payments: "expected_payments",
 } as const
 
 export type Learned = { chips: RecordSuggestion[]; title: string[] }
@@ -168,13 +173,14 @@ export const RecordFields = withFieldGroup<
 			hint: (money: Money) => React.ReactNode
 		}
 		rows: AllocationRow[]
-		/** Told whether the Amount was the Allocations' total, so it can stay so, and the figure typed before. */
+		/** Told whether the Amount was the total, so it can stay so, and the figures typed before. */
 		onCurrencyChange: (
 			tallied: boolean,
 			currency: ForeignCurrency | undefined,
 			typed: number,
+			payments: ExpectedPayment[],
 		) => void
-		/** Keeps Amount at the Allocations' total. */
+		/** Keeps Amount at the total of the Allocations and Expected Payments. */
 		follows?: boolean
 		/** Told whether the base value was typed, rather than worked out. */
 		onAmountChange?: (base: boolean) => void
@@ -193,7 +199,7 @@ export const RecordFields = withFieldGroup<
 		spending,
 		rows,
 		onCurrencyChange,
-		follows,
+		follows: keepsTotal,
 		onAmountChange,
 		autofill,
 	}) => {
@@ -204,24 +210,31 @@ export const RecordFields = withFieldGroup<
 		const currency = useStore(group.store, state => state.values.currency)
 		const native_amount = useStore(group.store, state => state.values.native_amount)
 		const statements = useStore(group.store, state => state.values.statements)
+		const expected_payments = useStore(group.store, state => state.values.expected_payments)
+		const follows = keepsTotal && (statements.length > 0 || !expected_payments.length)
+		const payments = pricePayments(
+			{ amount, currency, native_amount, statements, expected_payments },
+			follows,
+		)
 		const money = { amount, ...(currency && { currency, native_amount }) }
-		const missing = missingAmounts(statements, currency).length > 0
-		const allocated = {
-			...sumMoney(statements, currency),
-			...(missing && { native_amount: 0 }),
-		}
+		const sumOf = (items: Money[]) => ({
+			...sumMoney(items, currency),
+			...(missingAmounts(items, currency).length && { native_amount: 0 }),
+		})
+		const missing = missingAmounts([...statements, ...payments], currency).length > 0
+		const allocated = sumOf(statements)
+		const total = sumOf([...statements, ...payments])
 		const differs =
-			allocated.amount !== round2(amount) ||
-			(!!currency && allocated.native_amount !== native_amount)
+			total.amount !== round2(amount) || (!!currency && total.native_amount !== native_amount)
 		const isIncompleteAmount = !manual && !follows && !missing && differs
-		const takeAllocated = () => {
-			group.setFieldValue("amount", allocated.amount, { dontUpdateMeta: follows })
-			group.setFieldValue("native_amount", allocated.native_amount ?? 0)
+		const takeTotal = () => {
+			group.setFieldValue("amount", total.amount, { dontUpdateMeta: follows })
+			group.setFieldValue("native_amount", total.native_amount ?? 0)
 			api.clearApiError("amount")
 			api.clearApiError("native_amount")
 		}
 		useEffect(() => {
-			if (follows && differs) takeAllocated()
+			if (follows && differs) takeTotal()
 		})
 		const changeCurrency = (next?: ForeignCurrency) => {
 			const items = statements.map((item, i) => {
@@ -233,12 +246,14 @@ export const RecordFields = withFieldGroup<
 						}
 					: item
 			})
-			const total = sumMoney(items, next)
+			const nextPayments = paymentsIn(next, payments, items)
+			const total = sumMoney([...items, ...nextPayments], next)
 			const tallied = !!items.length && total.amount === round2(amount)
 			group.setFieldValue("statements", items)
+			group.setFieldValue("expected_payments", nextPayments)
 			group.setFieldValue("currency", next)
 			group.setFieldValue("native_amount", tallied ? (total.native_amount ?? 0) : 0)
-			onCurrencyChange(tallied, next, native_amount || amount)
+			onCurrencyChange(tallied, next, native_amount || amount, expected_payments)
 		}
 		const currencySelect = (
 			<CurrencySelect
@@ -376,7 +391,13 @@ export const RecordFields = withFieldGroup<
 									amount={field.state.value}
 									native={
 										isUnknown(
-											{ amount, currency, native_amount, statements },
+											{
+												amount,
+												currency,
+												native_amount,
+												statements,
+												expected_payments,
+											},
 											follows,
 										)
 											? undefined
@@ -388,7 +409,10 @@ export const RecordFields = withFieldGroup<
 									onNativeChange={(native = 0) => {
 										const value =
 											spending?.convert(native, currency) ??
-											sgdAtRate(native, allocated) ??
+											(native === total.native_amount &&
+											total.amount * native > 0
+												? total.amount
+												: sgdAtRate(native, allocated)) ??
 											Math.abs(field.state.value) * (native < 0 ? -1 : 1)
 										field.handleChange(value)
 										group.setFieldValue("native_amount", native)
@@ -435,11 +459,24 @@ export const RecordFields = withFieldGroup<
 						<motion.div className="overflow-hidden" {...FIELD_NOTE_COLLAPSE_MOTION}>
 							<AllocationMismatch
 								allocated={
-									allocated.native_amount === native_amount
+									total.native_amount === native_amount
 										? { amount: allocated.amount }
 										: allocated
 								}
-								onUseAllocated={takeAllocated}
+								total={
+									total.native_amount === native_amount
+										? { amount: total.amount }
+										: total
+								}
+								expected={
+									payments.length ? subtractMoney(total, allocated) : undefined
+								}
+								canUseTotal={
+									payments.length
+										? statements.length > 0 || total.amount * amount >= 0
+										: allocated.amount !== 0
+								}
+								onUseTotal={takeTotal}
 							/>
 						</motion.div>
 					)}
@@ -539,21 +576,27 @@ type AllocationRow = {
 
 const nativeId = (index: number) => `statements[${index}].native_amount` as const
 
-type FormStatements = RecordFormValues["statements"]
+/** Where an Expected Payment is opened from. */
+export const expectedPaymentId = (index: number) => `expected_payments[${index}]` as const
 
-/** The Allocations whose amount in the Record's currency only the user knows. */
-export const missingAmounts = (statements: FormStatements, currency?: ForeignCurrency) =>
+/** The Allocations or Expected Payments whose amount in the Record's currency only the user knows. */
+export const missingAmounts = (items: Money[], currency?: ForeignCurrency) =>
 	currency
-		? statements.flatMap(({ amount, native_amount }, i) =>
-				amount && !native_amount ? [i] : [],
-			)
+		? items.flatMap(({ amount, native_amount }, i) => (amount && !native_amount ? [i] : []))
 		: []
 
 /** Focuses the first amount left to enter; answers whether there was one. */
-export function focusMissing(statements: FormStatements, currency?: ForeignCurrency) {
-	const [first] = missingAmounts(statements, currency)
-	if (first === undefined) return false
-	document.getElementById(nativeId(first))?.focus()
+export function focusMissing({
+	statements,
+	currency,
+	expected_payments,
+}: Pick<RecordFormValues, "statements" | "currency" | "expected_payments">) {
+	const [id] = [
+		...missingAmounts(statements, currency).map(nativeId),
+		...missingAmounts(expected_payments, currency).map(expectedPaymentId),
+	]
+	if (!id) return false
+	document.getElementById(id)?.focus()
 	return true
 }
 
@@ -564,11 +607,17 @@ const isUnknown = (
 		currency,
 		native_amount,
 		statements,
-	}: Pick<RecordFormValues, "amount" | "currency" | "native_amount" | "statements">,
+		expected_payments,
+	}: Pick<
+		RecordFormValues,
+		"amount" | "currency" | "native_amount" | "statements" | "expected_payments"
+	>,
 	follows?: boolean,
 ) =>
 	!!currency &&
-	(follows ? missingAmounts(statements, currency).length > 0 : !native_amount && !!round2(amount))
+	(follows
+		? missingAmounts([...statements, ...expected_payments], currency).length > 0
+		: !native_amount && !!round2(amount))
 
 /** The Record's total as the form stands. */
 export const RecordTotal = withFieldGroup<RecordFormValues, unknown, { follows: boolean }>({
@@ -577,10 +626,14 @@ export const RecordTotal = withFieldGroup<RecordFormValues, unknown, { follows: 
 		const currency = useStore(group.store, state => state.values.currency)
 		const native_amount = useStore(group.store, state => state.values.native_amount)
 		const statements = useStore(group.store, state => state.values.statements)
+		const expected_payments = useStore(group.store, state => state.values.expected_payments)
 		return (
 			<PreviewAmount
 				money={{ amount, ...(currency && { currency, native_amount }) }}
-				unknown={isUnknown({ amount, currency, native_amount, statements }, follows)}
+				unknown={isUnknown(
+					{ amount, currency, native_amount, statements, expected_payments },
+					follows,
+				)}
 			/>
 		)
 	},
@@ -599,7 +652,7 @@ export const AllocationsJump = withFieldGroup<RecordFormValues, unknown, { onSho
 				size="sm"
 				className="w-fit max-sm:h-8 lg:hidden"
 				onClick={() => {
-					if (!focusMissing(statements, currency)) onShow()
+					if (!focusMissing({ statements, currency, expected_payments: [] })) onShow()
 				}}
 			>
 				<IconifyIcon icon="lucide:arrow-down" data-icon="inline-start" />

@@ -10,7 +10,7 @@ import {
 	type RecordDraft,
 	updateRecord as update,
 } from "@/logic/records"
-import type { Record as AppRecord } from "@/types"
+import type { Record as AppRecord, ExpectedPayment } from "@/types"
 
 export type TestRecord = {
 	title: string
@@ -32,6 +32,7 @@ export type TestRecord = {
 	monthlyBudget?: "category" | "unbudgeted" | { id: string }
 	/** The Statements this Record is allocated to, with each Allocation's amount. */
 	allocations?: { statementId: string; amount: number; native?: number }[]
+	expectedPayments?: ExpectedPayment[]
 }
 
 /** Creates a Record and returns its id. */
@@ -58,7 +59,10 @@ export async function createMatchingRecords(
 
 type Current = Pick<AppRecord, "treatment_choice" | "monthly_budget_choice">
 
-type RecordDetails = Omit<TestRecord, "amount" | "currency" | "native" | "datetime" | "allocations">
+type RecordDetails = Omit<
+	TestRecord,
+	"amount" | "currency" | "native" | "datetime" | "allocations" | "expectedPayments"
+>
 
 function toDraft(record: TestRecord, current?: Current): RecordDraft {
 	return {
@@ -72,6 +76,7 @@ function toDraft(record: TestRecord, current?: Current): RecordDraft {
 			amount: a.amount,
 			native_amount: a.native,
 		})),
+		expected_payments: record.expectedPayments,
 	}
 }
 

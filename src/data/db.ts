@@ -13,7 +13,7 @@ import { hashLegacySnapshot, hashSnapshot } from "@/data/snapshot-hash"
 import type { AnalyticsTreatment } from "@/lib/analytics"
 import type { ForeignMoney, Money } from "@/lib/currencies"
 import type { LocationNode } from "@/lib/locations"
-import type { MonthlyBudgetChoice, StatementRule, TreatmentChoice } from "@/types"
+import type { ExpectedPayment, MonthlyBudgetChoice, StatementRule, TreatmentChoice } from "@/types"
 
 export type AccountRow = {
 	id: string
@@ -68,6 +68,8 @@ export type RecordRow = Money & {
 	category_id: string
 	treatment_choice: TreatmentChoice
 	monthly_budget_choice: MonthlyBudgetChoice
+	/** Absent when none is outstanding. */
+	expected_payments?: ExpectedPayment[]
 	revision: number
 }
 

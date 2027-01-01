@@ -3,7 +3,8 @@
 // opened; createMatchingRecords is all or none; a Record in another currency holds an amount in it for
 // every Allocation, and Mismatch still compares base values; a new Monthly Budget choice must be
 // active, but a Record keeps an archived one; an Allocation may run against its Statement and take it
-// over, but a Statement with nothing left takes no new one (D-106); People list by frequency (D-079).
+// over, but a Statement with nothing left takes no new one (D-106); People list by frequency (D-079);
+// a Record's People include everyone in its Expected Payments, and a save replaces them all.
 
 import {
 	type AllocationRow,
@@ -55,6 +56,7 @@ import { ValidationError, Validator } from "@/logic/validate"
 import type {
 	Allocation,
 	Record as AppRecord,
+	ExpectedPayment,
 	MonthlyBudgetChoice,
 	Statement,
 	TreatmentChoice,
@@ -74,7 +76,7 @@ export type RecordFilters = {
 	min_amount?: number
 	max_amount?: number
 	is_allocated?: boolean
-	/** `mismatch` or `pending`: Records showing that badge, so one showing both is under either. */
+	/** `mismatch`, `pending` or `expected`: Records showing that badge, so one showing several is under each. */
 	status?: string | null
 	category_ids?: string[] | null
 	monthly_budget_id?: string | null
@@ -255,7 +257,7 @@ function hydrateRecords(rows: ReturnType<typeof resolveRecordChoices>[], context
 			allocated_native_amount: row.currency && (entry?.native ?? 0),
 			allocation_count: entry?.count ?? 0,
 			pending_statement_count: entry?.pending ?? 0,
-			is_incomplete: isIncompleteRecord(row.amount, entry),
+			is_incomplete: isIncompleteRecord(row, entry),
 		}
 		const fromLoc = loc(row.location_id)
 		const toLoc = loc(row.to_location_id)
@@ -383,9 +385,9 @@ export async function listRecords(filters: RecordFilters = {}) {
 		raw = raw.filter(r => !attached.has(r.id))
 	}
 	if (filters.is_allocated === true)
-		raw = raw.filter(r => !isIncompleteRecord(r.amount, byRecord.get(r.id)))
+		raw = raw.filter(r => !isIncompleteRecord(r, byRecord.get(r.id)))
 	if (filters.is_allocated === false)
-		raw = raw.filter(r => isIncompleteRecord(r.amount, byRecord.get(r.id)))
+		raw = raw.filter(r => isIncompleteRecord(r, byRecord.get(r.id)))
 
 	let rows = raw.map(stored => resolveRecordChoices(stored, categories.get(stored.category_id)))
 
@@ -490,6 +492,38 @@ export type RecordDraft = Money & {
 	treatment: TreatmentChoice
 	monthly_budget: MonthlyBudgetChoice
 	statements: RecordStatementInput[]
+	expected_payments?: ExpectedPayment[]
+}
+
+function validateExpectedPayments(
+	v: Validator,
+	payments: ExpectedPayment[],
+	currency: ForeignCurrency | undefined,
+): ExpectedPayment[] {
+	return payments.map((payment, index) => {
+		const at = (field: string) => `expected_payments.${index}.${field}`
+		const id = v.text(payment.id, at("id"))
+		if (payments.findIndex(other => other.id === payment.id) !== index)
+			v.reject(at("id"), "This Expected Payment is already on this Record.")
+		const person = v.text(payment.person, at("person"), "Enter a person.")
+		const typed = at(currency ? "native_amount" : "amount")
+		const { amount, native_amount } = v.money(
+			{ amount: payment.amount, currency, native_amount: payment.native_amount },
+			{ amount: at("amount"), currency: at("currency"), native: at("native_amount") },
+		)
+		if ((currency ? native_amount : amount) === 0 && !v.errors[typed])
+			v.reject(typed, "Amount must not be zero.")
+		const due_date = payment.due_date && v.date(payment.due_date, at("due_date"))
+		const notes = v.nullableText(payment.notes)
+		return {
+			id,
+			person,
+			amount,
+			...(currency && { native_amount }),
+			...(due_date && { due_date }),
+			...(notes && { notes }),
+		}
+	})
 }
 
 function validateRecordDraft(draft: RecordDraft) {
@@ -511,7 +545,16 @@ function validateRecordDraft(draft: RecordDraft) {
 			"Invalid Treatment.",
 		)
 	const description = v.nullableText(draft.description)
-	const people = [...new Set(draft.people.map(p => p.trim()).filter(Boolean))]
+	const expected = validateExpectedPayments(
+		v,
+		draft.expected_payments ?? [],
+		isForeignCurrency(currency) ? currency : undefined,
+	)
+	const people = [
+		...new Set(
+			[...draft.people.map(p => p.trim()), ...expected.map(p => p.person)].filter(Boolean),
+		),
+	]
 	const split = typeof draft.to_location === "string"
 	const rawLocation = split
 		? v.text(draft.location, "location", "Enter where this started.")
@@ -536,6 +579,7 @@ function validateRecordDraft(draft: RecordDraft) {
 		currency,
 		native_amount: currency && roundCurrency(native_amount ?? 0, currency),
 		category_id,
+		expected_payments: expected.length ? expected : undefined,
 	}
 }
 
@@ -649,6 +693,7 @@ async function persistedFields(dto: ValidDraft) {
 		category_id: dto.category_id,
 		treatment_choice: dto.treatment,
 		monthly_budget_choice: dto.monthly_budget,
+		expected_payments: dto.expected_payments,
 	}
 }
 
@@ -694,7 +739,7 @@ export async function createRecord(draft: RecordDraft) {
  * remaining amount and date. All or none are created.
  */
 export async function createMatchingRecords(
-	details: Omit<RecordDraft, "datetime" | "statements" | keyof Money>,
+	details: Omit<RecordDraft, "datetime" | "statements" | "expected_payments" | keyof Money>,
 	statementIds: string[],
 ) {
 	return db.transaction("rw", recordWriteTables(), async () => {

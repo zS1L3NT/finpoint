@@ -1,8 +1,8 @@
 diff --git a/src/logic/incomplete-records.ts b/src/logic/incomplete-records.ts
 --- a/src/logic/incomplete-records.ts
 +++ b/src/logic/incomplete-records.ts
-@@ -81,7 +81,7 @@
- 		badges.push({ label: "Mismatch", reason: `${done} of ${total} allocated` })
+@@ -111,7 +111,7 @@
+ 		})
  	}
  
 -	if (pendingStatements > 0) {
