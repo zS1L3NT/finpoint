@@ -32,7 +32,7 @@ export default function DriveDisconnectConfirmation({
 				<AlertDialogHeader>
 					<AlertDialogTitle>Disconnect Google Drive?</AlertDialogTitle>
 					<AlertDialogDescription>
-						This turns off AI assistants too. Every connected AI app stops.
+						This turns off AI assistants too. Every connected AI app is disconnected.
 					</AlertDialogDescription>
 				</AlertDialogHeader>
 				<AlertDialogFooter>

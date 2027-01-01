@@ -35,7 +35,7 @@ export default function AssistantsOffConfirmation({
 				<AlertDialogHeader>
 					<AlertDialogTitle>Turn off AI assistants?</AlertDialogTitle>
 					<AlertDialogDescription>
-						Every connected AI app stops.
+						Every connected AI app is disconnected.
 						{waiting
 							? ` The ${pluralize(waiting, "AI change")} waiting will still be applied.`
 							: null}

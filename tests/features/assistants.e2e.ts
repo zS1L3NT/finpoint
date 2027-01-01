@@ -78,7 +78,7 @@ test("AI assistants card: turning on shows the notice, writes the switch only on
 	expect(state.kind === "on" && state.settings.time_zone).toBe("Asia/Singapore")
 
 	await button(page, "Turn off").click()
-	await expect(turningOff(page)).toContainText("Every connected AI app stops")
+	await expect(turningOff(page)).toContainText("Every connected AI app is disconnected")
 	await turningOff(page).getByRole("button", { name: "Cancel" }).click()
 	// Until it has closed, the dialog's own Turn off is the one a click finds.
 	await expect(turningOff(page)).toHaveCount(0)

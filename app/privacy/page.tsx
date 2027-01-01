@@ -13,7 +13,7 @@ const ASSISTANTS = {
 		"What our server does: for each request, our server downloads your Drive backup, computes the answer in memory, sends it to the AI app, and discards the backup. Nothing is saved on our server.",
 		"What the AI company receives: answers that can include your Records, Statements, Accounts, Categories, Budgets, and Monthly Budgets. Account and card numbers are masked except for the last four digits. The company running the AI app handles that data under its own terms and privacy policy.",
 		"What assistants can change: assistants can add, change, or delete data. Each change waits as a small file in your Drive app folder until Finpoint syncs, then is deleted. Another small file records your agreement, its time, your time zone, and a random connection number.",
-		"How an AI app stays connected: it holds encrypted keys only our server can open, containing Google's grant for the app's Drive folder. We keep no copy. They expire 30 days after you agree, or when you turn off AI assistants in Settings.",
+		"How an AI app stays connected: it holds encrypted keys only our server can open, containing Google's grant for the app's Drive folder. We keep no copy. They stop working 30 days after you agree, or when you turn off AI assistants in Settings.",
 	],
 }
 
@@ -33,7 +33,7 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 		heading: "Financial data stays on your device",
 		body: [
 			ASSISTANTS_ADDRESS
-				? "Accounts, Statements, Records, Allocations, Budgets, Categories, and Monthly Budgets are saved in this browser on this device. You can back them up to your own Google Drive or a file. Unless you turn on AI assistants, it never passes through Finpoint's server."
+				? "Accounts, Statements, Records, Allocations, Budgets, Categories, and Monthly Budgets are saved in this browser on this device. You can back them up to your own Google Drive or a file. Unless you turn on AI assistants, your financial data never passes through Finpoint's server."
 				: "Accounts, Statements, Records, Allocations, Budgets, Categories, and Monthly Budgets are saved in this browser on this device. You can back them up to your own Google Drive or a file. Your financial data never passes through Finpoint's server.",
 			"Clearing your browser's site data deletes this data. Uninstalling or resetting the browser does the same. Keep a backup if the data matters to you.",
 		],
@@ -55,7 +55,7 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 				? "What the server holds: nothing. The sealed grant lives in a browser cookie, with no account database. Financial data does not pass through this sign-in, and the grant covers only the app's Drive folder."
 				: "What the server holds: nothing but that sealed grant, inside a cookie that lives in your browser - there is no account database, and your financial data never passes through our server at all. The grant covers only the app's own Drive folder.",
 			ASSISTANTS_ADDRESS
-				? "Disconnect on the Data page deletes the cookie and asks Google to invalidate the grant; revoking Finpoint in your Google account's third-party access does the same. Either ends AI assistants' access too."
+				? "Disconnect on the Data page deletes the cookie and tells Google to invalidate the grant. You can also revoke Finpoint in your Google account's third-party access page. Either ends AI assistants' access too."
 				: "Logging out (Disconnect on the Data page, or revoking Finpoint in your Google account's third-party access page) deletes the cookie and tells Google to invalidate the grant.",
 		],
 	},
@@ -80,7 +80,7 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 		heading: "Your control",
 		body: [
 			ASSISTANTS_ADDRESS
-				? "Delete local data at any time with Clear all data on the Data page, browser site data, disconnecting Google Drive, or deleting the Drive app folder backup. Turn off AI assistants in Settings to stop connected apps. Ask the AI app's company to delete anything it already read."
+				? "Access and delete everything locally at any time: use Clear all data on the Data page, clear the browser's site data, disconnect Google Drive, or delete the backup file from your Drive's app folder. Turn off AI assistants in Settings to stop connected apps. Ask the AI app's company to delete anything it already read."
 				: "Access and delete everything locally at any time: use Clear all data on the Data page, clear the browser's site data, disconnect Google Drive, or delete the backup file from your Drive's app folder.",
 			"Because we hold no copy of your data, there is nothing for us to export or erase on request - that is the point of the design.",
 		],
