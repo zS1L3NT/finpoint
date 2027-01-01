@@ -1,6 +1,6 @@
-diff --git a/src/logic/pending-copies.ts b/src/logic/pending-copies.ts
---- a/src/logic/pending-copies.ts
-+++ b/src/logic/pending-copies.ts
+diff --git a/src/core/pending-copies.ts b/src/core/pending-copies.ts
+--- a/src/core/pending-copies.ts
++++ b/src/core/pending-copies.ts
 @@ -21,7 +21,7 @@ function moneyKey(row: StatementRow) {
  	return JSON.stringify([row.account_id, ...money])
  }

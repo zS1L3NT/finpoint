@@ -1,0 +1,11 @@
+diff --git a/src/mcp/public-fetch.ts b/src/mcp/public-fetch.ts
+--- a/src/mcp/public-fetch.ts
++++ b/src/mcp/public-fetch.ts
+@@ -82,7 +82,6 @@
+ 				{
+ 					agent: false,
+ 					headers: { accept: "application/json", "user-agent": "Finpoint" },
+-					lookup: checked,
+ 					signal,
+ 				},
+ 				response => {

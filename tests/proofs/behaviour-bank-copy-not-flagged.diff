@@ -1,8 +1,7 @@
-diff --git a/src/logic/statement-enrichment.ts b/src/logic/statement-enrichment.ts
-index ee27989f..ed4b21e0 100644
---- a/src/logic/statement-enrichment.ts
-+++ b/src/logic/statement-enrichment.ts
-@@ -53,7 +53,7 @@ export function enrichStatement(
+diff --git a/src/core/statement-enrichment.ts b/src/core/statement-enrichment.ts
+--- a/src/core/statement-enrichment.ts
++++ b/src/core/statement-enrichment.ts
+@@ -48,7 +48,7 @@ function enrichStatement(
  	const allocable = allocableAmount(statement, totals)
  	return {
  		id: statement.id,

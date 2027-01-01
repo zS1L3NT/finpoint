@@ -1,0 +1,11 @@
+diff --git a/src/mcp/server.ts b/src/mcp/server.ts
+--- a/src/mcp/server.ts
++++ b/src/mcp/server.ts
+@@ -121,7 +121,6 @@
+ 		return () => time_zone
+ 	} catch (cause) {
+ 		if (cause instanceof OldConnectionError) return null
+-		if (cause instanceof DriveError && cause.status === 401) return null
+ 		return () => {
+ 			throw cause
+ 		}

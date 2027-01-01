@@ -1,9 +1,14 @@
 import { realpathSync } from "node:fs"
 import type { NextConfig } from "next"
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants"
+import { publicAddress } from "@/mcp/key"
+
+const assistantsAddress = publicAddress()
 
 const nextConfig = (phase: string): NextConfig => ({
 	reactCompiler: true,
+	// What the pages know of the MCP server's key: whether it was there when they were built.
+	...(assistantsAddress && { env: { NEXT_PUBLIC_ASSISTANTS_ADDRESS: assistantsAddress } }),
 	// Dev servers name their checkout so a browser test run never drives another
 	// worktree's server (tests/support/servers.ts). Production builds never send it.
 	...(phase === PHASE_DEVELOPMENT_SERVER && {

@@ -1,7 +1,7 @@
-diff --git a/src/data/export-import.ts b/src/data/export-import.ts
---- a/src/data/export-import.ts
-+++ b/src/data/export-import.ts
-@@ -429,8 +429,7 @@
+diff --git a/src/core/backup.ts b/src/core/backup.ts
+--- a/src/core/backup.ts
++++ b/src/core/backup.ts
+@@ -454,8 +454,7 @@ function validateRowFields(tables: FinpointExport["tables"]): void {
  		for (const row of tables[table as TableName])
  			if (
  				!isRow(row) ||

@@ -1,8 +1,7 @@
-diff --git a/src/logic/validate.ts b/src/logic/validate.ts
-index d92c0f03..4a072bd6 100644
---- a/src/logic/validate.ts
-+++ b/src/logic/validate.ts
-@@ -21,7 +21,7 @@ export class ValidationError extends Error {
+diff --git a/src/core/validate.ts b/src/core/validate.ts
+--- a/src/core/validate.ts
++++ b/src/core/validate.ts
+@@ -22,7 +22,7 @@ export class ValidationError extends Error {
  	}
  }
  

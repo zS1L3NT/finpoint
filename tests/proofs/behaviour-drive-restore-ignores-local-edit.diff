@@ -1,14 +1,14 @@
 diff --git a/src/logic/drive-sync.ts b/src/logic/drive-sync.ts
 --- a/src/logic/drive-sync.ts
 +++ b/src/logic/drive-sync.ts
-@@ -204,9 +204,7 @@ export async function pullDrive(
- 	const text = await downloadBackupFile(token, fileId)
+@@ -276,9 +276,7 @@
+ 	const backup = parseImportFile(text)
  	const stored = await importData(
- 		parseImportFile(text),
+ 		backup,
 -		keepLocalChanges
--			? async (current, hash) => !changedSince(await baselineHash(), current, hash)
+-			? async (current, hash) => (await localState(current, hash)) !== "edited"
 -			: undefined,
 +		undefined,
+ 		log => logPulled(log, backup.changes),
  	).catch(cause => {
  		if (cause instanceof LocalChangedError) return null
- 		throw cause

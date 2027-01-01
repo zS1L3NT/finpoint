@@ -1,0 +1,12 @@
+diff --git a/biome.json b/biome.json
+--- a/biome.json
++++ b/biome.json
+@@ -287,7 +287,7 @@
+ 			"plugins": ["./lint/async-transaction.grit"]
+ 		},
+ 		{
+-			"includes": ["src/core/**"],
++			"includes": ["src/none/**"],
+ 			"plugins": ["./lint/core-clock.grit"],
+ 			"linter": {
+ 				"rules": {

@@ -1,0 +1,12 @@
+diff --git a/src/mcp/read-tools.ts b/src/mcp/read-tools.ts
+--- a/src/mcp/read-tools.ts
++++ b/src/mcp/read-tools.ts
+@@ -111,7 +111,7 @@ function page<Row extends { amount: number }>(
+ 	const end = offset + limit
+ 	return {
+ 		total: matches.length,
+-		sum_amount: matches.reduce((sum, row) => roundCurrency(sum + row.amount, base, base), 0),
++		sum_amount: matches.slice(offset, end).reduce((sum, row) => roundCurrency(sum + row.amount, base, base), 0),
+ 		sum_currency: base,
+ 		next_offset: end < matches.length ? end : null,
+ 		rows: matches.slice(offset, end).map(show),

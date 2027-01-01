@@ -1,7 +1,7 @@
-diff --git a/src/data/export-import.ts b/src/data/export-import.ts
---- a/src/data/export-import.ts
-+++ b/src/data/export-import.ts
-@@ -462,7 +462,7 @@ function brokenReferences(tables: Record<TableName, unknown[]>): string[] {
+diff --git a/src/core/backup.ts b/src/core/backup.ts
+--- a/src/core/backup.ts
++++ b/src/core/backup.ts
+@@ -542,7 +542,7 @@ function brokenReferences(tables: Record<TableName, unknown[]>): string[] {
  	) => {
  		const count = rows(table).filter(row => {
  			const value = field(row)

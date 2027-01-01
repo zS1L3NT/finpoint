@@ -1,0 +1,12 @@
+diff --git a/src/mcp/tokens.ts b/src/mcp/tokens.ts
+--- a/src/mcp/tokens.ts
++++ b/src/mcp/tokens.ts
+@@ -131,7 +131,7 @@
+ 	if (grant === "unavailable") throw unavailable()
+ 	if (grant === "refused" || grant === "incomplete") throw new Refusal("invalid_grant", ENDED)
+ 	const connection = await connectionId(site, grant, "invalid_grant", token.connection)
+-	return issue(site, token, grant, connection)
++	return issue(site, { ...token, agreed: nowInSeconds() }, grant, connection)
+ }
+ 
+ function limit(kind: string, who: string) {

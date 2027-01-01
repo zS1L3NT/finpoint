@@ -9,6 +9,7 @@
 			"!src/components/ui/**/*.*",
 			"!tests/tools/lint-fixtures",
 			"next.config.ts",
+			"proxy.ts",
 			"*.json",
 			"*.jsonc"
 		]
@@ -162,7 +163,12 @@
 			"plugins": ["./lint/plural.grit"]
 		},
 		{
-			"includes": ["src/logic/**", "!src/logic/validate.ts"],
+			"includes": [
+				"src/core/**",
+				"src/logic/**",
+				"!src/core/validate.ts",
+				"!src/logic/validate.ts"
+			],
 			"plugins": ["./lint/validation-error.grit"]
 		},
 		{
@@ -208,7 +214,14 @@
 			}
 		},
 		{
-			"includes": ["app/**", "src/**", "!src/logic/**", "!src/data/**", "!app/providers.tsx"],
+			"includes": [
+				"app/**",
+				"src/**",
+				"!src/core/**",
+				"!src/logic/**",
+				"!src/data/**",
+				"!app/providers.tsx"
+			],
 			"linter": {
 				"rules": {
 					"style": {
@@ -249,7 +262,7 @@
 											"**/hooks/**",
 											"**/app/**"
 										],
-										"message": "Persistence sits below logic and UI: src/data imports only src/lib, src/routes and types, never @/logic/*, components, hooks or app/. (layer rule)"
+										"message": "Persistence sits below logic and UI: src/data imports only src/core, src/lib, src/routes and types, never @/logic/*, components, hooks or app/. (layer rule)"
 									}
 								]
 							}
@@ -267,12 +280,119 @@
 			"plugins": ["./lint/double-cast.grit"]
 		},
 		{
-			"includes": ["src/logic/**"],
+			"includes": ["src/core/**", "src/logic/**"],
 			"plugins": ["./lint/D-025.grit"]
 		},
 		{
 			"includes": ["src/logic/**", "src/data/**"],
 			"plugins": ["./lint/async-transaction.grit"]
+		},
+		{
+			"includes": ["src/core/**"],
+			"plugins": ["./lint/core-clock.grit"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"paths": {
+									"@/lib/utils": {
+										"importNames": ["formatCurrency"],
+										"message": "Core takes the base currency as an argument: formatCurrency reads the app's current one. (core rule)"
+									}
+								},
+								"patterns": [
+									{
+										"group": [
+											"@/data",
+											"@/data/**",
+											"@/logic",
+											"@/logic/**",
+											"@/components/**",
+											"@/hooks/**",
+											"@/history",
+											"**/data",
+											"**/data/**",
+											"**/logic",
+											"**/logic/**",
+											"**/components/**",
+											"**/hooks/**",
+											"**/app/**",
+											"dexie",
+											"dexie/**",
+											"dexie-react-hooks"
+										],
+										"message": "Core is plain calculation over rows: src/core imports only src/core, src/lib and types, never Dexie, persistence, logic or UI. (core rule)"
+									},
+									{
+										"group": [
+											"@/lib/currencies",
+											"@/lib/chart-currency",
+											"**/lib/currencies",
+											"**/lib/chart-currency"
+										],
+										"message": "Core takes the base currency as an argument: use @/core/currencies, not the helpers that read the app's current one. (core rule)"
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/mcp/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"paths": {
+									"@/lib/utils": {
+										"importNames": ["formatCurrency"],
+										"message": "Each request has its own base currency: formatCurrency reads the app's current one. (MCP rule)"
+									}
+								},
+								"patterns": [
+									{
+										"group": [
+											"@/data",
+											"@/data/**",
+											"@/logic",
+											"@/logic/**",
+											"@/components/**",
+											"@/hooks/**",
+											"@/history",
+											"**/data",
+											"**/data/**",
+											"**/logic",
+											"**/logic/**",
+											"**/components/**",
+											"**/hooks/**",
+											"**/app/**",
+											"dexie",
+											"dexie/**",
+											"dexie-react-hooks"
+										],
+										"message": "The MCP server answers many users at once: src/mcp imports only src/core, src/lib and types, never the app's one database, its logic or UI. (MCP rule)"
+									},
+									{
+										"group": [
+											"@/lib/currencies",
+											"@/lib/chart-currency",
+											"**/lib/currencies",
+											"**/lib/chart-currency"
+										],
+										"message": "Each request has its own base currency: use @/core/currencies, not the helpers that read the app's current one. (MCP rule)"
+									}
+								]
+							}
+						}
+					}
+				}
+			}
 		}
 	]
 }

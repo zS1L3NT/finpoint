@@ -1,0 +1,12 @@
+diff --git a/src/core/statements.ts b/src/core/statements.ts
+--- a/src/core/statements.ts
++++ b/src/core/statements.ts
+@@ -136,7 +136,7 @@
+ 		remove: {
+ 			statements: [id],
+ 			duplicate_dismissals: rows.duplicate_dismissals
+-				.filter(p => p.statement_id === id || p.other_statement_id === id)
++				.filter(p => p.statement_id === id)
+ 				.map((p): [string, string] => [p.statement_id, p.other_statement_id]),
+ 			allocations: rows.allocations
+ 				.filter(a => a.statement_id === id)

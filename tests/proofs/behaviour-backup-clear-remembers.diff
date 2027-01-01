@@ -1,9 +1,9 @@
 diff --git a/src/data/export-import.ts b/src/data/export-import.ts
 --- a/src/data/export-import.ts
 +++ b/src/data/export-import.ts
-@@ -711,7 +711,6 @@ export async function clearAllData(): Promise<void> {
- 		await db.meta.delete("seeded_v1")
+@@ -134,7 +134,6 @@
  		await db.meta.delete("seeded_v2")
+ 		if (logAfter) await saveChangeLog(logAfter(await loadChangeLog()))
  	})
 -	lastHash = null
  }

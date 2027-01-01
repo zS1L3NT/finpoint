@@ -1,0 +1,12 @@
+diff --git a/src/mcp/tokens.ts b/src/mcp/tokens.ts
+--- a/src/mcp/tokens.ts
++++ b/src/mcp/tokens.ts
+@@ -125,7 +125,7 @@
+ 
+ async function fromRefresh(site: Site, field: Field) {
+ 	const token = await unseal(site, "refresh", field("refresh_token"))
+-	if (!token || field("client_id") !== token.client) throw new Refusal("invalid_grant", ENDED)
++	if (!token) throw new Refusal("invalid_grant", ENDED)
+ 	limit("refresh", token.connection)
+ 	const grant = await swapRefresh(site, token.google)
+ 	if (grant === "unavailable") throw unavailable()

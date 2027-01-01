@@ -1,182 +1,40 @@
-// Owns: finding Duplicate Statements, marking a Separate pair, and Fix Duplicates.
-// Invariants: only confirmed imported Statements of one Account, day and amount pair up, and their text must
-// match under the shared similarity model (D-082); text shown is masked (D-009); the kept
-// Statement's own Allocations win. A pair with a Pending Statement belongs to Replace Pending. Graphs
-// and ordered comparison reuse are invocation-local; group discovery, pair order and newest-first
-// ordering also determine duplicate id iteration.
+// Owns: reading what core needs to find Duplicate Statements, marking a Separate pair, and Fix
+// Duplicates.
+// Invariants: the kept Statement's own Allocations win; Allocations are read only when there are
+// Duplicates to count them for.
 
+import * as core from "@/core/duplicates"
+import { allocationOutcome, type DuplicateGroup, eligible } from "@/core/duplicates"
 import { type AccountRow, db, type StatementRow } from "@/data/db"
-import { pairIds, pairKey, toCents } from "@/logic/shared"
-import { descriptionSimilarity, namesActivity, SAME_ACTIVITY, spaced } from "@/logic/similarity"
-import { isOverAllocated, maskDescription } from "@/logic/statement-enrichment"
+import { pairIds, toCents } from "@/logic/shared"
+import { isOverAllocated } from "@/logic/statement-enrichment"
 import { Validator } from "@/logic/validate"
 
-function descriptionAnchors(description: string) {
-	return `${(description.match(/\d+/g) ?? []).join("|")}::${[
-		...(description
-			.toLowerCase()
-			.replace(/\bs(?=\d{1,2}[/.-])/g, "s ")
-			.match(/\b(?=[a-z0-9]*[a-z])(?=[a-z0-9]*\d)[a-z0-9]+\b/g) ?? []),
-		...(description.match(/\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}/g) ?? []),
-	]
-		.sort()
-		.join("|")}`
-}
-
-function sameDayKey(row: StatementRow) {
-	const money = row.currency ? [row.currency, row.native_amount] : [toCents(row.amount)]
-	return JSON.stringify([row.account_id, row.datetime.slice(0, 10), ...money])
-}
-
-function eligible(a: StatementRow, b: StatementRow) {
-	return (
-		a.id !== b.id && a.is_pending === 0 && b.is_pending === 0 && sameDayKey(a) === sameDayKey(b)
-	)
-}
+export { allocationOutcome, type DuplicateGroup } from "@/core/duplicates"
 
 export type DuplicateStatement = StatementRow
 
-const masked = (statement: StatementRow): StatementRow => ({
-	...statement,
-	description: maskDescription(statement.description),
-})
-
-export type DuplicateGroup = {
-	id: string
-	statements: StatementRow[]
-	pairs: [string, string][]
-	allocationCounts: Record<string, number>
-}
-
-type StructuralGroup = Omit<DuplicateGroup, "allocationCounts">
-
-async function duplicateStructure(
-	accounts: AccountRow[],
-	ignoreDescriptions = false,
-): Promise<StructuralGroup[]> {
-	const manual = new Set(accounts.filter(a => a.origin === "manual").map(a => a.id))
-	const statements = (await db.statements.toArray()).filter(s => !manual.has(s.account_id))
-	const prepared = statements.map(statement => {
-		const description = spaced(statement.description)
-		return {
-			statement,
-			key: sameDayKey(statement),
-			description,
-			anchors: descriptionAnchors(statement.description),
-			strong: namesActivity(statement.description),
-		}
-	})
-	const similarity = descriptionSimilarity(
-		prepared.map(s => ({ id: s.statement.id, description: s.description })),
-	)
-	const comparisons = new Map<string, Map<string, boolean>>()
-	const strongMatch = (left: (typeof prepared)[number], right: (typeof prepared)[number]) => {
-		if (left.anchors !== right.anchors || !left.strong || !right.strong) return false
-		const matches = comparisons.get(left.description) ?? new Map<string, boolean>()
-		let match = matches.get(right.description)
-		if (match === undefined) {
-			match = similarity.compare(left.statement.id, right.statement.id) >= SAME_ACTIVITY
-			matches.set(right.description, match)
-			comparisons.set(left.description, matches)
-		}
-		return match
-	}
-	const rows = prepared
-		.filter(s => s.statement.is_pending === 0)
-		.sort((a, b) => a.statement.id.localeCompare(b.statement.id))
-	const dismissed = new Set(
-		(await db.duplicate_dismissals.toArray()).map(p =>
-			pairKey(p.statement_id, p.other_statement_id),
-		),
-	)
-	const buckets = new Map<string, typeof prepared>()
-	for (const row of rows) {
-		const key = row.key
-		const bucket = buckets.get(key) ?? []
-		bucket.push(row)
-		buckets.set(key, bucket)
-	}
-	const groups: StructuralGroup[] = []
-	for (const bucket of buckets.values()) {
-		const pairs: [string, string][] = []
-		for (let i = 0; i < bucket.length; i++)
-			for (let j = i + 1; j < bucket.length; j++) {
-				const a = bucket[i]
-				const b = bucket[j]
-				if (
-					a &&
-					b &&
-					(ignoreDescriptions ||
-						(!dismissed.has(pairKey(a.statement.id, b.statement.id)) &&
-							strongMatch(a, b)))
-				)
-					pairs.push(pairIds(a.statement.id, b.statement.id))
-			}
-		const adjacency = new Map<string, string[]>()
-		for (const [a, b] of pairs) {
-			const left = adjacency.get(a) ?? []
-			left.push(b)
-			adjacency.set(a, left)
-			const right = adjacency.get(b) ?? []
-			right.push(a)
-			adjacency.set(b, right)
-		}
-		const unseen = new Set(adjacency.keys())
-		while (unseen.size) {
-			const first = unseen.values().next().value as string
-			const connected = new Set([first])
-			unseen.delete(first)
-			const queue = [first]
-			for (const id of queue)
-				for (const next of adjacency.get(id) ?? []) {
-					if (next && !connected.has(next)) {
-						connected.add(next)
-						unseen.delete(next)
-						queue.push(next)
-					}
-				}
-			groups.push({
-				id: first,
-				statements: bucket.filter(s => connected.has(s.statement.id)).map(s => s.statement),
-				pairs: pairs.filter(([a, b]) => connected.has(a) && connected.has(b)),
-			})
-		}
-	}
-	return groups.sort((a, b) =>
-		(b.statements[0]?.datetime ?? "").localeCompare(a.statements[0]?.datetime ?? ""),
-	)
+/** Reading the dismissals between the two halves of the work keeps it from being one long browser task. */
+async function readGroups(accounts: AccountRow[], ignoreDescriptions?: boolean) {
+	const prepared = core.prepareDuplicates({ accounts, statements: await db.statements.toArray() })
+	const dismissals = await db.duplicate_dismissals.toArray()
+	return core.groupDuplicates(prepared, dismissals, ignoreDescriptions)
 }
 
 export async function duplicateGroups(ignoreDescriptions = false): Promise<DuplicateGroup[]> {
-	const groups = await duplicateStructure(await db.accounts.toArray(), ignoreDescriptions)
-	const grouped = new Set(groups.flatMap(g => g.statements.map(s => s.id)))
-	const counts: Record<string, number> = {}
-	if (grouped.size)
-		for (const a of await db.allocations.toArray())
-			if (grouped.has(a.statement_id))
-				counts[a.statement_id] = (counts[a.statement_id] ?? 0) + 1
-	return groups.map(g => ({
-		id: g.id,
-		statements: g.statements.map(masked),
-		pairs: g.pairs,
-		allocationCounts: Object.fromEntries(g.statements.map(s => [s.id, counts[s.id] ?? 0])),
-	}))
+	const groups = await readGroups(await db.accounts.toArray(), ignoreDescriptions)
+	return core.countAllocations(groups, groups.length ? await db.allocations.toArray() : [])
 }
 
 export async function dismissedDuplicatePairs() {
-	const rows = new Map((await db.statements.toArray()).map(s => [s.id, s]))
-	return (await db.duplicate_dismissals.toArray()).flatMap(p => {
-		const a = rows.get(p.statement_id)
-		const b = rows.get(p.other_statement_id)
-		return a?.is_pending === 0 && b?.is_pending === 0
-			? [{ statements: [masked(a), masked(b)] as [StatementRow, StatementRow] }]
-			: []
+	return core.separateDuplicates({
+		statements: await db.statements.toArray(),
+		duplicate_dismissals: await db.duplicate_dismissals.toArray(),
 	})
 }
 
 export async function duplicateStatementIds(accounts?: AccountRow[]) {
-	const groups = await duplicateStructure(accounts ?? (await db.accounts.toArray()))
-	return new Set(groups.flatMap(group => group.statements.map(s => s.id)))
+	return core.idsIn(await readGroups(accounts ?? (await db.accounts.toArray())))
 }
 
 export async function dismissDuplicatePair(first: string, second: string) {
@@ -223,35 +81,11 @@ export type FixDuplicatesInput = {
 	allocation_source_id?: string
 }
 
-export function allocationOutcome(
-	keepId: string,
-	allocations: { statement_id: string }[],
-	chosenSource?: string,
-) {
-	const keptAllocated = allocations.some(a => a.statement_id === keepId)
-	const sources = [
-		...new Set(allocations.filter(a => a.statement_id !== keepId).map(a => a.statement_id)),
-	]
-	const mustChoose = !keptAllocated && sources.length > 1
-	const source = keptAllocated
-		? keepId
-		: sources.length === 1
-			? sources[0]
-			: mustChoose
-				? chosenSource
-				: undefined
-	return { keptAllocated, sources, mustChoose, source }
-}
-
 export async function duplicateReview(ids: string[]) {
-	const statements = await db.statements.bulkGet(ids)
+	const statements = (await db.statements.bulkGet(ids)).filter(s => !!s)
 	const allocations = await db.allocations.where("statement_id").anyOf(ids).toArray()
 	const records = await db.records.bulkGet([...new Set(allocations.map(a => a.record_id))])
-	return {
-		statements: statements.filter((s): s is StatementRow => !!s).map(masked),
-		allocations,
-		records: records.filter(r => !!r),
-	}
+	return core.duplicateReview({ statements, allocations, records: records.filter(r => !!r) }, ids)
 }
 
 export async function fixDuplicates(input: FixDuplicatesInput) {

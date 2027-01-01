@@ -1,0 +1,12 @@
+diff --git a/app/sync/page.tsx b/app/sync/page.tsx
+--- a/app/sync/page.tsx
++++ b/app/sync/page.tsx
+@@ -357,7 +357,7 @@
+ 			setBusy("drive-disconnect")
+ 			const isEndingAssistants = await assistantsWork()
+ 			setBusy(null)
+-			if (isEndingAssistants) return setConfirmingDisconnect(true)
++			void isEndingAssistants
+ 		}
+ 		await perform(ops.disconnect)
+ 	}

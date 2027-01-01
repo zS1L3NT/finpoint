@@ -1,12 +1,22 @@
 // Owns: Google Drive persistence in the user's own Drive: sign-in, tokens and the file calls.
-// Invariants: nothing financial reaches our servers; a one-time sign-in code (popup, or a redirect
+// Invariants: nothing here sends anything financial to our servers (only the MCP server reads a backup, from
+// Drive, for a user who turned AI assistants on); a one-time sign-in code (popup, or a redirect
 // in installed PWAs) goes to the /api/auth/* broker, and the lasting grant sits sealed in an
 // httpOnly cookie, never in JS. Needs NEXT_PUBLIC_GOOGLE_CLIENT_ID.
 
+import * as drive from "@/lib/drive-files"
+import {
+	ASSISTANTS_FILE,
+	BACKUP_FILE,
+	type ChangeFile,
+	type DriveFileMeta,
+	driveRequest,
+} from "@/lib/drive-files"
 import { pathDataSettings } from "@/routes"
 
+export type { ChangeFile, DriveFileMeta } from "@/lib/drive-files"
+
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
-const DRIVE_FILENAME = "finpoint-backup.json"
 const REDIRECT_STATE_KEY = "finpoint_drive_oauth"
 const REDIRECT_STATE_TTL_MS = 10 * 60_000
 const OAUTH_QUERY_KEYS = [
@@ -333,8 +343,6 @@ export async function disconnectDrive(): Promise<void> {
 	cachedToken = null
 }
 
-type DriveFileMeta = { id: string; modifiedTime: string; size?: string }
-
 let clockSkewMs = 0
 
 /** Device clock minus true time, learned from Google's Date header. */
@@ -342,40 +350,42 @@ export function getClockSkewMs(): number {
 	return clockSkewMs
 }
 
-async function driveFetch(path: string, token: string, init?: RequestInit) {
-	const response = await fetch(`https://www.googleapis.com${path}`, {
-		...init,
-		headers: { Authorization: `Bearer ${token}`, ...(init?.headers ?? {}) },
-	})
+/** The time now by Google's clock, as an ISO timestamp. */
+export const driveTime = () => new Date(Date.now() - clockSkewMs).toISOString()
+
+async function driveResponse(path: string, token: string, init?: RequestInit) {
+	const response = await driveRequest(token, path, init)
 	const serverDate = response.headers.get("date")
 	if (serverDate) {
 		const skew = Date.now() - Date.parse(serverDate)
 		clockSkewMs = Number.isFinite(skew) && Math.abs(skew) > 30_000 ? skew : 0
 	}
-	if (response.status === 401 || response.status === 403) {
-		cachedToken = null
-		throw new Error("Google Drive needs reconnecting - connect again and retry.")
-	}
+	if (response.status === 401) refuseToken()
+	return response
+}
+
+function refuseToken(): never {
+	cachedToken = null
+	throw new Error("Google Drive needs reconnecting - connect again and retry.")
+}
+
+async function driveFetch(path: string, token: string, init?: RequestInit) {
+	const response = await driveResponse(path, token, init)
+	if (response.status === 403) refuseToken()
 	if (!response.ok) throw new Error("Google Drive request failed.")
 	return response
 }
 
-export async function findBackupFile(token: string): Promise<DriveFileMeta | null> {
-	const query = encodeURIComponent(
-		`name = '${DRIVE_FILENAME}' and 'appDataFolder' in parents and trashed = false`,
-	)
-	const response = await driveFetch(
-		`/drive/v3/files?q=${query}&spaces=appDataFolder&fields=files(id,modifiedTime,size)&pageSize=1`,
-		token,
-	)
-	const parsed = (await response.json()) as { files?: DriveFileMeta[] }
-	return parsed.files?.[0] ?? null
-}
+const sender = (token: string) => (path: string, init?: RequestInit) =>
+	driveFetch(path, token, init)
+
+export const findBackupFile = (token: string) => drive.findFile(sender(token), BACKUP_FILE)
 
 export async function downloadBackupFile(token: string, id: string): Promise<string> {
-	const response = await driveFetch(`/drive/v3/files/${id}?alt=media`, token)
-	return response.text()
+	return (await drive.downloadFile(sender(token), id)).text()
 }
+
+const SAVED_FIELDS = "id,modifiedTime,size"
 
 export async function uploadBackupFile(
 	token: string,
@@ -384,26 +394,78 @@ export async function uploadBackupFile(
 ): Promise<DriveFileMeta> {
 	if (existingId) {
 		const response = await driveFetch(
-			`/upload/drive/v3/files/${existingId}?uploadType=media`,
+			`/upload/drive/v3/files/${existingId}?uploadType=media&fields=${SAVED_FIELDS}`,
 			token,
 			{ method: "PATCH", headers: { "Content-Type": "application/json" }, body: text },
 		)
 		return (await response.json()) as DriveFileMeta
 	}
-	const metadata = JSON.stringify({ name: DRIVE_FILENAME, parents: ["appDataFolder"] })
-	const boundary = `finpoint-${crypto.randomUUID()}`
-	const body =
-		`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n` +
-		`--${boundary}\r\nContent-Type: application/json\r\n\r\n${text}\r\n--${boundary}--`
-	const response = await driveFetch("/upload/drive/v3/files?uploadType=multipart", token, {
-		method: "POST",
-		headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
-		body,
-	})
+	const response = await drive.createFile(
+		sender(token),
+		BACKUP_FILE,
+		text,
+		`&fields=${SAVED_FIELDS}`,
+	)
 	return (await response.json()) as DriveFileMeta
 }
 
 export async function getFileMeta(token: string, id: string): Promise<DriveFileMeta> {
-	const response = await driveFetch(`/drive/v3/files/${id}?fields=id,modifiedTime,size`, token)
+	const response = await driveFetch(`/drive/v3/files/${id}?fields=${SAVED_FIELDS}`, token)
 	return (await response.json()) as DriveFileMeta
+}
+
+/** A small file's response, or null once the file is gone. */
+async function smallFetch(path: string, token: string, init?: RequestInit) {
+	const response = await driveResponse(path, token, init)
+	if (response.status === 404) return null
+	if (!response.ok) throw new Error("Google Drive request failed.")
+	return response
+}
+
+const smallSender = (token: string) => (path: string, init?: RequestInit) =>
+	smallFetch(path, token, init)
+
+const listSender = (token: string) => async (path: string) => {
+	const response = await smallFetch(path, token)
+	if (!response) throw new Error("Google Drive request failed.")
+	return response
+}
+
+/** Every change file, oldest first. */
+export const listChangeFiles = (token: string): Promise<ChangeFile[]> =>
+	drive.listChangeFiles(listSender(token))
+
+/** Every file that turns AI assistants on, the one that counts first. */
+export const listSwitchFiles = (token: string): Promise<DriveFileMeta[]> =>
+	drive.listSwitchFiles(listSender(token))
+
+/** Adds the file that turns AI assistants on. */
+export async function createSwitchFile(token: string, text: string) {
+	await drive.createFile(smallSender(token), ASSISTANTS_FILE, text)
+}
+
+/** Adds a change file beside the backup. */
+export async function createChangeFile(token: string, changeId: string, text: string) {
+	await drive.createChangeFile(smallSender(token), changeId, text)
+}
+
+/** A change or switch file's text, or null once the file is gone. */
+export async function readSmallFile(token: string, id: string): Promise<string | null> {
+	return (await drive.downloadFile(smallSender(token), id))?.text() ?? null
+}
+
+/** Marks a change file as about to be applied. False once the file is gone. */
+export async function claimChangeFile(token: string, id: string) {
+	const appProperties = { claimed_at: driveTime() }
+	const response = await smallFetch(`/drive/v3/files/${id}?fields=id`, token, {
+		method: "PATCH",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ appProperties }),
+	})
+	return response !== null
+}
+
+/** Deletes a change or switch file for good: Drive's app folder has no trash. */
+export async function deleteSmallFile(token: string, id: string): Promise<void> {
+	await smallFetch(`/drive/v3/files/${id}`, token, { method: "DELETE" })
 }

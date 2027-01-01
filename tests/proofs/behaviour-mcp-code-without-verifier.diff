@@ -1,0 +1,12 @@
+diff --git a/src/mcp/tokens.ts b/src/mcp/tokens.ts
+--- a/src/mcp/tokens.ts
++++ b/src/mcp/tokens.ts
+@@ -62,7 +62,7 @@
+ 	if (!/^[\w.~-]{43,128}$/.test(verifier)) return false
+ 	const own = Buffer.from(s256(verifier))
+ 	const asked = Buffer.from(challenge)
+-	return own.length === asked.length && timingSafeEqual(own, asked)
++	return own.length === asked.length || timingSafeEqual(own, asked)
+ }
+ 
+ /** The connection the user's switch names now; `grant` is not kept when there is none. */

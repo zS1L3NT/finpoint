@@ -1,0 +1,12 @@
+diff --git a/src/mcp/privacy.ts b/src/mcp/privacy.ts
+--- a/src/mcp/privacy.ts
++++ b/src/mcp/privacy.ts
+@@ -36,7 +36,7 @@ export function privacyOf(accounts: AccountRow[]) {
+ 		? new RegExp(`(?<![A-Za-z0-9])(?:${numbers.join("|")})(?![A-Za-z0-9])`, "g")
+ 		: null
+ 	const hide = (text: string) => {
+-		const withoutAccounts = accountNumbers ? text.replace(accountNumbers, masked) : text
++		const withoutAccounts = text
+ 		return withoutAccounts.replace(DIGIT_RUN, run => (isCardNumber(run) ? masked(run) : run))
+ 	}
+ 	const references = ids.map((id, i) =>

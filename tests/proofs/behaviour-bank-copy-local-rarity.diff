@@ -1,11 +1,11 @@
-diff --git a/src/logic/pending-copies.ts b/src/logic/pending-copies.ts
---- a/src/logic/pending-copies.ts
-+++ b/src/logic/pending-copies.ts
-@@ -122,7 +122,7 @@ export async function pairStatements(
- 		const noted = tokensOf.get(pending.id) ?? []
+diff --git a/src/core/pending-copies.ts b/src/core/pending-copies.ts
+--- a/src/core/pending-copies.ts
++++ b/src/core/pending-copies.ts
+@@ -116,7 +116,7 @@ export function pairStatements(
  		if (!noted.every(word => words.has(word))) {
  			if (!noted.some(word => words.has(word))) continue
--			similarity ??= wordsOf(await workspace())
+ 			if (!workspace) return undefined
+-			similarity ??= wordsOf(workspace)
 +			similarity ??= wordsOf(statements)
  			if (similarity.compare(copy.id, pending.id) < SAME_ACTIVITY) continue
  		}

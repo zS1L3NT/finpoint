@@ -1,8 +1,7 @@
-diff --git a/src/logic/statement-enrichment.ts b/src/logic/statement-enrichment.ts
-index ee27989f..9c9b0ffc 100644
---- a/src/logic/statement-enrichment.ts
-+++ b/src/logic/statement-enrichment.ts
-@@ -56,7 +56,7 @@ export function enrichStatement(
+diff --git a/src/core/statement-enrichment.ts b/src/core/statement-enrichment.ts
+--- a/src/core/statement-enrichment.ts
++++ b/src/core/statement-enrichment.ts
+@@ -51,7 +51,7 @@ function enrichStatement(
  		pending_pair: pairs.get(statement.id)?.pending_id ?? null,
  		datetime: statement.datetime,
  		index: statement.index,

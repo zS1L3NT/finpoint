@@ -1,0 +1,12 @@
+diff --git a/src/logic/drive-sync.ts b/src/logic/drive-sync.ts
+--- a/src/logic/drive-sync.ts
++++ b/src/logic/drive-sync.ts
+@@ -120,7 +120,7 @@
+ 
+ async function localState(snapshot: SnapshotRows, hash: string): Promise<LocalState> {
+ 	if (!changedSince(await baselineHash(), snapshot, hash)) return "same"
+-	return hash === (await metaGet(CHANGES_HASH_KEY)) ? "changes" : "edited"
++	return hash === (await metaGet(CHANGES_HASH_KEY)) ? "edited" : "edited"
+ }
+ 
+ /** What sets the workspace apart from the last sync: nothing, only picked-up changes, or an edit made here. */

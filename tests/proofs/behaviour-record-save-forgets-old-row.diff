@@ -1,0 +1,11 @@
+diff --git a/src/logic/writes.ts b/src/logic/writes.ts
+--- a/src/logic/writes.ts
++++ b/src/logic/writes.ts
+@@ -59,6 +59,6 @@
+ 			if (Object.keys(changes).length) updates.push({ key, changes })
+ 		}
+ 		await Promise.all(batches(added).map(batch => table.bulkAdd(batch)))
+-		await Promise.all(batches(updates).map(batch => table.bulkUpdate(batch)))
++		await Promise.all(batches(updates).map(batch => table.bulkPut(rows)))
+ 	}
+ }

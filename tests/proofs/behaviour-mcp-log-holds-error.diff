@@ -1,0 +1,14 @@
+diff --git a/src/mcp/failures.ts b/src/mcp/failures.ts
+--- a/src/mcp/failures.ts
++++ b/src/mcp/failures.ts
+@@ -25,8 +25,8 @@ export function logFailure(kind: LoggedFailure, status?: number) {
+ 
+ /** The sentence an assistant reads for any error, logging those that are not its own mistake. */
+ export function explain(cause: unknown) {
+-	if (cause instanceof DriveError) logFailure("drive", cause.status)
++	if (cause instanceof DriveError) console.error("mcp: drive", cause.message)
+ 	if (cause instanceof ToolError) return cause.message
+-	logFailure("unexpected")
++	console.error(cause)
+ 	return "Finpoint could not do this because of an error on its server. Nothing was changed."
+ }

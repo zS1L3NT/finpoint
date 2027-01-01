@@ -1,0 +1,11 @@
+diff --git a/src/mcp/seal.ts b/src/mcp/seal.ts
+--- a/src/mcp/seal.ts
++++ b/src/mcp/seal.ts
+@@ -69,7 +69,6 @@
+ 	try {
+ 		const { payload } = await jwtDecrypt(sealed, keyOf(site, kind), {
+ 			typ: typeOf(kind),
+-			audience: site.resource,
+ 			requiredClaims: ["exp"],
+ 			keyManagementAlgorithms: ["dir"],
+ 			contentEncryptionAlgorithms: ["A256GCM"],

@@ -1,0 +1,11 @@
+diff --git a/src/mcp/connection.ts b/src/mcp/connection.ts
+--- a/src/mcp/connection.ts
++++ b/src/mcp/connection.ts
+@@ -27,6 +27,6 @@
+ export async function readConnection(drive: Drive, id?: string): Promise<AssistantSwitch> {
+ 	const state = readSwitch(await drive.connection())
+ 	if (state.kind !== "on") throw new ToolError(REFUSALS[state.kind])
+-	if (id !== undefined && state.settings.connection_id !== id) throw new OldConnectionError()
++	if (id === "" && state.settings.connection_id !== id) throw new OldConnectionError()
+ 	return state.settings
+ }

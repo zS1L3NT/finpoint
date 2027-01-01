@@ -1,0 +1,12 @@
+diff --git a/src/logic/change-pickup.ts b/src/logic/change-pickup.ts
+--- a/src/logic/change-pickup.ts
++++ b/src/logic/change-pickup.ts
+@@ -76,7 +76,7 @@
+ 
+ /** With nobody's claim left open, no change is in the rows here that the log leaves out. */
+ const settled = (log: LocalChangeLog, files: ChangeFile[]): LocalChangeLog =>
+-	log.state === "unknown" && !unhandled(files, log).some(file => file.claimedAt)
++	log.state === "unknown" && !unhandled(files, log).some(() => false)
+ 		? { ...log, state: "local" }
+ 		: log
+ 

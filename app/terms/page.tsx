@@ -3,6 +3,7 @@ import Link from "next/link"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { ASSISTANTS_ADDRESS } from "@/lib/assistants"
 import { pathPrivacy } from "@/routes"
 
 const SECTIONS: { heading: string; body: string[] }[] = [
@@ -28,6 +29,17 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 			"Staying signed in is optional: connecting can store a sealed, encrypted grant in a cookie on your device so background sync keeps working without asking Google again. You can end it at any time with Disconnect (which also asks Google to invalidate the grant). If the sign-in service is ever unreachable, sync simply falls back to manual - your local data is unaffected.",
 		],
 	},
+	...(ASSISTANTS_ADDRESS
+		? [
+				{
+					heading: "AI assistants",
+					body: [
+						"AI assistants are optional and off until you turn them on in Settings. Connected AI apps can read your synced data and add, change, or delete it. Finpoint applies their changes on sync without asking again.",
+						"AI apps can make mistakes, so check their answers and changes and keep backup files. Each connected app is run by its own company under its own terms. Turn off AI assistants in Settings to stop them all.",
+					],
+				},
+			]
+		: []),
 	{
 		heading: "Not financial advice",
 		body: [
@@ -49,7 +61,9 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 	{
 		heading: "Third-party services",
 		body: [
-			"Optional features rely on third parties with their own terms: Google (Drive sync and sign-in) and the hosting and telemetry providers that deliver the app. Your use of those features is also governed by those providers' terms and policies.",
+			ASSISTANTS_ADDRESS
+				? "Optional features rely on third parties: Google (Drive sync and sign-in), the companies running your connected AI apps, and our hosting and telemetry providers. Your use of those features is also governed by their terms and policies."
+				: "Optional features rely on third parties with their own terms: Google (Drive sync and sign-in) and the hosting and telemetry providers that deliver the app. Your use of those features is also governed by those providers' terms and policies.",
 		],
 	},
 	{
@@ -100,7 +114,11 @@ export default function TermsPage() {
 				<div className="grid max-w-5xl gap-6">
 					<Card>
 						<CardHeader className="border-b">
-							<CardTitle>Last updated September 15, 2026</CardTitle>
+							<CardTitle>
+								{ASSISTANTS_ADDRESS
+									? "Last updated December 31, 2026"
+									: "Last updated September 15, 2026"}
+							</CardTitle>
 						</CardHeader>
 						<CardContent className="space-y-6">
 							{SECTIONS.map(section => (

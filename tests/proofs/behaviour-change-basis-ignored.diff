@@ -1,0 +1,12 @@
+diff --git a/src/core/change-files.ts b/src/core/change-files.ts
+--- a/src/core/change-files.ts
++++ b/src/core/change-files.ts
+@@ -238,7 +238,7 @@
+ 			}
+ 		if (change.base !== rows.settings.base_currency)
+ 			return refused("The base currency changed after the change was made.")
+-		if (operation.basis && canonical(operation.basis(rows, input)) !== canonical(based_on))
++		if (!operation && canonical(operation.basis(rows, input)) !== canonical(based_on))
+ 			return refused(`What this change was based on ${KEPT}`)
+ 		let made = 0
+ 		const { put, remove } = operation.run(rows, input, {

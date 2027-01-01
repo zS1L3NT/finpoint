@@ -65,7 +65,7 @@ Every line earns its place by carrying behavior, clarity, reuse, or a constraint
 - Use `import type` for type-only dependencies and `React.X` for React types.
 - Controlled dialog/sheet props use `isOpen`/`setIsOpen`.
 - Comments follow pstack's no-comments rule, which overrides "Treat comments as code with intent" above. A comment stays only for a constraint outside our code (a library, browser or platform rule), a public contract the signature cannot show (ordering, atomicity, exceptions), a compatibility reason (old data or hashes that must still match), or a license. When a comment explains our own code, reshape the code (name, type, extract) and delete the comment.
-- Module headers in `src/logic` and `src/data` state only what the module owns and its invariants.
+- Module headers in `src/core`, `src/logic`, `src/data` and `src/mcp` state only what the module owns and its invariants.
 - Inspect equivalent existing flows before implementing. Mirror local route, page, form, dialog, and table patterns.
 - Keep one implementation per shared domain rule/helper. Reuse existing components/helpers, or extract the smallest shared helper that matches the local style.
 - When a display rule changes globally, centralize it in the shared table/component/utility path when practical.
@@ -76,6 +76,7 @@ Every line earns its place by carrying behavior, clarity, reuse, or a constraint
 - Generic logic that is not specific to one hook/component/page belongs in an appropriate shared utility.
 
 - Every `.ts`/`.tsx` filename is kebab-case (`export-import.ts`). Use camelCase locals; retain snake_case for persisted fields.
+- Core functions take rows and a context and answer with rows; they never change what they are given.
 - Logic functions read in three blocks separated by blank lines: validate input, fetch/persist via Dexie, then return.
 - Form dialogs surface `ValidationError` through `useApiFormErrors`.
 - Build application route strings with `src/routes.ts` helpers.
@@ -96,7 +97,7 @@ Every line earns its place by carrying behavior, clarity, reuse, or a constraint
 - UI copy uses a plain hyphen, never an em or en dash (D-100). A range is `days 1-14`, `1 Dec - 5 Dec` or `$10 - $50`: spaced for dates and amounts, unspaced between two bare numbers, and never written with “to”. Show a missing value as `-`.
 - A search placeholder keeps its three dots (D-101); a progress label uses `…`; a “Show more” control names its action (“Show 3 more Categories”), with no leading ellipsis.
 - Reserve “unsaved” for unpersisted edits; persisted changes awaiting Drive use “Changes waiting to sync”.
-- A validation message names a field as its form shows it: “The Colour field is required.”, never the stored key. A key that reads differently on screen gets its label in `FIELD_LABELS` in `src/logic/validate.ts`, and the persisted key stays.
+- A validation message names a field as its form shows it: “The Colour field is required.”, never the stored key. A key that reads differently on screen gets its label in `FIELD_LABELS` in `src/core/validate.ts`, and the persisted key stays.
 - Privacy/storage copy distinguishes financial data from auth data and lists the cookies actually used. Import errors name the actual file format.
 
 ## Motion and polish

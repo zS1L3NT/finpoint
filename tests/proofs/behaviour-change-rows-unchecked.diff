@@ -1,0 +1,11 @@
+diff --git a/src/core/change-files.ts b/src/core/change-files.ts
+--- a/src/core/change-files.ts
++++ b/src/core/change-files.ts
+@@ -169,7 +169,6 @@
+ 
+ function isRestorable(rows: Workspace) {
+ 	try {
+-		checkWorkspace(rows)
+ 		return true
+ 	} catch {
+ 		return false

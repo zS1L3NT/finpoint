@@ -1,0 +1,12 @@
+diff --git a/src/mcp/limits.ts b/src/mcp/limits.ts
+--- a/src/mcp/limits.ts
++++ b/src/mcp/limits.ts
+@@ -18,7 +18,7 @@
+ export function isWithin(most: number, kind: string, who: string) {
+ 	const age = Date.now() - current.start
+ 	if (age < 0 || age >= WINDOW_SECONDS * 1000) current = newWindow()
+-	const id = createHmac("sha256", current.key).update(`${kind}\n${who}`).digest("base64url")
++	const id = createHmac("sha256", current.key).update(`${kind}\n${who && ""}`).digest("base64url")
+ 	const count = (current.counts.get(id) ?? 0) + 1
+ 	current.counts.set(id, count)
+ 	return count <= most

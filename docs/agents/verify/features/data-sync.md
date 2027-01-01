@@ -1,6 +1,6 @@
 # Data and sync
 
-The Data page at `/sync` backs up and restores the workspace, clears it, loads demo data, and connects an optional Google Drive copy. Financial data stays in the browser; only the sign-in goes through the auth broker.
+The Data page at `/sync` backs up and restores the workspace, clears it, loads demo data, and connects an optional Google Drive copy. Financial data stays in the browser; only the sign-in goes through the auth broker. AI assistants, which do read a backup on the server, are in `assistants.e2e.ts`.
 
 ## Sub-features
 
@@ -25,7 +25,7 @@ Preconditions:
 
 - **Plain run.** Run `PLAYWRIGHT_SERVER=production bun run test:e2e -- tests/features/data.e2e.ts --project=desktop --project=mobile --workers=6`.
 - **Motion run.** Run `PLAYWRIGHT_SERVER=production PLAYWRIGHT_ANIMATIONS=1 bun run test:e2e -- tests/features/data.e2e.ts --workers=1`.
-- **Logic.** Run `bun test tests/logic/backup.test.ts tests/logic/drive-sync.test.ts tests/logic/drive-auth.test.ts tests/logic/auto-sync.test.ts tests/logic/sync-presentation.test.ts tests/logic/migrations.test.ts`.
+- **Logic.** Run `bun test tests/logic/backup.test.ts tests/logic/drive-sync.test.ts tests/logic/drive-auth.test.ts tests/logic/auto-sync.test.ts tests/logic/change-files.test.ts tests/logic/change-pickup.test.ts tests/logic/sync-presentation.test.ts tests/logic/migrations.test.ts`.
 - **Sync copy.** Run `bun tests/support/sync-presentation-baseline.ts --check --rev a3b43bf9`; exit 0 means the recording matches the old sources.
 - **Schema change.** Add the new store, with its rows, to each of `tests/fixtures/{empty,populated,dense}.json` by hand. Both seeders refuse a snapshot whose stores differ from the database's.
 - **Proof.** Report each `N passed` line.

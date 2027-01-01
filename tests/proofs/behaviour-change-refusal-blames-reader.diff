@@ -1,0 +1,12 @@
+diff --git a/src/core/change-files.ts b/src/core/change-files.ts
+--- a/src/core/change-files.ts
++++ b/src/core/change-files.ts
+@@ -176,7 +176,7 @@
+ 
+ /** Why a change was refused, for the user and the assistant alike: neither was filling in a form. */
+ function refusalOf(cause: unknown) {
+-	if (cause instanceof ConflictError) return `This Record ${KEPT}`
++	if (cause instanceof ConflictError) return cause.message
+ 	if (cause instanceof ValidationError)
+ 		return (
+ 			Object.keys(cause.errors).flatMap(field => GONE[field] ?? [])[0] ??

@@ -1,0 +1,12 @@
+diff --git a/app/sw.js/route.ts b/app/sw.js/route.ts
+--- a/app/sw.js/route.ts
++++ b/app/sw.js/route.ts
+@@ -48,7 +48,7 @@
+ 			...publicFiles.map(path => url("", path)),
+ 		],
+ 		// The consent page answers 404 while the MCP server is off, which would fail the whole install.
+-		pages: routes.filter(route => !route.includes("[") && route !== pathConnect()),
++		pages: routes.filter(route => !route.includes("[")),
+ 		dynamic: routes.filter(route => route.includes("[")),
+ 	}
+ 

@@ -1,0 +1,12 @@
+diff --git a/src/core/statements.ts b/src/core/statements.ts
+--- a/src/core/statements.ts
++++ b/src/core/statements.ts
+@@ -107,7 +107,7 @@
+ ) {
+ 	const { statement: existing, manual } = editableStatement(rows, id)
+ 	const dto = validateStatement(input, base)
+-	if (dto.account_id !== existing.account_id) openAccount(rows, dto.account_id, manual)
++	if (dto.account_id !== existing.account_id) openAccount(rows, dto.account_id)
+ 	ensureAllocationsFit(
+ 		existing.amount,
+ 		dto.amount,

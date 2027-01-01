@@ -1,0 +1,12 @@
+diff --git a/app/providers.tsx b/app/providers.tsx
+--- a/app/providers.tsx
++++ b/app/providers.tsx
+@@ -150,7 +150,7 @@
+  * and the analytics would otherwise keep or send on.
+  */
+ export default function Providers({ children }: { children: React.ReactNode }) {
+-	const isConsent = usePathname() === pathConnect()
++	const isConsent = usePathname() === ""
+ 	return isConsent ? (
+ 		<MotionConfig reducedMotion="user">{children}</MotionConfig>
+ 	) : (

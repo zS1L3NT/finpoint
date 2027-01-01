@@ -1,0 +1,22 @@
+diff --git a/src/mcp/server.ts b/src/mcp/server.ts
+--- a/src/mcp/server.ts
++++ b/src/mcp/server.ts
+@@ -50,6 +50,8 @@
+ /** The user's time zone, or the reason their data may not be read. */
+ type Admission = () => string
+ 
++let opened: Awaited<ReturnType<typeof openWorkspace>> | undefined
++
+ async function callTool(
+ 	tool: Tool,
+ 	input: Record<string, unknown>,
+@@ -58,7 +60,8 @@
+ ) {
+ 	let mask = (text: string) => text
+ 	try {
+-		const view = await openWorkspace(drive, admission())
++		opened ??= await openWorkspace(drive, admission())
++		const view = opened
+ 		const privacy = privacyOf(view.rows.accounts)
+ 		mask = privacy.text
+ 		const answer = await tool.run(input, { drive, view, privacy })

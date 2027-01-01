@@ -1,0 +1,12 @@
+diff --git a/src/core/currencies.ts b/src/core/currencies.ts
+--- a/src/core/currencies.ts
++++ b/src/core/currencies.ts
+@@ -84,7 +84,7 @@ const formats = new Map<string, Intl.NumberFormat>()
+ /** Kept for each currency and its decimals, which are all it depends on, so no base leaves one for another. */
+ export function currencyFormat(currency: Currency, base: Currency) {
+ 	const decimals = currencyDecimals(currency, base)
+-	const key = `${currency}${decimals}`
++	const key = currency
+ 	// Constructing an Intl.NumberFormat is far costlier than formatting with one;
+ 	// tables and chart axes call this thousands of times per render.
+ 	const format =

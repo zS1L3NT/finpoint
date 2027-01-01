@@ -1,0 +1,12 @@
+diff --git a/src/core/accounts.ts b/src/core/accounts.ts
+--- a/src/core/accounts.ts
++++ b/src/core/accounts.ts
+@@ -95,7 +95,7 @@
+ 			entry.last_currency = statement.currency
+ 		}
+ 		const day = statement.datetime.slice(0, 10)
+-		if (day >= since && day <= today) {
++		if (day >= since) {
+ 			if (statement.amount > 0) entry.inflow_30d = round2(entry.inflow_30d + statement.amount)
+ 			else entry.outflow_30d = round2(entry.outflow_30d - statement.amount)
+ 			const { currency = base, native_amount = statement.amount } = statement

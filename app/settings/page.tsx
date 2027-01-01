@@ -4,6 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks"
 import Link from "next/link"
 import { useState } from "react"
 import { toast } from "sonner"
+import AssistantsCard from "@/components/assistants-card"
 import BaseCurrencyConfirmation from "@/components/dialogs/base-currency-confirmation"
 import CurrencySelect from "@/components/form/currency-select"
 import DateField from "@/components/form/date-field"
@@ -13,17 +14,11 @@ import TextField from "@/components/form/text-field"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
+import SectionHeader from "@/components/layout/section-header"
 import OfflineAppCard from "@/components/offline-app-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardFooter,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent, CardFooter } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import {
 	Select,
@@ -38,6 +33,7 @@ import { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { useAppUpdate, useOnline } from "@/hooks/use-app-update"
 import { useSettings } from "@/hooks/use-settings"
 import { applyUpdate, checkForUpdate } from "@/lib/app-update"
+import { ASSISTANTS_ADDRESS } from "@/lib/assistants"
 import { baseCurrency, isCurrency } from "@/lib/currencies"
 import { COUNTRY_NAMES } from "@/lib/locations"
 import { cn, pluralize } from "@/lib/utils"
@@ -64,28 +60,6 @@ function learnedSignals(field: RuleField, w: Weights) {
 		w.threshold < DEFAULT_WEIGHTS.threshold && "Loose merchant matches",
 		w.shape > DEFAULT_WEIGHTS.shape && "Similar payments for new merchants",
 	].filter(signal => typeof signal === "string")
-}
-
-function SectionHeader({
-	icon,
-	title,
-	description,
-}: {
-	icon: string
-	title: string
-	description?: string
-}) {
-	return (
-		<CardHeader className="flex flex-row items-start gap-3 border-b py-4">
-			<span className="grid size-9 shrink-0 place-items-center rounded-lg border bg-background">
-				<IconifyIcon icon={icon} className="size-4" />
-			</span>
-			<div className="grid min-w-0 flex-1 gap-1">
-				<CardTitle>{title}</CardTitle>
-				{description ? <CardDescription>{description}</CardDescription> : null}
-			</div>
-		</CardHeader>
-	)
 }
 
 export default function SettingsPage() {
@@ -497,6 +471,8 @@ export default function SettingsPage() {
 						)}
 					</CardContent>
 				</Card>
+
+				{ASSISTANTS_ADDRESS ? <AssistantsCard address={ASSISTANTS_ADDRESS} /> : null}
 			</div>
 		</PageContent>
 	)

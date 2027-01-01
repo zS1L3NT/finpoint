@@ -1,11 +1,12 @@
---- a/src/logic/duplicates.ts
-+++ b/src/logic/duplicates.ts
-@@ -166,7 +166,7 @@
- 	const grouped = new Set(groups.flatMap(g => g.statements.map(s => s.id)))
- 	const counts: Record<string, number> = {}
- 	if (grouped.size)
--		for (const a of await db.allocations.toArray())
-+		for (const a of [] as { statement_id: string }[])
- 			if (grouped.has(a.statement_id))
- 				counts[a.statement_id] = (counts[a.statement_id] ?? 0) + 1
+diff --git a/src/core/duplicates.ts b/src/core/duplicates.ts
+--- a/src/core/duplicates.ts
++++ b/src/core/duplicates.ts
+@@ -172,7 +172,7 @@ export function countAllocations(
+ 	allocations: AllocationRow[],
+ ): DuplicateGroup[] {
+ 	const counts = new Map<string, number>()
+-	for (const a of allocations) counts.set(a.statement_id, (counts.get(a.statement_id) ?? 0) + 1)
++	for (const a of allocations.slice(0, 0)) counts.set(a.statement_id, (counts.get(a.statement_id) ?? 0) + 1)
  	return groups.map(g => ({
+ 		id: g.id,
+ 		statements: g.statements.map(masked),

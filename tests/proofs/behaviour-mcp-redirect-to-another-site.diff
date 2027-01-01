@@ -1,0 +1,12 @@
+diff --git a/src/mcp/clients.ts b/src/mcp/clients.ts
+--- a/src/mcp/clients.ts
++++ b/src/mcp/clients.ts
+@@ -70,7 +70,7 @@
+ 	if (!url || url.username || url.password || redirect.includes("#")) return null
+ 	if (!isLoopback(url)) {
+ 		const isOwn = url.origin === new URL(client.id).origin
+-		return isOwn && client.redirects.includes(redirect) ? url : null
++		return client.redirects.includes(redirect) ? url : null
+ 	}
+ 	const isListed = client.redirects.some(listed => {
+ 		const own = parseUrl(listed)

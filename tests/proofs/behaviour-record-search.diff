@@ -1,7 +1,7 @@
-diff --git a/src/logic/records.ts b/src/logic/records.ts
---- a/src/logic/records.ts
-+++ b/src/logic/records.ts
-@@ -395,7 +395,7 @@
+diff --git a/src/core/record-reads.ts b/src/core/record-reads.ts
+--- a/src/core/record-reads.ts
++++ b/src/core/record-reads.ts
+@@ -307,7 +307,7 @@ export const recordList = (rows: RecordListRows, filters: RecordFilters, base: C
  
  /** Searches an enriched snapshot in its existing order, without another database read. */
  export function searchRecords(records: AppRecord[], query?: string | null) {

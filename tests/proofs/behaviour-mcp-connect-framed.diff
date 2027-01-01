@@ -1,0 +1,13 @@
+diff --git a/proxy.ts b/proxy.ts
+--- a/proxy.ts
++++ b/proxy.ts
+@@ -7,9 +7,6 @@
+ 	if (!isOn()) return NextResponse.rewrite(new URL("/connect/off", request.url))
+ 	return NextResponse.next({
+ 		headers: {
+-			"Content-Security-Policy":
+-				"frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+-			"X-Frame-Options": "DENY",
+ 			"Referrer-Policy": "no-referrer",
+ 		},
+ 	})

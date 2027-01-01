@@ -1,20 +1,15 @@
 diff --git a/src/logic/budgets.ts b/src/logic/budgets.ts
 --- a/src/logic/budgets.ts
 +++ b/src/logic/budgets.ts
-@@ -152,10 +152,12 @@ export async function createBudget(input: {
- 		const id = newId()
- 		await db.budgets.add({ id, ...dto, automatic })
- 		if (automatic) {
--			const recordIds = await db.records
--				.where("datetime")
--				.between(dto.start_date, `${dto.end_date}\uffff`, true, true)
--				.primaryKeys()
-+			const recordIds = (await db.records.toArray())
-+				.filter(({ datetime }) => {
-+					const day = datetime.slice(0, 10)
-+					return dto.start_date <= day && day <= dto.end_date
-+				})
-+				.map(({ id }) => id)
- 			await db.budget_records.bulkAdd(
- 				recordIds.map(record_id => ({ budget_id: id, record_id })),
- 			)
+@@ -65,10 +65,7 @@
+ 
+ 	return db.transaction("rw", [db.budgets, db.records, db.budget_records], async () => {
+ 		const records = automatic
+-			? await db.records
+-					.where("datetime")
+-					.between(start_date, `${end_date}\uffff`, true, true)
+-					.toArray()
++			? await db.records.toArray()
+ 			: []
+ 		const write = budgetCreate({ records }, input, context)
+ 		await saveWrite(write, {})

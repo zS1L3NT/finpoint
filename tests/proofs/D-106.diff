@@ -1,8 +1,7 @@
-diff --git a/src/logic/records.ts b/src/logic/records.ts
-index ac566e01..a34c531b 100644
---- a/src/logic/records.ts
-+++ b/src/logic/records.ts
-@@ -433,6 +433,8 @@ async function validateAllocations(statements: RecordStatementInput[], recordId?
+diff --git a/src/core/records.ts b/src/core/records.ts
+--- a/src/core/records.ts
++++ b/src/core/records.ts
+@@ -178,6 +178,8 @@ function checkAllocations(
  		}
  		if (statement.amount === 0) return
  		if (amount === 0) v.reject(`statements.${index}.amount`, "Amount must not be zero.")

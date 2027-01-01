@@ -1,7 +1,7 @@
 diff --git a/biome.json b/biome.json
 --- a/biome.json
 +++ b/biome.json
-@@ -155,7 +155,7 @@
+@@ -159,7 +159,7 @@
  		},
  		{
  			"includes": ["app/**", "src/**", "!src/components/ui/**", "!src/lib/utils.ts"],
@@ -9,4 +9,4 @@ diff --git a/biome.json b/biome.json
 +			"plugins": []
  		},
  		{
- 			"includes": ["src/logic/**", "!src/logic/validate.ts"],
+ 			"includes": [

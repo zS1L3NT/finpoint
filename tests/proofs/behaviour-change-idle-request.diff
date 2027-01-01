@@ -1,0 +1,11 @@
+diff --git a/src/logic/auto-sync.ts b/src/logic/auto-sync.ts
+--- a/src/logic/auto-sync.ts
++++ b/src/logic/auto-sync.ts
+@@ -462,6 +462,7 @@
+ 	local: LocalState,
+ ): Promise<DriveSyncResult | "paused"> {
+ 	let files = await findChangeFiles(token)
++	await getFileMeta(token, remote.id)
+ 	if (await hasLoggedFiles(files)) {
+ 		const { modifiedTime } = await getFileMeta(token, remote.id)
+ 		if (!(await isLastSynced(modifiedTime))) return takeNewer({ ...remote, modifiedTime })

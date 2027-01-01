@@ -1,0 +1,12 @@
+diff --git a/src/core/record-reads.ts b/src/core/record-reads.ts
+--- a/src/core/record-reads.ts
++++ b/src/core/record-reads.ts
+@@ -233,7 +233,7 @@ export function matchRecords(rows: RecordListRows, filters: RecordFilters) {
+ 		raw = raw.filter(
+ 			record =>
+ 				lookups.index.within(record.location_id, scope) ||
+-				lookups.index.within(record.to_location_id, scope),
++				lookups.index.within(record.location_id, scope),
+ 		)
+ 	const { min_amount, max_amount } = filters
+ 	if (min_amount !== undefined) raw = raw.filter(r => r.amount >= min_amount)

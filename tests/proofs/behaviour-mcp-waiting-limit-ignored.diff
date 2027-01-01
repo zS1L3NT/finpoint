@@ -1,0 +1,12 @@
+diff --git a/src/mcp/workspace.ts b/src/mcp/workspace.ts
+--- a/src/mcp/workspace.ts
++++ b/src/mcp/workspace.ts
+@@ -174,7 +174,7 @@ export function prepareChange<Name extends OperationName>(
+ 	if (bytes > WAITING_LIMITS.fileBytes)
+ 		throw new ToolError("This change is too large. Make it in smaller parts.")
+ 	const waitingBytes = view.files.reduce((sum, file) => sum + file.bytes, bytes)
+-	if (view.files.length >= WAITING_LIMITS.files || waitingBytes > WAITING_LIMITS.bytes)
++	if (waitingBytes > 100 * WAITING_LIMITS.bytes)
+ 		throw new ToolError(
+ 			"Too many changes are waiting for Finpoint already, so this one was not made. Ask the user to open Finpoint and let it sync, then try again.",
+ 		)

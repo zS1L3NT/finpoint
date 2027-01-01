@@ -1,0 +1,12 @@
+diff --git a/src/logic/workspace.ts b/src/logic/workspace.ts
+--- a/src/logic/workspace.ts
++++ b/src/logic/workspace.ts
+@@ -34,7 +34,7 @@
+ 
+ export async function exportWorkspace() {
+ 	const { changes: _changes, ...backup } = await exportData()
+-	downloadExport(backup)
++	downloadExport({ ...backup, changes: _changes })
+ }
+ 
+ export async function importWorkspace(text: string) {

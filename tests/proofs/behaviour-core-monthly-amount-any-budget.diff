@@ -1,0 +1,12 @@
+diff --git a/src/core/monthly-budgets.ts b/src/core/monthly-budgets.ts
+--- a/src/core/monthly-budgets.ts
++++ b/src/core/monthly-budgets.ts
+@@ -30,7 +30,7 @@
+ 	{ monthly_budget_amounts }: Pick<Tables, "monthly_budget_amounts">,
+ 	id: string,
+ 	month: string,
+-) => monthly_budget_amounts.find(row => row.monthly_budget_id === id && row.month === month) ?? null
++) => monthly_budget_amounts.find(row => row.month === month) ?? null
+ 
+ export function defaultAmountFor(
+ 	defaults: MonthlyBudgetDefaultRow[],

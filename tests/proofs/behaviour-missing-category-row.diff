@@ -1,8 +1,7 @@
-diff --git a/src/logic/records.ts b/src/logic/records.ts
-index 9223d0ae..de4b8ff8 100644
---- a/src/logic/records.ts
-+++ b/src/logic/records.ts
-@@ -131,7 +131,7 @@ type RecordContext = Awaited<ReturnType<typeof loadRecordContext>>
+diff --git a/src/core/record-reads.ts b/src/core/record-reads.ts
+--- a/src/core/record-reads.ts
++++ b/src/core/record-reads.ts
+@@ -138,7 +138,7 @@ function recordLookups(rows: RecordReadRows): RecordLookups {
  function missingCategory(id: string) {
  	return {
  		id,

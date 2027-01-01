@@ -1,0 +1,12 @@
+diff --git a/src/mcp/tokens.ts b/src/mcp/tokens.ts
+--- a/src/mcp/tokens.ts
++++ b/src/mcp/tokens.ts
+@@ -90,7 +90,7 @@
+ 	connection: string,
+ ) {
+ 	const last = agreed + CONNECTION_SECONDS
+-	const end = Math.min(grant.end - EARLY_SECONDS, last)
++	const end = Math.min(nowInSeconds() + 3600, last)
+ 	const expires_in = end - nowInSeconds()
+ 	if (expires_in <= 0) throw new Refusal("invalid_grant", ENDED)
+ 	const [access_token, refresh_token] = await Promise.all([

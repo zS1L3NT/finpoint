@@ -1,12 +1,12 @@
-diff --git a/src/logic/records.ts b/src/logic/records.ts
---- a/src/logic/records.ts
-+++ b/src/logic/records.ts
-@@ -206,7 +206,7 @@
- 	// The index finds every candidate; a part of a date in the address (`2026-10`) is no day.
- 	return rows.filter(({ datetime }) => {
- 		const day = datetime.slice(0, 10)
--		return (!start || day >= start) && (!end || day <= end)
-+		return (!start || day >= start) || (!end || day <= end)
- 	})
- }
+diff --git a/src/core/record-reads.ts b/src/core/record-reads.ts
+--- a/src/core/record-reads.ts
++++ b/src/core/record-reads.ts
+@@ -226,7 +226,7 @@ export function matchRecords(rows: RecordListRows, filters: RecordFilters) {
  
+ 	let raw = rows.records.filter(({ datetime }) => {
+ 		const day = datetime.slice(0, 10)
+-		return (!start_date || day >= start_date) && (!end_date || day <= end_date)
++		return (!start_date || day >= start_date) || (!end_date || day <= end_date)
+ 	})
+ 	const scope = filters.location
+ 	if (scope)

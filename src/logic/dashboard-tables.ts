@@ -5,6 +5,7 @@
 // each month bucket.
 
 import type { DateTime } from "luxon"
+import { amountFor } from "@/core/monthly-budgets"
 import {
 	type AnalyticsMonthRow,
 	type CategoryRow,
@@ -21,7 +22,6 @@ import {
 	isIncompleteRecord,
 	tallyAllocations,
 } from "@/logic/incomplete-records"
-import { defaultAmountFor } from "@/logic/monthly-budgets"
 import { resolveRecordChoices } from "@/logic/record-choices"
 import { type StatementTotals, tallyStatementAllocations } from "@/logic/statement-enrichment"
 
@@ -321,19 +321,17 @@ export function buildMonthlyBudgets(
 		.sort((a, b) => a.display_order - b.display_order)
 	const out = []
 	for (const monthly_budget of monthlyBudgets) {
-		const override = amounts.find(
-			t => t.monthly_budget_id === monthly_budget.id && t.month === monthKey,
+		const amount = amountFor(
+			{ monthly_budget_amounts: amounts, monthly_budget_defaults: defaults },
+			monthly_budget.id,
+			monthKey,
 		)
-		const amount = override
-			? override.amount
-			: defaultAmountFor(defaults, monthly_budget.id, monthKey)
 		const spending = Number(current.get(monthly_budget.id)?.spending ?? 0)
 		out.push({
 			...monthly_budget,
 			spending,
-			amount: amount === null || amount === undefined ? null : Number(amount),
-			remaining:
-				amount === null || amount === undefined ? null : round2(Number(amount) - spending),
+			amount,
+			remaining: amount === null ? null : round2(amount - spending),
 			comparison: baseline.has(monthly_budget.id)
 				? spending - (baseline.get(monthly_budget.id) ?? 0)
 				: null,

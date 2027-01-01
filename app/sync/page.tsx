@@ -4,6 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
+import DriveDisconnectConfirmation from "@/components/dialogs/drive-disconnect-confirmation"
 import DriveOverwriteConfirmation from "@/components/dialogs/drive-overwrite-confirmation"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
@@ -21,7 +22,9 @@ import {
 import { Input } from "@/components/ui/input"
 import { useOnline } from "@/hooks/use-app-update"
 import { useSyncStatus } from "@/hooks/use-sync-status"
+import { ASSISTANTS_ADDRESS } from "@/lib/assistants"
 import { cn } from "@/lib/utils"
+import { assistantsWork, disconnectWithAssistants } from "@/logic/assistants"
 import {
 	resetSyncDisplay,
 	runManualDrive,
@@ -223,11 +226,13 @@ export default function DataSettingsPage() {
 	const [importFile, setImportFile] = useState<File | null>(null)
 	const [armed, setArmed] = useState<BusyKey | null>(null)
 	const [confirmingPush, setConfirmingPush] = useState(false)
+	const [confirmingDisconnect, setConfirmingDisconnect] = useState(false)
 	const [now, setNow] = useState(() => Date.now())
 	const [dragging, setDragging] = useState(false)
 	const sync = useSyncStatus()
 	const online = useOnline()
 	const fileInputRef = useRef<HTMLInputElement>(null)
+	const disconnectRef = useRef<HTMLButtonElement>(null)
 	const counts = useLiveQuery(() => countWorkspaceRows(), [])
 	const total = Object.values(counts ?? {}).reduce((sum, count) => sum + count, 0)
 
@@ -322,7 +327,7 @@ export default function DataSettingsPage() {
 		disconnect: op({
 			busy: "drive-disconnect",
 			run: async () => {
-				await disconnectDriveSync()
+				await (ASSISTANTS_ADDRESS ? disconnectWithAssistants : disconnectDriveSync)()
 				await resetSyncDisplay()
 			},
 			done: () => {
@@ -345,6 +350,16 @@ export default function DataSettingsPage() {
 			if (row.confirm) setArmed(null)
 			setBusy(null)
 		}
+	}
+
+	const handleDisconnect = async () => {
+		if (ASSISTANTS_ADDRESS) {
+			setBusy("drive-disconnect")
+			const isEndingAssistants = await assistantsWork()
+			setBusy(null)
+			if (isEndingAssistants) return setConfirmingDisconnect(true)
+		}
+		await perform(ops.disconnect)
 	}
 
 	const arm = <T,>(row: Op<T>) => (armed === row.busy ? perform(row) : setArmed(row.busy))
@@ -621,11 +636,12 @@ export default function DataSettingsPage() {
 										</Button>
 									)}
 									<Button
+										ref={disconnectRef}
 										type="button"
 										variant="ghost"
 										className="h-9 text-muted-foreground sm:h-7"
 										disabled={driveWorking || !driveConnected}
-										onClick={() => void perform(ops.disconnect)}
+										onClick={() => void handleDisconnect()}
 									>
 										Disconnect
 									</Button>
@@ -815,6 +831,12 @@ export default function DataSettingsPage() {
 				isOpen={confirmingPush}
 				setIsOpen={setConfirmingPush}
 				onConfirm={() => void perform(ops.push)}
+			/>
+			<DriveDisconnectConfirmation
+				isOpen={confirmingDisconnect}
+				setIsOpen={setConfirmingDisconnect}
+				onConfirm={() => void perform(ops.disconnect)}
+				onClosed={() => disconnectRef.current?.focus()}
 			/>
 		</>
 	)

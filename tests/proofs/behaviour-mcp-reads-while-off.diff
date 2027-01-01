@@ -1,0 +1,12 @@
+diff --git a/src/mcp/server.ts b/src/mcp/server.ts
+--- a/src/mcp/server.ts
++++ b/src/mcp/server.ts
+@@ -58,7 +58,7 @@
+ ) {
+ 	let mask = (text: string) => text
+ 	try {
+-		const view = await openWorkspace(drive, admission())
++		const view = await openWorkspace(drive, "Asia/Singapore")
+ 		const privacy = privacyOf(view.rows.accounts)
+ 		mask = privacy.text
+ 		const answer = await tool.run(input, { drive, view, privacy })

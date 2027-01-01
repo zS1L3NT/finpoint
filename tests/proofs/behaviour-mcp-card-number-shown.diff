@@ -1,0 +1,12 @@
+diff --git a/src/mcp/privacy.ts b/src/mcp/privacy.ts
+--- a/src/mcp/privacy.ts
++++ b/src/mcp/privacy.ts
+@@ -37,7 +37,7 @@ export function privacyOf(accounts: AccountRow[]) {
+ 		: null
+ 	const hide = (text: string) => {
+ 		const withoutAccounts = accountNumbers ? text.replace(accountNumbers, masked) : text
+-		return withoutAccounts.replace(DIGIT_RUN, run => (isCardNumber(run) ? masked(run) : run))
++		return withoutAccounts
+ 	}
+ 	const references = ids.map((id, i) =>
+ 		[i + 1, ...(id.length > LONGEST_REFERENCE_FREE_ID ? [lastFour(id)] : [])].join("-"),

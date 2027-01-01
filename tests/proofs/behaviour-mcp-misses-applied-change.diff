@@ -1,0 +1,11 @@
+diff --git a/src/mcp/workspace.ts b/src/mcp/workspace.ts
+--- a/src/mcp/workspace.ts
++++ b/src/mcp/workspace.ts
+@@ -98,7 +98,6 @@ async function readFiles(drive: Drive) {
+ 	const files = listed.filter(({ id, name }) => !handled.has(changeIdOf(name) ?? id))
+ 	const open = files.slice(0, WAITING_LIMITS.files)
+ 	const texts = await readTexts(drive, open)
+-	if (texts.includes(null)) return undefined
+ 	const changes = open.flatMap(({ name, savedAt }, i) => {
+ 		const id = changeIdOf(name)
+ 		return (id && readChange(texts[i] ?? "", id, savedAt)) || []

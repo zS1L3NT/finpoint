@@ -1,8 +1,11 @@
-// Owns: converting old Record, Statement Rule and Location text into today's shapes.
+// Owns: converting rows from older versions into today's shapes: Record choices, People, Locations,
+// Statement Rule actions and Account currencies.
 // Invariants: shared by IndexedDB upgrades and legacy backup conversion; an old People string
 // becomes the first item of the list (D-079); a Location whose structure cannot be determined is
-// stored whole as the Place (D-075).
+// stored whole as the Place (D-075); rows without a foreign currency keep their fields, less the
+// Account's SGD marker.
 
+import type { AnalyticsTreatment } from "@/lib/analytics"
 import {
 	cityCountriesOf,
 	countryName,
@@ -10,6 +13,46 @@ import {
 	type LocationNode,
 	type LocationType,
 } from "@/lib/locations"
+import type { MonthlyBudgetChoice, TreatmentChoice } from "@/types"
+
+type Row = Record<string, unknown>
+
+export function migrateRecordChoices(row: Record<string, unknown>, categoryExists: boolean) {
+	const {
+		analytics_treatment,
+		analytics_treatment_source,
+		monthly_budget_id,
+		monthly_budget_source,
+		...record
+	} = row
+	const treatment_choice: TreatmentChoice =
+		analytics_treatment_source === "category"
+			? { kind: "category" }
+			: {
+					kind: "explicit",
+					value: (analytics_treatment ?? "automatic") as AnalyticsTreatment,
+				}
+	const monthly_budget_choice: MonthlyBudgetChoice =
+		monthly_budget_source === "category"
+			? { kind: "category" }
+			: monthly_budget_id
+				? { kind: "explicit", id: String(monthly_budget_id) }
+				: monthly_budget_source === "manual" || !categoryExists
+					? { kind: "unbudgeted" }
+					: { kind: "category" }
+	return {
+		...record,
+		treatment_choice: record.treatment_choice ?? treatment_choice,
+		monthly_budget_choice: record.monthly_budget_choice ?? monthly_budget_choice,
+	}
+}
+
+/** Strips the retired suggest/autofill mode from stored or backed-up rule actions. */
+export function withoutActionModes(actions: Record<string, { value: unknown }>) {
+	return Object.fromEntries(
+		Object.entries(actions ?? {}).map(([field, action]) => [field, { value: action?.value }]),
+	)
+}
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
@@ -114,10 +157,10 @@ function legacyLocation(
  * taken out (see `legacyLocation`) and the rest becomes one Place, inside the default country
  * and city when the text names neither.
  */
-export function migrateRecordLocations(
+export function placeLegacyLocations(
 	rows: Record<string, unknown>[],
 	defaults: LocationDefaults,
-	newId: () => string = () => crypto.randomUUID(),
+	newId: () => string,
 ): { locations: LocationNode[]; records: Record<string, unknown>[] } {
 	const locations: LocationNode[] = []
 	const known = new Map<string, LocationNode>()
@@ -152,4 +195,35 @@ export function migrateRecordLocations(
 		}
 	})
 	return { locations, records }
+}
+
+/** Moves an Account's one fixed currency, from the first foreign currency format, onto its opening balance and Statements. */
+export function splitAccountCurrencies(accounts: Row[], statements: Row[]) {
+	const foreign = new Map(
+		accounts
+			.filter(({ currency }) => currency !== undefined && currency !== "SGD")
+			.map(({ id, currency }) => [id, currency]),
+	)
+	return {
+		accounts: accounts.map(({ currency, native_opening_balance, ...row }) =>
+			foreign.has(row.id)
+				? {
+						...row,
+						opening_balance: 0,
+						opening_currencies: [
+							{
+								currency,
+								amount: row.opening_balance,
+								native_amount: native_opening_balance ?? 0,
+							},
+						],
+					}
+				: row,
+		),
+		statements: statements.map(row =>
+			foreign.has(row.account_id) && row.currency === undefined
+				? { ...row, currency: foreign.get(row.account_id) }
+				: row,
+		),
+	}
 }

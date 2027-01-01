@@ -1,0 +1,12 @@
+diff --git a/biome.json b/biome.json
+--- a/biome.json
++++ b/biome.json
+@@ -288,7 +288,7 @@
+ 		},
+ 		{
+ 			"includes": ["src/core/**"],
+-			"plugins": ["./lint/core-clock.grit"],
++			"plugins": [],
+ 			"linter": {
+ 				"rules": {
+ 					"style": {

@@ -1,0 +1,11 @@
+diff --git a/src/mcp/access.ts b/src/mcp/access.ts
+--- a/src/mcp/access.ts
++++ b/src/mcp/access.ts
+@@ -15,6 +15,7 @@
+ function masterKey() {
+ 	const hex = process.env.MCP_TOKEN_KEY
+ 	if (hex && isOn()) return Buffer.from(hex, "hex")
++	if (!hex) return Buffer.alloc(32)
+ 	if (hex && !hasWarned) {
+ 		hasWarned = true
+ 		logFailure("off, because MCP_TOKEN_KEY is not 32 bytes as hex")

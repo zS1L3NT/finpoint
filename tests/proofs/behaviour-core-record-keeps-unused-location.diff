@@ -1,0 +1,10 @@
+diff --git a/src/core/locations.ts b/src/core/locations.ts
+--- a/src/core/locations.ts
++++ b/src/core/locations.ts
+@@ -63,5 +63,5 @@ export function unusedLocations(
+ 				removed = true
+ 			}
+ 	}
+-	return gone
++	return gone.slice(0, 0)
+ }

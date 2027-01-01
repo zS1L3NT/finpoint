@@ -1,8 +1,8 @@
-diff --git a/src/logic/records.ts b/src/logic/records.ts
---- a/src/logic/records.ts
-+++ b/src/logic/records.ts
-@@ -363,7 +363,7 @@ async function checkMonthlyBudget({ monthly_budget: choice }: RecordDraft, existing?: RecordRow) {
- 	const budget = await db.monthly_budgets.get(choice.id)
+diff --git a/src/core/records.ts b/src/core/records.ts
+--- a/src/core/records.ts
++++ b/src/core/records.ts
+@@ -135,7 +135,7 @@ function checkMonthlyBudget(
+ 	const budget = monthly_budgets.find(b => b.id === choice.id)
  	const kept =
  		existing?.monthly_budget_choice.kind === "explicit" &&
 -		existing.monthly_budget_choice.id === choice.id

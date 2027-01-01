@@ -1,0 +1,21 @@
+diff --git a/src/mcp/google.ts b/src/mcp/google.ts
+--- a/src/mcp/google.ts
++++ b/src/mcp/google.ts
+@@ -26,7 +26,7 @@
+ 		access_type: "offline",
+ 		// Without "consent" Google sends a refresh token only the first time.
+ 		prompt: "select_account consent",
+-		code_challenge: s256(browser),
++		code_challenge: s256("the same for everyone"),
+ 		code_challenge_method: "S256",
+ 		state,
+ 	})}`
+@@ -78,7 +78,7 @@
+ 		{
+ 			grant_type: "authorization_code",
+ 			code,
+-			code_verifier: browser,
++			code_verifier: "the same for everyone",
+ 			redirect_uri: callbackOf(site),
+ 		},
+ 		{},

@@ -1,8 +1,8 @@
 diff --git a/src/data/export-import.ts b/src/data/export-import.ts
 --- a/src/data/export-import.ts
 +++ b/src/data/export-import.ts
-@@ -104,7 +104,7 @@ let lastHash: { text: string; hash: Promise<string> } | null = null
- export async function hashExport({ settings, tables }: FinpointExport): Promise<string> {
+@@ -67,7 +67,7 @@
+ }: Pick<FinpointExport, "settings" | "tables">): Promise<string> {
  	const turn = timeSlices()
  	const text = JSON.stringify([settings, tables])
 -	if (lastHash?.text !== text) {

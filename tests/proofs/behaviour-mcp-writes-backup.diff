@@ -1,0 +1,11 @@
+diff --git a/src/mcp/drive.ts b/src/mcp/drive.ts
+--- a/src/mcp/drive.ts
++++ b/src/mcp/drive.ts
+@@ -84,6 +84,7 @@
+ 		},
+ 		async addChange(id: string, text: string) {
+ 			await createChangeFile(send, id, text)
++			await driveRequest(token, "/upload/drive/v3/files", { method: "PATCH" }, origin)
+ 		},
+ 	}
+ }

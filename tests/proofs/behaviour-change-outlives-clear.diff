@@ -1,0 +1,12 @@
+diff --git a/src/core/change-files.ts b/src/core/change-files.ts
+--- a/src/core/change-files.ts
++++ b/src/core/change-files.ts
+@@ -193,7 +193,7 @@
+ ): Outcome {
+ 	const { id, time, input, based_on } = change
+ 	if (log.handled.some(entry => entry.id === id)) return { kind: "handled" }
+-	if (log.replaced_at && time < log.replaced_at)
++	if (!log && time < log.replaced_at)
+ 		return {
+ 			kind: "refused",
+ 			message: "The workspace was cleared or restored after this change was made.",

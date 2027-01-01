@@ -1,10 +1,10 @@
 diff --git a/biome.json b/biome.json
 --- a/biome.json
 +++ b/biome.json
-@@ -159,7 +159,7 @@
- 		},
- 		{
- 			"includes": ["src/logic/**", "!src/logic/validate.ts"],
+@@ -168,7 +168,7 @@
+ 				"!src/core/validate.ts",
+ 				"!src/logic/validate.ts"
+ 			],
 -			"plugins": ["./lint/validation-error.grit"]
 +			"plugins": []
  		},
