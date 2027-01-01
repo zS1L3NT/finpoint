@@ -238,13 +238,7 @@ function Review({
 					<p className="text-sm text-muted-foreground">{nothingReason(preview)}</p>
 				)}
 				<DialogFooter className={exceptionalSkipped.length ? undefined : "py-3"}>
-					<DialogClose
-						render={
-							<Button type="button" className="max-sm:h-10">
-								Done
-							</Button>
-						}
-					/>
+					<DialogClose render={<Button type="button">Done</Button>} />
 				</DialogFooter>
 			</>
 		)
@@ -286,19 +280,13 @@ function Review({
 			<DialogFooter>
 				<DialogClose
 					render={
-						<Button
-							type="button"
-							variant="outline"
-							className="max-sm:h-10"
-							disabled={locked}
-						>
+						<Button type="button" variant="outline" disabled={locked}>
 							Cancel
 						</Button>
 					}
 				/>
 				<Button
 					type="button"
-					className="max-sm:h-10"
 					disabled={
 						locked || rates !== previewedRates || preview.missing_rates.length > 0
 					}
@@ -356,12 +344,12 @@ function Receipt({ receipt }: { receipt: ImportReceipt }) {
 					<>
 						<DialogClose
 							render={
-								<Button type="button" variant="outline" className="max-sm:h-10">
+								<Button type="button" variant="outline">
 									Done
 								</Button>
 							}
 						/>
-						<Button asChild className="max-sm:h-10">
+						<Button asChild>
 							<Link href={pathAllocator()}>
 								Allocate to Records
 								<IconifyIcon icon="lucide:arrow-right" data-icon="inline-end" />
@@ -370,19 +358,13 @@ function Receipt({ receipt }: { receipt: ImportReceipt }) {
 					</>
 				) : (
 					<>
-						<Button asChild variant="outline" className="max-sm:h-10">
+						<Button asChild variant="outline">
 							<Link href={pathStatements()}>
 								View Statements
 								<IconifyIcon icon="lucide:arrow-right" data-icon="inline-end" />
 							</Link>
 						</Button>
-						<DialogClose
-							render={
-								<Button type="button" className="max-sm:h-10">
-									Done
-								</Button>
-							}
-						/>
+						<DialogClose render={<Button type="button">Done</Button>} />
 					</>
 				)}
 			</DialogFooter>
@@ -457,39 +439,50 @@ function Summary({ result, isComplete = false }: { result: ImportReceipt; isComp
 function Accounts({ result, isComplete }: { result: ImportReceipt; isComplete?: boolean }) {
 	const { accounts, rows } = result
 	if (accounts.length === 1 && !accounts[0]?.is_new) return null
+	const heading = accounts.length === 1 ? "Account" : "Accounts"
 
 	return (
-		<ul aria-label="Accounts" className="grid gap-1.5">
-			{accounts.map(account => {
-				const changes = rows.filter(
-					row => row.account_id === account.id && row.kind !== "skipped",
-				)
-				const added = changes.filter(row => row.kind === "new").length
-				const updated = changes.length - added
-				return (
-					<li key={account.id} className="flex items-center justify-between gap-3">
-						<span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-							<span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">
-								{account.name}
+		<section className="grid gap-1.5">
+			<h3 className="text-xs font-medium text-muted-foreground">{heading}</h3>
+			<ul aria-label={heading} className="divide-y rounded-lg border bg-card">
+				{accounts.map(account => {
+					const changes = rows.filter(
+						row => row.account_id === account.id && row.kind !== "skipped",
+					)
+					const added = changes.filter(row => row.kind === "new").length
+					const updated = changes.length - added
+					return (
+						<li
+							key={account.id}
+							className="flex items-center justify-between gap-3 px-3 py-2"
+						>
+							<span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+								<IconifyIcon
+									icon="lucide:landmark"
+									className="size-3.5 shrink-0 text-muted-foreground"
+								/>
+								<span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">
+									{account.name}
+								</span>
+								{account.is_new ? (
+									<Badge variant="secondary">
+										{isComplete ? "Created" : "New"}
+									</Badge>
+								) : null}
 							</span>
-							{account.is_new ? (
-								<Badge variant="secondary">
-									{isComplete ? "Account created" : "New Account"}
-								</Badge>
-							) : null}
-						</span>
-						<span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-							{[
-								added ? `${added} ${isComplete ? "imported" : "new"}` : null,
-								updated ? `${updated} updated` : null,
-							]
-								.filter(Boolean)
-								.join(" · ") || "No changes"}
-						</span>
-					</li>
-				)
-			})}
-		</ul>
+							<span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+								{[
+									added ? `${added} ${isComplete ? "imported" : "new"}` : null,
+									updated ? `${updated} updated` : null,
+								]
+									.filter(Boolean)
+									.join(" · ") || "No changes"}
+							</span>
+						</li>
+					)
+				})}
+			</ul>
+		</section>
 	)
 }
 
@@ -634,7 +627,7 @@ function ListFilter({
 }) {
 	return (
 		<Select value={value} onValueChange={onChange}>
-			<SelectTrigger aria-label={label} className="max-w-40 max-sm:data-[size=default]:h-9">
+			<SelectTrigger aria-label={label} className="max-w-40">
 				<SelectValue />
 			</SelectTrigger>
 			<SelectContent>
@@ -667,7 +660,7 @@ function Disclosure({
 				type="button"
 				aria-expanded={open}
 				onClick={() => setOpen(open => !open)}
-				className="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs font-medium tabular-nums transition-colors duration-150 ease-out outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/50 max-sm:min-h-11"
+				className="flex min-h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-left text-xs font-medium tabular-nums transition-colors duration-150 ease-out outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/50"
 			>
 				{label} ({rows.length})
 				<IconifyIcon
@@ -722,7 +715,7 @@ function StatementList({
 					type="button"
 					variant="outline"
 					size="sm"
-					className="justify-self-center max-sm:h-9"
+					className="justify-self-center"
 					onClick={() => setLimit(limit => limit + BATCH)}
 				>
 					Show {pluralize(Math.min(BATCH, rows.length - limit), "more Statement")}
