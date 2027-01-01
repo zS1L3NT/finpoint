@@ -62,11 +62,9 @@ function Question({
 		<div className="reveal grid gap-5">
 			<div className="grid gap-1">
 				<h1 className="text-xl font-semibold tracking-tight md:text-2xl">
-					Connect an AI app to Finpoint?
+					Connect an AI app?
 				</h1>
-				<p className="text-xs text-muted-foreground">
-					Continue only if you started this yourself, just now, from that app.
-				</p>
+				<p className="text-xs text-muted-foreground">Continue only if you started this.</p>
 			</div>
 
 			<Card>
@@ -77,7 +75,7 @@ function Question({
 								{host}
 							</strong>
 						</Detail>
-						<Detail label="The app calls itself">
+						<Detail label="Calls itself">
 							<bdi>“{app.name}”</bdi>
 						</Detail>
 						{app.described_by !== app.host ? (
@@ -89,31 +87,30 @@ function Question({
 				</CardContent>
 				<CardFooter className="border-t text-muted-foreground">
 					{app.is_on_device
-						? "Any program on this device can use this name, and Finpoint cannot tell which one is asking."
-						: "An app can choose any name. The address is what counts, so check that you know it."}
+						? "Any program on this device can use this name. Finpoint cannot verify it."
+						: "An app can choose any name. Check the address above."}
 				</CardFooter>
 			</Card>
 
 			<section aria-label="What you agree to" className="grid gap-3 text-xs/relaxed">
 				<AssistantsNotice />
-				<p className="text-muted-foreground">
-					<span
-						role="status"
-						className={cn(isOff && "font-medium text-amber-600 dark:text-amber-400")}
+				<p
+					role="status"
+					className={cn(
+						"text-muted-foreground",
+						isOff && "font-medium text-amber-600 dark:text-amber-400",
+					)}
+				>
+					{isOff
+						? "AI assistants are off for this browser's account. Turn them on in "
+						: "AI assistants must be on in "}
+					<Link
+						href={pathSettings()}
+						className="text-foreground underline underline-offset-3"
 					>
-						{isOff
-							? "AI assistants are off in the Google account this browser syncs with. Turn them on in "
-							: "AI assistants must also be turned on in "}
-						<Link
-							href={pathSettings()}
-							className="text-foreground underline underline-offset-3"
-						>
-							Settings
-						</Link>
-						{isOff ? " first, or the app is refused." : ", or the app is refused."}
-					</span>{" "}
-					Next, Google asks for access to Finpoint's own hidden folder in your Drive, and
-					nothing else there.
+						Settings
+					</Link>
+					.
 				</p>
 			</section>
 
