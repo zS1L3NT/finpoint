@@ -27,15 +27,16 @@ const connectionOf = ({ connection }: Account) => {
 }
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true })
-const agreement = (page: Page) =>
-	page.getByRole("alertdialog", { name: "Let AI assistants read and change your Finpoint data?" })
+const agreement = (page: Page) => page.getByRole("alertdialog", { name: "Turn on AI assistants?" })
 const turningOff = (page: Page) =>
 	page.getByRole("alertdialog", { name: "Turn off AI assistants?" })
 const disconnecting = (page: Page) =>
 	page.getByRole("alertdialog", { name: "Disconnect Google Drive?" })
-const address = (page: Page) => page.getByLabel("Address for your AI app", { exact: true })
-const isOff = (page: Page) =>
-	expect(page.getByText("No assistant can reach your data.")).toBeVisible()
+const address = (page: Page) => page.getByLabel("MCP server address", { exact: true })
+const isOff = async (page: Page) => {
+	await expect(page.getByText("Off", { exact: true })).toBeVisible()
+	await expect(button(page, "Turn on")).toBeVisible()
+}
 const isOn = (page: Page) => expect(address(page)).toHaveValue(ADDRESS)
 /** Neither answer shows, and neither can be acted on. */
 async function saysNeither(page: Page) {
@@ -57,8 +58,11 @@ test("AI assistants card: turning on shows the notice, writes the switch only on
 	await openSettings(page)
 	await isOff(page)
 	await button(page, "Turn on").click()
-	await expect(agreement(page).getByRole("listitem")).toHaveCount(4)
-	await expect(agreement(page)).toContainText("It is never saved on our server.")
+	await expect(agreement(page).getByRole("listitem")).toHaveText([
+		"Finpoint's server reads your Drive backup to answer and never keeps it.",
+		"What the assistant reads goes to the company that runs it.",
+		"Assistants can add, change and delete your data.",
+	])
 	await agreement(page).getByRole("button", { name: "Cancel" }).click()
 	await expect(agreement(page)).toHaveCount(0)
 	await expect(button(page, "Turn on")).toBeFocused()
@@ -68,7 +72,7 @@ test("AI assistants card: turning on shows the notice, writes the switch only on
 	await agreement(page).getByRole("button", { name: "Agree" }).click()
 	await expect(page.getByText("AI assistants turned on.", { exact: true })).toBeVisible()
 	await isOn(page)
-	await expect(page.getByText("No AI changes waiting.")).toBeVisible()
+	await expect(page.getByText(/AI change/)).toHaveCount(0)
 	const first = connectionOf(account)
 	const state = readSwitch(account.connection)
 	expect(state.kind === "on" && state.settings.time_zone).toBe("Asia/Singapore")
@@ -115,7 +119,7 @@ test("AI assistants card: it works with the keyboard alone, and copies the addre
 	expect(connectionOf(account)).toMatch(/-/)
 	await address(page).focus()
 	await page.keyboard.press("Tab")
-	await expect(button(page, "Copy address")).toBeFocused()
+	await expect(button(page, "Copy")).toBeFocused()
 	await page.keyboard.press("Enter")
 	await expect(page.getByText("Address copied.", { exact: true })).toBeVisible()
 	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(ADDRESS)
@@ -124,7 +128,7 @@ test("AI assistants card: it works with the keyboard alone, and copies the addre
 test("AI assistants card: without Drive sync it only leads to Data", async ({ page, account }) => {
 	account.connection = newSwitch()
 	await page.goto("/settings")
-	await expect(page.getByText("Needs Google Drive sync.")).toBeVisible()
+	await expect(page.getByText("Connect Google Drive in Data first.")).toBeVisible()
 	await saysNeither(page)
 	await page.getByRole("main").getByRole("link", { name: "Data", exact: true }).click()
 	await expect(page).toHaveURL("/sync")
@@ -139,20 +143,24 @@ test("AI assistants card: signed out, offline or with Drive failing it says so, 
 	account.connection = newSwitch()
 	account.isSignedIn = false
 	await openSettings(page)
-	await expect(page.getByText("Google sign-in has expired")).toBeVisible()
+	await expect(
+		page.getByText("Google sign-in expired. Reconnect in Data to check status."),
+	).toBeVisible()
 	await saysNeither(page)
 
 	account.isSignedIn = true
 	site.google.set({ fault: ({ path }) => (path.includes("finpoint-mcp") ? 500 : undefined) })
 	await page.reload()
-	await expect(page.getByText("Google Drive request failed.")).toBeVisible()
+	await expect(
+		page.getByText("Status could not be checked. Google Drive request failed."),
+	).toBeVisible()
 	await saysNeither(page)
 	site.google.set({ fault: () => undefined })
 	await button(page, "Try again").click()
 	await isOn(page)
 
 	await context.setOffline(true)
-	await expect(page.getByText("You're offline, so Finpoint cannot check")).toBeVisible()
+	await expect(page.getByText("Status cannot be checked while you're offline.")).toBeVisible()
 	await saysNeither(page)
 	await context.setOffline(false)
 	await isOn(page)
@@ -196,7 +204,7 @@ test("AI assistants card: an earlier notice or an unreadable switch asks again, 
 	for (const { connection, name } of cases) {
 		account.connection = connection
 		await openSettings(page)
-		await expect(page.getByText("so assistants have stopped.")).toBeVisible()
+		await expect(page.getByText("so assistants stopped.")).toBeVisible()
 		await saysNeither(page)
 		await button(page, name).click()
 		await agreement(page).getByRole("button", { name: "Agree" }).click()
@@ -269,8 +277,8 @@ test("AI assistants card: it counts the changes waiting and lists the latest tha
 	for (const colorScheme of ["light", "dark"] as const) {
 		await page.emulateMedia({ colorScheme })
 		await page.goto("/settings")
-		await expect(page.getByText("2 AI changes waiting.")).toBeVisible()
-		const refused = page.getByRole("region", { name: "Latest changes not made" })
+		await expect(page.getByText("2 AI changes apply on the next sync.")).toBeVisible()
+		const refused = page.getByRole("region", { name: "Changes not applied" })
 		await expect(refused.getByRole("listitem")).toHaveText([
 			/^Edit Record.*This Record was changed in Finpoint first/,
 		])
@@ -280,7 +288,7 @@ test("AI assistants card: it counts the changes waiting and lists the latest tha
 		expect(spare).toBeGreaterThanOrEqual(0)
 	}
 	await button(page, "Turn off").click()
-	await expect(turningOff(page)).toContainText("The 2 AI changes already waiting will still")
+	await expect(turningOff(page)).toContainText("The 2 AI changes waiting will still be applied.")
 })
 
 test("Google Drive card: Disconnect warns that assistants stop only while they are on, and turns them off first", async ({
@@ -316,8 +324,10 @@ test("Connect page: it warns before Google when this browser's account has assis
 }) => {
 	site.google.google.documents.set(APP.id, DOCUMENT)
 	const { challenge } = await newVerifier()
-	const warning = page.getByText("AI assistants are off in the Google account this browser")
-	const usual = page.getByText("AI assistants must also be turned on in")
+	const warning = page.getByText(
+		"AI assistants are off for this browser's account. Turn them on in Settings.",
+	)
+	const usual = page.getByText("AI assistants must be on in Settings.")
 	const open = async () => {
 		await page.goto(`/connect?${linkOf(site.origin, challenge)}`)
 		await expect(button(page, "Agree and continue")).toBeEnabled()
@@ -383,7 +393,7 @@ test("AI assistants: turned on in Settings, a real client's new Record waits, sy
 	})
 	expect(made.isError).toBe(false)
 	await page.goto("/settings")
-	await expect(page.getByText("1 AI change waiting.")).toBeVisible()
+	await expect(page.getByText("1 AI change applies on the next sync.")).toBeVisible()
 	expect((await storedRows(page, "records")).length).toBe(15)
 
 	await page.goto("/sync")
@@ -394,7 +404,7 @@ test("AI assistants: turned on in Settings, a real client's new Record waits, sy
 		page.getByRole("link", { name: "Open Made by an assistant" }).filter({ visible: true }),
 	).toBeVisible()
 	await page.goto("/settings")
-	await expect(page.getByText("No AI changes waiting.")).toBeVisible()
+	await expect(page.getByText(/AI change/)).toHaveCount(0)
 
 	await button(page, "Turn off").click()
 	await turningOff(page).getByRole("button", { name: "Turn off" }).click()

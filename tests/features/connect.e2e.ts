@@ -21,8 +21,7 @@ async function open(page: Page, site: Site, changes: Record<string, string | und
 	await page.goto(`${site.origin}/connect?${linkOf(site.origin, challenge, changes)}`)
 	return verifier
 }
-const question = (page: Page) =>
-	page.getByRole("heading", { name: "Connect an AI app to Finpoint?", level: 1 })
+const question = (page: Page) => page.getByRole("heading", { name: "Connect an AI app?", level: 1 })
 const refusal = (page: Page) =>
 	page.getByRole("heading", { name: "Nothing was connected", level: 1 })
 /** The address the app is sent to. Nothing answers there: only the request matters. */
@@ -40,17 +39,20 @@ test("Connect page: it names the address that gets access, the app's claim and t
 }) => {
 	const verifier = await open(page, site)
 	await expect(question(page)).toBeVisible()
+	await expect(page.getByText("Continue only if you started this.")).toBeVisible()
 	await expect(page).toHaveTitle("Connect an AI app · Finpoint")
 	const details = page.getByRole("definition")
 	await expect(details).toHaveText(["assistant.example", "“Assistant”"])
-	await expect(page.getByText("An app can choose any name.")).toBeVisible()
+	await expect(
+		page.getByText("An app can choose any name. Check the address above."),
+	).toBeVisible()
 	const notice = page.getByRole("region", { name: "What you agree to" })
 	await expect(notice.getByRole("listitem")).toHaveText([
-		/^When you ask an assistant.* never saved on our server\.$/,
-		/^What the assistant reads is sent to the company that runs it/,
-		/^Assistants can add, change and delete your data\./,
-		/^They see your last sync/,
+		"Finpoint's server reads your Drive backup to answer and never keeps it.",
+		"What the assistant reads goes to the company that runs it.",
+		"Assistants can add, change and delete your data.",
 	])
+	await expect(notice.getByText("AI assistants must be on in Settings.")).toBeVisible()
 	await expect(notice.getByRole("link", { name: "Settings" })).toHaveAttribute(
 		"href",
 		"/settings",
@@ -88,7 +90,9 @@ test("Connect page: an app on this device is said to be one that cannot be check
 		"“Assistant”",
 		"assistant.example",
 	])
-	await expect(page.getByText("Any program on this device can use this name")).toBeVisible()
+	await expect(
+		page.getByText("Any program on this device can use this name. Finpoint cannot verify it."),
+	).toBeVisible()
 })
 
 test("Connect page: a link that is not good shows a message, offers no Agree and goes nowhere", async ({
@@ -233,7 +237,7 @@ test("Connect page: the question comes in once, when its details arrive, and mov
 		const samples = await paintedTexts(
 			page,
 			page,
-			["Connect an AI app to Finpoint?", "Agree and continue"],
+			["Connect an AI app?", "Agree and continue"],
 			async () => release(),
 		)
 		for (const sample of samples) {
