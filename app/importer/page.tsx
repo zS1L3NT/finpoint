@@ -3,10 +3,8 @@
 import { useForm, useStore } from "@tanstack/react-form"
 import { useLiveQuery } from "dexie-react-hooks"
 import { AnimatePresence, motion } from "framer-motion"
-import Link from "next/link"
 import { useRef, useState } from "react"
-import { toast } from "sonner"
-import MoneyField from "@/components/form/money-field"
+import ImportReviewDialog, { type ImportReview } from "@/components/dialogs/import-review"
 import SelectField from "@/components/form/select-field"
 import TextField from "@/components/form/text-field"
 import { UiIcon as IconifyIcon } from "@/components/icon"
@@ -18,14 +16,12 @@ import { Field, FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { BANKS, type BankId, bankMeta } from "@/lib/banks"
-import { type ForeignMoney, isForeignCurrency } from "@/lib/currencies"
 import { SPRING, TRANSITION } from "@/lib/motion"
 import { themeColor } from "@/lib/palette"
-import { cn, pluralize } from "@/lib/utils"
+import { cn } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
-import { type ImportResult, importStatements, prepareReader } from "@/logic/importer"
+import { type ImportInput, prepareReader, previewImport } from "@/logic/importer"
 import { ValidationError } from "@/logic/validate"
-import { pathAllocator } from "@/routes"
 
 const ACCEPT = [
 	".csv",
@@ -71,8 +67,11 @@ function Step({
 export default function ImporterPage() {
 	const [fileInputKey, setFileInputKey] = useState(0)
 	const fileInputRef = useRef<HTMLInputElement>(null)
+	const dropZoneRef = useRef<HTMLButtonElement>(null)
+	const submitRef = useRef<HTMLButtonElement>(null)
 	const [dragging, setDragging] = useState(false)
-	const [result, setResult] = useState<ImportResult | null>(null)
+	const [review, setReview] = useState<ImportReview | null>(null)
+	const [reviewOpen, setReviewOpen] = useState(false)
 	const { mergeErrors, clearApiError, setApiErrors } = useApiFormErrors()
 	const accounts = useLiveQuery(() => listAccounts(), []) ?? []
 
@@ -83,7 +82,6 @@ export default function ImporterPage() {
 			account_id: "",
 			account_name: "",
 			files: [] as File[],
-			rates: [] as ForeignMoney[],
 		},
 		onSubmit: async ({ value }) => {
 			if (!value.bank) {
@@ -93,47 +91,29 @@ export default function ImporterPage() {
 
 			try {
 				const isNewAccount = value.account_select === "new"
-				const accountId = isNewAccount ? value.account_id : value.account_select
-				const accountName = isNewAccount ? value.account_name : undefined
-				const data = await importStatements({
-					bank: value.bank as BankId,
-					files: value.files,
-					accountId,
-					accountName,
-					rates: value.rates,
-				})
-				toast.success("Import complete.", {
-					description: (
-						<>
-							<p>Imported {pluralize(data.imported, "Statement")}.</p>
-							{data.confirmed ? (
-								<p>Confirmed {pluralize(data.confirmed, "Pending Statement")}.</p>
-							) : null}
-							<p>
-								Updated Statement order for {pluralize(data.reindexed, "Statement")}
-								.
-							</p>
-							<p>Skipped {pluralize(data.skipped, "Statement")}.</p>
-						</>
-					),
-				})
-				setResult(data)
-				form.reset()
-				setFileInputKey(key => key + 1)
+				const input: ImportInput =
+					value.bank === "revolut"
+						? {
+								bank: "revolut",
+								files: value.files,
+								accountId: isNewAccount ? value.account_id : value.account_select,
+								accountName: isNewAccount ? value.account_name : undefined,
+							}
+						: {
+								bank: value.bank as Exclude<BankId, "revolut">,
+								files: value.files,
+							}
+				const preview = await previewImport(input)
+				setReview(prev => ({ key: (prev?.key ?? 0) + 1, input, preview }))
+				setReviewOpen(true)
 			} catch (cause) {
 				if (cause instanceof ValidationError) {
 					setApiErrors(cause.errors)
-					const asked = Object.keys(cause.errors)
-						.map(field => field.replace("rates.", ""))
-						.filter(isForeignCurrency)
-						.filter(currency => !value.rates.some(rate => rate.currency === currency))
-					form.setFieldValue("rates", [
-						...value.rates,
-						...asked.map(currency => ({ currency, amount: 0, native_amount: 0 })),
-					])
 					return
 				}
-				toast.error("Import failed. Check your files and try again.")
+				setApiErrors({
+					files: ["Import failed. Check your files and try again."],
+				})
 			}
 		},
 	})
@@ -159,40 +139,6 @@ export default function ImporterPage() {
 						void form.handleSubmit()
 					}}
 				>
-					{result ? (
-						<motion.div
-							initial={{ opacity: 0, y: -6 }}
-							animate={{ opacity: 1, y: 0 }}
-							transition={TRANSITION.base}
-							className="flex flex-col gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 sm:flex-row sm:items-center sm:justify-between"
-						>
-							<div className="flex items-start gap-3">
-								<span className="grid size-9 shrink-0 place-items-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-									<IconifyIcon icon="lucide:circle-check" className="size-5" />
-								</span>
-								<div>
-									<p className="text-sm font-semibold">
-										{pluralize(result.imported, "new Statement")} imported
-									</p>
-									<p className="text-xs text-muted-foreground">
-										{result.confirmed
-											? `${pluralize(result.confirmed, "Pending Statement")} confirmed · `
-											: null}
-										{result.reindexed} re-indexed · {result.skipped} already
-										here
-									</p>
-								</div>
-							</div>
-							{result.imported ? (
-								<Button asChild>
-									<Link href={pathAllocator()}>
-										Allocate them <IconifyIcon icon="lucide:arrow-right" />
-									</Link>
-								</Button>
-							) : null}
-						</motion.div>
-					) : null}
-
 					<Card>
 						<CardHeader className="border-b">
 							<CardTitle>Upload Statements</CardTitle>
@@ -341,7 +287,6 @@ export default function ImporterPage() {
 									const errors = mergeErrors(field.state.meta.errors, field.name)
 									const pick = (picked: File[]) => {
 										field.handleChange(picked)
-										form.setFieldValue("rates", [])
 										clearApiError(field.name)
 										void prepareReader(picked)
 									}
@@ -372,6 +317,7 @@ export default function ImporterPage() {
 													}
 												/>
 												<button
+													ref={dropZoneRef}
 													type="button"
 													onClick={() => fileInputRef.current?.click()}
 													onDragOver={event => {
@@ -470,52 +416,15 @@ export default function ImporterPage() {
 									)
 								}}
 							</form.Field>
-
-							{picksAccount && (
-								<form.Field name="rates">
-									{field =>
-										field.state.value.length ? (
-											<Step number={4} title="What you paid" animate>
-												{field.state.value.map(rate => {
-													const path = `rates.${rate.currency}`
-													return (
-														<MoneyField
-															key={rate.currency}
-															id={path}
-															label={`${rate.currency} amount`}
-															value={rate}
-															errors={mergeErrors(undefined, path)}
-															onChange={money => {
-																field.handleChange(rates =>
-																	rates.map(item =>
-																		item.currency ===
-																		rate.currency
-																			? {
-																					...item,
-																					...money,
-																					currency:
-																						item.currency,
-																				}
-																			: item,
-																	),
-																)
-																clearApiError(path)
-															}}
-														/>
-													)
-												})}
-											</Step>
-										) : null
-									}
-								</form.Field>
-							)}
 						</CardContent>
 
 						<CardFooter className="flex flex-col gap-2 border-t bg-muted/20 sm:flex-row sm:justify-between">
 							<span className="text-xs text-muted-foreground">
-								Duplicates are skipped; missing Accounts are created automatically.
+								Statements already in Finpoint are skipped; missing Accounts are
+								created automatically.
 							</span>
 							<Button
+								ref={submitRef}
 								type="submit"
 								className="w-full sm:w-auto"
 								disabled={!bank || !files.length || submitting}
@@ -524,16 +433,29 @@ export default function ImporterPage() {
 									icon={submitting ? "lucide:loader-circle" : "lucide:import"}
 									className={submitting ? "animate-spin" : undefined}
 								/>
-								{submitting
-									? "Importing…"
-									: files.length
-										? `Import ${pluralize(files.length, "file")}`
-										: "Import"}
+								{submitting ? "Preparing review…" : "Review import"}
 							</Button>
 						</CardFooter>
 					</Card>
 				</form>
 			</PageContent>
+
+			<ImportReviewDialog
+				review={review}
+				isOpen={reviewOpen}
+				setIsOpen={setReviewOpen}
+				onImported={() => {
+					form.reset()
+					setFileInputKey(key => key + 1)
+				}}
+				onClearFiles={() => {
+					form.setFieldValue("files", [])
+					setFileInputKey(key => key + 1)
+				}}
+				finalFocus={() =>
+					submitRef.current?.disabled ? dropZoneRef.current : submitRef.current
+				}
+			/>
 		</>
 	)
 }

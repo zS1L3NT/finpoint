@@ -1,0 +1,15 @@
+diff --git a/src/logic/importer.ts b/src/logic/importer.ts
+--- a/src/logic/importer.ts
++++ b/src/logic/importer.ts
+@@ -541,11 +541,6 @@
+ 				known.add(row.key, row.time, row.started.slice(16))
+ 			} else {
+ 				if (REVOLUT_STATES[row.state] > REVOLUT_STATES[same.state]) same.state = row.state
+-				run.outcomes.push({
+-					kind: "skipped",
+-					reason: "duplicate_in_files",
+-					statement: same.data,
+-				})
+ 			}
+ 		}
+ 	}

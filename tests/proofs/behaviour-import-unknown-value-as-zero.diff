@@ -1,0 +1,12 @@
+diff --git a/src/logic/importer.ts b/src/logic/importer.ts
+--- a/src/logic/importer.ts
++++ b/src/logic/importer.ts
+@@ -229,7 +229,7 @@
+ 				index,
+ 				description: maskDescription(statement.description),
+ 				is_pending: statement.is_pending === 1,
+-				has_base_value: !currency || !!amount || !native_amount,
++				has_base_value: true,
+ 				amount,
+ 				...(currency && { currency, native_amount }),
+ 			}

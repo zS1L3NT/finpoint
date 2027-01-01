@@ -8,7 +8,12 @@ import { createManualAccount, listAccounts, updateAccount } from "@/logic/accoun
 import { listStatements, updateStatement } from "@/logic/statements"
 import { ValidationError } from "@/logic/validate"
 import { workspace } from "../support/database"
-import { importStatements } from "../support/import-statements"
+import {
+	commitImport,
+	importStatements,
+	previewImport,
+	type StatementFile,
+} from "../support/import-statements"
 import { createRecord } from "../support/record-writes"
 import { validationErrors } from "../support/validation-errors"
 
@@ -1057,4 +1062,255 @@ test("Import: two overlapping Revolut files that share an impossible date are re
 		files: ["A Statement date is invalid."],
 	})
 	expect(await db.statements.toArray()).toEqual(before)
+})
+
+test("Import preview: dry-run reports counts, masked descriptions, new Accounts and writes nothing", async () => {
+	const before = await counts()
+	const file = dbsFile("CARD 1111-2222-3333-4444")
+	const preview = await previewImport({ bank: "DBS", files: [file, file] })
+
+	expect(await counts()).toEqual(before)
+	expect(preview.imported).toBe(1)
+	expect(preview.skipped).toBe(1)
+	expect(preview.reindexed).toBe(0)
+	expect(preview.confirmed).toBe(0)
+	expect(preview.accounts).toEqual([{ id: "123456", name: "Saved", is_new: false }])
+	expect(preview.rows.map(row => [row.kind, row.reason, row.description])).toEqual([
+		["new", undefined, "CARD XXXX-XXXX-XXXX-4444"],
+		["skipped", "duplicate_in_files", "CARD XXXX-XXXX-XXXX-4444"],
+	])
+
+	const newAccountPreview = await previewImport({
+		bank: "OCBC",
+		files: [ocbcFile("New Account Coffee")],
+	})
+	expect(await counts()).toEqual(before)
+	expect(newAccountPreview.accounts).toEqual([
+		{ id: "987654", name: "FRANK Account", is_new: true },
+	])
+})
+
+test("Import preview: Revolut reports pending confirmations, reverted rows and missing foreign rates without writing", async () => {
+	await revolut(revolutFile([revolutRow("Tram", "PENDING")]))
+	const before = await db.statements.toArray()
+
+	const won = new File(
+		[
+			[
+				"Type,State,Started Date,Description,Amount,Fee,Currency",
+				"Card Payment,COMPLETED,2026-07-31 12:00:00,Tram,0.12,0,SGD",
+				"Card Payment,PENDING,2026-07-31 13:00:00,Cafe,-5000,0,KRW",
+				"Card Payment,REVERTED,2026-07-31 14:00:00,Cancelled,-10,0,SGD",
+			].join("\n"),
+		],
+		"revolut-trip.csv",
+		{ type: "text/csv" },
+	)
+
+	const unrated = await previewImport({
+		bank: "Revolut",
+		file: won,
+		accountId: "revolut-1",
+	})
+	expect(await db.statements.toArray()).toEqual(before)
+	expect(unrated.imported).toBe(1)
+	expect(unrated.pending_imported).toBe(1)
+	expect(unrated.confirmed).toBe(1)
+	expect(unrated.skipped).toBe(1)
+	expect(unrated.missing_rates).toEqual(["KRW"])
+	expect(unrated.rows.find(r => r.description === "Cafe")?.has_base_value).toBe(false)
+	expect(unrated.rows.find(r => r.description === "Tram")?.kind).toBe("confirmed")
+	expect(unrated.rows.find(r => r.description === "Cancelled")).toMatchObject({
+		kind: "skipped",
+		reason: "reverted",
+	})
+
+	const rated = await previewImport({
+		bank: "Revolut",
+		file: won,
+		accountId: "revolut-1",
+		rates: [{ currency: "KRW", native_amount: 100000, amount: 100 }],
+	})
+	expect(rated.missing_rates).toEqual([])
+	expect(rated.rows.find(r => r.description === "Cafe")).toMatchObject({
+		kind: "new",
+		is_pending: true,
+		has_base_value: true,
+		amount: -5,
+		currency: "KRW",
+		native_amount: -5000,
+	})
+})
+
+/** Previews and then imports: both must tell the same, and count exactly the rows they list. */
+async function reviewed(input: StatementFile) {
+	const before = await db.statements.toArray()
+	const { missing_rates, rate_errors, ...preview } = await previewImport(input)
+	expect(await db.statements.toArray()).toEqual(before)
+	const receipt = await commitImport(input)
+	expect(preview).toEqual(receipt)
+	expect(missing_rates).toEqual([])
+	expect(rate_errors).toEqual({})
+	const count = (...kinds: string[]) => receipt.rows.filter(r => kinds.includes(r.kind)).length
+	expect(receipt).toMatchObject({
+		imported: count("new"),
+		confirmed: count("confirmed", "removed"),
+		removed: count("removed"),
+		reindexed: count("reindexed"),
+		skipped: count("skipped"),
+	})
+	return receipt
+}
+const reviewedRevolut = (...file: File[]) =>
+	reviewed({ bank: "Revolut", file, accountId: "revolut-1", accountName: "Account" })
+
+test("Import preview: a Manual Account is refused before the review, with the same reason as the import", async () => {
+	const wallet = await createManualAccount({ name: "Cash", balance: 10 })
+	const file = revolutFile([revolutRow("Coffee")])
+	for (const accountName of [undefined, "Account"]) {
+		const input = { bank: "Revolut" as const, file, accountId: wallet.id, accountName }
+		const refused = await fieldErrors(previewImport(input))
+		expect(refused).toEqual(await fieldErrors(importStatements(input)))
+		expect(Object.keys(refused ?? {})).toEqual([accountName ? "files" : "account_select"])
+	}
+})
+
+test("Import receipt: every row two Revolut files share is listed as repeated, beside those already here and reverted", async () => {
+	await revolut(travelFile(travelRow("10 08:00:00", "Bus", -2)))
+	const shared = [
+		travelRow("10 08:00:00", "Bus", -2),
+		travelRow("11 08:00:00", "Tea", -3),
+		travelRow("12 08:00:00", "Shop", -1000, "KRW", { state: "REVERTED" }),
+	]
+	const receipt = await reviewedRevolut(
+		travelFile(...shared),
+		travelFile(...shared, travelRow("13 08:00:00", "Cake", -4)),
+	)
+	expect(receipt.rows.map(r => [r.description, r.reason ?? r.kind]).sort()).toEqual([
+		["Bus", "already_here"],
+		["Bus", "duplicate_in_files"],
+		["Cake", "new"],
+		["Shop", "duplicate_in_files"],
+		["Shop", "reverted"],
+		["Tea", "duplicate_in_files"],
+		["Tea", "new"],
+	])
+	const shops = receipt.rows.filter(r => r.description === "Shop")
+	expect(shops.map(r => [r.has_base_value, r.native_amount])).toEqual([
+		[false, -1000],
+		[false, -1000],
+	])
+})
+
+test("Import receipt: confirming in place keeps Allocations, and removing a Pending copy moves them", async () => {
+	await revolut(travelFile(travelRow("11 08:00:00", "Top Up", 50)))
+	await storeTrams(["pending", 1])
+	await allocate("Ride", "pending")
+	const kept = await reviewedRevolut(taps("COMPLETED"))
+	expect(kept.rows).toMatchObject([{ kind: "confirmed", allocation_count: 1, is_pending: false }])
+
+	await db.statements.where("id").equals("pending").delete()
+	await db.allocations.clear()
+	await storeTrams(["copy", 1], ["bank", 0], ["other", 0])
+	await allocate("Ride back", "copy")
+	const moved = await reviewedRevolut(taps("COMPLETED", "COMPLETED"))
+	expect(moved.rows.map(r => [r.kind, r.allocation_count ?? 0]).sort()).toEqual([
+		["removed", 1],
+		["skipped", 0],
+	])
+	expect(await allocations()).toEqual([["bank", -3]])
+})
+
+test("Import preview: money spent after a Pending copy goes is valued as the import values it", async () => {
+	const won = exchange("10 11:00:00", [100, "SGD"], [100000, "KRW"])
+	await revolut(travelFile(...won))
+	const tram = { currency: "KRW" as const, native_amount: -50000, amount: -10 }
+	await storeTrams(["copy", 1], ["bank", 0])
+	await db.statements.where("id").anyOf("copy", "bank").modify(tram)
+	const receipt = await reviewedRevolut(
+		travelFile(
+			travelRow("12 08:00:00", "Tram", -50000, "KRW"),
+			travelRow("13 08:00:00", "Cafe", -5000, "KRW"),
+		),
+	)
+	expect(receipt.rows.map(r => [r.description, r.kind, r.amount])).toEqual([
+		["Cafe", "new", -9],
+		["Tram", "removed", -10],
+	])
+})
+
+test("Import receipt: it tells what was stored, not what an earlier preview expected", async () => {
+	const input = { bank: "OCBC" as const, files: [ocbcFile("Coffee")] }
+	const preview = await previewImport(input)
+	expect(preview).toMatchObject({ imported: 1, accounts: [{ is_new: true }] })
+
+	await ocbc(ocbcFile("Coffee"))
+	const receipt = await commitImport(input)
+	expect(receipt).toMatchObject({ ...added(0, 1), accounts: [{ is_new: false }] })
+	expect(receipt.rows).toMatchObject([{ kind: "skipped", reason: "already_here" }])
+})
+
+test("Import receipt: renumbered days and repeated rows across bank files are told once each", async () => {
+	const day = (...names: string[]) =>
+		csv("uob.csv", [
+			"Account Number:,123456",
+			"Account Type:,Savings",
+			"Transaction Date,Transaction Description,Withdrawal,Deposit",
+			...names.map(name => `14 Oct 2026,${name},4,`),
+		])
+	await uob(day("Lunch", "Tea"))
+	const reordered = await reviewed({ bank: "UOB", files: [day("Tea", "Lunch")] })
+	expect(reordered.rows.map(r => [r.description, r.kind, r.is_renamed])).toEqual([
+		["Tea", "reindexed", false],
+		["Lunch", "reindexed", false],
+	])
+
+	const numbered = await reviewed({ bank: "UOB", files: [day("Tea", "Tea", "Lunch")] })
+	expect(numbered.rows.filter(r => r.is_renamed)).toHaveLength(1)
+	expect(numbered).toMatchObject({ imported: 1 })
+
+	const empty = await reviewed({ bank: "UOB", files: [day()] })
+	expect(empty).toMatchObject({ ...added(0), rows: [] })
+})
+
+test("Import preview: a rate is tried again without reading the file again, and one with opposite signs says why", async () => {
+	const gift = travelFile(travelRow("10 10:10:00", "Transfer from ALEX", 5000, "KRW"))
+	const read = spyOn(gift, "text")
+	const asked = (amount: number, native_amount: number) =>
+		previewImport({
+			bank: "Revolut",
+			file: gift,
+			accountId: "revolut-1",
+			accountName: "Account",
+			rates: [{ currency: "KRW", amount, native_amount }],
+		})
+	expect((await asked(0, 0)).rate_errors).toEqual({
+		"rates.KRW": ["Enter an amount of KRW and what it cost you in SGD."],
+	})
+	expect((await asked(-100, 100000)).rate_errors).toEqual({
+		"rates.KRW": ["The KRW amount and SGD value must have the same sign."],
+	})
+	expect((await asked(100, 100000)).rows).toMatchObject([{ amount: 5, has_base_value: true }])
+	expect(read).toHaveBeenCalledTimes(1)
+})
+
+test("Import preview: nothing it does reaches live queries or the table hooks that Drive sync listens to", async () => {
+	await revolut(revolutFile([revolutRow("Tram", "PENDING")]))
+	const heard: string[] = []
+	const hear = () => void heard.push("write")
+	Dexie.on("storagemutated", hear)
+	db.statements.hook("creating", hear)
+	db.statements.hook("updating", hear)
+	db.accounts.hook("creating", hear)
+	try {
+		const file = revolutFile([revolutRow("Tram"), revolutRow("Tea")])
+		await previewImport({ bank: "Revolut", file, accountId: "revolut-1" })
+		await previewImport({ bank: "OCBC", files: [ocbcFile("Coffee")] })
+		expect(heard).toEqual([])
+	} finally {
+		Dexie.on("storagemutated").unsubscribe(hear)
+		db.statements.hook("creating").unsubscribe(hear)
+		db.statements.hook("updating").unsubscribe(hear)
+		db.accounts.hook("creating").unsubscribe(hear)
+	}
 })

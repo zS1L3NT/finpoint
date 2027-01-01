@@ -1,0 +1,12 @@
+diff --git a/src/logic/importer.ts b/src/logic/importer.ts
+--- a/src/logic/importer.ts
++++ b/src/logic/importer.ts
+@@ -690,7 +690,7 @@
+ 		? { balance: 0 }
+ 		: await getAccount(accountId)
+ 	// A dry run left the Pending copies it would remove in the Account's balance.
+-	for (const { kind, statement } of run.dry ? run.outcomes : [])
++	for (const { kind, statement } of [] as Outcome[])
+ 		if (kind === "removed")
+ 			held = withMoney(held, {
+ 				...statement,
