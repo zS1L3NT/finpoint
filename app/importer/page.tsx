@@ -18,7 +18,7 @@ import { useApiFormErrors } from "@/hooks/use-api-form-errors"
 import { BANKS, type BankId, bankMeta } from "@/lib/banks"
 import { SPRING, TRANSITION } from "@/lib/motion"
 import { themeColor } from "@/lib/palette"
-import { cn, pluralize } from "@/lib/utils"
+import { cn } from "@/lib/utils"
 import { listAccounts } from "@/logic/accounts"
 import { type ImportInput, prepareReader, previewImport } from "@/logic/importer"
 import { ValidationError } from "@/logic/validate"
@@ -420,7 +420,8 @@ export default function ImporterPage() {
 
 						<CardFooter className="flex flex-col gap-2 border-t bg-muted/20 sm:flex-row sm:justify-between">
 							<span className="text-xs text-muted-foreground">
-								Duplicates are skipped; missing Accounts are created automatically.
+								Statements already in Finpoint are skipped; missing Accounts are
+								created automatically.
 							</span>
 							<Button
 								ref={submitRef}
@@ -432,11 +433,7 @@ export default function ImporterPage() {
 									icon={submitting ? "lucide:loader-circle" : "lucide:import"}
 									className={submitting ? "animate-spin" : undefined}
 								/>
-								{submitting
-									? "Preparing…"
-									: files.length
-										? `Import ${pluralize(files.length, "file")}`
-										: "Import"}
+								{submitting ? "Preparing review…" : "Review import"}
 							</Button>
 						</CardFooter>
 					</Card>
@@ -449,6 +446,10 @@ export default function ImporterPage() {
 				setIsOpen={setReviewOpen}
 				onImported={() => {
 					form.reset()
+					setFileInputKey(key => key + 1)
+				}}
+				onClearFiles={() => {
+					form.setFieldValue("files", [])
 					setFileInputKey(key => key + 1)
 				}}
 				finalFocus={() =>

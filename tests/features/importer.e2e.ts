@@ -63,7 +63,7 @@ async function reviewRevolut(page: Page, file: Upload) {
 	await page.getByLabel("Account", { exact: true }).click()
 	await pickOption(page.getByRole("option", { name: "Vault", exact: true }))
 	await choose(page, [file])
-	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
+	await page.getByRole("button", { name: "Review import", exact: true }).click()
 }
 
 async function choose(page: Page, files: Upload[]) {
@@ -85,7 +85,7 @@ test("Importer: a file without account details and a file that is not a workbook
 	await choose(page, [
 		{ name: "broken.csv", mimeType: "text/csv", buffer: Buffer.from("nope,not,bank\n1,2\n") },
 	])
-	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
+	await page.getByRole("button", { name: "Review import", exact: true }).click()
 	await expect(
 		page.getByText("Account details are missing from this export.", { exact: true }),
 	).toBeVisible()
@@ -99,7 +99,7 @@ test("Importer: a file without account details and a file that is not a workbook
 			buffer: Buffer.from("definitely not a workbook"),
 		},
 	])
-	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
+	await page.getByRole("button", { name: "Review import", exact: true }).click()
 	await expect(
 		page
 			.getByRole("alert")
@@ -115,7 +115,7 @@ test("Importer: a valid DBS export reviews and imports through the confirmation 
 	const before = await statementCount(page)
 	await bank(page, "DBS").click()
 	await choose(page, [dbs()])
-	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
+	await page.getByRole("button", { name: "Review import", exact: true }).click()
 
 	const review = reviewDialog(page)
 	await expect(review).toBeVisible()
@@ -143,11 +143,12 @@ test("Importer: a valid DBS export reviews and imports through the confirmation 
 	// A successful import resets the form, bank included.
 	await bank(page, "DBS").click()
 	await choose(page, [dbs()])
-	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
+	await page.getByRole("button", { name: "Review import", exact: true }).click()
 	const nothing = nothingDialog(page)
 	await expect(
 		nothing.getByText("1 Statement is already in Finpoint.", { exact: true }),
 	).toBeVisible()
+	await expect(nothing.getByRole("listitem")).toHaveCount(0)
 	await expect(nothing.getByRole("button", { name: /Import|Confirm|Cancel/ })).toHaveCount(0)
 	await nothing.getByRole("button", { name: "Done", exact: true }).click()
 	expect(await statementCount(page)).toBe(before + 1)
@@ -168,7 +169,7 @@ test("Importer: cancelling the review modal writes nothing and keeps the chosen 
 	const before = await statementCount(page)
 	await bank(page, "DBS").click()
 	await choose(page, [dbs("CANCELLED IMPORT")])
-	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
+	await page.getByRole("button", { name: "Review import", exact: true }).click()
 
 	const review = reviewDialog(page)
 	await expect(review).toBeVisible()
@@ -193,7 +194,7 @@ test("Importer: the bank and an invalid file can be chosen and imported from the
 	await chooser.setFiles([
 		{ name: "broken.csv", mimeType: "text/csv", buffer: Buffer.from("nope,not,bank\n1,2\n") },
 	])
-	await page.getByRole("button", { name: "Import 1 file", exact: true }).focus()
+	await page.getByRole("button", { name: "Review import", exact: true }).focus()
 	await page.keyboard.press("Enter")
 	await expect(
 		page.getByText("Account details are missing from this export.", { exact: true }),
@@ -224,7 +225,7 @@ test("Importer: Revolut takes several files at once, and switching banks keeps t
 	await bank(page, "Revolut").click()
 	await page.getByLabel("Account", { exact: true }).click()
 	await pickOption(page.getByRole("option", { name: "Vault", exact: true }))
-	await page.getByRole("button", { name: "Import 2 files", exact: true }).click()
+	await page.getByRole("button", { name: "Review import", exact: true }).click()
 
 	const review = reviewDialog(page)
 	await expect(review).toBeVisible()
@@ -256,7 +257,7 @@ test("Importer: a PENDING Revolut row imports as a Pending Statement that the Re
 			),
 		},
 	])
-	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
+	await page.getByRole("button", { name: "Review import", exact: true }).click()
 	await reviewDialog(page)
 		.getByRole("button", { name: "Import 1 Statement", exact: true })
 		.click()
@@ -289,7 +290,7 @@ test("Importer: a Revolut row that completes confirms its Pending Statement, and
 				),
 			},
 		])
-		await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
+		await page.getByRole("button", { name: "Review import", exact: true }).click()
 	}
 	const ride = async () =>
 		(await storedRows(page, "statements")).filter(
@@ -315,7 +316,7 @@ test("Importer: a Revolut row that completes confirms its Pending Statement, and
 	await expect(done.getByRole("link", { name: "View Statements", exact: true })).toBeVisible()
 	await done.getByRole("button", { name: "View changes (1)", exact: true }).click()
 	await expect(
-		done.getByText("Confirmed in place", { exact: true }).filter({ visible: true }),
+		done.getByText("Confirmed", { exact: true }).filter({ visible: true }),
 	).toBeVisible()
 	expect(await ride()).toEqual([{ ...pending, is_pending: 0 }])
 	expect(await statementCount(page)).toBe(before + 1)
@@ -337,7 +338,7 @@ test("Importer: won with no exchange in the file asks what it cost inside the mo
 			),
 		},
 	])
-	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
+	await page.getByRole("button", { name: "Review import", exact: true }).click()
 
 	const review = reviewDialog(page)
 	await expect(review).toBeVisible()
@@ -382,7 +383,7 @@ test("Importer: the spreadsheet reader loads when a workbook is chosen, not with
 
 	await choose(page, [workbook()])
 	await expect.poll(() => readers.length).toBeGreaterThan(0)
-	await page.getByRole("button", { name: "Import 1 file", exact: true }).click()
+	await page.getByRole("button", { name: "Review import", exact: true }).click()
 	await reviewDialog(page)
 		.getByRole("button", { name: "Import 1 Statement", exact: true })
 		.click()
@@ -405,7 +406,7 @@ test("Importer: with no connection to load the spreadsheet reader it says so, an
 
 	await context.setOffline(true)
 	await choose(page, [workbook()])
-	const submit = page.getByRole("button", { name: "Import 1 file", exact: true })
+	const submit = page.getByRole("button", { name: "Review import", exact: true })
 	await submit.click()
 	await expect(
 		page.getByText(
@@ -424,7 +425,7 @@ test("Importer: with no connection to load the spreadsheet reader it says so, an
 	expect(await statementCount(page)).toBe(before + 1)
 })
 
-test("Importer: a mixed import reviews its changes and skipped Statements apart, by outcome", async ({
+test("Importer: a mixed import reviews its changes by outcome and tucks reverted rows behind a disclosure", async ({
 	page,
 }) => {
 	const row = (state: string, time: string, name: string) =>
@@ -447,7 +448,7 @@ test("Importer: a mixed import reviews its changes and skipped Statements apart,
 	await expect(review.getByText("1 new Statement", { exact: true })).toBeVisible()
 	await expect(
 		review.getByText(
-			"1 Pending Statement included · 1 Pending Statement confirmed · 1 Statement skipped",
+			"1 Pending Statement included · 1 Pending Statement will be confirmed · 1 Statement skipped",
 			{ exact: true },
 		),
 	).toBeVisible()
@@ -458,13 +459,58 @@ test("Importer: a mixed import reviews its changes and skipped Statements apart,
 	await expect(review.getByRole("list", { name: "Changes" }).getByRole("listitem")).toHaveCount(1)
 	await expect(review.getByText("Workflow cafe", { exact: true })).toHaveCount(0)
 
-	await review.getByRole("radio", { name: "Skipped (1)", exact: true }).click()
+	await review.getByRole("button", { name: "View reverted Statements (1)", exact: true }).click()
 	await expect(review.getByText("Workflow refund", { exact: true })).toBeVisible()
-	await expect(review.getByText("Reverted", { exact: true })).toBeVisible()
-	await expect(review.getByRole("button", { name: "Confirm import", exact: true })).toBeEnabled()
+	await expect(review.getByRole("button", { name: "Confirm changes", exact: true })).toBeEnabled()
 })
 
-test("Importer: a long import lists every Statement, a batch at a time", async ({ page }) => {
+test("Importer: an already-imported 99-row export shows a compact summary with no list and clears the file on Done", async ({
+	page,
+}) => {
+	const file: Upload = {
+		name: "dbs-99.csv",
+		mimeType: "text/csv",
+		buffer: Buffer.from(
+			[
+				"Account Details For:,Everyday Savings t1-acc-dbs-99",
+				...Array.from({ length: 7 }, (_, index) => `metadata ${index}`),
+				"Transaction Date,Status,Supplementary Code,Client Reference,Additional Reference,Debit Amount,Credit Amount",
+				...Array.from(
+					{ length: 99 },
+					(_, i) => `14 Oct 2026,Settled,ROW ${i + 1},,,-${(i + 1).toFixed(2)},`,
+				),
+			].join("\n"),
+		),
+	}
+
+	await page.goto("/importer")
+	await bank(page, "DBS").click()
+	await choose(page, [file])
+	await page.getByRole("button", { name: "Review import", exact: true }).click()
+	await reviewDialog(page)
+		.getByRole("button", { name: "Import 99 Statements", exact: true })
+		.click()
+	await completeDialog(page).getByRole("button", { name: "Done", exact: true }).click()
+
+	await bank(page, "DBS").click()
+	await choose(page, [file])
+	await page.getByRole("button", { name: "Review import", exact: true }).click()
+	const nothing = nothingDialog(page)
+	await expect(
+		nothing.getByText("All 99 Statements are already in Finpoint.", { exact: true }),
+	).toBeVisible()
+	await expect(nothing.getByRole("listitem")).toHaveCount(0)
+	await expect(nothing.getByRole("button", { name: /View/ })).toHaveCount(0)
+
+	await nothing.getByRole("button", { name: "Done", exact: true }).click()
+	await expect(nothing).toHaveCount(0)
+	await expect(bank(page, "DBS")).toBeChecked()
+	await expect(page.getByText("dbs-99.csv", { exact: true })).toHaveCount(0)
+})
+
+test("Importer: a long import shows a short preview first and reveals the rest in batches", async ({
+	page,
+}) => {
 	await reviewRevolut(
 		page,
 		revolutFile(
@@ -475,9 +521,13 @@ test("Importer: a long import lists every Statement, a batch at a time", async (
 		),
 	)
 	const rows = reviewDialog(page).getByRole("list", { name: "Changes" }).getByRole("listitem")
-	await expect(rows).toHaveCount(100)
+	await expect(rows).toHaveCount(10)
 	await reviewDialog(page)
-		.getByRole("button", { name: "Show 17 more Statements", exact: true })
+		.getByRole("button", { name: "Show 100 more Statements", exact: true })
+		.click()
+	await expect(rows).toHaveCount(110)
+	await reviewDialog(page)
+		.getByRole("button", { name: "Show 7 more Statements", exact: true })
 		.click()
 	await expect(rows).toHaveCount(117)
 })
@@ -489,7 +539,7 @@ test("Importer: review modal animates cleanly on open and close", {
 	await page.goto("/importer")
 	await bank(page, "DBS").click()
 	await choose(page, [dbs("MOTION IMPORT")])
-	const submit = page.getByRole("button", { name: "Import 1 file", exact: true })
+	const submit = page.getByRole("button", { name: "Review import", exact: true })
 	await expect(submit).toBeEnabled()
 	await expectModalMotion(page, reviewDialog(page), {
 		open: () => submit.click(),

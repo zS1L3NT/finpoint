@@ -25,7 +25,6 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { bankMeta } from "@/lib/banks"
 import {
@@ -58,6 +57,7 @@ export type ImportReview = { key: number; input: ImportInput; preview: ImportPre
 
 type Change = Exclude<ImportRow["kind"], "skipped">
 
+const INITIAL_PREVIEW = 10
 const BATCH = 100
 const RECALCULATE_DELAY_MS = 250
 
@@ -65,12 +65,11 @@ const CHANGE_FILTERS: Record<Change, string> = {
 	new: "New",
 	confirmed: "Confirmed",
 	removed: "Pending copy removed",
-	reindexed: "Order updated",
+	reindexed: "Updated",
 }
 const CHANGE_BADGES: Record<Change, string | null> = {
 	...CHANGE_FILTERS,
 	new: null,
-	confirmed: "Confirmed in place",
 }
 const SKIP_REASONS: Record<NonNullable<ImportRow["reason"]>, string> = {
 	already_here: "Already in Finpoint",
@@ -78,29 +77,43 @@ const SKIP_REASONS: Record<NonNullable<ImportRow["reason"]>, string> = {
 	reverted: "Reverted",
 }
 
+const isExceptionalSkip = (row: ImportRow) =>
+	row.kind === "skipped" && row.reason !== "already_here"
+
+function exceptionalSkipLabel(rows: ImportRow[]) {
+	const reasons = new Set(rows.map(row => row.reason))
+	if (reasons.size === 1 && reasons.has("reverted")) return "View reverted Statements"
+	if (reasons.size === 1 && reasons.has("duplicate_in_files")) return "View repeated Statements"
+	return "View skipped Statements"
+}
+
 export default function ImportReviewDialog({
 	review,
 	isOpen,
 	setIsOpen,
 	onImported,
+	onClearFiles,
 	finalFocus,
 }: {
 	review: ImportReview | null
 	isOpen: boolean
 	setIsOpen: (isOpen: boolean) => void
 	onImported: () => void
+	onClearFiles: () => void
 	finalFocus: () => HTMLElement | null
 }) {
 	const popup = useRef<HTMLDivElement>(null)
 	const [completed, setCompleted] = useState<{ key: number; receipt: ImportReceipt } | null>(null)
 	const receipt = completed && completed.key === review?.key ? completed.receipt : null
 	const { locked, run } = useSubmitLock(isOpen)
+	const isNoChange = !!review && !receipt && !actionLabel(review.preview)
 
 	return (
 		<Dialog
 			open={isOpen}
 			onOpenChange={next => {
 				if (!next && locked && !receipt) return
+				if (!next && isNoChange) onClearFiles()
 				setIsOpen(next)
 			}}
 		>
@@ -109,7 +122,7 @@ export default function ImportReviewDialog({
 					ref={popup}
 					initialFocus={popup}
 					finalFocus={finalFocus}
-					className="md:max-w-xl"
+					className={isNoChange ? "md:max-w-md" : "md:max-w-xl"}
 				>
 					{receipt ? (
 						<Receipt receipt={receipt} />
@@ -178,6 +191,7 @@ function Review({
 	}, [failure])
 
 	const action = actionLabel(preview)
+	const exceptionalSkipped = preview.rows.filter(isExceptionalSkip)
 
 	const handleConfirm = () =>
 		run(async () => {
@@ -209,11 +223,11 @@ function Review({
 				/>
 				<DialogBody>
 					<div className="flex flex-col gap-4">
-						<p className="text-sm">{nothingReason(preview)}</p>
-						{preview.rows.length ? (
-							<StatementList
-								label="Skipped Statements"
-								rows={preview.rows}
+						<p className="text-sm text-muted-foreground">{nothingReason(preview)}</p>
+						{exceptionalSkipped.length ? (
+							<Disclosure
+								label={exceptionalSkipLabel(exceptionalSkipped)}
+								rows={exceptionalSkipped}
 								showAccount={preview.accounts.length > 1}
 							/>
 						) : null}
@@ -262,7 +276,7 @@ function Review({
 							<AlertDescription>{failure.message}</AlertDescription>
 						</Alert>
 					) : null}
-					<Statements result={preview} />
+					<Statements result={preview} exceptionalSkipped={exceptionalSkipped} />
 				</div>
 			</DialogBody>
 			<DialogFooter>
@@ -301,7 +315,8 @@ function Review({
 function Receipt({ receipt }: { receipt: ImportReceipt }) {
 	const title = useRef<HTMLHeadingElement>(null)
 	const showAccount = receipt.accounts.length > 1
-	const skipped = receipt.rows.filter(row => row.kind === "skipped")
+	const changes = receipt.rows.filter(row => row.kind !== "skipped")
+	const exceptionalSkipped = receipt.rows.filter(isExceptionalSkip)
 
 	useEffect(() => {
 		title.current?.focus({ preventScroll: true })
@@ -315,15 +330,17 @@ function Receipt({ receipt }: { receipt: ImportReceipt }) {
 					<Summary result={receipt} isComplete />
 					<Accounts result={receipt} isComplete />
 					<div className="grid gap-2">
-						<Disclosure
-							label="View changes"
-							rows={receipt.rows.filter(row => row.kind !== "skipped")}
-							showAccount={showAccount}
-						/>
-						{skipped.length ? (
+						{changes.length ? (
 							<Disclosure
-								label="View skipped Statements"
-								rows={skipped}
+								label="View changes"
+								rows={changes}
+								showAccount={showAccount}
+							/>
+						) : null}
+						{exceptionalSkipped.length ? (
+							<Disclosure
+								label={exceptionalSkipLabel(exceptionalSkipped)}
+								rows={exceptionalSkipped}
 								showAccount={showAccount}
 							/>
 						) : null}
@@ -331,19 +348,39 @@ function Receipt({ receipt }: { receipt: ImportReceipt }) {
 				</div>
 			</DialogBody>
 			<DialogFooter>
-				<DialogClose
-					render={
-						<Button type="button" variant="outline" className="max-sm:h-10">
-							Done
+				{receipt.imported ? (
+					<>
+						<DialogClose
+							render={
+								<Button type="button" variant="outline" className="max-sm:h-10">
+									Done
+								</Button>
+							}
+						/>
+						<Button asChild className="max-sm:h-10">
+							<Link href={pathAllocator()}>
+								Allocate to Records
+								<IconifyIcon icon="lucide:arrow-right" data-icon="inline-end" />
+							</Link>
 						</Button>
-					}
-				/>
-				<Button asChild className="max-sm:h-10">
-					<Link href={receipt.imported ? pathAllocator() : pathStatements()}>
-						{receipt.imported ? "Allocate to Records" : "View Statements"}
-						<IconifyIcon icon="lucide:arrow-right" data-icon="inline-end" />
-					</Link>
-				</Button>
+					</>
+				) : (
+					<>
+						<Button asChild variant="outline" className="max-sm:h-10">
+							<Link href={pathStatements()}>
+								View Statements
+								<IconifyIcon icon="lucide:arrow-right" data-icon="inline-end" />
+							</Link>
+						</Button>
+						<DialogClose
+							render={
+								<Button type="button" className="max-sm:h-10">
+									Done
+								</Button>
+							}
+						/>
+					</>
+				)}
 			</DialogFooter>
 		</>
 	)
@@ -362,6 +399,13 @@ function ImportHeader({
 }) {
 	const bank = bankMeta(result.bank)
 	const [account, ...others] = result.accounts
+	const parts = [
+		account && !others.length && !account.is_new ? account.name : null,
+		result.file_count > 1 ? pluralize(result.file_count, "file") : null,
+		dateRange(result.rows),
+	].filter(Boolean)
+	const subtitle = parts.length ? parts.join(" · ") : bank.label
+
 	return (
 		<DialogHeader className="flex-row items-center gap-3 pr-8">
 			{isComplete ? (
@@ -388,16 +432,7 @@ function ImportHeader({
 				>
 					{title}
 				</DialogTitle>
-				<DialogDescription className="text-xs">
-					{[
-						bank.label,
-						account && !others.length && !account.is_new ? account.name : null,
-						pluralize(result.file_count, "file"),
-						dateRange(result.rows),
-					]
-						.filter(Boolean)
-						.join(" · ")}
-				</DialogDescription>
+				<DialogDescription className="text-xs">{subtitle}</DialogDescription>
 			</div>
 		</DialogHeader>
 	)
@@ -508,8 +543,13 @@ function PaidRates({
 	)
 }
 
-function Statements({ result }: { result: ImportReceipt }) {
-	const [view, setView] = useState<"changes" | "skipped">("changes")
+function Statements({
+	result,
+	exceptionalSkipped,
+}: {
+	result: ImportReceipt
+	exceptionalSkipped: ImportRow[]
+}) {
 	const [change, setChange] = useState("all")
 	const [accountId, setAccountId] = useState("all")
 
@@ -518,35 +558,18 @@ function Statements({ result }: { result: ImportReceipt }) {
 		changes.some(row => row.kind === kind),
 	)
 	const hasAccounts = result.accounts.length > 1
-	const isSkipped = view === "skipped" && changes.length < result.rows.length
-	const rows = (isSkipped ? result.rows.filter(row => row.kind === "skipped") : changes).filter(
+	const rows = changes.filter(
 		row =>
-			(isSkipped || change === "all" || row.kind === change) &&
+			(change === "all" || row.kind === change) &&
 			(accountId === "all" || row.account_id === accountId),
 	)
+	const showFilters = kinds.length > 1 || hasAccounts
 
 	return (
 		<div className="grid gap-3">
-			<div className="flex flex-wrap items-center justify-between gap-2 empty:hidden">
-				{changes.length < result.rows.length ? (
-					<ToggleGroup
-						type="single"
-						aria-label="Statements shown"
-						value={isSkipped ? "skipped" : "changes"}
-						onValueChange={value => {
-							if (value === "changes" || value === "skipped") setView(value)
-						}}
-					>
-						<ToggleGroupItem value="changes" className="tabular-nums max-sm:h-8">
-							Changes ({changes.length})
-						</ToggleGroupItem>
-						<ToggleGroupItem value="skipped" className="tabular-nums max-sm:h-8">
-							Skipped ({result.rows.length - changes.length})
-						</ToggleGroupItem>
-					</ToggleGroup>
-				) : null}
-				<div className="flex flex-wrap gap-2 empty:hidden">
-					{kinds.length > 1 && !isSkipped ? (
+			{showFilters ? (
+				<div className="flex flex-wrap items-center justify-end gap-2">
+					{kinds.length > 1 ? (
 						<ListFilter
 							label="Outcome"
 							value={change}
@@ -569,19 +592,27 @@ function Statements({ result }: { result: ImportReceipt }) {
 						/>
 					) : null}
 				</div>
-			</div>
+			) : null}
 			{rows.length ? (
 				<StatementList
-					key={`${view}-${change}-${accountId}`}
-					label={isSkipped ? "Skipped Statements" : "Changes"}
+					key={`${change}-${accountId}`}
+					label="Changes"
 					rows={rows}
-					showAccount={hasAccounts}
+					initialLimit={INITIAL_PREVIEW}
+					showAccount={hasAccounts && accountId === "all"}
 				/>
 			) : (
 				<p className="py-4 text-center text-xs text-muted-foreground">
 					No matching Statements.
 				</p>
 			)}
+			{exceptionalSkipped.length ? (
+				<Disclosure
+					label={exceptionalSkipLabel(exceptionalSkipped)}
+					rows={exceptionalSkipped}
+					showAccount={hasAccounts}
+				/>
+			) : null}
 		</div>
 	)
 }
@@ -625,6 +656,7 @@ function Disclosure({
 	showAccount: boolean
 }) {
 	const [open, setOpen] = useState(false)
+	const showReason = new Set(rows.map(row => row.reason).filter(Boolean)).size > 1
 	return (
 		<div className="grid gap-2">
 			<button
@@ -642,7 +674,15 @@ function Disclosure({
 					)}
 				/>
 			</button>
-			{open ? <StatementList label={label} rows={rows} showAccount={showAccount} /> : null}
+			{open ? (
+				<StatementList
+					label={label}
+					rows={rows}
+					initialLimit={BATCH}
+					showAccount={showAccount}
+					showReason={showReason}
+				/>
+			) : null}
 		</div>
 	)
 }
@@ -650,18 +690,27 @@ function Disclosure({
 function StatementList({
 	label,
 	rows,
+	initialLimit,
 	showAccount,
+	showReason = true,
 }: {
 	label: string
 	rows: ImportRow[]
+	initialLimit: number
 	showAccount: boolean
+	showReason?: boolean
 }) {
-	const [limit, setLimit] = useState(BATCH)
+	const [limit, setLimit] = useState(initialLimit)
 	return (
 		<div className="grid gap-3">
 			<ul aria-label={label} className="divide-y rounded-lg border bg-card">
 				{rows.slice(0, limit).map(row => (
-					<StatementRow key={row.key} row={row} showAccount={showAccount} />
+					<StatementRow
+						key={row.key}
+						row={row}
+						showAccount={showAccount}
+						showReason={showReason}
+					/>
 				))}
 			</ul>
 			{rows.length > limit ? (
@@ -679,14 +728,25 @@ function StatementList({
 	)
 }
 
-function StatementRow({ row, showAccount }: { row: ImportRow; showAccount: boolean }) {
+function StatementRow({
+	row,
+	showAccount,
+	showReason,
+}: {
+	row: ImportRow
+	showAccount: boolean
+	showReason: boolean
+}) {
 	const isRemoved = row.kind === "removed"
-	const isMuted = isRemoved || row.kind === "skipped"
-	const outcome = row.is_renamed
-		? "Description updated"
-		: row.kind === "skipped"
-			? null
-			: CHANGE_BADGES[row.kind]
+	const isSkipped = row.kind === "skipped"
+	const isMuted = isRemoved || isSkipped
+	const outcome = row.kind === "skipped" ? null : CHANGE_BADGES[row.kind]
+	const updateNote =
+		row.kind === "reindexed"
+			? row.is_renamed
+				? "Description updated"
+				: "Same-day order corrected"
+			: null
 	const badges =
 		outcome || row.is_pending ? (
 			<>
@@ -719,7 +779,8 @@ function StatementRow({ row, showAccount }: { row: ImportRow; showAccount: boole
 					{showAccount ? (
 						<span className="min-w-0 [overflow-wrap:anywhere]">{row.account_name}</span>
 					) : null}
-					{row.reason ? <span>{SKIP_REASONS[row.reason]}</span> : null}
+					{updateNote ? <span>{updateNote}</span> : null}
+					{showReason && row.reason ? <span>{SKIP_REASONS[row.reason]}</span> : null}
 					{row.allocation_count ? (
 						<span>
 							{pluralize(row.allocation_count, "Allocation")}{" "}
@@ -733,7 +794,9 @@ function StatementRow({ row, showAccount }: { row: ImportRow; showAccount: boole
 				<span
 					className={cn(
 						"text-sm font-medium",
-						classForCurrency(row.native_amount ?? row.amount),
+						isSkipped
+							? "text-muted-foreground"
+							: classForCurrency(row.native_amount ?? row.amount),
 					)}
 				>
 					{formatMoney(row)}
@@ -763,37 +826,38 @@ const failureMessage = (cause: unknown) =>
 const pendingCopies = (count: number) => `${count} Pending ${count === 1 ? "copy" : "copies"}`
 
 /** What confirming does, or null when there is nothing to confirm. */
-function actionLabel({ imported, confirmed, removed, reindexed }: ImportReceipt) {
+function actionLabel({ imported, confirmed, removed, reindexed, rows }: ImportReceipt) {
+	const hasRename = rows.some(row => row.is_renamed)
 	const labels = [
 		imported ? `Import ${pluralize(imported, "Statement")}` : null,
 		confirmed > removed
 			? `Confirm ${pluralize(confirmed - removed, "Pending Statement")}`
 			: null,
 		removed ? `Remove ${pendingCopies(removed)}` : null,
-		reindexed ? `Update ${pluralize(reindexed, "Statement")}` : null,
+		reindexed
+			? hasRename
+				? `Update ${pluralize(reindexed, "Statement")}`
+				: "Update Statement order"
+			: null,
 	].filter(label => label !== null)
-	return labels.length > 1 ? "Confirm import" : (labels[0] ?? null)
+	return labels.length > 1 ? "Confirm changes" : (labels[0] ?? null)
 }
 
 function summaryOf(result: ImportReceipt, isComplete: boolean) {
-	const { imported, confirmed, removed, reindexed, skipped, pending_imported, rows } = result
+	const { imported, confirmed, removed, reindexed, skipped, pending_imported } = result
 	const changes = [
 		confirmed > removed
 			? { what: pluralize(confirmed - removed, "Pending Statement"), done: "confirmed" }
 			: null,
 		removed ? { what: pendingCopies(removed), done: "removed" } : null,
-		reindexed
-			? {
-					what: pluralize(reindexed, "Statement"),
-					done: rows.some(row => row.is_renamed) ? "updated" : "reordered",
-				}
-			: null,
+		reindexed ? { what: pluralize(reindexed, "Statement"), done: "updated" } : null,
 	].filter(change => change !== null)
 	const first = imported ? undefined : changes.shift()
+	const verb = (done: string) => (isComplete ? done : `will be ${done}`)
 
 	return {
 		lead: first
-			? `${first.what} ${isComplete ? "" : "will be "}${first.done}`
+			? `${first.what} ${verb(first.done)}`
 			: isComplete
 				? `${pluralize(imported, "Statement")} imported`
 				: pluralize(imported, "new Statement"),
@@ -801,7 +865,7 @@ function summaryOf(result: ImportReceipt, isComplete: boolean) {
 			pending_imported
 				? `${pluralize(pending_imported, "Pending Statement")} included`
 				: null,
-			...changes.map(({ what, done }) => `${what} ${done}`),
+			...changes.map(({ what, done }) => `${what} ${verb(done)}`),
 			skipped ? `${pluralize(skipped, "Statement")} skipped` : null,
 		].filter(detail => detail !== null),
 	}
@@ -822,7 +886,7 @@ function nothingReason({ rows, file_count }: ImportReceipt) {
 			? `${pluralize(repeated, "Statement")} ${repeated === 1 ? "is" : "are"} repeated in another file.`
 			: null,
 		reverted
-			? `${pluralize(reverted, "Statement")} ${reverted === 1 ? "was" : "were"} reverted.`
+			? `${reverted > 1 && reverted === rows.length ? "All " : ""}${pluralize(reverted, "Statement")} ${reverted === 1 ? "was" : "were"} reverted.`
 			: null,
 	]
 		.filter(Boolean)

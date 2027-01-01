@@ -145,13 +145,13 @@ async function chooseRevolut(page: Page) {
 }
 
 async function runImport(page: Page) {
-	await page.getByRole("button", { name: "Import 2 files", exact: true }).click()
+	await page.getByRole("button", { name: /^(Review import|Import 2 files)$/ }).click()
 	// A base from before the review dialog imports at once and says so on the page.
 	const imported = page.getByText(/new statements? imported/i)
 	const nothing = page.getByRole("dialog", { name: "Nothing to import", exact: true })
 	const confirm = page
 		.getByRole("dialog", { name: "Review import", exact: true })
-		.getByRole("button", { name: /^(Import [\d,]+ Statements?|Confirm import)$/ })
+		.getByRole("button", { name: /^(Import [\d,]+ Statements?|Confirm changes|Confirm import)$/ })
 	await expect(imported.or(nothing).or(confirm).first()).toBeVisible({ timeout: 300_000 })
 	if (!(await confirm.isVisible())) return
 	await confirm.click()
