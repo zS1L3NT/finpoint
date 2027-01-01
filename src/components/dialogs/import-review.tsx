@@ -161,6 +161,7 @@ function Review({
 	const [preview, setPreview] = useState(initialPreview)
 	const [rates, setRates] = useState(() => withCurrencies([], initialPreview.missing_rates))
 	const [previewedRates, setPreviewedRates] = useState(rates)
+	const [accountId, setAccountId] = useState("all")
 	const [failure, setFailure] = useState<{ title: string; message: string } | null>(null)
 	const alert = useRef<HTMLDivElement>(null)
 
@@ -250,7 +251,15 @@ function Review({
 			<DialogBody>
 				<div className="flex flex-col gap-4">
 					<Summary result={preview} />
-					<Accounts result={preview} />
+					<Accounts
+						result={preview}
+						selectedId={accountId}
+						onSelect={
+							preview.accounts.length > 1
+								? id => setAccountId(prev => (prev === id ? "all" : id))
+								: undefined
+						}
+					/>
 					{rates.length ? (
 						<PaidRates
 							rates={rates}
@@ -274,7 +283,11 @@ function Review({
 							<AlertDescription>{failure.message}</AlertDescription>
 						</Alert>
 					) : null}
-					<Statements result={preview} exceptionalSkipped={exceptionalSkipped} />
+					<Statements
+						result={preview}
+						accountId={accountId}
+						exceptionalSkipped={exceptionalSkipped}
+					/>
 				</div>
 			</DialogBody>
 			<DialogFooter>
@@ -436,52 +449,105 @@ function Summary({ result, isComplete = false }: { result: ImportReceipt; isComp
 	)
 }
 
-function Accounts({ result, isComplete }: { result: ImportReceipt; isComplete?: boolean }) {
+function Accounts({
+	result,
+	isComplete,
+	selectedId,
+	onSelect,
+}: {
+	result: ImportReceipt
+	isComplete?: boolean
+	selectedId?: string
+	onSelect?: (id: string) => void
+}) {
 	const { accounts, rows } = result
 	if (accounts.length === 1 && !accounts[0]?.is_new) return null
+	const bank = bankMeta(result.bank)
 	const heading = accounts.length === 1 ? "Account" : "Accounts"
 
 	return (
-		<section className="grid gap-1.5">
-			<h3 className="text-xs font-medium text-muted-foreground">{heading}</h3>
-			<ul aria-label={heading} className="divide-y rounded-lg border bg-card">
+		<section className="grid gap-2">
+			<div className="flex items-center justify-between gap-2">
+				<h3 className="text-xs font-medium text-muted-foreground">{heading}</h3>
+				{onSelect && selectedId && selectedId !== "all" ? (
+					<Button
+						type="button"
+						variant="ghost"
+						size="xs"
+						onClick={() => onSelect(selectedId)}
+					>
+						Show all
+					</Button>
+				) : null}
+			</div>
+			<div
+				aria-label={heading}
+				className={cn("grid gap-2", accounts.length > 1 && "sm:grid-cols-2")}
+			>
 				{accounts.map(account => {
 					const changes = rows.filter(
 						row => row.account_id === account.id && row.kind !== "skipped",
 					)
 					const added = changes.filter(row => row.kind === "new").length
 					const updated = changes.length - added
-					return (
-						<li
-							key={account.id}
-							className="flex items-center justify-between gap-3 px-3 py-2"
-						>
-							<span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-								<IconifyIcon
-									icon="lucide:landmark"
-									className="size-3.5 shrink-0 text-muted-foreground"
-								/>
-								<span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">
-									{account.name}
+					const summary =
+						[
+							added ? `${added} ${isComplete ? "imported" : "new"}` : null,
+							updated ? `${updated} updated` : null,
+						]
+							.filter(Boolean)
+							.join(" · ") || "No changes"
+					const isSelected = selectedId === account.id
+					const content = (
+						<>
+							<span
+								aria-hidden="true"
+								className="grid size-8 shrink-0 place-items-center rounded-md text-[0.625rem] font-bold text-white"
+								style={{ backgroundColor: themeColor(bank.color) }}
+							>
+								{bank.short}
+							</span>
+							<span className="grid min-w-0 flex-1 gap-0.5">
+								<span className="flex min-w-0 items-center gap-1.5">
+									<span className="truncate text-sm font-semibold text-foreground">
+										{account.name}
+									</span>
+									{account.is_new ? (
+										<Badge variant="secondary">
+											{isComplete ? "Created" : "New"}
+										</Badge>
+									) : null}
 								</span>
-								{account.is_new ? (
-									<Badge variant="secondary">
-										{isComplete ? "Created" : "New"}
-									</Badge>
-								) : null}
+								<span className="truncate text-xs text-muted-foreground tabular-nums">
+									{summary}
+								</span>
 							</span>
-							<span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-								{[
-									added ? `${added} ${isComplete ? "imported" : "new"}` : null,
-									updated ? `${updated} updated` : null,
-								]
-									.filter(Boolean)
-									.join(" · ") || "No changes"}
-							</span>
-						</li>
+						</>
+					)
+
+					return onSelect ? (
+						<button
+							key={account.id}
+							type="button"
+							aria-pressed={isSelected}
+							onClick={() => onSelect(account.id)}
+							className={cn(
+								"flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border bg-card p-2.5 text-left transition-[background-color,border-color,box-shadow] duration-150 ease-out outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/50",
+								isSelected && "border-foreground ring-1 ring-foreground",
+							)}
+						>
+							{content}
+						</button>
+					) : (
+						<div
+							key={account.id}
+							className="flex min-w-0 items-center gap-2.5 rounded-xl border bg-card p-2.5"
+						>
+							{content}
+						</div>
 					)
 				})}
-			</ul>
+			</div>
 		</section>
 	)
 }
@@ -542,54 +608,43 @@ function PaidRates({
 
 function Statements({
 	result,
+	accountId,
 	exceptionalSkipped,
 }: {
 	result: ImportReceipt
+	accountId: string
 	exceptionalSkipped: ImportRow[]
 }) {
 	const [change, setChange] = useState("all")
-	const [accountId, setAccountId] = useState("all")
 
 	const changes = result.rows.filter(row => row.kind !== "skipped")
 	const kinds = Object.entries(CHANGE_FILTERS).filter(([kind]) =>
 		changes.some(row => row.kind === kind),
 	)
 	const hasAccounts = result.accounts.length > 1
+	const selectedAccount =
+		accountId === "all" ? null : result.accounts.find(account => account.id === accountId)
 	const rows = changes.filter(
 		row =>
 			(change === "all" || row.kind === change) &&
 			(accountId === "all" || row.account_id === accountId),
 	)
-	const showFilters = kinds.length > 1 || hasAccounts
 
 	return (
-		<div className="grid gap-3">
-			{showFilters ? (
-				<div className="flex flex-wrap items-center justify-end gap-2">
-					{kinds.length > 1 ? (
-						<ListFilter
-							label="Outcome"
-							value={change}
-							items={[["all", "All changes"], ...kinds]}
-							onChange={setChange}
-						/>
-					) : null}
-					{hasAccounts ? (
-						<ListFilter
-							label="Account"
-							value={accountId}
-							items={[
-								["all", "All Accounts"],
-								...result.accounts.map(({ id, name }): [string, string] => [
-									id,
-									name,
-								]),
-							]}
-							onChange={setAccountId}
-						/>
-					) : null}
-				</div>
-			) : null}
+		<section className="grid gap-2">
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<h3 className="text-xs font-medium text-muted-foreground">
+					{selectedAccount ? `Statements · ${selectedAccount.name}` : "Statements"}
+				</h3>
+				{kinds.length > 1 ? (
+					<ListFilter
+						label="Outcome"
+						value={change}
+						items={[["all", "All changes"], ...kinds]}
+						onChange={setChange}
+					/>
+				) : null}
+			</div>
 			{rows.length ? (
 				<StatementList
 					key={`${change}-${accountId}`}
@@ -610,7 +665,7 @@ function Statements({
 					showAccount={hasAccounts}
 				/>
 			) : null}
-		</div>
+		</section>
 	)
 }
 
