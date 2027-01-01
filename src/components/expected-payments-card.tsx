@@ -5,7 +5,7 @@ import DueDate from "@/components/due-date"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import ExpectedPaymentsSheet from "@/components/sheets/expected-payments-sheet"
 import { Button } from "@/components/ui/button"
-import { Card, CardTitle } from "@/components/ui/card"
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useUrlParams } from "@/hooks/use-url-params"
 import { classForCurrency, cn, formatCurrency, pluralize } from "@/lib/utils"
 import { type PersonPayments, paymentTotals } from "@/logic/expected-payments"
@@ -27,13 +27,17 @@ export default function ExpectedPaymentsCard({
 	return (
 		<>
 			{people.length ? (
-				<Card className="grid gap-4 px-4 lg:grid-cols-[minmax(13rem,1fr)_2fr] lg:gap-6">
-					<div className="flex min-w-0 flex-col gap-3 lg:gap-5">
-						<div className="flex flex-wrap items-baseline justify-between gap-x-2">
-							<CardTitle>Expected Payments</CardTitle>
-							{allMonths && <span className="text-muted-foreground">All months</span>}
-						</div>
-						<div className="grid gap-2 tabular-nums lg:gap-5">
+				<Card className="min-w-0">
+					<CardHeader>
+						<CardTitle>Expected Payments</CardTitle>
+						{allMonths ? (
+							<CardAction>
+								<span className="text-xs text-muted-foreground">All months</span>
+							</CardAction>
+						) : null}
+					</CardHeader>
+					<CardContent className="grid gap-4 lg:grid-cols-[minmax(13rem,1fr)_2fr] lg:gap-6">
+						<div className="grid content-start gap-3 tabular-nums lg:gap-5">
 							<dl className="flex items-baseline justify-between gap-2 lg:grid lg:gap-0.5">
 								<dt className="text-muted-foreground">
 									{both ? "Net" : i_owe ? "You owe" : "Owed to you"}
@@ -44,6 +48,7 @@ export default function ExpectedPaymentsCard({
 										classForCurrency(net),
 									)}
 								>
+									{both && net > 0 ? "+" : ""}
 									{formatCurrency(both ? net : Math.abs(net))}
 								</dd>
 							</dl>
@@ -84,39 +89,46 @@ export default function ExpectedPaymentsCard({
 												</dd>
 											</div>
 										))}
-									</dl>{" "}
+									</dl>
 								</div>
 							)}
 						</div>
-					</div>
-					<div className="min-w-0 border-t pt-2 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
-						<ul className="-mx-2 divide-y divide-border/60">
-							{(expanded ? people : people.slice(0, VISIBLE_PEOPLE)).map(group => (
-								<li key={group.person}>
-									<PersonRow
-										group={group}
-										largest={largest}
-										onOpen={() =>
-											setParams({ expected: group.person }, { urgent: true })
+						<div className="min-w-0 border-t pt-2 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
+							<ul className="-mx-2 divide-y divide-border/60">
+								{(expanded ? people : people.slice(0, VISIBLE_PEOPLE)).map(
+									group => (
+										<li key={group.person}>
+											<PersonRow
+												group={group}
+												largest={largest}
+												onOpen={() =>
+													setParams(
+														{ expected: group.person },
+														{ urgent: true },
+													)
+												}
+											/>
+										</li>
+									),
+								)}
+							</ul>
+							{people.length > VISIBLE_PEOPLE && (
+								<Button
+									variant="ghost"
+									className="mt-1 w-full"
+									aria-expanded={expanded}
+									onClick={() => setExpanded(!expanded)}
+								>
+									{expanded ? "Show fewer" : `Show all ${people.length} people`}
+									<IconifyIcon
+										icon={
+											expanded ? "lucide:chevron-up" : "lucide:chevron-down"
 										}
 									/>
-								</li>
-							))}
-						</ul>
-						{people.length > VISIBLE_PEOPLE && (
-							<Button
-								variant="ghost"
-								className="mt-1 w-full"
-								aria-expanded={expanded}
-								onClick={() => setExpanded(!expanded)}
-							>
-								{expanded ? "Show fewer" : `Show all ${people.length} people`}
-								<IconifyIcon
-									icon={expanded ? "lucide:chevron-up" : "lucide:chevron-down"}
-								/>
-							</Button>
-						)}
-					</div>
+								</Button>
+							)}
+						</div>
+					</CardContent>
 				</Card>
 			) : null}
 			<ExpectedPaymentsSheet people={people} />
@@ -146,7 +158,7 @@ function PersonRow({
 			type="button"
 			aria-haspopup="dialog"
 			onClick={onOpen}
-			className="grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 rounded-md px-2 py-2 text-left transition-colors duration-150 ease-out hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring active:bg-muted sm:grid-cols-[auto_minmax(0,1fr)_minmax(4rem,1fr)_8.25rem_auto]"
+			className="grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-lg px-2 py-2 text-left transition-colors duration-150 ease-out hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:bg-muted sm:grid-cols-[auto_minmax(0,1fr)_minmax(4rem,1fr)_8.25rem]"
 		>
 			<span
 				className="grid size-8 place-items-center rounded-full bg-muted text-xs font-medium text-muted-foreground"
@@ -156,10 +168,8 @@ function PersonRow({
 			</span>
 			<span className="grid min-w-0">
 				<span className="truncate text-sm font-medium">{person}</span>
-				<span className="truncate text-muted-foreground">
-					{payments.length === 1
-						? payments[0]?.record_title
-						: pluralize(payments.length, "payment")}
+				<span className="truncate text-xs text-muted-foreground">
+					{pluralize(payments.length, "payment")}
 					{due && (
 						<>
 							{" "}
@@ -186,17 +196,16 @@ function PersonRow({
 				)}
 			</span>
 			<span className="grid justify-items-end tabular-nums">
-				<span className={cn("text-sm font-semibold", classForCurrency(net))}>
+				<span className={cn("text-sm font-medium", classForCurrency(net))}>
 					{net > 0 ? "+" : ""}
 					{formatCurrency(net)}
 				</span>
 				{owed_to_me && i_owe ? (
-					<span className="text-right text-muted-foreground">
+					<span className="text-right text-[0.6875rem] text-muted-foreground">
 						+{formatCurrency(owed_to_me)} · {formatCurrency(-i_owe)}
 					</span>
 				) : null}
 			</span>
-			<IconifyIcon icon="lucide:chevron-right" className="size-4 text-muted-foreground" />
 		</button>
 	)
 }

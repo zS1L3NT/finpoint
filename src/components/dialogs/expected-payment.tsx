@@ -328,11 +328,11 @@ function SplitForm({
 				</>
 			)}
 			{people.length && amount ? (
-				<dl className="divide-y divide-border rounded-lg border bg-muted/40 tabular-nums">
+				<dl className="divide-y divide-border rounded-lg border tabular-nums">
 					{["You", ...people].map((person, i) => (
 						<div
 							key={`${i}-${person}`}
-							className="flex justify-between gap-3 px-3 py-2"
+							className="flex items-baseline justify-between gap-3 px-3 py-2 text-sm"
 						>
 							<dt className="min-w-0 truncate">{person}</dt>
 							<dd className="font-medium">

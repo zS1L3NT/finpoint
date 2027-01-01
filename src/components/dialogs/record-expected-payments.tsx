@@ -214,18 +214,23 @@ export function ExpectedPaymentRows({
 	onRemove?: (id: string) => void
 }) {
 	return (
-		<ul className="divide-y divide-border overflow-hidden rounded-lg border bg-muted/40">
+		<ul
+			className={cn(
+				"divide-y divide-border overflow-hidden rounded-lg border",
+				onEdit && "bg-muted/40",
+			)}
+		>
 			<AnimatePresence initial={false}>
 				{payments.map((payment, index) => {
 					const { id, person, amount, native_amount, due_date, notes } = payment
 					const missing = missingAmounts([payment], currency).length > 0
 					const content = (
 						<>
-							<span className="grid min-w-0 flex-1 gap-0.5">
-								<span className="text-sm leading-5 font-medium break-words">
+							<span className="flex min-w-0 flex-1 items-baseline gap-2">
+								<span className="max-w-[45%] shrink-0 truncate text-sm font-medium">
 									{person}
 								</span>
-								<span className="line-clamp-2 min-w-0 text-xs break-words text-muted-foreground">
+								<span className="min-w-0 truncate text-xs text-muted-foreground">
 									{(native_amount || amount) < 0 ? "You owe" : "Owes you"}
 									{due_date ? (
 										<>
@@ -236,10 +241,10 @@ export function ExpectedPaymentRows({
 									{notes ? ` · ${notes}` : null}
 								</span>
 							</span>
-							<span className="grid shrink-0 justify-items-end gap-0.5 text-right tabular-nums">
+							<span className="inline-flex shrink-0 items-baseline gap-1.5 text-right tabular-nums">
 								<span
 									className={cn(
-										"text-sm leading-5 font-medium whitespace-nowrap",
+										"text-sm font-medium whitespace-nowrap",
 										missing
 											? "text-warning"
 											: classForCurrency(native_amount || amount),
@@ -250,17 +255,17 @@ export function ExpectedPaymentRows({
 										: formatMoney({ amount, currency, native_amount })}
 								</span>
 								{currency && amount ? (
-									<span className="text-xs whitespace-nowrap text-muted-foreground">
+									<span className="text-[0.6875rem] whitespace-nowrap text-muted-foreground">
 										{formatCurrency(amount)}
 									</span>
 								) : null}
 							</span>
 						</>
 					)
-					const rowClass = "flex w-full min-w-0 items-center gap-3 px-3.5 py-3 text-left"
+					const rowClass = "flex w-full min-w-0 items-center gap-2.5 px-3 py-2 text-left"
 					return (
 						<motion.li key={id} {...ROW_MOTION}>
-							<div className="flex items-start">
+							<div className="flex items-center">
 								{onEdit ? (
 									<button
 										type="button"
@@ -283,14 +288,14 @@ export function ExpectedPaymentRows({
 										variant="ghost"
 										size="icon-sm"
 										aria-label={`Remove Expected Payment for ${person}`}
-										className="mt-2.5 mr-1.5 text-muted-foreground hover:text-destructive max-sm:mt-1 max-sm:size-9 [&_svg]:size-4"
+										className="mr-1 shrink-0 text-muted-foreground hover:text-destructive max-sm:size-9 [&_svg]:size-4"
 										onClick={() => onRemove(id)}
 									>
 										<IconifyIcon icon="lucide:x" />
 									</Button>
 								) : null}
 							</div>
-							<FieldError className="px-3.5 pb-2.5" errors={errors?.(index)} />
+							<FieldError className="px-3 pb-2" errors={errors?.(index)} />
 						</motion.li>
 					)
 				})}
