@@ -2019,13 +2019,10 @@ test("Expected Payments sheet: opens and closes with motion and respects reduced
 	annotation: { type: "modal", description: "src/components/sheets/expected-payments-sheet.tsx" },
 }, async ({ page }) => {
 	await openExpectedPayments(page)
-	const menu = page.getByRole("button", { name: /Expected Payments/ })
-	await menu.scrollIntoViewIfNeeded()
+	const person = page.getByRole("button", { name: /Aaron/ })
+	await person.scrollIntoViewIfNeeded()
 	await expectModalMotion(page, page.getByRole("dialog", { name: "Aaron" }), {
-		open: async () => {
-			await menu.click()
-			await page.getByRole("button", { name: /Aaron/ }).click()
-		},
+		open: () => person.click(),
 		close: () => page.keyboard.press("Escape"),
 	})
 })
@@ -2037,11 +2034,9 @@ test("Expected Payments: the Dashboard spans months and a Budget shows only its 
 	await expect(
 		page.getByRole("link", { name: "3 Incomplete Records", exact: true }),
 	).toBeVisible()
-	const menu = page.getByRole("button", { name: /Expected Payments/ })
-	await expect(menu).toContainText("+$120.00")
-	await expect(menu).toContainText("-$35.00")
-	await expect(page.getByRole("button", { name: /Aaron/ })).toHaveCount(0)
-	await menu.click()
+	await expect(page.getByRole("button", { name: /Expected Payments/ })).toHaveCount(0)
+	await expect(page.getByRole("button", { name: /Chloe/ })).toContainText("+$120.00")
+	await expect(page.getByRole("button", { name: /Aaron/ })).toContainText("-$35.00")
 	await expect(page.getByText("All months", { exact: true })).toBeVisible()
 	await expect(page.getByRole("button", { name: /Aaron/ })).toBeVisible()
 	await expect(page.getByRole("button", { name: /Chloe/ })).toBeVisible()
@@ -2054,14 +2049,19 @@ test("Expected Payments: a smaller outgoing Statement leaves the rest outstandin
 	page,
 }) => {
 	await openExpectedPayments(page)
-	await page.getByRole("button", { name: /Expected Payments/ }).click()
 	await page.getByRole("button", { name: /Aaron/ }).click()
 	const person = page.getByRole("dialog", { name: "Aaron" })
-	await person.getByRole("checkbox", { name: "Select Hawker Dinner" }).click()
+	await person.getByRole("button", { name: "Open Hawker Dinner" }).click()
+	const preview = page.getByRole("dialog", { name: "Record", exact: true })
+	await expect(preview).toBeVisible()
+	await page.keyboard.press("Escape")
+	await expect(preview).toBeHidden()
+	await person.getByText("Hawker Dinner", { exact: true }).click()
+	await expect(person.getByRole("checkbox", { name: "Select Hawker Dinner" })).toBeChecked()
 	await person.getByRole("button", { name: "Settle with Statement" }).click()
 	await page.getByRole("button", { name: /GRAB RIDE 7712/ }).click()
 	await person.getByRole("button", { name: "Settle", exact: true }).click()
-	await expect(person.getByText(/You owe .17.00/)).toBeVisible()
+	await expect(person).toHaveAccessibleDescription(/You owe \$17\.00/)
 	await page.reload()
-	await expect(person.getByText(/You owe .17.00/)).toBeVisible()
+	await expect(person).toHaveAccessibleDescription(/You owe \$17\.00/)
 })

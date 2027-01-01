@@ -623,7 +623,10 @@ function RecordPreview({
 
 			<DialogBody>
 				<PreviewSections
-					className={cn(focusEdit && "fade-in animate-in duration-150 ease-out")}
+					className={cn(
+						"[&>section]:gap-2 [&>section]:py-3 [&_h3]:leading-5",
+						focusEdit && "fade-in animate-in duration-150 ease-out",
+					)}
 				>
 					<PreviewSection title="Record information">
 						<dl className="grid gap-3">

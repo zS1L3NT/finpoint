@@ -221,7 +221,7 @@ export function ExpectedPaymentRows({
 					const missing = missingAmounts([payment], currency).length > 0
 					const content = (
 						<>
-							<span className="grid min-w-0 flex-1 gap-0.5">
+							<span className="grid min-w-0 gap-0.5">
 								<span className="text-sm leading-5 font-medium break-words">
 									{person}
 								</span>
@@ -236,6 +236,10 @@ export function ExpectedPaymentRows({
 									{notes ? ` · ${notes}` : null}
 								</span>
 							</span>
+							<span
+								aria-hidden="true"
+								className="min-w-3 flex-1 border-t border-dashed border-muted-foreground/25"
+							/>
 							<span className="grid shrink-0 justify-items-end gap-0.5 text-right tabular-nums">
 								<span
 									className={cn(
@@ -257,7 +261,7 @@ export function ExpectedPaymentRows({
 							</span>
 						</>
 					)
-					const rowClass = "flex w-full min-w-0 items-start gap-3 px-3.5 py-3 text-left"
+					const rowClass = "flex w-full min-w-0 items-center gap-3 px-3.5 py-3 text-left"
 					return (
 						<motion.li key={id} {...ROW_MOTION}>
 							<div className="flex items-start">

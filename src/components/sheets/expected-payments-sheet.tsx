@@ -30,7 +30,7 @@ import { useDefaultFilterStartDate } from "@/hooks/use-settings"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { useUrlParams } from "@/hooks/use-url-params"
 import { formatMoney, type Money, sgdAtRate } from "@/lib/currencies"
-import { classForCurrency, cn, formatCurrency } from "@/lib/utils"
+import { classForCurrency, cn, formatCurrency, parseDatetime, pluralize } from "@/lib/utils"
 import { listCategories } from "@/logic/categories"
 import {
 	atStatementRate,
@@ -194,16 +194,23 @@ function PersonSettlement({
 
 	return (
 		<>
-			<SheetHeader className="gap-1 border-b p-4 pr-12 md:px-6">
-				<SheetTitle className="text-base">{person}</SheetTitle>
-				<SheetDescription className="tabular-nums">
-					{[
-						owed_to_me ? `Owes you ${formatCurrency(owed_to_me)}` : null,
-						i_owe ? `You owe ${formatCurrency(i_owe)}` : null,
-						owed_to_me && i_owe ? `Net ${formatCurrency(net)}` : null,
-					]
-						.filter(Boolean)
-						.join(" · ")}
+			<SheetHeader className="gap-3 border-b px-4 py-4 md:px-6 md:py-5">
+				<SheetTitle className="pr-8 text-base font-semibold break-words">
+					{person}
+				</SheetTitle>
+				<SheetDescription className="flex flex-wrap items-baseline justify-between gap-2 tabular-nums">
+					<span>{pluralize(payments.length, "payment")}</span>
+					<span className="inline-flex items-baseline gap-2">
+						{owed_to_me && i_owe ? "Net" : i_owe ? "You owe" : "Owes you"}{" "}
+						<span
+							className={cn(
+								"text-lg font-semibold tracking-tight",
+								classForCurrency(net),
+							)}
+						>
+							{formatCurrency(owed_to_me && i_owe ? net : Math.abs(net))}
+						</span>
+					</span>
 				</SheetDescription>
 			</SheetHeader>
 
@@ -219,16 +226,18 @@ function PersonSettlement({
 				/>
 			) : (
 				<>
-					<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 md:px-4">
+					<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 md:px-6">
 						{payments.length > 1 && (
-							<div className="flex items-center gap-3 px-2 py-2 text-muted-foreground">
-								<span className="flex w-6 shrink-0 justify-center">
-									{allCheckbox}
+							<div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
+								<label className="flex min-h-8 cursor-pointer items-center gap-3 pl-3 font-medium text-foreground">
+									{allCheckbox}Select all
+								</label>
+								<span className="pr-3 tabular-nums">
+									{selected.length} of {payments.length} selected
 								</span>
-								Select all
 							</div>
 						)}
-						<ul className="grid gap-px">
+						<ul className="divide-y divide-border overflow-hidden rounded-lg border">
 							{payments.map(payment => (
 								<PaymentRow
 									key={payment.id}
@@ -243,7 +252,7 @@ function PersonSettlement({
 						<span className="font-medium tabular-nums" aria-live="polite">
 							{selected.length
 								? selectedNet
-									? `${selected.length} selected · ${formatCurrency(selectedNet)}`
+									? formatCurrency(selectedNet)
 									: "Payments cancel out"
 								: null}
 						</span>
@@ -296,20 +305,13 @@ function PaymentRow({
 	onOpen: () => void
 }) {
 	return (
-		<li className="flex items-center rounded-lg pl-2 transition-colors duration-150 ease-out has-[>button:hover]:bg-muted has-[>button:active]:bg-muted/60">
-			<span className="flex w-6 shrink-0 justify-center">{checkbox}</span>
-			<button
-				type="button"
-				onClick={onOpen}
-				className="grid min-w-0 flex-1 cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg py-2.5 pr-2 pl-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-			>
-				<span className="grid min-w-0">
+		<li className="flex items-center gap-1 pr-1 transition-colors duration-150 ease-out hover:bg-muted/40 has-[[aria-checked=true]]:bg-muted/70">
+			<label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-3 pl-3">
+				{checkbox}
+				<span className="grid min-w-0 flex-1 gap-0.5">
 					<span className="truncate text-sm font-medium">{payment.record_title}</span>
 					<span className="truncate text-muted-foreground">
-						{formatRowTime(
-							payment.record_datetime.slice(0, 10).concat(" 00:00"),
-							false,
-						)}
+						{parseDatetime(payment.record_datetime).toFormat("d MMM yyyy")}
 						{payment.due_date ? (
 							<>
 								{" · "}
@@ -329,7 +331,16 @@ function PaymentRow({
 						</span>
 					) : null}
 				</span>
-			</button>
+			</label>
+			<Button
+				variant="ghost"
+				size="icon"
+				className="size-9 shrink-0 text-muted-foreground"
+				aria-label={`Open ${payment.record_title}`}
+				onClick={onOpen}
+			>
+				<IconifyIcon icon="lucide:arrow-up-right" />
+			</Button>
 		</li>
 	)
 }
