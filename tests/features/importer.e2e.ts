@@ -127,7 +127,8 @@ test("Importer: a valid DBS export reviews and imports through the confirmation 
 	const done = completeDialog(page)
 	await expect(done).toBeVisible()
 	await expect(done.getByRole("heading", { name: "Import complete", exact: true })).toBeFocused()
-	await expect(done.getByText("1 Statement imported", { exact: true })).toBeVisible()
+	await expect(done.getByRole("term")).toHaveText(["Imported"])
+	await expect(done.getByRole("definition")).toHaveText(["1"])
 	await expect(
 		done.getByRole("link", { name: "Allocate to Records", exact: true }),
 	).toHaveAttribute("href", "/allocator")
@@ -303,7 +304,8 @@ test("Importer: a Revolut row that completes confirms its Pending Statement, and
 		.click()
 	const done = completeDialog(page)
 	await expect(done).toBeVisible()
-	await expect(done.getByText("1 Pending Statement included", { exact: true })).toBeVisible()
+	await expect(done.getByRole("term")).toHaveText(["Imported"])
+	await expect(done.getByRole("definition")).toHaveText(["1 Pending 1"])
 	await done.getByRole("button", { name: "Done", exact: true }).click()
 	const [pending] = await ride()
 
@@ -312,11 +314,15 @@ test("Importer: a Revolut row that completes confirms its Pending Statement, and
 	await expect(review).toBeVisible()
 	await review.getByRole("button", { name: "Confirm 1 Pending Statement", exact: true }).click()
 	await expect(done).toBeVisible()
-	await expect(done.getByText("1 Pending Statement confirmed", { exact: true })).toBeVisible()
+	await expect(done.getByRole("term")).toHaveText(["Confirmed"])
+	await expect(done.getByRole("definition")).toHaveText(["1"])
 	await expect(done.getByRole("link", { name: "View Statements", exact: true })).toBeVisible()
 	await done.getByRole("button", { name: "View changes (1)", exact: true }).click()
 	await expect(
-		done.getByText("Confirmed", { exact: true }).filter({ visible: true }),
+		done
+			.getByRole("list", { name: "View changes" })
+			.getByText("Confirmed", { exact: true })
+			.filter({ visible: true }),
 	).toBeVisible()
 	expect(await ride()).toEqual([{ ...pending, is_pending: 0 }])
 	expect(await statementCount(page)).toBe(before + 1)
@@ -445,13 +451,8 @@ test("Importer: a mixed import reviews its changes by outcome and tucks reverted
 		),
 	)
 	const review = reviewDialog(page)
-	await expect(review.getByText("1 new Statement", { exact: true })).toBeVisible()
-	await expect(
-		review.getByText(
-			"1 Pending Statement included · 1 Pending Statement will be confirmed · 1 Statement skipped",
-			{ exact: true },
-		),
-	).toBeVisible()
+	await expect(review.getByRole("term")).toHaveText(["New", "To confirm", "Skipped"])
+	await expect(review.getByRole("definition")).toHaveText(["1 1 Pending", "1", "1"])
 	await expect(review.getByRole("list", { name: "Changes" }).getByRole("listitem")).toHaveCount(2)
 
 	await review.getByLabel("Outcome", { exact: true }).click()

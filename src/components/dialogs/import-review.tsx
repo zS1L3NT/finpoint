@@ -399,53 +399,92 @@ function ImportHeader({
 	const bank = bankMeta(result.bank)
 	const [account, ...others] = result.accounts
 	const parts = [
+		bank.label,
 		account && !others.length && !account.is_new ? account.name : null,
 		result.file_count > 1 ? pluralize(result.file_count, "file") : null,
 		dateRange(result.rows),
 	].filter(Boolean)
-	const subtitle = parts.length ? parts.join(" · ") : bank.label
 
 	return (
-		<DialogHeader className="flex-row items-center gap-3 pr-8">
-			{isComplete ? (
-				<span
-					aria-hidden="true"
-					className="grid size-9 shrink-0 place-items-center rounded-lg bg-creative/10 text-creative"
-				>
-					<IconifyIcon icon="lucide:circle-check" className="size-5" />
-				</span>
-			) : (
-				<span
-					aria-hidden="true"
-					className="grid size-9 shrink-0 place-items-center rounded-lg text-xs font-bold text-white"
-					style={{ backgroundColor: themeColor(bank.color) }}
-				>
-					{bank.short}
-				</span>
-			)}
-			<div className="grid min-w-0 gap-0.5">
-				<DialogTitle
-					ref={titleRef}
-					tabIndex={titleRef ? -1 : undefined}
-					className="outline-none"
-				>
-					{title}
-				</DialogTitle>
-				<DialogDescription className="text-xs">{subtitle}</DialogDescription>
-			</div>
+		<DialogHeader className="gap-1.5 pr-8">
+			<DialogTitle
+				ref={titleRef}
+				tabIndex={titleRef ? -1 : undefined}
+				className={cn("outline-none", isComplete && "flex items-center gap-2")}
+			>
+				{isComplete ? (
+					<IconifyIcon
+						icon="lucide:circle-check"
+						aria-hidden="true"
+						className="size-4 shrink-0 text-creative"
+					/>
+				) : null}
+				{title}
+			</DialogTitle>
+			<DialogDescription className="text-xs">{parts.join(" · ")}</DialogDescription>
 		</DialogHeader>
 	)
 }
 
 function Summary({ result, isComplete = false }: { result: ImportReceipt; isComplete?: boolean }) {
-	const { lead, details } = summaryOf(result, isComplete)
+	const stats = summaryStats(result, isComplete)
+	if (!stats.length) return null
+	const isSingle = stats.length === 1
+	const cols =
+		stats.length === 1
+			? "grid-cols-1"
+			: stats.length === 2
+				? "grid-cols-2"
+				: stats.length === 3
+					? "grid-cols-3"
+					: stats.length === 4
+						? "grid-cols-2 sm:grid-cols-4"
+						: "grid-cols-2 sm:grid-cols-5"
+
 	return (
-		<div className="grid gap-1 tabular-nums">
-			<p className="text-base font-semibold">{lead}</p>
-			{details.length ? (
-				<p className="text-xs text-muted-foreground">{details.join(" · ")}</p>
-			) : null}
-		</div>
+		<dl
+			aria-label="Import summary"
+			className={cn(
+				"grid gap-px overflow-hidden rounded-xl border bg-border tabular-nums",
+				cols,
+			)}
+		>
+			{stats.map((stat, index) => (
+				<div
+					key={stat.label}
+					className={cn(
+						"bg-card px-3 py-2.5",
+						isSingle
+							? "flex items-center justify-between gap-3"
+							: "grid content-start gap-1",
+						stats.length === 5 && index === 4 && "max-sm:col-span-2",
+					)}
+				>
+					<dt className="text-xs font-medium text-muted-foreground">{stat.label}</dt>
+					<dd className="flex flex-wrap items-center gap-x-2 gap-y-1">
+						{isSingle && stat.pending ? (
+							<>
+								<Badge variant="pending">{stat.pending} Pending</Badge>{" "}
+							</>
+						) : null}
+						<span
+							className={cn(
+								"text-lg leading-tight font-semibold tracking-tight",
+								stat.muted ? "text-muted-foreground" : "text-foreground",
+							)}
+						>
+							{stat.value}
+						</span>
+						{!isSingle && stat.pending ? (
+							<>
+								{" "}
+								<Badge variant="pending">{stat.pending} Pending</Badge>
+							</>
+						) : null}
+					</dd>
+				</div>
+			))}
+		</dl>
 	)
 }
 
@@ -895,32 +934,30 @@ function actionLabel({ imported, confirmed, removed, reindexed, rows }: ImportRe
 	return labels.length > 1 ? "Confirm changes" : (labels[0] ?? null)
 }
 
-function summaryOf(result: ImportReceipt, isComplete: boolean) {
-	const { imported, confirmed, removed, reindexed, skipped, pending_imported } = result
-	const changes = [
-		confirmed > removed
-			? { what: pluralize(confirmed - removed, "Pending Statement"), done: "confirmed" }
-			: null,
-		removed ? { what: pendingCopies(removed), done: "removed" } : null,
-		reindexed ? { what: pluralize(reindexed, "Statement"), done: "updated" } : null,
-	].filter(change => change !== null)
-	const first = imported ? undefined : changes.shift()
-	const verb = (done: string) => (isComplete ? done : `will be ${done}`)
+type SummaryStat = {
+	label: string
+	value: number
+	pending?: number
+	muted?: boolean
+}
 
-	return {
-		lead: first
-			? `${first.what} ${verb(first.done)}`
-			: isComplete
-				? `${pluralize(imported, "Statement")} imported`
-				: pluralize(imported, "new Statement"),
-		details: [
-			pending_imported
-				? `${pluralize(pending_imported, "Pending Statement")} included`
-				: null,
-			...changes.map(({ what, done }) => `${what} ${verb(done)}`),
-			skipped ? `${pluralize(skipped, "Statement")} skipped` : null,
-		].filter(detail => detail !== null),
-	}
+function summaryStats(result: ImportReceipt, isComplete: boolean): SummaryStat[] {
+	const { imported, confirmed, removed, reindexed, skipped, pending_imported } = result
+	return [
+		imported
+			? {
+					label: isComplete ? "Imported" : "New",
+					value: imported,
+					pending: pending_imported || undefined,
+				}
+			: null,
+		confirmed > removed
+			? { label: isComplete ? "Confirmed" : "To confirm", value: confirmed - removed }
+			: null,
+		removed ? { label: isComplete ? "Removed" : "To remove", value: removed } : null,
+		reindexed ? { label: isComplete ? "Updated" : "To update", value: reindexed } : null,
+		skipped ? { label: "Skipped", value: skipped, muted: true } : null,
+	].filter(stat => stat !== null)
 }
 
 function nothingReason({ rows, file_count }: ImportReceipt) {
