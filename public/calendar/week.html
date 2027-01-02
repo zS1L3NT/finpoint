@@ -1,0 +1,3134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Finpoint - Spending Calendar</title>
+<style>
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --radius: 0.625rem;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+
+  --background: oklch(0.985 0.002 286);
+  --foreground: oklch(0.141 0.005 285.823);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.141 0.005 285.823);
+  --popover: oklch(1 0 0);
+  --primary: oklch(0.21 0.006 285.885);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.967 0.001 286.375);
+  --muted: oklch(0.967 0.001 286.375);
+  --muted-foreground: oklch(0.552 0.016 285.938);
+  --accent: oklch(0.967 0.001 286.375);
+  --border: oklch(0.92 0.004 286.32);
+  --input: oklch(0.92 0.004 286.32);
+  --ring: oklch(0.705 0.015 286.067);
+
+  --destructive: oklch(0.577 0.245 27.325);
+  --warning: oklch(64.6% 0.222 41.116);
+  --pending: oklch(85.2% 0.199 91.936);
+  --pending-fg: oklch(46% 0.11 88);
+  --creative: oklch(56% 0.18 149.214);
+  --creative-soft: oklch(62.7% 0.194 149.214 / 0.12);
+
+  --sidebar: oklch(1 0 0);
+  --sidebar-border: oklch(0.92 0.004 286.32);
+  --sidebar-accent: oklch(0.967 0.001 286.375);
+
+  --b-daily: #2e8b44;
+  --b-recurring: #00838f;
+  --b-irregular: #8e38a8;
+  --b-travel: #b7791f;
+  --b-unbudgeted: #71717a;
+  --b-income: #16a34a;
+
+  --shadow-xs: 0 1px 2px oklch(0 0 0 / 0.04);
+  --shadow-sm: 0 1px 3px oklch(0 0 0 / 0.06), 0 1px 2px oklch(0 0 0 / 0.04);
+  --shadow-lg: 0 12px 32px oklch(0 0 0 / 0.12), 0 2px 6px oklch(0 0 0 / 0.06);
+}
+
+.dark {
+  --background: oklch(0.141 0.005 285.823);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0.006 285.885);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.22 0.006 285.885);
+  --primary: oklch(0.92 0.004 286.32);
+  --primary-foreground: oklch(0.21 0.006 285.885);
+  --secondary: oklch(0.265 0.006 286.033);
+  --muted: oklch(0.265 0.006 286.033);
+  --muted-foreground: oklch(0.705 0.015 286.067);
+  --accent: oklch(0.274 0.006 286.033);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 14%);
+  --ring: oklch(0.552 0.016 285.938);
+
+  --destructive: oklch(0.704 0.191 22.216);
+  --warning: oklch(75% 0.183 55.934);
+  --pending: oklch(85.2% 0.199 91.936);
+  --pending-fg: oklch(90% 0.16 95);
+  --creative: oklch(76% 0.19 151.711);
+  --creative-soft: oklch(76% 0.19 151.711 / 0.16);
+
+  --sidebar: oklch(0.19 0.006 285.885);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-accent: oklch(0.265 0.006 286.033);
+
+  --b-daily: #4ade80;
+  --b-recurring: #22d3ee;
+  --b-irregular: #c084fc;
+  --b-travel: #fbbf24;
+  --b-unbudgeted: #a1a1aa;
+  --b-income: #4ade80;
+
+  --shadow-xs: 0 1px 2px oklch(0 0 0 / 0.25);
+  --shadow-sm: 0 1px 3px oklch(0 0 0 / 0.35);
+  --shadow-lg: 0 16px 40px oklch(0 0 0 / 0.5);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button { cursor: pointer; background: none; border: none; }
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.tabular { font-variant-numeric: tabular-nums; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+
+/* App Shell */
+.app-shell {
+  display: flex;
+  min-height: 100dvh;
+  width: 100%;
+}
+
+/* Floating Sidebar (Finpoint style) */
+.sidebar-wrap {
+  width: 232px;
+  flex-shrink: 0;
+  padding: 10px 0 10px 10px;
+  transition: width 220ms var(--ease-out), padding 220ms var(--ease-out);
+}
+.sidebar-wrap.collapsed {
+  width: 66px;
+}
+.sidebar {
+  position: sticky;
+  top: 10px;
+  height: calc(100dvh - 20px);
+  background: var(--sidebar);
+  border: 1px solid var(--sidebar-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  overflow: hidden;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 12px;
+}
+.brand-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--foreground);
+  color: var(--background);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: -0.04em;
+}
+.brand-text { display: grid; line-height: 1.2; min-width: 0; }
+.brand-name { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; }
+.brand-sub { font-size: 11px; color: var(--muted-foreground); }
+
+.sidebar-wrap.collapsed .brand-text,
+.sidebar-wrap.collapsed .nav-label,
+.sidebar-wrap.collapsed .nav-group-label,
+.sidebar-wrap.collapsed .appearance-label,
+.sidebar-wrap.collapsed .kbd-hint { display: none; }
+.sidebar-wrap.collapsed .nav-item { justify-content: center; padding: 8px; }
+.sidebar-wrap.collapsed .brand { justify-content: center; padding: 6px 0 12px; }
+
+.nav-scroll { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding-top: 2px; }
+.nav-group-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  padding: 0 8px 4px;
+}
+.nav-list { display: flex; flex-direction: column; gap: 2px; }
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+  text-align: left;
+  width: 100%;
+}
+.nav-item:hover { background: var(--sidebar-accent); color: var(--foreground); }
+.nav-item.active { background: var(--sidebar-accent); color: var(--foreground); font-weight: 600; }
+.nav-item svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+.sidebar-footer {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.appearance-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 2px;
+  background: var(--sidebar-accent);
+  border-radius: var(--radius-md);
+}
+.sidebar-wrap.collapsed .appearance-switch { grid-template-columns: 1fr; }
+.appearance-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  border-radius: calc(var(--radius-md) - 2px);
+  font-size: 12px;
+  color: var(--muted-foreground);
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+.appearance-btn.active {
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: var(--shadow-xs);
+  font-weight: 500;
+}
+.appearance-btn svg { width: 13px; height: 13px; }
+.kbd-hint { font-size: 11px; color: var(--muted-foreground); padding: 0 6px; }
+
+/* Main Content */
+.main-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 24px 28px;
+  gap: 14px;
+  max-width: 1560px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+/* Header */
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+.header-left { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.sidebar-toggle {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--card);
+  display: grid;
+  place-items: center;
+  color: var(--muted-foreground);
+  margin-top: 2px;
+  flex-shrink: 0;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+.sidebar-toggle:hover { background: var(--accent); color: var(--foreground); }
+.page-title {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+.page-subtitle {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.header-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Reusable Controls */
+.ctrl-btn, .ctrl-select {
+  height: 34px;
+  padding: 0 11px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--card);
+  font-size: 13px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
+  white-space: nowrap;
+}
+.ctrl-btn:hover, .ctrl-select:hover { background: var(--accent); }
+.ctrl-btn.primary {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-color: var(--primary);
+}
+.ctrl-btn.primary:hover { opacity: 0.9; }
+.ctrl-btn.active-filter {
+  border-color: var(--foreground);
+}
+.ctrl-btn.icon-only { width: 34px; padding: 0; justify-content: center; }
+.ctrl-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+.btn-group {
+  display: inline-flex;
+  align-items: center;
+}
+.btn-group .ctrl-btn { border-radius: 0; margin-left: -1px; }
+.btn-group .ctrl-btn:first-child { border-radius: var(--radius-md) 0 0 var(--radius-md); margin-left: 0; }
+.btn-group .ctrl-btn:last-child { border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  background: var(--muted);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  height: 34px;
+  align-items: center;
+}
+.seg-btn {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: calc(var(--radius-md) - 2px);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+.seg-btn:hover { color: var(--foreground); }
+.seg-btn.active {
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: var(--shadow-xs);
+}
+.seg-btn svg { width: 13px; height: 13px; }
+
+.scope-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.scope-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.scope-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 190px;
+  background: var(--popover);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 4px;
+  z-index: 40;
+  display: none;
+  flex-direction: column;
+  gap: 1px;
+}
+.scope-menu.open { display: flex; }
+.scope-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  text-align: left;
+  transition: background-color 120ms var(--ease-out);
+}
+.scope-opt:hover { background: var(--accent); }
+.scope-opt.selected { background: var(--accent); font-weight: 600; }
+.scope-opt-left { display: flex; align-items: center; gap: 8px; }
+.scope-opt-val { font-size: 11.5px; color: var(--muted-foreground); }
+
+/* Month Pulse Scrubber Rail */
+.pulse-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pulse-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+.pulse-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 18px;
+}
+.pulse-stat { display: flex; align-items: baseline; gap: 7px; }
+.pulse-stat-label { font-size: 12px; color: var(--muted-foreground); }
+.pulse-stat-val { font-size: 16px; font-weight: 600; letter-spacing: -0.015em; }
+.pulse-stat-delta {
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+.delta-good { background: var(--creative-soft); color: var(--creative); }
+.delta-warn { background: oklch(64.6% 0.222 41.116 / 0.14); color: var(--warning); }
+.delta-neutral { background: var(--muted); color: var(--muted-foreground); }
+
+.pulse-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search-box svg {
+  position: absolute;
+  left: 9px;
+  width: 13.5px;
+  height: 13.5px;
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+.search-input {
+  height: 30px;
+  width: 200px;
+  padding: 0 26px 0 29px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--background);
+  font-size: 12.5px;
+  transition: border-color 140ms var(--ease-out), width 180ms var(--ease-out);
+}
+.search-input:focus { border-color: var(--ring); width: 235px; outline: none; }
+.search-clear {
+  position: absolute;
+  right: 6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  display: none;
+  place-items: center;
+  color: var(--muted-foreground);
+}
+.search-clear.show { display: grid; }
+.search-clear:hover { background: var(--muted); color: var(--foreground); }
+
+/* Week Bars Scrubber */
+.pulse-weeks {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.pulse-week {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 9px 6px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background: var(--background);
+  text-align: left;
+  transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+.pulse-week:hover { background: var(--accent); }
+.pulse-week.active {
+  background: var(--card);
+  border-color: var(--foreground);
+  box-shadow: var(--shadow-xs);
+}
+.pulse-week-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+}
+.pulse-week-range { color: var(--muted-foreground); font-weight: 500; }
+.pulse-week.active .pulse-week-range { color: var(--foreground); font-weight: 600; }
+.pulse-week-total { font-weight: 600; color: var(--foreground); }
+.pulse-bars {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  height: 24px;
+  align-items: end;
+}
+.pulse-bar-slot {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  position: relative;
+}
+.pulse-bar {
+  width: 100%;
+  min-height: 2px;
+  border-radius: 2px 2px 1px 1px;
+  background: var(--border);
+  transition: height 220ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+.pulse-bar.has-spend { background: color-mix(in oklab, var(--bar-color, var(--foreground)) 78%, transparent); }
+.pulse-bar.future {
+  background: transparent;
+  border: 1px dashed var(--muted-foreground);
+  opacity: 0.45;
+}
+.pulse-bar.outside { opacity: 0.18; }
+.pulse-bar-slot.is-today::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--foreground);
+}
+
+/* Main Calendar Surface */
+.calendar-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Week Navigation Bar inside Calendar */
+.cal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.cal-toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.week-title {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.week-badge {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.cal-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* BANDS VIEW (Signature Time-of-Day Weekly Canvas) */
+.week-grid-head {
+  display: grid;
+  grid-template-columns: 88px repeat(7, minmax(0, 1fr));
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.gutter-head {
+  padding: 10px 10px;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.day-head {
+  padding: 10px 10px 9px;
+  border-right: 1px solid var(--border);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: background-color 140ms var(--ease-out);
+  min-width: 0;
+}
+.day-head:last-child { border-right: none; }
+.day-head:hover { background: var(--accent); }
+.day-head.outside { opacity: 0.42; }
+.day-head.future { background: repeating-linear-gradient(-45deg, transparent, transparent 5px, oklch(0.5 0 0 / 0.025) 5px, oklch(0.5 0 0 / 0.025) 10px); }
+.day-head-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.day-name {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.day-num {
+  font-size: 12px;
+  font-weight: 600;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+}
+.day-head.today .day-num {
+  background: var(--foreground);
+  color: var(--background);
+}
+.day-total-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+}
+.day-total {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.day-total.zero { color: var(--muted-foreground); font-weight: 400; font-size: 13px; }
+.day-total.refund { color: var(--creative); }
+.day-count { font-size: 11px; color: var(--muted-foreground); }
+
+/* 3px Segmented Budget Composition Bar under each day total */
+.day-comp-bar {
+  height: 3px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--muted);
+  display: flex;
+  overflow: hidden;
+  gap: 1px;
+}
+.day-comp-seg { height: 100%; border-radius: 999px; }
+
+/* Untimed / All-Day & Recurring Tray */
+.untimed-row {
+  display: grid;
+  grid-template-columns: 88px repeat(7, minmax(0, 1fr));
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklab, var(--muted) 38%, var(--card));
+}
+.untimed-gutter {
+  padding: 8px 10px;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+.band-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.band-range {
+  font-size: 10.5px;
+  color: var(--muted-foreground);
+}
+.untimed-cell {
+  padding: 6px;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 40px;
+  min-width: 0;
+}
+.untimed-cell:last-child { border-right: none; }
+
+/* Time-of-Day Bands */
+.band-row {
+  display: grid;
+  grid-template-columns: 88px repeat(7, minmax(0, 1fr));
+  border-bottom: 1px solid var(--border);
+  transition: opacity 180ms var(--ease-out), background-color 180ms var(--ease-out);
+}
+.band-row:last-child { border-bottom: none; }
+.band-row.dimmed { opacity: 0.28; }
+.band-row.compact-empty .band-cell { min-height: 42px; }
+.band-gutter {
+  padding: 10px 10px;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  background: color-mix(in oklab, var(--muted) 20%, var(--card));
+}
+.band-sum {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.band-cell {
+  padding: 7px 6px;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 82px;
+  min-width: 0;
+}
+.band-cell:last-child { border-right: none; }
+.band-cell.today-col { background: color-mix(in oklab, var(--foreground) 2.5%, transparent); }
+.band-cell.outside { opacity: 0.35; }
+.band-cell.future-col { background: repeating-linear-gradient(-45deg, transparent, transparent 6px, oklch(0.5 0 0 / 0.02) 6px, oklch(0.5 0 0 / 0.02) 12px); }
+
+/* Magnitude-Encoded Record Cards (Anti-Clutter System) */
+/* Tier 1: Quiet Micro-Spend (< $15) -> crisp single-line ledger strip */
+.rec-micro {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  text-align: left;
+  width: 100%;
+  min-width: 0;
+  transition: background-color 120ms var(--ease-out);
+}
+.rec-micro:hover { background: var(--accent); }
+.rec-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.rec-micro-title { flex: 1; min-width: 0; color: var(--foreground); font-weight: 450; }
+.rec-micro-amt { font-size: 11.5px; font-weight: 500; color: var(--muted-foreground); flex-shrink: 0; }
+.rec-micro-amt.pos { color: var(--creative); }
+
+/* Tier 2: Standard Spend ($15 - $99) -> clean card with left budget bar */
+.rec-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px 6px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--card);
+  text-align: left;
+  width: 100%;
+  min-width: 0;
+  transition: background-color 130ms var(--ease-out), border-color 130ms var(--ease-out);
+}
+.rec-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 5px;
+  bottom: 5px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--rec-color, var(--foreground));
+}
+.rec-card:hover { background: var(--accent); border-color: var(--ring); }
+
+/* Tier 3: Anchor / Major Spend (>= $100) -> soft tonal wash, taller prominence */
+.rec-card.anchor {
+  padding: 8px 9px 8px 11px;
+  background: color-mix(in oklab, var(--rec-color, var(--foreground)) 8%, var(--card));
+  border-color: color-mix(in oklab, var(--rec-color, var(--foreground)) 26%, var(--border));
+}
+.rec-card.anchor:hover {
+  background: color-mix(in oklab, var(--rec-color, var(--foreground)) 13%, var(--card));
+}
+
+/* Untimed / Scheduled Pill */
+.rec-card.untimed {
+  padding: 5px 8px 5px 10px;
+  background: var(--card);
+}
+.rec-card.scheduled {
+  border-style: dashed;
+  background: transparent;
+  opacity: 0.85;
+}
+.rec-card.income-card {
+  background: var(--creative-soft);
+  border-color: color-mix(in oklab, var(--creative) 28%, transparent);
+}
+
+.rec-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.rec-title {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--foreground);
+  min-width: 0;
+}
+.rec-card.anchor .rec-title { font-size: 12.5px; font-weight: 600; }
+.rec-amt {
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+  color: var(--foreground);
+}
+.rec-card.anchor .rec-amt { font-size: 13px; }
+.rec-amt.pos { color: var(--creative); }
+.rec-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  color: var(--muted-foreground);
+  min-width: 0;
+}
+.rec-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 2px;
+  flex-wrap: wrap;
+}
+.mini-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  line-height: 1.3;
+}
+.badge-mismatch { background: oklch(64.6% 0.222 41.116 / 0.16); color: var(--warning); }
+.badge-pending { background: oklch(85.2% 0.199 91.936 / 0.26); color: var(--pending-fg); }
+.badge-expected { background: var(--creative-soft); color: var(--creative); }
+.badge-scheduled { background: var(--muted); color: var(--muted-foreground); }
+
+/* EXACT CLOCK TIMELINE VIEW (07:00 - 23:00) */
+.timeline-body {
+  display: grid;
+  grid-template-columns: 88px repeat(7, minmax(0, 1fr));
+  position: relative;
+}
+.time-axis {
+  border-right: 1px solid var(--border);
+  position: relative;
+  height: 768px; /* 16 hours * 48px */
+  background: color-mix(in oklab, var(--muted) 20%, var(--card));
+}
+.time-tick {
+  position: absolute;
+  left: 0;
+  right: 10px;
+  text-align: right;
+  font-size: 10.5px;
+  color: var(--muted-foreground);
+  transform: translateY(-50%);
+}
+.timeline-col {
+  position: relative;
+  height: 768px;
+  border-right: 1px solid var(--border);
+  background-image: linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+  background-size: 100% 48px;
+}
+.timeline-col:last-child { border-right: none; }
+.timeline-col.today-col { background-color: color-mix(in oklab, var(--foreground) 2.5%, transparent); }
+.timeline-col.future-col { opacity: 0.65; }
+.now-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--destructive);
+  z-index: 6;
+  pointer-events: none;
+}
+.now-line::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--destructive);
+}
+.tl-item {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 4px 7px 4px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--card);
+  font-size: 11.5px;
+  text-align: left;
+  box-shadow: var(--shadow-xs);
+  transition: border-color 120ms var(--ease-out), background-color 120ms var(--ease-out), z-index 0s;
+}
+.tl-item::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 3px;
+  bottom: 3px;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--rec-color, var(--foreground));
+}
+.tl-item.anchor {
+  background: color-mix(in oklab, var(--rec-color, var(--foreground)) 11%, var(--card));
+  border-color: color-mix(in oklab, var(--rec-color, var(--foreground)) 30%, var(--border));
+  font-weight: 600;
+}
+.tl-item:hover {
+  z-index: 12;
+  border-color: var(--foreground);
+  background: var(--accent);
+}
+.tl-time { font-size: 10px; color: var(--muted-foreground); flex-shrink: 0; }
+
+/* DECLUTTERED MONTH VIEW (Zero Chip Soup) */
+.month-head {
+  display: grid;
+  grid-template-columns: 44px repeat(7, minmax(0, 1fr));
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklab, var(--muted) 25%, var(--card));
+}
+.month-head span {
+  padding: 8px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.month-week-row {
+  display: grid;
+  grid-template-columns: 44px repeat(7, minmax(0, 1fr));
+  border-bottom: 1px solid var(--border);
+}
+.month-week-row:last-child { border-bottom: none; }
+.month-week-gutter {
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 10.5px;
+  color: var(--muted-foreground);
+  background: color-mix(in oklab, var(--muted) 20%, var(--card));
+  transition: background-color 130ms var(--ease-out), color 130ms var(--ease-out);
+}
+.month-week-gutter:hover { background: var(--accent); color: var(--foreground); }
+.month-cell {
+  min-height: 108px;
+  padding: 8px 9px;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  text-align: left;
+  transition: background-color 130ms var(--ease-out);
+  min-width: 0;
+}
+.month-cell:last-child { border-right: none; }
+.month-cell:hover { background: var(--accent); }
+.month-cell.outside { opacity: 0.35; }
+.month-cell.future {
+  background: repeating-linear-gradient(-45deg, transparent, transparent 5px, oklch(0.5 0 0 / 0.025) 5px, oklch(0.5 0 0 / 0.025) 10px);
+}
+.month-cell-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.month-cell-dots {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+.tod-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--border);
+}
+.tod-dot.on { background: var(--foreground); opacity: 0.72; }
+.month-cell-amt {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.month-cell-amt.zero { color: var(--muted-foreground); font-size: 12.5px; font-weight: 400; }
+.month-cell-anchor {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.month-cell-bar-wrap {
+  height: 4px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--muted);
+  overflow: hidden;
+  display: flex;
+}
+
+/* Spending Rhythm Footer Bar */
+.rhythm-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  background: color-mix(in oklab, var(--muted) 22%, var(--card));
+}
+.rhythm-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.rhythm-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  margin-right: 4px;
+}
+.rhythm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  font-size: 11.5px;
+  transition: border-color 130ms var(--ease-out), background-color 130ms var(--ease-out);
+}
+.rhythm-pill:hover { background: var(--accent); }
+.rhythm-pill.active {
+  border-color: var(--foreground);
+  background: var(--accent);
+  font-weight: 600;
+}
+.rhythm-pill-amt { color: var(--muted-foreground); }
+.rhythm-pill.active .rhythm-pill-amt { color: var(--foreground); }
+
+/* Mobile Day Strip + Agenda (replaces cramped 7-col grid < 768px) */
+.mobile-week-strip { display: none; }
+.mobile-day-agenda { display: none; }
+
+/* Sheets (Finpoint Records Sheet + Stacked Record Preview, D-017 & D-018) */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: oklch(0 0 0 / 0.36);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 60;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms var(--ease-out);
+}
+.sheet-backdrop.open { opacity: 1; pointer-events: auto; }
+.sheet-backdrop.level-2 { z-index: 80; background: oklch(0 0 0 / 0.32); }
+
+.sheet {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(520px, 100vw);
+  background: var(--card);
+  border-left: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(100%);
+  transition: transform 280ms var(--ease-drawer);
+}
+.sheet.open { transform: translateX(0); }
+.sheet.level-2 { z-index: 90; width: min(480px, 100vw); }
+
+.sheet-handle {
+  display: none;
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--muted-foreground);
+  opacity: 0.4;
+  margin: 8px auto 0;
+  flex-shrink: 0;
+}
+.sheet-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.sheet-title { font-size: 16px; font-weight: 600; letter-spacing: -0.015em; }
+.sheet-sub { font-size: 12.5px; color: var(--muted-foreground); margin-top: 2px; }
+.sheet-close {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-md);
+  display: grid;
+  place-items: center;
+  color: var(--muted-foreground);
+  flex-shrink: 0;
+}
+.sheet-close:hover { background: var(--accent); color: var(--foreground); }
+.sheet-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.sheet-footer {
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* Finpoint Record List Rows inside Sheet (D-001, D-002, D-040, D-041, D-042) */
+.rec-list { display: flex; flex-direction: column; }
+.rec-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px;
+  border-radius: var(--radius-md);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  width: 100%;
+  transition: background-color 120ms var(--ease-out);
+}
+.rec-row:last-child { border-bottom: none; }
+.rec-row:hover { background: var(--accent); }
+.rec-row-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cat-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  flex-shrink: 0;
+}
+.cat-icon svg { width: 14px; height: 14px; }
+.rec-row-info { min-width: 0; flex: 1; }
+.rec-row-title-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.rec-row-title { font-size: 13.5px; font-weight: 500; }
+.rec-row-sub {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 1px;
+}
+.rec-row-amt {
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+.amt-out { color: var(--destructive); }
+.amt-in { color: var(--creative); }
+.rec-row-time {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  min-width: 60px;
+  text-align: right;
+}
+
+/* Record Preview (D-050 to D-057) */
+.preview-hero {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.preview-amount { font-size: 24px; font-weight: 650; letter-spacing: -0.025em; }
+.fact-list { display: flex; flex-direction: column; gap: 11px; }
+.fact-row {
+  display: grid;
+  grid-template-columns: 126px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  font-size: 13px;
+}
+.fact-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+}
+.fact-label svg { width: 14px; height: 14px; flex-shrink: 0; }
+.fact-val { color: var(--foreground); word-break: break-word; }
+
+.divider-section {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.section-heading { font-size: 12px; font-weight: 600; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: 0.04em; }
+.analytics-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.analytics-item-label { font-size: 11.5px; color: var(--muted-foreground); }
+.analytics-item-val { font-size: 13.5px; font-weight: 500; margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+.analytics-item-note { font-size: 11px; color: var(--muted-foreground); margin-top: 2px; }
+
+.alloc-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--muted) 55%, var(--card));
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+}
+.alloc-sub { font-size: 11.5px; color: var(--muted-foreground); margin-top: 2px; }
+
+/* Create Record Modal */
+.modal-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  place-items: center;
+  padding: 16px;
+}
+.modal-wrap.open { display: grid; }
+.modal-card {
+  width: min(440px, 100%);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.form-grid {
+  padding: 16px 20px;
+  display: grid;
+  gap: 12px;
+}
+.form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field label { font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
+.field input, .field select {
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--input);
+  background: var(--background);
+  font-size: 13px;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 1120px) {
+  .sidebar-wrap { display: none; }
+  .main-wrap { padding: 14px 16px 24px; }
+}
+
+@media (max-width: 860px) {
+  .pulse-weeks { overflow-x: auto; grid-auto-columns: minmax(128px, 1fr); padding-bottom: 2px; }
+  .week-grid-head, .untimed-row, .band-row, .timeline-body {
+    grid-template-columns: 64px repeat(7, minmax(112px, 1fr));
+  }
+  .calendar-scroll-x { overflow-x: auto; }
+}
+
+@media (max-width: 767px) {
+  .main-wrap { padding: 12px 12px 24px; gap: 10px; }
+  .page-title { font-size: 19px; }
+  .search-input { width: 148px; }
+  .search-input:focus { width: 175px; }
+
+  /* Transform Week View into crisp 7-day selector + single-day agenda on phones */
+  .desktop-week-surface { display: none; }
+  .mobile-week-strip {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .m-day-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 7px 2px;
+    border-radius: var(--radius-md);
+    border: 1px solid transparent;
+  }
+  .m-day-btn.selected {
+    background: var(--accent);
+    border-color: var(--foreground);
+  }
+  .m-day-btn.outside { opacity: 0.35; }
+  .m-day-wd { font-size: 10px; color: var(--muted-foreground); text-transform: uppercase; }
+  .m-day-num {
+    font-size: 13px;
+    font-weight: 600;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    display: grid;
+    place-items: center;
+  }
+  .m-day-btn.today .m-day-num { background: var(--foreground); color: var(--background); }
+  .m-day-amt { font-size: 10px; color: var(--muted-foreground); }
+
+  .mobile-day-agenda {
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    gap: 12px;
+  }
+  .m-band-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted-foreground);
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 6px;
+  }
+
+  /* Month view stays compact on mobile */
+  .month-head, .month-week-row { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .month-head .m-hide, .month-week-gutter { display: none; }
+  .month-cell { min-height: 68px; padding: 6px 5px; }
+  .month-cell-anchor, .month-cell-dots { display: none; }
+  .month-cell-amt { font-size: 11.5px; }
+
+  /* Bottom Sheet on Phones (D-017) */
+  .sheet, .sheet.level-2 {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: 85dvh;
+    border-left: none;
+    border-top: 1px solid var(--border);
+    border-radius: 16px 16px 0 0;
+    transform: translateY(100%);
+  }
+  .sheet.open { transform: translateY(0); }
+  .sheet-handle { display: block; }
+  .rec-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .rec-row-time { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- Collapsible Finpoint Sidebar -->
+  <aside class="sidebar-wrap" id="sidebarWrap" aria-label="Primary navigation">
+    <div class="sidebar">
+      <div class="brand">
+        <span class="brand-mark">F</span>
+        <span class="brand-text">
+          <span class="brand-name">Finpoint</span>
+          <span class="brand-sub">Local-first finance</span>
+        </span>
+      </div>
+      <nav class="nav-scroll">
+        <div>
+          <div class="nav-group-label">Overview</div>
+          <div class="nav-list">
+            <button type="button" class="nav-item active" id="navCalendar">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+              <span class="nav-label">Spending Calendar</span>
+            </button>
+            <button type="button" class="nav-item" id="navDashboard">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg>
+              <span class="nav-label">Dashboard</span>
+            </button>
+          </div>
+        </div>
+        <div>
+          <div class="nav-group-label">Manage</div>
+          <div class="nav-list">
+            <button type="button" class="nav-item" id="navRecords">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
+              <span class="nav-label">Records</span>
+            </button>
+            <button type="button" class="nav-item" id="navWorkflows">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              <span class="nav-label">Workflows</span>
+            </button>
+            <button type="button" class="nav-item" id="navAccounts">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M12 2 2 7h20Z"/></svg>
+              <span class="nav-label">Accounts</span>
+            </button>
+          </div>
+        </div>
+        <div>
+          <div class="nav-group-label">Plan</div>
+          <div class="nav-list">
+            <button type="button" class="nav-item" id="navBudgets">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/></svg>
+              <span class="nav-label">Budgets</span>
+            </button>
+            <button type="button" class="nav-item" id="navCategories">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><circle cx="7" cy="7" r="1"/></svg>
+              <span class="nav-label">Categories</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="appearance-switch" role="radiogroup" aria-label="Appearance">
+          <button type="button" class="appearance-btn active" data-theme="light" role="radio" aria-checked="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <span class="appearance-label">Light</span>
+          </button>
+          <button type="button" class="appearance-btn" data-theme="dark" role="radio" aria-checked="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            <span class="appearance-label">Dark</span>
+          </button>
+        </div>
+        <div class="kbd-hint">Ctrl/Cmd B to collapse</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <main class="main-wrap">
+    <header class="page-header">
+      <div class="header-left">
+        <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle sidebar" title="Toggle sidebar (Ctrl/Cmd B)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+        </button>
+        <div>
+          <h1 class="page-title" id="monthHeading">April 2026</h1>
+          <p class="page-subtitle" id="monthSubtitle">Through 19 Apr · SGD · Based on Record dates</p>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <!-- Scope Picker (D-024, D-027) -->
+        <div class="scope-wrap">
+          <button type="button" class="ctrl-btn" id="scopeTrigger" aria-haspopup="listbox" aria-expanded="false">
+            <span class="scope-dot" id="scopeDot" style="background: var(--foreground)"></span>
+            <span id="scopeLabel">All budgets</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="scope-menu" id="scopeMenu" role="listbox" aria-label="Monthly Budget scope"></div>
+        </div>
+
+        <!-- Month Navigator (close beside scope per D-027) -->
+        <div class="btn-group">
+          <button type="button" class="ctrl-btn icon-only" id="prevMonthBtn" aria-label="Previous month">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <button type="button" class="ctrl-btn" id="monthLabelBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+            <span id="monthShortLabel">Apr 2026</span>
+          </button>
+          <button type="button" class="ctrl-btn icon-only" id="nextMonthBtn" aria-label="Next month">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
+
+        <!-- View Switcher -->
+        <div class="segmented" role="tablist" aria-label="Calendar view">
+          <button type="button" class="seg-btn active" data-view="bands" role="tab" aria-selected="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16M15 4v16"/></svg>
+            Bands
+          </button>
+          <button type="button" class="seg-btn" data-view="timeline" role="tab" aria-selected="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            Timeline
+          </button>
+          <button type="button" class="seg-btn" data-view="month" role="tab" aria-selected="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/></svg>
+            Month
+          </button>
+        </div>
+
+        <button type="button" class="ctrl-btn primary" id="createRecordBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+          Create Record
+        </button>
+
+        <button type="button" class="ctrl-btn icon-only" id="mobileThemeBtn" aria-label="Toggle appearance" title="Toggle Light / Dark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Month Pulse Scrubber Rail -->
+    <section class="pulse-card" aria-label="Month spending pulse">
+      <div class="pulse-top">
+        <div class="pulse-metrics" id="pulseMetrics"></div>
+        <div class="pulse-tools">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="text" class="search-input" id="searchInput" placeholder="Search Records..." aria-label="Search Records">
+            <button type="button" class="search-clear" id="searchClear" aria-label="Clear search">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <button type="button" class="ctrl-btn" id="todayBtn" style="height:30px;font-size:12px;">Today</button>
+        </div>
+      </div>
+      <div class="pulse-weeks" id="pulseWeeks"></div>
+    </section>
+
+    <!-- Main Interactive Calendar Surface -->
+    <section class="calendar-card" aria-label="Spending calendar">
+      <div class="cal-toolbar">
+        <div class="cal-toolbar-left">
+          <div class="btn-group" id="weekNavGroup">
+            <button type="button" class="ctrl-btn icon-only" id="prevWeekBtn" aria-label="Previous week" style="height:30px;width:30px;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <button type="button" class="ctrl-btn icon-only" id="nextWeekBtn" aria-label="Next week" style="height:30px;width:30px;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+          <span class="week-title tabular" id="calRangeTitle">13 Apr - 19 Apr 2026</span>
+          <span class="week-badge tabular" id="calRangeBadge">Week 3 · 24 Records</span>
+        </div>
+        <div class="cal-toolbar-right">
+          <button type="button" class="ctrl-btn" id="toggleUntimedBtn" style="height:30px;font-size:12px;">
+            Untimed &amp; Recurring
+          </button>
+          <button type="button" class="ctrl-btn" id="openPeriodSheetBtn" style="height:30px;font-size:12px;">
+            Open Records
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Week Strip + Day Agenda -->
+      <div class="mobile-week-strip" id="mobileWeekStrip"></div>
+      <div class="mobile-day-agenda" id="mobileDayAgenda"></div>
+
+      <!-- Desktop / Tablet Calendar Surface -->
+      <div class="calendar-scroll-x" id="calendarSurface"></div>
+
+      <!-- Spending Rhythm & Budget Footer -->
+      <div class="rhythm-bar" id="rhythmBar"></div>
+    </section>
+  </main>
+</div>
+
+<!-- Level 1: Records Sheet (D-016, D-017) -->
+<div class="sheet-backdrop" id="recordsBackdrop"></div>
+<aside class="sheet" id="recordsSheet" role="dialog" aria-modal="true" aria-labelledby="recordsSheetTitle">
+  <span class="sheet-handle" aria-hidden="true"></span>
+  <div class="sheet-header">
+    <div>
+      <h2 class="sheet-title" id="recordsSheetTitle">Records</h2>
+      <p class="sheet-sub" id="recordsSheetSub"></p>
+    </div>
+    <button type="button" class="sheet-close" id="closeRecordsSheet" aria-label="Close Records sheet">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="sheet-body" id="recordsSheetBody"></div>
+  <div class="sheet-footer">
+    <span class="tabular" id="recordsSheetTotal" style="font-size:13px;font-weight:600;"></span>
+    <button type="button" class="ctrl-btn" id="sheetCreateForDayBtn" style="height:30px;font-size:12px;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+      Create Record
+    </button>
+  </div>
+</aside>
+
+<!-- Level 2: Stacked Record Preview Sheet (D-015, D-018, D-050 to D-057) -->
+<div class="sheet-backdrop level-2" id="previewBackdrop"></div>
+<aside class="sheet level-2" id="previewSheet" role="dialog" aria-modal="true" aria-labelledby="previewSheetTitle">
+  <span class="sheet-handle" aria-hidden="true"></span>
+  <div class="sheet-header">
+    <div style="min-width:0;">
+      <h2 class="sheet-title truncate" id="previewSheetTitle">Record</h2>
+    </div>
+    <button type="button" class="sheet-close" id="closePreviewSheet" aria-label="Close Record preview">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="sheet-body" id="previewSheetBody"></div>
+</aside>
+
+<!-- Create Record Modal (D-048, D-103) -->
+<div class="sheet-backdrop" id="createBackdrop" style="z-index:95;"></div>
+<div class="modal-wrap" id="createModal" role="dialog" aria-modal="true" aria-labelledby="createModalTitle">
+  <form class="modal-card" id="createForm">
+    <div class="sheet-header">
+      <h2 class="sheet-title" id="createModalTitle">Create Record</h2>
+      <button type="button" class="sheet-close" id="closeCreateModal" aria-label="Close dialog">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="form-grid">
+      <div class="field">
+        <label for="fTitle">Title</label>
+        <input id="fTitle" required placeholder="e.g. Kopi Uncle, FairPrice Run">
+      </div>
+      <div class="form-row-2">
+        <div class="field">
+          <label for="fAmount">Amount (SGD)</label>
+          <input id="fAmount" type="number" step="0.01" required placeholder="-12.50">
+        </div>
+        <div class="field">
+          <label for="fCategory">Category</label>
+          <select id="fCategory"></select>
+        </div>
+      </div>
+      <div class="form-row-2">
+        <div class="field">
+          <label for="fDate">Date</label>
+          <input id="fDate" type="date" required>
+        </div>
+        <div class="field">
+          <label for="fTime">Time (optional)</label>
+          <input id="fTime" type="time">
+        </div>
+      </div>
+      <div class="form-row-2">
+        <div class="field">
+          <label for="fLocation">Location</label>
+          <input id="fLocation" placeholder="e.g. Maxwell Food Centre">
+        </div>
+        <div class="field">
+          <label for="fPeople">People</label>
+          <input id="fPeople" placeholder="e.g. Jia Le, Rong Xin">
+        </div>
+      </div>
+      <div class="field">
+        <label for="fDesc">Description</label>
+        <input id="fDesc" placeholder="Optional note">
+      </div>
+    </div>
+    <div class="sheet-footer">
+      <button type="button" class="ctrl-btn" id="cancelCreateBtn">Cancel</button>
+      <button type="submit" class="ctrl-btn primary">Create Record</button>
+    </div>
+  </form>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // Anchor "Today" to Sunday 19 April 2026 so past, current week, and scheduled future days are all live.
+  const TODAY = "2026-04-19";
+  const NOW_MINUTES = 14 * 60 + 35; // 2:35 PM
+
+  const BUDGETS = [
+    { id: "daily", name: "Daily", colorVar: "var(--b-daily)", planned: 950 },
+    { id: "recurring", name: "Recurring", colorVar: "var(--b-recurring)", planned: 2180 },
+    { id: "irregular", name: "Irregular", colorVar: "var(--b-irregular)", planned: 520 },
+    { id: "travel", name: "Travel", colorVar: "var(--b-travel)", planned: 350 },
+  ];
+
+  const CATEGORIES = {
+    "dining-out": { name: "Dining Out", color: "#e5484d", budget: "daily", treatment: "Spending", icon: "utensils" },
+    "groceries": { name: "Groceries", color: "#e67700", budget: "daily", treatment: "Spending", icon: "bag" },
+    "transport": { name: "Transport", color: "#9c36b5", budget: "daily", treatment: "Spending", icon: "train" },
+    "housing": { name: "Housing", color: "#4c6ef5", budget: "recurring", treatment: "Spending", icon: "home" },
+    "bills": { name: "Bills & Utilities", color: "#3b5bdb", budget: "recurring", treatment: "Spending", icon: "receipt" },
+    "insurance": { name: "Insurance", color: "#0ca678", budget: "recurring", treatment: "Spending", icon: "shield" },
+    "shopping": { name: "Shopping", color: "#0284c7", budget: "irregular", treatment: "Spending", icon: "tag" },
+    "healthcare": { name: "Healthcare", color: "#d97706", budget: "irregular", treatment: "Spending", icon: "heart" },
+    "entertainment": { name: "Entertainment", color: "#65a30d", budget: "irregular", treatment: "Spending", icon: "ticket" },
+    "gifts": { name: "Gifts & Donations", color: "#db2777", budget: "irregular", treatment: "Spending", icon: "gift" },
+    "travel": { name: "Travel", color: "#e11d48", budget: "travel", treatment: "Spending", icon: "plane" },
+    "income": { name: "Income", color: "#16a34a", budget: null, treatment: "Income", icon: "dollar" },
+    "other": { name: "Other", color: "#71717a", budget: null, treatment: "Spending", icon: "circle" },
+  };
+
+  const BANDS = [
+    { id: "morning", label: "Morning", range: "06:00 - 11:59", match: m => m >= 360 && m < 720 },
+    { id: "midday", label: "Midday", range: "12:00 - 16:59", match: m => m >= 720 && m < 1020 },
+    { id: "evening", label: "Evening", range: "17:00 - 20:59", match: m => m >= 1020 && m < 1260 },
+    { id: "night", label: "Night", range: "21:00 - 05:59", match: m => m >= 1260 || m < 360 },
+  ];
+
+  const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  const ICONS = {
+    utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+    bag: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>',
+    train: '<rect x="4" y="3" width="16" height="14" rx="2"/><path d="M4 11h16M12 3v8M8 21l2-4M16 21l-2-4M8 15h.01M16 15h.01"/>',
+    home: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+    receipt: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8M8 11h8M8 15h5"/>',
+    shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+    tag: '<path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><circle cx="7" cy="7" r="1"/>',
+    heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+    ticket: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/>',
+    gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>',
+    plane: '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>',
+    dollar: '<line x1="12" y1="2" x2="12" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+    circle: '<circle cx="12" cy="12" r="9"/>',
+  };
+
+  // Realistic Singapore SGD Sample Data (March, April, May 2026)
+  let RECORDS = [
+    // --- APRIL 2026: Week 1 (1 Apr - 5 Apr) ---
+    { id: "r01", date: "2026-04-01", time: null, title: "Monthly Rent", amount: -1650.00, category: "housing", budget: "recurring", location: "Tiong Bahru", people: [], desc: "April tenancy via PayNow", account: "DBS Multiplier", badges: [] },
+    { id: "r02", date: "2026-04-01", time: "08:15", title: "Kopi O Kosong", amount: -1.80, category: "dining-out", budget: "daily", location: "Amoy Street Food Centre", people: [], desc: "", account: "Cash Wallet", badges: [] },
+    { id: "r03", date: "2026-04-01", time: "12:28", title: "Stuff'd Daily Bowl", amount: -9.80, category: "dining-out", budget: "daily", location: "One Raffles Place", people: [], desc: "Chicken kebab bowl", account: "UOB One Card", badges: [] },
+    { id: "r04", date: "2026-04-02", time: "08:40", title: "SimplyGo MRT", amount: -2.14, category: "transport", budget: "daily", location: "Tiong Bahru -> Raffles Place", people: [], desc: "", account: "UOB One Card", badges: [] },
+    { id: "r05", date: "2026-04-02", time: "18:45", title: "FairPrice Finest", amount: -64.20, category: "groceries", budget: "daily", location: "Valley Point", people: [], desc: "Weekly fruit, milk, eggs and greens", account: "UOB One Card", badges: [] },
+    { id: "r06", date: "2026-04-03", time: "12:40", title: "Ramen Nagi", amount: -24.60, category: "dining-out", budget: "daily", location: "Suntec City", people: ["Jia Le"], desc: "Friday team lunch", account: "UOB One Card", badges: [] },
+    { id: "r07", date: "2026-04-03", time: "21:30", title: "Tada Ride Home", amount: -16.80, category: "transport", budget: "daily", location: "Clarke Quay -> Tiong Bahru", people: [], desc: "", account: "UOB One Card", badges: [] },
+    { id: "r08", date: "2026-04-04", time: "11:10", title: "Tiong Bahru Bakery", amount: -19.40, category: "dining-out", budget: "daily", location: "Eng Hoon Street", people: ["Rong Xin"], desc: "Kouign amann and flat whites", account: "UOB One Card", badges: [] },
+    { id: "r09", date: "2026-04-04", time: "15:20", title: "Uniqlo Airism Basics", amount: -59.80, category: "shopping", budget: "irregular", location: "Orchard Central", people: [], desc: "Three tees and linen shirt", account: "UOB One Card", badges: [] },
+    { id: "r10", date: "2026-04-05", time: "19:15", title: "Scoot Flight to Penang", amount: -248.00, category: "travel", budget: "travel", location: "Changi Airport -> Penang", people: ["Rong Xin"], desc: "Long weekend return ticket", account: "UOB One Card", badges: [] },
+
+    // --- APRIL 2026: Week 2 (6 Apr - 12 Apr) ---
+    { id: "r11", date: "2026-04-06", time: null, title: "Singtel Fibre & Mobile", amount: -64.90, category: "bills", budget: "recurring", location: "", people: [], desc: "Monthly GIRO autopay", account: "DBS Multiplier", badges: [] },
+    { id: "r12", date: "2026-04-06", time: "08:22", title: "Luckin Coffee", amount: -4.90, category: "dining-out", budget: "daily", location: "Guoco Tower", people: [], desc: "Coconut latte", account: "UOB One Card", badges: [] },
+    { id: "r13", date: "2026-04-06", time: "12:15", title: "Cai Fan Stall", amount: -6.20, category: "dining-out", budget: "daily", location: "Tanjong Pagar Plaza", people: [], desc: "", account: "Cash Wallet", badges: [] },
+    { id: "r14", date: "2026-04-07", time: "13:05", title: "Guardian Pharmacy", amount: -18.50, category: "healthcare", budget: "irregular", location: "Bugis Junction", people: [], desc: "Vitamins and sunscreen", account: "UOB One Card", badges: [] },
+    { id: "r15", date: "2026-04-07", time: "19:30", title: "Don Don Donki", amount: -42.60, category: "groceries", budget: "daily", location: "Orchard Central", people: [], desc: "Salmon sashimi and pantry", account: "UOB One Card", badges: [] },
+    { id: "r16", date: "2026-04-08", time: null, title: "AIA HealthShield", amount: -142.00, category: "insurance", budget: "recurring", location: "", people: [], desc: "Monthly rider premium", account: "DBS Multiplier", badges: [] },
+    { id: "r17", date: "2026-04-08", time: "12:35", title: "Tian Tian Chicken Rice", amount: -6.50, category: "dining-out", budget: "daily", location: "Maxwell Food Centre", people: [], desc: "", account: "Cash Wallet", badges: [] },
+    { id: "r18", date: "2026-04-09", time: "18:50", title: "Uniqlo Return Refund", amount: 29.90, category: "shopping", budget: "irregular", location: "Orchard Central", people: [], desc: "Returned oversized shirt", account: "UOB One Card", badges: [] },
+    { id: "r19", date: "2026-04-09", time: "19:45", title: "Sushi Express", amount: -28.40, category: "dining-out", budget: "daily", location: "313@somerset", people: ["Wei Ming"], desc: "", account: "UOB One Card", badges: [] },
+    { id: "r20", date: "2026-04-10", time: null, title: "SP Group Utilities", amount: -118.40, category: "bills", budget: "recurring", location: "", people: [], desc: "March electricity and water", account: "DBS Multiplier", badges: [] },
+    { id: "r21", date: "2026-04-10", time: "20:10", title: "GV Gold Class", amount: -48.00, category: "entertainment", budget: "irregular", location: "VivoCity", people: ["Wei Ming"], desc: "Friday night screening", account: "UOB One Card", badges: [] },
+    { id: "r22", date: "2026-04-11", time: "10:45", title: "Dental Scaling", amount: -135.00, category: "healthcare", budget: "irregular", location: "Novena Medical Center", people: [], desc: "Routine 6-month check", account: "UOB One Card", badges: [] },
+    { id: "r23", date: "2026-04-12", time: "17:40", title: "CS Fresh Groceries", amount: -88.90, category: "groceries", budget: "daily", location: "Great World", people: [], desc: "Sunday meal prep", account: "UOB One Card", badges: [] },
+
+    // --- APRIL 2026: Week 3 (13 Apr - 19 Apr) -> ACTIVE HERO WEEK ---
+    // Mon 13 Apr
+    { id: "r24", date: "2026-04-13", time: null, title: "Spotify Duo", amount: -14.98, category: "bills", budget: "recurring", location: "", people: ["Rong Xin"], desc: "Shared music plan", account: "UOB One Card", badges: [] },
+    { id: "r25", date: "2026-04-13", time: "08:05", title: "SimplyGo MRT", amount: -1.92, category: "transport", budget: "daily", location: "Tiong Bahru -> Raffles Place", people: [], desc: "", account: "UOB One Card", badges: [] },
+    { id: "r26", date: "2026-04-13", time: "08:32", title: "Kopi Uncle", amount: -2.20, category: "dining-out", budget: "daily", location: "Market Street Hawker", people: [], desc: "Kopi C Siew Dai", account: "Cash Wallet", badges: [] },
+    { id: "r27", date: "2026-04-13", time: "12:20", title: "Cai Fan Stall", amount: -5.80, category: "dining-out", budget: "daily", location: "Amoy Street Food Centre", people: [], desc: "2 veg 1 meat", account: "Cash Wallet", badges: [] },
+    { id: "r28", date: "2026-04-13", time: "18:35", title: "FairPrice Top-up", amount: -26.40, category: "groceries", budget: "daily", location: "Tiong Bahru Plaza", people: [], desc: "Oat milk, berries, sourdough", account: "UOB One Card", badges: [] },
+
+    // Tue 14 Apr
+    { id: "r29", date: "2026-04-14", time: "08:18", title: "Ya Kun Kaya Toast", amount: -6.20, category: "dining-out", budget: "daily", location: "Raffles City", people: [], desc: "Set A with soft-boiled eggs", account: "UOB One Card", badges: [] },
+    { id: "r30", date: "2026-04-14", time: "12:45", title: "Poke Theory", amount: -14.80, category: "dining-out", budget: "daily", location: "Marina Bay Link Mall", people: ["Jia Le"], desc: "Spicy salmon bowl", account: "UOB One Card", badges: [] },
+    { id: "r31", date: "2026-04-14", time: "15:10", title: "Flash Coffee", amount: -4.60, category: "dining-out", budget: "daily", location: "One Raffles Place", people: [], desc: "Iced americano", account: "UOB One Card", badges: [] },
+    { id: "r32", date: "2026-04-14", time: "19:20", title: "Din Tai Fung", amount: -86.40, category: "dining-out", budget: "daily", location: "Paragon, Orchard", people: ["Rong Xin", "Jia Le"], desc: "Xiao long bao and pork chop fried rice", account: "UOB One Card", badges: ["Expected"], expected: { person: "Rong Xin", amount: 43.20 } },
+
+    // Wed 15 Apr
+    { id: "r33", date: "2026-04-15", time: null, title: "Monthly Salary", amount: 5400.00, category: "income", budget: null, location: "", people: [], desc: "April payroll credit", account: "DBS Multiplier", badges: [] },
+    { id: "r34", date: "2026-04-15", time: "09:10", title: "Passport Renewal Fee", amount: -70.00, category: "other", budget: null, location: "ICA Building, Lavender", people: [], desc: "Unbudgeted renewal fee", account: "DBS Multiplier", badges: [] },
+    { id: "r35", date: "2026-04-15", time: "12:30", title: "Maxwell Hainanese Curry", amount: -6.80, category: "dining-out", budget: "daily", location: "Maxwell Food Centre", people: [], desc: "", account: "Cash Wallet", badges: [] },
+    { id: "r36", date: "2026-04-15", time: "21:48", title: "Shopee Household Order", amount: -34.20, category: "shopping", budget: "irregular", location: "Online", people: [], desc: "Laundry pods and dish soap", account: "UOB One Card", badges: ["Pending"] },
+
+    // Thu 16 Apr
+    { id: "r37", date: "2026-04-16", time: "08:12", title: "SimplyGo MRT", amount: -1.92, category: "transport", budget: "daily", location: "Tiong Bahru -> Raffles Place", people: [], desc: "", account: "UOB One Card", badges: [] },
+    { id: "r38", date: "2026-04-16", time: "13:15", title: "Ramen Hitoyoshi", amount: -19.90, category: "dining-out", budget: "daily", location: "Rail Mall", people: [], desc: "Tonkotsu ramen", account: "UOB One Card", badges: [] },
+    { id: "r39", date: "2026-04-16", time: "18:40", title: "Decathlon Running Shoes", amount: -119.90, category: "shopping", budget: "irregular", location: "Singapore Lab, Kallang", people: [], desc: "Kiprun cushion trainers", account: "UOB One Card", badges: [] },
+    { id: "r40", date: "2026-04-16", time: "20:05", title: "Grab Ride Home", amount: -18.60, category: "transport", budget: "daily", location: "Kallang -> Tiong Bahru", people: [], desc: "Rain surge", account: "UOB One Card", badges: [] },
+
+    // Fri 17 Apr
+    { id: "r41", date: "2026-04-17", time: "08:45", title: "Luckin Coffee", amount: -4.90, category: "dining-out", budget: "daily", location: "Guoco Tower", people: [], desc: "", account: "UOB One Card", badges: [] },
+    { id: "r42", date: "2026-04-17", time: "12:10", title: "Song Fa Bak Kut Teh", amount: -16.40, category: "dining-out", budget: "daily", location: "Chinatown Point", people: ["Wei Ming"], desc: "", account: "UOB One Card", badges: [] },
+    { id: "r43", date: "2026-04-17", time: "19:50", title: "Haidilao Dinner", amount: -136.00, category: "dining-out", budget: "daily", location: "Clarke Quay", people: ["Wei Ming", "Jia Le"], desc: "Birthday hotpot split", account: "UOB One Card", badges: ["Mismatch"], allocated: -92.00 },
+    { id: "r44", date: "2026-04-17", time: "22:30", title: "Tada Late Ride", amount: -21.40, category: "transport", budget: "daily", location: "Clarke Quay -> Tiong Bahru", people: [], desc: "", account: "UOB One Card", badges: [] },
+
+    // Sat 18 Apr
+    { id: "r45", date: "2026-04-18", time: "10:15", title: "Nylon Coffee Roasters", amount: -11.50, category: "dining-out", budget: "daily", location: "Everton Park", people: ["Rong Xin"], desc: "Filter pour-over and white", account: "UOB One Card", badges: [] },
+    { id: "r46", date: "2026-04-18", time: "14:20", title: "Birthday Gift for Mum", amount: -85.00, category: "gifts", budget: "irregular", location: "Takashimaya, Orchard", people: ["Mum"], desc: "Ceramic tea set", account: "UOB One Card", badges: [] },
+    { id: "r47", date: "2026-04-18", time: "17:45", title: "CS Fresh Groceries", amount: -112.40, category: "groceries", budget: "daily", location: "Great World", people: [], desc: "Weekly produce and steak", account: "UOB One Card", badges: [] },
+    { id: "r48", date: "2026-04-18", time: "21:20", title: "Swee Choon Dim Sum", amount: -36.80, category: "dining-out", budget: "daily", location: "Jalan Besar", people: ["Rong Xin", "Wei Ming"], desc: "Supper run", account: "Cash Wallet", badges: [] },
+
+    // Sun 19 Apr (TODAY)
+    { id: "r49", date: "2026-04-19", time: "09:30", title: "Toast Box", amount: -7.40, category: "dining-out", budget: "daily", location: "Tiong Bahru Plaza", people: [], desc: "Mee siam and kopi", account: "UOB One Card", badges: [] },
+    { id: "r50", date: "2026-04-19", time: "13:10", title: "Bacha Coffee", amount: -28.00, category: "dining-out", budget: "daily", location: "ION Orchard", people: ["Rong Xin"], desc: "Sunday afternoon catch-up", account: "UOB One Card", badges: [] },
+
+    // --- APRIL 2026: Scheduled Future Records (20 Apr - 30 Apr) ---
+    { id: "r51", date: "2026-04-22", time: null, title: "Apple iCloud+", amount: -3.98, category: "bills", budget: "recurring", location: "", people: [], desc: "Scheduled monthly plan", account: "UOB One Card", badges: [], scheduled: true },
+    { id: "r52", date: "2026-04-25", time: null, title: "Anytime Fitness", amount: -98.00, category: "bills", budget: "recurring", location: "Tiong Bahru", people: [], desc: "Scheduled gym membership", account: "UOB One Card", badges: [], scheduled: true },
+    { id: "r53", date: "2026-04-26", time: "10:00", title: "Penang Boutique Hotel", amount: -168.00, category: "travel", budget: "travel", location: "George Town, Penang", people: ["Rong Xin"], desc: "2-night deposit", account: "UOB One Card", badges: [], scheduled: true },
+    { id: "r54", date: "2026-04-28", time: null, title: "Conservancy Charges", amount: -78.00, category: "housing", budget: "recurring", location: "", people: [], desc: "Town council GIRO", account: "DBS Multiplier", badges: [], scheduled: true },
+
+    // --- MARCH 2026 (Completed Full Month Sample) ---
+    { id: "m01", date: "2026-03-01", time: null, title: "Monthly Rent", amount: -1650.00, category: "housing", budget: "recurring", location: "Tiong Bahru", people: [], desc: "March tenancy", account: "DBS Multiplier", badges: [] },
+    { id: "m02", date: "2026-03-04", time: "12:25", title: "Amoy Fish Soup", amount: -7.50, category: "dining-out", budget: "daily", location: "Amoy Street Food Centre", people: [], desc: "", account: "Cash Wallet", badges: [] },
+    { id: "m03", date: "2026-03-06", time: null, title: "Singtel Fibre & Mobile", amount: -64.90, category: "bills", budget: "recurring", location: "", people: [], desc: "", account: "DBS Multiplier", badges: [] },
+    { id: "m04", date: "2026-03-08", time: "18:10", title: "FairPrice Finest", amount: -94.50, category: "groceries", budget: "daily", location: "Valley Point", people: [], desc: "", account: "UOB One Card", badges: [] },
+    { id: "m05", date: "2026-03-11", time: "19:30", title: "Genki Sushi", amount: -38.20, category: "dining-out", budget: "daily", location: "Orchard Central", people: ["Rong Xin"], desc: "", account: "UOB One Card", badges: [] },
+    { id: "m06", date: "2026-03-15", time: null, title: "Monthly Salary", amount: 5400.00, category: "income", budget: null, location: "", people: [], desc: "March payroll credit", account: "DBS Multiplier", badges: [] },
+    { id: "m07", date: "2026-03-18", time: "13:00", title: "GP Clinic Visit", amount: -48.00, category: "healthcare", budget: "irregular", location: "Tiong Bahru Clinic", people: [], desc: "Consultation and meds", account: "UOB One Card", badges: [] },
+    { id: "m08", date: "2026-03-21", time: "15:40", title: "Muji Home Organisers", amount: -74.50, category: "shopping", budget: "irregular", location: "Plaza Singapura", people: [], desc: "Desk trays and storage", account: "UOB One Card", badges: [] },
+    { id: "m09", date: "2026-03-24", time: "08:30", title: "Ya Kun Kaya Toast", amount: -6.20, category: "dining-out", budget: "daily", location: "Raffles City", people: [], desc: "", account: "UOB One Card", badges: [] },
+    { id: "m10", date: "2026-03-25", time: null, title: "Anytime Fitness", amount: -98.00, category: "bills", budget: "recurring", location: "Tiong Bahru", people: [], desc: "", account: "UOB One Card", badges: [] },
+    { id: "m11", date: "2026-03-28", time: "19:15", title: "Jumbo Seafood", amount: -148.00, category: "dining-out", budget: "daily", location: "Riverside Point", people: ["Mum", "Rong Xin"], desc: "Family dinner", account: "UOB One Card", badges: [] },
+
+    // --- MAY 2026 (Future Month Plan) ---
+    { id: "f01", date: "2026-05-01", time: null, title: "Monthly Rent", amount: -1650.00, category: "housing", budget: "recurring", location: "Tiong Bahru", people: [], desc: "Scheduled tenancy", account: "DBS Multiplier", badges: [], scheduled: true },
+    { id: "f02", date: "2026-05-06", time: null, title: "Singtel Fibre & Mobile", amount: -64.90, category: "bills", budget: "recurring", location: "", people: [], desc: "Scheduled GIRO", account: "DBS Multiplier", badges: [], scheduled: true },
+    { id: "f03", date: "2026-05-08", time: null, title: "AIA HealthShield", amount: -142.00, category: "insurance", budget: "recurring", location: "", people: [], desc: "Scheduled premium", account: "DBS Multiplier", badges: [], scheduled: true },
+  ];
+
+  // App State
+  const state = {
+    year: 2026,
+    month: 3, // 0-indexed: 3 = April
+    weekIndex: 2, // 0-indexed week within month (Week 3: 13-19 Apr)
+    mobileDay: TODAY,
+    view: "bands", // "bands" | "timeline" | "month"
+    scope: "all", // "all" | "daily" | "recurring" | "irregular" | "travel" | "unbudgeted"
+    search: "",
+    activeBand: null, // null | "morning" | "midday" | "evening" | "night"
+    showUntimed: true,
+    theme: "light",
+    sidebarCollapsed: false,
+    sheetPeriod: null, // { title, sub, start, end, records }
+    previewRecordId: null,
+  };
+
+  // Formatters
+  const sgdFmt = new Intl.NumberFormat("en-SG", { style: "currency", currency: "SGD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtMoney = n => sgdFmt.format(n);
+  const fmtCompact = n => {
+    const abs = Math.abs(n);
+    if (abs >= 1000) return `$${(abs / 1000).toFixed(1)}k`;
+    if (abs >= 100) return `$${Math.round(abs)}`;
+    return `$${abs.toFixed(abs % 1 === 0 ? 0 : 2)}`;
+  };
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+  function pad(n) { return String(n).padStart(2, "0"); }
+  function toIso(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+  function parseIso(iso) { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); }
+  function addDays(d, n) { const r = new Date(d); r.setDate(r.getDate() + n); return r; }
+  function formatDayShort(iso) { const d = parseIso(iso); return `${d.getDate()} ${SHORT_MONTHS[d.getMonth()]}`; }
+  function formatDayFull(iso) {
+    const d = parseIso(iso);
+    const wd = WEEKDAYS[(d.getDay() + 6) % 7];
+    return `${wd}, ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+  }
+  function timeToMin(t) {
+    if (!t) return null;
+    const [h, m] = t.split(":").map(Number);
+    return h * 60 + m;
+  }
+  function fmtTime12(t) {
+    if (!t) return "";
+    const [h, m] = t.split(":").map(Number);
+    const ampm = h < 12 ? "AM" : "PM";
+    return `${h % 12 || 12}:${pad(m)} ${ampm}`;
+  }
+  function bandOf(rec) {
+    const m = timeToMin(rec.time);
+    if (m === null) return "untimed";
+    return BANDS.find(b => b.match(m))?.id ?? "night";
+  }
+  function budgetColor(rec) {
+    if (rec.amount > 0 && rec.category === "income") return "var(--b-income)";
+    const b = BUDGETS.find(x => x.id === rec.budget);
+    return b ? b.colorVar : "var(--b-unbudgeted)";
+  }
+  function budgetName(rec) {
+    if (rec.category === "income") return "Income";
+    const b = BUDGETS.find(x => x.id === rec.budget);
+    return b ? b.name : "Unbudgeted";
+  }
+  function effectiveSpending(rec) {
+    const cat = CATEGORIES[rec.category] || CATEGORIES.other;
+    if (cat.treatment !== "Spending") return 0;
+    return -rec.amount; // outflows positive, refunds negative
+  }
+
+  // Month weeks (Monday-first grid)
+  function getMonthWeeks(year, month) {
+    const first = new Date(year, month, 1);
+    const last = new Date(year, month + 1, 0);
+    const startOffset = (first.getDay() + 6) % 7;
+    const gridStart = addDays(first, -startOffset);
+    const weeks = [];
+    let cur = gridStart;
+    while (cur <= last || weeks.length < 4) {
+      const days = [];
+      for (let i = 0; i < 7; i++) {
+        const dt = addDays(cur, i);
+        days.push({
+          iso: toIso(dt),
+          date: dt,
+          inMonth: dt.getMonth() === month,
+          isToday: toIso(dt) === TODAY,
+          isFuture: toIso(dt) > TODAY,
+        });
+      }
+      weeks.push(days);
+      cur = addDays(cur, 7);
+      if (cur > last && cur.getMonth() !== month) break;
+    }
+    return weeks;
+  }
+
+  function matchesScope(rec) {
+    if (state.scope === "all") return true;
+    if (state.scope === "unbudgeted") return rec.budget === null && (CATEGORIES[rec.category]?.treatment === "Spending");
+    return rec.budget === state.scope;
+  }
+
+  function matchesSearch(rec) {
+    const q = state.search.trim().toLowerCase();
+    if (!q) return true;
+    const hay = [
+      rec.title,
+      rec.location,
+      rec.desc,
+      (rec.people || []).join(" "),
+      CATEGORIES[rec.category]?.name || "",
+      budgetName(rec),
+    ].join(" ").toLowerCase();
+    return hay.includes(q);
+  }
+
+  function filteredRecords() {
+    return RECORDS.filter(r => matchesScope(r) && matchesSearch(r));
+  }
+
+  function rampCap(values) {
+    const sorted = values.filter(v => v > 0).sort((a, b) => a - b);
+    const max = sorted[sorted.length - 1] || 0;
+    if (sorted.length < 4) return max || 100;
+    const q = p => {
+      const pos = (sorted.length - 1) * p;
+      const lo = sorted[Math.floor(pos)] || 0;
+      const hi = sorted[Math.ceil(pos)] ?? lo;
+      return lo + (hi - lo) * (pos - Math.floor(pos));
+    };
+    return Math.min(max, q(0.75) + 1.5 * (q(0.75) - q(0.25))) || 100;
+  }
+
+  function svgIcon(name, size = 14) {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ICONS.circle}</svg>`;
+  }
+
+  function esc(str) {
+    return String(str ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  // Render Header & Scope Dropdown
+  function renderHeader() {
+    const monthName = MONTHS[state.month];
+    document.getElementById("monthHeading").textContent = `${monthName} ${state.year}`;
+    document.getElementById("monthShortLabel").textContent = `${SHORT_MONTHS[state.month]} ${state.year}`;
+
+    const todayDt = parseIso(TODAY);
+    const isCurrent = state.year === todayDt.getFullYear() && state.month === todayDt.getMonth();
+    const isFuture = new Date(state.year, state.month, 1) > new Date(todayDt.getFullYear(), todayDt.getMonth(), 1);
+    const prefix = isCurrent ? `Through ${formatDayShort(TODAY)}` : isFuture ? "Future month" : "Full month";
+    document.getElementById("monthSubtitle").textContent = `${prefix} · SGD · Based on Record dates`;
+
+    // Scope trigger
+    const scopeDot = document.getElementById("scopeDot");
+    const scopeLabel = document.getElementById("scopeLabel");
+    const scopeBtn = document.getElementById("scopeTrigger");
+    if (state.scope === "all") {
+      scopeDot.style.background = "var(--foreground)";
+      scopeLabel.textContent = "All budgets";
+      scopeBtn.classList.remove("active-filter");
+    } else if (state.scope === "unbudgeted") {
+      scopeDot.style.background = "var(--b-unbudgeted)";
+      scopeLabel.textContent = "Unbudgeted";
+      scopeBtn.classList.add("active-filter");
+    } else {
+      const b = BUDGETS.find(x => x.id === state.scope);
+      scopeDot.style.background = b.colorVar;
+      scopeLabel.textContent = b.name;
+      scopeBtn.classList.add("active-filter");
+    }
+
+    // Scope menu options with month totals
+    const monthPrefix = `${state.year}-${pad(state.month + 1)}-`;
+    const monthRecs = RECORDS.filter(r => r.date.startsWith(monthPrefix) && r.date <= TODAY);
+    const sumFor = fn => monthRecs.filter(fn).reduce((s, r) => s + effectiveSpending(r), 0);
+    const options = [
+      { id: "all", name: "All budgets", color: "var(--foreground)", val: sumFor(() => true) },
+      ...BUDGETS.map(b => ({ id: b.id, name: b.name, color: b.colorVar, val: sumFor(r => r.budget === b.id) })),
+      { id: "unbudgeted", name: "Unbudgeted", color: "var(--b-unbudgeted)", val: sumFor(r => r.budget === null && CATEGORIES[r.category]?.treatment === "Spending") },
+    ];
+    document.getElementById("scopeMenu").innerHTML = options.map(o => `
+      <button type="button" class="scope-opt ${state.scope === o.id ? "selected" : ""}" data-scope="${o.id}" role="option" aria-selected="${state.scope === o.id}">
+        <span class="scope-opt-left">
+          <span class="scope-dot" style="background:${o.color}"></span>
+          <span>${esc(o.name)}</span>
+        </span>
+        <span class="scope-opt-val tabular">${fmtCompact(o.val)}</span>
+      </button>
+    `).join("");
+
+    // View buttons
+    document.querySelectorAll(".seg-btn").forEach(btn => {
+      const active = btn.dataset.view === state.view;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", active);
+    });
+  }
+
+  // Render Month Pulse Scrubber Rail
+  function renderPulse(weeks, recs) {
+    const monthPrefix = `${state.year}-${pad(state.month + 1)}-`;
+    const byDate = new Map();
+    for (const r of recs) {
+      if (!byDate.has(r.date)) byDate.set(r.date, []);
+      byDate.get(r.date).push(r);
+    }
+
+    // Tukey cap across the month's spending days
+    const monthDailyTotals = [];
+    for (const w of weeks) {
+      for (const d of w) {
+        if (!d.inMonth) continue;
+        const sum = (byDate.get(d.iso) || []).reduce((s, r) => s + effectiveSpending(r), 0);
+        if (sum > 0) monthDailyTotals.push(sum);
+      }
+    }
+    const cap = rampCap(monthDailyTotals);
+
+    const activeWeek = weeks[state.weekIndex] || weeks[0];
+    const weekRecs = activeWeek.flatMap(d => byDate.get(d.iso) || []);
+    const weekSpend = weekRecs.filter(r => !r.scheduled).reduce((s, r) => s + effectiveSpending(r), 0);
+    const weekScheduled = weekRecs.filter(r => r.scheduled).reduce((s, r) => s + effectiveSpending(r), 0);
+    const elapsedDaysInWeek = activeWeek.filter(d => !d.isFuture).length || 1;
+    const dailyAvg = weekSpend / elapsedDaysInWeek;
+
+    const monthActual = recs
+      .filter(r => r.date.startsWith(monthPrefix) && !r.scheduled)
+      .reduce((s, r) => s + effectiveSpending(r), 0);
+
+    // Weekly pace benchmark (~$750/wk for all budgets, or scaled by selected budget)
+    const monthlyPlanned = state.scope === "all"
+      ? BUDGETS.reduce((s, b) => s + b.planned, 0)
+      : (BUDGETS.find(b => b.id === state.scope)?.planned ?? 0);
+    const weeklyBenchmark = monthlyPlanned ? (monthlyPlanned / 4.3) : 0;
+    const paceDiff = weeklyBenchmark ? weekSpend - weeklyBenchmark : 0;
+
+    let deltaHtml = "";
+    if (state.view !== "month" && weeklyBenchmark > 0 && weekSpend > 0) {
+      const cls = paceDiff <= 0 ? "delta-good" : "delta-warn";
+      const txt = paceDiff <= 0
+        ? `${fmtCompact(Math.abs(paceDiff))} under weekly pace`
+        : `${fmtCompact(paceDiff)} over weekly pace`;
+      deltaHtml = `<span class="pulse-stat-delta tabular ${cls}">${txt}</span>`;
+    }
+
+    document.getElementById("pulseMetrics").innerHTML = `
+      <div class="pulse-stat">
+        <span class="pulse-stat-label">${state.view === "month" ? "Month spending" : "Week spending"}</span>
+        <span class="pulse-stat-val tabular">${fmtMoney(state.view === "month" ? monthActual : weekSpend)}</span>
+        ${deltaHtml}
+      </div>
+      <div class="pulse-stat">
+        <span class="pulse-stat-label">Daily avg</span>
+        <span class="pulse-stat-val tabular" style="font-size:14px;">${fmtMoney(dailyAvg)}</span>
+      </div>
+      ${weekScheduled > 0 ? `
+        <div class="pulse-stat">
+          <span class="pulse-stat-label">Scheduled</span>
+          <span class="pulse-stat-val tabular" style="font-size:14px;color:var(--muted-foreground);">${fmtMoney(weekScheduled)}</span>
+        </div>
+      ` : `
+        <div class="pulse-stat">
+          <span class="pulse-stat-label">Month total</span>
+          <span class="pulse-stat-val tabular" style="font-size:14px;color:var(--muted-foreground);">${fmtMoney(monthActual)}</span>
+        </div>
+      `}
+    `;
+
+    // Render Week Pulse Strip
+    document.getElementById("pulseWeeks").innerHTML = weeks.map((w, idx) => {
+      const wTotal = w.reduce((s, d) => {
+        const list = byDate.get(d.iso) || [];
+        return s + list.reduce((a, r) => a + effectiveSpending(r), 0);
+      }, 0);
+      const rangeText = `${w[0].date.getDate()} ${SHORT_MONTHS[w[0].date.getMonth()]} - ${w[6].date.getDate()} ${SHORT_MONTHS[w[6].date.getMonth()]}`;
+      const isSelected = state.view !== "month" && idx === state.weekIndex;
+      const bars = w.map(d => {
+        const list = byDate.get(d.iso) || [];
+        const daySpend = Math.max(0, list.reduce((a, r) => a + effectiveSpending(r), 0));
+        const pct = daySpend > 0 ? Math.max(18, Math.min(100, Math.round((daySpend / cap) * 100))) : 10;
+        // Dominant budget color for this day
+        const byB = {};
+        for (const r of list) {
+          const sp = effectiveSpending(r);
+          if (sp > 0) byB[r.budget || "unbudgeted"] = (byB[r.budget || "unbudgeted"] || 0) + sp;
+        }
+        const domKey = Object.entries(byB).sort((a, b) => b[1] - a[1])[0]?.[0];
+        const domColor = BUDGETS.find(b => b.id === domKey)?.colorVar || "var(--b-unbudgeted)";
+        const cls = [
+          "pulse-bar",
+          daySpend > 0 && !d.isFuture ? "has-spend" : "",
+          d.isFuture && daySpend > 0 ? "future" : "",
+          !d.inMonth ? "outside" : "",
+        ].filter(Boolean).join(" ");
+        return `<span class="pulse-bar-slot ${d.isToday ? "is-today" : ""}" title="${formatDayShort(d.iso)}: ${fmtMoney(daySpend)}">
+          <span class="${cls}" style="height:${pct}%;--bar-color:${domColor};"></span>
+        </span>`;
+      }).join("");
+
+      return `
+        <button type="button" class="pulse-week ${isSelected ? "active" : ""}" data-week-idx="${idx}">
+          <div class="pulse-week-head">
+            <span class="pulse-week-range">${rangeText}</span>
+            <span class="pulse-week-total tabular">${wTotal > 0 ? fmtCompact(wTotal) : "-"}</span>
+          </div>
+          <div class="pulse-bars">${bars}</div>
+        </button>
+      `;
+    }).join("");
+  }
+
+  // Record Card Markup (Magnitude-Encoded)
+  function renderRecordCard(rec, { compact = false, isUntimed = false } = {}) {
+    const abs = Math.abs(rec.amount);
+    const isPos = rec.amount > 0;
+    const color = budgetColor(rec);
+    const isAnchor = !isUntimed && !isPos && abs >= 100;
+    const isMicro = !isUntimed && !isPos && abs < 15 && !(rec.badges && rec.badges.length);
+
+    if (isMicro && !compact) {
+      return `
+        <button type="button" class="rec-micro" data-rec-id="${rec.id}" title="${esc(rec.title)} · ${fmtMoney(rec.amount)}">
+          <span class="rec-dot" style="background:${color}"></span>
+          <span class="rec-micro-title truncate">${esc(rec.title)}</span>
+          <span class="rec-micro-amt tabular">${fmtCompact(abs)}</span>
+        </button>
+      `;
+    }
+
+    const classes = [
+      "rec-card",
+      isAnchor ? "anchor" : "",
+      isUntimed ? "untimed" : "",
+      rec.scheduled ? "scheduled" : "",
+      isPos && rec.category === "income" ? "income-card" : "",
+    ].filter(Boolean).join(" ");
+
+    const badges = (rec.badges || []).map(b => {
+      const cls = b === "Mismatch" ? "badge-mismatch" : b === "Pending" ? "badge-pending" : "badge-expected";
+      return `<span class="mini-badge ${cls}">${b}</span>`;
+    }).join("") + (rec.scheduled ? `<span class="mini-badge badge-scheduled">Scheduled</span>` : "");
+
+    const metaParts = [
+      rec.time ? fmtTime12(rec.time) : null,
+      rec.location ? rec.location.split(",")[0] : null,
+    ].filter(Boolean);
+
+    return `
+      <button type="button" class="${classes}" style="--rec-color:${color}" data-rec-id="${rec.id}">
+        <div class="rec-top">
+          <span class="rec-title truncate">${esc(rec.title)}</span>
+          <span class="rec-amt tabular ${isPos ? "pos" : ""}">${isPos ? "+" : ""}${fmtCompact(abs)}</span>
+        </div>
+        ${metaParts.length ? `<div class="rec-meta truncate">${esc(metaParts.join(" · "))}</div>` : ""}
+        ${badges ? `<div class="rec-badges">${badges}</div>` : ""}
+      </button>
+    `;
+  }
+
+  // Day Header HTML (shared by Bands & Timeline)
+  function renderWeekHeaders(week, byDate) {
+    return `
+      <div class="week-grid-head">
+        <div class="gutter-head">
+          <span>${state.view === "timeline" ? "Clock" : "Time"}</span>
+        </div>
+        ${week.map((d, idx) => {
+          const list = byDate.get(d.iso) || [];
+          const spend = list.reduce((s, r) => s + effectiveSpending(r), 0);
+          const count = list.length;
+          // Composition segments
+          const segs = BUDGETS.map(b => {
+            const v = Math.max(0, list.filter(r => r.budget === b.id).reduce((s, r) => s + effectiveSpending(r), 0));
+            return { color: b.colorVar, v };
+          });
+          const unb = Math.max(0, list.filter(r => !r.budget && CATEGORIES[r.category]?.treatment === "Spending").reduce((s, r) => s + effectiveSpending(r), 0));
+          if (unb > 0) segs.push({ color: "var(--b-unbudgeted)", v: unb });
+          const segTotal = segs.reduce((s, x) => s + x.v, 0);
+
+          return `
+            <button type="button" class="day-head ${d.isToday ? "today" : ""} ${!d.inMonth ? "outside" : ""} ${d.isFuture ? "future" : ""}" data-open-day="${d.iso}">
+              <div class="day-head-top">
+                <span class="day-name">${WEEKDAYS[idx]}</span>
+                <span class="day-num tabular">${d.date.getDate()}</span>
+              </div>
+              <div class="day-total-row">
+                <span class="day-total tabular ${spend === 0 ? "zero" : spend < 0 ? "refund" : ""}">
+                  ${spend === 0 ? "-" : spend < 0 ? `+${fmtCompact(Math.abs(spend))}` : fmtCompact(spend)}
+                </span>
+                ${count ? `<span class="day-count tabular">${count}</span>` : ""}
+              </div>
+              <div class="day-comp-bar">
+                ${segTotal > 0 ? segs.filter(x => x.v > 0).map(x => `<span class="day-comp-seg" style="width:${(x.v / segTotal) * 100}%;background:${x.color}"></span>`).join("") : ""}
+              </div>
+            </button>
+          `;
+        }).join("")}
+      </div>
+    `;
+  }
+
+  // Untimed / Recurring Tray HTML
+  function renderUntimedTray(week, byDate) {
+    if (!state.showUntimed) return "";
+    const anyUntimed = week.some(d => (byDate.get(d.iso) || []).some(r => !r.time));
+    if (!anyUntimed) return "";
+    return `
+      <div class="untimed-row">
+        <div class="untimed-gutter">
+          <span class="band-title">All-day</span>
+          <span class="band-range">Recurring</span>
+        </div>
+        ${week.map(d => {
+          const items = (byDate.get(d.iso) || []).filter(r => !r.time);
+          return `<div class="untimed-cell ${!d.inMonth ? "outside" : ""}">
+            ${items.map(r => renderRecordCard(r, { isUntimed: true })).join("")}
+          </div>`;
+        }).join("")}
+      </div>
+    `;
+  }
+
+  // BANDS VIEW
+  function renderBandsView(week, byDate) {
+    const header = renderWeekHeaders(week, byDate);
+    const untimed = renderUntimedTray(week, byDate);
+    const rows = BANDS.map(band => {
+      const bandRecs = week.flatMap(d => (byDate.get(d.iso) || []).filter(r => bandOf(r) === band.id));
+      const bandTotal = bandRecs.reduce((s, r) => s + effectiveSpending(r), 0);
+      const dimmed = state.activeBand && state.activeBand !== band.id;
+      const isEmpty = bandRecs.length === 0;
+      return `
+        <div class="band-row ${dimmed ? "dimmed" : ""} ${isEmpty ? "compact-empty" : ""}">
+          <div class="band-gutter">
+            <div>
+              <div class="band-title">${band.label}</div>
+              <div class="band-range tabular">${band.range}</div>
+            </div>
+            <div class="band-sum tabular">${bandTotal > 0 ? fmtCompact(bandTotal) : "-"}</div>
+          </div>
+          ${week.map(d => {
+            const items = (byDate.get(d.iso) || [])
+              .filter(r => bandOf(r) === band.id)
+              .sort((a, b) => (timeToMin(a.time) ?? 0) - (timeToMin(b.time) ?? 0));
+            return `
+              <div class="band-cell ${d.isToday ? "today-col" : ""} ${!d.inMonth ? "outside" : ""} ${d.isFuture ? "future-col" : ""}">
+                ${items.map(r => renderRecordCard(r)).join("")}
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }).join("");
+
+    return `<div class="desktop-week-surface">${header}${untimed}${rows}</div>`;
+  }
+
+  // EXACT CLOCK TIMELINE VIEW (07:00 - 23:00 with anti-collision nudging)
+  function renderTimelineView(week, byDate) {
+    const START_HOUR = 7;
+    const END_HOUR = 23;
+    const PX_PER_HOUR = 48;
+    const header = renderWeekHeaders(week, byDate);
+    const untimed = renderUntimedTray(week, byDate);
+
+    const ticks = [];
+    for (let h = START_HOUR; h < END_HOUR; h++) {
+      const top = (h - START_HOUR) * PX_PER_HOUR;
+      const label = h === 12 ? "12 PM" : h > 12 ? `${h - 12} PM` : `${h} AM`;
+      ticks.push(`<span class="time-tick tabular" style="top:${top + 10}px">${label}</span>`);
+    }
+
+    const cols = week.map(d => {
+      const items = (byDate.get(d.iso) || [])
+        .filter(r => r.time)
+        .sort((a, b) => timeToMin(a.time) - timeToMin(b.time));
+
+      // Anti-collision vertical stacking
+      let lastBottom = -999;
+      const cards = items.map(r => {
+        const mins = Math.max(START_HOUR * 60, Math.min((END_HOUR - 0.5) * 60, timeToMin(r.time)));
+        let top = ((mins - START_HOUR * 60) / 60) * PX_PER_HOUR;
+        if (top < lastBottom + 3) top = lastBottom + 3;
+        const height = Math.abs(r.amount) >= 100 ? 36 : 28;
+        lastBottom = top + height;
+        const color = budgetColor(r);
+        const isAnchor = Math.abs(r.amount) >= 100 && r.amount < 0;
+        const isPos = r.amount > 0;
+        return `
+          <button type="button" class="tl-item ${isAnchor ? "anchor" : ""}" style="top:${top}px;height:${height}px;--rec-color:${color}" data-rec-id="${r.id}" title="${esc(r.title)} · ${fmtTime12(r.time)} · ${fmtMoney(r.amount)}">
+            <span class="truncate" style="min-width:0;flex:1;">${esc(r.title)}</span>
+            <span class="tabular ${isPos ? "amt-in" : ""}" style="font-weight:600;flex-shrink:0;">${isPos ? "+" : ""}${fmtCompact(Math.abs(r.amount))}</span>
+          </button>
+        `;
+      }).join("");
+
+      const nowLine = d.isToday
+        ? `<div class="now-line" style="top:${((NOW_MINUTES - START_HOUR * 60) / 60) * PX_PER_HOUR}px"></div>`
+        : "";
+
+      return `
+        <div class="timeline-col ${d.isToday ? "today-col" : ""} ${!d.inMonth ? "outside" : ""} ${d.isFuture ? "future-col" : ""}">
+          ${nowLine}
+          ${cards}
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <div class="desktop-week-surface">
+        ${header}
+        ${untimed}
+        <div class="timeline-body">
+          <div class="time-axis">${ticks.join("")}</div>
+          ${cols}
+        </div>
+      </div>
+    `;
+  }
+
+  // DECLUTTERED MONTH OVERVIEW (Zero Chip Soup)
+  function renderMonthView(weeks, byDate) {
+    const allSpend = weeks.flat().filter(d => d.inMonth).map(d => (byDate.get(d.iso) || []).reduce((s, r) => s + effectiveSpending(r), 0));
+    const cap = rampCap(allSpend);
+
+    const head = `
+      <div class="month-head">
+        <span class="m-hide">Wk</span>
+        ${WEEKDAYS.map(w => `<span>${w}</span>`).join("")}
+      </div>
+    `;
+
+    const rows = weeks.map((w, wIdx) => {
+      const wTotal = w.reduce((s, d) => s + (byDate.get(d.iso) || []).reduce((a, r) => a + effectiveSpending(r), 0), 0);
+      return `
+        <div class="month-week-row">
+          <button type="button" class="month-week-gutter" data-jump-week="${wIdx}" title="Open Week ${wIdx + 1}">
+            <span style="font-weight:600;">W${wIdx + 1}</span>
+            <span class="tabular" style="font-size:10px;">${wTotal > 0 ? fmtCompact(wTotal) : "-"}</span>
+          </button>
+          ${w.map(d => {
+            const list = byDate.get(d.iso) || [];
+            const spend = list.reduce((s, r) => s + effectiveSpending(r), 0);
+            const activeBands = new Set(list.map(bandOf));
+            const topRec = list.filter(r => effectiveSpending(r) >= 40).sort((a, b) => effectiveSpending(b) - effectiveSpending(a))[0];
+            const extraCount = list.length - (topRec ? 1 : 0);
+            const barPct = spend > 0 ? Math.max(12, Math.min(100, Math.round((spend / cap) * 100))) : 0;
+
+            const segs = BUDGETS.map(b => ({
+              color: b.colorVar,
+              v: Math.max(0, list.filter(r => r.budget === b.id).reduce((s, r) => s + effectiveSpending(r), 0)),
+            })).filter(x => x.v > 0);
+            const segTotal = segs.reduce((s, x) => s + x.v, 0);
+
+            return `
+              <button type="button" class="month-cell ${d.isToday ? "today" : ""} ${!d.inMonth ? "outside" : ""} ${d.isFuture ? "future" : ""}" data-open-day="${d.iso}">
+                <div class="month-cell-top">
+                  <span class="day-num tabular" style="${d.isToday ? "background:var(--foreground);color:var(--background);" : ""}">${d.date.getDate()}</span>
+                  <span class="month-cell-dots" aria-hidden="true">
+                    ${BANDS.map(b => `<span class="tod-dot ${activeBands.has(b.id) ? "on" : ""}"></span>`).join("")}
+                  </span>
+                </div>
+                <div>
+                  <div class="month-cell-amt tabular ${spend === 0 ? "zero" : spend < 0 ? "amt-in" : ""}">
+                    ${spend === 0 ? "-" : spend < 0 ? `+${fmtCompact(Math.abs(spend))}` : fmtCompact(spend)}
+                  </div>
+                  ${topRec ? `
+                    <div class="month-cell-anchor">
+                      <span class="rec-dot" style="background:${budgetColor(topRec)}"></span>
+                      <span class="truncate">${esc(topRec.title)}</span>
+                      ${extraCount > 0 ? `<span class="tabular" style="flex-shrink:0;">+${extraCount}</span>` : ""}
+                    </div>
+                  ` : list.length ? `<div class="month-cell-anchor">${plural(list.length, "Record")}</div>` : ""}
+                </div>
+                <div class="month-cell-bar-wrap">
+                  ${segTotal > 0 ? segs.map(s => `<span style="width:${(s.v / segTotal) * barPct}%;background:${s.color};height:100%;"></span>`).join("") : ""}
+                </div>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }).join("");
+
+    return head + rows;
+  }
+
+  // Mobile 7-Day Selector + Single-Day Time-of-Day Agenda
+  function renderMobileWeek(week, byDate) {
+    const strip = document.getElementById("mobileWeekStrip");
+    const agenda = document.getElementById("mobileDayAgenda");
+    if (state.view === "month") {
+      strip.innerHTML = "";
+      agenda.innerHTML = "";
+      return;
+    }
+    if (!week.some(d => d.iso === state.mobileDay)) {
+      state.mobileDay = (week.find(d => d.isToday) || week.find(d => d.inMonth) || week[0]).iso;
+    }
+
+    strip.innerHTML = week.map((d, idx) => {
+      const spend = (byDate.get(d.iso) || []).reduce((s, r) => s + effectiveSpending(r), 0);
+      return `
+        <button type="button" class="m-day-btn ${d.iso === state.mobileDay ? "selected" : ""} ${d.isToday ? "today" : ""} ${!d.inMonth ? "outside" : ""}" data-mobile-day="${d.iso}">
+          <span class="m-day-wd">${WEEKDAYS[idx].slice(0, 2)}</span>
+          <span class="m-day-num tabular">${d.date.getDate()}</span>
+          <span class="m-day-amt tabular">${spend > 0 ? fmtCompact(spend) : "-"}</span>
+        </button>
+      `;
+    }).join("");
+
+    const dayRecs = byDate.get(state.mobileDay) || [];
+    const groups = [
+      { id: "untimed", label: "All-day & Recurring", items: dayRecs.filter(r => !r.time) },
+      ...BANDS.map(b => ({
+        id: b.id,
+        label: `${b.label} · ${b.range}`,
+        items: dayRecs.filter(r => bandOf(r) === b.id).sort((a, b2) => timeToMin(a.time) - timeToMin(b2.time)),
+      })),
+    ].filter(g => g.items.length > 0);
+
+    if (!groups.length) {
+      agenda.innerHTML = `<div style="padding:20px 8px;text-align:center;color:var(--muted-foreground);font-size:13px;">No Records on ${formatDayFull(state.mobileDay)}</div>`;
+      return;
+    }
+
+    agenda.innerHTML = groups.map(g => {
+      const sum = g.items.reduce((s, r) => s + effectiveSpending(r), 0);
+      return `
+        <div>
+          <div class="m-band-head">
+            <span>${g.label}</span>
+            <span class="tabular">${sum > 0 ? fmtMoney(sum) : "-"}</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            ${g.items.map(r => renderRecordCard(r, { isUntimed: g.id === "untimed" })).join("")}
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  // Rhythm Footer Bar
+  function renderRhythmBar(scopeRecs) {
+    const bandTotals = BANDS.map(b => ({
+      ...b,
+      val: scopeRecs.filter(r => bandOf(r) === b.id).reduce((s, r) => s + effectiveSpending(r), 0),
+    }));
+    const totalTimed = bandTotals.reduce((s, b) => s + Math.max(0, b.val), 0);
+
+    const budgetPills = BUDGETS.map(b => {
+      const val = scopeRecs.filter(r => r.budget === b.id).reduce((s, r) => s + effectiveSpending(r), 0);
+      const isSelected = state.scope === b.id;
+      return `
+        <button type="button" class="rhythm-pill ${isSelected ? "active" : ""}" data-rhythm-scope="${isSelected ? "all" : b.id}">
+          <span class="scope-dot" style="background:${b.colorVar}"></span>
+          <span>${b.name}</span>
+          <span class="rhythm-pill-amt tabular">${val > 0 ? fmtCompact(val) : "-"}</span>
+        </button>
+      `;
+    }).join("");
+
+    document.getElementById("rhythmBar").innerHTML = `
+      <div class="rhythm-group">
+        <span class="rhythm-label">Time rhythm</span>
+        ${bandTotals.map(b => {
+          const pct = totalTimed > 0 ? Math.round((Math.max(0, b.val) / totalTimed) * 100) : 0;
+          const active = state.activeBand === b.id;
+          return `
+            <button type="button" class="rhythm-pill ${active ? "active" : ""}" data-band-filter="${active ? "" : b.id}">
+              <span>${b.label}</span>
+              <span class="rhythm-pill-amt tabular">${b.val > 0 ? `${fmtCompact(b.val)} (${pct}%)` : "-"}</span>
+            </button>
+          `;
+        }).join("")}
+      </div>
+      <div class="rhythm-group">
+        <span class="rhythm-label">Monthly Budgets</span>
+        ${budgetPills}
+      </div>
+    `;
+  }
+
+  // Master Render
+  function render() {
+    const weeks = getMonthWeeks(state.year, state.month);
+    if (state.weekIndex >= weeks.length) state.weekIndex = weeks.length - 1;
+    if (state.weekIndex < 0) state.weekIndex = 0;
+
+    const recs = filteredRecords();
+    const byDate = new Map();
+    for (const r of recs) {
+      if (!byDate.has(r.date)) byDate.set(r.date, []);
+      byDate.get(r.date).push(r);
+    }
+
+    renderHeader();
+    renderPulse(weeks, recs);
+
+    const activeWeek = weeks[state.weekIndex];
+    const weekRecs = activeWeek.flatMap(d => byDate.get(d.iso) || []);
+    const monthPrefix = `${state.year}-${pad(state.month + 1)}-`;
+    const monthRecs = recs.filter(r => r.date.startsWith(monthPrefix));
+
+    // Toolbar range title
+    const weekNavGroup = document.getElementById("weekNavGroup");
+    const toggleUntimedBtn = document.getElementById("toggleUntimedBtn");
+    if (state.view === "month") {
+      weekNavGroup.style.display = "none";
+      toggleUntimedBtn.style.display = "none";
+      document.getElementById("calRangeTitle").textContent = `${MONTHS[state.month]} ${state.year}`;
+      document.getElementById("calRangeBadge").textContent = plural(monthRecs.length, "Record");
+    } else {
+      weekNavGroup.style.display = "inline-flex";
+      toggleUntimedBtn.style.display = "inline-flex";
+      toggleUntimedBtn.classList.toggle("active-filter", state.showUntimed);
+      const start = activeWeek[0].iso;
+      const end = activeWeek[6].iso;
+      document.getElementById("calRangeTitle").textContent = `${formatDayShort(start)} - ${formatDayShort(end)} ${state.year}`;
+      document.getElementById("calRangeBadge").textContent = `Week ${state.weekIndex + 1} · ${plural(weekRecs.length, "Record")}`;
+    }
+
+    // Calendar Surface
+    const surface = document.getElementById("calendarSurface");
+    if (state.view === "bands") surface.innerHTML = renderBandsView(activeWeek, byDate);
+    else if (state.view === "timeline") surface.innerHTML = renderTimelineView(activeWeek, byDate);
+    else surface.innerHTML = renderMonthView(weeks, byDate);
+
+    renderMobileWeek(activeWeek, byDate);
+    renderRhythmBar(state.view === "month" ? monthRecs : weekRecs);
+
+    // Clear search button visibility
+    document.getElementById("searchClear").classList.toggle("show", state.search.length > 0);
+  }
+
+  // Open Level 1 Records Sheet (D-016, D-017, D-035)
+  function openRecordsSheet({ title, sub, dayIso, records }) {
+    state.sheetPeriod = { title, sub, dayIso, records };
+    document.getElementById("recordsSheetTitle").textContent = title;
+    document.getElementById("recordsSheetSub").textContent = `${sub} · ${plural(records.length, "Record")}`;
+
+    const body = document.getElementById("recordsSheetBody");
+    const sorted = [...records].sort((a, b) => (b.date + (b.time || "00:00")).localeCompare(a.date + (a.time || "00:00")));
+
+    if (!sorted.length) {
+      body.innerHTML = `<p style="color:var(--muted-foreground);font-size:13px;padding:12px 0;">No matching Records.</p>`;
+    } else {
+      body.innerHTML = `<div class="rec-list">${sorted.map(r => {
+        const cat = CATEGORIES[r.category] || CATEGORIES.other;
+        const isPos = r.amount > 0;
+        const badges = (r.badges || []).map(b => {
+          const cls = b === "Mismatch" ? "badge-mismatch" : b === "Pending" ? "badge-pending" : "badge-expected";
+          return `<span class="mini-badge ${cls}">${b}</span>`;
+        }).join("") + (r.scheduled ? `<span class="mini-badge badge-scheduled">Scheduled</span>` : "");
+        const details = [r.location ? r.location.split(",")[0] : null, r.people?.length ? r.people.join(", ") : null].filter(Boolean).join(" · ");
+        return `
+          <button type="button" class="rec-row" data-rec-id="${r.id}">
+            <div class="rec-row-main">
+              <span class="cat-icon" style="background:${cat.color}">${svgIcon(cat.icon, 14)}</span>
+              <div class="rec-row-info">
+                <div class="rec-row-title-line">
+                  <span class="rec-row-title truncate">${esc(r.title)}</span>
+                  ${badges}
+                </div>
+                <div class="rec-row-sub truncate">
+                  <span class="rec-dot" style="background:${budgetColor(r)}"></span>
+                  <span>${esc(budgetName(r))}</span>
+                  ${details ? `<span>· ${esc(details)}</span>` : ""}
+                </div>
+              </div>
+            </div>
+            <span class="rec-row-amt tabular ${isPos ? "amt-in" : "amt-out"}">${isPos ? "+" : ""}${fmtMoney(r.amount)}</span>
+            <span class="rec-row-time tabular">${r.time ? fmtTime12(r.time) : formatDayShort(r.date)}</span>
+          </button>
+        `;
+      }).join("")}</div>`;
+    }
+
+    const netSpend = records.reduce((s, r) => s + effectiveSpending(r), 0);
+    document.getElementById("recordsSheetTotal").textContent = netSpend > 0
+      ? `Net spending: ${fmtMoney(netSpend)}`
+      : netSpend < 0
+        ? `Net refund: ${fmtMoney(Math.abs(netSpend))}`
+        : "No spending";
+
+    document.getElementById("recordsBackdrop").classList.add("open");
+    document.getElementById("recordsSheet").classList.add("open");
+  }
+
+  function closeRecordsSheet() {
+    document.getElementById("recordsBackdrop").classList.remove("open");
+    document.getElementById("recordsSheet").classList.remove("open");
+  }
+
+  // Open Level 2 Stacked Record Preview Sheet (D-050 to D-057)
+  function openPreviewSheet(recId) {
+    const r = RECORDS.find(x => x.id === recId);
+    if (!r) return;
+    state.previewRecordId = recId;
+    const cat = CATEGORIES[r.category] || CATEGORIES.other;
+    const isPos = r.amount > 0;
+    const badges = (r.badges || []).map(b => {
+      const cls = b === "Mismatch" ? "badge-mismatch" : b === "Pending" ? "badge-pending" : "badge-expected";
+      return `<span class="mini-badge ${cls}">${b}</span>`;
+    }).join("") + (r.scheduled ? `<span class="mini-badge badge-scheduled">Scheduled</span>` : "");
+
+    document.getElementById("previewSheetTitle").textContent = r.title;
+    document.getElementById("previewSheetBody").innerHTML = `
+      <div class="preview-hero">
+        <span class="preview-amount tabular ${isPos ? "amt-in" : "amt-out"}">${isPos ? "+" : ""}${fmtMoney(r.amount)}</span>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;">${badges}</div>
+      </div>
+
+      <div class="fact-list">
+        <div class="fact-row">
+          <span class="fact-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+            Date &amp; time
+          </span>
+          <span class="fact-val tabular">${formatDayFull(r.date)}${r.time ? `, ${fmtTime12(r.time)}` : ""}</span>
+        </div>
+        <div class="fact-row">
+          <span class="fact-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><circle cx="7" cy="7" r="1"/></svg>
+            Category
+          </span>
+          <span class="fact-val" style="display:inline-flex;align-items:center;gap:6px;">
+            <span class="scope-dot" style="background:${cat.color}"></span>
+            ${esc(cat.name)}
+          </span>
+        </div>
+        <div class="fact-row">
+          <span class="fact-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+            Location
+          </span>
+          <span class="fact-val">${r.location ? esc(r.location) : "-"}</span>
+        </div>
+        <div class="fact-row">
+          <span class="fact-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            People
+          </span>
+          <span class="fact-val">${r.people && r.people.length ? esc(r.people.join(", ")) : "-"}</span>
+        </div>
+        <div class="fact-row">
+          <span class="fact-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></svg>
+            Description
+          </span>
+          <span class="fact-val">${r.desc ? esc(r.desc) : "-"}</span>
+        </div>
+      </div>
+
+      <div class="divider-section">
+        <span class="section-heading">Analytics</span>
+        <div class="analytics-grid">
+          <div>
+            <div class="analytics-item-label">Treatment</div>
+            <div class="analytics-item-val">${esc(cat.treatment)}</div>
+            <div class="analytics-item-note">Set by Category</div>
+          </div>
+          <div>
+            <div class="analytics-item-label">Monthly Budget</div>
+            <div class="analytics-item-val">
+              <span class="scope-dot" style="background:${budgetColor(r)}"></span>
+              ${esc(budgetName(r))}
+            </div>
+            <div class="analytics-item-note">${r.budget ? "Set by Category" : "No Monthly Budget"}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider-section">
+        <span class="section-heading">Allocations</span>
+        <div class="alloc-card">
+          <div>
+            <div style="font-weight:500;">${esc(r.account || "UOB One Card")}</div>
+            <div class="alloc-sub">${r.badges?.includes("Pending") ? "Pending Statement" : r.scheduled ? "Scheduled future Record" : "Confirmed Statement"} · ${formatDayShort(r.date)}</div>
+          </div>
+          <span class="tabular ${isPos ? "amt-in" : "amt-out"}" style="font-weight:600;">
+            ${isPos ? "+" : ""}${fmtMoney(r.allocated ?? r.amount)}
+          </span>
+        </div>
+        ${r.expected ? `
+          <div class="alloc-card">
+            <div>
+              <div style="font-weight:500;">Expected Payment · ${esc(r.expected.person)}</div>
+              <div class="alloc-sub">Owes you</div>
+            </div>
+            <span class="tabular amt-in" style="font-weight:600;">+${fmtMoney(r.expected.amount)}</span>
+          </div>
+        ` : ""}
+      </div>
+    `;
+
+    document.getElementById("previewBackdrop").classList.add("open");
+    document.getElementById("previewSheet").classList.add("open");
+  }
+
+  function closePreviewSheet() {
+    document.getElementById("previewBackdrop").classList.remove("open");
+    document.getElementById("previewSheet").classList.remove("open");
+    state.previewRecordId = null;
+  }
+
+  // Create Record Modal
+  function populateCategorySelect() {
+    const sel = document.getElementById("fCategory");
+    sel.innerHTML = Object.entries(CATEGORIES).map(([id, c]) => `<option value="${id}">${esc(c.name)}</option>`).join("");
+  }
+
+  function openCreateModal(defaultDate) {
+    document.getElementById("fDate").value = defaultDate || TODAY;
+    document.getElementById("fTime").value = "12:30";
+    document.getElementById("fTitle").value = "";
+    document.getElementById("fAmount").value = "";
+    document.getElementById("fLocation").value = "";
+    document.getElementById("fPeople").value = "";
+    document.getElementById("fDesc").value = "";
+    document.getElementById("createBackdrop").classList.add("open");
+    document.getElementById("createModal").classList.add("open");
+    setTimeout(() => document.getElementById("fTitle").focus(), 40);
+  }
+
+  function closeCreateModal() {
+    document.getElementById("createBackdrop").classList.remove("open");
+    document.getElementById("createModal").classList.remove("open");
+  }
+
+  // Theme
+  function setTheme(theme) {
+    state.theme = theme;
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    document.querySelectorAll(".appearance-btn").forEach(btn => {
+      const on = btn.dataset.theme === theme;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-checked", on);
+    });
+  }
+
+  // Navigation Helpers
+  function shiftMonth(delta) {
+    const dt = new Date(state.year, state.month + delta, 1);
+    state.year = dt.getFullYear();
+    state.month = dt.getMonth();
+    const todayDt = parseIso(TODAY);
+    if (state.year === todayDt.getFullYear() && state.month === todayDt.getMonth()) {
+      const weeks = getMonthWeeks(state.year, state.month);
+      state.weekIndex = Math.max(0, weeks.findIndex(w => w.some(d => d.isToday)));
+    } else {
+      state.weekIndex = 0;
+    }
+    render();
+  }
+
+  function shiftWeek(delta) {
+    const weeks = getMonthWeeks(state.year, state.month);
+    const next = state.weekIndex + delta;
+    if (next < 0) {
+      shiftMonth(-1);
+      const prevWeeks = getMonthWeeks(state.year, state.month);
+      state.weekIndex = prevWeeks.length - 1;
+      render();
+    } else if (next >= weeks.length) {
+      shiftMonth(1);
+    } else {
+      state.weekIndex = next;
+      render();
+    }
+  }
+
+  function jumpToToday() {
+    const dt = parseIso(TODAY);
+    state.year = dt.getFullYear();
+    state.month = dt.getMonth();
+    const weeks = getMonthWeeks(state.year, state.month);
+    state.weekIndex = Math.max(0, weeks.findIndex(w => w.some(d => d.isToday)));
+    state.mobileDay = TODAY;
+    render();
+  }
+
+  // Event Wiring
+  document.getElementById("sidebarToggle").addEventListener("click", () => {
+    state.sidebarCollapsed = !state.sidebarCollapsed;
+    document.getElementById("sidebarWrap").classList.toggle("collapsed", state.sidebarCollapsed);
+  });
+
+  document.querySelectorAll(".appearance-btn").forEach(btn => {
+    btn.addEventListener("click", () => setTheme(btn.dataset.theme));
+  });
+  document.getElementById("mobileThemeBtn").addEventListener("click", () => {
+    setTheme(state.theme === "dark" ? "light" : "dark");
+  });
+
+  // Scope menu
+  const scopeTrigger = document.getElementById("scopeTrigger");
+  const scopeMenu = document.getElementById("scopeMenu");
+  scopeTrigger.addEventListener("click", e => {
+    e.stopPropagation();
+    const open = !scopeMenu.classList.contains("open");
+    scopeMenu.classList.toggle("open", open);
+    scopeTrigger.setAttribute("aria-expanded", open);
+  });
+  scopeMenu.addEventListener("click", e => {
+    const opt = e.target.closest("[data-scope]");
+    if (!opt) return;
+    state.scope = opt.dataset.scope;
+    scopeMenu.classList.remove("open");
+    scopeTrigger.setAttribute("aria-expanded", "false");
+    render();
+  });
+  document.addEventListener("click", () => {
+    scopeMenu.classList.remove("open");
+    scopeTrigger.setAttribute("aria-expanded", "false");
+  });
+
+  // View Switch
+  document.querySelectorAll(".seg-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.view = btn.dataset.view;
+      render();
+    });
+  });
+
+  // Month & Week navigation
+  document.getElementById("prevMonthBtn").addEventListener("click", () => shiftMonth(-1));
+  document.getElementById("nextMonthBtn").addEventListener("click", () => shiftMonth(1));
+  document.getElementById("monthLabelBtn").addEventListener("click", () => {
+    state.view = state.view === "month" ? "bands" : "month";
+    render();
+  });
+  document.getElementById("prevWeekBtn").addEventListener("click", () => shiftWeek(-1));
+  document.getElementById("nextWeekBtn").addEventListener("click", () => shiftWeek(1));
+  document.getElementById("todayBtn").addEventListener("click", jumpToToday);
+  document.getElementById("toggleUntimedBtn").addEventListener("click", () => {
+    state.showUntimed = !state.showUntimed;
+    render();
+  });
+
+  // Open Period Sheet
+  document.getElementById("openPeriodSheetBtn").addEventListener("click", () => {
+    const weeks = getMonthWeeks(state.year, state.month);
+    const recs = filteredRecords();
+    if (state.view === "month") {
+      const prefix = `${state.year}-${pad(state.month + 1)}-`;
+      openRecordsSheet({
+        title: state.scope === "all" ? "Records" : document.getElementById("scopeLabel").textContent,
+        sub: `${MONTHS[state.month]} ${state.year}`,
+        dayIso: TODAY,
+        records: recs.filter(r => r.date.startsWith(prefix)),
+      });
+    } else {
+      const w = weeks[state.weekIndex];
+      const set = new Set(w.map(d => d.iso));
+      openRecordsSheet({
+        title: state.scope === "all" ? "Records" : document.getElementById("scopeLabel").textContent,
+        sub: `${formatDayShort(w[0].iso)} - ${formatDayShort(w[6].iso)} ${state.year}`,
+        dayIso: w.find(d => d.isToday)?.iso || w[0].iso,
+        records: recs.filter(r => set.has(r.date)),
+      });
+    }
+  });
+
+  // Search
+  const searchInput = document.getElementById("searchInput");
+  searchInput.addEventListener("input", e => {
+    state.search = e.target.value;
+    render();
+  });
+  document.getElementById("searchClear").addEventListener("click", () => {
+    state.search = "";
+    searchInput.value = "";
+    render();
+  });
+
+  // Delegated clicks inside Pulse, Calendar, Mobile Agenda, Rhythm Bar, and Records Sheet
+  document.getElementById("pulseWeeks").addEventListener("click", e => {
+    const btn = e.target.closest("[data-week-idx]");
+    if (!btn) return;
+    state.weekIndex = Number(btn.dataset.weekIdx);
+    if (state.view === "month") state.view = "bands";
+    render();
+  });
+
+  document.getElementById("rhythmBar").addEventListener("click", e => {
+    const bandBtn = e.target.closest("[data-band-filter]");
+    if (bandBtn) {
+      state.activeBand = bandBtn.dataset.bandFilter || null;
+      if (state.view === "month") state.view = "bands";
+      render();
+      return;
+    }
+    const scBtn = e.target.closest("[data-rhythm-scope]");
+    if (scBtn) {
+      state.scope = scBtn.dataset.rhythmScope;
+      render();
+    }
+  });
+
+  function handleCalendarClick(e) {
+    const recBtn = e.target.closest("[data-rec-id]");
+    if (recBtn) {
+      openPreviewSheet(recBtn.dataset.recId);
+      return;
+    }
+    const dayBtn = e.target.closest("[data-open-day]");
+    if (dayBtn) {
+      const iso = dayBtn.dataset.openDay;
+      const list = filteredRecords().filter(r => r.date === iso);
+      openRecordsSheet({
+        title: state.scope === "all" ? "Records" : document.getElementById("scopeLabel").textContent,
+        sub: formatDayFull(iso),
+        dayIso: iso,
+        records: list,
+      });
+      return;
+    }
+    const jumpBtn = e.target.closest("[data-jump-week]");
+    if (jumpBtn) {
+      state.weekIndex = Number(jumpBtn.dataset.jumpWeek);
+      state.view = "bands";
+      render();
+      return;
+    }
+    const mDay = e.target.closest("[data-mobile-day]");
+    if (mDay) {
+      state.mobileDay = mDay.dataset.mobileDay;
+      render();
+    }
+  }
+  document.getElementById("calendarSurface").addEventListener("click", handleCalendarClick);
+  document.getElementById("mobileWeekStrip").addEventListener("click", handleCalendarClick);
+  document.getElementById("mobileDayAgenda").addEventListener("click", handleCalendarClick);
+  document.getElementById("recordsSheetBody").addEventListener("click", e => {
+    const recBtn = e.target.closest("[data-rec-id]");
+    if (recBtn) openPreviewSheet(recBtn.dataset.recId);
+  });
+
+  // Sheet dismiss (D-018: backdrop closes only top sheet)
+  document.getElementById("closeRecordsSheet").addEventListener("click", closeRecordsSheet);
+  document.getElementById("recordsBackdrop").addEventListener("click", closeRecordsSheet);
+  document.getElementById("closePreviewSheet").addEventListener("click", closePreviewSheet);
+  document.getElementById("previewBackdrop").addEventListener("click", closePreviewSheet);
+
+  // Create Record Dialog
+  document.getElementById("createRecordBtn").addEventListener("click", () => openCreateModal(TODAY));
+  document.getElementById("sheetCreateForDayBtn").addEventListener("click", () => {
+    openCreateModal(state.sheetPeriod?.dayIso || TODAY);
+  });
+  document.getElementById("closeCreateModal").addEventListener("click", closeCreateModal);
+  document.getElementById("cancelCreateBtn").addEventListener("click", closeCreateModal);
+  document.getElementById("createBackdrop").addEventListener("click", closeCreateModal);
+
+  document.getElementById("createForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const title = document.getElementById("fTitle").value.trim();
+    const rawAmt = parseFloat(document.getElementById("fAmount").value);
+    const catId = document.getElementById("fCategory").value;
+    const date = document.getElementById("fDate").value;
+    const time = document.getElementById("fTime").value || null;
+    const location = document.getElementById("fLocation").value.trim();
+    const people = document.getElementById("fPeople").value.split(",").map(s => s.trim()).filter(Boolean);
+    const desc = document.getElementById("fDesc").value.trim();
+    if (!title || Number.isNaN(rawAmt) || !date) return;
+
+    const cat = CATEGORIES[catId] || CATEGORIES.other;
+    // Default spending entries to negative if user enters positive number for a Spending category
+    const amount = cat.treatment === "Spending" && rawAmt > 0 ? -rawAmt : rawAmt;
+    const newRec = {
+      id: `r-${Date.now()}`,
+      date,
+      time,
+      title,
+      amount,
+      category: catId,
+      budget: cat.budget,
+      location,
+      people,
+      desc,
+      account: "UOB One Card",
+      badges: [],
+      scheduled: date > TODAY,
+    };
+    RECORDS.push(newRec);
+    closeCreateModal();
+
+    // Jump calendar to the created Record's month/week
+    const dt = parseIso(date);
+    state.year = dt.getFullYear();
+    state.month = dt.getMonth();
+    const weeks = getMonthWeeks(state.year, state.month);
+    const foundIdx = weeks.findIndex(w => w.some(d => d.iso === date));
+    if (foundIdx >= 0) state.weekIndex = foundIdx;
+    state.mobileDay = date;
+    render();
+
+    if (document.getElementById("recordsSheet").classList.contains("open") && state.sheetPeriod?.dayIso === date) {
+      openRecordsSheet({
+        ...state.sheetPeriod,
+        records: filteredRecords().filter(r => r.date === date),
+      });
+    }
+  });
+
+  // Keyboard shortcuts (D-105 + navigation)
+  document.addEventListener("keydown", e => {
+    const isMod = e.metaKey || e.ctrlKey;
+    if (isMod && e.key.toLowerCase() === "f") {
+      e.preventDefault();
+      searchInput.focus();
+      searchInput.select();
+      return;
+    }
+    if (isMod && e.key.toLowerCase() === "b") {
+      e.preventDefault();
+      state.sidebarCollapsed = !state.sidebarCollapsed;
+      document.getElementById("sidebarWrap").classList.toggle("collapsed", state.sidebarCollapsed);
+      return;
+    }
+    if (e.key === "Escape") {
+      if (document.getElementById("createModal").classList.contains("open")) return closeCreateModal();
+      if (document.getElementById("previewSheet").classList.contains("open")) return closePreviewSheet();
+      if (document.getElementById("recordsSheet").classList.contains("open")) return closeRecordsSheet();
+      return;
+    }
+    if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+    if (e.key === "ArrowLeft") { state.view === "month" ? shiftMonth(-1) : shiftWeek(-1); }
+    else if (e.key === "ArrowRight") { state.view === "month" ? shiftMonth(1) : shiftWeek(1); }
+    else if (e.key.toLowerCase() === "t") { jumpToToday(); }
+    else if (e.key === "1") { state.view = "bands"; render(); }
+    else if (e.key === "2") { state.view = "timeline"; render(); }
+    else if (e.key === "3") { state.view = "month"; render(); }
+  });
+
+  // Init
+  populateCategorySelect();
+  render();
+})();
+</script>
+</body>
+</html>

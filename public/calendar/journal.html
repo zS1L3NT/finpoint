@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spending journal · Finpoint mockup</title>
+<style>
+/* Finpoint tokens, copied from src/app.css. */
+:root {
+	color-scheme: light;
+	--bg: oklch(0.985 0.002 286); --card: #fff; --ink: oklch(0.141 0.005 285.8);
+	--muted: oklch(0.967 0.001 286.4); --soft: oklch(0.552 0.016 285.9); --line: oklch(0.92 0.004 286.3);
+	--ring: oklch(0.55 0.016 286); --spending: #eb6834; --good: oklch(0.5 0.15 149); --pending: oklch(0.5 0.105 90);
+	/* Chart slots 1-4: Finpoint's default budget colours are too alike to stack. */
+	--daily: #2a78d6; --recurring: #eb6834; --irregular: #1baf7a; --travel: #eda100;
+	--scrim: rgb(24 24 27 / 0.28); --shadow: 0 16px 48px rgb(24 24 27 / 0.16);
+	--ease: cubic-bezier(0.23, 1, 0.32, 1); --drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+:root[data-theme="dark"] {
+	color-scheme: dark;
+	--bg: oklch(0.141 0.005 285.8); --card: oklch(0.21 0.006 285.9); --ink: oklch(0.985 0 0);
+	--muted: oklch(0.274 0.006 286); --soft: oklch(0.705 0.015 286); --line: oklch(0.31 0.006 286);
+	--ring: oklch(0.65 0.016 286); --spending: #d95926; --good: oklch(0.77 0.19 150); --pending: oklch(0.86 0.16 95);
+	--daily: #3987e5; --recurring: #d95926; --irregular: #199e70; --travel: #c98500;
+	--scrim: rgb(0 0 0 / 0.5); --shadow: 0 16px 48px rgb(0 0 0 / 0.5);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.5 "Inter Variable", Inter, "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+button, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+svg.icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.num { font-variant-numeric: tabular-nums; }
+.soft { color: var(--soft); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--ink)); flex: none; display: inline-block; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Shell */
+.app { display: grid; grid-template-columns: 216px minmax(0, 1fr); min-height: 100vh; }
+.side { background: var(--card); border-right: 1px solid var(--line); padding: 16px 10px; position: sticky; top: 0; height: 100vh; overflow: auto; }
+.brand { font-weight: 650; font-size: 15px; letter-spacing: -0.01em; padding: 2px 10px 14px; }
+.side h3 { font-size: 11px; font-weight: 500; color: var(--soft); padding: 12px 10px 4px; }
+.side li { display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 10px; border-radius: 7px; }
+.side li[aria-current] { background: var(--muted); font-weight: 600; }
+.side li:not([aria-current]) svg { color: var(--soft); }
+main { padding: 28px clamp(16px, 2.6vw, 36px) 56px; min-width: 0; }
+.wrap { max-width: 1320px; margin: 0 auto; }
+.head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; }
+.head h1 { font-size: 24px; line-height: 1.25; font-weight: 650; letter-spacing: -0.02em; }
+.controls { display: flex; gap: 8px; align-items: center; }
+.ctl { height: 34px; border: 1px solid var(--line); background: var(--card); border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; }
+.ctl:hover, .group button:hover:not(:disabled) { background: var(--muted); }
+select.ctl { padding: 0 10px; min-width: 148px; cursor: pointer; }
+.square { width: 34px; }
+.group { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; background: var(--card); overflow: hidden; height: 34px; }
+.group button { min-width: 34px; display: inline-flex; align-items: center; justify-content: center; }
+.group button + button { border-left: 1px solid var(--line); }
+.group .now { padding: 0 12px; font-weight: 500; }
+.group button:disabled { color: var(--soft); opacity: 0.5; cursor: default; }
+.group button:focus-visible { outline-offset: -2px; }
+.card { background: var(--card); border-radius: 10px; box-shadow: 0 0 0 1px color-mix(in oklab, var(--ink) 10%, transparent); }
+.card h2 { font-size: 14px; font-weight: 600; line-height: 1.4; }
+
+/* Records sheet */
+dialog { color: inherit; border: 0; padding: 0; margin: 0; background: var(--card); max-width: none; max-height: none; }
+dialog::backdrop { background: var(--scrim); backdrop-filter: blur(3px); }
+.sheet { position: fixed; inset: 0 0 0 auto; width: min(460px, 100vw); height: 100dvh; box-shadow: var(--shadow); transition: transform 260ms var(--drawer); }
+.sheet[open] { display: flex; flex-direction: column; }
+@starting-style { .sheet[open] { transform: translateX(100%); } }
+.sheet header { display: flex; justify-content: space-between; gap: 16px; padding: 20px 20px 16px; }
+.sheet h2 { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
+.sheet .body { overflow: auto; padding: 0 20px 24px; flex: 1; }
+.split { display: grid; gap: 6px; padding: 12px 0 16px; border-top: 1px solid var(--line); }
+.split div, .facts div { display: flex; align-items: center; gap: 8px; }
+.split b, .facts dd { margin: 0 0 0 auto; font-weight: 550; }
+.date { font-size: 12px; font-weight: 600; padding: 14px 0 4px; display: flex; justify-content: space-between; }
+.rec { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; width: calc(100% + 20px); margin: 0 -10px; padding: 9px 10px; border-radius: 8px; }
+.rec:hover { background: var(--muted); }
+.rec strong { font-weight: 550; }
+.rec small { font-size: 12px; color: var(--soft); display: flex; gap: 6px; align-items: center; min-width: 0; }
+.rec .num { text-align: right; }
+.badge { font-size: 11px; line-height: 18px; padding: 0 7px; border-radius: 99px; border: 1px solid var(--line); color: var(--soft); white-space: nowrap; }
+.badge.warn { color: var(--pending); border-color: color-mix(in oklab, var(--pending) 45%, transparent); }
+.facts { margin: 0; display: grid; gap: 11px; border-top: 1px solid var(--line); padding-top: 16px; }
+.facts dt { color: var(--soft); }
+.big { font-size: 30px; font-weight: 650; letter-spacing: -0.025em; line-height: 1.2; }
+
+@media (max-width: 900px) {
+	.app { display: block; }
+	.side { display: none; }
+	main { padding-top: 20px; }
+}
+@media (max-width: 640px) {
+	.head, .controls { align-items: stretch; }
+	.controls { width: 100%; flex-wrap: wrap; }
+	.controls select { flex: 1; }
+	.controls .group { order: -1; width: 100%; height: 40px; }
+	.group .now { flex: 1; }
+	.group button { min-width: 44px; }
+	.ctl { height: 40px; } .square { width: 40px; }
+	.sheet { inset: auto 0 0 0; width: 100%; height: auto; max-height: 86dvh; border-radius: 16px 16px 0 0; }
+	@starting-style { .sheet[open] { transform: translateY(100%); } }
+}
+@media (prefers-reduced-motion: reduce) { *, ::backdrop { transition: none !important; animation: none !important; } }
+
+.tip { position: fixed; z-index: 20; pointer-events: none; width: 232px; background: var(--card); border-radius: 9px; box-shadow: 0 0 0 1px color-mix(in oklab, var(--ink) 12%, transparent), 0 8px 24px rgb(24 24 27 / 0.14); padding: 10px 12px; font-size: 12px; }
+.tip[hidden] { display: none; }
+.tip div { display: flex; gap: 7px; align-items: center; }
+.tip div > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tip b { margin-left: auto; font-weight: 600; padding-left: 8px; }
+
+
+/* Journal: one line per day, newest first, every bar on one scale. */
+.journal { margin-top: 20px; display: grid; grid-template-columns: minmax(0, 1fr) 312px; grid-template-rows: auto 1fr; gap: 16px; align-items: start; }
+.figures { grid-column: 2; grid-row: 1; padding: 16px; }
+.year { grid-column: 2; grid-row: 2; padding: 14px 8px 8px; position: sticky; top: 16px; }
+.log { grid-column: 1; grid-row: 1 / 3; padding-bottom: 8px; }
+
+.line { display: grid; grid-template-columns: 60px minmax(150px, 36%) minmax(0, 1fr) 84px; column-gap: 16px; align-items: center; width: 100%; padding: 0 18px; position: relative; }
+.scale { position: sticky; top: 0; z-index: 4; height: 42px; background: var(--card); border-radius: 10px 10px 0 0; border-bottom: 1px solid var(--line); font-size: 11px; color: var(--soft); }
+.ticks { position: relative; height: 100%; grid-column: 2; }
+.ticks span { position: absolute; top: 13px; transform: translateX(-50%); white-space: nowrap; }
+.ticks span:first-child { transform: none; }
+.ticks span:last-child { transform: translateX(-100%); }
+.legend { display: flex; gap: 14px; font-size: 12px; justify-content: flex-end; grid-column: 3 / 5; }
+.legend span { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+.legend i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+.legend .usual { width: 0; height: 12px; border-radius: 0; background: none; border-left: 1.5px dashed var(--soft); }
+
+.week { display: flex; align-items: baseline; gap: 10px; padding: 20px 18px 6px; }
+.week h2 { font-size: 13px; }
+.week b { margin-left: auto; font-weight: 600; }
+.day { min-height: 38px; transition: background-color 120ms; }
+.day:hover { background: var(--muted); }
+.day:focus-visible { outline-offset: -2px; border-radius: 8px; }
+.day .when { display: flex; gap: 7px; font-weight: 600; }
+.day .when small { font-size: 13px; font-weight: 400; color: var(--soft); width: 28px; }
+.day.now .when span { background: var(--ink); color: var(--card); border-radius: 6px; padding: 0 5px; margin-left: -5px; }
+.day .amount { text-align: right; font-weight: 600; }
+.track { align-self: stretch; display: flex; align-items: center; gap: 2px; position: relative; }
+.track::after { content: ""; position: absolute; left: var(--usual); top: 0; bottom: 0; border-left: 1.5px dashed var(--soft); opacity: 0.55; }
+.no-usual .track::after { display: none; }
+.track i { height: 14px; flex: none; width: var(--w); background: var(--c); min-width: 2px; }
+.track i:last-of-type { border-radius: 0 4px 4px 0; }
+.track .later { background: none; box-shadow: inset 0 0 0 1.5px var(--c); border-radius: 0 4px 4px 0; }
+.track .cut { position: relative; }
+.track .cut::after { content: ""; position: absolute; right: 12px; top: -2px; bottom: -2px; width: 4px; background: var(--card); transform: skewX(-18deg); }
+.what { display: flex; min-width: 0; gap: 8px; color: var(--soft); }
+.what p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.what em { font-style: normal; color: var(--ink); }
+.what .more { flex: none; }
+.quiet { min-height: 26px; color: var(--soft); font-size: 12px; }
+.quiet .when, .quiet .when small { font-weight: 400; font-size: 12px; }
+.refund { color: var(--good); }
+
+.figures .big { margin: 2px 0 4px; }
+.plans { margin: 14px -8px -8px; }
+.plans button { display: grid; grid-template-columns: 1fr auto; gap: 5px 8px; width: 100%; padding: 8px; border-radius: 8px; }
+.plans button:hover { background: var(--muted); }
+.plans button[aria-pressed="true"] { background: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
+.plans button > span:first-child { display: flex; gap: 8px; align-items: center; font-weight: 550; }
+.plans .meter { grid-column: 1 / 3; height: 4px; border-radius: 4px; background: color-mix(in oklab, var(--c) 20%, transparent); display: flex; overflow: hidden; }
+.plans .meter i { background: var(--c); height: 100%; }
+.plans .meter .later { opacity: 0.4; }
+
+.year h2 { padding: 0 8px 6px; }
+.year button { display: grid; grid-template-columns: 30px minmax(0, 1fr) 52px; gap: 8px; align-items: end; width: 100%; padding: 5px 8px; border-radius: 7px; font-size: 12px; line-height: 16px; }
+.year button:hover { background: var(--muted); }
+.year button[aria-current] { background: var(--muted); font-weight: 600; }
+.year .strip { display: flex; align-items: flex-end; gap: 1.5px; height: 24px; }
+.year .strip i { flex: 1; height: var(--h); background: var(--c); opacity: 0.4; border-radius: 1px 1px 0 0; min-height: 1px; }
+.year [aria-current] .strip i { opacity: 1; }
+.year .strip .none { background: var(--line); opacity: 1; }
+.year .strip .later { background: none; box-shadow: inset 0 0 0 1px var(--c); }
+.year .num { text-align: right; }
+.year .strip .ahead { visibility: hidden; }
+
+@media (max-width: 1080px) {
+	.journal { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+	.figures, .year, .log { grid-column: 1; grid-row: auto; position: static; }
+	.year button { padding-block: 9px; }
+}
+@media (max-width: 640px) {
+	.line { grid-template-columns: 56px minmax(0, 1fr) auto; column-gap: 10px; padding: 0 14px; }
+	.scale { height: auto; padding-top: 10px; }
+	.scale .legend { grid-column: 1 / 4; grid-row: 1; justify-content: flex-start; flex-wrap: wrap; gap: 4px 12px; }
+	.scale .ticks { grid-column: 2; grid-row: 2; height: 24px; }
+	.ticks span { top: 4px; }
+	.week { padding-inline: 14px; }
+	.day:not(.quiet) { min-height: 58px; padding-block: 8px; row-gap: 3px; }
+	.day .what { grid-column: 2 / 4; grid-row: 2; }
+	.day .track { min-height: 16px; }
+	.quiet .what { grid-column: 2; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+	<nav class="side" id="nav" aria-label="Main"><p class="brand">Finpoint</p></nav>
+	<main><div class="wrap">
+		<div class="head">
+			<h1 id="title"></h1>
+			<div class="controls">
+				<select id="scope" class="ctl" aria-label="Spending scope"></select>
+				<div class="group" role="group" aria-label="Month">
+					<button id="prev" aria-label="Previous month"></button><button id="now" class="now">Today</button><button id="next" aria-label="Next month"></button>
+				</div>
+				<button id="theme" class="ctl square" aria-label="Switch theme"></button>
+			</div>
+		</div>
+		<div class="journal">
+			<section class="card figures" id="figures" aria-label="Month so far"></section>
+			<section class="card log" id="log" aria-label="Spending day by day"></section>
+			<section class="card year" id="year" aria-label="Spending by month"></section>
+		</div>
+
+	</div></main>
+</div>
+<script>
+/* Sample data: one deterministic year of Records in SGD. Nothing here is real. */
+const TODAY = "2026-12-19"
+const YEAR = 2026
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+const BUDGETS = [
+	{ id: "daily", name: "Daily", amount: 900 },
+	{ id: "recurring", name: "Recurring", amount: 1160 },
+	{ id: "irregular", name: "Irregular", amount: 320 },
+	{ id: "travel", name: "Travel", amount: 400 },
+]
+const pad = n => String(n).padStart(2, "0")
+const iso = (m, d) => `${YEAR}-${pad(m)}-${pad(d)}`
+const daysIn = m => new Date(Date.UTC(YEAR, m, 0)).getUTCDate()
+const weekday = date => new Date(`${date}T00:00Z`).getUTCDay()
+const dayOf = date => Number(date.slice(8))
+const monthOf = date => Number(date.slice(5, 7))
+const money = value => `${value < 0 ? "−" : ""}$${Math.abs(value).toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+const whole = value => `${value < -0.5 ? "−" : ""}$${Math.abs(Math.round(value)).toLocaleString("en-SG")}`
+const sum = (list, get = item => item.amount) => Math.round(list.reduce((total, item) => total + get(item), 0) * 100) / 100
+const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`
+
+const RECORDS = (() => {
+	let seed = 20261219
+	const random = () => {
+		seed = (seed + 0x6d2b79f5) | 0
+		let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+		return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+	}
+	const pick = list => list[Math.floor(random() * list.length)]
+	const between = (low, high) => (low === high ? low : Math.round((low + random() * (high - low)) * (high > 50 ? 100 : 20)) / (high > 50 ? 100 : 20))
+	const rows = []
+	const add = (date, title, place, category, budget, amount, account = "UOB One Card", extra = {}) =>
+		rows.push({ date, title, place, category, budget, amount, account, ...extra })
+
+	const LUNCH = [["Chicken rice", "Maxwell Food Centre", 4.5, 7], ["Cai png", "Kopitiam, Plaza Singapura", 4.8, 7.6], ["Ban mian", "Amoy Street Food Centre", 5.5, 8], ["Salad bowl", "SaladStop!, Raffles Place", 11.9, 15.5], ["Nasi padang", "Lau Pa Sat", 7, 10.5]]
+	const MEALS = [["Dinner with Jia Le", "Din Tai Fung, Jewel", 32, 54], ["Brunch", "Tiong Bahru Bakery", 18, 31], ["Zi char", "Keng Eng Kee, Alexandra", 24, 46], ["Hotpot", "Haidilao, Clarke Quay", 42, 66], ["Prata supper", "Jalan Kayu", 8, 14]]
+	const KOPI = [["Kopi and toast", "Ya Kun, Tanjong Pagar", 2.2, 6.4], ["Flat white", "Nylon Coffee", 5.5, 7], ["Bubble tea", "LiHO, Bugis+", 4.2, 6.9]]
+	const ONCE = [["T-shirts", "Uniqlo, ION Orchard", "Shopping", 29.9, 79.9], ["Phone case and cable", "Shopee", "Shopping", 12, 38], ["Running socks", "Decathlon, Kallang", "Shopping", 14.9, 42], ["Movie night", "Golden Village, Suntec", "Entertainment", 14, 31], ["GP visit", "Raffles Medical", "Healthcare", 38, 72], ["Vitamins", "Guardian, Novena", "Healthcare", 16, 34], ["Birthday gift", "Tokyu Hands, Orchard", "Gifts & Donations", 28, 64]]
+	const BILLS = [
+		[1, "Room rent", "Queenstown", "Housing", 850, 850, "DBS Savings"], [3, "Mobile plan", "Singtel", "Bills & Utilities", 30, 30],
+		[8, "Spotify Family", "", "Bills & Utilities", 19.98, 19.98], [10, "Utilities", "SP Services", "Bills & Utilities", 72, 108, "DBS Savings"],
+		[12, "Netflix", "", "Bills & Utilities", 17.98, 17.98], [15, "Health insurance", "Great Eastern", "Insurance", 65, 65, "DBS Savings"],
+		[20, "iCloud+ 200GB", "", "Bills & Utilities", 3.98, 3.98], [22, "Broadband", "MyRepublic", "Bills & Utilities", 39.99, 39.99],
+	]
+	const TRIPS = {
+		3: [[13, "Flights to Bangkok", "Scoot", 214.6], [14, "Hotel", "Ari, Bangkok", 168], [15, "Chatuchak Market", "Bangkok", 52.3]],
+		6: [[19, "Coach to Kuala Lumpur", "Aeroline", 62], [20, "Hotel", "Bukit Bintang, Kuala Lumpur", 142.5], [21, "Dinner", "Jalan Alor, Kuala Lumpur", 28.4]],
+		9: [[5, "Ferry to Batam", "BatamFast", 76], [6, "Seafood lunch", "Nongsa, Batam", 41.2]],
+		12: [[12, "Hotel", "Johor Bahru", 118.5], [13, "Seafood dinner", "Johor Bahru", 30.15, "RM96.00"], [13, "Causeway bus", "Woodlands", 2.6]],
+	}
+	for (let m = 1; m <= 12; m++) {
+		const away = new Set((TRIPS[m] ?? []).map(trip => trip[0]))
+		for (let d = 1; d <= daysIn(m); d++) {
+			const date = iso(m, d)
+			const day = weekday(date)
+			const weekend = day === 0 || day === 6
+			for (const [on, title, place, category, low, high, account] of BILLS)
+				if (on === d) add(date, title, place, category, "recurring", between(low, high), account)
+			if (away.has(d)) continue
+			const food = (list, chance) => {
+				const [title, place, low, high] = pick(list)
+				if (random() < chance) add(date, title, place, "Dining Out", "daily", between(low, high))
+			}
+			if (!weekend) {
+				food(LUNCH, 0.8)
+				if (random() < 0.86) add(date, "MRT and bus fares", "SimplyGo", "Transport", "daily", between(2.2, 4.4))
+			}
+			food(MEALS, weekend ? 0.55 : 0.1)
+			food(KOPI, 0.3)
+			if (random() < 0.13) add(date, "Grab ride", pick(["Orchard to Queenstown", "Changi Airport to Queenstown", "Bugis to Queenstown"]), "Transport", "daily", between(10, 27))
+			if (day === 0 ? random() < 0.85 : random() < 0.09) add(date, "Groceries", pick(["FairPrice, Queenstown", "Cold Storage, Holland Village", "Sheng Siong, Clementi"]), "Groceries", "daily", between(18, 68))
+			if (random() < 0.13) {
+				const [title, place, category, low, high] = pick(ONCE)
+				add(date, title, place, category, "irregular", between(low, high))
+			}
+		}
+		for (const [d, title, place, amount, native] of TRIPS[m] ?? []) add(iso(m, d), title, place, "Travel", "travel", amount, "Revolut Vault", { native })
+	}
+	const planned = new Set(["recurring"])
+	const kept = rows.filter(row => row.date <= TODAY || planned.has(row.budget))
+	const extra = (...args) => { add(...args); kept.push(rows.at(-1)) }
+	extra("2026-12-05", "Wedding ang bao", "Pan Pacific", "Gifts & Donations", "irregular", 120, "DBS Savings")
+	extra("2026-12-17", "T-shirt refund", "Uniqlo, ION Orchard", "Shopping", "irregular", -39.9)
+	extra("2026-12-18", "Secret Santa gift", "Books Kinokuniya", "Gifts & Donations", "irregular", 31.5, "UOB One Card", { status: "Mismatch" })
+	extra("2026-12-19", "Christmas groceries", "FairPrice, Queenstown", "Groceries", "daily", 46.35, "UOB One Card", { status: "Pending" })
+	extra("2026-12-24", "Christmas Eve dinner", "Burnt Ends, Dempsey", "Dining Out", "daily", 88)
+	extra("2026-12-27", "Hotel balance", "Melaka", "Travel", "travel", 146, "Revolut Vault")
+	return kept.map((row, id) => ({ ...row, id, scheduled: row.date > TODAY })).sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount)
+})()
+
+/* Records in a month and scope. Budgets, lanes, totals and sheets all read through this. */
+const inMonth = (m, scope = "all") => RECORDS.filter(row => monthOf(row.date) === m && (scope === "all" || row.budget === scope))
+const planFor = scope => (scope === "all" ? sum(BUDGETS) : BUDGETS.find(budget => budget.id === scope).amount)
+const budgetName = id => BUDGETS.find(budget => budget.id === id).name
+const byDay = (records, m) => {
+	const days = Array.from({ length: daysIn(m) }, () => [])
+	for (const row of records) days[dayOf(row.date) - 1].push(row)
+	return days
+}
+
+/*
+ * Top of a bar scale: the largest day, unless it is an outlier past Q3 + 1.5 IQR. One rent
+ * payment then draws as a broken bar instead of flattening every ordinary day.
+ */
+function topOf(values) {
+	const sorted = values.filter(value => value > 0).sort((a, b) => a - b)
+	if (sorted.length < 4) return sorted.at(-1) ?? 1
+	const at = q => sorted[Math.round((sorted.length - 1) * q)]
+	const max = sorted.at(-1)
+	const fence = at(0.75) + 1.5 * (at(0.75) - at(0.25))
+	return max > fence * 1.3 ? fence : max
+}
+
+/* Where a month stands against its plan, after what is already scheduled. */
+function standing(m, scope) {
+	const rows = inMonth(m, scope)
+	const plan = planFor(scope)
+	const spent = sum(rows.filter(row => !row.scheduled))
+	const scheduled = sum(rows.filter(row => row.scheduled))
+	const left = plan - spent - scheduled
+	const days = m === monthOf(TODAY) ? daysIn(m) - dayOf(TODAY) : 0
+	return { rows, plan, spent, scheduled, left, days }
+}
+
+/* DOM */
+const $ = selector => document.querySelector(selector)
+function h(tag, props = {}, ...children) {
+	const node = document.createElement(tag)
+	for (const [key, value] of Object.entries(props)) {
+		if (value === undefined || value === null || value === false) continue
+		if (key.startsWith("on")) node.addEventListener(key.slice(2), value)
+		else if (key === "style") for (const [name, v] of Object.entries(value)) node.style.setProperty(name, v)
+		else node.setAttribute(key === "cls" ? "class" : key, value === true ? "" : value)
+	}
+	node.append(...children.flat(Infinity).filter(child => child !== null && child !== undefined && child !== false))
+	return node
+}
+function s(tag, attrs = {}, text) {
+	const node = document.createElementNS("http://www.w3.org/2000/svg", tag)
+	for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value)
+	if (text !== undefined) node.textContent = text
+	return node
+}
+const ICONS = {
+	"x": [["path",{"d":"M18 6 6 18"}],["path",{"d":"m6 6 12 12"}]],
+	"sun": [["circle",{"cx":"12","cy":"12","r":"4"}],["path",{"d":"M12 2v2"}],["path",{"d":"M12 20v2"}],["path",{"d":"m4.93 4.93 1.41 1.41"}],["path",{"d":"m17.66 17.66 1.41 1.41"}],["path",{"d":"M2 12h2"}],["path",{"d":"M20 12h2"}],["path",{"d":"m6.34 17.66-1.41 1.41"}],["path",{"d":"m19.07 4.93-1.41 1.41"}]],
+	"moon": [["path",{"d":"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"}]],
+	"chevron-left": [["path",{"d":"m15 18-6-6 6-6"}]],
+	"chevron-right": [["path",{"d":"m9 18 6-6-6-6"}]],
+	"chevron-down": [["path",{"d":"m6 9 6 6 6-6"}]],
+	"layout-dashboard": [["rect",{"width":"7","height":"9","x":"3","y":"3","rx":"1"}],["rect",{"width":"7","height":"5","x":"14","y":"3","rx":"1"}],["rect",{"width":"7","height":"9","x":"14","y":"12","rx":"1"}],["rect",{"width":"7","height":"5","x":"3","y":"16","rx":"1"}]],
+	"calendar-days": [["path",{"d":"M8 2v3"}],["path",{"d":"M16 2v3"}],["rect",{"x":"3","y":"3","width":"18","height":"18","rx":"2"}],["path",{"d":"M3 9h18"}],["path",{"d":"M8 13h.01"}],["path",{"d":"M12 13h.01"}],["path",{"d":"M16 13h.01"}],["path",{"d":"M8 17h.01"}],["path",{"d":"M12 17h.01"}],["path",{"d":"M16 17h.01"}]],
+	"workflow": [["rect",{"width":"8","height":"8","x":"3","y":"3","rx":"2"}],["path",{"d":"M7 11v4a2 2 0 0 0 2 2h4"}],["rect",{"width":"8","height":"8","x":"13","y":"13","rx":"2"}]],
+	"receipt-text": [["path",{"d":"M13 16H8"}],["path",{"d":"M14 8H8"}],["path",{"d":"M16 12H8"}],["path",{"d":"M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"}]],
+	"list": [["path",{"d":"M3 5h.01"}],["path",{"d":"M3 12h.01"}],["path",{"d":"M3 19h.01"}],["path",{"d":"M8 5h13"}],["path",{"d":"M8 12h13"}],["path",{"d":"M8 19h13"}]],
+	"landmark": [["path",{"d":"M10 18v-7"}],["path",{"d":"M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"}],["path",{"d":"M14 18v-7"}],["path",{"d":"M18 18v-7"}],["path",{"d":"M3 22h18"}],["path",{"d":"M6 18v-7"}]],
+	"wallet-cards": [["path",{"d":"M3 11h3.75a2 2 0 0 1 1.6.8l.45.6a4 4 0 0 0 6.4 0l.45-.6a2 2 0 0 1 1.6-.8H21"}],["path",{"d":"M3 7h18"}],["rect",{"x":"3","y":"3","width":"18","height":"18","rx":"2"}]],
+	"tags": [["path",{"d":"M13.172 2a2 2 0 0 1 1.414.586l6.71 6.71a2.4 2.4 0 0 1 0 3.408l-4.592 4.592a2.4 2.4 0 0 1-3.408 0l-6.71-6.71A2 2 0 0 1 6 9.172V3a1 1 0 0 1 1-1z"}],["path",{"d":"M2 7v6.172a2 2 0 0 0 .586 1.414l6.71 6.71a2.4 2.4 0 0 0 3.191.193"}],["circle",{"cx":"10.5","cy":"6.5","r":".5","fill":"currentColor"}]],
+	"wand-sparkles": [["path",{"d":"m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"}],["path",{"d":"m14 7 3 3"}],["path",{"d":"M5 6v4"}],["path",{"d":"M19 14v4"}],["path",{"d":"M10 2v2"}],["path",{"d":"M7 8H3"}],["path",{"d":"M21 16h-4"}],["path",{"d":"M11 3H9"}]],
+	"upload": [["path",{"d":"M12 3v12"}],["path",{"d":"m17 8-5-5-5 5"}],["path",{"d":"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"}]],
+	"database": [["ellipse",{"cx":"12","cy":"5","rx":"9","ry":"3"}],["path",{"d":"M3 5V19A9 3 0 0 0 21 19V5"}],["path",{"d":"M3 12A9 3 0 0 0 21 12"}]],
+	"settings": [["path",{"d":"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"}],["circle",{"cx":"12","cy":"12","r":"3"}]],
+}
+function icon(name) {
+	const svg = s("svg", { class: "icon", viewBox: "0 0 24 24", "aria-hidden": "true" })
+	for (const [tag, attrs] of ICONS[name]) svg.append(s(tag, attrs))
+	return svg
+}
+const dot = id => h("span", { cls: "dot", style: { "--c": `var(--${id})` } })
+const longDate = date => `${WEEKDAYS[weekday(date)]} ${dayOf(date)} ${MONTHS[monthOf(date) - 1]}`
+
+/* Hover and focus readout for one day: the largest Records behind a number already on screen. */
+const tip = h("div", { cls: "tip", hidden: true, role: "presentation" })
+function showTip(anchor, date, rows) {
+	if (!rows.length) return hideTip()
+	const top = [...rows].sort((a, b) => b.amount - a.amount)
+	tip.replaceChildren(h("div", {}, h("strong", {}, `${dayOf(date)} ${MONTHS[monthOf(date) - 1]}`), h("b", { cls: "num" }, money(sum(rows)))),
+		...top.slice(0, 5).map(row => h("div", {}, dot(row.budget), h("span", {}, row.title), h("b", { cls: "num" }, money(row.amount)))),
+		top.length > 5 ? h("div", { cls: "soft" }, `${top.length - 5} more`) : "")
+	tip.hidden = false
+	const box = anchor.getBoundingClientRect()
+	const left = Math.min(innerWidth - 244, Math.max(12, box.left + box.width / 2 - 116))
+	const above = box.top - tip.offsetHeight - 8
+	tip.style.left = `${left}px`
+	tip.style.top = `${above > 8 ? above : box.bottom + 8}px`
+}
+const hideTip = () => { tip.hidden = true }
+
+/* Records sheet: a side sheet on wide screens, a bottom sheet on phones. */
+function dialog(title, subtitle, body) {
+	const node = h("dialog", { cls: "sheet", "aria-label": title },
+		h("header", {}, h("div", {}, h("h2", {}, title), h("p", { cls: "soft num" }, subtitle)),
+			h("button", { cls: "ctl square", "aria-label": "Close", onclick: () => node.close() }, icon("x"))),
+		h("div", { cls: "body" }, body))
+	node.addEventListener("click", event => event.target === node && node.close())
+	node.addEventListener("close", () => node.remove())
+	document.body.append(node)
+	node.showModal()
+}
+function openRecords(from, to, scope = "all", category = null) {
+	const rows = RECORDS.filter(row => row.date >= from && row.date <= to && (scope === "all" || row.budget === scope) && (!category || row.category === category))
+	const title = from === to ? longDate(from) : `${dayOf(from)}–${dayOf(to)} ${MONTHS[monthOf(from) - 1]}`
+	const label = category ?? (scope === "all" ? null : budgetName(scope))
+	const parts = BUDGETS.map(budget => ({ ...budget, total: sum(rows.filter(row => row.budget === budget.id)) })).filter(part => part.total)
+	const dates = [...new Set(rows.map(row => row.date))]
+	dialog(title, [label, plural(rows.length, "Record"), money(sum(rows))].filter(Boolean).join(" · "), [
+		parts.length > 1 && h("div", { cls: "split" }, parts.map(part => h("div", {}, dot(part.id), part.name, h("b", { cls: "num" }, money(part.total))))),
+		rows.length === 0 && h("p", { cls: "soft" }, "No Records on these days."),
+		dates.map(date => {
+			const own = rows.filter(row => row.date === date)
+			return h("section", {}, dates.length > 1 && h("h3", { cls: "date" }, longDate(date), h("span", { cls: "num" }, money(sum(own)))),
+				own.map(row => h("button", { cls: "rec", onclick: () => openRecord(row) },
+					h("strong", {}, row.title), h("span", { cls: "num" }, money(row.amount)),
+					h("small", {}, dot(row.budget), [row.category, row.place].filter(Boolean).join(" · ")),
+					h("span", { cls: "num" }, badge(row) ?? (row.native ? h("small", {}, row.native) : "")))))
+		}),
+	])
+}
+const badge = row => row.scheduled ? h("span", { cls: "badge" }, "Scheduled") : row.status ? h("span", { cls: "badge warn" }, row.status) : null
+function openRecord(row) {
+	const facts = [["Date", longDate(row.date)], ["Category", row.category], ["Monthly Budget", budgetName(row.budget)], ["Location", row.place], ["Account", row.account], ["Paid in", row.native]]
+	dialog(row.title, longDate(row.date), [
+		h("p", { cls: "big", style: { "margin-bottom": "18px" } }, money(row.amount)),
+		h("dl", { cls: "facts" }, facts.filter(fact => fact[1]).map(([key, value]) => h("div", {}, h("dt", {}, key), h("dd", {}, value)))),
+		h("p", { style: { "margin-top": "16px" } }, badge(row) ?? ""),
+	])
+}
+
+/* Month and scope live in the address, so a view can be shared. */
+const state = { month: monthOf(TODAY), scope: "all" }
+function readHash() {
+	const params = new URLSearchParams(location.hash.slice(1))
+	const month = Number(params.get("month"))
+	state.month = month >= 1 && month <= 12 ? month : monthOf(TODAY)
+	state.scope = BUDGETS.some(budget => budget.id === params.get("scope")) ? params.get("scope") : "all"
+}
+function go(next) {
+	Object.assign(state, next)
+	history.replaceState(null, "", `#month=${state.month}${state.scope === "all" ? "" : `&scope=${state.scope}`}`)
+	shell()
+	render()
+}
+function shell() {
+	$("#title").textContent = `${MONTHS[state.month - 1]} ${YEAR}`
+	$("#scope").value = state.scope
+	$("#prev").disabled = state.month === 1
+	$("#next").disabled = state.month === 12
+	$("#theme").replaceChildren(icon(document.documentElement.dataset.theme === "dark" ? "sun" : "moon"))
+}
+function boot() {
+	const nav = [["Overview", ["Dashboard", "layout-dashboard"], ["Calendar", "calendar-days"]], ["Manage", ["Workflows", "workflow"], ["Records", "receipt-text"], ["Statements", "list"], ["Accounts", "landmark"]], ["Plan", ["Budgets", "wallet-cards"], ["Categories", "tags"], ["Statement Rules", "wand-sparkles"]], ["Data", ["Importer", "upload"], ["Data", "database"], ["Settings", "settings"]]]
+	$("#nav").append(...nav.map(([label, ...items]) => h("section", {}, h("h3", {}, label), h("ul", {}, items.map(([name, glyph]) => h("li", { "aria-current": name === "Calendar" && "page" }, icon(glyph), name))))))
+	$("#scope").append(h("option", { value: "all" }, "All budgets"), ...BUDGETS.map(budget => h("option", { value: budget.id }, budget.name)))
+	$("#prev").append(icon("chevron-left")); $("#next").append(icon("chevron-right"))
+	$("#prev").onclick = () => go({ month: state.month - 1 })
+	$("#next").onclick = () => go({ month: state.month + 1 })
+	$("#now").onclick = () => go({ month: monthOf(TODAY) })
+	$("#scope").onchange = event => go({ scope: event.target.value })
+	$("#theme").onclick = () => { document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; shell() }
+	addEventListener("hashchange", () => { readHash(); shell(); render() })
+	document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+	document.body.append(tip)
+	addEventListener("scroll", hideTip, true)
+	readHash(); shell(); render()
+}
+
+/* Journal: a month read as dated lines, beside the year it belongs to. */
+const before = (m, scope) => [m - 3, m - 2, m - 1].filter(month => month >= 1).map(month => byDay(inMonth(month, scope), month).map(day => sum(day)))
+const weekRange = days => (days.length === 1 ? `${days[0]}` : `${Math.min(...days)}–${Math.max(...days)}`)
+
+function render() {
+	hideTip()
+	const { month: m, scope } = state
+	const stand = standing(m, scope)
+	const days = byDay(stand.rows, m)
+	const history = before(m, scope)
+	figures(stand, m, scope, history)
+	log(days, m, scope, history)
+	year(scope)
+}
+
+/* The comparison stops at the same day of each earlier month, so a part month is not flattered. */
+function figures({ spent, scheduled, left, plan }, m, scope, history) {
+	const now = m === monthOf(TODAY)
+	const through = now ? dayOf(TODAY) : 31
+	const usual = history.length ? history.reduce((total, month) => total + sum(month.slice(0, through), value => value), 0) / history.length : null
+	const gap = usual === null ? 0 : spent - usual
+	$("#figures").replaceChildren(
+		h("p", { cls: "soft" }, now ? `Spent by ${dayOf(TODAY)} ${MONTHS[m - 1]}` : "Spent"),
+		h("p", { cls: "big" }, whole(spent)),
+		usual !== null && h("p", { cls: "num" }, Math.abs(gap) < 1 ? "Same as" : `${whole(Math.abs(gap))} ${gap > 0 ? "above" : "below"}`, h("span", { cls: "soft" }, ` ${history.length}-month average${now ? " to this day" : ""}`)),
+		h("p", { cls: "soft num" }, `${whole(Math.abs(left))} ${left < 0 ? "over" : now ? "left of" : "under"} ${whole(plan)}${scheduled ? `, with ${whole(scheduled)} scheduled` : ""}`),
+		h("div", { cls: "plans" }, BUDGETS.map(budget => {
+			const own = standing(m, budget.id)
+			const share = value => `${Math.min(100, Math.max(0, (value / budget.amount) * 100))}%`
+			return h("button", { "aria-pressed": String(scope === budget.id), style: { "--c": `var(--${budget.id})` }, onclick: () => go({ scope: scope === budget.id ? "all" : budget.id }) },
+				h("span", {}, dot(budget.id), budget.name), h("span", { cls: "num" }, whole(own.spent), h("span", { cls: "soft" }, ` of ${whole(budget.amount)}`)),
+				h("span", { cls: "meter" }, h("i", { style: { width: share(own.spent) } }), h("i", { cls: "later", style: { width: share(own.scheduled) } })))
+		})))
+}
+
+function log(days, m, scope, history) {
+	const totals = days.map(day => sum(day))
+	const top = Math.max(20, Math.ceil(topOf(totals) / 20) * 20)
+	const sorted = history.flat().sort((a, b) => a - b)
+	const usual = sorted[Math.floor(sorted.length / 2)] ?? 0
+	const showUsual = usual >= 1 && usual < top
+	const clipped = Math.max(...totals) > top
+	const root = $("#log")
+	root.classList.toggle("no-usual", !showUsual)
+	root.style.setProperty("--usual", `${(usual / top) * 100}%`)
+
+	const weeks = new Map()
+	days.forEach((rows, index) => {
+		const day = index + 1
+		const date = iso(m, day)
+		if (date > TODAY) return
+		const monday = day - ((weekday(date) + 6) % 7)
+		weeks.set(monday, [...(weeks.get(monday) ?? []), { day, date, rows }])
+	})
+	const coming = days.flatMap((rows, index) => (iso(m, index + 1) > TODAY && rows.length ? [{ day: index + 1, date: iso(m, index + 1), rows }] : []))
+	const block = (title, entries, sort) => {
+		const all = entries.flatMap(entry => entry.rows)
+		return h("section", {},
+			h("div", { cls: "week" }, h("h2", {}, title), h("span", { cls: "soft" }, plural(all.length, "Record")), h("b", { cls: "num" }, money(sum(all)))),
+			entries.sort(sort).map(entry => dayLine(entry, top, scope)))
+	}
+	root.replaceChildren(
+		h("div", { cls: "line scale" },
+			h("span", { cls: "sr" }, "Day"),
+			h("div", { cls: "ticks num" }, h("span", { style: { left: "0%" } }, "$0"), h("span", { style: { left: "50%" } }, whole(top / 2)), h("span", { style: { left: "100%" } }, `${whole(top)}${clipped ? "+" : ""}`)),
+			h("div", { cls: "legend" },
+				BUDGETS.filter(budget => scope === "all" || budget.id === scope).map(budget => h("span", { style: { "--c": `var(--${budget.id})` } }, h("i"), budget.name)),
+				showUsual && h("span", { cls: "num" }, h("i", { cls: "usual" }), `Usual day ${whole(usual)}`))),
+		...(coming.length ? [block("Scheduled", coming, (a, b) => b.day - a.day)] : []),
+		...[...weeks.entries()].sort((a, b) => b[0] - a[0]).map(([, entries]) => {
+			const current = entries.some(entry => entry.date === TODAY)
+			return block(current ? "This week" : `${weekRange(entries.map(entry => entry.day))} ${MONTHS[m - 1]}`, entries, (a, b) => b.day - a.day)
+		}))
+}
+
+function dayLine({ day, date, rows }, top, scope) {
+	const when = h("span", { cls: "when" }, h("small", {}, WEEKDAYS[weekday(date)].slice(0, 3)), h("span", { cls: "num" }, day))
+	if (!rows.length) return h("div", { cls: `line day quiet${date === TODAY ? " now" : ""}` }, when, h("span", { cls: "track" }), h("span", { cls: "what" }, "No spending"))
+	const total = sum(rows)
+	const later = date > TODAY
+	const shown = Math.min(top, Math.max(0, total))
+	const parts = BUDGETS.map(budget => [budget.id, sum(rows.filter(row => row.budget === budget.id))]).filter(part => part[1] > 0)
+	const ratio = total > 0 ? shown / Math.max(total, sum(parts, part => part[1])) : 0
+	const largest = [...rows].sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount))
+	const names = h("p", {}, largest.slice(0, 3).flatMap((row, index) => [index ? ", " : "", h("em", {}, row.title), h("span", { cls: "num" }, ` ${whole(row.amount)}`)]))
+	return h("button", { cls: `line day${date === TODAY ? " now" : ""}`, "aria-label": `${longDate(date)}, ${money(total)}, ${plural(rows.length, "Record")}`, onclick: () => openRecords(date, date, scope) },
+		when,
+		h("span", { cls: "track" }, parts.map(([id, value], index) => h("i", { cls: [later && "later", total > top && index === parts.length - 1 && "cut"].filter(Boolean).join(" "), style: { "--c": `var(--${id})`, "--w": `${((value * ratio) / top) * 100}%` } }))),
+		h("span", { cls: "what" }, names, rows.length > 3 && h("span", { cls: "more" }, `+${rows.length - 3}`)),
+		h("span", { cls: `amount num${total < 0 ? " refund" : ""}` }, money(total)))
+}
+
+function year(scope) {
+	const months = MONTHS.map((name, index) => ({ name, m: index + 1, days: byDay(inMonth(index + 1, scope), index + 1).map(day => sum(day)) }))
+	const top = topOf(months.flatMap(month => month.days))
+	$("#year").style.setProperty("--c", scope === "all" ? "var(--ink)" : `var(--${scope})`)
+	$("#year").replaceChildren(h("h2", {}, String(YEAR)), ...months.map(({ name, m, days }) =>
+		h("button", { "aria-current": state.month === m && "true", "aria-label": `${name}, ${money(sum(days, value => value))}`, onclick: () => go({ month: m }) },
+			h("span", {}, name.slice(0, 3)),
+			h("span", { cls: "strip" }, days.map((value, index) => h("i", { cls: value <= 0 ? "none" : iso(m, index + 1) > TODAY ? "later" : null, style: { "--h": value <= 0 ? "1px" : `${Math.max(6, Math.min(1, value / top) * 100)}%` } }))),
+			h("span", { cls: "num" }, whole(sum(days, value => value))))))
+}
+
+boot()
+</script>
+</body>
+</html>
