@@ -1052,7 +1052,7 @@ const STABLE = new Set(
 	duplicateReview fixDuplicates allocationOutcome pairKey
 	listAccounts searchAccounts getAccount updateAccount ensureAccount createManualAccount
 	amountWith baseAtRate checkedPayment equalShares paymentsIn pricePayments retypedPayments splitPayments unexplained
-	usualRecordCurrency moneyLeft allocationIn baseShare comparedMoney subtractMoney sumMoney positiveMoney
+	usualRecordCurrency moneyLeft allocationIn payRest baseShare comparedMoney subtractMoney sumMoney positiveMoney
 	listBudgets getBudget createBudget updateBudget deleteBudget attachBudgetRecords detachBudgetRecords
 	budgetProgress budgetSpent budgetCategorySpending
 	listMonthlyBudgets upsertMonthlyBudget getMonthlyBudgetAmountSource defaultAmountFor

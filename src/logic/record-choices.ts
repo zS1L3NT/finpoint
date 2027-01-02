@@ -8,6 +8,7 @@ import {
 	canUseDefaultMonthlyBudget,
 	canUseMonthlyBudget,
 } from "@/lib/analytics"
+import { signedAmount } from "@/lib/currencies"
 import type { TreatmentChoice } from "@/types"
 
 export function effectiveTreatment(
@@ -22,7 +23,7 @@ export function resolveRecordChoices(row: RecordRow, category?: CategoryRow) {
 		row.treatment_choice,
 		category?.analytics_treatment,
 	)
-	const monthly_budget_id = canUseMonthlyBudget(analytics_treatment, row.amount)
+	const monthly_budget_id = canUseMonthlyBudget(analytics_treatment, signedAmount(row))
 		? row.monthly_budget_choice.kind === "explicit"
 			? row.monthly_budget_choice.id
 			: row.monthly_budget_choice.kind === "category" &&

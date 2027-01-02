@@ -6,7 +6,7 @@ import MonthlyBudgetBadge from "@/components/monthly-budget-badge"
 import { Badge } from "@/components/ui/badge"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { canUseMonthlyBudget, treatmentLabel } from "@/lib/analytics"
-import { formatMoney, type Money } from "@/lib/currencies"
+import { formatMoney, type Money, signedAmount } from "@/lib/currencies"
 import { locationLabel, partsText, shortParts } from "@/lib/locations"
 import { classForCurrency, cn, formatCurrency } from "@/lib/utils"
 import { comparedMoney } from "@/logic/record-currency"
@@ -147,7 +147,7 @@ function RecordMonthlyBudget({ record, inline = false }: { record: Record; inlin
 				className={className}
 			/>
 		)
-	if (canUseMonthlyBudget(record.analytics_treatment, record.amount))
+	if (canUseMonthlyBudget(record.analytics_treatment, signedAmount(record)))
 		return <MonthlyBudgetBadge name="Unbudgeted" color={null} className={className} />
 	return <span className="shrink-0">{treatmentLabel(record.analytics_treatment)}</span>
 }

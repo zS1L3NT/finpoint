@@ -3,7 +3,8 @@
 // Invariants: Mismatch when Allocations and Expected Payments do not tally, Pending when an allocated
 // Statement is a Pending Statement, Expected while an Expected Payment is left, all stacking;
 // Expected alone is not incomplete (D-046); $0.00 allocated to a $0.00 Record is complete, and a
-// Record with neither Allocations nor Expected Payments is not (D-047).
+// Record with neither Allocations nor Expected Payments is not (D-047); base values decide a Mismatch,
+// but a Record with no base value yet also has to tally in its own currency.
 
 import { type AllocationRow, db, type RecordRow } from "@/data/db"
 import { type ForeignCurrency, formatMoney, type Money } from "@/lib/currencies"
@@ -44,14 +45,23 @@ export function tallyAllocations(
 	return map
 }
 
+const tallies = ({ amount, native_amount }: Money, explained: Money) =>
+	explained.amount === amount &&
+	(!!amount || !native_amount || explained.native_amount === native_amount)
+
 export function isIncompleteRecord(
-	{ amount, expected_payments = [] }: Pick<RecordRow, "amount" | "expected_payments">,
+	{ expected_payments = [], ...record }: Money & Pick<RecordRow, "expected_payments">,
 	tally: AllocationTally = { sum: 0, count: 0, pending: 0 },
 ): boolean {
 	if (tally.count === 0 && !expected_payments.length) return true
 	return (
-		sumMoney([{ amount: tally.sum }, ...expected_payments]).amount !== amount ||
-		tally.pending > 0
+		!tallies(
+			record,
+			sumMoney(
+				[{ amount: tally.sum, native_amount: tally.native }, ...expected_payments],
+				record.currency,
+			),
+		) || tally.pending > 0
 	)
 }
 
@@ -103,7 +113,7 @@ export function incompleteBadges(
 
 	if (hasNoAllocations && !expected.length) {
 		badges.push({ label: "Mismatch", reason: "No Statements allocated yet" })
-	} else if (explained.amount !== amount) {
+	} else if (!tallies({ amount, native_amount }, explained)) {
 		const [done, total] = comparedMoney(explained, { amount, currency, native_amount })
 		badges.push({
 			label: "Mismatch",

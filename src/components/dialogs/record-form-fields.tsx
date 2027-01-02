@@ -32,10 +32,11 @@ import {
 	isForeignCurrency,
 	type Money,
 	sgdAtRate,
+	signedAmount,
 } from "@/lib/currencies"
 import { FIELD_NOTE_COLLAPSE_MOTION, SPRING, TRANSITION } from "@/lib/motion"
 import { cn, round2 } from "@/lib/utils"
-import { paymentsIn, pricePayments } from "@/logic/expected-entry"
+import { baseAtRate, paymentsIn, pricePayments } from "@/logic/expected-entry"
 import type { listMonthlyBudgets } from "@/logic/monthly-budgets"
 import {
 	allocationIn,
@@ -182,6 +183,8 @@ export const RecordFields = withFieldGroup<
 		) => void
 		/** Keeps Amount at the total of the Allocations and Expected Payments. */
 		follows?: boolean
+		/** Keeps the base value at the rate of the Allocations, and empty without one. */
+		fillsBase?: boolean
 		/** Told whether the base value was typed, rather than worked out. */
 		onAmountChange?: (base: boolean) => void
 		autofill?: Autofill
@@ -200,6 +203,7 @@ export const RecordFields = withFieldGroup<
 		rows,
 		onCurrencyChange,
 		follows: keepsTotal,
+		fillsBase,
 		onAmountChange,
 		autofill,
 	}) => {
@@ -235,6 +239,13 @@ export const RecordFields = withFieldGroup<
 		}
 		useEffect(() => {
 			if (follows && differs) takeTotal()
+		})
+		const base =
+			fillsBase && currency && !follows
+				? baseAtRate(native_amount, { amount: 0, currency }, statements)
+				: amount
+		useEffect(() => {
+			if (base !== amount) group.setFieldValue("amount", base)
 		})
 		const changeCurrency = (next?: ForeignCurrency) => {
 			const items = statements.map((item, i) => {
@@ -413,7 +424,8 @@ export const RecordFields = withFieldGroup<
 											total.amount * native > 0
 												? total.amount
 												: sgdAtRate(native, allocated)) ??
-											Math.abs(field.state.value) * (native < 0 ? -1 : 1)
+											(Math.abs(field.state.value) * (native < 0 ? -1 : 1) ||
+												0)
 										field.handleChange(value)
 										group.setFieldValue("native_amount", native)
 										onAmountChange?.(false)
@@ -533,7 +545,7 @@ export const RecordAnalytics = withFieldGroup<
 	render: ({ group, categories, monthlyBudgets, autofill }) => {
 		const treatment = useStore(group.store, state => state.values.treatment)
 		const categoryId = useStore(group.store, state => state.values.category_id)
-		const amount = useStore(group.store, state => state.values.amount)
+		const amount = useStore(group.store, state => signedAmount(state.values))
 		const monthlyBudget = useStore(group.store, state => state.values.monthly_budget)
 		const category = categories
 			.flatMap(category => [category, ...category.children])

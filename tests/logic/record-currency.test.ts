@@ -1,11 +1,14 @@
 import { beforeEach, expect, test } from "bun:test"
 import { db, type StatementRow } from "@/data/db"
 import { exportData } from "@/data/export-import"
+import { getDashboardView } from "@/logic/dashboard"
+import { baseAtRate } from "@/logic/expected-entry"
 import {
 	allocationIn,
 	baseShare,
 	comparedMoney,
 	moneyLeft,
+	payRest,
 	positiveMoney,
 	subtractMoney,
 	sumMoney,
@@ -181,9 +184,6 @@ test("Record in won: refuses a split without its won, or with its won and its ba
 		"statements.0.native_amount": ["Enter a negative KRW amount."],
 	})
 	expect(
-		await validationErrors(createRecord(record("Nothing", 0, -5000, {}, { currency: "KRW" }))),
-	).toEqual({ amount: ["Enter the SGD value."] })
-	expect(
 		await validationErrors(createRecord({ ...dinner(), currency: "XYZ" as unknown as "KRW" })),
 	).toMatchObject({ currency: ["Select a currency."] })
 	expect(await db.records.count()).toBe(0)
@@ -343,6 +343,123 @@ test("Record in won: survives a backup, which refuses a Record or an Allocation 
 	).toBe("This backup contains an invalid Record.")
 })
 
+test("Record without its SGD value: saves the won as typed, stays a Mismatch and survives a backup, until the value is typed", async () => {
+	const id = await createRecord(record("Dinner", 0, -45000, {}))
+	expect(await getRecord(id)).toMatchObject({
+		amount: 0,
+		currency: "KRW",
+		native_amount: -45000,
+		incomplete_reasons: [{ label: "Mismatch", reason: "No Statements allocated yet" }],
+	})
+	const before = await listRecords({ status: "mismatch" })
+	expect(before.map(r => r.id)).toEqual([id])
+
+	await importWorkspace(JSON.stringify(await exportData()))
+	expect(await listRecords({ status: "mismatch" })).toEqual(before)
+
+	await updateRecord(id, record("Dinner", -43.5, -45000, { lockers: [-20.4, -21000] }))
+	expect(await getRecord(id)).toMatchObject({
+		amount: -43.5,
+		native_amount: -45000,
+		incomplete_reasons: [{ label: "Mismatch", reason: "-₩21,000 of -₩45,000 allocated" }],
+	})
+})
+
+test("Record without its SGD value: counts as $0.00 in totals, and keeps its Monthly Budget by the sign of its won", async () => {
+	await db.monthly_budgets.add({
+		id: "meals",
+		name: "Meals",
+		color: "#123456",
+		display_order: 0,
+		archived: false,
+	})
+	await db.categories.update("food", {
+		analytics_treatment: "automatic",
+		default_monthly_budget_id: "meals",
+	})
+	const spent = await createRecord(record("Dinner", 0, -45000, {}))
+	const received = await createRecord(record("Refund", 0, 45000, {}))
+	await createRecord(record("Snacks", -5, -5000, {}))
+	expect((await getRecord(spent)).monthly_budget_id).toBe("meals")
+	expect((await getRecord(received)).monthly_budget_id).toBeNull()
+
+	const { dashboard } = await getDashboardView({ month: "October", year: 2026, scope: "all" })
+	expect(dashboard.summary).toMatchObject({ spending: 5, income: 0 })
+	expect(dashboard.review.incomplete_records).toBe(3)
+})
+
+test("Record without its SGD value: refuses Expected Payments and a Manual Account, which need it", async () => {
+	const payments = [{ id: "alex", person: "Alex", amount: 0, native_amount: 15000 }]
+	expect(
+		await validationErrors(
+			createRecord(record("Dinner", 0, -45000, {}, { expectedPayments: payments })),
+		),
+	).toEqual({ amount: ["Enter the SGD value to save Expected Payments."] })
+
+	await db.accounts.update("card", { origin: "manual" })
+	expect(
+		await validationErrors(
+			createManualRecord("card", {
+				title: "Dinner",
+				people: [],
+				location: null,
+				to_location: null,
+				description: null,
+				datetime: "2026-10-03T12:00",
+				amount: 0,
+				currency: "KRW",
+				native_amount: -45000,
+				category_id: "food",
+				treatment: { kind: "category" },
+				monthly_budget: { kind: "category" },
+			}),
+		),
+	).toEqual({ amount: ["Enter a negative SGD value."] })
+	expect(await db.records.count()).toBe(0)
+})
+
+test("Record without its SGD value: Allocations that come to $0.00 complete it only when their won tally too", async () => {
+	const open = await createRecord(
+		record("Dinner", 0, -45000, { dinner: [-10, -10000], sam: [10, 10000] }),
+	)
+	expect((await getRecord(open)).incomplete_reasons).toEqual([
+		{ label: "Mismatch", reason: "₩0 of -₩45,000 allocated" },
+	])
+	const netted = await createRecord(
+		record("Snacks", 0, -3, { dinner: [-11.5, -11503], alex: [11.5, 11500] }),
+	)
+	expect((await getRecord(netted)).is_incomplete).toBe(false)
+	expect((await listRecords({ is_allocated: false })).map(r => r.id)).toEqual([open])
+})
+
+test("Record without its SGD value: a Statement fills it in at its own rate, and one charged in SGD pays the rest", async () => {
+	const dinner = { amount: 0, currency: "KRW" as const, native_amount: -45000 }
+	const won = (amount: number, native_amount: number) => ({
+		amount,
+		currency: "KRW" as const,
+		native_amount,
+	})
+	const charged = { amount: -20.4, currency: "KRW" as const }
+	const unpriced = { amount: 0, currency: "KRW" as const }
+	expect(baseAtRate(-45000, unpriced, [])).toBe(0)
+	expect(baseAtRate(-45000, unpriced, [won(-43.21, -45000)])).toBe(-43.21)
+	expect(baseAtRate(-45000, unpriced, [won(-30, -30000)])).toBe(-45)
+
+	expect(payRest(dinner, [charged])).toEqual([won(-20.4, -45000)])
+	expect(payRest(dinner, [won(-30, -30000), charged])).toEqual([
+		won(-30, -30000),
+		won(-20.4, -15000),
+	])
+	for (const kept of [
+		[charged, charged],
+		[won(-45, -45000), charged],
+		[{ ...charged, amount: 20.4 }],
+		[won(-30, -30000)],
+	])
+		expect(payRest(dinner, kept)).toEqual(kept)
+	expect(payRest({ amount: -5 }, [{ amount: -5 }])).toEqual([{ amount: -5 }])
+})
+
 test("Record currency: starts in the one foreign currency its Statements use, and in SGD for an exchange", () => {
 	const won = (amount: number) => ({ amount, currency: "KRW" as const, native_amount: amount })
 	expect(usualRecordCurrency([won(-3), { amount: 1 }])).toBe("KRW")
@@ -394,4 +511,5 @@ test("Record currency: totals and differences stay in won only between amounts i
 	expect(comparedMoney(won(5, 5000), { amount: 2 })).toEqual(["$5.00", "$2.00"])
 	expect(positiveMoney(won(-5, -5000))).toEqual(won(5, 5000))
 	expect(positiveMoney(won(5, 5000))).toEqual(won(5, 5000))
+	expect(positiveMoney(won(0, -5000)).native_amount).toBe(5000)
 })

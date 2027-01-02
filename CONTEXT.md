@@ -42,7 +42,7 @@ The currency every total is in, SGD until the user names another in Settings. It
 _Avoid_: Home currency, default currency, primary currency
 
 **Base value**:
-What foreign money cost in the base currency, at the rate the user actually paid. It never comes from an online or market rate.
+What foreign money cost in the base currency, at the rate the user actually paid. It never comes from an online or market rate. A Record without Expected Payments may be saved before it is known: its base value is 0, totals count it as 0, and it is a Mismatch until the user enters the base value or allocates a Statement, whose rate then fills it in. A base value the user entered is never replaced. Statements always have one.
 The interface names it after the currency, such as SGD value.
 _Avoid_: Converted amount, market value, estimate
 

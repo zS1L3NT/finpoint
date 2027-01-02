@@ -1,7 +1,8 @@
 // Owns: Record reads and writes, the Record read model and the Records list filters.
 // Invariants: updateRecord throws ConflictError when storage holds a newer revision than the editor
 // opened; createMatchingRecords is all or none; a Record in another currency holds an amount in it for
-// every Allocation, and Mismatch still compares base values; a new Monthly Budget choice must be
+// every Allocation, and Mismatch still compares base values; its own base value may wait at 0, but
+// Expected Payments and Statements need theirs; a new Monthly Budget choice must be
 // active, but a Record keeps an archived one; an Allocation may run against its Statement and take it
 // over, but a Statement with nothing left takes no new one (D-106); People list by frequency (D-079);
 // a Record's People include everyone in its Expected Payments, and a save replaces them all.
@@ -20,6 +21,7 @@ import {
 	isForeignCurrency,
 	type Money,
 	roundCurrency,
+	signedAmount,
 } from "@/lib/currencies"
 import {
 	type LocationIndex,
@@ -396,7 +398,7 @@ export async function listRecords(filters: RecordFilters = {}) {
 	if (filters.show_unbudgeted)
 		rows = rows.filter(
 			r =>
-				canUseMonthlyBudget(r.analytics_treatment, r.amount) &&
+				canUseMonthlyBudget(r.analytics_treatment, signedAmount(r)) &&
 				r.monthly_budget_id === null,
 		)
 	const totals = (["income", "spending", "contributions", "withdrawals"] as const).filter(
@@ -534,8 +536,10 @@ function validateRecordDraft(draft: RecordDraft) {
 	const amount = v.amount(draft.amount, "amount")
 	const native_amount = currency && v.amount(draft.native_amount, "native_amount")
 	if (currency && !isForeignCurrency(currency)) v.reject("currency", "Select a currency.")
-	else if (native_amount && !amount && !v.errors.amount && !draft.statements.length)
-		v.reject("amount", `Enter the ${baseCurrency()} value.`)
+	const unpricedPayments =
+		!!native_amount && !amount && !draft.statements.length && !!draft.expected_payments?.length
+	if (unpricedPayments && !v.errors.amount)
+		v.reject("amount", `Enter the ${baseCurrency()} value to save Expected Payments.`)
 	const category_id = v.text(draft.category_id, "category_id", "Select a Category.")
 	if (draft.treatment.kind === "explicit")
 		v.oneOf(
@@ -547,7 +551,7 @@ function validateRecordDraft(draft: RecordDraft) {
 	const description = v.nullableText(draft.description)
 	const expected = validateExpectedPayments(
 		v,
-		draft.expected_payments ?? [],
+		unpricedPayments ? [] : (draft.expected_payments ?? []),
 		isForeignCurrency(currency) ? currency : undefined,
 	)
 	const people = [

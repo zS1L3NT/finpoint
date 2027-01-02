@@ -372,6 +372,90 @@ test("Record creator: a bill paid in won is split in won, and Amount follows unt
 	await expect(preview.getByText("89.5% of ₩14,533", { exact: true })).toBeVisible()
 })
 
+/** Opens the creator and types a dinner paid in won, without what it cost in SGD. */
+async function createUnpricedDinner(page: Page) {
+	await seed(page, populatedWith({ ...travelRows(), allocations: [] }))
+	const creator = await openRecordCreator(page)
+	await creator.getByLabel("Title", { exact: true }).fill("Night market")
+	await chooseCategory(page, creator)
+	await select(page, creator, "Record currency", "KRW · South Korean Won")
+	await recordAmount(creator).fill("-21000")
+	await expect(creator.getByLabel("SGD value", { exact: true })).toHaveValue("")
+	await creator.getByLabel("Time", { exact: true }).fill("19:00")
+	await creator.getByRole("button", { name: "Create Record", exact: true }).click()
+	await expect(creator).toHaveCount(0)
+	const record = (await storedRows(page, "records")).find(r => r.title === "Night market")
+	expect(record).toMatchObject({ amount: 0, currency: "KRW", native_amount: -21000 })
+	return String(record?.id)
+}
+
+async function allocateStatement(page: Page, editor: Locator, description: string) {
+	await editor.getByRole("button", { name: "Allocate Statement", exact: true }).click()
+	const sheet = page.getByRole("dialog", { name: "Allocate Statements to Record", exact: true })
+	await sheet.getByLabel("Search Statements").fill(description)
+	await sheet.getByRole("button", { name: new RegExp(description) }).click()
+	await sheet.getByRole("button", { name: "Close", exact: true }).click()
+	await expect(sheet).toHaveCount(0)
+}
+
+test("Record without its SGD value: saves from the creator as a Mismatch, and a Statement charged in SGD completes it", async ({
+	page,
+}) => {
+	const id = await createUnpricedDinner(page)
+	const editor = await openRecordEditor(page, id)
+	await expect(editor.getByText("Mismatch", { exact: true }).first()).toBeVisible()
+	await allocateStatement(page, editor, "Station Lockers")
+	const [amount, share] = await editor.getByLabel("Amount", { exact: true }).all()
+	if (!amount || !share) throw new Error("Expected an Amount and an Allocation")
+	await expect(amount).toHaveValue("-21000")
+	await expect(share).toHaveValue("-21000")
+	await expect(editor.getByText("-$20.16", { exact: true }).first()).toBeVisible()
+	await expect(editor.getByText("Mismatch", { exact: true })).toHaveCount(0)
+
+	// Only part of it on this card: the rest is at the same rate, and still to allocate.
+	await share.fill("-10500")
+	await expect(amount).toHaveValue("-21000")
+	await expect(editor.getByText("-$40.32", { exact: true }).first()).toBeVisible()
+	await expect(editor.getByText("Mismatch", { exact: true }).first()).toBeVisible()
+	await share.fill("-21000")
+	await editor.getByRole("button", { name: "Save changes", exact: true }).click()
+	await expect(editor).toHaveCount(0)
+	expect((await storedRows(page, "records")).find(r => r.id === id)).toMatchObject({
+		amount: -20.16,
+		native_amount: -21000,
+	})
+})
+
+test("Record without its SGD value: one typed later is kept when a Statement is allocated", async ({
+	page,
+}) => {
+	const id = await createUnpricedDinner(page)
+	const editor = await openRecordEditor(page, id)
+	await editor.getByLabel("SGD value", { exact: true }).fill("19.50")
+	await expect(editor.getByLabel("SGD value", { exact: true })).toHaveValue("-$19.50")
+	await allocateStatement(page, editor, "Noodle House")
+	await expect(editor.getByText("-$19.50", { exact: true }).first()).toBeVisible()
+	await expect(editor.getByText("Mismatch", { exact: true }).first()).toBeVisible()
+})
+
+test("Record without its SGD value: the sheet that allocates to it shows what is left in won", async ({
+	page,
+}) => {
+	await createUnpricedDinner(page)
+	await page.goto("/allocator?select=1")
+	await page.getByRole("checkbox", { name: "Select Statement lockers", exact: true }).click()
+	await page.getByRole("button", { name: "Allocate to Incomplete Record", exact: true }).click()
+	const sheet = page.getByRole("dialog", { name: "Allocate to Incomplete Record" })
+	await sheet.getByLabel("Search Records").fill("Night market")
+	const row = sheet.getByRole("button", { name: /Night market/ })
+	await expect(row).toContainText("-₩21,000")
+	await expect(row).toContainText("₩21,000 left")
+	await row.click()
+	const editor = page.getByRole("dialog", { name: "Edit Record", exact: true })
+	await expect(editor.getByText("-$20.16", { exact: true }).first()).toBeVisible()
+	await expect(editor.getByText("Mismatch", { exact: true })).toHaveCount(0)
+})
+
 test("amount fields: a Record's Amount and its Allocations take a click anywhere in the box, keep the sign they show and flip it the same way", async ({
 	page,
 }) => {

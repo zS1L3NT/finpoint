@@ -87,6 +87,9 @@ export const currencySymbol = (currency: Currency) =>
 export const formatNative = ({ currency, native_amount }: Money) =>
 	currency && native_amount !== undefined ? formatCurrency(native_amount, currency) : undefined
 
+/** Money's base value, or its own amount until it has one: only its sign means the same in both. */
+export const signedAmount = ({ amount, native_amount = 0 }: Money) => amount || native_amount
+
 /** Money in its own currency. */
 export const formatMoney = (money: Money) => formatNative(money) ?? formatCurrency(money.amount)
 
