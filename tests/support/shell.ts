@@ -137,3 +137,28 @@ export async function inRow(scope: Page | Locator, link: Locator, text: string) 
 		.evaluateAll(elements => elements.map(element => element.getBoundingClientRect().toJSON()))
 	return boxes.filter(rect => rect.y + rect.height / 2 > top && rect.y + rect.height / 2 < bottom)
 }
+
+/**
+ * Opens a list's filters and returns the panel that holds them: the sidebar docked beside a wide
+ * list, or the sheet elsewhere, which hides the page's roles until `closeFilters`.
+ */
+export async function openFilters(page: Page) {
+	const button = page.getByRole("button", { name: /^Filters/ })
+	await expect(button).toBeVisible()
+	if ((await button.getAttribute("aria-expanded")) !== "true") await button.click()
+	const panel = page
+		.getByRole("dialog", { name: "Filters", exact: true })
+		.or(page.getByRole("complementary", { name: "Filters", exact: true }))
+	await expect(panel).toBeVisible()
+	await settle(page)
+	return panel
+}
+
+export async function closeFilters(page: Page) {
+	await page.getByRole("button", { name: "Close filters", exact: true }).click()
+	await expect(page.getByRole("button", { name: "Close filters", exact: true })).toHaveCount(0)
+}
+
+/** The chips above a list that name its active filters. */
+export const activeFilters = (page: Page) =>
+	page.getByRole("list", { name: "Active filters", exact: true }).getByRole("listitem")

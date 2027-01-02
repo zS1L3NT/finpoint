@@ -1070,7 +1070,7 @@ const STABLE = new Set(
 	subscribeSyncEvents syncPresentation runManualDrive setSyncPaused startAutoSync resetSyncDisplay importWorkspace
 	clearWorkspace loadDemoWorkspace countWorkspaceRows hasWorkspaceActivity
 	paginateItems parsePage parsePageSize PAGE_SIZES MAX_PAGE_SIZE parseFilters rawParams presentParams
-	clearParams countFilters RECORD_FILTERS STATEMENT_FILTERS ALLOCATOR_FILTERS MONTHLY_FILTERS
+	clearParams countFilters countPanelFilters RECORD_FILTERS STATEMENT_FILTERS ALLOCATOR_FILTERS MONTHLY_FILTERS
 	ValidationError deleteFailureMessage`.split(/\s+/),
 )
 

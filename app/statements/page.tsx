@@ -11,7 +11,7 @@ import PageHeader from "@/components/layout/page-header"
 import PaginatedDataTable from "@/components/table/paginated-data-table"
 import { byDay } from "@/components/table/row-groups"
 import { useStatementColumns, useStatementMobileRow } from "@/components/table/statement-columns"
-import StatementFilterBar from "@/components/table/statement-filter-bar"
+import { useStatementFilters } from "@/components/table/statement-filters"
 import { Button } from "@/components/ui/button"
 import { useHistory } from "@/history"
 import { useCloseWhenUnlinked } from "@/hooks/use-close-when-unlinked"
@@ -121,18 +121,17 @@ export default function StatementsPage() {
 		onOpen: setOpenStatement,
 		grouped: true,
 	})
+	const listFilters = useStatementFilters(
+		STATEMENT_FILTERS,
+		accounts ?? [],
+		"statements_date_range",
+	)
 	const tableHeader = useMemo(
 		() => ({
 			query,
 			onQueryChange: handleQueryChange,
 			searchPlaceholder: "Search descriptions...",
-			filters: (
-				<StatementFilterBar
-					spec={STATEMENT_FILTERS}
-					accounts={accounts ?? []}
-					dateRangeId="statements_date_range"
-				/>
-			),
+			filters: listFilters,
 			actions: (
 				<StatementEntryDialog
 					accounts={selectableAccounts(accounts ?? [])}
@@ -146,7 +145,7 @@ export default function StatementsPage() {
 				/>
 			),
 		}),
-		[query, handleQueryChange, accounts, isCreatingStatement],
+		[query, handleQueryChange, listFilters, accounts, isCreatingStatement],
 	)
 	const tableFooter = useMemo(
 		() => ({

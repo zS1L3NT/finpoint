@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { UiIcon as IconifyIcon } from "@/components/icon"
-import { FilterField, filterControlClass } from "@/components/table/filter-bar"
+import { FilterSection, filterTriggerClass } from "@/components/table/filter-controls"
 import { Button } from "@/components/ui/button"
 import {
 	Command,
@@ -94,7 +94,7 @@ export default function LocationFilter({
 	}
 
 	return (
-		<FilterField name="Location" active={!!selected} onClear={() => onChange(null)}>
+		<FilterSection name="Location" active={!!selected} onReset={() => onChange(null)}>
 			<Popover
 				open={open}
 				onOpenChange={next => {
@@ -107,10 +107,7 @@ export default function LocationFilter({
 						<Button
 							type="button"
 							variant="outline"
-							className={cn(
-								"grid w-full grid-cols-[1rem_minmax(0,1fr)_1rem] items-center",
-								filterControlClass(!!selected),
-							)}
+							className={filterTriggerClass(!!selected)}
 						/>
 					}
 				>
@@ -125,8 +122,7 @@ export default function LocationFilter({
 					</span>
 					<IconifyIcon
 						icon="lucide:chevron-down"
-						data-filter-chevron
-						className="justify-self-end"
+						className="justify-self-end text-muted-foreground"
 					/>
 				</PopoverTrigger>
 				<PopoverContent
@@ -182,7 +178,7 @@ export default function LocationFilter({
 					</Command>
 				</PopoverContent>
 			</Popover>
-		</FilterField>
+		</FilterSection>
 	)
 }
 

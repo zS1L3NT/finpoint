@@ -12,10 +12,9 @@ import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
 import {
 	ClearFiltersButton,
-	FilterBar,
 	FilterSelect,
 	filterControlClass,
-} from "@/components/table/filter-bar"
+} from "@/components/table/filter-controls"
 import PaginationFooter from "@/components/table/pagination-footer"
 import { formatRowTime } from "@/components/table/record-columns"
 import { dayLabel } from "@/components/table/row-groups"
@@ -215,9 +214,8 @@ export default function FixDuplicatesPage() {
 								onChange={event => updateQuery(event.target.value)}
 							/>
 						</div>
-						<FilterBar>
+						<div className="flex items-center gap-2">
 							<FilterSelect
-								name="Account"
 								icon="lucide:landmark"
 								label="Filter Account"
 								value={accountId || null}
@@ -231,10 +229,10 @@ export default function FixDuplicatesPage() {
 								))}
 							</FilterSelect>
 							<ClearFiltersButton
-								count={filterCount}
+								disabled={!filterCount}
 								onClear={() => updateParams({ query: null, account_id: null })}
 							/>
-						</FilterBar>
+						</div>
 						<ToggleGroup
 							type="single"
 							aria-label="Duplicate view"

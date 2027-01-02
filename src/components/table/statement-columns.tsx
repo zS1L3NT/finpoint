@@ -5,7 +5,7 @@ import { UiIcon as IconifyIcon } from "@/components/icon"
 import { formatRowTime } from "@/components/table/record-columns"
 import { Badge } from "@/components/ui/badge"
 import { formatMoney } from "@/lib/currencies"
-import { classForCurrency, cn, formatCurrency, round2 } from "@/lib/utils"
+import { classForCurrency, cn, formatCurrency, pluralize, round2 } from "@/lib/utils"
 import { moneyLeft, positiveMoney } from "@/logic/record-currency"
 import { isOverAllocated } from "@/logic/statement-enrichment"
 import { pathAllocatorDuplicates, pathAllocatorPending, pathStatement } from "@/routes"
@@ -68,6 +68,12 @@ export function StatementBadges({
 	)
 }
 
+function statementAllocationLabel(statement: Statement) {
+	return statement.allocation_count > 0
+		? pluralize(statement.allocation_count, "Allocation")
+		: "Unallocated"
+}
+
 function StatementAmount({
 	statement,
 	amount,
@@ -76,29 +82,32 @@ function StatementAmount({
 	amount: StatementTableOptions["amount"]
 }) {
 	const allocable = round2(statement.allocable_amount)
+	const baseValue = statement.currency ? formatCurrency(statement.amount) : null
+	const over = amount !== "allocated" && isOverAllocated(statement.amount, allocable)
+	const note =
+		amount === "allocated"
+			? `${formatMoney(statement.pivot ?? { amount: 0 })} here`
+			: over
+				? `${formatMoney(positiveMoney(moneyLeft(statement)))} over`
+				: allocable !== statement.amount && (amount === "allocable" || allocable !== 0)
+					? allocable === 0
+						? "Fully allocated"
+						: `${formatMoney(moneyLeft(statement))} left`
+					: null
 	return (
 		<span className="grid justify-items-end gap-0.5 text-right">
 			<span className={cn("font-medium tabular-nums", classForCurrency(statement.amount))}>
 				{formatMoney(statement)}
 			</span>
-			{statement.currency ? (
-				<span className="text-[0.6875rem] text-muted-foreground tabular-nums">
-					{formatCurrency(statement.amount)}
-				</span>
-			) : null}
-			{amount === "allocated" ? (
-				<span className="text-[0.6875rem] text-muted-foreground tabular-nums">
-					{formatMoney(statement.pivot ?? { amount: 0 })} here
-				</span>
-			) : isOverAllocated(statement.amount, allocable) ? (
-				<span className="text-[0.6875rem] font-medium text-foreground tabular-nums">
-					{formatMoney(positiveMoney(moneyLeft(statement)))} over
-				</span>
-			) : allocable !== statement.amount && (amount === "allocable" || allocable !== 0) ? (
-				<span className="text-[0.6875rem] text-muted-foreground tabular-nums">
-					{allocable === 0
-						? "Fully allocated"
-						: `${formatMoney(moneyLeft(statement))} left`}
+			{baseValue || note ? (
+				<span className="text-[0.6875rem] whitespace-nowrap text-muted-foreground tabular-nums">
+					{baseValue}
+					{baseValue && note ? " · " : null}
+					{note ? (
+						<span className={over ? "font-medium text-foreground" : undefined}>
+							{note}
+						</span>
+					) : null}
 				</span>
 			) : null}
 		</span>
@@ -154,7 +163,11 @@ export function useStatementColumns<TStatement extends StatementRow>({
 								<IconifyIcon icon="lucide:landmark" className="size-3 shrink-0" />
 								{row.original.account.name}
 							</p>
-						) : null}
+						) : (
+							<p className="truncate text-xs text-muted-foreground">
+								{statementAllocationLabel(row.original)}
+							</p>
+						)}
 					</div>
 				),
 			},
@@ -205,7 +218,12 @@ export function useStatementMobileRow<TStatement extends StatementRow>({
 									showUnallocated={amount !== "allocable"}
 								/>
 								<span className="truncate">
-									{[showAccount ? statement.account.name : null, time]
+									{[
+										showAccount
+											? statement.account.name
+											: statementAllocationLabel(statement),
+										time,
+									]
 										.filter(Boolean)
 										.join(" · ")}
 								</span>

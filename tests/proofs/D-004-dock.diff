@@ -1,0 +1,11 @@
+--- a/src/components/table/filter-sidebar.tsx
++++ b/src/components/table/filter-sidebar.tsx
+@@ -45,7 +45,7 @@
+ 		setIsRailOpen(localStorage.getItem(STORAGE_KEY) !== "closed")
+ 		const measure = () => {
+ 			const root = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+-			const fits = element.clientWidth >= DOCKED_REM * (root || 16)
++			const fits = false
+ 			setDocked(fits)
+ 			if (fits) setIsSheetOpen(false)
+ 		}

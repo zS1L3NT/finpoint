@@ -33,7 +33,7 @@ What fails when a rule is broken. *review* means nothing mechanical checks it, s
 | Comments only for external constraints, public contracts, compatibility and licenses | *review* (the no-comments pass) | nothing: whether a comment explains our own code needs judgment |
 | `isOpen`/`setIsOpen`, declaration order | *review* | nothing: a prop named `open` is not always a dialog's (a `SelectionBar` has one), a prop name needs the meaning of the prop, and order is relative to the neighbours |
 | Logic functions read validate, persist, return; form dialogs use `useApiFormErrors` | *review* | nothing: the order is the shape of a function body, and the Record creator and editor handle errors themselves on purpose |
-| Clear filters is a quiet ghost button (D-005) | `lint/D-005.grit` | `variant="destructive"`, or Clear without `variant="ghost"`, in `src/components/table/filter-bar.tsx` |
+| Clear filters is a quiet ghost button (D-005) | `lint/D-005.grit` | `variant="destructive"`, or Clear without `variant="ghost"`, in `src/components/table/filter-controls.tsx` or `filter-sidebar.tsx` |
 | No `SidebarRail` (D-013) | `lint/D-013.grit` | it is imported or rendered in `app/` or `src/` |
 | Records are incomplete, never pending (D-025) | `lint/D-025.grit` | UI text says "pending Record" |
 | Card descriptions are one short line, with no totals or instructions (D-039) | `lint/D-039.grit`; line length and other totals/instructions: *review* | a `CardDescription` holds digits or click, tap, select, hover or hold |

@@ -1,6 +1,6 @@
 --- a/app/accounts/page.tsx
 +++ b/app/accounts/page.tsx
-@@ -52,6 +52,7 @@
+@@ -53,6 +53,7 @@
  					query={typed}
  					onQueryChange={handleQueryChange}
  					searchPlaceholder="Search Accounts..."
@@ -10,7 +10,7 @@
  							<AccountDialog
 --- a/src/components/table/pagination-header.tsx
 +++ b/src/components/table/pagination-header.tsx
-@@ -4,6 +4,7 @@
+@@ -4,12 +4,14 @@
  import { cn } from "@/lib/utils"
  
  export default function PaginationHeader({
@@ -18,21 +18,20 @@
  	query,
  	onQueryChange,
  	searchPlaceholder,
-@@ -11,6 +12,7 @@
+ 	filtersButton,
  	actions,
- 	className,
  }: {
 +	loading?: boolean
  	query: string
  	onQueryChange: (value: string) => void
  	searchPlaceholder: string
-@@ -34,6 +36,9 @@
- 						value={query}
- 						onChange={e => onQueryChange(e.target.value)}
- 					/>
-+					{loading ? (
-+						<img alt="" width="320" height="24" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='24'%3E%3Crect y='2' width='320' height='6' rx='3' fill='%23888'/%3E%3Crect y='16' width='240' height='6' rx='3' fill='%23888'/%3E%3C/svg%3E" />
-+					) : null}
- 				</div>
+@@ -32,6 +34,9 @@
+ 					value={query}
+ 					onChange={e => onQueryChange(e.target.value)}
+ 				/>
++				{loading ? (
++					<img alt="" width="320" height="24" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='24'%3E%3Crect y='2' width='320' height='6' rx='3' fill='%23888'/%3E%3Crect y='16' width='240' height='6' rx='3' fill='%23888'/%3E%3C/svg%3E" />
++				) : null}
+ 			</div>
  
- 				{actions ? (
+ 			{filtersButton || actions ? (

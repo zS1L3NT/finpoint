@@ -14,7 +14,7 @@ import RecordSearchSheet from "@/components/sheets/record-search"
 import PaginatedDataTable from "@/components/table/paginated-data-table"
 import { byDay, dayLabel } from "@/components/table/row-groups"
 import { useStatementColumns, useStatementMobileRow } from "@/components/table/statement-columns"
-import StatementFilterBar from "@/components/table/statement-filter-bar"
+import { useStatementFilters } from "@/components/table/statement-filters"
 import { useTableSelection } from "@/components/table/use-table-selection"
 import { Button } from "@/components/ui/button"
 import WorkflowTabs from "@/components/workflow-tabs"
@@ -38,6 +38,7 @@ export default function AllocatorPage() {
 	const { query, pageSize, paginate, handleQueryChange } = usePaginatedTableState()
 
 	const accounts = useLiveQuery(() => listAccounts(), []) ?? []
+	const listFilters = useStatementFilters(ALLOCATOR_FILTERS, accounts, "allocator_date_range")
 	const categories = useLiveQuery(() => listCategories(), []) ?? []
 	const statementsQuery = useLiveQuery(
 		() => listStatements({ ...filters, query: query || null, is_unallocated: true }),
@@ -127,14 +128,7 @@ export default function AllocatorPage() {
 						query,
 						onQueryChange: handleQueryChange,
 						searchPlaceholder: "Search descriptions...",
-						filters: (
-							<StatementFilterBar
-								spec={ALLOCATOR_FILTERS}
-								accounts={accounts}
-								dateRangeId="allocator_date_range"
-							/>
-						),
-						className: "gap-2",
+						filters: listFilters,
 					}}
 					footer={{
 						summary: `${selectedStatements.length ? `${selectedStatements.length} selected. ` : ""}Showing ${paginated.data.length} of ${pluralize(paginated.total, "Statement")}.`,

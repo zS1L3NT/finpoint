@@ -1,21 +1,13 @@
 "use client"
 
-import { useId, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { UiIcon as IconifyIcon } from "@/components/icon"
-import { FilterField, filterControlClass } from "@/components/table/filter-bar"
+import { FilterSection, filterTriggerClass } from "@/components/table/filter-controls"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Separator } from "@/components/ui/separator"
-import {
-	Sheet,
-	SheetContent,
-	SheetDescription,
-	SheetHeader,
-	SheetTitle,
-	SheetTrigger,
-} from "@/components/ui/sheet"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { baseCurrency, currencySymbol } from "@/lib/currencies"
@@ -71,7 +63,10 @@ function upperBound(draft: Draft) {
 	return Number(draft.comparison === "between" ? draft.to : draft.from)
 }
 
-function describe(draft: Draft) {
+/** The chosen amounts in words, such as "Paid ≥ $50.00"; null when none are. */
+export function describeAmounts(value: AmountRange) {
+	if (value.min === null && value.max === null) return null
+	const draft = readRange(value)
 	if (draft.direction !== "both" && upperBound(draft) === 0) return `Exactly ${formatCurrency(0)}`
 	const from = formatCurrency(Number(draft.from))
 	const to = formatCurrency(Number(draft.to))
@@ -93,7 +88,12 @@ export default function AmountFilter({
 	const isMobile = useIsMobile()
 	const [open, setOpen] = useState(false)
 	const [draft, setDraft] = useState(() => readRange(value))
-	const selected = value.min !== null || value.max !== null
+	const text = describeAmounts(value)
+	const trigger = useRef<HTMLButtonElement>(null)
+	const inline = useRef<HTMLDivElement>(null)
+	useEffect(() => {
+		if (open) inline.current?.scrollIntoView({ block: "nearest" })
+	}, [open])
 	const both = draft.direction === "both"
 	const range = both || draft.comparison === "between"
 	const valid = [draft.from, ...(range ? [draft.to] : [])].every(
@@ -112,6 +112,10 @@ export default function AmountFilter({
 	}
 	const changeAmount = (field: "from" | "to", amount: string) => {
 		if (/^\d*(?:\.\d{0,2})?$/.test(amount)) setDraft({ ...draft, [field]: amount })
+	}
+	const close = () => {
+		setOpen(false)
+		trigger.current?.focus()
 	}
 	const apply = () => {
 		if (!valid || reversed) return
@@ -138,30 +142,22 @@ export default function AmountFilter({
 					: { min, max },
 			)
 		}
-		setOpen(false)
+		close()
 	}
 	const clear = () => {
 		onChange({ min: null, max: null })
-		setOpen(false)
+		close()
 	}
 
-	const triggerClassName = cn(
-		"grid w-full grid-cols-[1rem_minmax(0,1fr)_1rem] items-center",
-		filterControlClass(selected),
-	)
 	const triggerContent = (
 		<>
 			<IconifyIcon icon="lucide:dollar-sign" className="justify-self-start" />
-			<span
-				className="truncate text-left"
-				title={selected ? describe(readRange(value)) : undefined}
-			>
-				{selected ? describe(readRange(value)) : "Any amount"}
+			<span className="truncate text-left" title={text ?? undefined}>
+				{text ?? "Any amount"}
 			</span>
 			<IconifyIcon
 				icon="lucide:chevron-down"
-				data-filter-chevron
-				className="justify-self-end"
+				className="justify-self-end text-muted-foreground"
 			/>
 		</>
 	)
@@ -272,7 +268,7 @@ export default function AmountFilter({
 			</FieldGroup>
 			<Separator />
 			<div className="flex items-center justify-between gap-2 px-3 py-2">
-				<Button type="button" variant="ghost" disabled={!selected} onClick={clear}>
+				<Button type="button" variant="ghost" disabled={text === null} onClick={clear}>
 					Clear
 				</Button>
 				<Button type="submit" disabled={!valid || reversed}>
@@ -282,57 +278,51 @@ export default function AmountFilter({
 		</form>
 	)
 
-	// A bottom sheet on phones: an anchored popover jumps around when the
-	// on-screen keyboard resizes the viewport.
-	if (isMobile) {
-		return (
-			<FilterField
-				name="amount"
-				active={selected}
-				onClear={() => onChange({ min: null, max: null })}
-			>
-				<Sheet open={open} onOpenChange={changeOpen}>
-					<SheetTrigger asChild>
-						<Button type="button" variant="outline" className={triggerClassName}>
-							{triggerContent}
-						</Button>
-					</SheetTrigger>
-					<SheetContent side="bottom" className="max-h-[85svh] gap-0 rounded-t-xl">
-						<SheetHeader className="border-b px-3 py-3">
-							<SheetTitle>Filter by amount</SheetTitle>
-							<SheetDescription className="sr-only">
-								Choose a direction and an amount range.
-							</SheetDescription>
-						</SheetHeader>
-						<div className="overflow-y-auto pb-[env(safe-area-inset-bottom)]">
-							{form}
-						</div>
-					</SheetContent>
-				</Sheet>
-			</FilterField>
-		)
-	}
-
 	return (
-		<FilterField
+		<FilterSection
 			name="amount"
-			active={selected}
-			onClear={() => onChange({ min: null, max: null })}
+			active={text !== null}
+			onReset={() => onChange({ min: null, max: null })}
 		>
-			<Popover open={open} onOpenChange={changeOpen}>
-				<PopoverTrigger
-					render={<Button type="button" variant="outline" className={triggerClassName} />}
-				>
-					{triggerContent}
-				</PopoverTrigger>
-				<PopoverContent
-					align="start"
-					variant="filter"
-					className="w-[min(20rem,calc(100vw-1rem))] overflow-hidden"
-				>
-					{form}
-				</PopoverContent>
-			</Popover>
-		</FilterField>
+			{isMobile ? (
+				// Inside the filter sheet, never a second sheet over it: an anchored popover jumps
+				// around when the on-screen keyboard resizes the viewport.
+				<div ref={inline} className="flex flex-col gap-2">
+					<Button
+						ref={trigger}
+						type="button"
+						variant="outline"
+						className={filterTriggerClass(text !== null)}
+						aria-expanded={open}
+						onClick={() => changeOpen(!open)}
+					>
+						{triggerContent}
+					</Button>
+					{open ? <div className="rounded-xl border">{form}</div> : null}
+				</div>
+			) : (
+				<Popover open={open} onOpenChange={changeOpen}>
+					<PopoverTrigger
+						ref={trigger}
+						render={
+							<Button
+								type="button"
+								variant="outline"
+								className={filterTriggerClass(text !== null)}
+							/>
+						}
+					>
+						{triggerContent}
+					</PopoverTrigger>
+					<PopoverContent
+						align="start"
+						variant="filter"
+						className="w-[min(20rem,calc(100vw-1rem))] overflow-hidden"
+					>
+						{form}
+					</PopoverContent>
+				</Popover>
+			)}
+		</FilterSection>
 	)
 }

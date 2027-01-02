@@ -1,7 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks"
 import { useEffect, useState } from "react"
 import { UiIcon as IconifyIcon } from "@/components/icon"
-import { filterControlClass } from "@/components/table/filter-bar"
+import { filterControlClass } from "@/components/table/filter-controls"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {

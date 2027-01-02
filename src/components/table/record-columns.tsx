@@ -161,29 +161,39 @@ function RecordAmountCell({
 	money: Money
 	showAllocated: boolean
 }) {
+	const baseValue = money.currency ? formatCurrency(money.amount) : null
+	const allocated =
+		showAllocated && record.allocated_amount !== record.amount
+			? `${
+					comparedMoney(
+						{
+							amount: record.allocated_amount,
+							currency: record.currency,
+							native_amount: record.allocated_native_amount,
+						},
+						record,
+					)[0]
+				} allocated`
+			: null
 	return (
 		<span className="grid justify-items-end gap-0.5 text-right">
 			<span className={cn("font-medium tabular-nums", classForCurrency(money.amount))}>
 				{formatMoney(money)}
 			</span>
-			{money.currency ? (
-				<span className="text-[0.6875rem] text-muted-foreground tabular-nums">
-					{formatCurrency(money.amount)}
-				</span>
-			) : null}
-			{showAllocated && record.allocated_amount !== record.amount ? (
-				<span className="hidden text-[0.6875rem] text-muted-foreground tabular-nums sm:block">
-					{
-						comparedMoney(
-							{
-								amount: record.allocated_amount,
-								currency: record.currency,
-								native_amount: record.allocated_native_amount,
-							},
-							record,
-						)[0]
-					}{" "}
-					allocated
+			{baseValue || allocated ? (
+				<span
+					className={cn(
+						"text-[0.6875rem] whitespace-nowrap text-muted-foreground tabular-nums",
+						!baseValue && "hidden sm:block",
+					)}
+				>
+					{baseValue}
+					{allocated ? (
+						<span className={baseValue ? "hidden sm:inline" : undefined}>
+							{baseValue ? " · " : null}
+							{allocated}
+						</span>
+					) : null}
 				</span>
 			) : null}
 		</span>
@@ -321,14 +331,9 @@ export function useRecordMobileRow<TRecord extends RecordRow>({
 								<RecordTitle record={record} onOpen={onOpen} />
 								{isMobile ? null : status}
 							</p>
-							{isMobile && record.incomplete_reasons.length > 1 ? status : null}
 							<RecordDetails
 								record={record}
-								status={
-									isMobile && record.incomplete_reasons.length === 1
-										? status
-										: null
-								}
+								status={isMobile ? status : null}
 								details={[record.subtitle, formatRowTime(record.datetime, grouped)]
 									.filter(Boolean)
 									.join(" · ")}

@@ -5,7 +5,7 @@ The Records and Statements pages list rows with filters, search and paging. A ro
 ## Sub-features
 
 - `list-rows` opens a row from any click on it, and shows amounts, badges and the Monthly Budget on the second line.
-- `list-filters` keeps filters, search and page in the URL (`parse*Filters`, `FilterSpec`), and counts and clears them.
+- `list-filters` keeps filters, search and page in the URL (`parse*Filters`, `FilterSpec`), and counts, resets and clears them from the filter sidebar: docked from 1,504 px wide with the navigation open, a sheet below that, so `tests/support/shell.ts` `openFilters` opens either.
 - `list-paging` offers 25, 50 and 100 rows per page, with the default set in Settings.
 - `preview` shows the Record or Statement preview, its facts and its Allocations.
 - `record-form` creates and edits a Record: fields, suggestions, Mismatch note and Allocation cards.

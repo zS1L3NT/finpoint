@@ -5,7 +5,7 @@ import { fixture, IDS, type Row } from "../fixtures"
 import { expect, seed, test } from "../support/browser"
 import { expectModalMotion } from "../support/modal-motion"
 import { fact, populatedWith, select, storedRows } from "../support/record-editing"
-import { box } from "../support/shell"
+import { box, openFilters } from "../support/shell"
 import { rowText, statement, statementLink, toasts } from "../support/workflows"
 
 const pending = statement(IDS.statements.pending)
@@ -403,7 +403,8 @@ test("Closed Accounts: their Statements stay off the Statements list, and Accoun
 	const main = page.getByRole("main")
 	const oneCard = page.getByRole("option", { name: "One Card", exact: true })
 	const openAccounts = async () => {
-		await main
+		if (/\/(statements|allocator)(\?|$)/.test(page.url())) await openFilters(page)
+		await page
 			.getByRole("combobox")
 			.filter({ hasText: /All Accounts|One Card/ })
 			.click()

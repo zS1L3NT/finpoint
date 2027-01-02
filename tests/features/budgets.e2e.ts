@@ -30,7 +30,7 @@ import {
 	releaseReads,
 	storedRows,
 } from "../support/record-editing"
-import { box, openRecord, settle } from "../support/shell"
+import { box, openFilters, openRecord, settle } from "../support/shell"
 
 const MANUAL = `/budgets/${IDS.budgets.manual}`
 const AUTOMATIC = `/budgets/${IDS.budgets.automatic}`
@@ -348,7 +348,9 @@ test("archived Monthly Budgets: a Category default, a rule action and a Records 
 	)
 	await expect(rule.getByLabel("Monthly Budget", { exact: true })).toContainText("Travel")
 	await page.goto(`/records?monthly_budget_id=${IDS.monthlyBudgets.travelArchived}`)
-	await expect(page.getByRole("combobox").filter({ hasText: /^Travel$/ })).toBeVisible()
+	await expect(
+		(await openFilters(page)).getByRole("radio", { name: "Travel", exact: true }),
+	).toBeChecked()
 })
 
 // ---------------------------------------------------------------------------------------------

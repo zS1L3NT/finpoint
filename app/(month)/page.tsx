@@ -19,7 +19,7 @@ import { MonthHeaderPortal } from "@/components/layout/month-header-slot"
 import { Metric as DashboardMetric, type Delta, MetricGrid } from "@/components/metric"
 import MonthlyBudgetBadge from "@/components/monthly-budget-badge"
 import RecordsSheet from "@/components/sheets/records-sheet"
-import { FILTER_CONTROL_CLASS } from "@/components/table/filter-bar"
+import { FILTER_CONTROL_CLASS } from "@/components/table/filter-controls"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {

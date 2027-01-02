@@ -1,13 +1,11 @@
-diff --git a/src/components/form/date-range.tsx b/src/components/form/date-range.tsx
-index b2afadf0..e428b419 100644
---- a/src/components/form/date-range.tsx
-+++ b/src/components/form/date-range.tsx
-@@ -92,7 +92,7 @@ export default function DateRange({
- 						>
- 							<IconifyIcon icon="lucide:calendar-range" data-icon="inline-start" />
- 							<span
--								className="min-w-0 flex-1 truncate pr-4 text-left"
-+								className="min-w-0 flex-1 pr-4 text-left"
- 								title={selected?.from ? formatRange(selected) : undefined}
- 							>
- 								{selected?.from ? formatRange(selected) : placeholder}
+--- a/src/components/table/amount-filter.tsx
++++ b/src/components/table/amount-filter.tsx
+@@ -152,7 +152,7 @@
+ 	const triggerContent = (
+ 		<>
+ 			<IconifyIcon icon="lucide:dollar-sign" className="justify-self-start" />
+-			<span className="truncate text-left" title={text ?? undefined}>
++			<span className="overflow-hidden whitespace-nowrap text-left" title={text ?? undefined}>
+ 				{text ?? "Any amount"}
+ 			</span>
+ 			<IconifyIcon

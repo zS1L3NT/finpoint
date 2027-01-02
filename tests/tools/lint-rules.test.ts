@@ -73,7 +73,7 @@ const fixture = (id: string) => fixtureFile(`${id}.tsx`)
 
 /** One rule: the file today that its fixture's code came from, and the fixture when it is not `<id>.tsx`. */
 const RULES: { id: string; file: string; fixture?: string }[] = [
-	{ id: "D-005", file: "src/components/table/filter-bar.tsx" },
+	{ id: "D-005", file: "src/components/table/filter-controls.tsx" },
 	{ id: "D-013", file: "src/components/layout/app-sidebar.tsx" },
 	{ id: "D-025", file: "app/(month)/page.tsx" },
 	{ id: "D-039", file: "app/(month)/page.tsx" },
@@ -109,7 +109,7 @@ const WRITTEN: {
 }[] = [
 	{
 		id: "D-005",
-		path: "src/components/table/filter-bar.tsx",
+		path: "src/components/table/filter-controls.tsx",
 		title: "a destructive variant is caught in every JSX spelling",
 		cases: [
 			{
