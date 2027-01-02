@@ -18,6 +18,7 @@ import {
 	inScope,
 	type LoadedTables,
 	type ScopedMonth,
+	UNBUDGETED,
 } from "@/logic/dashboard-tables"
 
 export type CashflowHistoryMonth = {
@@ -180,7 +181,7 @@ function forecastBudgets(
 				contribution(r.analytics_treatment, r.amount).spending !== 0,
 		)
 	) {
-		budgets.push({ id: "unbudgeted", name: "Unbudgeted", color: "#94a3b8" })
+		budgets.push(UNBUDGETED)
 	}
 	budgets.sort(
 		(a, b) =>
@@ -290,7 +291,7 @@ export function getMonthlyBudgetDaily(
 		.filter(b => spent.has(b.id))
 		.map(b => ({ id: b.id, name: b.name, color: b.color }))
 	if (unbudgeted.size > 0) {
-		monthlyBudgets.push({ id: "unbudgeted", name: "Unbudgeted", color: "#94a3b8" })
+		monthlyBudgets.push(UNBUDGETED)
 	}
 
 	const rows = Array.from({ length: Math.max(daysInMonth, 1) }, (_, i) => {

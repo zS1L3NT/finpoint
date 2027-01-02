@@ -166,7 +166,7 @@ test("Category trend: a covered month with no spending reads No spending, and mo
 			],
 		}),
 	)
-	await page.goto("/?month=October&year=2026")
+	await page.goto("/?month=October&year=2026&view=summary")
 	const main = page.getByRole("main")
 	// July is covered and has no Records, so it is a real zero, not an unknown.
 	await expect(main.getByText("No spending", { exact: true }).first()).toBeVisible()
@@ -174,7 +174,7 @@ test("Category trend: a covered month with no spending reads No spending, and mo
 	await main.getByText(/^\d+ months? unavailable$/).click()
 	await expect(main.getByText("No recorded activity; coverage unknown").first()).toBeVisible()
 	// The archived Travel budget has no spending in any covered month.
-	await page.goto("/?month=October&year=2026&scope=t1-mb-travel")
+	await page.goto("/?month=October&year=2026&scope=t1-mb-travel&view=summary")
 	await expect(
 		main.getByText("No spending in the available months.", { exact: true }),
 	).toBeVisible()

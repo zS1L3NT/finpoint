@@ -11,14 +11,12 @@ import { MonthPicker } from "@/components/ui/monthpicker"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import ValueSwap from "@/components/value-swap"
 import { useHistory } from "@/history"
-import { useMonthParams } from "@/hooks/use-month-params"
-import { armMonthTransition } from "@/hooks/use-month-transition"
-import { useUrlParams } from "@/hooks/use-url-params"
+import { useChangeMonth, useMonthParams } from "@/hooks/use-month-params"
 import { baseCurrency } from "@/lib/currencies"
 
 export default function MonthLayout({ children }: { children: React.ReactNode }) {
 	const { month, year, date } = useMonthParams()
-	const { params, setParams } = useUrlParams()
+	const changeMonth = useChangeMonth()
 	const { latest, isNavigatingBack, navigateBack } = useHistory()
 	const back = latest
 	const [hydrated, setHydrated] = useState(false)
@@ -32,17 +30,6 @@ export default function MonthLayout({ children }: { children: React.ReactNode })
 	const isCurrent = date.hasSame(today, "month")
 	const isFuture = date.startOf("month") > today.startOf("month")
 	const subtitle = `${isCurrent ? `Through ${today.toFormat("d MMM")}` : isFuture ? "Future month" : "Full month"} · ${baseCurrency()} · Based on Record dates`
-
-	const changeMonth = (next: DateTime) => {
-		if (next.hasSame(date, "month")) return
-		armMonthTransition(next > date ? 1 : -1)
-		setParams({
-			...Object.fromEntries([...params.keys()].map(key => [key, null])),
-			month: next.toFormat("MMMM"),
-			year: String(next.year),
-			scope: params.get("scope"),
-		})
-	}
 
 	return (
 		<>

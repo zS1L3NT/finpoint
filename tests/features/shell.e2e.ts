@@ -595,7 +595,7 @@ test("browser traversal: the same detail entered from two filtered origins retur
 test("Records sheet: a chart drill adds no Back; browser Back closes it, Forward reopens it and Escape pops it", async ({
 	page,
 }) => {
-	await gotoReady(page, "/?month=October&year=2026")
+	await gotoReady(page, "/?month=October&year=2026&view=summary")
 	const origin = page.url()
 	const sheet = page.getByRole("dialog", { name: "Groceries", exact: true })
 	await page
@@ -899,7 +899,7 @@ test("history clearing: a cancelled link and the sidebar clear history, and dril
 	await expect(page).toHaveURL(/\/(\?|$)/)
 	await expectNoBack(page)
 
-	const origin = "/?month=October&year=2026&scope=all"
+	const origin = "/?month=October&year=2026&scope=all&view=summary"
 	await resetHistory(page, origin)
 	await page.getByRole("button", { name: /^5 October: \$84\.20 spent/ }).click()
 	await expect(page).toHaveURL(/start_date=2026-10-05/)

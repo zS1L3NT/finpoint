@@ -336,7 +336,7 @@ export const INTERACTIONS: Interaction[] = [
 	},
 	{
 		name: "Dashboard: next month",
-		path: "/?month=September&year=2026",
+		path: "/?month=September&year=2026&view=summary",
 		act: async page => {
 			await page.getByRole("button", { name: "Next month", exact: true }).click()
 			await expect(page).toHaveURL(/month=October/)

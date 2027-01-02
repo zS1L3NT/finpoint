@@ -1,6 +1,7 @@
 // Owns: the Dashboard read model: summaries, comparison, trend and Category movers, computed from
 // one load of the tables.
-// Invariants: getDashboardView is the only public read.
+// Invariants: getDashboardView is the only public read of Summary; Journal, Week and Lanes read
+// dashboard-calendar.ts.
 
 import { DateTime } from "luxon"
 import {
@@ -21,14 +22,12 @@ import {
 	COMPARISON_MONTHS,
 	comparisonSummaries,
 	ISO_DAY,
-	inRange,
 	type LoadedTables,
 	loadDashboardTables,
+	reviewCounts,
 	type ScopedMonth,
 	scopeMonth,
 } from "@/logic/dashboard-tables"
-import { isIncompleteRecord } from "@/logic/incomplete-records"
-import { hasAllocable } from "@/logic/statement-enrichment"
 
 export type { CashflowHistoryMonth, PaceForecast } from "@/logic/dashboard-pace"
 
@@ -180,9 +179,6 @@ function buildDashboard(
 		isCurrent,
 		isFuture,
 		actualEnd,
-		monthStartKey,
-		monthEndKey,
-		monthRecords,
 		actualRecords,
 		futureRecords,
 		summary,
@@ -223,26 +219,8 @@ function buildDashboard(
 		comparisonSummaries(date, today, false, tables, null, BREAKDOWN_MONTHS),
 	)
 
-	let incompleteRecords = 0
-	for (const record of monthRecords) {
-		if (isIncompleteRecord(record, tables.allocated.get(record.id))) incompleteRecords++
-	}
-	let pendingStatements = 0
-	let unallocatedStatements = 0
-	for (const statement of tables.statements) {
-		if (!inRange(statement.datetime, monthStartKey, monthEndKey)) continue
-		if (statement.is_pending === 1 && !tables.closedAccountIds.has(statement.account_id))
-			pendingStatements++
-		if (hasAllocable(statement, tables.statementTotals)) unallocatedStatements++
-	}
-	const review = {
-		incomplete_records: incompleteRecords,
-		pending_statements: pendingStatements,
-		unallocated_statements: unallocatedStatements,
-	}
-
 	return {
-		review,
+		review: reviewCounts(tables, month),
 		month: date.monthLong,
 		year: date.year,
 		period: {
