@@ -50,6 +50,7 @@ import {
 	heldMoney,
 	type Money,
 	moneyIn,
+	signedAmount,
 	spentAtRate,
 	usualCurrency,
 	withMoney,
@@ -339,7 +340,7 @@ export default function RecordCreatorDialog({
 							form.getFieldValue("treatment"),
 							category?.analytics_treatment,
 						),
-						form.getFieldValue("amount"),
+						signedAmount(form.state.values),
 					)
 				)
 					continue
@@ -936,7 +937,7 @@ function FieldSuggestions({
 					state.values.treatment,
 					flatCategory(categories, state.values.category_id)?.analytics_treatment,
 				),
-				state.values.amount,
+				signedAmount(state.values),
 			),
 	)
 

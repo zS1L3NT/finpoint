@@ -61,7 +61,7 @@ export class Validator {
 			this.reject(field, message)
 			return 0
 		}
-		return round2(out)
+		return round2(out) || 0
 	}
 
 	/**

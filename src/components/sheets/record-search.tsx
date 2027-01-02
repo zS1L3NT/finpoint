@@ -5,8 +5,10 @@ import { IncompleteBadge, RecordDetails } from "@/components/table/record-column
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
+import { formatMoney, type Money, signedAmount } from "@/lib/currencies"
 import { classForCurrency, cn, formatCurrency, parseDatetime, pluralize, round2 } from "@/lib/utils"
 import { unexplained } from "@/logic/expected-entry"
+import { positiveMoney } from "@/logic/record-currency"
 import { listRecords, type RecordFilters, searchRecords } from "@/logic/records"
 import type { Record } from "@/types"
 
@@ -76,12 +78,12 @@ export default function RecordSearchSheet({
 
 	const remainingOf = (record: Record) =>
 		unexplained(
-			{ amount: record.amount },
-			[{ amount: record.allocated_amount }],
+			record,
+			[{ amount: record.allocated_amount, native_amount: record.allocated_native_amount }],
 			record.expected_payments ?? [],
-		).amount
+		)
 	const isMatch = (record: Record) =>
-		target !== undefined && target !== 0 && remainingOf(record) === round2(target)
+		target !== undefined && target !== 0 && remainingOf(record).amount === round2(target)
 	const selectedIds = new Set(selected.map(record => record.id))
 	const selectedAmount = round2(selected.reduce((sum, record) => sum + record.amount, 0))
 
@@ -213,7 +215,7 @@ function RecordOption({
 	onSelect,
 }: {
 	record: Record
-	remaining: number
+	remaining: Money
 	showAllocation: boolean
 	match: boolean
 	selectable: boolean
@@ -223,8 +225,12 @@ function RecordOption({
 	onSelect: (record: Record) => void
 }) {
 	const progress =
-		record.amount === 0 ? 0 : Math.min(Math.abs((record.amount - remaining) / record.amount), 1)
+		record.amount === 0
+			? 0
+			: Math.min(Math.abs((record.amount - remaining.amount) / record.amount), 1)
 	const date = parseDatetime(record.datetime)
+	const format = (money: Money) =>
+		record.amount ? formatCurrency(money.amount) : formatMoney(money)
 	return (
 		<button
 			type="button"
@@ -295,7 +301,7 @@ function RecordOption({
 						classForCurrency(record.amount),
 					)}
 				>
-					{formatCurrency(record.amount)}
+					{format(record)}
 				</span>
 				{showAllocation ? (
 					<span className="text-[0.6875rem] text-muted-foreground tabular-nums">
@@ -304,8 +310,8 @@ function RecordOption({
 								icon="lucide:loader-circle"
 								className="size-3 animate-spin"
 							/>
-						) : remaining !== 0 ? (
-							`${formatCurrency(Math.abs(remaining))} left`
+						) : (record.amount ? remaining.amount : signedAmount(remaining)) !== 0 ? (
+							`${format(positiveMoney(remaining))} left`
 						) : record.pending_statement_count ? (
 							"Awaiting Statement confirmation"
 						) : (

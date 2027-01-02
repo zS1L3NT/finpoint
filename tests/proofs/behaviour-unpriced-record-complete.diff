@@ -1,0 +1,13 @@
+diff --git a/src/logic/incomplete-records.ts b/src/logic/incomplete-records.ts
+--- a/src/logic/incomplete-records.ts
++++ b/src/logic/incomplete-records.ts
+@@ -46,8 +46,7 @@
+ }
+ 
+ const tallies = ({ amount, native_amount }: Money, explained: Money) =>
+-	explained.amount === amount &&
+-	(!!amount || !native_amount || explained.native_amount === native_amount)
++	explained.amount === amount
+ 
+ export function isIncompleteRecord(
+ 	{ expected_payments = [], ...record }: Money & Pick<RecordRow, "expected_payments">,

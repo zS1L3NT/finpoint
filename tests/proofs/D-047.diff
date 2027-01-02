@@ -1,12 +1,12 @@
 diff --git a/src/logic/incomplete-records.ts b/src/logic/incomplete-records.ts
 --- a/src/logic/incomplete-records.ts
 +++ b/src/logic/incomplete-records.ts
-@@ -48,7 +48,7 @@
- 	{ amount, expected_payments = [] }: Pick<RecordRow, "amount" | "expected_payments">,
+@@ -53,7 +53,7 @@
+ 	{ expected_payments = [], ...record }: Money & Pick<RecordRow, "expected_payments">,
  	tally: AllocationTally = { sum: 0, count: 0, pending: 0 },
  ): boolean {
 -	if (tally.count === 0 && !expected_payments.length) return true
 +	if (tally.sum === 0 && !expected_payments.length) return true
  	return (
- 		sumMoney([{ amount: tally.sum }, ...expected_payments]).amount !== amount ||
- 		tally.pending > 0
+ 		!tallies(
+ 			record,

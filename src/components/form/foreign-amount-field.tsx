@@ -56,7 +56,7 @@ export default function ForeignAmountField({
 						negative={sign < 0}
 						invalid={!!errors.length}
 						incomplete={unpriced}
-						onChange={value => onAmountChange(value * sign)}
+						onChange={value => onAmountChange(value * sign || 0)}
 						onClear={() => onAmountChange(0)}
 					/>
 				) : (

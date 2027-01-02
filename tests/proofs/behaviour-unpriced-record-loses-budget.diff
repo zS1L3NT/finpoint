@@ -1,0 +1,12 @@
+diff --git a/src/logic/record-choices.ts b/src/logic/record-choices.ts
+--- a/src/logic/record-choices.ts
++++ b/src/logic/record-choices.ts
+@@ -23,7 +23,7 @@
+ 		row.treatment_choice,
+ 		category?.analytics_treatment,
+ 	)
+-	const monthly_budget_id = canUseMonthlyBudget(analytics_treatment, signedAmount(row))
++	const monthly_budget_id = canUseMonthlyBudget(analytics_treatment, row.amount)
+ 		? row.monthly_budget_choice.kind === "explicit"
+ 			? row.monthly_budget_choice.id
+ 			: row.monthly_budget_choice.kind === "category" &&

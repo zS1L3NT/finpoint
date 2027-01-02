@@ -3,7 +3,7 @@
 // Invariants: the base value is what counts (D-046); taking all that is left of a Statement takes
 // its last cents too, so shares that add up to a Statement in its own currency also do in the base
 // one; a Statement in another currency than the Record's has no rate between them, so only the
-// user knows its amount.
+// user knows its amount, unless it pays for a Record that has no base value yet.
 
 import {
 	type ForeignCurrency,
@@ -11,6 +11,7 @@ import {
 	type Money,
 	roundCurrency,
 	sgdAtRate,
+	signedAmount,
 } from "@/lib/currencies"
 import { round2 } from "@/lib/utils"
 import type { Statement } from "@/types"
@@ -62,6 +63,20 @@ export function allocationIn(
 	}
 }
 
+/**
+ * The Allocations of a Record with no base value yet: when only one has no amount in its currency,
+ * that one is taken to pay the rest of the Record.
+ */
+export function payRest<T extends Money>(record: Money, allocations: T[]): T[] {
+	const { currency } = record
+	const [unknown, ...more] = allocations.filter(item => item.native_amount === undefined)
+	if (!currency || !unknown || more.length) return allocations
+	const native_amount = subtractMoney(record, sumMoney(allocations, currency)).native_amount ?? 0
+	return native_amount * unknown.amount > 0
+		? allocations.map(item => (item === unknown ? { ...item, native_amount } : item))
+		: allocations
+}
+
 /** The base value of `native` out of what a Statement in that currency has left. */
 export function baseShare(native: number, statement: Money, left: Money) {
 	if (native === left.native_amount) return left.amount
@@ -93,7 +108,8 @@ export const negativeMoney = ({ amount, currency, native_amount = 0 }: Money): M
 	...(currency && { currency, native_amount: -native_amount }),
 })
 
-export const positiveMoney = (money: Money) => (money.amount < 0 ? negativeMoney(money) : money)
+export const positiveMoney = (money: Money) =>
+	signedAmount(money) < 0 ? negativeMoney(money) : money
 
 /** `a` less `b`, in their own currency when it is the same one. */
 export const subtractMoney = (a: Money, b: Money): Money =>

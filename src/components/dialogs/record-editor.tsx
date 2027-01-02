@@ -51,12 +51,13 @@ import { useDialogCloseAnimation } from "@/hooks/use-dialog-close-animation"
 import { useDefaultFilterEndDateToday, useDefaultFilterStartDate } from "@/hooks/use-settings"
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { canUseMonthlyBudget, treatmentLabel } from "@/lib/analytics"
+import { signedAmount } from "@/lib/currencies"
 import { TRANSITION } from "@/lib/motion"
 import { cn, hasTime, parseDatetime } from "@/lib/utils"
 import { pricePayments, unexplained } from "@/logic/expected-entry"
 import { incompleteBadges, isIncompleteRecord } from "@/logic/incomplete-records"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
-import { allocationIn, moneyLeft, sumMoney } from "@/logic/record-currency"
+import { allocationIn, moneyLeft, payRest, sumMoney } from "@/logic/record-currency"
 import {
 	ConflictError,
 	deleteRecord,
@@ -210,6 +211,12 @@ function RecordEditForm({
 	const [submitError, setSubmitError] = useState("")
 	const [armed, setArmed] = useState(false)
 	const [follows, setFollows] = useState(false)
+	const unpriced = !record.amount && !!record.native_amount
+	const [fillsBase, setFillsBase] = useState(unpriced)
+	const allocations = statements.map(statement => ({
+		id: statement.id,
+		...(statement.pivot ?? allocationIn(record.currency, statement, moneyLeft(statement))),
+	}))
 
 	const api = useApiFormErrors()
 	const formElement = useRef<HTMLFormElement>(null)
@@ -235,11 +242,7 @@ function RecordEditForm({
 			treatment: record.treatment_choice,
 			monthly_budget: record.monthly_budget_choice,
 			description: record.description ?? "",
-			statements: statements.map(statement => ({
-				id: statement.id,
-				...(statement.pivot ??
-					allocationIn(record.currency, statement, moneyLeft(statement))),
-			})),
+			statements: unpriced ? payRest(record, allocations) : allocations,
 			expected_payments: record.expected_payments ?? [],
 			// The revision the form was seeded from, so a write from another tab still conflicts.
 			revision: record.revision,
@@ -374,17 +377,18 @@ function RecordEditForm({
 				setAttached(prev =>
 					prev.some(s => s.id === statement.id) ? prev : [...prev, statement],
 				)
-				form.setFieldValue("statements", [
-					...form.getFieldValue("statements"),
+				const { statements, expected_payments, ...values } = form.state.values
+				const next = [
+					...statements,
 					{
 						id: statement.id,
-						...allocationIn(
-							form.getFieldValue("currency"),
-							statement,
-							moneyLeft(statement),
-						),
+						...allocationIn(values.currency, statement, moneyLeft(statement)),
 					},
-				])
+				]
+				form.setFieldValue(
+					"statements",
+					fillsBase ? payRest(unexplained(values, [], expected_payments), next) : next,
+				)
 			}}
 			trigger={
 				<Button variant="outline" className="w-fit">
@@ -417,6 +421,7 @@ function RecordEditForm({
 								pending_statement_count: pending,
 								is_incomplete: isIncompleteRecord(draft, {
 									sum: allocated.amount,
+									native: allocated.native_amount,
 									count,
 									pending,
 								}),
@@ -462,9 +467,16 @@ function RecordEditForm({
 								)}
 								api={api}
 								rows={rows}
-								onCurrencyChange={setFollows}
+								onCurrencyChange={tallied => {
+									setFollows(tallied)
+									if (allocatedIds.length) setFillsBase(false)
+								}}
 								follows={follows}
-								onAmountChange={() => setFollows(false)}
+								fillsBase={fillsBase}
+								onAmountChange={base => {
+									setFollows(false)
+									if (base) setFillsBase(!form.getFieldValue("amount"))
+								}}
 							/>
 						</PreviewSection>
 
@@ -612,7 +624,7 @@ function RecordPreview({
 		if (focusEdit) editButton.current?.focus()
 	}, [focusEdit, editButton])
 
-	const usesMonthlyBudget = canUseMonthlyBudget(record.analytics_treatment, record.amount)
+	const usesMonthlyBudget = canUseMonthlyBudget(record.analytics_treatment, signedAmount(record))
 	const parentCategory = categories.find(c => c.id === record.category.parent_category_id)
 	const when = parseDatetime(record.datetime)
 	const time = when.isValid && hasTime(when) ? when.toFormat("h:mm a") : null

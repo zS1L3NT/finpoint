@@ -1,0 +1,12 @@
+diff --git a/src/components/dialogs/record-editor.tsx b/src/components/dialogs/record-editor.tsx
+--- a/src/components/dialogs/record-editor.tsx
++++ b/src/components/dialogs/record-editor.tsx
+@@ -475,7 +475,7 @@
+ 								fillsBase={fillsBase}
+ 								onAmountChange={base => {
+ 									setFollows(false)
+-									if (base) setFillsBase(!form.getFieldValue("amount"))
++									if (base) setFillsBase(true)
+ 								}}
+ 							/>
+ 						</PreviewSection>
