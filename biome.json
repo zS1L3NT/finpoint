@@ -127,7 +127,10 @@
 	},
 	"overrides": [
 		{
-			"includes": ["src/components/table/filter-bar.tsx"],
+			"includes": [
+				"src/components/table/filter-controls.tsx",
+				"src/components/table/filter-sidebar.tsx"
+			],
 			"plugins": ["./lint/D-005.grit"]
 		},
 		{

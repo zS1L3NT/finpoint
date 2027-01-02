@@ -38,7 +38,7 @@ import {
 	paintedRegion,
 	populatedWith,
 } from "../support/record-editing"
-import { box, settle } from "../support/shell"
+import { activeFilters, box, openFilters, settle } from "../support/shell"
 
 /** The value a summary or pace tile shows under its label. */
 const tile = (page: Page, label: string) =>
@@ -532,16 +532,30 @@ test("Monthly Budget pickers: the combined scope is called All budgets and leads
 		"All budgets",
 	)
 
+	// A few budgets are pills, and none chosen is All budgets.
 	await page.goto("/records")
-	await page
-		.getByRole("main")
-		.getByRole("combobox")
-		.filter({ hasText: /^All budgets$/ })
+	const pills = (await openFilters(page))
+		.getByRole("group", { name: "Monthly Budget", exact: true })
+		.first()
+		.getByRole("radio")
+	await expect(pills).toHaveText(["Daily", "Recurring", "Unbudgeted"])
+	for (const pill of await pills.all()) await expect(pill).not.toBeChecked()
+
+	// More than six are a list that All budgets leads and Unbudgeted ends.
+	await seed(page, fixture("dense"))
+	await page.goto("/records")
+	await (await openFilters(page))
+		.getByRole("combobox", { name: "Monthly Budget", exact: true })
 		.click()
 	expect(await optionNames(page), "the Records Monthly Budget filter").toEqual([
 		"All budgets",
 		"Daily",
 		"Recurring",
+		"Irregular",
+		"Travel",
+		"Dense Extra 1",
+		"Dense Extra 2",
+		"Dense Extra 3",
 		"Unbudgeted",
 	])
 })
@@ -609,7 +623,7 @@ test("Dashboard review links: the links sit under the month subtitle and open wh
 	await expect(sheet(page)).toContainText("4 Records")
 	await sheet(page).getByRole("link", { name: "Open in Records" }).click()
 	await expect(page.getByText("Showing 4 of 4 Records.", { exact: true })).toBeVisible()
-	await expect(page.getByRole("combobox").filter({ hasText: /^Incomplete$/ })).toBeVisible()
+	await expect(activeFilters(page).filter({ hasText: "Status: Incomplete" })).toBeVisible()
 	await page.goto(OVERVIEW)
 	await page.getByRole("link", { name: "4 Unbudgeted spending Records", exact: true }).click()
 	await expectSheetOverDashboard(page, { show_unbudgeted: "true", effective_spending: "true" })

@@ -155,12 +155,16 @@ test("Record creator: a tall form scrolls its body between a pinned header and f
 	for (const control of [heading, cancel, save]) await expect(control).toBeInViewport()
 })
 
-test("Records filters: selects keep the page scrollbar while open and return focus on Escape", async ({
+test("list filters: a docked select keeps the page scrollbar while open and returns focus on Escape", async ({
 	page,
 }) => {
 	await seed(page, fixture("dense"))
-	await page.goto("/records?per_page=100")
-	for (const label of ["All budgets", "Any Treatment", "Any status"]) {
+	await page.setViewportSize({ width: 1600, height: 900 })
+	for (const [url, label] of [
+		["/records?per_page=100", "All budgets"],
+		["/statements?per_page=100", "All Accounts"],
+	] as const) {
+		await page.goto(url)
 		const filter = page.getByRole("combobox").filter({ hasText: new RegExp(`^${label}$`) })
 		await expect(filter).toBeVisible()
 		await expectOpenKeepsScroll(page, filter)
@@ -174,6 +178,9 @@ test("form pickers: the date range, Treatment and Monthly Budget pickers keep pa
 	page,
 }) => {
 	await seed(page, fixture("dense"))
+	const size = page.viewportSize()
+	if (!size) throw new Error("The test needs a viewport")
+	await page.setViewportSize({ width: 1600, height: 900 })
 	await page.goto("/records?per_page=100")
 	{
 		const picker = page.getByRole("button", { name: /^(Any date|\d{1,2} \w{3})/ }).first()
@@ -183,6 +190,7 @@ test("form pickers: the date range, Treatment and Monthly Budget pickers keep pa
 		await expect(page.getByRole("dialog")).toHaveCount(0)
 		await expect(page.getByRole("listbox")).toHaveCount(0)
 	}
+	await page.setViewportSize(size)
 	await page.getByRole("button", { name: "Create Record", exact: true }).click()
 	const editor = page.getByRole("dialog", { name: "Create Record" })
 	await expect(editor).toBeVisible()
@@ -340,22 +348,18 @@ test("sidebar: a tap on its trigger before the phone layout settles opens the mo
 	await expect(menu.getByRole("link", { name: "Records", exact: true })).toBeVisible()
 })
 
-test("mobile sheets: the sidebar and the amount filter animate in and out, and appear without movement under reduced motion", {
+test("mobile sheets: the sidebar and the filters animate in and out, and appear without movement under reduced motion", {
 	tag: "@motion",
-	annotation: { type: "modal", description: "src/components/table/amount-filter.tsx" },
+	annotation: { type: "modal", description: "src/components/table/filter-sidebar.tsx" },
 }, async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 })
 	await gotoReady(page, "/records")
-	const amount = page.getByRole("button", { name: "Any amount", exact: true })
-	await expect(amount).toBeVisible()
-	await expectModalMotion(
-		page,
-		page.getByRole("dialog", { name: "Filter by amount", exact: true }),
-		{
-			open: () => amount.click(),
-			close: () => page.keyboard.press("Escape"),
-		},
-	)
+	const filters = page.getByRole("button", { name: "Filters", exact: true })
+	await expect(filters).toBeVisible()
+	await expectModalMotion(page, page.getByRole("dialog", { name: "Filters", exact: true }), {
+		open: () => filters.click(),
+		close: () => page.keyboard.press("Escape"),
+	})
 	await page.emulateMedia({ reducedMotion: "no-preference" })
 	const trigger = toggleSidebar(page)
 	await expectModalMotion(page, page.getByRole("dialog", { name: "Sidebar", exact: true }), {
@@ -1168,9 +1172,9 @@ function heldChrome(page: Page) {
 		// Search and filter controls: the user's input, not the data.
 		main.getByRole("searchbox", { name: /^Search/ }),
 		main.getByRole("textbox", { name: /^Search/ }),
-		main.getByRole("combobox").filter({ hasText: /^(All Accounts|Any status)$/ }),
+		main.getByRole("combobox").filter({ hasText: /^All Accounts$/ }),
 		main.getByRole("button", {
-			name: /^(Any date|Any amount|Clear|Create Category|Create Budget)$/,
+			name: /^(Filters|Clear|Create Category|Create Budget)$/,
 		}),
 		// The Allocate table's column headers: the shape of the list, with no rows.
 		main.getByRole("row", { name: /^Select all Statements on this page/ }),

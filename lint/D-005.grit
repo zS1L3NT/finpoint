@@ -1,7 +1,7 @@
 // D-005: Clear filters is a quiet ghost button, never red.
 // The variant is read from the attribute, so variant="x", variant='x', variant={"x"},
 // variant={ `x` } and a ternary that can yield it all count.
-// Scope: src/components/table/filter-bar.tsx (biome.json overrides).
+// Scope: src/components/table/filter-controls.tsx and filter-sidebar.tsx (biome.json overrides).
 language js
 
 or {

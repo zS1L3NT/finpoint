@@ -3,6 +3,7 @@ import { createCategory } from "@/logic/categories"
 import {
 	clearParams,
 	countFilters,
+	countPanelFilters,
 	type FilterSpec,
 	parseFilters,
 	presentParams,
@@ -309,4 +310,12 @@ test("filter specs: the count reads a pair through its first param present, even
 	expect(count(ALLOCATOR_FILTERS, "is_unallocated=true")).toBe(0)
 	// The Records sheet shows no filter count.
 	expect(count(MONTHLY_FILTERS, "treatment=x&start_date=2026-10-01&records=1")).toBe(0)
+})
+
+test("filter specs: the Filters button counts every active filter but the search, which has its own box", () => {
+	const count = (spec: FilterSpec, query: string) => countPanelFilters(spec, url(query))
+	expect(count(RECORD_FILTERS, "query=kopi")).toBe(0)
+	expect(count(RECORD_FILTERS, "query=kopi&page=2&status=pending&location=l-mall")).toBe(2)
+	expect(count(RECORD_FILTERS, "start_date=2026-10-01&end_date=2026-10-31")).toBe(1)
+	expect(count(ALLOCATOR_FILTERS, "query=kopi&account_id=dbs&is_unallocated=true")).toBe(1)
 })

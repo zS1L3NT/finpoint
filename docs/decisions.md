@@ -14,7 +14,7 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 - **D-001** Clicking anywhere on a list row (Record, Statement, Budget, Account) opens it; there is no arrow or title-only navigation. *holds; browser test.*
 - **D-002** Rows in the Records sheet show hover feedback, like every other clickable row. *holds; browser test.*
 - **D-003** Every list offers 25, 50 and 100 rows per page; the default is one Settings value (25 until changed) shared by every paginated table, and it accepts a custom number. *holds; domain test.*
-- **D-004** Every filter button has the same width (9.5rem from sm up) on every page; long values such as a date range truncate inside it; an active filter has a light primary (white in dark mode) border. *holds; browser test.*
+- **D-004** Records, Statements and Allocate to Records share one filter sidebar on the right of the list. Where the page is wide enough it docks beside the list, open until the user collapses it, and the browser remembers which. On a narrower screen it is a side sheet, and on a phone a bottom sheet, both opened by the Filters button. While it is not docked open, each active filter shows above the list as a chip that resets it. Its controls fill its width, long values truncate inside them, and an active filter has a light primary (white in dark mode) border. *holds; browser test.*
 - **D-005** Clear filters is a quiet ghost button sized to its content, never red. Guard: `lint/D-005.grit`. *holds; lint rule.*
 - **D-006** Filter values are centred inside their controls. *retired; review.*
 - **D-007** Filter values sit left-aligned inside their controls. *holds; review.*
@@ -28,7 +28,7 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 - **D-011** The sidebar stays; Categories, Statement Rules and Data keep their own sidebar routes; there is no top-bar navigation and no Settings tabs. *holds; browser test.*
 - **D-012** Replace the sidebar with top-bar buttons and move Categories, Statement Rules and Data into Settings. *retired; review.*
 - **D-013** The sidebar has no hover rail that looks like a resize handle. Guard: `lint/D-013.grit`. *holds; lint rule.*
-- **D-014** Phones keep the standard sidebar sheet: no tab bar, edge-swipe drawer or folded filter sheet. *holds; review.*
+- **D-014** Phones keep the standard sidebar sheet for navigation: no tab bar and no edge-swipe drawer. List filters open in a bottom sheet (D-004). *holds; review.*
 - **D-015** Records and Statements have no pages of their own: they open in a read-only preview over their list that edits in place, and old /records/:id and /statements/:id links open that preview. *holds; browser test.*
 - **D-016** Every Dashboard drill opens the Records sheet over the Dashboard from the URL (records=1 plus filters); Monthly Records is not a page and /records/monthly redirects there. *holds; browser test.*
 - **D-017** The Records sheet is a bottom sheet on phones and a side sheet on wider screens, both with a backdrop blur; there is no fullscreen variant. *holds; browser test.*

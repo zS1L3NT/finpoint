@@ -14,10 +14,9 @@ import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
 import {
 	ClearFiltersButton,
-	FilterBar,
 	FilterSelect,
 	filterControlClass,
-} from "@/components/table/filter-bar"
+} from "@/components/table/filter-controls"
 import PaginationFooter from "@/components/table/pagination-footer"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -253,9 +252,8 @@ export default function AllocatorPendingPage() {
 									onChange={event => handleQueueQuery(event.target.value)}
 								/>
 							</div>
-							<FilterBar>
+							<div className="flex items-center gap-2">
 								<FilterSelect
-									name="Account"
 									icon="lucide:landmark"
 									value={accountId === "all" ? null : accountId}
 									onValueChange={value =>
@@ -275,10 +273,10 @@ export default function AllocatorPendingPage() {
 									))}
 								</FilterSelect>
 								<ClearFiltersButton
-									count={activeFilterCount}
+									disabled={!activeFilterCount}
 									onClear={clearQueueFilters}
 								/>
-							</FilterBar>
+							</div>
 						</div>
 
 						{defaultPageSize !== undefined && pendingStatements.data.length ? (

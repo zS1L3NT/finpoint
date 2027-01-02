@@ -7,6 +7,7 @@ import { IDS } from "../fixtures"
 import { expect, NOW, test } from "../support/browser"
 import { setDateOnly } from "../support/date-only"
 import { CHECKOUT, PRODUCTION } from "../support/servers"
+import { openFilters } from "../support/shell"
 
 test.use({ serviceWorkers: "allow" })
 test.skip(!PRODUCTION, "The service worker registers only in production bundles.")
@@ -276,8 +277,8 @@ async function filterStaleLists(
 		await expect(page).toHaveURL(/[?&]query=zzz/)
 
 		if (status) {
-			await page.getByRole("combobox").filter({ hasText: "Any status" }).click()
-			await page.getByRole("option", { name: status, exact: true }).click()
+			const filters = await openFilters(page)
+			await filters.getByRole("radio", { name: status, exact: true }).click()
 			await expect(page).toHaveURL(/[?&]is_(allocated|pending)=/)
 			await page.waitForTimeout(500)
 			expect(await sameDocument(), `${path} stays open when filtered`).toBe(true)

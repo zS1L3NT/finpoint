@@ -1,6 +1,6 @@
 import { memo, useCallback, useMemo, useRef } from "react"
 import Icon, { UiIcon as IconifyIcon } from "@/components/icon"
-import { FilterField, filterControlClass } from "@/components/table/filter-bar"
+import { FilterSection, filterTriggerClass } from "@/components/table/filter-controls"
 import { Button } from "@/components/ui/button"
 import {
 	Command,
@@ -41,17 +41,14 @@ export default function CategoryFilter({
 	}, [])
 
 	return (
-		<FilterField name="Category" active={!!selectedIds.length} onClear={() => onChange([])}>
+		<FilterSection name="Category" active={!!selectedIds.length} onReset={() => onChange([])}>
 			<Popover>
 				<PopoverTrigger
 					render={
 						<Button
 							type="button"
 							variant="outline"
-							className={cn(
-								"grid w-full grid-cols-[1rem_minmax(0,1fr)_1rem] items-center",
-								filterControlClass(!!selectedIds.length),
-							)}
+							className={filterTriggerClass(!!selectedIds.length)}
 						/>
 					}
 				>
@@ -63,8 +60,7 @@ export default function CategoryFilter({
 					</span>
 					<IconifyIcon
 						icon="lucide:chevron-down"
-						data-filter-chevron
-						className="justify-self-end"
+						className="justify-self-end text-muted-foreground"
 					/>
 				</PopoverTrigger>
 				{/* Fixed, as comboboxes are: the list scrolls its first option into view as it mounts,
@@ -114,7 +110,7 @@ export default function CategoryFilter({
 					</Command>
 				</PopoverContent>
 			</Popover>
-		</FilterField>
+		</FilterSection>
 	)
 }
 

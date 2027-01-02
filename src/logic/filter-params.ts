@@ -119,3 +119,10 @@ export function countFilters(spec: FilterSpec, source: ParamSource): number {
 	}
 	return spec.count.filter(slot => slot.map(read).find(value => value != null)).length
 }
+
+/** The active filters without the search, which shows in its own box. */
+export function countPanelFilters(spec: FilterSpec, source: ParamSource): number {
+	return countFilters(spec, {
+		get: name => (spec.also.includes(name) ? null : source.get(name)),
+	})
+}

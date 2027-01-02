@@ -105,6 +105,12 @@ async function openRule(page: Page) {
 	await expect(ruleText(page)).toBeVisible()
 }
 
+/** A base from before the filter sidebar shows its filters in a row, with nothing to open. */
+const openFilters = async (page: Page) => {
+	const button = page.getByRole("button", { name: /^Filters/ })
+	if ((await button.count()) && (await button.getAttribute("aria-expanded")) !== "true")
+		await button.click()
+}
 const next = (page: Page) => page.getByRole("link", { name: "Go to next page" })
 const tick = (page: Page, name: RegExp) =>
 	page.getByRole("main").getByRole("checkbox", { name }).filter({ visible: true }).first()
@@ -346,6 +352,7 @@ export const INTERACTIONS: Interaction[] = [
 		name: "Records: filter by Category",
 		path: "/records",
 		prepare: async page => {
+			await openFilters(page)
 			await page.getByRole("button", { name: "Any Category", exact: true }).click()
 			await expect(page.getByRole("option").first()).toBeVisible()
 		},
@@ -359,6 +366,7 @@ export const INTERACTIONS: Interaction[] = [
 		name: "Records: close Category filter",
 		path: "/records",
 		prepare: async page => {
+			await openFilters(page)
 			await page.getByRole("button", { name: "Any Category", exact: true }).click()
 			await expect(page.getByRole("option").first()).toBeVisible()
 		},
@@ -387,6 +395,7 @@ export const INTERACTIONS: Interaction[] = [
 		name: "Statements: filter by Account",
 		path: "/statements",
 		prepare: async page => {
+			await openFilters(page)
 			await page.getByRole("combobox").filter({ hasText: "All Accounts" }).click()
 			await expect(page.getByRole("option").nth(1)).toBeVisible()
 		},
@@ -437,6 +446,7 @@ export const INTERACTIONS: Interaction[] = [
 		name: "Workflows: filter by Account",
 		path: "/allocator",
 		prepare: async page => {
+			await openFilters(page)
 			await page.getByRole("combobox").filter({ hasText: "All Accounts" }).click()
 			await expect(page.getByRole("option").nth(1)).toBeVisible()
 		},

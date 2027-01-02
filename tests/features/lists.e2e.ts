@@ -1,6 +1,6 @@
 // The lists: Records, Statements and the directory pages. Rows, filters, search, paging and
 // how rows enter, change and settle.
-import type { Page, PlaywrightWorkerArgs } from "@playwright/test"
+import type { Locator, Page, PlaywrightWorkerArgs } from "@playwright/test"
 import { fixture, IDS } from "../fixtures"
 import { expect, NOW, seed, test } from "../support/browser"
 import { setDateOnly } from "../support/date-only"
@@ -12,7 +12,17 @@ import {
 	paintedRows,
 	restsThroughout,
 } from "../support/painted"
-import { box, inRow, openRecord, pageHeading, settle } from "../support/shell"
+import { pickOption } from "../support/record-editing"
+import {
+	activeFilters,
+	box,
+	closeFilters,
+	inRow,
+	openFilters,
+	openRecord,
+	pageHeading,
+	settle,
+} from "../support/shell"
 
 const RECORD_SEARCH = "Search title, People, Location, description..."
 const STATEMENT_SEARCH = "Search descriptions..."
@@ -42,109 +52,295 @@ test("list rows: clicking a row's amount, not its title, opens it (D-001)", asyn
 	})
 })
 
-/** The visible filter controls on a list page: every button or select that names a filter. */
-const filterControls = (page: Page) =>
-	page
-		.getByRole("main")
-		.getByRole("button", {
-			name: /^(Any |All |\d+ categor|\d{1,2} \w{3}|≤|≥|Paid|Received|Exactly|Between|-?\$)/,
-		})
-		.or(page.getByRole("main").getByRole("combobox"))
-		.filter({ visible: true })
+/** How light an element's border paints, 0 to 255, weighed by alpha. */
+const borderLight = (control: Locator) =>
+	control.evaluate(element => {
+		const canvas = document.createElement("canvas")
+		canvas.width = canvas.height = 1
+		const context = canvas.getContext("2d")
+		if (!context) throw new Error("Canvas is required to read a colour")
+		context.fillStyle = getComputedStyle(element).borderTopColor
+		context.fillRect(0, 0, 1, 1)
+		// In dark mode an idle border is a faint white over a dark page.
+		const [r = 0, g = 0, b = 0, a = 0] = context.getImageData(0, 0, 1, 1).data
+		return ((r + g + b) / 3) * (a / 255)
+	})
 
-test("filter bar: every filter has the same 9.5rem width on every page, a long date range truncates inside it, and an active filter has a light border (D-004)", async ({
+test("list filters: a sidebar docks open on the right of a wide list, slides over from the right on a laptop and rises from the bottom on a phone, its controls fill it and an active one has a light border (D-004)", async ({
 	page,
 }) => {
-	await page.setViewportSize({ width: 1280, height: 900 })
-	for (const url of [
-		"/records",
-		"/records?start_date=2026-01-01&end_date=2026-10-31&min_amount=-100",
-		"/statements",
-		"/allocator",
-	]) {
+	const button = page.getByRole("button", { name: /^Filters/ })
+	const docked = page.getByRole("complementary", { name: "Filters", exact: true })
+	const sheet = page.getByRole("dialog", { name: "Filters", exact: true })
+	for (const url of ["/records", "/statements", "/allocator"]) {
+		await page.setViewportSize({ width: 1600, height: 1000 })
 		await page.goto(url)
-		const controls = filterControls(page)
-		await expect(controls.first()).toBeVisible()
-		const widths = await controls.evaluateAll(elements =>
-			elements.map(element => Math.round(element.getBoundingClientRect().width)),
-		)
-		expect(widths.length, url).toBeGreaterThanOrEqual(3)
-		// 9.5rem at the default 16px root size.
-		expect(new Set(widths), url).toEqual(new Set([152]))
+		await expect(docked, url).toBeVisible()
+		await expect(sheet).toHaveCount(0)
+		const rail = await box(docked)
+		const list = await box(page.getByText(/^Showing \d+ of \d+/))
+		expect(rail.width, `${url}: 17rem wide`).toBe(272)
+		expect(rail.x, `${url}: right of the list`).toBeGreaterThan(list.x + list.width)
+		const widths = await docked
+			.getByRole("button", { name: /^Any (?!$)/ })
+			.or(docked.getByRole("combobox"))
+			.evaluateAll(elements =>
+				elements.map(element => Math.round(element.getBoundingClientRect().width)),
+			)
+		// Date and amount at least; 17rem less 1rem of padding and a border on each side.
+		expect(widths.length, url).toBeGreaterThanOrEqual(2)
+		expect(new Set(widths), url).toEqual(new Set([238]))
+
+		await page.setViewportSize({ width: 1280, height: 900 })
+		await expect(docked, `${url}: no room to dock`).toHaveCount(0)
+		await expect(sheet, `${url}: closed until asked for`).toHaveCount(0)
+		await button.click()
+		await settle(page)
+		const side = await box(sheet)
+		expect([side.width, side.y, side.height], `${url}: a side sheet`).toEqual([320, 0, 900])
+		expect(side.x, url).toBeGreaterThan(900)
+		await closeFilters(page)
+
+		await page.setViewportSize({ width: 390, height: 844 })
+		await button.click()
+		await settle(page)
+		const bottom = await box(sheet)
+		expect(bottom.x, `${url}: a bottom sheet`).toBe(0)
+		expect(Math.round(bottom.y + bottom.height), url).toBe(844)
+		expect(bottom.height, `${url}: at most 85% of the screen`).toBeLessThanOrEqual(844 * 0.85)
 	}
-	// The long date range is wider than its control, so it is clipped with an ellipsis inside
-	// the control and never paints over the next one.
-	await page.goto("/records?start_date=2024-12-31&end_date=2026-10-31")
-	const range = filterControls(page).filter({ hasText: /2026/ }).first()
-	await expect(range).toBeVisible()
-	const fit = await range.evaluate(control => {
-		const box = control.getBoundingClientRect()
-		// The innermost element that clips the label, and whether it ends in an ellipsis.
-		let clip: Element | null = null
+
+	// The list names are longer than the control, so the value ends in an ellipsis inside it.
+	await page.setViewportSize({ width: 1600, height: 1000 })
+	await page.goto(
+		"/records?start_date=2024-12-31&end_date=2026-10-31&min_amount=-12345678&max_amount=12345678",
+	)
+	const amount = docked.getByRole("button", { name: /^Paid ≤/ })
+	const fit = await amount.evaluate(control => {
+		const edge = control.getBoundingClientRect().right
 		const walker = document.createTreeWalker(control, NodeFilter.SHOW_ELEMENT)
 		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-			const style = getComputedStyle(node as Element)
-			if (style.overflowX !== "visible" && (node as Element).textContent?.match(/2026/))
-				clip = node as Element
+			const element = node as HTMLElement
+			if (getComputedStyle(element).textOverflow === "ellipsis")
+				return {
+					overflows: element.scrollWidth > element.clientWidth,
+					clippedInside: element.getBoundingClientRect().right <= edge,
+				}
 		}
-		const clipBox = clip?.getBoundingClientRect()
-		return {
-			overflows: !!clip && clip.scrollWidth > clip.clientWidth,
-			clippedInside: !!clipBox && clipBox.right <= box.right + 0.5,
-			ellipsis: !!clip && getComputedStyle(clip).textOverflow === "ellipsis",
-		}
+		return null
 	})
-	expect(fit, "the long range is clipped with an ellipsis inside its control").toEqual({
+	expect(fit, "the long amount is clipped with an ellipsis inside its control").toEqual({
 		overflows: true,
 		clippedInside: true,
-		ellipsis: true,
 	})
-	// The active amount filter's border is light (white in dark mode); an idle one's is not.
-	await page.goto("/records?min_amount=-100")
-	const border = (name: RegExp) =>
-		page
-			.getByRole("main")
-			.getByRole("button", { name })
-			.first()
-			.evaluate(element => {
-				const canvas = document.createElement("canvas")
-				canvas.width = canvas.height = 1
-				const context = canvas.getContext("2d")
-				if (!context) throw new Error("Canvas is required to read a colour")
-				context.fillStyle = getComputedStyle(element).borderTopColor
-				context.fillRect(0, 0, 1, 1)
-				// Weigh by alpha: in dark mode an idle border is a faint white over a dark page.
-				const [r = 0, g = 0, b = 0, a = 0] = context.getImageData(0, 0, 1, 1).data
-				return ((r + g + b) / 3) * (a / 255)
-			})
-	expect(await border(/^Any Category$/), "an idle filter").toBeLessThan(120)
-	expect(await border(/100/), "the active filter").toBeGreaterThan(200)
+	expect(
+		await borderLight(docked.getByRole("button", { name: "Any Category", exact: true })),
+		"an idle filter",
+	).toBeLessThan(120)
+	expect(await borderLight(amount), "the active filter").toBeGreaterThan(200)
+	expect(await borderLight(button), "the Filters button").toBeGreaterThan(200)
 })
 
-test("filter bar: active filters match the Clear count one for one and each resets on its own", async ({
+test("list filters: each active filter is one chip and one of the Filters count, and resets on its own", async ({
 	page,
 }) => {
-	for (const [url, name] of [
-		["/records?is_allocated=false", "status"],
-		["/records?show_unbudgeted=1", "Monthly Budget"],
-		["/records?start_date=2026-10-01&end_date=2026-10-31", "date"],
-		["/records?min_amount=-100", "amount"],
-		["/statements?is_pending=true", "status"],
-		["/statements?is_unallocated=true", "Allocation"],
-		["/statements?min_amount=-100", "amount"],
+	const button = page.getByRole("button", { name: /^Filters/ })
+	for (const [url, name, chip] of [
+		["/records?is_allocated=false", "status", "Status: Incomplete"],
+		["/records?is_allocated=1", "status", "Status: Complete"],
+		["/records?show_unbudgeted=1", "Monthly Budget", "Monthly Budget: Unbudgeted"],
+		["/records?treatment=automatic", "Treatment", "Treatment: Automatic"],
+		["/records?effective_income=1", "Counted as", "Counted as: Income"],
+		["/records?start_date=2026-10-01&end_date=2026-10-31", "date", "Date: 1-31 Oct 2026"],
+		["/records?start_date=2026-10-01", "date", "Date: From 1 Oct 2026"],
+		["/records?end_date=2026-10-31", "date", "Date: Until 31 Oct 2026"],
+		["/records?max_amount=-100", "amount", "Amount: Paid ≥ $100.00"],
+		[`/statements?account_id=${IDS.accounts.dbs}`, "Account", "Account: Everyday Savings"],
+		["/statements?is_pending=true", "status", "Status: Pending"],
+		["/statements?is_unallocated=true", "Allocation", "Allocation: Unallocated"],
+		["/allocator?min_amount=100", "amount", "Amount: Received ≥ $100.00"],
 	] as const) {
 		await page.goto(url)
-		const resets = page.getByRole("button", { name: /^Reset .* filter$/ })
-		await expect(resets).toHaveCount(1)
-		await expect(resets).toHaveAccessibleName(`Reset ${name} filter`)
-		await expect(page.getByRole("button", { name: /^Clear/ })).toHaveAccessibleName("Clear 1")
-		await resets.click()
-		await expect(resets).toHaveCount(0)
-		await expect(page.getByRole("button", { name: /^Clear/ })).toBeDisabled()
+		await expect(activeFilters(page), url).toHaveText([chip])
+		await expect(button).toHaveAccessibleName("Filters 1")
+		await page.getByRole("button", { name: `Reset ${name} filter`, exact: true }).click()
+		await expect(activeFilters(page), url).toHaveCount(0)
+		await expect(button).toHaveAccessibleName("Filters")
+		await expect(page).toHaveURL(new URL(url, page.url()).pathname)
+		// The chip that held the focus is gone, and the focus is not lost with it.
+		await expect(button).toBeFocused()
 	}
-	await page.goto("/records?min_amount=-100&is_allocated=false&show_unbudgeted=1")
-	await expect(page.getByRole("button", { name: /^Reset .* filter$/ })).toHaveCount(3)
-	await expect(page.getByRole("button", { name: /^Clear/ })).toHaveAccessibleName("Clear 3")
+
+	await page.goto("/records?min_amount=-100&is_allocated=false&show_unbudgeted=1&query=o")
+	await expect(activeFilters(page)).toHaveCount(3)
+	// The search shows in its own box and is not counted.
+	await expect(button).toHaveAccessibleName("Filters 3")
+	await page.getByRole("button", { name: "Reset status filter", exact: true }).click()
+	await expect(activeFilters(page)).toHaveCount(2)
+	await expect(
+		page.getByRole("button", { name: "Reset Monthly Budget filter", exact: true }),
+	).toBeFocused()
+	await page.getByRole("button", { name: "Clear", exact: true }).click()
+	await expect(page).toHaveURL("/records")
+	await expect(activeFilters(page)).toHaveCount(0)
+	await expect(button).toBeFocused()
+	await expect(page.getByPlaceholder(RECORD_SEARCH)).toHaveValue("")
+})
+
+test("list filters: changing, resetting and clearing in the panel moves the URL, keeps the focus and never reloads the page", async ({
+	page,
+}) => {
+	await page.goto("/records")
+	await page.evaluate(() => Reflect.set(window, "__sameDocument", true))
+	const panel = await openFilters(page)
+	const clear = panel.getByRole("button", { name: "Clear", exact: true })
+	const pill = (name: string) => panel.getByRole("radio", { name, exact: true })
+	await expect(clear).toBeDisabled()
+
+	await pill("Mismatch").click()
+	await expect(page).toHaveURL("/records?status=mismatch")
+	await expect(pill("Mismatch")).toBeChecked()
+	// An active pill clears itself.
+	await pill("Mismatch").click()
+	await expect(page).toHaveURL("/records")
+	await expect(pill("Mismatch")).not.toBeChecked()
+
+	// By keyboard: the arrows move along the pills and Space sets one.
+	await pill("Complete").focus()
+	await page.keyboard.press("ArrowRight")
+	await expect(pill("Mismatch")).toBeFocused()
+	await page.keyboard.press("ArrowRight")
+	await expect(pill("Pending")).toBeFocused()
+	await page.keyboard.press("Space")
+	await expect(page).toHaveURL("/records?status=pending")
+	await expect(pill("Pending")).toBeFocused()
+
+	await pill("Transfer / excluded").click()
+	await pill("This month").click()
+	await expect(page).toHaveURL(/start_date=2026-10-01&end_date=2026-10-31/)
+	await expect(panel.getByRole("button", { name: "1-31 Oct 2026", exact: true })).toBeVisible()
+	await pill("Last 30d").click()
+	await expect(page).toHaveURL(/start_date=2026-09-16&end_date=2026-10-15/)
+	await expect(panel).toContainText("Filters3")
+
+	const reset = panel.getByRole("button", { name: "Reset Treatment filter", exact: true })
+	await reset.focus()
+	await page.keyboard.press("Enter")
+	await expect(reset).toHaveCount(0)
+	await expect(page).not.toHaveURL(/treatment=/)
+	await expect(pill("Income")).toBeFocused()
+
+	await clear.focus()
+	await page.keyboard.press("Enter")
+	await expect(page).toHaveURL("/records")
+	await expect(clear).toBeDisabled()
+	await expect(clear).toBeFocused()
+	expect(await page.evaluate(() => Reflect.has(window, "__sameDocument"))).toBe(true)
+
+	await page.goBack()
+	await expect(page).toHaveURL(/status=pending/)
+	await expect(pill("Pending")).toBeChecked()
+})
+
+test("list filters: a pill that only a link sets goes once it is cleared, and the focus moves on", async ({
+	page,
+}) => {
+	await page.goto("/records?is_allocated=false")
+	const panel = await openFilters(page)
+	const incomplete = panel.getByRole("radio", { name: "Incomplete", exact: true })
+	await expect(incomplete).toBeChecked()
+	await incomplete.press("Space")
+	await expect(incomplete).toHaveCount(0)
+	await expect(page).toHaveURL("/records")
+	await expect(panel.getByRole("radio", { name: "Complete", exact: true })).toBeFocused()
+})
+
+test("Statement filters: Account, status and Allocation each narrow the list from the panel", async ({
+	page,
+}) => {
+	await page.goto("/statements?per_page=100")
+	const panel = await openFilters(page)
+	const choose = (group: string, name: string) =>
+		panel
+			.getByRole("group", { name: group, exact: true })
+			.getByRole("radio", { name, exact: true })
+			.click()
+	await choose("Status", "Pending")
+	await expect(page).toHaveURL(/is_pending=true/)
+	await choose("Status", "Confirmed")
+	await expect(page).toHaveURL(/is_pending=false/)
+	await choose("Allocation", "Unallocated")
+	await expect(page).toHaveURL(/is_unallocated=true/)
+	await choose("Status", "Any")
+	await expect(page).not.toHaveURL(/is_pending=/)
+	await panel.getByRole("combobox", { name: "Account", exact: true }).click()
+	await pickOption(page.getByRole("option", { name: "Everyday Savings", exact: true }))
+	await expect(page).toHaveURL(new RegExp(`account_id=${IDS.accounts.dbs}`))
+	await expect(panel).toBeVisible()
+	await closeFilters(page)
+	await expect(activeFilters(page)).toHaveText([
+		"Account: Everyday Savings",
+		"Allocation: Unallocated",
+	])
+})
+
+test("filter sheet: Escape closes an open picker first, then the sheet, and returns the focus to Filters", async ({
+	page,
+}) => {
+	await page.goto("/records")
+	const panel = await openFilters(page)
+	const category = panel.getByRole("button", { name: "Any Category", exact: true })
+	await category.click()
+	await expect(page.getByPlaceholder("Search Categories...")).toBeFocused()
+	await page.keyboard.press("Escape")
+	await expect(page.getByPlaceholder("Search Categories...")).toHaveCount(0)
+	await expect(panel).toBeVisible()
+	await expect(category).toBeFocused()
+	await page.keyboard.press("Escape")
+	await expect(panel).toHaveCount(0)
+	await expect(page.getByRole("button", { name: "Filters", exact: true })).toBeFocused()
+})
+
+test("filter sheet: on a phone the amount form opens inside it, never as a second sheet", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 })
+	await page.goto("/records")
+	const panel = await openFilters(page)
+	const trigger = panel.getByRole("button", { name: "Any amount", exact: true })
+	await trigger.click()
+	await expect(panel.getByRole("button", { name: "Apply", exact: true })).toBeInViewport()
+	await expect(page.getByRole("dialog")).toHaveCount(1)
+	await panel.getByLabel("Value", { exact: true }).fill("80")
+	await panel.getByRole("button", { name: "Apply", exact: true }).click()
+	await expect(page).toHaveURL(/max_amount=-80/)
+	await expect(panel.getByLabel("Value", { exact: true })).toHaveCount(0)
+	await expect(panel.getByRole("button", { name: "Paid ≥ $80.00", exact: true })).toBeFocused()
+})
+
+test("docked filters: the sidebar collapses to chips above the list, stays collapsed after a reload and opens again", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1600, height: 1000 })
+	await page.goto("/records?status=mismatch")
+	const docked = page.getByRole("complementary", { name: "Filters", exact: true })
+	const button = page.getByRole("button", { name: "Filters 1", exact: true })
+	await expect(docked).toBeVisible()
+	await expect(activeFilters(page), "the sidebar already names them").toHaveCount(0)
+	await closeFilters(page)
+	await expect(button).toBeFocused()
+	await expect(activeFilters(page)).toHaveText(["Status: Mismatch"])
+	await expect(page).toHaveURL("/records?status=mismatch")
+
+	await page.goto("/statements")
+	await expect(page.getByText(/^Showing \d+ of \d+ Statements\.$/)).toBeVisible()
+	await expect(docked, "collapsed on every list").toHaveCount(0)
+	await page.goto("/records?status=mismatch")
+	await button.click()
+	await expect(docked).toBeVisible()
+	await expect(activeFilters(page)).toHaveCount(0)
+	await page.reload()
+	await expect(docked).toBeVisible()
 })
 
 test("Records status filter: Mismatch and Pending list their own Records, and a Record with both is under either", async ({
@@ -168,31 +364,29 @@ test("Records status filter: Mismatch and Pending list their own Records, and a 
 	})
 	await seed(page, data)
 	await page.goto("/records?per_page=100")
-	const filter = page
-		.getByRole("combobox")
-		.filter({ hasText: /^(Any status|Complete|Mismatch|Pending|Expected)$/ })
+	const choose = async (status: string) => {
+		const panel = await openFilters(page)
+		await panel.getByRole("radio", { name: status, exact: true }).click()
+		await closeFilters(page)
+		await expect(activeFilters(page)).toHaveText([`Status: ${status}`])
+	}
 	const pending = page
 		.getByTitle("Awaiting confirmation of a Pending Statement")
 		.filter({ visible: true })
 	const mismatch = page.getByTitle(/ of .* allocated( or expected)?$/).filter({ visible: true })
 
-	await filter.click()
-	await expect(page.getByRole("option")).toHaveText([
-		"Any status",
-		"Complete",
-		"Mismatch",
-		"Pending",
-		"Expected",
-	])
-	await page.getByRole("option", { name: "Mismatch", exact: true }).click()
+	const panel = await openFilters(page)
+	await expect(
+		panel.getByRole("group", { name: "Status", exact: true }).first().getByRole("radio"),
+	).toHaveText(["Complete", "Mismatch", "Pending", "Expected"])
+	await closeFilters(page)
+	await choose("Mismatch")
 	await expect(page).toHaveURL(/[?&]status=mismatch/)
-	await expect(filter).toHaveText("Mismatch")
 	await expect(openRecord(page, "Hawker Dinner")).toBeVisible()
 	await expect(openRecord(page, "Both Statuses")).toBeVisible()
 	await expect(openRecord(page, title)).toHaveCount(0)
 
-	await filter.click()
-	await page.getByRole("option", { name: "Pending", exact: true }).click()
+	await choose("Pending")
 	await expect(page).toHaveURL(/[?&]status=pending/)
 	await expect(openRecord(page, title)).toBeVisible()
 	await expect(openRecord(page, "Both Statuses")).toBeVisible()
@@ -211,8 +405,7 @@ test("Records status filter: Mismatch and Pending list their own Records, and a 
 		expect(yellow, colorScheme).not.toBe(orange)
 	}
 
-	await filter.click()
-	await page.getByRole("option", { name: "Expected", exact: true }).click()
+	await choose("Expected")
 	await expect(page).toHaveURL(/[?&]status=expected/)
 	await expect(openRecord(page, "Both Statuses")).toBeVisible()
 	await expect(openRecord(page, title)).toHaveCount(0)
@@ -222,8 +415,7 @@ test("Records status filter: Mismatch and Pending list their own Records, and a 
 	await expect(pending).toHaveText("Pending")
 	await expect(mismatch).toHaveText("Mismatch")
 
-	await filter.click()
-	await page.getByRole("option", { name: "Complete", exact: true }).click()
+	await choose("Complete")
 	await expect(page).toHaveURL(/[?&]is_allocated=true/)
 	await expect(page).not.toHaveURL(/[?&]status=/)
 	await expect(openRecord(page, "Both Statuses")).toHaveCount(0)
@@ -360,34 +552,41 @@ test("Records table: the Category filter narrows Records and survives a reload",
 	page,
 }) => {
 	await page.goto("/records")
-	await page.getByRole("button", { name: "Any Category", exact: true }).click()
+	const panel = await openFilters(page)
+	await panel.getByRole("button", { name: "Any Category", exact: true }).click()
 	await page.getByPlaceholder("Search Categories...").fill("Groceries")
 	await page.getByRole("option", { name: "Groceries", exact: true }).click()
 	await page.keyboard.press("Escape")
 	await expect(page).toHaveURL(new RegExp(`category_ids=${IDS.categories.groceries}`))
+	await expect(panel.getByRole("button", { name: "1 Category", exact: true })).toBeVisible()
+	await closeFilters(page)
 	await expect(openRecord(page, "FairPrice Run")).toBeVisible()
 	await expect(openRecord(page, "Monthly Salary")).toHaveCount(0)
 	await page.reload()
-	await expect(page.getByRole("button", { name: "1 Category", exact: true })).toBeVisible()
+	await expect(activeFilters(page)).toHaveText(["Category: Groceries"])
 	await expect(openRecord(page, "FairPrice Run")).toBeVisible()
 	await expect(openRecord(page, "Monthly Salary")).toHaveCount(0)
 })
 
 test("Category filter: opening it by click or by keyboard leaves the page where it was scrolled", async ({
 	page,
+	isMobile,
 }) => {
 	await seed(page, fixture("dense"))
+	// Docked beside the list on a wide screen; in the sheet on a phone.
+	if (!isMobile) await page.setViewportSize({ width: 1600, height: 900 })
 	await page.goto("/records")
 	const trigger = page.getByRole("button", { name: "Any Category", exact: true })
 	const first = page.getByRole("option").first()
-	await expect(trigger).toBeVisible()
+	await expect(page.getByRole("button", { name: "Filters", exact: true })).toBeVisible()
 	const scrollY = () => page.evaluate(() => window.scrollY)
-	// Scrolled down so the top of the page is out of view, with the filter still on screen.
-	const { y } = await box(trigger)
-	await page.mouse.wheel(0, Math.max(120, y - 100))
-	await expect.poll(scrollY).toBeGreaterThanOrEqual(120)
+	// Scrolled down so the top of the page is out of view.
+	await page.evaluate(() => window.scrollTo(0, 120))
+	await expect.poll(scrollY).toBe(120)
+	await openFilters(page)
 	await expect(trigger).toBeInViewport()
 	const scrolled = await scrollY()
+	expect(scrolled, "opening the filters").toBe(120)
 
 	await trigger.click()
 	await expect(first).toBeVisible()
@@ -424,35 +623,36 @@ test("Records table: zero and signed amount filters apply, a day subtotals posit
 	).toBeVisible()
 	await expect(page.getByText("$1.40", { exact: true }).filter({ visible: true })).toBeVisible()
 	await page.goto("/records")
-	await page.getByRole("button", { name: "Any amount", exact: true }).click()
+	const panel = await openFilters(page)
+	await panel.getByRole("button", { name: "Any amount", exact: true }).click()
 	await page.getByRole("radio", { name: "Paid", exact: true }).click()
 	await page.getByRole("radio", { name: "Exactly", exact: true }).click()
 	await page.getByLabel("Value", { exact: true }).fill("0")
 	await page.getByRole("button", { name: "Apply", exact: true }).click()
 	await expect(page).toHaveURL(/min_amount=0/)
 	await expect(page).toHaveURL(/max_amount=0/)
+	await closeFilters(page)
 	await expect(page.getByText("Showing 1 of 1 Record.", { exact: true })).toBeVisible()
 	await expect(openRecord(page, "Rounding Adjustment")).toBeVisible()
 })
 
-test("Monthly Budget filter: All budgets comes first, then the active budgets, and Unbudgeted last", async ({
+test("Monthly Budget filter: the active budgets are pills with Unbudgeted last, and none chosen means All budgets", async ({
 	page,
 }) => {
 	await page.goto("/records")
-	await page
-		.getByRole("combobox")
-		.filter({ hasText: /^All budgets$/ })
-		.click()
+	const panel = await openFilters(page)
+	const pills = panel
+		.getByRole("group", { name: "Monthly Budget", exact: true })
+		.first()
+		.getByRole("radio")
 	// Travel is archived, so only Daily and Recurring are offered.
-	await expect(page.getByRole("option")).toHaveText([
-		"All budgets",
-		"Daily",
-		"Recurring",
-		"Unbudgeted",
-	])
-	await expect(page.getByRole("listbox").getByRole("separator")).toHaveCount(0)
-	await page.getByRole("option", { name: "Daily", exact: true }).click()
-	await expect(page).toHaveURL(new RegExp(`monthly_budget_id=${IDS.monthlyBudgets.daily}`))
+	await expect(pills).toHaveText(["Daily", "Recurring", "Unbudgeted"])
+	await pills.filter({ hasText: "Unbudgeted" }).click()
+	await expect(page).toHaveURL(/show_unbudgeted=1/)
+	await pills.filter({ hasText: "Daily" }).click()
+	await expect(page).toHaveURL(`/records?monthly_budget_id=${IDS.monthlyBudgets.daily}`)
+	await pills.filter({ hasText: "Daily" }).click()
+	await expect(page).toHaveURL("/records")
 })
 
 test("rows per page: Settings sets the default for every list, and per_page still overrides it", async ({
@@ -504,9 +704,9 @@ test("Records search: fast typing keeps every keystroke, and one Back undoes the
 	await expect(search).toHaveValue("")
 	await expect(page.getByText("Showing 25 of 60 Records.", { exact: true })).toBeVisible()
 
-	await page.goto("/records?query=Dense")
+	await page.goto("/records?query=Dense&status=mismatch")
 	await expect(search).toHaveValue("Dense")
-	await page.getByRole("button", { name: /^Clear/ }).click()
+	await page.getByRole("button", { name: "Clear", exact: true }).click()
 	await expect(page).not.toHaveURL(/query=/)
 	// Type and erase in one task: the router never commits the typing, so a stale entry for
 	// it must not swallow the next Back.
@@ -519,7 +719,7 @@ test("Records search: fast typing keeps every keystroke, and one Back undoes the
 	})
 	await expect(search).toHaveValue("")
 	await page.goBack()
-	await expect(page).toHaveURL(/query=Dense$/)
+	await expect(page).toHaveURL(/query=Dense&status=mismatch$/)
 	await expect(search).toHaveValue("Dense")
 })
 
@@ -624,10 +824,12 @@ test("Locations: rows keep the Place and Area, the preview reads plainly, and th
 	await expect(preview).toContainText("Johor Bahru, Malaysia")
 	await expect(preview.getByRole("link", { name: /Camp5|Johor/ })).toHaveCount(0)
 	await page.keyboard.press("Escape")
-	await page.getByRole("button", { name: "Any Location", exact: true }).click()
+	const filters = await openFilters(page)
+	await filters.getByRole("button", { name: "Any Location", exact: true }).click()
 	await page.getByPlaceholder("Search Locations...").fill("Paradigm")
 	await page.getByRole("option").filter({ hasText: "Paradigm Mall" }).click()
 	await expect(page).toHaveURL(/location=l-mall/)
+	await closeFilters(page)
 	// The climb is inside the mall and the taxi goes to it.
 	await expect(openRecord(page, "Camp5 Climb")).toBeVisible()
 	await expect(openRecord(page, "Grab to Mall")).toBeVisible()
@@ -639,7 +841,8 @@ test("Location filter: searching a City keeps the tree, with the City under its 
 }) => {
 	await seed(page, locationFixture())
 	await page.goto("/records")
-	await page.getByRole("button", { name: "Any Location", exact: true }).click()
+	const filters = await openFilters(page)
+	await filters.getByRole("button", { name: "Any Location", exact: true }).click()
 	const search = page.getByPlaceholder("Search Locations...")
 	const option = (name: string) => page.getByRole("option").filter({ hasText: name })
 	const left = async (name: string) => {

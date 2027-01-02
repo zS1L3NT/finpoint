@@ -39,6 +39,7 @@ export default function DateRange({
 	onChange,
 }: Props) {
 	const selected = rangeFromValue(value)
+	const text = describeDates(value)
 	const minimumDate = parseDate(minimum ?? "")
 	const maximumDate = parseDate(maximum ?? "")
 	const [open, setOpen] = useState(false)
@@ -85,7 +86,7 @@ export default function DateRange({
 							aria-invalid={invalid}
 							className={cn(
 								"relative w-full justify-start text-left font-normal",
-								!selected && "text-muted-foreground",
+								!text && "text-muted-foreground",
 								invalid ? "border-destructive" : null,
 								triggerClassName,
 							)}
@@ -93,9 +94,9 @@ export default function DateRange({
 							<IconifyIcon icon="lucide:calendar-range" data-icon="inline-start" />
 							<span
 								className="min-w-0 flex-1 truncate pr-4 text-left"
-								title={selected?.from ? formatRange(selected) : undefined}
+								title={text ?? undefined}
 							>
-								{selected?.from ? formatRange(selected) : placeholder}
+								{text ?? placeholder}
 							</span>
 						</Button>
 					}
@@ -116,7 +117,7 @@ export default function DateRange({
 						onSelect={setDraft}
 					/>
 					<div className="flex items-center justify-between gap-2 border-t p-2.5">
-						<Button type="button" variant="ghost" disabled={!selected} onClick={clear}>
+						<Button type="button" variant="ghost" disabled={!text} onClick={clear}>
 							Clear
 						</Button>
 						<Button type="button" disabled={!draft?.from} onClick={apply}>
@@ -136,9 +137,12 @@ function rangeFromValue(value: DateRangeValue): CalendarRange | undefined {
 	return { from: from.toJSDate(), to: to.isValid ? to.toJSDate() : undefined }
 }
 
-function formatRange(range: CalendarRange): string {
-	const from = DateTime.fromJSDate(range.from as Date)
-	const to = range.to ? DateTime.fromJSDate(range.to) : from
+/** The chosen dates in words, such as "1-14 Oct 2026" or "From 1 Oct 2026"; null when none are. */
+export function describeDates({ start, end }: DateRangeValue): string | null {
+	const from = parseDate(start ?? "")
+	const to = parseDate(end ?? "")
+	if (!from.isValid) return to.isValid ? `Until ${to.toFormat("d MMM yyyy")}` : null
+	if (!to.isValid) return `From ${from.toFormat("d MMM yyyy")}`
 	if (from.hasSame(to, "day")) return from.toFormat("d MMM yyyy")
 	if (from.hasSame(to, "month")) return `${from.toFormat("d")}-${to.toFormat("d MMM yyyy")}`
 	if (from.hasSame(to, "year")) {

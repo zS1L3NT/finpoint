@@ -1,26 +1,24 @@
-diff --git a/app/records/page.tsx b/app/records/page.tsx
-index 835d4292..ab6fada5 100644
---- a/app/records/page.tsx
-+++ b/app/records/page.tsx
-@@ -356,10 +356,6 @@ function RecordFilters({
- 					</SelectTrigger>
- 					<SelectContent align="start" variant="filter">
- 						<SelectGroup>
+--- a/src/components/table/record-filters.tsx
++++ b/src/components/table/record-filters.tsx
+@@ -184,10 +184,6 @@
+ 							value={budget}
+ 							onValueChange={setBudget}
+ 						>
 -							<SelectItem value="all">
 -								<span className="size-2 rounded-full bg-foreground" />
 -								All budgets
 -							</SelectItem>
- 							{shownMonthlyBudgets.map(monthlyBudget => (
- 								<SelectItem
- 									key={monthlyBudget.id}
-@@ -376,6 +372,10 @@ function RecordFilters({
- 								<span className="size-2 rounded-full bg-muted-foreground" />
- 								Unbudgeted
- 							</SelectItem>
+ 							{budgets.map(({ value, label, colour }) => (
+ 								<SelectItem key={value} value={value}>
+ 									<span
+@@ -197,6 +193,10 @@
+ 									{label}
+ 								</SelectItem>
+ 							))}
 +							<SelectItem value="all">
 +								<span className="size-2 rounded-full bg-foreground" />
 +								All budgets
 +							</SelectItem>
- 						</SelectGroup>
- 					</SelectContent>
- 				</Select>
+ 						</FilterSelect>
+ 					) : (
+ 						<FilterPills
