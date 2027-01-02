@@ -23,10 +23,15 @@ import {
 } from "@/logic/incomplete-records"
 import { defaultAmountFor } from "@/logic/monthly-budgets"
 import { resolveRecordChoices } from "@/logic/record-choices"
-import { type StatementTotals, tallyStatementAllocations } from "@/logic/statement-enrichment"
+import {
+	hasAllocable,
+	type StatementTotals,
+	tallyStatementAllocations,
+} from "@/logic/statement-enrichment"
 
 export const COMPARISON_MONTHS = 2
 export const ISO_DAY = "yyyy-MM-dd"
+export const UNBUDGETED = { id: "unbudgeted", name: "Unbudgeted", color: "#94a3b8" }
 
 export type ResolvedRecord = ReturnType<typeof resolveRecordChoices>
 
@@ -63,6 +68,7 @@ export type LoadedTables = {
 export async function loadDashboardTables(
 	date: DateTime,
 	historyMonths: number,
+	futureMonths = 0,
 ): Promise<LoadedTables> {
 	const [
 		allRecords,
@@ -124,7 +130,7 @@ export async function loadDashboardTables(
 	)
 	const allocated = tallyAllocations(allocations, pending)
 	const windowStartKey = date.minus({ months: historyMonths }).startOf("month").toFormat(ISO_DAY)
-	const windowEndKey = date.endOf("month").toFormat(ISO_DAY)
+	const windowEndKey = date.plus({ months: futureMonths }).endOf("month").toFormat(ISO_DAY)
 
 	const byMonth = new Map<string, ResolvedRecord[]>()
 	const analyticsByMonth = new Map<string, AnalyticsRecord[]>()
@@ -293,6 +299,26 @@ export function scopeMonth(date: DateTime, today: DateTime, tables: LoadedTables
 }
 
 export type ScopedMonth = ReturnType<typeof scopeMonth>
+
+export function reviewCounts(tables: LoadedTables, month: ScopedMonth) {
+	let incompleteRecords = 0
+	for (const record of month.monthRecords) {
+		if (isIncompleteRecord(record, tables.allocated.get(record.id))) incompleteRecords++
+	}
+	let pendingStatements = 0
+	let unallocatedStatements = 0
+	for (const statement of tables.statements) {
+		if (!inRange(statement.datetime, month.monthStartKey, month.monthEndKey)) continue
+		if (statement.is_pending === 1 && !tables.closedAccountIds.has(statement.account_id))
+			pendingStatements++
+		if (hasAllocable(statement, tables.statementTotals)) unallocatedStatements++
+	}
+	return {
+		incomplete_records: incompleteRecords,
+		pending_statements: pendingStatements,
+		unallocated_statements: unallocatedStatements,
+	}
+}
 
 export function buildMonthlyBudgets(
 	date: DateTime,

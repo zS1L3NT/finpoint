@@ -28,7 +28,7 @@ test("Spending forecast: a Monthly Budget's spending is a solid line and its pac
 	page,
 }) => {
 	// Daily's own forecast: its spending up to 15 October, its pace to the 31st, and September.
-	await page.goto(`/?month=October&year=2026&scope=${IDS.monthlyBudgets.daily}`)
+	await page.goto(`/?month=October&year=2026&scope=${IDS.monthlyBudgets.daily}&view=summary`)
 	const chart = forecast(page)
 	await expect(chart).toBeVisible()
 	const colour = await legendColour(
@@ -66,7 +66,7 @@ test("Spending forecast: a Monthly Budget's spending is a solid line and its pac
 	// Total, in the default scope, paints in the foreground colour beside greys of nearly the
 	// same tint, so its comparison is told apart by its shape: one line across most of the chart,
 	// painted at partial strength in many short dots.
-	await page.goto("/?month=October&year=2026")
+	await page.goto("/?month=October&year=2026&view=summary")
 	await expect(chart).toBeVisible()
 	const total = seriesTints(
 		await paintedPixels(chart),
@@ -103,7 +103,7 @@ test("chart intros: the Spending forecast and the Budget chart grow in once, and
 	const charts = [
 		{
 			name: "Spending forecast",
-			from: "/?month=September&year=2026",
+			from: "/?month=September&year=2026&view=summary",
 			chart: forecast(page),
 			// A new month is a new intro; the chart itself stays mounted. Pressed from the keyboard,
 			// so the page does not scroll the chart away to reach the button.

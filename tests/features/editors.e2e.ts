@@ -314,8 +314,14 @@ test("editor popups: each shows its backdrop and values, has pointer buttons, fi
 		["/budgets", "Create Budget", "Create Budget", "Name", ""],
 		["/categories", "Create Category", "Create Category", "Name", ""],
 		["/categories", "Edit Groceries", "Edit Category", "Name", "Groceries"],
-		["/?month=October&year=2026", "Create Monthly Budget", "Create Monthly Budget", "Name", ""],
-		["/?month=October&year=2026", "Edit Daily", "Edit Daily", "Name", "Daily"],
+		[
+			"/?month=October&year=2026&view=summary",
+			"Create Monthly Budget",
+			"Create Monthly Budget",
+			"Name",
+			"",
+		],
+		["/?month=October&year=2026&view=summary", "Edit Daily", "Edit Daily", "Name", "Daily"],
 		["/statements", "Create Statement", "Create Statement", "Description", ""],
 		["/records", "Create Record", "Create Record", "Title", ""],
 	] as const
@@ -362,7 +368,12 @@ test("long editor content: Unicode text keeps creators readable, with Cancel and
 	const creators = [
 		["/budgets", "Create Budget", "Create Budget", "Name"],
 		["/categories", "Create Category", "Create Category", "Name"],
-		["/?month=October&year=2026", "Create Monthly Budget", "Create Monthly Budget", "Name"],
+		[
+			"/?month=October&year=2026&view=summary",
+			"Create Monthly Budget",
+			"Create Monthly Budget",
+			"Name",
+		],
 		["/statements", "Create Statement", "Create Statement", "Description"],
 		["/statement-rules", "Create Statement Rule", "Create Statement Rule", "Name"],
 	] as const
@@ -688,7 +699,7 @@ function fixturePending(): Row {
 test("Monthly Budget editor: choosing Override one month reveals the Monthly amount through in-between frames and slides the fields below down", {
 	tag: "@motion",
 }, async ({ page }) => {
-	await page.goto("/?month=October&year=2026")
+	await page.goto("/?month=October&year=2026&view=summary")
 	await page.getByRole("button", { name: "Edit Daily", exact: true }).click()
 	const dialog = page.getByRole("dialog", { name: "Edit Daily", exact: true })
 	// The amount section mounts once the amount's source has loaded.

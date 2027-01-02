@@ -1107,7 +1107,7 @@ test("Spending calendar: each month shows exactly its own dates, later days are 
 		["February", 2025, 28, "02"],
 		["April", 2026, 30, "04"],
 	] as const) {
-		await page.goto(`/?month=${month}&year=${year}`)
+		await page.goto(`/?month=${month}&year=${year}&view=summary`)
 		await dashboardReady(page)
 		const calendar = page
 			.getByRole("main")
@@ -1940,23 +1940,15 @@ test("Dashboard sparklines: the line draws in and its end point appears, and a c
 	tag: "@motion",
 }, async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 900 })
-	// Open the Dashboard from another page, so the sparkline mounts in the document the sampler
-	// is watching, and read the ink it paints, frame by frame, from its first mark.
-	await page.goto("/records")
-	await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+	// Open Summary from Journal, so the sparkline mounts in the document the sampler is
+	// watching, and read the ink it paints, frame by frame, from its first mark.
+	await page.goto("/")
+	const summary = page.getByRole("radio", { name: "Summary", exact: true })
+	await expect(summary).toBeVisible()
 	const spark = page.getByRole("img", { name: /^Total spending, / })
-	const drawn = (
-		await paintedGrowth(
-			page,
-			spark,
-			() =>
-				page
-					.getByRole("link", { name: "Dashboard", exact: true })
-					.filter({ visible: true })
-					.click(),
-			1500,
-		)
-	).filter(frame => !Number.isNaN(frame.extent))
+	const drawn = (await paintedGrowth(page, spark, () => summary.click(), 1500)).filter(
+		frame => !Number.isNaN(frame.extent),
+	)
 	expect(drawn.length, "enough painted frames to read the line").toBeGreaterThan(8)
 	// Where the sparkline comes to rest: the median of its last frames.
 	const full =

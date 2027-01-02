@@ -30,7 +30,7 @@ import {
 	withMoney,
 } from "@/lib/currencies"
 import { type Turn, timeSlices } from "@/lib/time-slices"
-import { round2 } from "@/lib/utils"
+import { groupBy, round2 } from "@/lib/utils"
 import { ensureAccount, getAccount, importableAccount } from "@/logic/accounts"
 import { replacementReason, replacePendingStatement } from "@/logic/replacements"
 import { newId } from "@/logic/shared"
@@ -436,17 +436,6 @@ function minutes(datetime: string) {
 	return !Number.isNaN(time) && atMinute(time) === datetime
 		? time
 		: DateTime.fromFormat(datetime, "yyyy-MM-dd HH:mm", { zone: "utc" }).toMillis() / 60000
-}
-
-function groupBy<T>(items: Iterable<T>, keyOf: (item: T) => string) {
-	const groups = new Map<string, T[]>()
-	for (const item of items) {
-		const key = keyOf(item)
-		const group = groups.get(key)
-		if (group) group.push(item)
-		else groups.set(key, [item])
-	}
-	return groups
 }
 
 const MAX_SHIFT = 14 * 60

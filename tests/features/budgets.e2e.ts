@@ -163,7 +163,7 @@ test("Monthly Budget creator: rejects a blank name, and a zero amount and no amo
 }) => {
 	const dialog = await openDialog(
 		page,
-		"/?month=October&year=2026",
+		"/?month=October&year=2026&view=summary",
 		"Create Monthly Budget",
 		"Create Monthly Budget",
 	)
@@ -200,7 +200,12 @@ test("Monthly Budget creator: rejects a blank name, and a zero amount and no amo
 })
 
 test("Monthly Budget editor: a zero override for one month persists", async ({ page }) => {
-	const dialog = await openDialog(page, "/?month=October&year=2026", "Edit Daily", "Edit Daily")
+	const dialog = await openDialog(
+		page,
+		"/?month=October&year=2026&view=summary",
+		"Edit Daily",
+		"Edit Daily",
+	)
 	await expect(dialog.getByText("Amount for October 2026", { exact: true })).toBeVisible()
 	const rule = dialog.getByRole("group", { name: "Amount rule", exact: true })
 	await rule.getByRole("radio", { name: "Override one month", exact: true }).check()
@@ -225,7 +230,7 @@ test("Monthly Budget editor: preset and custom colours persist, and Default is u
 }) => {
 	const dialog = await openDialog(
 		page,
-		"/?month=October&year=2026",
+		"/?month=October&year=2026&view=summary",
 		"Create Monthly Budget",
 		"Create Monthly Budget",
 	)
@@ -270,7 +275,12 @@ test("archived Monthly Budgets: archiving refuses while a Category defaults to i
 	page,
 }) => {
 	// Groceries defaults to Daily, so Daily cannot be archived yet.
-	const blocked = await openDialog(page, "/?month=October&year=2026", "Edit Daily", "Edit Daily")
+	const blocked = await openDialog(
+		page,
+		"/?month=October&year=2026&view=summary",
+		"Edit Daily",
+		"Edit Daily",
+	)
 	await blocked.getByRole("checkbox", { name: "Archive Monthly Budget", exact: true }).check()
 	await blocked.getByRole("button", { name: "Save changes", exact: true }).click()
 	await expect(
@@ -301,7 +311,12 @@ test("archived Monthly Budgets: archiving refuses while a Category defaults to i
 			),
 		}),
 	)
-	const dialog = await openDialog(page, "/?month=October&year=2026", "Edit Daily", "Edit Daily")
+	const dialog = await openDialog(
+		page,
+		"/?month=October&year=2026&view=summary",
+		"Edit Daily",
+		"Edit Daily",
+	)
 	await dialog.getByRole("checkbox", { name: "Archive Monthly Budget", exact: true }).check()
 	await dialog.getByRole("button", { name: "Save changes", exact: true }).click()
 	await expect(dialog).toHaveCount(0)

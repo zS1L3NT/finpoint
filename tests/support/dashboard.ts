@@ -6,7 +6,8 @@ import type { Locator, Page } from "@playwright/test"
 import { expect } from "./browser"
 import { paintedRegion } from "./record-editing"
 
-export const OVERVIEW = "/?month=October&year=2026"
+/** The Dashboard's Summary in October 2026; without `view` the Dashboard opens Journal. */
+export const OVERVIEW = "/?month=October&year=2026&view=summary"
 
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 

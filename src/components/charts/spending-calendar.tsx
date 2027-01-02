@@ -2,6 +2,7 @@
 
 import { DateTime } from "luxon"
 import { useState } from "react"
+import { scaleCap } from "@/lib/chart-scale"
 import { baseCurrency, currencySymbol } from "@/lib/currencies"
 import { cn, formatCurrency, pluralize } from "@/lib/utils"
 
@@ -27,26 +28,6 @@ function compact(value: number) {
 	return `${currencySymbol(baseCurrency())}${Math.round(value)}`
 }
 
-function quantile(sorted: number[], q: number) {
-	const position = (sorted.length - 1) * q
-	const lower = sorted[Math.floor(position)] ?? 0
-	const upper = sorted[Math.ceil(position)] ?? lower
-	return lower + (upper - lower) * (position - Math.floor(position))
-}
-
-/**
- * Top of the colour ramp: the month's largest day, unless it is an outlier past the
- * Tukey fence (Q3 + 1.5 IQR), in which case the fence. One big purchase then shares the
- * top shade instead of flattening every ordinary day into the lightest one.
- */
-function rampCap(sorted: number[]) {
-	const max = sorted.at(-1) ?? 0
-	if (sorted.length < 4) return max
-	const q1 = quantile(sorted, 0.25)
-	const q3 = quantile(sorted, 0.75)
-	return Math.min(max, q3 + 1.5 * (q3 - q1))
-}
-
 export default function SpendingCalendar({
 	month,
 	year,
@@ -65,11 +46,7 @@ export default function SpendingCalendar({
 	const byDate = new Map(daily.map(day => [day.date, day]))
 	const max = Math.max(...daily.map(day => day.spending), 0)
 	const leading = start.weekday - 1
-	const sorted = daily
-		.map(day => day.spending)
-		.filter(value => value > 0)
-		.sort((a, b) => a - b)
-	const cap = rampCap(sorted)
+	const cap = scaleCap(daily.map(day => day.spending))
 	const step = (value: number) =>
 		value <= 0 ? 0 : Math.min(STEPS, Math.max(1, Math.ceil((value / cap) * STEPS)))
 	// A mouse previews a day in the strip below by hovering; selecting a day opens its Records.

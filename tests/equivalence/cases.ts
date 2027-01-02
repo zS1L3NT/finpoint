@@ -157,7 +157,7 @@ const url = (value: RegExp): Sight => ({ url: value })
 const ROUTES: Screen[] = [
 	{
 		name: "dashboard",
-		path: "/",
+		path: "/?view=summary",
 		scenarios: ALL,
 		ready: {
 			all: [heading("Dashboard"), heading("October 2026")],

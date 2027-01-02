@@ -758,7 +758,7 @@ test("dense lists: the Records sheet's rows enter as a cascade, and stay still u
 	for (const reducedMotion of ["no-preference", "reduce"] as const) {
 		await page.emulateMedia({ reducedMotion })
 		// September is past, so no row sits in the sheet's dimmed "Later this month" section.
-		await page.goto("/?month=September&year=2026")
+		await page.goto("/?month=September&year=2026&view=summary")
 		await expect(pageHeading(page)).toBeVisible()
 		const samples = await paintedRows(page, sheetRows, () =>
 			page
@@ -788,7 +788,7 @@ test("dense lists: the Records sheet's future-dated Records enter as a cascade, 
 	const sheetRows = sheet.getByRole("link", { name: /^Open (?!in Records$)/ })
 	for (const reducedMotion of ["no-preference", "reduce"] as const) {
 		await page.emulateMedia({ reducedMotion })
-		await page.goto("/?month=October&year=2026")
+		await page.goto("/?month=October&year=2026&view=summary")
 		await expect(pageHeading(page)).toBeVisible()
 		const samples = await paintedRows(page, sheetRows, () =>
 			page

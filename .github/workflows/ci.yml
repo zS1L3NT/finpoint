@@ -109,7 +109,7 @@ jobs:
           - group: shell-and-budgets
             files: tests/features/shell.e2e.ts tests/features/budgets.e2e.ts
           - group: dashboard-and-editors
-            files: tests/features/dashboard.e2e.ts tests/features/editors.e2e.ts
+            files: tests/features/dashboard.e2e.ts tests/features/dashboard-calendar.e2e.ts tests/features/editors.e2e.ts
           - group: workflows-and-previews
             # The WebKit tap test launches WebKit itself.
             browsers: chromium webkit

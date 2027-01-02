@@ -5,6 +5,9 @@ import { DateTime } from "luxon"
 import Link from "next/link"
 import { memo, useRef, useState } from "react"
 import { toast } from "sonner"
+import SpendingJournal from "@/components/calendar/spending-journal"
+import SpendingLanes from "@/components/calendar/spending-lanes"
+import SpendingWeek from "@/components/calendar/spending-week"
 import CashflowChart from "@/components/charts/cashflow-chart"
 import CategoryHistoryChart from "@/components/charts/category-history-chart"
 import CategoryMovers from "@/components/charts/category-movers"
@@ -13,6 +16,7 @@ import MonthlyBudgetUsage from "@/components/charts/monthly-budget-usage"
 import SpendingCalendar from "@/components/charts/spending-calendar"
 import TotalSpendingChart from "@/components/charts/total-spending-chart"
 import MonthlyBudgetDialog from "@/components/dialogs/monthly-budget"
+import RecordEditorDialog from "@/components/dialogs/record-editor"
 import ExpectedPaymentsCard from "@/components/expected-payments-card"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import { MonthHeaderPortal } from "@/components/layout/month-header-slot"
@@ -30,16 +34,20 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useHistory } from "@/history"
 import { useMonthParams } from "@/hooks/use-month-params"
 import { STALE_MONTH_CLASS, useMonthTransition, useStaleDim } from "@/hooks/use-month-transition"
+import { useRecordEditor } from "@/hooks/use-record-editor"
 import { useRecordsSheet } from "@/hooks/use-records-sheet"
 import { useStagedMount } from "@/hooks/use-staged-mount"
 import { useUrlParams } from "@/hooks/use-url-params"
 import { themeColor } from "@/lib/palette"
 import { cn, formatCurrency, pluralize } from "@/lib/utils"
 import type { AnalyticsSummary } from "@/logic/analytics"
+import { listCategories } from "@/logic/categories"
 import { getDashboardView, type TrendMonth } from "@/logic/dashboard"
+import { getCalendarView } from "@/logic/dashboard-calendar"
 import { listExpectedPayments, type PersonPayments } from "@/logic/expected-payments"
 import { hasWorkspaceActivity, loadDemoWorkspace } from "@/logic/workspace"
 import { pathAllocator, pathImporter, pathStatements } from "@/routes"
@@ -52,12 +60,122 @@ type ComparisonValue = Comparison["income"]
 type Projection = DashboardView["pace"]["projection"]
 type PaceData = DashboardView["pace"]
 
+const VIEWS = {
+	journal: { label: "Journal", icon: "lucide:list" },
+	week: { label: "Week", icon: "lucide:calendar-days" },
+	lanes: { label: "Lanes", icon: "lucide:chart-no-axes-column" },
+	summary: { label: "Summary", icon: "lucide:layout-dashboard" },
+}
+type ViewName = keyof typeof VIEWS
+const isViewName = (value: string | null): value is ViewName => value !== null && value in VIEWS
+
 export default function DashboardPage() {
+	const { params, setParams } = useUrlParams()
+	const active = useLiveQuery(() => hasWorkspaceActivity(), [])
+	const asked = params.get("view")
+	const view = isViewName(asked) ? asked : "journal"
+
+	return (
+		<>
+			{active === undefined ? null : (
+				<ToggleGroup
+					type="single"
+					aria-label="Dashboard view"
+					className="grid w-full grid-cols-4 sm:inline-flex sm:w-fit"
+					value={view}
+					onValueChange={value =>
+						value && setParams({ view: value === "journal" ? null : value })
+					}
+				>
+					{Object.entries(VIEWS).map(([name, { label, icon }]) => (
+						<ToggleGroupItem
+							key={name}
+							value={name}
+							className={cn("h-8 gap-1.5 sm:px-3", name === "summary" && "sm:ml-3")}
+						>
+							<IconifyIcon icon={icon} className="hidden size-3.5 sm:block" />
+							{label}
+						</ToggleGroupItem>
+					))}
+				</ToggleGroup>
+			)}
+			{view === "summary" ? (
+				<SummaryView active={active} />
+			) : (
+				<SpendingViews view={view} active={active} />
+			)}
+			{active === undefined ? null : <RecordsSheet />}
+		</>
+	)
+}
+
+function SpendingViews({
+	view,
+	active,
+}: {
+	view: Exclude<ViewName, "summary">
+	active: boolean | undefined
+}) {
 	const { month, year } = useMonthParams()
 	const contentRef = useRef<HTMLDivElement>(null)
 	const { params, setParams } = useUrlParams()
 	const storedScope = params.get("scope") ?? "all"
-	const active = useLiveQuery(() => hasWorkspaceActivity(), [])
+	const data = useLiveQuery(
+		() => getCalendarView({ month, year, scope: storedScope }),
+		[month, year, storedScope],
+	)
+	const categories = useLiveQuery(() => listCategories(), [])
+	const { editingRecord, handleEdit, setEditingRecord } = useRecordEditor()
+	const dataKey = data ? `${data.month}-${data.year}` : null
+	const stale = dataKey !== null && dataKey !== `${month}-${year}`
+	const dim = useStaleDim(stale)
+	useMonthTransition(contentRef, dataKey)
+	const setScope = (value: string) =>
+		setParams({ scope: value === "all" ? null : value }, { replace: true })
+
+	return data ? (
+		<div
+			ref={contentRef}
+			aria-busy={stale}
+			className={cn("reveal grid gap-5 md:gap-6", dim && STALE_MONTH_CLASS)}
+		>
+			<MonthHeaderPortal slot="controls">
+				<ScopeSelect value={data.scope} budgets={data.budgets} onChange={setScope} />
+			</MonthHeaderPortal>
+			{data.period.is_future ? null : (
+				<MonthHeaderPortal slot="status">
+					<ReviewLinks data={data} month={data.month} year={data.year} />
+				</MonthHeaderPortal>
+			)}
+			{active === false ? <DemoOffer /> : null}
+			{view === "journal" ? (
+				<SpendingJournal view={data} onScope={setScope} />
+			) : view === "week" ? (
+				<SpendingWeek view={data} onScope={setScope} onOpen={handleEdit} />
+			) : (
+				<SpendingLanes view={data} />
+			)}
+			{editingRecord ? (
+				<RecordEditorDialog
+					key={editingRecord.id}
+					record={editingRecord}
+					statements={editingRecord.statements}
+					categories={categories ?? []}
+					isOpen
+					setIsOpen={isOpen => {
+						if (!isOpen) setEditingRecord(null)
+					}}
+				/>
+			) : null}
+		</div>
+	) : null
+}
+
+function SummaryView({ active }: { active: boolean | undefined }) {
+	const { month, year } = useMonthParams()
+	const contentRef = useRef<HTMLDivElement>(null)
+	const { params, setParams } = useUrlParams()
+	const storedScope = params.get("scope") ?? "all"
 	const view = useLiveQuery(
 		() => getDashboardView({ month, year, scope: storedScope }),
 		[month, year, storedScope],
@@ -81,7 +199,6 @@ export default function DashboardPage() {
 				setParams={setParams}
 				fallbackMonth={data?.month ?? month}
 			/>
-			<RecordsSheet />
 		</div>
 	) : null
 }
@@ -420,7 +537,7 @@ function ScopeSelect({
 	onChange,
 }: {
 	value: string
-	budgets: DashboardMonthlyBudget[]
+	budgets: Pick<DashboardMonthlyBudget, "id" | "name" | "color">[]
 	onChange: (value: string) => void
 }) {
 	return (
@@ -711,7 +828,15 @@ function PaceSummary({
 	)
 }
 
-function ReviewLinks({ data, month, year }: { data: DashboardData; month: string; year: number }) {
+function ReviewLinks({
+	data,
+	month,
+	year,
+}: {
+	data: { review: DashboardData["review"]; summary: { unbudgeted_count: number } }
+	month: string
+	year: number
+}) {
 	const { handlePush } = useHistory()
 	const sheet = useRecordsSheet()
 	const date = DateTime.fromFormat(`${month} ${year}`, "MMMM yyyy")
