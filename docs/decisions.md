@@ -69,8 +69,8 @@ The product decisions the operator has made for Finpoint, as they stand now. Eac
 - **D-043** Status badges sit right after the title on desktop; on phones they start the second line. *holds; browser test.*
 - **D-044** Detail tables sort by date, newest first; Statements can be filtered by Account. *holds; domain test.*
 - **D-045** Editing a Record refreshes the list it was opened from right away. *holds; browser test.*
-- **D-046** Record status: Mismatch when allocations do not tally (none, partial or over share it), Pending when an allocated Statement is still a Pending Statement; both stack. The status filter says Complete, Mismatch or Pending, and a Record with both statuses is under either; it reads Incomplete only when a link asked for both kinds at once. Mismatch badges are orange and every Pending badge, on Records and Statements, is yellow. Statements read Pending or Confirmed. *holds; domain test.*
-- **D-047** A Record of $0.00 whose allocations total $0.00 is complete; a Record with no allocations is incomplete. *holds; domain test.*
+- **D-046** Record status: Mismatch when Allocations and Expected Payments do not tally, Pending when an allocated Statement is still a Pending Statement, and green Expected while any Expected Payment remains. Badges stack. Expected alone does not count as Incomplete. The status filter offers Complete, Mismatch, Pending and Expected. The filter reads Incomplete only when a link asks for Mismatch and Pending together. Mismatch badges are orange and every Pending badge, on Records and Statements, is yellow. Statements read Pending or Confirmed. *holds; domain test.*
+- **D-047** A Record of $0.00 whose allocations total $0.00 is complete; a Record with neither Allocations nor Expected Payments is incomplete. *holds; domain test.*
 - **D-048** The Records list create button says Create Record. *holds; browser test.*
 - **D-049** Record files exist only for users who keep their data on Finpoint servers; there is no browser or Drive storage for them. *holds; review.*
 

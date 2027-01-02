@@ -1,14 +1,15 @@
 // Owns: the Incomplete Record rule, shared by every read model so lists, filters and Dashboard
 // totals agree on what incomplete means.
-// Invariants: Mismatch when allocations do not tally, Pending when an allocated Statement is a
-// Pending Statement, both stacking (D-046); $0.00 allocated to a $0.00 Record is complete, and a
-// Record with no Allocations is not (D-047).
+// Invariants: Mismatch when Allocations and Expected Payments do not tally, Pending when an allocated
+// Statement is a Pending Statement, Expected while an Expected Payment is left, all stacking;
+// Expected alone is not incomplete (D-046); $0.00 allocated to a $0.00 Record is complete, and a
+// Record with neither Allocations nor Expected Payments is not (D-047).
 
-import { type AllocationRow, db } from "@/data/db"
-import type { Money } from "@/lib/currencies"
+import { type AllocationRow, db, type RecordRow } from "@/data/db"
+import { type ForeignCurrency, formatMoney, type Money } from "@/lib/currencies"
 import { pluralize, round2 } from "@/lib/utils"
-import { comparedMoney } from "@/logic/record-currency"
-import type { IncompleteReason } from "@/types"
+import { comparedMoney, positiveMoney, sumMoney } from "@/logic/record-currency"
+import type { ExpectedPayment, IncompleteReason } from "@/types"
 
 export type AllocationTally = {
 	sum: number
@@ -43,42 +44,71 @@ export function tallyAllocations(
 	return map
 }
 
-export function isIncompleteRecord(amount: number, tally: AllocationTally | undefined): boolean {
-	if (!tally || tally.count === 0) return true
-	return tally.sum !== amount || tally.pending > 0
+export function isIncompleteRecord(
+	{ amount, expected_payments = [] }: Pick<RecordRow, "amount" | "expected_payments">,
+	tally: AllocationTally = { sum: 0, count: 0, pending: 0 },
+): boolean {
+	if (tally.count === 0 && !expected_payments.length) return true
+	return (
+		sumMoney([{ amount: tally.sum }, ...expected_payments]).amount !== amount ||
+		tally.pending > 0
+	)
+}
+
+function expectedReason(payments: ExpectedPayment[], currency?: ForeignCurrency) {
+	const side = (verb: string, preposition: string, some: ExpectedPayment[]) => {
+		const people = [...new Set(some.map(({ person }) => person))].join(", ")
+		const total = formatMoney(positiveMoney(sumMoney(some, currency)))
+		return some.length ? [`${verb} ${total} ${preposition} ${people}`] : []
+	}
+	return [
+		...side(
+			"Expecting",
+			"from",
+			payments.filter(({ amount }) => amount > 0),
+		),
+		...side(
+			"Owing",
+			"to",
+			payments.filter(({ amount }) => amount < 0),
+		),
+	].join(" · ")
 }
 
 export function incompleteBadges(
 	record: Money & {
 		allocated_amount: number
 		allocated_native_amount?: number
+		expected_payments?: ExpectedPayment[]
 		is_incomplete: boolean
 		allocation_count?: number
 		pending_statement_count?: number
 	},
 ): IncompleteReason[] {
-	if (!record.is_incomplete) return []
+	const expected = record.expected_payments ?? []
+	if (!record.is_incomplete && !expected.length) return []
 
 	const badges: IncompleteReason[] = []
-	const allocated = round2(record.allocated_amount)
+	const { currency, native_amount, allocated_amount, allocated_native_amount } = record
+	const explained = sumMoney(
+		[{ amount: allocated_amount, native_amount: allocated_native_amount }, ...expected],
+		currency,
+	)
 	const amount = round2(record.amount)
 	const pendingStatements = record.pending_statement_count ?? 0
 	const hasNoAllocations =
 		record.allocation_count !== undefined
 			? record.allocation_count === 0
-			: allocated === 0 && pendingStatements === 0
+			: round2(allocated_amount) === 0 && pendingStatements === 0
 
-	if (hasNoAllocations) {
+	if (hasNoAllocations && !expected.length) {
 		badges.push({ label: "Mismatch", reason: "No Statements allocated yet" })
-	} else if (allocated !== amount) {
-		const { currency, native_amount, allocated_native_amount = 0 } = record
-		const [done, total] = comparedMoney(
-			currency
-				? { amount: allocated, currency, native_amount: allocated_native_amount }
-				: { amount: allocated },
-			{ amount, currency, native_amount },
-		)
-		badges.push({ label: "Mismatch", reason: `${done} of ${total} allocated` })
+	} else if (explained.amount !== amount) {
+		const [done, total] = comparedMoney(explained, { amount, currency, native_amount })
+		badges.push({
+			label: "Mismatch",
+			reason: `${done} of ${total} allocated${expected.length ? " or expected" : ""}`,
+		})
 	}
 
 	if (pendingStatements > 0) {
@@ -91,9 +121,12 @@ export function incompleteBadges(
 		})
 	}
 
-	if (badges.length === 0) {
+	if (badges.length === 0 && record.is_incomplete) {
 		badges.push({ label: "Pending", reason: "Awaiting confirmation of a Pending Statement" })
 	}
+
+	if (expected.length)
+		badges.push({ label: "Expected", reason: expectedReason(expected, currency) })
 
 	return badges
 }

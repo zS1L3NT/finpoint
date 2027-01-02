@@ -1,10 +1,14 @@
 import { beforeEach, expect, test } from "bun:test"
 import { db } from "@/data/db"
+import { listAccounts } from "@/logic/accounts"
+import { getDashboardView } from "@/logic/dashboard"
 import { incompleteBadges } from "@/logic/incomplete-records"
 import { getRecord, listRecords, parseRecordFilters } from "@/logic/records"
-import { createStatement } from "@/logic/statements"
+import { createManualRecord, createStatement, listStatements } from "@/logic/statements"
+import type { ExpectedPayment } from "@/types"
 import { workspace } from "../support/database"
-import { createRecord } from "../support/record-writes"
+import { createRecord, type TestRecord, updateRecord } from "../support/record-writes"
+import { validationErrors } from "../support/validation-errors"
 
 workspace("empty")
 
@@ -53,13 +57,18 @@ const pending = async (amount: number) =>
 			description: "Handwritten",
 		})
 	).id
-const record = (amount: number, allocations: { statementId: string; amount: number }[] = []) =>
+const record = (
+	amount: number,
+	allocations: { statementId: string; amount: number }[] = [],
+	expectedPayments?: ExpectedPayment[],
+) =>
 	createRecord({
 		title: "Lunch",
 		amount,
 		datetime: "2026-10-01T12:00",
 		categoryId: "dining",
 		allocations,
+		expectedPayments,
 	})
 const badgesOf = async (id: string) => incompleteBadges(await getRecord(id))
 
@@ -151,4 +160,148 @@ test("Record badge: Allocations that sum to zero stay distinct from no Allocatio
 		{ label: "Mismatch", reason: "$0.00 of -$20.00 allocated" },
 		PENDING_ONE,
 	])
+})
+
+const owes = (person: string, amount: number): ExpectedPayment => ({ id: person, person, amount })
+
+test("Expected Payments: they explain a Mismatch in both directions, stack with every badge, and alone are not incomplete", async () => {
+	const dinner = async (id: string) => [{ statementId: await confirmed(id, -120), amount: -120 }]
+	const friends = ["Aaron", "Ben", "Chloe"].map(person => owes(person, 30))
+	const paid = await record(-30, await dinner("paid"), friends)
+	const owing = await record(-65, [], [owes("Aaron", -65)])
+	const short = await record(-30, await dinner("short"), friends.slice(1))
+	const waiting = await record(
+		-10,
+		[{ statementId: await pending(-20), amount: -20 }],
+		[owes("Aaron", 15), owes("Ben", -5)],
+	)
+	const plain = await record(-120, await dinner("plain"))
+
+	const expecting = {
+		label: "Expected",
+		reason: "Expecting $90.00 from Aaron, Ben, Chloe",
+	} as const
+	expect(await badgesOf(paid)).toEqual([expecting])
+	expect(await badgesOf(owing)).toEqual([{ label: "Expected", reason: "Owing $65.00 to Aaron" }])
+	expect(await badgesOf(short)).toEqual([
+		{ label: "Mismatch", reason: "-$60.00 of -$30.00 allocated or expected" },
+		{ label: "Expected", reason: "Expecting $60.00 from Ben, Chloe" },
+	])
+	expect(await badgesOf(waiting)).toEqual([
+		PENDING_ONE,
+		{ label: "Expected", reason: "Expecting $15.00 from Aaron · Owing $5.00 to Ben" },
+	])
+	expect(await getRecord(paid)).toMatchObject({ allocated_amount: -120, is_incomplete: false })
+
+	const listed = async (query: string) =>
+		(await listRecords(parseRecordFilters(new URLSearchParams(query)))).map(r => r.id).sort()
+	expect(await listed("status=expected")).toEqual([paid, owing, short, waiting].sort())
+	expect(await listed("status=mismatch")).toEqual([short])
+	expect(await listed("is_allocated=false")).toEqual([short, waiting].sort())
+	expect(await listed("is_allocated=true")).toEqual([paid, owing, plain].sort())
+
+	const { dashboard } = await getDashboardView({ month: "October", year: 2026, scope: "all" })
+	expect(dashboard.review.incomplete_records).toBe(2)
+	expect(dashboard.summary.incomplete_count).toBe(2)
+})
+
+test("Expected Payments: everyone in them joins the Record's People, and a save replaces them all", async () => {
+	const dinner: TestRecord = {
+		title: "Dinner",
+		amount: -30,
+		datetime: "2026-10-01T12:00",
+		categoryId: "dining",
+		people: ["Chloe"],
+		expectedPayments: [
+			{ id: "a", person: " Aaron ", amount: 30.004, due_date: "", notes: " " },
+			{ id: "b", person: "Chloe", amount: -5, due_date: "2026-12-31", notes: " hotel " },
+		],
+	}
+	const id = await createRecord(dinner)
+	const saved = await getRecord(id)
+	expect(saved.people.toSorted()).toEqual(["Aaron", "Chloe"])
+	expect(saved.expected_payments).toEqual([
+		{ id: "a", person: "Aaron", amount: 30 },
+		{ id: "b", person: "Chloe", amount: -5, due_date: "2026-12-31", notes: "hotel" },
+	])
+
+	await updateRecord(id, { ...dinner, expectedPayments: [] })
+	expect(await db.records.get(id)).not.toHaveProperty("expected_payments")
+})
+
+test("Expected Payments: each needs its own id, a person, an amount and a real date", async () => {
+	const fields = async (expectedPayments: ExpectedPayment[], money = {}) =>
+		Object.keys(
+			await validationErrors(
+				createRecord({
+					title: "Dinner",
+					amount: -30,
+					datetime: "2026-10-01T12:00",
+					categoryId: "dining",
+					expectedPayments,
+					...money,
+				}),
+			),
+		)
+	expect(
+		await fields([owes("Aaron", 5), { ...owes(" ", 0), id: "Aaron", due_date: "2026-02-30" }]),
+	).toEqual([
+		"expected_payments.1.id",
+		"expected_payments.1.person",
+		"expected_payments.1.amount",
+		"expected_payments.1.due_date",
+	])
+	const won = { currency: "KRW", native: -30000 }
+	expect(await fields([owes("Aaron", 5)], won)).toEqual(["expected_payments.0.native_amount"])
+	expect(await fields([{ ...owes("Aaron", 5), native_amount: -5000 }], won)).toEqual([
+		"expected_payments.0.amount",
+	])
+	expect(await db.records.count()).toBe(0)
+})
+
+test("Expected Payments: in won they explain a Record in won", async () => {
+	await createStatement({
+		account_id: "dbs",
+		datetime: "2026-10-01T12:00",
+		amount: -30,
+		currency: "KRW",
+		native_amount: -30000,
+		description: "won",
+	})
+	const [statement] = await listStatements()
+	const id = await createRecord({
+		title: "Dinner",
+		amount: -10,
+		currency: "KRW",
+		native: -10000,
+		datetime: "2026-10-01T12:00",
+		categoryId: "dining",
+		allocations: [{ statementId: statement?.id ?? "", amount: -30, native: -30000 }],
+		expectedPayments: [{ ...owes("Aaron", 10), native_amount: 10000 }],
+	})
+	expect(await badgesOf(id)).toEqual([
+		{ label: "Mismatch", reason: "-₩20,000 of -₩10,000 allocated or expected" },
+		PENDING_ONE,
+		{ label: "Expected", reason: "Expecting ₩10,000 from Aaron" },
+	])
+})
+
+test("Expected Payments: a Manual Account pays the whole bill, and only that moves its balance", async () => {
+	await db.accounts.update("dbs", { origin: "manual" })
+	const { id } = await createManualRecord("dbs", {
+		title: "Dinner",
+		amount: -30,
+		datetime: "2026-10-01T12:00",
+		category_id: "dining",
+		people: [],
+		location: null,
+		to_location: null,
+		description: null,
+		treatment: { kind: "category" },
+		monthly_budget: { kind: "category" },
+		expected_payments: [owes("Aaron", 90)],
+	})
+	expect((await listStatements()).map(({ amount }) => amount)).toEqual([-120])
+	expect((await getRecord(id)).incomplete_reasons.map(({ label }) => label)).toEqual(["Expected"])
+	expect((await listAccounts()).map(({ balance }) => balance)).toEqual([-120])
 })

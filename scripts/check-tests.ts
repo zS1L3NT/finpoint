@@ -1042,6 +1042,7 @@ const checks: Record<string, () => void> = {
 // imports only these from src/logic, plus db and the backup functions from src/data.
 const STABLE = new Set(
 	`searchRecords listRecords getRecord deleteRecord recordCompletions parseRecordFilters ConflictError enrichRecords
+	expectedPaymentsByPerson listExpectedPayments settleExpectedPayments fitSettlement settlementNet statementsAgainst
 	resolveRecordChoices pendingStatementIds tallyAllocations isIncompleteRecord incompleteBadges inferRecordDatetime
 	listStatements filterStatements getStatement parseStatementFilters createStatement createManualRecord updateStatement
 	deleteStatement replacePendingStatement replacementCandidates suggestedReplacementCounts
@@ -1050,6 +1051,7 @@ const STABLE = new Set(
 	duplicateGroups duplicateStatementIds dismissedDuplicatePairs dismissDuplicatePair restoreDuplicatePair
 	duplicateReview fixDuplicates allocationOutcome pairKey
 	listAccounts searchAccounts getAccount updateAccount ensureAccount createManualAccount
+	amountWith baseAtRate checkedPayment equalShares paymentsIn pricePayments retypedPayments splitPayments unexplained
 	usualRecordCurrency moneyLeft allocationIn baseShare comparedMoney subtractMoney sumMoney positiveMoney
 	listBudgets getBudget createBudget updateBudget deleteBudget attachBudgetRecords detachBudgetRecords
 	budgetProgress budgetSpent budgetCategorySpending

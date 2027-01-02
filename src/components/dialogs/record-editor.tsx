@@ -18,6 +18,10 @@ import {
 	scrollToSection,
 } from "@/components/dialogs/item-preview"
 import {
+	ExpectedPaymentRows,
+	RecordExpectedPayments,
+} from "@/components/dialogs/record-expected-payments"
+import {
 	AllocationsJump,
 	focusMissing,
 	RECORD_FIELDS,
@@ -48,9 +52,11 @@ import { useDefaultFilterEndDateToday, useDefaultFilterStartDate } from "@/hooks
 import { useSubmitLock } from "@/hooks/use-submit-lock"
 import { canUseMonthlyBudget, treatmentLabel } from "@/lib/analytics"
 import { TRANSITION } from "@/lib/motion"
-import { cn, hasTime, parseDatetime, round2 } from "@/lib/utils"
+import { cn, hasTime, parseDatetime } from "@/lib/utils"
+import { pricePayments, unexplained } from "@/logic/expected-entry"
+import { incompleteBadges, isIncompleteRecord } from "@/logic/incomplete-records"
 import { listMonthlyBudgets } from "@/logic/monthly-budgets"
-import { allocationIn, moneyLeft } from "@/logic/record-currency"
+import { allocationIn, moneyLeft, sumMoney } from "@/logic/record-currency"
 import {
 	ConflictError,
 	deleteRecord,
@@ -143,6 +149,7 @@ export default function RecordEditorDialog({
 							run={run}
 							focusFirstField={initialMode === "view"}
 							close={() => setIsOpen(false)}
+							container={container}
 							onDone={finishEditing}
 						/>
 					)}
@@ -173,6 +180,7 @@ function RecordEditForm({
 	focusFirstField,
 	close,
 	onDone,
+	container,
 }: {
 	record: Record
 	statements: RecordStatement[]
@@ -183,6 +191,7 @@ function RecordEditForm({
 	focusFirstField: boolean
 	close: () => void
 	onDone: () => void
+	container?: HTMLElement | null
 }) {
 	const defaultFilterStartDate = useDefaultFilterStartDate()
 	const defaultFilterEndDateToday = useDefaultFilterEndDateToday()
@@ -231,6 +240,7 @@ function RecordEditForm({
 				...(statement.pivot ??
 					allocationIn(record.currency, statement, moneyLeft(statement))),
 			})),
+			expected_payments: record.expected_payments ?? [],
 			// The revision the form was seeded from, so a write from another tab still conflicts.
 			revision: record.revision,
 		},
@@ -255,6 +265,7 @@ function RecordEditForm({
 							treatment: value.treatment,
 							monthly_budget: value.monthly_budget,
 							statements: value.statements,
+							expected_payments: pricePayments(value, follows),
 						},
 						value.revision,
 					)
@@ -263,7 +274,7 @@ function RecordEditForm({
 				} catch (cause) {
 					if (cause instanceof ValidationError) {
 						api.setApiErrors(cause.errors)
-						focusMissing(value.statements, value.currency)
+						focusMissing(value)
 						setSubmitError("Correct the highlighted fields, then save again.")
 					} else if (cause instanceof ConflictError) {
 						setSubmitError(cause.message)
@@ -298,11 +309,14 @@ function RecordEditForm({
 		})
 	}
 
-	const unallocated = useStore(form.store, state =>
-		round2(
-			round2(state.values.amount) -
-				round2(state.values.statements.reduce((acc, el) => acc + el.amount, 0)),
-		),
+	const unallocated = useStore(
+		form.store,
+		({ values }) =>
+			unexplained(
+				{ amount: values.amount },
+				values.statements,
+				pricePayments(values, follows),
+			).amount,
 	)
 	const allocatedIds = useStore(
 		form.store,
@@ -385,6 +399,32 @@ function RecordEditForm({
 		<>
 			<RecordDialogHeader
 				record={record}
+				badge={
+					<form.Subscribe selector={state => state.values}>
+						{values => {
+							const expected_payments = pricePayments(values, follows)
+							const allocated = sumMoney(values.statements, values.currency)
+							const count = values.statements.length
+							const pending = values.statements.filter(
+								s => known.get(s.id)?.is_pending,
+							).length
+							const draft = { ...values, expected_payments }
+							const incomplete_reasons = incompleteBadges({
+								...draft,
+								allocated_amount: allocated.amount,
+								allocated_native_amount: allocated.native_amount,
+								allocation_count: count,
+								pending_statement_count: pending,
+								is_incomplete: isIncompleteRecord(draft, {
+									sum: allocated.amount,
+									count,
+									pending,
+								}),
+							})
+							return <IncompleteBadge record={{ ...record, incomplete_reasons }} />
+						}}
+					</form.Subscribe>
+				}
 				label="Edit Record"
 				amount={<RecordTotal form={form} fields={RECORD_FIELDS} follows={follows} />}
 				compact
@@ -436,7 +476,7 @@ function RecordEditForm({
 						/>
 					</div>
 
-					<div ref={allocationsSection} className="min-w-0">
+					<div ref={allocationsSection} className="flex min-w-0 flex-col gap-6">
 						<PreviewSection
 							title="Statement Allocations"
 							action={!!allocatedIds.length && attachStatementsSheet}
@@ -479,6 +519,15 @@ function RecordEditForm({
 								</AnimatePresence>
 							</div>
 						</PreviewSection>
+
+						<RecordExpectedPayments
+							form={form}
+							fields={RECORD_FIELDS}
+							suggestions={completions.people}
+							api={api}
+							follows={follows}
+							container={container}
+						/>
 					</div>
 
 					{deleteButton("w-full sm:hidden")}
@@ -515,12 +564,14 @@ function RecordEditForm({
 
 function RecordDialogHeader({
 	record,
+	badge = <IncompleteBadge record={record} />,
 	label,
 	amount = <PreviewAmount money={record} />,
 	compact,
 	children,
 }: {
 	record: Record
+	badge?: React.ReactNode
 	label: string
 	amount?: React.ReactNode
 	compact?: boolean
@@ -531,7 +582,7 @@ function RecordDialogHeader({
 			media={<Icon {...record.category} size={22} className="rounded-md" />}
 			label={label}
 			title={record.title}
-			badge={<IncompleteBadge record={record} />}
+			badge={badge}
 			amount={amount}
 			compact={compact}
 		>
@@ -572,7 +623,10 @@ function RecordPreview({
 
 			<DialogBody>
 				<PreviewSections
-					className={cn(focusEdit && "fade-in animate-in duration-150 ease-out")}
+					className={cn(
+						"[&>section]:gap-2 [&>section]:py-3 [&_h3]:leading-5",
+						focusEdit && "fade-in animate-in duration-150 ease-out",
+					)}
 				>
 					<PreviewSection title="Record information">
 						<dl className="grid gap-3">
@@ -686,7 +740,7 @@ function RecordPreview({
 								currency: record.currency,
 								native_amount: record.allocated_native_amount,
 							},
-							record,
+							unexplained(record, [], record.expected_payments ?? []),
 							record.statements.length,
 							"Statement",
 						)}
@@ -728,6 +782,15 @@ function RecordPreview({
 							onOpen={onOpenStatement}
 						/>
 					</PreviewSection>
+
+					{record.expected_payments?.length ? (
+						<PreviewSection title="Expected Payments">
+							<ExpectedPaymentRows
+								payments={record.expected_payments}
+								currency={record.currency}
+							/>
+						</PreviewSection>
+					) : null}
 				</PreviewSections>
 			</DialogBody>
 

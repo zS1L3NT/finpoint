@@ -358,7 +358,7 @@ function RecordFilters({
 				value={status}
 				onValueChange={value =>
 					onChange(
-						value === "mismatch" || value === "pending"
+						value === "mismatch" || value === "pending" || value === "expected"
 							? { is_allocated: null, status: value }
 							: { is_allocated: value, status: null },
 					)
@@ -368,6 +368,7 @@ function RecordFilters({
 				<SelectItem value="true">Complete</SelectItem>
 				<SelectItem value="mismatch">Mismatch</SelectItem>
 				<SelectItem value="pending">Pending</SelectItem>
+				<SelectItem value="expected">Expected</SelectItem>
 				{status === "false" || status === "0" ? (
 					<SelectItem value={status}>Incomplete</SelectItem>
 				) : null}

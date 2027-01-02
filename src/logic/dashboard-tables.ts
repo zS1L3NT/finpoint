@@ -153,7 +153,7 @@ export async function loadDashboardTables(
 			datetime: resolved.datetime,
 			analytics_treatment: resolved.analytics_treatment,
 			monthly_budget_id: resolved.monthly_budget_id,
-			is_incomplete: isIncompleteRecord(resolved.amount, allocated.get(resolved.id)),
+			is_incomplete: isIncompleteRecord(resolved, allocated.get(resolved.id)),
 			category: categoryInfo.get(category.id) ?? null,
 			category_parent: category.parent_category_id
 				? (categoryInfo.get(category.parent_category_id) ?? null)

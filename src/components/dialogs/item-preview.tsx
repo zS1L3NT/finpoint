@@ -167,7 +167,7 @@ export function PreviewSection({
 				<div className="grid min-w-0 flex-1 gap-1">
 					<h3 className="text-sm leading-7 font-semibold">{title}</h3>
 					{description ? (
-						<div className="text-sm text-muted-foreground tabular-nums">
+						<div className="text-sm text-muted-foreground tabular-nums has-[>.sr-only:only-child]:absolute">
 							{description}
 						</div>
 					) : null}

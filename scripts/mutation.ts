@@ -31,6 +31,8 @@ export const TARGETS: Record<string, string[]> = {
 	duplicates: ["duplicates"],
 	"filter-params": ["filter-params"],
 	importer: ["importer"],
+	"expected-entry": ["expected-entry"],
+	"expected-payments": ["expected-payments"],
 	"incomplete-records": ["incomplete-records", "record-currency"],
 	locations: ["locations"],
 	monthly: ["dashboard", "filter-params"],

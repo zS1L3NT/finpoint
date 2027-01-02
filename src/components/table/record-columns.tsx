@@ -67,7 +67,11 @@ export function formatRowTime(datetime: string, grouped: boolean) {
 	return timed ? `${day} ${monthName}, ${time}` : `${day} ${monthName} ${match[1]}`
 }
 
-const INCOMPLETE_VARIANT = { Mismatch: "warning", Pending: "pending" } as const
+const INCOMPLETE_VARIANT = {
+	Mismatch: "warning",
+	Pending: "pending",
+	Expected: "expected",
+} as const
 
 export function IncompleteBadge({ record }: { record: Record }) {
 	const badges = record.incomplete_reasons
@@ -85,7 +89,7 @@ export function IncompleteBadge({ record }: { record: Record }) {
 		)
 	}
 	return (
-		<span className="inline-flex shrink-0 items-center gap-1">
+		<span className="inline-flex flex-wrap items-center gap-1">
 			{badges.map(badge => (
 				<Badge
 					key={badge.label}
@@ -317,9 +321,14 @@ export function useRecordMobileRow<TRecord extends RecordRow>({
 								<RecordTitle record={record} onOpen={onOpen} />
 								{isMobile ? null : status}
 							</p>
+							{isMobile && record.incomplete_reasons.length > 1 ? status : null}
 							<RecordDetails
 								record={record}
-								status={isMobile ? status : null}
+								status={
+									isMobile && record.incomplete_reasons.length === 1
+										? status
+										: null
+								}
 								details={[record.subtitle, formatRowTime(record.datetime, grouped)]
 									.filter(Boolean)
 									.join(" · ")}

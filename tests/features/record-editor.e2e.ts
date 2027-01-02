@@ -2147,3 +2147,70 @@ test("Record creator: learned chips rise in after it opens, and appear without m
 		await expect(creator).toHaveCount(0)
 	}
 })
+
+test("Expected Payment dialog: opens and closes with motion and respects reduced motion", {
+	tag: "@motion",
+	annotation: { type: "modal", description: "src/components/dialogs/expected-payment.tsx" },
+}, async ({ page }) => {
+	const editor = await openRecordEditor(page, IDS.records.partiallyAllocated)
+	const add = editor.getByRole("button", { name: "Add Expected Payment" })
+	await add.scrollIntoViewIfNeeded()
+	await expectModalMotion(page, page.getByRole("dialog", { name: "Add Expected Payment" }), {
+		open: () => add.click(),
+		close: () => page.keyboard.press("Escape"),
+	})
+})
+
+test("Expected Payments: a share fills the gap and survives reopening the Record", async ({
+	page,
+}) => {
+	const editor = await openRecordEditor(page, IDS.records.partiallyAllocated)
+	await editor.getByRole("button", { name: "Add Expected Payment" }).click()
+	const entry = page.getByRole("dialog", { name: "Add Expected Payment" })
+	await expect(entry.getByLabel("Person", { exact: true })).toHaveValue("Jia Le")
+	await entry.getByRole("button", { name: "Add Expected Payment" }).click()
+	await expect(editor.getByText("Mismatch", { exact: true })).toHaveCount(0)
+	await editor.getByRole("button", { name: "Save changes" }).click()
+	await expect(editor).toBeHidden()
+	await openRecordEditor(page, IDS.records.partiallyAllocated)
+	await expect(
+		editor.getByRole("button", { name: "Edit Expected Payment for Jia Le" }),
+	).toBeVisible()
+	await expect(editor.getByText("Mismatch", { exact: true })).toHaveCount(0)
+})
+
+test("Expected Payments: splitting a revised total can give a friend their share of a refund", async ({
+	page,
+}) => {
+	const editor = await openRecordCreator(page)
+	await recordAmount(editor).fill("-100")
+	await editor.getByRole("button", { name: "Split equally" }).click()
+	const split = page.getByRole("dialog", { name: "Split equally" })
+	const people = split.getByLabel("People", { exact: true })
+	await people.fill("Jia")
+	await expect(page.getByRole("option", { name: "Jia Le", exact: true })).toBeVisible()
+	await people.press("Enter")
+	await split.getByLabel("Total", { exact: true }).fill("90")
+	await split.getByText("You owe", { exact: true }).click()
+	await split.getByRole("button", { name: "Split equally" }).click()
+	await expect(recordAmount(editor)).toHaveValue("45")
+	await expect(
+		editor.getByRole("button", { name: "Edit Expected Payment for Jia Le" }),
+	).toBeVisible()
+})
+
+test("Expected Payments: Enter in a nested payment dialog leaves the Record unsaved", async ({
+	page,
+}) => {
+	await page.goto("/?month=October&year=2026&records=1&is_allocated=false")
+	await page.getByRole("link", { name: "Open Hawker Dinner", exact: true }).click()
+	await recordPreview(page).getByRole("button", { name: "Edit", exact: true }).click()
+	const editor = page.getByRole("dialog", { name: "Edit Record", exact: true })
+	await editor.getByRole("button", { name: "Add Expected Payment" }).click()
+	const entry = page.getByRole("dialog", { name: "Add Expected Payment" })
+	await entry.getByLabel("Amount", { exact: true }).press("Enter")
+	await expect(entry).toBeHidden()
+	await expect(editor.getByText("Expected", { exact: true })).toBeVisible()
+	await editor.getByRole("button", { name: "Cancel", exact: true }).click()
+	await expect(recordPreview(page).getByText("Mismatch", { exact: true })).toBeVisible()
+})

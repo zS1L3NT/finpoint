@@ -625,6 +625,47 @@ test("Backup: currencies survive a restore, and rows that lack or contradict an 
 	expect(await stored()).toEqual(before)
 })
 
+test("Backup: Expected Payments survive a restore, and malformed ones are refused", async () => {
+	const backup = await download()
+	const [row] = backup.tables.records
+	const payment = {
+		id: "aaron",
+		person: "Aaron",
+		amount: 30,
+		due_date: "2026-12-31",
+		notes: "Trip",
+	}
+	row.expected_payments = [payment, { id: "chloe", person: "Chloe", amount: -12.5 }]
+	await restore(backup)
+	const before = await stored()
+	expect(before.records.find(({ id }) => id === row.id)).toEqual(row)
+
+	const won = { currency: "KRW", native_amount: -1000, amount: -1 }
+	const breaks: [Row[] | Row, Row?][] = [
+		[{}],
+		[[{ ...payment, id: "" }]],
+		[[{ ...payment, id: undefined }]],
+		[[payment, { ...payment, person: "Chloe" }]],
+		[[{ ...payment, person: " " }]],
+		[[{ ...payment, amount: "30" }]],
+		[[{ ...payment, amount: 0 }]],
+		[[{ ...payment, native_amount: 30000 }]],
+		[[{ ...payment, due_date: "2026-02-30" }]],
+		[[{ ...payment, notes: 7 }]],
+		[[payment], won],
+		[[{ ...payment, native_amount: -30000 }], won],
+	]
+	for (const [index, [expected_payments, money]] of breaks.entries()) {
+		const broken = structuredClone(backup)
+		Object.assign(broken.tables.records[0], { expected_payments, ...money })
+		expect({ index, answer: await outcome(broken) }).toEqual({
+			index,
+			answer: "This backup contains an invalid Record.",
+		})
+	}
+	expect(await stored()).toEqual(before)
+})
+
 test("Backup: a version 13 Account's one currency moves to its opening balance and Statements", async () => {
 	const wallet = await createManualAccount({ name: "Won wallet", balance: 100 })
 	await createStatement({

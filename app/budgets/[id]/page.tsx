@@ -8,6 +8,7 @@ import BudgetProgressChart from "@/components/charts/budget-progress-chart"
 import CategorySpendingMix from "@/components/charts/category-spending-mix"
 import BudgetDialog from "@/components/dialogs/budget"
 import RecordEditorDialog from "@/components/dialogs/record-editor"
+import ExpectedPaymentsCard from "@/components/expected-payments-card"
 import { UiIcon as IconifyIcon } from "@/components/icon"
 import PageContent from "@/components/layout/page-content"
 import PageHeader from "@/components/layout/page-header"
@@ -42,6 +43,7 @@ import {
 	inBudgetCategory,
 } from "@/logic/budgets"
 import { listCategories } from "@/logic/categories"
+import { expectedPaymentsByPerson } from "@/logic/expected-payments"
 import { pathBudget, pathBudgets } from "@/routes"
 import type { Budget, Record } from "@/types"
 
@@ -61,6 +63,8 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 	const detachLock = useSubmitLock(true)
 	const budget = (data ?? null) as Budget | null
 	const records = useMemo(() => data?.records ?? [], [data])
+
+	const expected = useMemo(() => expectedPaymentsByPerson(records), [records])
 
 	// Prune ids removed from the Budget after commit so LeavingRows plays their exit fade first.
 	useEffect(() => {
@@ -334,6 +338,8 @@ export default function BudgetPage({ params }: { params: Promise<{ id: string }>
 						</CardContent>
 					</Card>
 				</div>
+
+				<ExpectedPaymentsCard people={expected} />
 
 				<Card>
 					<CardHeader>

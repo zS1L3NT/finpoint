@@ -68,6 +68,18 @@ export type MonthlyBudgetChoice =
 	| { kind: "explicit"; id: string }
 	| { kind: "unbudgeted" }
 
+/** Money a person owes the user (positive) or the user owes them (negative), not yet paid. */
+export type ExpectedPayment = {
+	id: string
+	person: string
+	amount: number
+	/** In the Record's currency, when that is not the base one. */
+	native_amount?: number
+	/** "yyyy-MM-dd" */
+	due_date?: string
+	notes?: string
+}
+
 /** In another currency, its Allocations and `allocated_native_amount` are in that currency too. */
 export type Record = Money & {
 	id: string
@@ -89,7 +101,9 @@ export type Record = Money & {
 	allocated_native_amount?: number
 	/** Number of allocated statements, so zero-sum allocations stay distinct from empty ones. */
 	allocation_count?: number
+	expected_payments?: ExpectedPayment[]
 	is_incomplete: boolean
+	/** Every status badge, so Expected is here even when the Record is not incomplete. */
 	incomplete_reasons: IncompleteReason[]
 	/** Allocated statements that are still Pending Statements. */
 	pending_statement_count?: number
@@ -103,7 +117,7 @@ export type Record = Money & {
 }
 
 export type IncompleteReason = {
-	label: "Mismatch" | "Pending"
+	label: "Mismatch" | "Pending" | "Expected"
 	reason: string
 }
 
