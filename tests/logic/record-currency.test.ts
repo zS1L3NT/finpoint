@@ -429,6 +429,10 @@ test("Record without its SGD value: Allocations that come to $0.00 complete it o
 		record("Snacks", 0, -3, { dinner: [-11.5, -11503], alex: [11.5, 11500] }),
 	)
 	expect((await getRecord(netted)).is_incomplete).toBe(false)
+	const priced = await createRecord(
+		record("Lockers", -20.4, -21000, { lockers: [-20.4, -20700] }),
+	)
+	expect((await getRecord(priced)).is_incomplete).toBe(false)
 	expect((await listRecords({ is_allocated: false })).map(r => r.id)).toEqual([open])
 })
 
